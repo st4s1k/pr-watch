@@ -67,8 +67,19 @@ left today, middle block bars, right block bars and the chart. Build the right o
   view draws it in place of the last 3 h's pace, with the resume line in green, both cut to the chart, a ring in the
   week's tone where builds pause and a green one where they go on, their times in the hour row; its line says "At this
   week's usual pace, 1.4 % an hour: builds pause about 05:00, wait about 8 h, go on about Wed 13:20." (a time past the
-  day with its day) or, while a wait holds, "Builds wait now, until the resume line reaches the week." The catch-up
-  mark is thin and dashed as the uprights, in the calendar's grey (its ring, its time and its ┋ too). Worked out again with the series, once a minute while the pane is open.
+  day with its day) or, while builds wait now, when they go on (below). The catch-up
+  mark is thin and dashed as the uprights, in the text's white (the maintainer: "try making it white first"; its ring, its time and its ┋ too). Worked out again with the series, once a minute while the pane is open.
+- While builds wait now (the maintainer, 2026-10-14: "if I move the pause line lower, will there be a thin green line
+  from the usage line dot to the resume line? and a time estimate of how long will it take"): the zig-zag starts flat
+  (`zigzag().waits`), and where that flat part ends builds go on (`back`: the resume line, or with no gap or the switch
+  off the pause line, which it then rides). The week chart draws that part thin, dashed and green (as the uprights), a
+  green ring where it ends and a thin green upright, its time ("Thu 07:50", to the nearest 10 minutes) in green on the
+  rows above the chart with the others (`weekmarks.ts`, mark `back`); the catch-up's white line starts at that ring.
+  The Day view draws the same part green and thin, its ring and hour-row time as before; its line says "Builds wait now,
+  till about Thu 07:50 (in about 18 h).", the time green, its day only past the day; narrower, "Builds wait now, till
+  about Thu 07:50.", "Builds wait till Thu 07:50.", "Builds wait now.". The gate's words say "builds go on about Thu
+  14:20" (was "on pace again about"; usage.py's own words and the reader's parsing stay); with the week's hours read
+  the time is the zig-zag's and ", in about 18 h" follows, the time in green on the card's line under the gate.
 - The calendar and gate lines under the card stay as they are, with their marks.
 
 ## The day as a chart (Ghostty)

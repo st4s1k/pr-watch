@@ -6,7 +6,9 @@
 // with the week used now, a thin dashed line across to it and up, in the text's white (the maintainer, 2026-10-14:
 // "make the calendar catches up thin as the vertical lines, same style", then "try making it white"), a ring where they meet
 // (weekmarks.ts), and
-// the zig-zag that leads to where it runs out, dotted in the week's tone (zigzag.ts); each day from
+// the zig-zag that leads to where it runs out, dotted in the week's tone (zigzag.ts); while builds wait now, its flat
+// part from the dot to where they go on thin, dashed and green, a green ring there and a green upright (the maintainer,
+// 2026-10-14: "will there be a thin green line from the usage line dot to the resume line?"); each day from
 // midnight. No words in it: the days' names are a text row under it, the marks' times rows above. Pure, no $.
 import type { ImageSource } from 'claude-code'
 import { keeper, scale, sizeOf, type At } from './chart.ts'
@@ -47,16 +49,19 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
   const resume = resumeLine(s, u)
   if (resume) line(cv, at(resume[0]), at(resume[1]), p.success, 2, 8)
   const now = used[used.length - 1]
-  const zig = zigzag(s, u)?.path.map(at) ?? []
-  for (let i = 1; i < zig.length; i++) line(cv, zig[i - 1]!, zig[i]!, tone, 2, 3)   // the zig-zag, as the Day view's
+  const z = zigzag(s, u)
+  const zig = z?.path.map(at) ?? []
+  const back = z?.back ? at(z.back) : null                                           // builds wait now: its flat part is the green one
+  for (let i = back ? 2 : 1; i < zig.length; i++) line(cv, zig[i - 1]!, zig[i]!, tone, 2, 3)   // the zig-zag, as the Day view's
   const drop = (x: number, c: Rgb) => upright(cv, at([x, 0])[0], at([x, 100])[1], at([x, 0])[1], c, 0.6, 3)   // as the Day view's
   for (const m of marksOf(s, u)) {
     if (m.kind === 'out') drop(m.x, p.error)
-    else if (now) {
+    else if (now) {                                    // across from the dot at its height: the catch-up's from where the green one ends
+      const [c, from] = m.kind === 'back' ? [p.success, now[0]] : [p.tick, Math.max(now[0], back?.[0] ?? 0)]
       const meet = at([m.x, s.points[s.points.length - 1]![1]])
-      across(cv, now[1], now[0], meet[0], p.tick, 0.6, 3)
-      drop(m.x, p.tick)
-      ring(cv, meet, 5, 2, p.tick)
+      across(cv, now[1], from, meet[0], c, 0.6, 3)
+      drop(m.x, c)
+      ring(cv, meet, 5, 2, c)
     }
   }
   polyline(cv, used, tone, 3)
@@ -68,4 +73,4 @@ const kept = keeper()
 
 // The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
 export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number): ImageSource =>
-  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), p, columns, rows], () => weekPixels(s, u, p, columns, rows))
+  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, p, columns, rows], () => weekPixels(s, u, p, columns, rows))

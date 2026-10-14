@@ -3,15 +3,15 @@
 // them, a blank line before each, "no pause from" last.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { CHART_ROWS } from '../hooks/chart.ts'
+import { CHART_ROWS, scale, sizeOf } from '../hooks/chart.ts'
 import { dayRow } from '../hooks/components/WeekChart.tsx'
 import { inFlow } from '../hooks/layout.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
 import { mix, PALETTES, type Rgb } from '../hooks/palette.ts'
 import { weekPixels } from '../hooks/weekchart.ts'
-import { catchesUp, columnOf, daysOf, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
+import { catchesUp, columnOf, daysOf, goesOn, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
 import { SHIPPING } from './fixtures.ts'
-import { board, must, runs, said } from './kit.tsx'
+import { board, find, must, runs, said } from './kit.tsx'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 // The maintainer's board on 2026-10-14 01:28: 61.9 % used of a week from Mon 07:59, the gate at 40 points
@@ -88,6 +88,34 @@ test('the card: the times above the chart, a line for each mark with a blank lin
     'no pause from Sun 19:59'])
 })
 
+test('builds wait now: a thin green line from the dot to the resume line, a green ring and upright there, its time in green', () => {
+  const W = { ...U, gate_points: 30 }                                                // the pause line at 54.7 %: 61.9 % waits
+  const g = goesOn(TODAY, W)!                                                        // where the resume line reaches 61.9 %
+  expect([near(g.x), g.y, g.time, near(g.hours)]).toEqual([36.9, 61.9, 'Wed 22:00', near((36.9 - 24.69) * 1.68)])
+  expect(marksOf(TODAY, W).map((m) => [m.kind, m.time])).toEqual([['out', 'Sat 11:50'], ['meet', 'Fri 16:00'], ['back', 'Wed 22:00']])
+  expect(goesOn(TODAY, U)).toBeNull()                                                // under the pause line: no wait
+  const P = PALETTES.dark
+  const { width, height } = sizeOf(96, CHART_ROWS)
+  const at = scale(width, height, [0, 100], [0, 100])
+  const [now, back, meet] = [at([24.69, 61.9]), at([36.9, 61.9]), at([61.9, 61.9])]
+  const row = (src: { rgba: string }, c: Rgb, from: number, to: number) => {         // softened pixels of `c` on the dot's row
+    const bytes = Uint8Array.from(atob(src.rgba), (ch) => ch.charCodeAt(0))
+    let n = 0
+    for (let x = Math.round(from) + 8; x < Math.round(to) - 8; x++) {
+      const i = (Math.round(now[1]) * width + x) * 4
+      if (bytes[i] === c.r && bytes[i + 1] === c.g && bytes[i + 2] === c.b && bytes[i + 3]! < 255) n += 1
+    }
+    return n
+  }
+  const waits = weekPixels(TODAY, W, P, 96, CHART_ROWS)
+  expect([row(waits, P.success, now[0], back[0]) > 20, row(waits, P.tick, now[0], back[0])]).toEqual([true, 0])   // green, then
+  expect(row(waits, P.tick, back[0], meet[0])).toBeGreaterThan(20)                  // the catch-up's white from the ring on
+  expect(count(waits, P.success, true)).toBeGreaterThan(count(weekPixels(TODAY, U, P, 96, CHART_ROWS), P.success, true) + 50)   // its upright
+  const b = board({ ...SHIPPING, usage: W }, 100, { pictures: true })
+  expect(runs(must(b, 'u-times-0')).filter(([, c]) => c === 'success')).toEqual([['Wed 22:00', 'success']])
+  expect(runs(must(b, 'u-back'))).toEqual([['builds go on about ', 'inactive'], ['Wed 22:00', 'success'], [', in about 21 h', 'inactive']])
+  expect(find(b, 'u-gap-back')).toBeUndefined()                                     // no mark line of its own: u-back says it
+})
 
 test('Bar: in Ghostty the pick draws the one-row bar, its ticks and the boxes in their places, no picture', () => {
   const bar = board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart: 'bar' })

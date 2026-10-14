@@ -10,6 +10,7 @@ import type { Tone, Usage } from '../model.ts'
 import { dayHm, hm } from '../reader/clock.ts'
 import { segsWidth, width as textWidth, type Seg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
+import { aboutHours } from '../zigzag.ts'
 import { drawing } from '../ui/context.ts'
 import { Gap, Line } from '../ui/Line.tsx'
 
@@ -52,14 +53,31 @@ const SAYS = {
 // The zig-zag's line, the longest way that fits `room`: when it first meets where builds pause ("At this week's usual
 // pace, builds pause at about 20:45.", the time in the week's tone), with the gate off when the week runs out, not within the day
 // that nothing happens before its end ("… builds do not pause before 08:00."); past the line already, that builds wait
+// and till when
 export function paceSays(day: Day, room: number, tone: Tone): Seg[] {
   if (day.turn?.pause != null && !day.over) return turnSays(day, day.turn, room, tone)
+  if (day.over && day.turn?.on != null) return waitSays(day, day.turn.on, room)
   const kind = day.over ? (day.held ? 'held' : day.pause ? 'waits' : 'gone') : day.cross ? (day.pause ? 'pause' : 'out') : day.pause ? 'stays' : 'lasts'
   const time = hm(new Date(day.at ?? day.start + 24 * HOUR_MS))
   const said = SAYS[kind].find((w) => textWidth(w.replace('#', time)) <= room) || SAYS[kind][SAYS[kind].length - 1]!
   if (!said.includes('#')) return [{ t: said, c: 'inactive' }]
   const [before = '', after = ''] = said.split('#')
   return [{ t: before, c: 'inactive' }, day.cross ? { t: time, c: tone, b: true } : { t: time, c: 'inactive' }, { t: after, c: 'inactive' }]
+}
+
+const grey = (t: string): Seg => ({ t, c: 'inactive' })
+// A time the line says: "04:30" within the day, else with its day, "Thu 07:50"
+const whenSaid = (day: Day, ms: number) => (ms < day.start + 24 * HOUR_MS && ms >= day.start ? hm(new Date(ms)) : dayHm(new Date(ms)))
+
+// While builds wait now, when they go on and how long till then (the maintainer, 2026-10-14: "a time estimate of how
+// long will it take"): "Builds wait now, till about Thu 07:50 (in about 18 h).", the time in green as its ring; the
+// longest way that fits `room`
+function waitSays(day: Day, on: number, room: number): Seg[] {
+  const now = day.start + ((day.used[day.used.length - 1]![0] - day.from) / HOUR) * HOUR_MS
+  const time: Seg = { t: whenSaid(day, on), c: 'success', b: true }
+  const ways: Seg[][] = [[grey('Builds wait now, till about '), time, grey(' (in ' + aboutHours((on - now) / HOUR_MS) + ').')],
+    [grey('Builds wait now, till about '), time, grey('.')], [grey('Builds wait till '), time, grey('.')], [grey('Builds wait now.')]]
+  return ways.find((w) => segsWidth(w) <= room) || ways[ways.length - 1]!
 }
 
 // How long a build is expected to take: "35 min", "1 h 10 min"
@@ -69,8 +87,7 @@ const lasts = (m: number) => (m < 60 ? Math.round(m) + ' min' : Math.floor(m / 6
 // week's usual pace, 1.5 % an hour: builds pause about 04:30, wait about 8 h, go on about 12:50.", the pause's time in
 // the week's tone, the go-on's in green, each with its day when not within the day; the longest way that fits `room`
 function turnSays(day: Day, turn: Turn, room: number, tone: Tone): Seg[] {
-  const when = (ms: number) => (ms < day.start + 24 * HOUR_MS && ms >= day.start ? hm(new Date(ms)) : dayHm(new Date(ms)))
-  const grey = (t: string): Seg => ({ t, c: 'inactive' })
+  const when = (ms: number) => whenSaid(day, ms)
   const pause: Seg = { t: when(turn.pause!), c: tone, b: true }
   const on: Seg[] = turn.on != null ? [grey(', go on about '), { t: when(turn.on), c: 'success', b: true }] : []
   const wait = turn.wait != null ? ', wait about ' + Math.max(1, Math.round(turn.wait)) + ' h' : ''

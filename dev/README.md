@@ -111,7 +111,8 @@ Layout:
   the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
   under it grey lines, each led by its mark: the calendar and when the week resets, where builds pause and the gate: a
   switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json
-  after a run of presses, the latest last; then "on pace again about Thu 14:20" while builds wait, and "no pause from
+  after a run of presses, the latest last; then "builds go on about Thu 14:20, in about 18 h" while builds wait (the
+  time from the zig-zag where the week's hours were read, else usage.py's, with no how long), and "no pause from
   Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each under its own In flight card, Queue
   under In flight, Bugs under Bugs in flight; each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
@@ -171,10 +172,12 @@ Layout:
   "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), and the resume line in green, a gap (5 by
   default; its own box on the card, the gap and a switch) under the pause line: after a wait builds go on only under it
   (`state/gate-held.json`, usage.py --gate), and the zig-zag to where the week runs out: this week's usual pace (the median of
-  its 15-minute steps with use), waiting at each pause for the resume line (`hooks/zigzag.ts`), in the Day view too in
+  its 15-minute steps with use), waiting at each pause for the resume line (`hooks/zigzag.ts`); while builds wait now,
+  that wait a thin green line from the dot to where builds go on, a green ring there, its time on top in green; in the Day view too in
   place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Day draws
   today every 15 minutes, from the reset's hour, with the zig-zag dotted and the resume line in green, and under it when
-  builds pause at this week's usual pace (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
+  builds pause at this week's usual pace, or while they wait till when ("Builds wait now, till about Thu 07:50 (in about
+  18 h).") (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
   gate on a bar on now's dot at true size: what the running builds still need, then the next build's cost on top,
   green when it fits under the pause line, red when it waits, with a dotted line to a ring where builds go on, its time
   in the hour row and "next build fits" or "next build waits till 03:40" under the chart (`hooks/dayroom.ts`); every other

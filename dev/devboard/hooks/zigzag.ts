@@ -5,7 +5,9 @@
 // 15-minute steps with use): it climbs at this week's usual pace up to the pause line,
 // waits there until the resume line reaches it, climbs again, and so on; in the week's last 12 h, or with the gate
 // off, it climbs straight on. Where it reaches 100 % is where the week runs out (weekmarks.ts), and the Day view draws
-// it in place of a straight pace (dayview.ts). x in % of the week's time, y in % of the week used. Pure, no $.
+// it in place of a straight pace (dayview.ts). While builds wait now, its first part is flat: where it ends builds go
+// on (the maintainer, 2026-10-14: "will there be a thin green line from the usage line dot to the resume line? and a
+// time estimate of how long will it take"). x in % of the week's time, y in % of the week used. Pure, no $.
 import type { At } from './chart.ts'
 import { gateOf, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
@@ -19,7 +21,11 @@ export type Zig = {
   out: number | null                                   // where it reaches 100 %; null when not before the reset
   meets: number | null                                 // where it first reaches the pause line; null when it does not
   waits: boolean                                       // builds wait now: it starts flat
+  back: At | null                                      // where that flat part ends: builds go on; null when they do not wait now
 }
+
+// A number of hours as the board says it: "under 1 h", "about 18 h"
+export const aboutHours = (n: number) => (n < 1 ? 'under 1 h' : 'about ' + Math.round(n) + ' h')
 
 // This week's usual pace: the median of its steps with use (usage.py --series: 15 minutes; one under half a step, the
 // last to now, left out), in % of the week an hour; null with none
@@ -66,15 +72,19 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
   let [x, y] = first
   const path: At[] = [[x, y]]
   let held = holds(x) && (u.gate_held ? y > cal(x) + resume : y >= cal(x) + pause)
-  const zig: Zig = { rate, path, out: null, meets: null, waits: held }
+  const zig: Zig = { rate, path, out: null, meets: null, waits: held, back: null }
   for (let n = 0; n < 1000 && x < 100 && y < 100; n++) {
     if (held && holds(x)) {
       if (resume < pause) x = Math.min(Math.max(x, s.from + (y - resume) / c), s.opens, 100)   // flat till the resume line
-      else {                                           // no gap, or the resume line off: it rides the pause line
-        x = Math.min(Math.max(x, s.from + (100 - pause) / c), s.opens, 100)
-        y = Math.min(100, cal(x) + pause)
+      else {                                           // no gap, or the resume line off: flat till the pause line, then on it
+        const flat = Math.min(Math.max(x, s.from + (y - pause) / c), s.opens, 100)
+        if (flat > x + 1e-9) path.push([(x = flat), y])  // none where it meets the line: it sits on it already
+        if (holds(x)) {
+          x = Math.min(Math.max(x, s.from + (100 - pause) / c), s.opens, 100)
+          y = Math.min(100, cal(x) + pause)
+        }
       }
-      path.push([x, y])
+      if (path[path.length - 1]![0] < x) path.push([x, y])
       held = false
       if (y >= 100) break
       continue
@@ -91,5 +101,7 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
     }
   }
   if (y >= 100) zig.out = x
+  const [p, q] = [path[0]!, path[1]]
+  zig.back = zig.waits && q && q[0] > p[0] && q[1] === p[1] ? q : null
   return zig
 }

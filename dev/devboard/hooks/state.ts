@@ -29,6 +29,7 @@ export const board = {
   tools: '',                          // the clone's dev/, set once the session is in a clone (places.ts)
   work: '',                           // PR_WATCH_WORK: where the work folders sit, when not beside the clone
   isOpen: false,
+  named: false,                       // this session's name keeps the status line with the board closed (sessionname.ts)
   data: null as BoardData | null,
   problem: '',
   notes: [] as Note[],                // the notifications kept ($.state), as last read
@@ -80,8 +81,10 @@ export const view = {
   bodyRows: 40,                       // its window: the arrow and page keys move the board by it
 }
 
-// The line under the prompt: why the last read failed, else the board in words
-export const statusText = () => board.problem || (board.data ? statusLine(board.data) : '')
+// The line under the prompt: why the last read failed, else the board in words. None (undefined clears it) where the
+// board is closed, unless the session's name keeps it
+export const statusText = () => (!board.isOpen && !board.named ? undefined
+  : board.problem || (board.data ? statusLine(board.data) : ''))
 
 // The card each button opens
 const OPENS: Record<Toggle, string> = { log: 'log', watch: 'watch-card', watchBugs: 'watch-card-bugs' }

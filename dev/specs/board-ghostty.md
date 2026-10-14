@@ -74,7 +74,11 @@ left today, middle block bars, right block bars and the chart. Build the right o
   pause line until the resume line reaches it, climbs again; with no gap it rides the pause line, with the gate off and
   in the last 12 h it climbs straight on. The red line and its time sit where it reaches 100 % ("┇ runs out · at this
   week's usual pace, 1.5 % an hour: builds run about 6 h, then wait about 8 h": one turn, `turnOf`; "held to the pause
-  line" with no gap or the switch off); the week chart draws it dotted in the week's tone. The Day
+  line" with no gap or the switch off); the week chart draws it dotted in the week's tone. Where it rides the pause
+  line (no gap, or the switch off) neither chart draws it: the amber line is that part, and the zig-zag over it only
+  hid it in the week's tone (the maintainer, 2026-10-14, the switch off: "I don't understand why are we still
+  rendering the zig-zag with resume off, it looks like a red line over the pause"; `rides`). Its climbs, its flat
+  waits, the red upright and its time stay. The Day
   view draws it in place of the last 3 h's pace, with the resume line in green, both cut to the chart, a ring in the
   week's tone where builds pause and a green one where they go on, their times in the hour row; its line says "At this
   week's usual pace, 1.4 % an hour: builds pause about 05:00, wait about 8 h, go on about Wed 13:20." (a time past the

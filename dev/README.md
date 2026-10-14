@@ -172,7 +172,8 @@ Layout:
   "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), and the resume line in green, a gap (5 by
   default; its own box on the card, the gap and a switch) under the pause line: after a wait builds go on only under it
   (`state/gate-held.json`, usage.py --gate), and the zig-zag to where the week runs out: this week's usual pace (the median of
-  its 15-minute steps with use), waiting at each pause for the resume line (`hooks/zigzag.ts`); while builds wait now,
+  its 15-minute steps with use), waiting at each pause for the resume line (`hooks/zigzag.ts`; with no gap or the switch
+  off it rides the pause line, and no chart draws that part over the amber line); while builds wait now,
   that wait a thin green line from the dot to where builds go on, a green ring there, its time on top in green; in the Day view too in
   place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Bar draws the one-row bar, its
   marks whole cells, with the chart's news in words under it ("runs out Fri 13:30 · catches up Fri 20:30 · builds run

@@ -6,7 +6,8 @@
 // with the week used now, a thin dashed line across to it and up, in the text's white (the maintainer, 2026-10-14:
 // "make the calendar catches up thin as the vertical lines, same style", then "try making it white"), a ring where they meet
 // (weekmarks.ts), and
-// the zig-zag that leads to where it runs out, dotted in the week's tone (zigzag.ts); while builds wait now, its flat
+// the zig-zag that leads to where it runs out, dotted in the week's tone (zigzag.ts), but not where it rides the pause
+// line (with no gap or the resume line off: the amber line is that part); while builds wait now, its flat
 // part from the dot to where they go on thin, dashed and green, a green ring there and a green upright (the maintainer,
 // 2026-10-14: "will there be a thin green line from the usage line dot to the resume line?"); each day from
 // midnight. No words in it: the days' names are a text row under it, the marks' times rows above. Pure, no $.
@@ -19,7 +20,7 @@ import { base64 } from './base64.ts'
 import { across, area, canvas, dot, line, polyline, ring, upright } from './pixels.ts'
 import { weekTone } from './usagebar.ts'
 import { marksOf, midnights } from './weekmarks.ts'
-import { zigzag } from './zigzag.ts'
+import { rides, zigzag } from './zigzag.ts'
 
 // Where builds pause, from where the pace line starts up to the week's last 12 h (nothing pauses there) or to 100 %;
 // null with the gate off
@@ -50,9 +51,11 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
   if (resume) line(cv, at(resume[0]), at(resume[1]), p.success, 2, 8)
   const now = used[used.length - 1]
   const z = zigzag(s, u)
-  const zig = z?.path.map(at) ?? []
+  const zig = z?.path ?? []
   const back = z?.back ? at(z.back) : null                                           // builds wait now: its flat part is the green one
-  for (let i = back ? 2 : 1; i < zig.length; i++) line(cv, zig[i - 1]!, zig[i]!, tone, 2, 3)   // the zig-zag, as the Day view's
+  for (let i = back ? 2 : 1; i < zig.length; i++) {                                  // the zig-zag, as the Day view's: none on the pause line
+    if (!rides(pause, zig[i - 1]!, zig[i]!)) line(cv, at(zig[i - 1]!), at(zig[i]!), tone, 2, 3)
+  }
   const drop = (x: number, c: Rgb) => upright(cv, at([x, 0])[0], at([x, 100])[1], at([x, 0])[1], c, 0.6, 3)   // as the Day view's
   for (const m of marksOf(s, u)) {
     if (m.kind === 'out') drop(m.x, p.error)

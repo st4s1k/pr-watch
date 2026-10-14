@@ -14,6 +14,7 @@ import type { Usage, WeekSeries } from './model.ts'
 
 const HOUR = 100 / 168                                 // an hour, in % of the week's time
 const IN_USE = 0.05                                    // a step that used less, in % of the week an hour, is an idle one
+const ON = 1e-6                                        // a point this near a line, in % of the week used, is on it
 
 export type Zig = {
   rate: number                                         // the pace it climbs at, in % of the week an hour
@@ -104,4 +105,15 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
   const [p, q] = [path[0]!, path[1]]
   zig.back = zig.waits && q && q[0] > p[0] && q[1] === p[1] ? q : null
   return zig
+}
+
+// Whether its part from `a` to `b` rides `line` (the pause line: weekchart.ts's pauseLine, the Day view's line), both
+// ends on it. Neither chart draws that part: it only repeats the amber line, in the week's tone over it (the
+// maintainer, 2026-10-14, the resume line off: "I don't understand why are we still rendering the zig-zag with resume
+// off, it looks like a red line over the pause")
+export function rides(line: [At, At] | null, a: At, b: At) {
+  if (!line) return false
+  const [[x0, y0], [x1, y1]] = line
+  const off = ([x, y]: At) => Math.abs(y - (y0 + ((x - x0) * (y1 - y0)) / (x1 - x0)))
+  return off(a) < ON && off(b) < ON
 }

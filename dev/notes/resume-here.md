@@ -27,7 +27,7 @@ row). Delegated to a fresh agent in its own worktree (results checked by this se
 2. The Bar view's words row (dev/parked/bar-view.patch): find and fix the three faults, bring it back; the Bar view's
    week bar reads like the 5-hour window's ("the segment bars are weird thin, but with big space"). Board 1.38.0.
 Then: merge after ./check.sh passes, push, Done entries in dev/work.md, this note updated. If this session was cleared before
-that: `git worktree list` shows the agent's worktree (under .claude/worktrees or similar) and its branch; check its
+that: the agent works in .claude/worktrees/agent-a5ae6c6b323cc2de8 on branch worktree-agent-a5ae6c6b323cc2de8; check its
 commits (`git log main..<branch>`), run `cd <worktree>/dev/devboard && ./check.sh --no-update` there, then merge into
 main and push. Not started tonight (needs
 the maintainer): the zig-zag's waits climbing at PR Watch's own pace while builds wait.

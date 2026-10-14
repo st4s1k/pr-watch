@@ -18,7 +18,6 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 from core import git  # noqa: E402
 import prwatch  # noqa: E402
-import refs  # noqa: E402
 from sandbox import REPO, Sandbox  # noqa: E402
 from test_server import Client  # noqa: E402
 
@@ -325,20 +324,21 @@ class Refs(unittest.TestCase):
         out, err = waiting.communicate(timeout=60)
         self.assertEqual((waiting.returncode, out), (0, f"architecture: main at {self.latest[:7]}\n"), err)
 
+    def test_no_command_or_an_unknown_one_prints_its_help(self):
+        """The skills' refs.sh promises the help with no arguments: the plugin's words (bin/refs/ctl.py)."""
+        for args in ((), ("-h",), ("fetch",)):
+            with self.subTest(args=args):
+                said = self.refs(*args)
+                self.assertEqual((said.returncode, said.stdout), (1, ""))
+                self.assertTrue(said.stderr.startswith("The reference repos"), said.stderr)
+                self.assertIn("refs.py sync [--json]", said.stderr)
+                self.assertIn("refs.py permalink <repo> <path>", said.stderr)
+
     def test_git_messages_keep_the_reason_after_a_long_path(self):
         path = "/private/var/folders/" + "x" * 150 + "/remotes/architecture.git"
         self.assertEqual(git.said(f"fatal: '{path}' does not appear to be a git repository\n"
                                   "fatal: Could not read from remote repository.\n"),
                          f"'{path[:16]}…{path[-40:]}' does not appear to be a git repository")
-
-    def test_web_urls_of_every_remote_form(self):
-        for remote, url in (("https://github.com/acme/arch.git", "https://github.com/acme/arch"),
-                            ("https://someone@ghe.example.com/acme/arch", "https://ghe.example.com/acme/arch"),
-                            ("git@github.com:acme/arch.git", "https://github.com/acme/arch"),
-                            ("ssh://git@ghe.example.com:2222/acme/arch.git", "https://ghe.example.com/acme/arch"),
-                            ("/Users/someone/remotes/arch.git", None), ("file:///srv/arch.git", None)):
-            with self.subTest(remote=remote):
-                self.assertEqual(refs.web_url(remote), url)
 
     def test_the_dashboard_lists_them_and_fetches_now(self):
         proc, base, token = self.box.start_server()

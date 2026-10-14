@@ -15,7 +15,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
         \                  |                  /
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
-             · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · (the rest)
+             · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
@@ -189,6 +189,11 @@ dashboard's own handler, and who may come in asks it. Its `Top` (`bin/phone/top.
 (`dashboard/server.py`): the settings now, the port, the token, the handler and config.json's reads and save.
 `bin/phonectl.py` is uninstall's command line (`phonectl.py off`).
 
+The reference repos (`bin/refs/`): which they are, their fetch and what a pass reads of them, and Settings' list and
+Fetch now, which it serves through `routes`. The dashboard registers it, `register(host, settings)`, with its settings
+now. `bin/refs.py` stays the command line sessions, skills and their permission rules name (`refs.py sync`, `grep`,
+`show`): it runs the plugin's on the app's host.
+
 Next: the move-outs in "Where each file goes", below. Every step: no visible change.
 
 ## Where each file goes
@@ -284,7 +289,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/reapply.py` | the host | none: it stays |
 | `bin/rebasenow.py` | the host | none: it stays |
 | `bin/rebasetell.py` | `bin/devsession/` | the dev session |
-| `bin/refs.py` | `bin/refs/` | the reference repos |
+| `bin/refs.py` | the host | none: it stays |
 | `bin/refusals.py` | `bin/guard/` | the guard, the rest |
 | `bin/review-status.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/reviewmarks.py` | `bin/reviews/` | reviews, the rest |
@@ -380,7 +385,6 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 - reviews into a plugin, part 2 (L), queued.
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
 - rebase, the rest (S).
-- the reference repos (M).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
 - After reviews part 2 too: the guard, the rest (M); skills, the rest (M); settings, the rest (S); Activity, Logs and
   Sessions (M).

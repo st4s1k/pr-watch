@@ -26,16 +26,15 @@ item goes after the ones of its own size and kind.
 state/groom.json: {"at": ISO, "dropped": [{list, title, why}], "asks": [{list, title, why}]}."""
 import datetime
 import glob
-import json
 import os
 import re
 import subprocess
 import sys
-import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import paths  # noqa: E402
 import queuefile  # noqa: E402
+import records  # noqa: E402
 
 RECORD = paths.state("groom.json")
 WORK_MD = os.path.join(paths.ROOT, "work.md")
@@ -146,19 +145,15 @@ def sort(path, lanes):
     return said
 
 
+EMPTY = {"at": "", "dropped": [], "asks": []}
+
+
 def load():
-    try:
-        with open(RECORD) as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return {"at": "", "dropped": [], "asks": []}
+    return records.load(RECORD, EMPTY)
 
 
 def save(record):
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(RECORD), prefix=".groom.", suffix=".tmp")
-    with os.fdopen(fd, "w") as f:
-        json.dump(record, f, indent=1)
-    os.replace(tmp, RECORD)
+    records.save(RECORD, record)
 
 
 def text_of(lane):
@@ -192,26 +187,15 @@ def removal(folder, title):
     """Writes remove-groom-<the title's first 40 letters>.txt in <folder>, its line the title. A name already taken
     gets a number (-2, -3 …): a drop never writes over a removal still waiting (2026-10-08: two Bugs titles alike for
     40 letters, the second drop wrote over the first). The same title already waiting: that file is kept, no other."""
-    os.makedirs(folder, exist_ok=True)
-    slug, line = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:40].rstrip("-"), title.rstrip(".") + "\n"
-    for path in glob.glob(os.path.join(folder, f"remove-groom-{slug}*.txt")):   # the same title waits, any number: kept
+    stem, line = f"remove-groom-{records.slug(title)}", title.rstrip(".") + "\n"
+    for path in glob.glob(os.path.join(folder, f"{stem}*.txt")):   # the same title waits, any number: kept
         if open(path).read() == line:
             return path
-    n = 1
-    while True:
-        path = os.path.join(folder, f"remove-groom-{slug}{'' if n == 1 else f'-{n}'}.txt")
-        try:
-            with open(path, "x") as f:                  # "x": never over a file already there
-                f.write(line)
-            return path
-        except FileExistsError:
-            n += 1
+    return records.write_new(folder, stem, ".txt", line)
 
 
 def note(kind, lane, title, why):
-    record = load()
-    record.setdefault(kind, []).append({"list": lane, "title": title.rstrip("."), "why": why})
-    save(record)
+    records.append(RECORD, EMPTY, kind, {"list": lane, "title": title.rstrip("."), "why": why})
 
 
 def summary():

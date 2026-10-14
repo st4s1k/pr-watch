@@ -81,8 +81,8 @@ const at = (time: string, text: string) => '2026-10-12 ' + time + ' ' + text
 test("the reader: the runner waits while its last line is the lock's wait; the watchdog's lines are not its own", () => {
   const wait = at('13:25', "  waits for the bug runner's release v1.154.3, then pushes the queue change")
   expect(lockWait([at('13:24', 'WORK.md: queued An item'), wait])).toEqual(LOCK)
-  expect(lockWait([wait, at('13:30', 'watchdog: the bug runner release v1.154.3 failed: a doctor'), at('13:31', 'groom: 1 dropped')]))
-    .toEqual(LOCK)
+  expect(lockWait([wait, at('13:30', 'watchdog: the bug runner release v1.154.3 failed: a doctor'), at('13:31', 'groom: 1 dropped'),
+    at('13:32', 'docs sweep: 1 queued: README.md')])).toEqual(LOCK)
   expect(lockWait([wait, at('13:29', '  pushed the queue change to main: abc1234')])).toBeNull()   // it has the lock
   expect(lockWait([])).toBeNull()
   expect(lockWait([at('13:25', "  waits for a doctor's push and release of abc1234, then pushes def5678 and releases")]))

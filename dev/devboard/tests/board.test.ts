@@ -236,3 +236,11 @@ test('Waiting on the side: what the daily groom asks you about, else what it dro
   expect(said(must(board({ ...RUNNING, queue: { ...RUNNING.queue!, groom: { ...groom, asks: [] } } }, 95), 'groom'))).toMatch(/0 +2 dropped Mon 03:10$/)
   expect(said(must(board(RUNNING, 95), 'groom'))).toMatch(/no daily look yet$/)
 })
+
+test('Waiting on the side: how many docs fixes the daily docs sweep queued and when, else none yet', () => {
+  const docs = { when: '07:10', queued: 2 }
+  expect(said(must(board({ ...RUNNING, queue: { ...RUNNING.queue!, docs } }, 95), 'docs'))).toMatch(/^Docs +2 +queued · last 07:10$/)
+  expect(said(must(board({ ...RUNNING, queue: { ...RUNNING.queue!, docs: { ...docs, queued: 0 } } }, 95), 'docs')))
+    .toMatch(/^Docs +0 +queued · last 07:10$/)
+  expect(said(must(board(RUNNING, 95), 'docs'))).toMatch(/^Docs +0 +no daily sweep yet$/)
+})

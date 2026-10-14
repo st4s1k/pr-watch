@@ -24,7 +24,8 @@ export function hoursMinutes(minutes: number) {
 // What a stage usually takes, in words: "usually under 1 min", "usually 4 min"
 export const usually = (usual: number) => (usual < 1 ? 'usually under 1 min' : 'usually ' + hoursMinutes(usual))
 
-export const NOT_A_LANE = /^.{17}(watchdog|groom): /    // the watchdog's own lines, the groom's: no lane wrote them
+// The watchdog's own lines, the groom's and the docs sweep's: no lane wrote them
+export const NOT_A_LANE = /^.{17}(watchdog|groom|docs sweep): /
 
 // The time of a lane's newest line, null when it has none
 export function lastAt(lines: string[]) {

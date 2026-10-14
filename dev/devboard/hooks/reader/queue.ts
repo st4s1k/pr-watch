@@ -2,13 +2,14 @@
 // built "not highlighted" while Next up read main, which lags behind both runners): the item it builds first, marked,
 // then its build folder's WORK.md list (the base it builds on) without that item, with its inbox's removals and items
 // applied in place; main's when there is no build folder. And what waits for the maintainer (main's), the flaky
-// tests of the last 7 days and the daily groom (runner/groom.py: state/groom.json), its asks only while their item is
-// still listed.
+// tests of the last 7 days, the daily groom (runner/groom.py: state/groom.json), its asks only while their item is
+// still listed, and the daily docs sweep (reader/docsweep.ts).
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'
 import { asRecord, out, readJson, splitLines, str, type Io } from './io.ts'
 import { after, plain } from './text.ts'
 import { inboxTitle, stillAsked, titlesIn } from './asks.ts'
+import { docsSweep } from './docsweep.ts'
 import { itemsIn } from './parked.ts'
 import { queueParts } from './parts.ts'
 import { specsFound, withSpec } from './spec.ts'
@@ -91,7 +92,7 @@ async function asked(io: Io, f: Files, work: string, titles: string[]) {
   return stillAsked(record, [...titles, ...titlesIn(section(tools, 'Queue')), ...titlesIn(section(tools, 'Waiting for the maintainer'))])
 }
 
-// Both runners' lists, what waits for the maintainer, the flaky tests of the last 7 days and the groom
+// Both runners' lists, what waits for the maintainer, the flaky tests of the last 7 days, the groom and the docs sweep
 export async function queue(io: Io, f: Files, item: string | null, bug: string | null): Promise<Lists> {
   const { list: items, titles } = await laneList(io, f, 'Queue', f.workDir('dev'), f.inbox, item)
   const { list: bugs, titles: bugTitles } = await laneList(io, f, 'Bugs', f.workDir('bugs'), f.inbox + '/bugs', bug)
@@ -102,5 +103,5 @@ export async function queue(io: Io, f: Files, item: string | null, bug: string |
   const parked = questions.map((p) => p.title)
   const flaky = recentFlaky((await io.read(f.flaky)) ?? '', io.now)
   return { next: items, count: items.length, parked, bugs, groom: await asked(io, f, text, [...titles, ...bugTitles, ...parked]), flaky,
-    questions }
+    docs: await docsSweep(io, f), questions }
 }

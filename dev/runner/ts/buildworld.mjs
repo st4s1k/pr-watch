@@ -1,9 +1,9 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch, its build
 // folder and the queue's own folder; runner/inbox-apply.py and groom.py, the inbox files moved to done; usage.py's
-// gate; the daily groom (groomworld.mjs); a build session in ../pr-watch; the ship beside the next build, in a node of
-// its own; the replay, the park and the queue change's push (shipworld.mjs); what the build folder has uncommitted
-// kept on a branch before each build (keepwork.mjs). Its folders and its STOP file: world.mjs's folders(); what else
-// the lane has of its own (its inbox, list and queue folder) from LANE.
+// gate; the daily groom (groomworld.mjs) and docs sweep (docsweepworld.mjs); a build session in ../pr-watch; the ship
+// beside the next build, in a node of its own; the replay, the park and the queue change's push (shipworld.mjs); what
+// the build folder has uncommitted kept on a branch before each build (keepwork.mjs). Its folders and its STOP file:
+// world.mjs's folders(); what else the lane has of its own (its inbox, list and queue folder) from LANE.
 import { spawn } from 'node:child_process'
 import {
   closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync,
@@ -12,6 +12,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { docsDay } from './docsweep.ts'
+import { docsWorld } from './docsweepworld.mjs'
 import { groomDay } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { nowNamed } from './inbox.ts'
@@ -96,6 +98,7 @@ export function buildWorld(f) {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
     groom: () => groomDay(groomWorld(f)),
+    docs: () => docsDay(docsWorld(f)),
     // the inbox, in the queue's own folder
     queueTree: (commit) => (isDir(lane.queue) || gitOk(f.repo, 'worktree', 'add', '-q', '--detach', lane.queue, commit))
       && gitOk(lane.queue, 'checkout', '-q', '--detach', commit) && gitOk(lane.queue, 'reset', '-q', '--hard', commit),

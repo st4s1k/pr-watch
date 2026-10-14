@@ -1,5 +1,8 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
+import type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem } from './queuemodel.ts'
+
+export type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem }
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'
@@ -84,27 +87,6 @@ export type Runner = {
 
 // The bug runner's state: building, shipping, running, waiting, paused, stopping, stopped, off
 export type BugRunner = Runner & { state: string }
-
-export type QueueItem = {
-  n: number; title: string; size: string; kind: string; building: boolean
-  parts?: { total: number; shipped: number }          // an item built in parts: how many, how many shipped (reader/parts.ts)
-  spec?: string                                       // the spec its text names, its full path (reader/spec.ts)
-  cost?: number                                       // what it is expected to cost, M units (reader/expected.ts)
-  window_pct?: number                                 // the same in ≈ % of the 5-hour window
-  spent?: number                                      // the item being built: what its build spent so far, M units
-  minutes?: number                                    // how long its build is expected to take, each part (reader/buildtime.ts)
-  ran?: number                                        // the item being built: how long its build ran so far, minutes
-}
-export type Flaky = { time: string; commit: string; test: string }
-
-// The daily groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
-export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
-
-// An item waiting for the maintainer, as written (its bold words), and what it asks (reader/parked.ts)
-export type Parked = { title: string; question: string }
-
-// `questions`: what each parked item asks, for /progress
-export type Queue = { next: QueueItem[]; count: number; parked: string[]; flaky: Flaky[]; groom?: Groom | null; questions?: Parked[] }
 
 export type Bugs = {
   runner: BugRunner

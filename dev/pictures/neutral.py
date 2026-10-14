@@ -143,6 +143,16 @@ def same_case(found, neutral):
     return neutral[:1].upper() + neutral[1:] if found[:1].isupper() else neutral
 
 
+def named(words):
+    """One regular expression for the words, in any case, each whole or one part of a CamelCase name (found
+    2026-10-14: "BillingGradingConfig.java" passed). A word starts at the name's start, or at a capital after a
+    small letter or a digit; it ends at the name's end, or before a capital or a digit. So "nxtBilling" is caught,
+    and "borders" keeps its "orders". Read alike by Python and by readwords.swift (ICU)."""
+    alternatives = "|".join(re.escape(word) for word in words)
+    return (r"(?i:(?:(?<![A-Za-z0-9])|(?-i:(?<=[a-z0-9])(?=[A-Z])))(" + alternatives
+            + r")(?:(?![A-Za-z0-9])|(?-i:(?=[A-Z0-9]))))")
+
+
 def swap(text, pairs):
     """The text with its ticket keys and real words made neutral."""
     text = KEY.sub(lambda m: m.group(0) if m.group(1) in KEPT else f"API-{m.group(2)}", text)
@@ -150,8 +160,7 @@ def swap(text, pairs):
     if not reals:
         return text
     lookup = dict(reals)
-    alternatives = "|".join(re.escape(real) for real, _ in reals)
-    words = re.compile(r"(?<![A-Za-z0-9])(" + alternatives + r")(?![A-Za-z0-9])", re.I)
+    words = re.compile(named(real for real, _ in reals))
     return words.sub(lambda m: same_case(m.group(1), lookup[m.group(1).lower()]), text)
 
 

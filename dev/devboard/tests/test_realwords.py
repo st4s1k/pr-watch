@@ -35,6 +35,13 @@ class Pattern(unittest.TestCase):
         self.assertEqual(matches("by BSILVA · Bruno Silva · bruno silva · bsilvan · comets · comet #195"),
                          ["BSILVA", "Bruno Silva", "bruno silva", "comet"])
 
+    def test_a_real_word_that_is_one_part_of_a_camelcase_name_is_found(self):     # found 2026-10-14
+        pairs = [("billing", "ledger"), ("orders", "jobs")]
+        self.assertEqual(matches("BillingGradingConfig.java · nxtBilling · borders", pairs),
+                         ["Billing", "Billing"])
+        self.assertEqual(matches("v2Billing · Billing2 · ORDERSService · Billings · nxtsettlement", pairs),
+                         ["Billing", "Billing", "ORDERS"])
+
     def test_a_word_that_is_its_own_neutral_one_is_not_real(self):
         self.assertEqual(matches("jobs · api · dora-ivy · Dora Ivy"), [])
 

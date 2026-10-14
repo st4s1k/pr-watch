@@ -1,7 +1,8 @@
 // The week chart's marks (weekmarks.ts): where the week runs out at the gate and where the calendar catches up, their
 // times above the chart, the later one a row up when they would touch; the days from midnight; the card's lines for
 // them, a blank line before each, "no pause from" last; while builds wait, where they go on; the Bar view's words under
-// its bar, and the gate's boxes on their lines whatever the card draws above them.
+// its bar, while builds wait its row saying when they go on, and the gate's boxes on their lines whatever the card
+// draws above them.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { CHART_ROWS, scale, sizeOf } from '../hooks/chart.ts'
@@ -12,7 +13,7 @@ import { mix, PALETTES, type Rgb } from '../hooks/palette.ts'
 import { weekPixels } from '../hooks/weekchart.ts'
 import { catchesUp, columnOf, daysOf, goesOn, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
 import { SHIPPING } from './fixtures.ts'
-import { board, find, must, runs, said } from './kit.tsx'
+import { board, find, must, runs, said, shownAll } from './kit.tsx'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 // The maintainer's board on 2026-10-14 01:28: 61.9 % used of a week from Mon 07:59, the gate at 40 points
@@ -92,7 +93,8 @@ test('the card: the times above the chart, a line for each mark with a blank lin
 test('builds wait now: a thin green line from the dot to the resume line, a green ring and upright there, its time in green', () => {
   const W = { ...U, gate_points: 30 }                                                // the pause line at 54.7 %: 61.9 % waits
   const g = goesOn(TODAY, W)!                                                        // where the resume line reaches 61.9 %
-  expect([near(g.x), g.y, g.time, near(g.hours)]).toEqual([36.9, 61.9, 'Wed 22:00', near((36.9 - 24.69) * 1.68)])
+  expect([near(g.x), g.y, g.time, g.when, near(g.hours)]).toEqual([36.9, 61.9, 'Wed 22:00', '22:00', near((36.9 - 24.69) * 1.68)])
+  expect(goesOn(TODAY, { ...W, gate_points: 20 })!.when).toBe('Thu 14:50')                 // not today's: with its day
   expect(marksOf(TODAY, W).map((m) => [m.kind, m.time])).toEqual([['out', 'Sat 11:50'], ['meet', 'Fri 16:00'], ['back', 'Wed 22:00']])
   expect(goesOn(TODAY, U)).toBeNull()                                                // under the pause line: no wait
   const P = PALETTES.dark
@@ -152,9 +154,37 @@ test("Bar: the one-row bar, the chart's news in words under it, the times in the
   expect(find(board({ ...SHIPPING, usage: { ...U, series: undefined } }, 100), 'u-bar-words')).toBeUndefined()   // no hours read
 })
 
+test('Bar while builds wait: a row of its own over the words, when they go on and which tick they wait for', () => {
+  const W = { ...U, gate_points: 30 }                                                // the pause line at 54.7 %: 61.9 % waits
+  const bar = (u: Usage, cols = 100) => board({ ...SHIPPING, usage: u }, cols, { pictures: true, chart: 'bar' })
+  const row = (u: Usage, cols?: number) => said(find(bar(u, cols), 'u-bar-wait'))
+  const rows = inFlow(must(bar(W), 'usage')).map((n) => n.props?.key)
+  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 3)).toEqual(['week', 'u-bar-wait', 'u-bar-words'])
+  expect(row(W)).toBe('builds wait · go on about 22:00, in about 21 h, when the green tick passes 61 %')
+  const shown = runs(must(bar(W), 'u-bar-wait'))
+  expect(shown.slice(0, 3)).toEqual([['builds wait', 'error'], [' · go on about ', 'inactive'], ['22:00', 'success']])
+  expect(shown.slice(3).every(([, c]) => c === 'inactive')).toBe(true)
+  expect(shownAll(must(bar(W), 'u-bar-wait'), 'Text').filter((t) => t.props?.bold).map(said)).toEqual(['22:00'])
+  expect(said(must(board({ ...SHIPPING, usage: W }, 100), 'u-bar-wait'))).toBe(row(W))    // no pictures: the same row
+  expect(row({ ...W, gate_resume: false })).toBe('builds wait · go on about 13:30, in about 12 h, when the amber tick passes 61 %')
+  expect(row({ ...W, gate_points: 20 })).toBe('builds wait · go on about Thu 14:50, in about 37 h, when the green tick passes 61 %')
+  expect(row({ ...W, gate_gap: 30 })).toMatch(/, when the white tick passes 61 %$/)       // the resume line on the calendar
+  expect([row(W, 80), row(W, 40)]).toEqual(['builds wait · go on about 22:00, in about 21 h', 'builds wait · go on about 22:00'])
+  const unread = { ...W, series: undefined, gate_held: true, gate_back: 'Thu 14:20' }         // no hours read: usage.py's time
+  expect([row(unread), row({ ...unread, gate_back: '' })])
+    .toEqual(['builds wait · go on about Thu 14:20, when the green tick passes 61 %', 'builds wait · go on when the green tick passes 61 %'])
+  for (const calm of [U, { ...W, gate_on: false }, { ...W, gate_free: true }, { ...unread, gate_held: false }]) {
+    expect(find(bar(calm), 'u-bar-wait')).toBeUndefined()                         // not waiting, the gate off, the last 12 h
+  }
+})
+
 test("the gate's boxes sit on their lines whatever the card draws above them: the bar and its words, the week, the day", () => {
   for (const chart of ['bar', 'week', 'day'] as const) boxesOnTheirLines(board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart }))
   boxesOnTheirLines(board({ ...SHIPPING, usage: U }, 100))                                  // no pictures: the bar
-  boxesOnTheirLines(board({ ...SHIPPING, usage: { ...U, gate_points: 30 } }, 100, { pictures: true }))   // builds wait: u-back too
+  const W = { ...U, gate_points: 30 }                                                       // builds wait: u-back too
+  boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100, { pictures: true }))
+  boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100, { pictures: true, chart: 'bar' }))   // and the Bar's wait row
+  boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100))                                  // no pictures: the row too
+  expect(find(board({ ...SHIPPING, usage: W }, 100), 'u-bar-wait')).toBeDefined()
 })
 

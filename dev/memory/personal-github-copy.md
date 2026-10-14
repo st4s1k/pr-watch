@@ -11,6 +11,11 @@ company's and this one, so every push from the clone and its worktrees (all the 
 there. Releases are copied by ~/.local/share/pr-watch-mirror/copy-releases.sh (log ~/Library/Logs/pr-watch-releases.log).
 
 **Why:** it becomes public later, made from a filtered export (WORK.md, Later, "Public copy"), never this history.
+2026-10-15 the maintainer opened a second way: "consider the posibility to rewrite git history, in the future, when we
+migrate to public personal repo fully, no co-authored by claude, no alex-kim-acme, only st4s1k (Alex)".
+Then: git filter-repo with a mailmap (every author and committer to the personal name and address; 2166 of 2167 commits
+carry the work address) and a message callback that drops Co-Authored-By lines (460 commits), plus the name check
+over every file in every commit, since old commits still hold company words the export would have left out.
 
 **How to apply:** a push that fails only on github.com is that copy (login, outage), not the company's. Claude Code's
 auto mode blocks Claude from pushing company code to the personal account as such: the maintainer runs those steps.

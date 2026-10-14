@@ -62,7 +62,8 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
     else if (now) {                                    // across from the dot at its height: the catch-up's from where the green one ends
       const [c, from] = m.kind === 'back' ? [p.success, now[0]] : [p.tick, Math.max(now[0], back?.[0] ?? 0)]
       const meet = at([m.x, s.points[s.points.length - 1]![1]])
-      across(cv, now[1], from, meet[0], c, 0.6, 3)
+      across(cv, now[1], from, meet[0], m.kind === 'back' ? p.warning : c, 0.6, 3)   // the wait in amber: the pause's time (the
+      // maintainer, 2026-10-14: "it should be red I think, logically, or yellow, communicating pause time"); its ring green: go on
       drop(m.x, c)
       ring(cv, meet, 5, 2, c)
     }

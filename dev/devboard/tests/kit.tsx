@@ -45,7 +45,7 @@ type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; m
   term?: string         // TERM_PROGRAM: the terminal the session runs in (unset: one that draws no pictures)
   ghostty?: boolean     // GHOSTTY_RESOURCES_DIR set: Ghostty's own variable, kept where TERM_PROGRAM is not
   sessions?: SessionRecord[]; gone?: number[]    // the records in ~/.claude/sessions; the pids whose process ended
-  slowRead?: number }   // ms a read takes: its answer is what holds when it starts
+  slowRead?: number; slowMv?: number }   // ms a read takes (its answer is what holds when it starts), and the rename that writes gate.json
 export type Calls = {
   runs: string[][]; reads: number; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
   painted: Record<string, string>   // the cells each key was last repainted with
@@ -112,7 +112,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
       return ok(live.map((p) => '  ' + p + '\n').join(''), live.length ? 0 : 1)
     }
     if (String(argv[1]).endsWith('/errorwatch.py')) return ok(opts.clear ? '' : '1', opts.clear ? 1 : 0, opts.clear || '')   // --clear, --clear-done
-    if (argv[0] === '/bin/mv') return ok('', opts.mv ? 1 : 0, opts.mv || '')
+    if (argv[0] === '/bin/mv') return opts.slowMv ? clock.sleep(opts.slowMv).then(() => ok('')) : ok('', opts.mv ? 1 : 0, opts.mv || '')
     if (argv.includes('rev-list')) return opts.suite === undefined ? ok('', 128, 'unknown revision') : ok(SUITE_SHA + '\n')
     return ok(opts.world?.runs?.(argv) ?? '')       // any other command: it ran and printed what the world says
   })

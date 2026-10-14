@@ -41,7 +41,8 @@ test('preview', async ($, on) => {
   for (const key of ${JSON.stringify(presses)}) await ui.press({ key })
   for (const key of ${JSON.stringify(titles)}) await clickTitle(ui, key)
   if (${JSON.stringify(flag('select'))}) await click(ui, ${JSON.stringify(flag('select'))})
-  const gate = (await ui.find({ key: 'gate-box' })) ? await ui.drawn({ in: 'gate-box' }) : null
+  const gate: Record<string, unknown> = {}          // the boxes as they draw themselves
+  for (const key of ['gate-box', 'resume-box']) if (await ui.find({ key })) gate[key] = await ui.drawn({ in: key })
   if (${JSON.stringify(!!suite)}) {
     await ui.press({ key: 't-log' })
     const log = await $.ui.mount({ ...pane(${W + 4}), requestId: 'suitelog', surface: 'terminal' } as never)
@@ -87,12 +88,13 @@ function height(n, onItsOwn = true) {
   return (isRow(n) ? Math.max(0, ...hs) : hs.reduce((a, b) => a + b, 0)) + 2 * frame(n).y
 }
 
-// What lies over a block where it takes its own clicks (a button, the gate's box) put back into the room its line
-// keeps for it, so it is drawn in place whatever the bars' height
-function unlift(n, gate) {
-  kids(n).forEach((c) => unlift(c, gate))
+// What lies over a block where it takes its own clicks (a button, a dropdown's face, the gate's and the resume line's
+// boxes) put back into the room its line keeps for it, so it is drawn in place whatever the bars' height
+function unlift(n, boxes) {
+  kids(n).forEach((c) => unlift(c, boxes))
+  const said = (b) => (b.props.plain ? b.props.label : '[ ' + b.props.label + ' ]')
   const over = absolute(n).map((a) => ({ a, inner: kids(a)[0] })).map(({ a, inner }) => ({ a,
-    text: inner?.type === 'Button' ? '[ ' + inner.props.label + ' ]' : inner?.props?.key === 'gate-box' && gate ? textOf(gate) : '' }))
+    text: inner?.type === 'Button' ? said(inner) : boxes?.[inner?.props?.key] ? textOf(boxes[inner.props.key]) : '' }))
     .filter((o) => o.text)
   if (!over.length) return
   const placed = placeAll(n, n.props.width)

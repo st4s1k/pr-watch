@@ -146,12 +146,15 @@ export const gate = {
   written: 0,
   writing: null as Promise<void> | null,
   timer: null as Timer | null,
+  settling: false,                                     // a run of presses goes on: GATE_MS has not passed since its last
 }
 
 // The box's value is on disk and no write runs
 export const gateSettled = () => gate.want != null && gate.written === gate.seq && !gate.writing
-// A run of presses on the gate's box not yet on disk: the charts keep their pictures till it is (chart.ts keeper)
-export const pressing = () => gate.want != null && !gateSettled()
+// A run of presses on the gate's box still going on: the charts keep their pictures till GATE_MS after its last press
+// (chart.ts keeper), not till gate.json is written, which a busy Mac makes slow (the maintainer, 2026-10-15: "it takes
+// a couple of seconds to update the chart when changing budget value")
+export const pressing = () => gate.settling
 
 // The board's data with the box's gate in it
 export const withGate = (d: BoardData | null, g: GateValue): BoardData | null =>

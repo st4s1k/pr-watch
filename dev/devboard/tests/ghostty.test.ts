@@ -6,6 +6,7 @@ import { expect, type Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { test } from './test.ts'
 import { CELL, CHART_ROWS } from '../hooks/chart.ts'
+import { GATE_MS } from '../hooks/gate.ts'
 import { dayRow } from '../hooks/components/WeekChart.tsx'
 import { journeyShape } from '../hooks/journey.ts'
 import { height } from '../hooks/layout.ts'
@@ -181,6 +182,22 @@ test('the picture is drawn again only when a number in it changed', () => {
   const before = weekPicture(SERIES, AHEAD, P, 40, CHART_ROWS)
   expect(weekPicture(SERIES, { ...AHEAD, gate_points: 3 }, P, 40, CHART_ROWS, true)).toBe(before)   // the gate's box pressed: kept
   expect(weekPicture(SERIES, { ...AHEAD, gate_points: 3 }, P, 40, CHART_ROWS)).not.toBe(before)     // then drawn as written
+})
+
+test('the chart follows the gate GATE_MS after the last press, while gate.json is still being written', async ($, on) => {
+  // the maintainer, 2026-10-15: "it takes a couple of seconds to update the chart when changing budget value"
+  const { calls, clock } = stubs(on, [{ ...SHIPPING, usage: AHEAD }], { term: 'ghostty', slowMv: 5000 })
+  const ui = await opened($, 140)
+  const picture = async () => JSON.stringify((await ui.find({ key: 'week-chart' }))?.props.source)
+  const before = await picture()                                                    // compared as booleans: a picture is ~0.7 MB
+  for (let i = 0; i < 3; i++) await ui.key({ key: 'up', in: 'gate-box' })
+  expect((await picture()) === before).toBe(true)                                   // pressed: the picture stays
+  await clock.advance(GATE_MS + 200)                                                 // the timer, then the next frame
+  expect(calls.runs.filter((a) => a[0] === '/bin/mv').length).toBe(1)               // the write runs, its rename slow
+  const after = await picture()
+  expect(after === before).toBe(false)                                              // the chart follows already
+  await clock.advance(5000)                                                          // the write lands: the same picture
+  expect((await picture()) === after).toBe(true)
 })
 
 test('the hours are read only when asked, kept a minute, and nothing from a series usage.py did not give', async () => {

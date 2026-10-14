@@ -91,7 +91,7 @@ test('the card: the times above the chart, a line for each mark with a blank lin
     '', 'no pause from Sun 19:59'])
   expect(runs(must(b, 'u-out'))[0]).toEqual(['┇ ', 'error'])
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
-  expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ pause 65 %/), '', expect.stringMatching(/^┇ resume 60 % · gap /), '',
+  expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ +pause 65 %$/), '', expect.stringMatching(/^┇ +resume gap +resume 60 %$/), '',
     'no pause from Sun 19:59'])
 })
 
@@ -140,8 +140,9 @@ test('builds wait now: a thin green line from the dot to the resume line, a gree
   expect(count(waits, P.success, true)).toBeGreaterThan(count(weekPixels(TODAY, U, P, 96, CHART_ROWS), P.success, true) + 50)   // its upright
   const b = board({ ...SHIPPING, usage: W }, 100, { pictures: true })
   expect(runs(must(b, 'u-times-0')).filter(([, c]) => c === 'success')).toEqual([['Wed 22:00', 'success']])
-  expect(runs(must(b, 'u-back'))).toEqual([['builds go on about ', 'inactive'], ['Wed 22:00', 'success'], [', in about 21 h', 'inactive']])
-  expect(find(b, 'u-gap-back')).toBeUndefined()                                     // no mark line of its own: u-back says it
+  expect(runs(must(b, 'u-gate-words'))).toEqual([['pause 55 % · builds go on about ', 'inactive'], ['Wed 22:00', 'success'],
+    [', in about 21 h', 'inactive']])
+  expect(find(b, 'u-gap-back')).toBeUndefined()                                     // no mark line of its own: the gate's words say it
 })
 
 // How many pixels of a picture are `c`, at any strength, from the column `left` to `right` (8 pixels in from each),
@@ -243,7 +244,7 @@ test('Bar while builds wait: a row of its own over the words, when they go on an
 test("the gate's boxes sit on their lines whatever the card draws above them: the bar and its words, the week, the day", () => {
   for (const chart of ['bar', 'week', 'day'] as const) boxesOnTheirLines(board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart }))
   boxesOnTheirLines(board({ ...SHIPPING, usage: U }, 100))                                  // no pictures: the bar
-  const W = { ...U, gate_points: 30 }                                                       // builds wait: u-back too
+  const W = { ...U, gate_points: 30 }                                                       // builds wait: the go-on in the gate's words
   boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100, { pictures: true }))
   boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100, { pictures: true, chart: 'bar' }))   // and the Bar's wait row
   boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100))                                  // no pictures: the row too
@@ -252,5 +253,19 @@ test("the gate's boxes sit on their lines whatever the card draws above them: th
     for (const cols of [60, 100]) boxesOnTheirLines(board(BUDGET, cols, { pictures: true, chart }), BOXES.slice(0, 1))
   }
   boxesOnTheirLines(board(BUDGET, 60), BOXES.slice(0, 1))
+})
+
+test("the gate's boxes sit on their lines with the words wrapped: beside the controls or under them, both modes, 3 lines", () => {
+  const long = { ...U, gate_points: 30, series: undefined, gate_held: true, gate_back: 'Thu 14:20, after the long wait the week needs' }
+  const wrapped = board({ ...SHIPPING, usage: long }, 74)                                   // the card 70 inside: the words in 33 columns
+  expect(['u-gate-words', 'u-gate-words-1', 'u-gate-words-2'].map((k) => said(must(wrapped, k)).trim()))
+    .toEqual(['pause 55 % · builds go on about', 'Thu 14:20, after the long wait', 'the week needs'])
+  expect(find(wrapped, 'u-gate-words-3')).toBeUndefined()
+  boxesOnTheirLines(wrapped)                                                                 // the resume box under the 3 lines
+  for (const cols of [40, 60, 74, 100, 140]) {
+    for (const usage of [long, U, { ...U, gate_points: 30 }, { ...U, gate_resume: false }]) boxesOnTheirLines(board({ ...SHIPPING, usage }, cols))
+    boxesOnTheirLines(board(BUDGET, cols), BOXES.slice(0, 1))
+    boxesOnTheirLines(board({ ...SHIPPING, usage: long }, cols, { pictures: true }))
+  }
 })
 

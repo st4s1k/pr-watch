@@ -365,7 +365,9 @@ class MyTickets(unittest.TestCase):
         page = self.page(self.url + "#my-tickets", width=390)
         self.assertEqual(page.js("(r => [...r.children].filter(c => getComputedStyle(c).display !== 'none')"
                                  ".map(c => c.className))(document.querySelector('.tkrow[data-key=\"API-7\"]'))"),
-                         ["tkey", "otitle", "tstate"])
+                         ["tkey", "ttl", "tstate"], "the title sits in .ttl, after a story's fold of its subtasks")
+        self.assertGreater(page.js("document.querySelector('.tkrow[data-key=\"API-7\"] .ttl > .otitle').offsetWidth"), 0,
+                           "the title shows")
         self.assertEqual(page.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
 
     def test_no_login_asks_you_to_connect_jira(self):

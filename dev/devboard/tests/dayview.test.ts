@@ -23,7 +23,9 @@ const x = (hours: number) => hours * HOUR
 // Six hours in (13:59): 10 % used, 1 % three hours before; the gate on at 25 points from 0 %
 const series = (used: number[]): WeekSeries =>
   ({ points: used.map((y, k) => [x(k), y]), from: 0, opens: x(156), days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: START.toISOString() })
-const WEEK: Usage = { ...SHIPPING.usage!, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, series: series([0, 0, 0, 1, 4, 7, 10]) }
+// The resume line off: after the pause the zig-zag rides the pause line (its wait and go-on: the test of its own)
+const WEEK: Usage = { ...SHIPPING.usage!, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, gate_resume: false,
+  series: series([0, 0, 0, 1, 4, 7, 10]) }
 const dayFor = (u: Usage) => sure(dayOf(u.series!, u))
 const text = (segs: Seg[]) => segs.map((s) => ('t' in s ? s.t : '')).join('')
 const hm = (ms: number) => new Date(ms).toTimeString().slice(0, 5)
@@ -99,14 +101,14 @@ test('a line that leaves the chart is cut where it leaves, its slope kept', () =
 
 test("the line under the chart: when builds pause, when the week runs out, that nothing happens before the day's end", () => {
   const says = (u: Usage, room = 80) => text(paceSays(dayFor(u), room, 'warning'))
-  expect(says(WEEK)).toBe("At this week's usual pace, builds pause at about 21:40.")
+  expect(says(WEEK)).toBe("At this week's usual pace, 3.0 % an hour: builds pause about 21:40.")
   expect(says({ ...WEEK, gate_on: false, series: series([0, 0, 0, 40, 50, 60, 70]) })).toBe("At this week's usual pace, the week runs out at about 17:00.")
   expect(says({ ...WEEK, series: series([0, 0, 0, 9.7, 9.8, 9.9, 10]) })).toBe("At this week's usual pace, builds do not pause before 08:00.")
   expect(says({ ...WEEK, gate_on: false })).toBe("At this week's usual pace, the week does not run out before 08:00.")
   expect(says({ ...WEEK, series: series([0, 0, 0, 10, 20, 25, 30]) })).toBe('Builds wait now: the week is past the pause line.')
-  expect(says({ ...WEEK, gate_held: true, series: series([0, 0, 0, 10, 20, 24, 27]) }))         // under 28.6 %, over 23.6 %
+  expect(says({ ...WEEK, gate_resume: true, gate_held: true, series: series([0, 0, 0, 10, 20, 24, 27]) }))         // under 28.6 %, over 23.6 %
     .toBe('Builds wait now, until the resume line reaches the week.')
-  expect([says(WEEK, 45), says(WEEK, 33)]).toEqual(['At this pace, builds pause at about 21:40.', 'Builds pause at about 21:40.'])
+  expect([says(WEEK, 45), says(WEEK, 30)]).toEqual(['At this pace: builds pause about 21:40.', 'Builds pause about 21:40.'])
   expect(paceSays(dayFor(WEEK), 80, 'warning')[1]).toEqual({ t: '21:40', c: 'warning', b: true })   // the time in the week's tone
 })
 
@@ -130,6 +132,26 @@ test("the day's pixels: the ring where the pace meets the line, nothing there wi
   }
   expect(lit(d)).toBeGreaterThan(lit({ ...d, cross: null, zig: [] }))
   expect([dayPixels(d, P.warning, P, 40, CHART_ROWS).width, dayPixels(d, P.warning, P, 40, CHART_ROWS).height]).toEqual([640, 192])
+})
+
+test('with the resume line on: the wait, the go-on in green in the hour row, a green ring there, and the words with both', () => {
+  const on = { ...WEEK, gate_resume: true }                                          // the gap 5: a wait of 8.4 h
+  const d = dayFor(on)
+  expect([hm(sure(d.turn?.pause)), d.turn?.wait != null && Math.round(d.turn.wait), hm(sure(d.turn?.on))]).toEqual(['21:40', 8, '06:10'])                  // 8.4 h after 21:44, to 10 min
+  expect(text(paceSays(d, 120, 'warning'))).toBe("At this week's usual pace, 3.0 % an hour: builds pause about 21:40, wait about 8 h, go on about 06:10.")
+  expect([text(paceSays(d, 80, 'warning')), text(paceSays(d, 45, 'warning'))])
+    .toEqual(['At this pace: builds pause about 21:40, wait about 8 h, go on about 06:10.', 'Builds pause about 21:40, go on about 06:10.'])
+  expect(paceSays(d, 120, 'warning').at(-2)).toEqual({ t: '06:10', c: 'success', b: true })
+  expect(hoursRow(d, 96, 'warning')).toContainEqual({ t: '06:10', c: 'success', b: true })
+  const green = (day: Day) => {
+    const bytes = Uint8Array.from(atob(dayPixels(day, P.warning, P, 40, CHART_ROWS).rgba), (c) => c.charCodeAt(0))
+    let n = 0
+    for (let i = 0; i < bytes.length; i += 4) if (bytes[i] === P.success.r && bytes[i + 1] === P.success.g && bytes[i + 2] === P.success.b) n += 1
+    return n
+  }
+  expect(green(d)).toBeGreaterThan(green({ ...d, back: null }))                       // the ring and its drop
+  const late = dayFor({ ...on, series: series([0, 0, 0, 1, 4, 7, 8]) })              // slower: the go-on past the day's end
+  expect(text(paceSays(late, 120, 'warning'))).toMatch(/: builds pause about \d\d:\d\d, wait about 8 h, go on about Tue \d\d:\d\d\.$/)
 })
 
 const DATA: BoardData = { ...SHIPPING, usage: WEEK }

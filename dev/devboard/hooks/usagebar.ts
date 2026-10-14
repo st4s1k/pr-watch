@@ -1,11 +1,12 @@
 // The week as a bar: used, the track, the calendar tick and the gate's dashed tick (builds pause past the calendar
-// plus the points; at 0 points the calendar tick is the mark). Pure, no $.
-import { aheadOf, gateOf, lineOf } from './gate.ts'
+// plus the points; at 0 points the calendar tick is the mark), and the resume line's in green when it is on (the
+// maintainer, 2026-10-14: "resume tick bar is missing in bar view"). Pure, no $.
+import { aheadOf, gateOf, lineOf, resumeOf } from './gate.ts'
 import { mix, type Cell, type Palette } from './palette.ts'
 import type { Usage } from './model.ts'
 import type { TextSeg } from './text.ts'
 
-type Role = 'used' | 'tip' | 'gatemark' | 'calendar' | 'track'
+type Role = 'used' | 'tip' | 'resumemark' | 'gatemark' | 'calendar' | 'track'
 type UsageCell = { role: Role; i?: number; full?: number }
 
 // The week's tone: red once ahead by more than the gate's points, the resume line's while a wait holds (builds wait),
@@ -30,6 +31,8 @@ export function usageShape(u: Usage, columns: number): UsageCell[] {
     else roles.push({ role: 'track' })
   }
   if (u.calendar != null) {
+    const resume = u.calendar + resumeOf(u)                   // under the pause tick: a shared cell is the pause's
+    if (gate.pauses && gate.pause != null && resume < gate.pause) roles[at(resume)] = { role: 'resumemark' }
     if (gate.pauses && gate.pause != null) roles[at(gate.pause)] = { role: 'gatemark' }
     roles[at(u.calendar)] = { role: 'calendar' }
   }
@@ -48,6 +51,7 @@ export function usageCells(u: Usage, columns: number, p: Palette, thin = false):
       case 'used': return [line, mix(low, top, (c.full || 0) > 1 ? (c.i || 0) / ((c.full || 0) - 1) : 1), 'body']
       case 'tip': return [tip, top, 'body']
       case 'gatemark': return ['┇', p.warning, 'mark']
+      case 'resumemark': return ['┇', p.success, 'mark']
       case 'calendar': return ['┃', p.tick, 'mark']
       default: return [line, p.track, 'body']
     }
@@ -57,7 +61,7 @@ export function usageCells(u: Usage, columns: number, p: Palette, thin = false):
 // The same week in text, for a surface with no Raster: one row of the bar's glyph
 export function usageText(u: Usage, columns: number): TextSeg[] {
   const tone = weekTone(u)
-  const look: Record<Role, TextSeg> = { used: { t: '━', c: tone }, tip: { t: '━', c: tone }, gatemark: { t: '┇', c: 'warning' },
+  const look: Record<Role, TextSeg> = { used: { t: '━', c: tone }, tip: { t: '━', c: tone }, gatemark: { t: '┇', c: 'warning' }, resumemark: { t: '┇', c: 'success' },
     calendar: { t: '┃', b: true }, track: { t: '━', d: true } }
   const segs: (TextSeg & { role: Role })[] = []
   for (const c of usageShape(u, columns)) {

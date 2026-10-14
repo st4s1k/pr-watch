@@ -48,9 +48,9 @@ test('a session with no TERM_PROGRAM, Ghostty\'s own variable set: block bars, t
 
 test('block bars in Ghostty: half blocks, the fill ending at half a cell, thin marks in their colours; elsewhere today\'s', () => {
   const week = { kind: 'usage', usage: { ...AHEAD, calendar: 28 }, thin: true } as const
-  expect(chars(drawCells(week, 35, P, 0))).toBe('─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─'.repeat(3) + '┇' + '─'.repeat(15))
+  expect(chars(drawCells(week, 35, P, 0))).toBe('─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─┇─┇' + '─'.repeat(15))   // resume, pause
   const blocks = drawCells(week, 35, P, 0, true)
-  expect(chars(blocks)).toBe('▄'.repeat(10) + '▏' + '▄'.repeat(4) + '▖' + '▄'.repeat(3) + '▏' + '▄'.repeat(15))
+  expect(chars(blocks)).toBe('▄'.repeat(10) + '▏' + '▄'.repeat(4) + '▖' + '▄▏▄▏' + '▄'.repeat(15))   // resume, pause
   expect([blocks[10]![1], blocks[19]![1], blocks[15]![1]]).toEqual([P.tick, P.warning, P.warning])   // the calendar, the gate, the fill's end
   const mini = { kind: 'mini', fraction: 0.5 } as const
   expect(drawCells(mini, 3, P, 0, true)).toEqual([['▄', P.blue], ['▖', P.blue], ['▄', P.track]])

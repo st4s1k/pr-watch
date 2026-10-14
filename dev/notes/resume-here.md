@@ -16,6 +16,18 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Afternoon of 2026-10-14 (pr-watch-dev-2; the maintainer: "use agents with clear context and check results")
+
+Live since noon: board 1.39.0 C (the Bar view's waiting row), 1.39.1 (a blank row under the bar), 1.39.2 (no zig-zag along
+the pause line), 1.39.3 (the wait line amber), 1.39.4 (the gate box quick: charts keep their picture while pressed);
+usage.py: each wait worked out from the week's course (b0e21c44). Agents running, each in a worktree, merged only after
+this session checks them: (1) the catch-up not shown when it falls after the run-out; (2) the builds' own budget
+(mockup dev/mockups/usage-builds-budget, variant A, 40 %; the maintainer: "A"): a gate mode counting the runners' own
+sessions, an even budget line, the card's rows and chart as in A, a dropdown on the gate row picking the mode. After its
+merge: switch state/gate.json to {"budget": 40, …} unless the maintainer does. Measured this week: runner builds 16 % a
+day, development by hand 7.4, PR Watch 3.7, own work 2.1, other 0.8. The Auto gate mockup (dev/mockups/usage-auto) was
+set aside for the budget.
+
 ## Night of 2026-10-14 (pr-watch-dev-2, the maintainer asleep: "don't stop, don't ask, do what you think is best",
 ## "use agents with clear context and check results, cause I won't be able to clear anymore")
 

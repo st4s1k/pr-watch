@@ -207,7 +207,7 @@ class ReviewFacts(unittest.TestCase):
         def body(*args, **env):
             found = subprocess.run([sys.executable, os.path.join(REPO, "bin", "review-status.py"), *args],
                                    env=dict(os.environ, DRY_RUN="1", **env), capture_output=True, text=True)
-            return re.sub(r"finished .*", "", found.stdout)               # the minute it ran
+            return re.sub(r"finished \d\d:\d\d UTC.*", "finished 00:00 UTC", found.stdout)   # the minute it ran
         given = body("--final", "github.com/acme/api", "7", "1", status)
         self.assertTrue(given.startswith("**Reviewed** · "), given)
         self.assertEqual(given, body("github.com/acme/api", "7", "1", status, FINAL="1"))
@@ -389,9 +389,8 @@ class WhatTheReviewDid(unittest.TestCase):
     def test_the_finished_body_is_one_line_with_the_rest_folded(self):
         session, status = self.pass_log(*self.calls())
         body = status_body(status, session, final=True)
-        first, rest = body.split("\n", 1)
-        self.assertRegex(first, r"^\*\*Reviewed\*\* · finished \d\d:\d\d UTC")
-        stepper, folded = rest.split("\n\n", 2)[1:]
+        first, stepper, folded = body.split("\n\n", 2)
+        self.assertRegex(first, r"^\*\*Reviewed\*\* · finished \d\d:\d\d UTC[^\n]*$")
         self.assertTrue(stepper.startswith("$`\\begin{array}{llllll}"), stepper)
         self.assertEqual(stepper.count("\\color{#2da44e}{\\rule{72px}{6px}}"), 6, "every step done: all green")
         self.assertTrue(folded.startswith("<details><summary><b>What the review did</b> (19 actions)</summary>\n"

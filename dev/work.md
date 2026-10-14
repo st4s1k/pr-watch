@@ -10,21 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)*
-   The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc".
-   Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page that
-   names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
-   does. Expected: like the daily groom (runner/ts/groom.ts), once a day the feature runner starts one short session
-   (state/.docswept). It reads what shipped since the last sweep (CHANGELOG and the releases' items) and checks the
-   pages those touch: README, docs/, the tour's stops, the skills' step gists and "How it works", the dev board's
-   README and specs, and the ticket board's README once it is in the repo. A picture whose page changed is re-shot
-   with the README-pictures tooling at its size, never by hand. Each drift becomes one S · docs item through
-   queue-add.py ("<page> still says <old>; it is <new> since vX.Y.Z"), bundled per page; it changes nothing itself.
-   Once a week it reads every page, not only the touched ones. One line in queue.log and on the dev board's Waiting
-   on the side ("Docs  2 queued · last 07:10"). Tests: a sweep with a release that renamed a button queues one item
-   for the page that names it; a picture of a changed page is listed for re-shooting; nothing queued when nothing
-   drifted; it runs once a day, all pages once a week. Confirmed: the maintainer's words above.
-2. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+1. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -37,7 +23,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-3. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+2. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -97,6 +83,23 @@ Nothing waits.
   as now. Usage's sentence stays. Tests (devboard/tests): a queue's line with the chart's 02:15 and its 03:40; over the
   line now: "builds wait now"; no meeting point: the go-on time alone; the from time equals the Day view's for the same
   usage. Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
+- **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues
+  each fix.** *(M · behaviour)* Parked by the tools runner on 2026-10-15 01:24: it clashes with main
+  (devboard/.claude-plugin/plugin.json): rebase it by hand. Its branch: tools/once-a-day-a-short-docs-sweep-finds-docs
+  (git log -p origin/main..tools/once-a-day-a-short-docs-sweep-finds-docs). Back into the Queue by hand once settled.
+  The item: The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images
+  docs etc". Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page
+  that names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
+  does. Expected: like the daily groom (runner/ts/groom.ts), once a day the feature runner starts one short session
+  (state/.docswept). It reads what shipped since the last sweep (CHANGELOG and the releases' items) and checks the pages
+  those touch: README, docs/, the tour's stops, the skills' step gists and "How it works", the dev board's README and
+  specs, and the ticket board's README once it is in the repo. A picture whose page changed is re-shot with the
+  README-pictures tooling at its size, never by hand. Each drift becomes one S · docs item through queue-add.py ("<page>
+  still says <old>; it is <new> since vX.Y.Z"), bundled per page; it changes nothing itself. Once a week it reads every
+  page, not only the touched ones. One line in queue.log and on the dev board's Waiting on the side ("Docs 2 queued ·
+  last 07:10"). Tests: a sweep with a release that renamed a button queues one item for the page that names it; a
+  picture of a changed page is listed for re-shooting; nothing queued when nothing drifted; it runs once a day, all
+  pages once a week. Confirmed: the maintainer's words above.
 
 ## Done
 

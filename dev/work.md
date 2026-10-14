@@ -100,6 +100,7 @@ Nothing waits.
 
 ## Done
 
+- **The resume switch picks the mode, the Day view says when builds pause and go on, and the catch-up line is thin grey.** *(M · feature)* 1320667e: built by hand by the dev session on 2026-10-14 (the maintainer: "disable that fit check when resume is on", "relevant details about time ... in day view", "or keep it gray"; each "yes"). Board 1.35.0.
 - **The resume line has its own switch and a box for its gap, and the zig-zag's row says how long builds run and wait.** *(S · feature)* f04249e8: built by hand by the dev session on 2026-10-14 (the maintainer: "I'd rather make it a toggle", "like 5% instead of 35%", "yes build it like you've shown above"). Board 1.34.0.
 - **The week runs out where a zig-zag at this week's usual pace reaches 100 %, in the week and the Day view.** *(M · feature)* c399dbd7: built by hand by the dev session on 2026-10-14 (the maintainer: the zig-zag, "the highest usage rate of change", then "yes" to the median of the 15-minute steps with use; week A, day B); hooks/zigzag.ts, dayview.ts, weekmarks.ts, usage.py --series every 15 minutes; tests first in zigzag.test.ts. Board 1.33.0.
 - **After a wait at the usage gate, builds go on only under a resume line 5 points lower, set on the board.** *(M · feature)* f2cee709: built by hand by the dev session on 2026-10-14 (the maintainer: "the unpause line … configurable as well with a gate", then "5"); usage.py --gate and state/gate-held.json, the board's gate.ts, gatebox.tsx (bare), Usage.tsx, weekchart.ts; tests first in test_usagegate.py. Board 1.32.0.

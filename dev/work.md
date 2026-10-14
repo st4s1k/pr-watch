@@ -86,42 +86,10 @@ Nothing waits.
   is removed the same way. Tests: a check like pr-watch's test_harness.Cleanup for devboard/tests and runner/ts/tests:
   after the run, no process whose command names the run's temp folders, and no new tmp* folder in $TMPDIR. Confirmed:
   the maintainer, 2026-10-14: "yes and yes".
-- **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 ·
-  go on ≈ 03:40".** *(S · polish)* Parked by the tools runner on 2026-10-14 01:21: it clashes with main
-  (devboard/.claude-plugin/plugin.json): rebase it by hand. Its branch: tools/the-queues-pause-line-says-when-builds-s
-  (git log -p origin/main..tools/the-queues-pause-line-says-when-builds-s). Back into the Queue by hand once settled.
-  The item: The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the
-  tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about
-  02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds start
-  to wait), each queue's when its item under the line can start again (the line has climbed to the use after the items
-  above it), later in the Queue because more build cost runs before its item. Today devboard/hooks/forecast.ts paused()
-  says only the go-on time. Expected: the line's words are "builds pause here from ≈ <the chart's time> · go on ≈ <its
-  own time>", the from time the same figure as the Day view's meeting point (dayview.ts, one function for both, its day
-  prefixed as the go-on time is when it is not today); when the pause has already begun (use is over the line now)
-  "builds wait now · go on ≈ …"; when the chart has no meeting point (the pace never reaches the line) only "go on ≈ …"
-  as now. Usage's sentence stays. Tests (devboard/tests): a queue's line with the chart's 02:15 and its 03:40; over the
-  line now: "builds wait now"; no meeting point: the go-on time alone; the from time equals the Day view's for the same
-  usage. Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
-- **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues
-  each fix.** *(M · behaviour)* Parked by the tools runner on 2026-10-15 01:24: it clashes with main
-  (devboard/.claude-plugin/plugin.json): rebase it by hand. Its branch: tools/once-a-day-a-short-docs-sweep-finds-docs
-  (git log -p origin/main..tools/once-a-day-a-short-docs-sweep-finds-docs). Back into the Queue by hand once settled.
-  The item: The maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images
-  docs etc". Today builders update the docs of their own item (ship.py), and nothing catches drift between items: a page
-  that names a removed button, a README picture of an old look, a skill's step gist that no longer says what the step
-  does. Expected: like the daily groom (runner/ts/groom.ts), once a day the feature runner starts one short session
-  (state/.docswept). It reads what shipped since the last sweep (CHANGELOG and the releases' items) and checks the pages
-  those touch: README, docs/, the tour's stops, the skills' step gists and "How it works", the dev board's README and
-  specs, and the ticket board's README once it is in the repo. A picture whose page changed is re-shot with the
-  README-pictures tooling at its size, never by hand. Each drift becomes one S · docs item through queue-add.py ("<page>
-  still says <old>; it is <new> since vX.Y.Z"), bundled per page; it changes nothing itself. Once a week it reads every
-  page, not only the touched ones. One line in queue.log and on the dev board's Waiting on the side ("Docs 2 queued ·
-  last 07:10"). Tests: a sweep with a release that renamed a button queues one item for the page that names it; a
-  picture of a changed page is listed for re-shooting; nothing queued when nothing drifted; it runs once a day, all
-  pages once a week. Confirmed: the maintainer's words above.
 
 ## Done
 
+- **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)* 969efaaf: built by the tools runner on 2026-10-15, parked at 01:24 only because a hand commit on main had bumped the board's version too (devboard/.claude-plugin/plugin.json); rebased and landed by hand the same night (board 1.43.0), its checks passing (tests, types, plugin, readers, runner). The pause-line item parked beside it went back to the tools inbox for a fresh build: its first build, on board 1.30, clashes with today's dayview.ts, forecast.ts and model.ts.
 - **/devboard names the board's session, never the start; a second board asks to take over.** *(S · behaviour)* Built by the board's session on 2026-10-15 (the maintainer: "why is devboard running automatically in this repo?", "don't want pr-watch-devboard-2 I want a message saying that a devboard is already running, want to stop that session and restart here?", "command /devboard full doesn't do anything"). The hooks load in every session in the clone and each took the name as it started; now /devboard names it. When another live session has the name, the pane asks in place of the board: Yes stops that session (only while it still has the name) and takes the name, No closes the pane. A name given by hand stays. /devboard full did nothing because Claude Code keeps the height a pane was last resized to (~/.claude.json, pluginPanes.inlineRows: 21), which beats any size asked; the board now says so. The /progress "not added" line no longer shows at every start. 565 board tests pass. Board 1.42.0.
 - **The gate's controls stay put: a fixed column, the words wrapped beside it; the box's number is an edit field; /devboard full.** *(M · feature)* 648e141f: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-15 (the maintainer: "the controls don't move when I change value", "<editable number only> % ^v", "it takes a couple of seconds to update the chart", "I mean full terminal window, I've split ghostty"); 559 board tests pass. Escape cannot cancel an edit on the real board (Claude Code takes it); Enter, Tab, ▲▼ or leaving the box keep it. Board 1.41.0.
 - **The board names its session pr-watch-devboard; the dev session keeps pr-watch-dev.** *(S · polish)* 0e563edb: by hand by the dev session on 2026-10-15. Board 1.40.2.

@@ -1,11 +1,12 @@
 // The week chart's marks (weekmarks.ts): where the week runs out at the gate and where the calendar catches up, their
 // times above the chart, the later one a row up when they would touch; the days from midnight; the card's lines for
-// them, a blank line before each, "no pause from" last.
+// them, a blank line before each, "no pause from" last; while builds wait, where they go on; the Bar view's words under
+// its bar, and the gate's boxes on their lines whatever the card draws above them.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { CHART_ROWS, scale, sizeOf } from '../hooks/chart.ts'
 import { dayRow } from '../hooks/components/WeekChart.tsx'
-import { inFlow } from '../hooks/layout.ts'
+import { frame, height, inFlow, type Node } from '../hooks/layout.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
 import { mix, PALETTES, type Rgb } from '../hooks/palette.ts'
 import { weekPixels } from '../hooks/weekchart.ts'
@@ -117,9 +118,43 @@ test('builds wait now: a thin green line from the dot to the resume line, a gree
   expect(find(b, 'u-gap-back')).toBeUndefined()                                     // no mark line of its own: u-back says it
 })
 
-test('Bar: in Ghostty the pick draws the one-row bar, its ticks and the boxes in their places, no picture', () => {
+// The row a card's line starts at as the terminal draws the card: its border, then every row before it, a bare string
+// a row too (layout.ts counts elements only: such a string put the gate's boxes a row too high, 2026-10-14)
+function rowOf(card: Node, key: string) {
+  let row = frame(card).y
+  for (const c of card.children || []) {
+    if (typeof c !== 'string' && c.props?.key === key) return row
+    row += typeof c === 'string' ? 1 : c.props?.position === 'absolute' ? 0 : height(c)
+  }
+  return -1
+}
+
+// Each box over the Usage card on its own line, and no bare string in the card
+function boxesOnTheirLines(b: Node) {
+  const card = must(b, 'usage')
+  expect((card.children || []).filter((c) => typeof c === 'string')).toEqual([])
+  for (const [box, line] of [['tg-gate-box', 'u-gate'], ['tg-resume-box', 'u-resume']] as const) {
+    expect([box, must(b, box).props?.top]).toEqual([box, rowOf(card, line)])
+  }
+}
+
+test("Bar: the one-row bar, the chart's news in words under it, the times in their marks' colours, the rest giving by width", () => {
+  const words = 'runs out Fri 15:20 · catches up Fri 16:00 · builds run about 7 h, wait about 8 h'
   const bar = board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart: 'bar' })
   const rows = inFlow(must(bar, 'usage')).map((n) => n.props?.key)
   expect([must(bar, 'week').type, rows.includes('week-chart')]).toEqual(['Raster', false])
-  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 2)).toEqual(['week', 'u-gap-week'])
+  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 3)).toEqual(['week', 'u-bar-words', 'u-gap-week'])
+  expect(said(must(bar, 'u-bar-words'))).toBe(words)
+  expect(runs(must(bar, 'u-bar-words')).filter(([, c]) => c !== 'inactive')).toEqual([['Fri 15:20', 'error'], ['Fri 16:00', undefined]])
+  expect(said(must(board({ ...SHIPPING, usage: U }, 100), 'u-bar-words'))).toBe(words)          // no pictures: the same words
+  expect(said(must(board({ ...SHIPPING, usage: U }, 140, { pictures: true, chart: 'bar' }), 'u-bar-words')))
+    .toBe('runs out Fri 15:20 · catches up Fri 16:00')                                    // a narrower card: the turn gives
+  expect(find(board({ ...SHIPPING, usage: { ...U, series: undefined } }, 100), 'u-bar-words')).toBeUndefined()   // no hours read
 })
+
+test("the gate's boxes sit on their lines whatever the card draws above them: the bar and its words, the week, the day", () => {
+  for (const chart of ['bar', 'week', 'day'] as const) boxesOnTheirLines(board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart }))
+  boxesOnTheirLines(board({ ...SHIPPING, usage: U }, 100))                                  // no pictures: the bar
+  boxesOnTheirLines(board({ ...SHIPPING, usage: { ...U, gate_points: 30 } }, 100, { pictures: true }))   // builds wait: u-back too
+})
+

@@ -149,7 +149,7 @@ export type Usage = {
   week_unit?: number                               // M units in 1 % of the week (usage.py's calibration)
   window_unit?: number                             // M units in 1 % of the 5-hour window
   pace_line?: PaceLine                             // where the calendar is 0 % and 100 %, and the read's time
-  series?: WeekSeries                              // the week hour by hour, read only for Ghostty's chart
+  series?: WeekSeries                              // the week hour by hour, read while the pane is open
 }
 
 // What each runner used of the week so far by its own sessions (builds, fixes, rebases and their agents), M units;

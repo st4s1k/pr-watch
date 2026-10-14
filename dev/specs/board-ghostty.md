@@ -20,6 +20,10 @@ left today, middle block bars, right block bars and the chart. Build the right o
   half height). The marks (the calendar) are a thin full-height line (▏) in the text colour, the gate's in amber.
   The journey (the tests job's bar too) has no mark: its fill ends at now (2026-10-12, the maintainer, on a now
   cell's thin line with empty space each side: "what is the now gap?").
+- The Usage card's week bar (`thin`, the Bar view's) reads like the 5-hour window's above it: each mark a whole cell
+  (█) in its colour, the calendar white, the pause amber, the resume green, so the bar runs on at it with no gap and
+  the mark stands over it (the maintainer, 2026-10-14, on the Bar view's bar: "the segment bars are weird thin, but
+  with big space"). The calm one-line week (UsageLine) keeps the thin ▏ marks.
 - Motion stays as it is (paint.ts / motion.ts: the light along a running stage, 8 frames a second): only the glyphs
   change.
 
@@ -34,7 +38,8 @@ left today, middle block bars, right block bars and the chart. Build the right o
 - The pixels are the board's own: RGBA (`{ rgba, width, height }`, at 2x the cells for a sharp line), drawn by a small
   pure function (lines, a dashed line, an area, a dot), tested on its pixels. Built (2026-10-12): a cell is 16 by 32
   pixels (`hooks/weekchart.ts`, on `hooks/pixels.ts`); `usage.py --series` is kept a minute in
-  `state/.progress-series`, as the usage line is, and run only while the pane is open; the dashed pause line ends where
+  `state/.progress-series`, as the usage line is, and run only while the pane is open (in any terminal since the Bar
+  view's words, 2026-10-14); the dashed pause line ends where
   the week's last 12 h start. Nothing blits the picture: the pane, drawn again, gives the same source while no number
   changed, and the terminal gets nothing new. No text inside the picture: the day names
   are a terminal text row under it, in the board's font; the % stays on the Week line above it.
@@ -88,6 +93,14 @@ estimate visually when my usage runs out and the segments would be more granular
 `usage-day-accepted.png`.
 - The card's "Week" becomes a dropdown, "Week ▾": Week, Day (`ui/Dropdown.tsx`), the pick kept across reloads in
   $.state (`hooks/listsio.ts`). Only where the week is a chart; elsewhere the card stays as it is.
+- Bar, its third pick (the maintainer, 2026-10-14: "I want to be able to switch between ghostty and regular view, if it
+  is possible to display some of the new info we added to the usage on the linear view would be nice", then "yes"):
+  the one-row bar, and under it, as under the bar in every other terminal, the chart's news in words: "runs out Fri
+  13:30 · catches up Fri 20:30 · builds run about 6 h, wait about 8 h", the run-out time red, the catch-up's white,
+  the rest giving by width (`WeekChart.tsx` barWords); none without the week's hours. While builds wait, the line under
+  the gate says when they go on. A first try (dev/parked/bar-view.patch) showed "about NaN h" and put the gate's boxes
+  a row too high: a helper named `h` hid JSX's own `h`, so the row was a bare string, which the box placing does not
+  count. No .tsx file names anything `h` (`tests/test_jsxname.py`); the boxes are tested on their lines in every view.
 - Day draws the week's day that holds now, from the reset's hour to the same hour next day (08:00 to 08:00 for a reset
   at 07:59): a faint line at every hour, a stronger one every 3 h, the hours under it every 3 h ("08 11 14 …"). Its
   height runs from the day's first value (down to 10 %) to the pause line at the day's end (up to 10 %; 100 % where

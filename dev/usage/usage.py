@@ -8,9 +8,10 @@
                               expected cost), both in % of the week, counted only with the resume line off
                               ("resume": false; the maintainer, 2026-10-14: "disable that fit check when resume is
                               on"), is over the pace line plus its points (0 by
-                              default); after such a wait, until it fits under the resume line, gate.json's gap (5
-                              by default) lower (state/gate-held.json); never in the last 12 h before the weekly
-                              reset; POINTS only without gate.json
+                              default); once the week went over that line, until it is under the resume line,
+                              gate.json's gap (5 by default) lower, worked out again from the week's course at each
+                              ask (waited() below; state/gate-held.json only tells the dev board); never in the last
+                              12 h before the weekly reset; POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
     usage.py --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series() below)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
@@ -256,40 +257,80 @@ def resume_points(points, rule):
     return max(0.0, points - gap)
 
 
-def held(week_reset):
-    """A wait began this week and has not ended: builds go on only under the resume line (state/gate-held.json)."""
+def course(rows, used, begin, now):
+    """The week's course: [(moment, % of the week used)], SERIES_STEP apart from `begin` (where the pace line starts),
+    the last one `now` at `used` (the week as the gate reads it, live: the whole % with its tenths): the replies' units
+    since `begin` added up, scaled so they end at it. series() draws it; waited() walks the gate along it."""
+    rows = sorted((r[0], r[1]) for r in rows if begin <= r[0] <= now)
+    total = sum(u for _, u in rows)
+    scale = used / total if total else 0              # the replies' units in % of the week as the gate reads it
+    points, spent, i, at = [], 0.0, 0, begin
+    while at < now:
+        while i < len(rows) and rows[i][0] <= at:
+            spent, i = spent + rows[i][1], i + 1
+        points.append((at, spent * scale))
+        at += SERIES_STEP
+    return points + [(now, used)]
+
+
+def waited(rows, used, week_reset, now, points, rule):
+    """Whether builds wait now, worked out again at every look from the week's own course (course() above), nothing
+    remembered between looks (the maintainer, 2026-10-14: "don't rely on crossing over event, it can be already crossed
+    over"; a long build crossed the pause line with nobody looking, the next ask found the line caught up and builds
+    went on: "I thought it was supposed to unpause in 8 hours"). Walking the course forward, a wait starts where the
+    week is over the pause line (the calendar there plus the points) and ends where it is at or under the resume line
+    (resume_points); none in the week's last 12 h or with the gate off; with the resume line off, over the pause line
+    now is all it takes.
+    gate.json as it is now counts for the whole week: a pause moved below the use waits until the resume line reaches
+    it. `rows`: the last 7 days' replies, None when they cannot be read (then only now counts). When the wait now
+    began, None when builds go on."""
+    if rule.get("on") is False:
+        return None
+    start = line_start(week_reset, now)
+    span, opens = week_reset - start, week_reset - timedelta(hours=FREE_HOURS)
+    resume, since = resume_points(points, rule), None
+    for at, y in course(rows or [], used, start, now):
+        calendar = (at - start) / span * 100             # as gate() reads it
+        if at >= opens:
+            since = None
+        elif since is None and y > calendar + points:
+            since = at
+        elif since is not None and y <= calendar + resume:
+            since = None
+    return since
+
+
+def hold(week_reset, since):
+    """What the dev board reads (state/gate-held.json, its gate_held): while builds wait, when the wait began and its
+    week; removed when they go on. Nothing reads it to decide: waited() works it out at every look."""
+    if since:
+        tmp = f"{paths.GATE_HELD}.{os.getpid()}.tmp"     # its own: the gate and the board's run may write at once
+        with open(tmp, "w") as out:
+            json.dump({"since": since.isoformat(), "week_reset": week_reset.isoformat()}, out)
+        os.replace(tmp, paths.GATE_HELD)
+    else:
+        try:
+            os.remove(paths.GATE_HELD)
+        except FileNotFoundError:
+            pass
+
+
+def watch(rows, used, week_reset, now, points, rule):
+    """The gate's look at the week, before each build (--gate) and each minute the dev board reads it (the plain run):
+    whether builds wait (waited() above), told to the board (hold()); the line a build must fit under now, in points
+    above the pace line: the resume line while builds wait, else the pause line."""
+    since = waited(rows, used, week_reset, now, points, rule)
+    hold(week_reset, since)
+    return resume_points(points, rule) if since else points
+
+
+def week_rows(now):
+    """The last 7 days' replies, as the plain run reads them each minute (the same cache); None when a log cannot be
+    read (one gone while read, two runs at once)."""
     try:
-        return same_reset(parse(json.load(open(paths.GATE_HELD))["week_reset"]), week_reset)
-    except (OSError, ValueError, KeyError, TypeError):
-        return False
-
-
-def hold(week_reset, now, waits):
-    """--gate's wait begins (written, with when and its week) or ends (removed)."""
-    if waits:
-        json.dump({"since": now.isoformat(), "week_reset": week_reset.isoformat()}, open(paths.GATE_HELD, "w"))
-    elif os.path.exists(paths.GATE_HELD):
-        os.remove(paths.GATE_HELD)
-
-
-def gate_line(points, rule, week_reset):
-    """The line a build must fit under now: the resume line while a wait holds, else the pause line."""
-    return resume_points(points, rule) if held(week_reset) else points
-
-
-def watch(used, week_reset, now, points, rule):
-    """The plain run's look at the gate, each minute the dev board reads it: a wait starts as soon as the week is over
-    the pause line, not only when a build asks (the maintainer, 2026-10-14: "I thought it was supposed to unpause in 8
-    hours": the line was crossed during a long build, and the next build found it under again), and ends once the week
-    is under the resume line. Nothing without gate.json, with the gate off, or in the week's last 12 h."""
-    if not rule or rule.get("on") is False:
-        if rule:
-            hold(None, now, False)
-        return
-    waiting = held(week_reset)
-    g = gate(used, week_reset, now, resume_points(points, rule) if waiting else points)
-    if g["waits"] != waiting:
-        hold(week_reset, now, g["waits"])
+        return load_all(now - timedelta(days=7))
+    except (OSError, ValueError):
+        return None
 
 
 def gate(used, week_reset, now, points, need=0.0):
@@ -412,7 +453,7 @@ def live_week(real, now, rows=None):
 def week_now(now, rows=None):
     """(the week's % used, its reset): live with its tenths, else the last reading plus what was used since, else the
     calibration's estimate (after a refill, what was used since it); None with no calibration. `rows`: the last 7
-    days' replies when already read."""
+    days' replies when already read (enough: the week and its last reading are within them)."""
     real = live(now)
     if real:
         return live_week(real, now, rows), real["week_reset"]
@@ -420,7 +461,7 @@ def week_now(now, rows=None):
         cal = json.load(open(CALIBRATION))
     except (OSError, ValueError):
         return None
-    rows = load_all(now - timedelta(days=8))
+    rows = load_all(now - timedelta(days=8)) if rows is None else rows
     kept = from_anchor(rows, cal, now)
     if kept:
         return kept["week"], kept["week_reset"]
@@ -432,11 +473,10 @@ def week_now(now, rows=None):
 def series(now):
     """The week every 15 minutes, for the dev board's chart in Ghostty (specs/board-ghostty.md; the maintainer,
     2026-10-14: "for the day view it's more rough ... maybe we should take 15 to 30 min"): {"points": [[x, y], ...]
-    with x in % of the week's time from its start (Monday to Monday) and y in % of the week used, SERIES_STEP apart from
-    where the pace line starts and the last one now, ending at the week as the gate reads it (live: the whole % with
-    its tenths); "from": where the pace line starts (a refill, else 0); "opens": where the week's last 12 h start;
-    "days": each day's name from the start; "start": when the week started (ISO), for the Day view's hours}. None
-    with no numbers."""
+    with x in % of the week's time from its start (Monday to Monday) and y in % of the week used: the week's course
+    (course(), the one the gate walks); "from": where the pace line starts (a refill, else 0); "opens": where the
+    week's last 12 h start; "days": each day's name from the start; "start": when the week started (ISO), for the Day
+    view's hours}. None with no numbers."""
     rows = load_all(now - timedelta(days=7))          # as the plain run each minute, so the cache keeps the same files
     week = week_now(now, rows)
     if not week:
@@ -446,16 +486,7 @@ def series(now):
     span = (week_reset - start).total_seconds()
     def x(at):
         return round((at - start).total_seconds() / span * 100, 2)
-    rows = sorted((r[0], r[1]) for r in rows if begin <= r[0] <= now)
-    total = sum(u for _, u in rows)
-    scale = used / total if total else 0              # the replies' units in % of the week as the gate reads it
-    points, spent, i, at = [], 0.0, 0, begin
-    while at < now:
-        while i < len(rows) and rows[i][0] <= at:
-            spent, i = spent + rows[i][1], i + 1
-        points.append([x(at), round(spent * scale, 2)])
-        at += SERIES_STEP
-    points.append([x(now), round(used, 2)])
+    points = [[x(at), round(y, 2)] for at, y in course(rows, used, begin, now)]
     return {"points": points, "from": x(begin), "opens": x(week_reset - timedelta(hours=FREE_HOURS)),
             "days": [f"{(start + timedelta(days=d)).astimezone():%a}" for d in range(7)], "start": start.isoformat()}
 
@@ -482,24 +513,23 @@ def main(argv):
         if not rule and given is not None:               # claude for the whole week")
             points = given
         if rule.get("on") is False:                      # the devboard's Gate switch off: builds never pause
-            hold(None, now, False)                       # (the maintainer, 2026-10-06: "how about adding a toggle for the gate?")
+            hold(None, None)                             # (the maintainer, 2026-10-06: "how about adding a toggle for the gate?")
             return
         override = paths.state("gate-override")
         if os.path.exists(override) and open(override).read().strip() == now.astimezone().strftime("%Y-%m-%d"):
             return
-        week = week_now(now)
+        rows = week_rows(now)                            # read once: the week's figure and its course
+        week = week_now(now, rows)
         if not week:
             return                                       # no calibration: no gate (say so elsewhere)
         used, week_reset = week
-        waiting = held(week_reset)
-        line = resume_points(points, rule) if waiting else points
+        line = watch(rows, used, week_reset, now, points, rule)   # the resume line while builds wait
         if rule.get("resume") is not False:              # the resume line on: the two lines alone, no cost counted
             cost = running = 0.0
         g = gate(used, week_reset, now, line, cost + running)
-        if not waiting or not g["waits"]:
-            hold(week_reset, now, g["waits"])
         if g["waits"]:
-            slack = (f", {points:.0f} % allowed" if points else "") + (f", {line:.0f} % to go on after a pause" if waiting else "")
+            slack = ((f", {points:.0f} % allowed" if points else "")
+                     + (f", {line:.0f} % to go on after a pause" if line != points else ""))
             needs = (f" The builds running still need about {running:.1f} % and this one about {cost:.1f} %."
                      if cost or running else "")
             back = f"Room about {when(g['back'], now)}, n" if g["back"] else "N"
@@ -525,13 +555,13 @@ def main(argv):
     real = live(now)
     if real:
         used = live_week(real, now, rows)                # the gate's figure: its pace and times, the shown % whole
-        watch(used, real["week_reset"], now, points, rule)
+        line = watch(rows, used, real["week_reset"], now, points, rule)
         days_left = max((real["week_reset"] - now).total_seconds() / 86400, 0.01)
         in_win = (f"{real['window']:.0f} % of this 5 h window (resets {real['window_reset'].astimezone():%H:%M})"
                   if real["window_reset"] else "0 % of this 5 h window (none open)")
         est = (f"  {in_win} · "
                f"{real['week']:.0f} % of the week (resets {real['week_reset'].astimezone():%a %d %H:%M}), "
-               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {pace(used, real['week_reset'], now, gate_line(points, rule, real['week_reset']))}"
+               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {pace(used, real['week_reset'], now, line)}"
                f"{said_tenths(used, real['week'])} (live, from Anthropic)")
         try:                                             # keep the estimate honest for when live() fails
             week_units = total(line_start(real["week_reset"], now))   # after a refill, the % counts from it
@@ -548,23 +578,23 @@ def main(argv):
         cal = json.load(open(CALIBRATION))
         kept = from_anchor(rows, cal, now)
         if kept:
-            watch(kept["week"], kept["week_reset"], now, points, rule)
+            line = watch(rows, kept["week"], kept["week_reset"], now, points, rule)
             days_left = max((kept["week_reset"] - now).total_seconds() / 86400, 0.01)
             in_win = (f"≈ {kept['window']:.0f} % of this 5 h window (resets {kept['window_reset'].astimezone():%H:%M})"
                       if kept["window"] is not None else "the 5 h window of the last reading has ended")
             est = (f"  {in_win} · ≈ {kept['week']:.0f} % of the week (resets {kept['week_reset'].astimezone():%a %d %H:%M}), "
-                   f"{(100 - kept['week']) / days_left:.0f} % a day left to spend; {pace(kept['week'], kept['week_reset'], now, gate_line(points, rule, kept['week_reset']))} "
+                   f"{(100 - kept['week']) / days_left:.0f} % a day left to spend; {pace(kept['week'], kept['week_reset'], now, line)} "
                    f"(from the reading of "
                    f"{kept['since'].astimezone():%a %H:%M} on)")
             raise KeyError("anchored")
         week_reset, start, end = windows(rows, cal, now)
         week_pct = total(line_start(week_reset, now)) / cal["week_per_pct"]
         days_left = max((week_reset - now).total_seconds() / 86400, 0.01)
-        watch(week_pct, week_reset, now, points, rule)
+        line = watch(rows, week_pct, week_reset, now, points, rule)
         in_window = (f"≈ {total(start) / cal['window_per_pct']:.0f} % of this 5 h window (resets {end.astimezone():%H:%M})"
                   if start else "no 5 h window open")
         est = (f"  {in_window} · ≈ {week_pct:.0f} % of the week (resets {week_reset.astimezone():%a %d %H:%M}), "
-               f"{(100 - week_pct) / days_left:.0f} % a day left to spend; {pace(week_pct, week_reset, now, gate_line(points, rule, week_reset))}")
+               f"{(100 - week_pct) / days_left:.0f} % a day left to spend; {pace(week_pct, week_reset, now, line)}")
     except (OSError, ValueError, KeyError):
         if est is None:
             est = "  (no calibration: usage.py --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage)"

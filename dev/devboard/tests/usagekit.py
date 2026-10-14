@@ -72,7 +72,11 @@ class UsageCase(unittest.TestCase):
         return read(live)
 
     def replies(self, *spent):
-        """A session log under the temp HOME: (when, units) each, as output tokens (5 units each)."""
+        """A session log under the temp HOME: (when, units) each, as output tokens (5 units each); usage.py's cache
+        dropped (a log written again within the same second at the same size would read as the one before)."""
         lines = [json.dumps({"timestamp": at.isoformat(), "requestId": f"r{i}", "message": {
             "id": f"m{i}", "model": "claude-opus", "usage": {"output_tokens": units / 5}}}) for i, (at, units) in enumerate(spent)]
         write(os.path.join(self.d, ".claude", "projects", "x", "s.jsonl"), "\n".join(lines) + "\n")
+        cache = os.path.join(self.d, "usage", "usage-cache.json")
+        if os.path.exists(cache):
+            os.remove(cache)

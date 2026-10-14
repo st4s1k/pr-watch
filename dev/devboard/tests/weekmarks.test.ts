@@ -88,3 +88,10 @@ test('the card: the times above the chart, a line for each mark with a blank lin
     'no pause from Sun 19:59'])
 })
 
+
+test('Bar: in Ghostty the pick draws the one-row bar, its ticks and the boxes in their places, no picture', () => {
+  const bar = board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart: 'bar' })
+  const rows = inFlow(must(bar, 'usage')).map((n) => n.props?.key)
+  expect([must(bar, 'week').type, rows.includes('week-chart')]).toEqual(['Raster', false])
+  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 2)).toEqual(['week', 'u-gap-week'])
+})

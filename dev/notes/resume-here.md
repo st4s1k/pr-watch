@@ -26,7 +26,10 @@ row). Delegated to a fresh agent in its own worktree (results checked by this se
    "builds go on about …, in about 18 h". Board 1.37.0.
 2. The Bar view's words row (dev/parked/bar-view.patch): find and fix the three faults, bring it back; the Bar view's
    week bar reads like the 5-hour window's ("the segment bars are weird thin, but with big space"). Board 1.38.0.
-Then: merge after ./check.sh passes, push, Done entries in dev/work.md, this note updated. Not started tonight (needs
+Then: merge after ./check.sh passes, push, Done entries in dev/work.md, this note updated. If this session was cleared before
+that: `git worktree list` shows the agent's worktree (under .claude/worktrees or similar) and its branch; check its
+commits (`git log main..<branch>`), run `cd <worktree>/dev/devboard && ./check.sh --no-update` there, then merge into
+main and push. Not started tonight (needs
 the maintainer): the zig-zag's waits climbing at PR Watch's own pace while builds wait.
 
 ## Hand-over, 2026-10-14 ~03:00 (pr-watch-dev-2, before /clear: the usage gate's chart and resume line)

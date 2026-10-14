@@ -49,14 +49,14 @@ type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; m
 export type Calls = {
   runs: string[][]; reads: number; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
   painted: Record<string, string>   // the cells each key was last repainted with
-  writes: [string, string][]; opened: Record<string, unknown>[]; renamed: string[]
+  writes: [string, string][]; opened: Record<string, unknown>[]; renamed: string[]; closed: string[]
 }
 type Answers = BoardData[] | ((calls: Calls) => BoardData)
 
 // The stubs every test needs; `answers` is what the reader gives, read after read (the last one repeats)
 export function stubs(on: On, answers: Answers, opts: Options = {}) {
   const calls: Calls = { runs: [], reads: 0, status: [], registered: [], toasts: [], asked: [], blits: [], painted: {}, writes: [], opened: [],
-    renamed: [] }
+    renamed: [], closed: [] }
   const ok = (stdout: string, exitCode = 0, stderr = '') =>
     ({ value: { exitCode, stdout, stderr, isStdoutTruncated: false, isStderrTruncated: false } })
   on('fs.write', ($, e) => {
@@ -134,7 +134,10 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     calls.opened.push({ ...e })
     return { value: { isPlaced: true } } as never
   })
-  on('ui.close', () => ({ value: undefined }) as never)
+  on('ui.close', ($, e) => {
+    calls.closed.push(e.id)
+    return { value: undefined } as never
+  })
   on('tool.call', ($, e) => {
     if (e.tool !== 'AskUserQuestion') return { result: '' } as never
     const question = (e as unknown as { questions: { question: string }[] }).questions[0]?.question || ''

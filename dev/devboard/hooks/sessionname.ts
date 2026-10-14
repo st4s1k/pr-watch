@@ -1,34 +1,36 @@
-// The board names its session (the maintainer, 2026-10-07: "can the devboard upon start run /rename pr-watch-dev?";
-// 2026-10-15: "I want the rename in devboard to call the session pr-watch-devboard", the board in its own session,
-// the dev session keeping pr-watch-dev): a second after the session starts, it runs /rename pr-watch-devboard, so
-// messages from other sessions find the board's session by name. A name another session on this Mac carries is
-// skipped: a second session there becomes pr-watch-devboard-2, the next pr-watch-devboard-3. A session that already carries one of these names (a reload, a resume) or a
-// name you gave it by hand keeps it. The names come from Claude Code's own records, ~/.claude/sessions/<pid>.json,
-// each counted only while its process runs (a crashed session leaves its record behind).
+// The board names its session pr-watch-devboard, so messages from other sessions find the board's session by name (the
+// maintainer, 2026-10-07: "can the devboard upon start run /rename pr-watch-dev?"; 2026-10-15: "I want the rename in
+// devboard to call the session pr-watch-devboard"). /devboard names it, never the start: the hooks load in every
+// session in the clone, and each took the name ("why is devboard running automatically in this repo?"). A session that
+// already carries the name (a reload, a resume) or a name given by hand keeps it. When another live session has the
+// name, there is no pr-watch-devboard-2 ("I want a message saying that a devboard is already running, want to stop that
+// session and restart here?"): the pane asks in place of the board (components/TakeOver.tsx). Yes stops that session
+// (kill: only one still named pr-watch-devboard) and takes the name; No closes the pane. The names come from Claude
+// Code's own records, ~/.claude/sessions/<pid>.json, each counted only while its process runs (a crashed session
+// leaves its record behind).
 import type { EngineInterface, On } from 'claude-code'
-import { board } from './state.ts'
+import { forgetLaid } from './laid.ts'
+import { PANE } from './state.ts'
 
 export const NAME = 'pr-watch-devboard'
-const AFTER_MS = 1000                        // after the start, so the hook never holds the session up
+const RENAME_MS = 0                          // on the next tick: never a command inside the /devboard command
 
 // One record of ~/.claude/sessions: what this file reads of it
-export type SessionRecord = { pid?: number; sessionId?: string; name?: string; nameSource?: string }
+export type SessionRecord = { pid?: number; sessionId?: string; name?: string; nameSource?: string; cwd?: string }
+
+// The question the pane asks: the session that holds the name, and the home folder, for ~ in its folder
+export const asking = { held: null as SessionRecord | null, home: '' }
 
 const isOurs = (name: string) => name === NAME || new RegExp('^' + NAME + '-\\d+$').test(name)
 
-// The first of pr-watch-devboard, pr-watch-devboard-2, -3, … that no name in <taken> is
-export function freeName(taken: readonly string[]) {
-  for (let n = 1; ; n++) {
-    const name = n === 1 ? NAME : NAME + '-' + n
-    if (!taken.includes(name)) return name
-  }
-}
+// Whether /devboard gives this session the name: not when it has it, nor when it carries a name given by hand
+export const takesName = (own: SessionRecord | undefined) =>
+  !own?.name || (own.name !== NAME && (isOurs(own.name) || own.nameSource !== 'user'))
 
-// The name to give this session, or '' when it keeps its own: one of ours, or one given by hand (/rename)
-export function nameFor(own: SessionRecord | undefined, others: readonly SessionRecord[]) {
-  if (own?.name && (isOurs(own.name) || own.nameSource === 'user')) return ''
-  return freeName(others.map((r) => r.name || ''))
-}
+// The other live session that has the name, if one does
+export const holderOf = (live: readonly SessionRecord[]) => live.find((r) => r.name === NAME)
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 // Every session record on this Mac; one half-written or gone is skipped
 async function records($: EngineInterface, dir: string) {
@@ -51,25 +53,72 @@ async function running($: EngineInterface, pids: number[]) {
   return new Set(stdout.split(/\s+/).filter(Boolean).map(Number))
 }
 
-async function nameSession($: EngineInterface) {
+// This session's record, the other sessions whose process runs, and the home folder
+async function sessions($: EngineInterface) {
+  const home = (await $.env.get('HOME')) || ''
+  const id = await $.session.id()
+  const all = await records($, home + '/.claude/sessions')
+  const others = all.filter((r) => r.sessionId !== id && Number(r.pid) > 0)
+  const live = await running($, others.map((r) => Number(r.pid)))
+  return { own: all.find((r) => r.sessionId === id), live: others.filter((r) => live.has(Number(r.pid))), home }
+}
+
+function renameSoon($: EngineInterface) {
+  $.clock.after(RENAME_MS, () => $.command.run({ command: 'rename', args: NAME })
+    .catch((err) => $.ui.log('devboard: the session not named: ' + message(err))))
+}
+
+// /devboard, before the pane opens: the session takes the name, or the pane asks first. A failed read names nothing
+// and the board opens
+export async function claimName($: EngineInterface) {
+  asking.held = null
   try {
-    const home = await $.env.get('HOME')
-    const id = await $.session.id()
-    const all = await records($, home + '/.claude/sessions')
-    const others = all.filter((r) => r.sessionId !== id && Number(r.pid) > 0)
-    const live = await running($, others.map((r) => Number(r.pid)))
-    const name = nameFor(all.find((r) => r.sessionId === id), others.filter((r) => live.has(Number(r.pid))))
-    if (name) await $.command.run({ command: 'rename', args: name })
+    const s = await sessions($)
+    if (!takesName(s.own)) return
+    asking.held = holderOf(s.live) || null
+    asking.home = s.home
+    if (!asking.held) renameSoon($)
   } catch (err) {
-    $.ui.log('devboard: the session not named: ' + (err instanceof Error ? err.message : String(err)))
+    $.ui.log('devboard: the session not named: ' + message(err))
   }
 }
 
-// Its own session.start, matched to the sessions a person is at; only where the board runs (register.tsx sets it)
+function asked($: EngineInterface, held: SessionRecord | null) {
+  asking.held = held
+  forgetLaid()
+  $.ui.invalidate('ui.render')
+}
+
+// Yes: read again, stop the session only while it still has the name, then take it. Another session that took the
+// name meanwhile is asked about in its place; a stop that fails keeps the question and says why
+export async function takeOver($: EngineInterface) {
+  const held = asking.held
+  if (!held) return
+  try {
+    const now = holderOf((await sessions($)).live)
+    if (now && now.pid !== held.pid) return asked($, now)
+    if (now) {
+      const r = await $.process.run(['/bin/kill', String(now.pid)], { timeoutMs: 10000 })
+      if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
+    }
+  } catch (err) {
+    $.ui.toast('Could not stop that session: ' + message(err))
+    return
+  }
+  asked($, null)
+  renameSoon($)
+}
+
+// No: nothing runs here
+export function keepThere($: EngineInterface) {
+  asked($, null)
+  return $.ui.close({ id: PANE })
+}
+
+// The pane closed by its ✕: the question goes with it
 export function registerSessionName(on: On) {
-  on('session.start', { isInteractive: true }, async ($, e, next) => {
-    const out = await next(e)
-    if (board.tools) $.clock.after(AFTER_MS, () => nameSession($))
-    return out
+  on('ui.close', { id: PANE }, async ($, e, next) => {
+    asking.held = null
+    return next(e)
   })
 }

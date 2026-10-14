@@ -13,6 +13,7 @@ import { atom, read as readState, update } from 'claude-code'
 import type { Elements, EngineInterface, On } from 'claude-code'
 import type { RunnerSession } from './model.ts'
 import { Board, type BoardActions } from './components/Board.tsx'
+import { TakeOver } from './components/TakeOver.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
 import { afterRead, gateSettled } from './gate.ts'
 import { registerInput, setGateMode } from './input.ts'
@@ -22,7 +23,8 @@ import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
 import { registerLists } from './listsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
-import { registerSessionName } from './sessionname.ts'
+import { asking, claimName, keepThere, registerSessionName, takeOver } from './sessionname.ts'
+import { tellKeptHeight } from './keptsize.ts'
 import { registerSwitches } from './switches.ts'
 import { registerMotion } from './motion.ts'
 import { registerTerminal } from './terminal.ts'
@@ -282,12 +284,13 @@ export function register(on: On) {
       await tell($)
     })
     $.clock.after(1000, () => refresh($))       // the status line from the start, without holding the session up
-    // Last: register throws on a taken name (/progress: the progress skill's, which the command.run hook answers anyway)
+    // Last: register throws on a taken name (/progress: the progress skill's, which the command.run hook answers anyway,
+    // so no line for it: it showed at every start)
     for (const spec of COMMANDS) {
       try {
         await $.command.register({ ...spec, immediate: true })
       } catch (err) {
-        $.ui.log('devboard: /' + spec.name + ' not added: ' + message(err))
+        if (spec.name !== 'progress') $.ui.log('devboard: /' + spec.name + ' not added: ' + message(err))
       }
     }
     return next(e)
@@ -298,12 +301,14 @@ export function register(on: On) {
   // last saw it, else as tall as the layout lets it (the engine caps a request at that)
   on('command.run', { command: 'devboard' }, async ($, e) => {
     if (!board.tools) return { text: 'devboard runs only in a pr-watch clone and its folders.' }
+    await claimName($)                         // the session's name, or the question in place of the board
     board.isOpen = true
     forgetLaid()                               // opened, it is laid out afresh
     refresh($)                                 // not awaited: a slow first read must not hold the command past its budget
     const full = e.args.trim() === 'full' ? { columns: e.presentation.columns, rows: look.rows || FULL_ROWS } : { rows: 40 }
     const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, ...full })
     if (placed && placed.isPlaced === false) $.ui.toast('The dev board waits: ' + placed.reason)
+    else if ('columns' in full) await tellKeptHeight($, full.rows)
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
 
@@ -335,7 +340,8 @@ export function register(on: On) {
       palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moves: e.surface === 'terminal' && !look.reducedMotion,
       pictures: look.pictures, blocks: look.blocks, moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null }, folds: view.folds }
     const width = cols - 2 * PAD.x
-    const laid = laidFor(width, context, () => drawWith(context, () => <Board data={board.data} width={width} problem={board.problem}
+    const laid = laidFor(width, context, () => drawWith(context, () => asking.held ? <TakeOver held={asking.held} home={asking.home}
+      data={board.data} problem={board.problem} width={width} on={{ yes: () => takeOver($), no: () => keepThere($) }} /> : <Board data={board.data} width={width} problem={board.problem}
       on={actions($)} view={{ toggles: view.toggles, tops: view.tops, selected: view.selected, picks: view.picks, previews: view.previews, notes: board.notes,
         chart: view.chart, models: look.models, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
     look.moving = laid.moving

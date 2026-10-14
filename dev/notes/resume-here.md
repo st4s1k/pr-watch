@@ -56,7 +56,7 @@ Next, all four confirmed by the maintainer ("yes build", "yes"), not built yet:
    some of the new info we added to the usage on the linear view would be nice". Idea: "Week ▾" gets a third pick, Bar
    (in Ghostty), and the one-row bar view gains a words row: runs out Fri 13:00 · catches up Fri 19:00 · builds run
    about 6 h, wait about 8 h · resume 60 %. Show the 3-line wording first.
-Done of these (2026-10-14, uncommitted until the checks pass): 1, 2 and 3.
+Done of these: 1 to 4 (dev board 1.35.0, 1320667e); the Usage tab item (WORK.md 49) takes them all (fbd99818). Open: 5.
 
 Waiting for the maintainer:
 - PR Watch's own reviews keep spending while builds wait: draw each wait as a slow climb at the pace of the hours when

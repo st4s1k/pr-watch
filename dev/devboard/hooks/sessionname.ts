@@ -13,6 +13,7 @@ import { forgetLaid } from './laid.ts'
 import { PANE } from './state.ts'
 
 export const NAME = 'pr-watch-devboard'
+const DEV = 'pr-watch-dev'                   // the dev session's name, given by hand
 const RENAME_MS = 0                          // on the next tick: never a command inside the /devboard command
 
 // One record of ~/.claude/sessions: what this file reads of it
@@ -30,20 +31,55 @@ export const takesName = (own: SessionRecord | undefined) =>
 // The other live session that has the name, if one does
 export const holderOf = (live: readonly SessionRecord[]) => live.find((r) => r.name === NAME)
 
+// Whether the status line shows with the board closed: only in the board's own session and the dev session, never in
+// the clone's other sessions (the maintainer, 2026-10-15: "so about that devboard info in a terminal without a
+// devboard, what's up with that?")
+export const showsStatus = (name: string | undefined) => name === NAME || name === DEV
+
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+// One session record; null when half-written or gone
+async function recordAt($: EngineInterface, path: string): Promise<SessionRecord | null> {
+  try {
+    return JSON.parse(String(await $.fs.read(path)))
+  } catch (err) {
+    return null
+  }
+}
+
+async function jsonFiles($: EngineInterface, dir: string) {
+  return (await $.fs.list(dir)).filter((f) => f.kind === 'file' && f.name.endsWith('.json')).map((f) => dir + '/' + f.name)
+}
 
 // Every session record on this Mac; one half-written or gone is skipped
 async function records($: EngineInterface, dir: string) {
-  const files = (await $.fs.list(dir)).filter((f) => f.kind === 'file' && f.name.endsWith('.json'))
   const all: SessionRecord[] = []
-  for (const f of files) {
-    try {
-      all.push(JSON.parse(String(await $.fs.read(dir + '/' + f.name))))
-    } catch (err) {
-      // half-written or gone: skipped
-    }
+  for (const path of await jsonFiles($, dir)) {
+    const r = await recordAt($, path)
+    if (r) all.push(r)
   }
   return all
+}
+
+// This session's name now, from its record; '' when it has none. The record's file is kept from the first look and
+// looked for again once it no longer holds this session (/clear gives the session a new id)
+let ownFile = ''
+export async function ownName($: EngineInterface) {
+  const id = await $.session.id()
+  let own = ownFile ? await recordAt($, ownFile) : null
+  if (own?.sessionId !== id) {
+    own = null
+    ownFile = ''
+    for (const path of await jsonFiles($, ((await $.env.get('HOME')) || '') + '/.claude/sessions')) {
+      const r = await recordAt($, path)
+      if (r?.sessionId === id) {
+        own = r
+        ownFile = path
+        break
+      }
+    }
+  }
+  return own?.name || ''
 }
 
 // Of <pids>, the ones whose process runs now: ps lists only those

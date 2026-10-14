@@ -174,7 +174,10 @@ export function registerInput(on: On) {
   // The pane's ✕ or Escape: an open dropdown shuts first, then a selected list lets go; the next closes the pane
   // (state.ts closes). (A close hook answers { deny } or next: an empty answer is skipped, and the pane closes)
   on('ui.close', async ($, e, next) => {
-    if (closes(e.id, e.origin?.kind === 'person')) return next(e)
+    if (closes(e.id, e.origin?.kind === 'person')) {
+      if (e.id === PANE) $.ui.status(statusText())    // closed: the line stays only where the session's name keeps it
+      return next(e)
+    }
     $.ui.invalidate('ui.render')
     return { deny: 'the selected list let go first' }
   })

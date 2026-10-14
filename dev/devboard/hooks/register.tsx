@@ -23,7 +23,7 @@ import { press, settingsAfterRead, settingsSettled } from './settings.ts'
 import { registerSettings } from './settingsio.ts'
 import { registerLists } from './listsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
-import { asking, claimName, keepThere, registerSessionName, takeOver } from './sessionname.ts'
+import { asking, claimName, keepThere, ownName, registerSessionName, showsStatus, takeOver } from './sessionname.ts'
 import { tellKeptHeight } from './keptsize.ts'
 import { registerSwitches } from './switches.ts'
 import { registerMotion } from './motion.ts'
@@ -104,6 +104,7 @@ async function read($: EngineInterface) {
   } catch (err) {
     board.problem = "Could not read the runners' state: " + message(err)
   }
+  board.named = showsStatus(await ownName($).catch(() => ''))
   $.ui.status(statusText())
   $.ui.invalidate('ui.render')
 }

@@ -198,7 +198,8 @@ Layout:
   not apply (its queue.log line, the last day's), a new Stuck row or a build at twice its usual cost; each stays in the
   Notifications card until dismissed, never cut there (a long one wraps under its text, the × on its first line). Reads the runners' files itself every 5 s while
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py
-  at most once a minute). `/progress` says the same read in named sections, one line per thing, with no Claude turn
+  at most once a minute). The status line shows only while the board is open, or in a session named pr-watch-devboard or
+  pr-watch-dev (`hooks/sessionname.ts`). `/progress` says the same read in named sections, one line per thing, with no Claude turn
   (`specs/progress-format.txt`: the time; what was released today, the last three in columns; Running now, a row each
   for Build, Tests, Tools and Bugs, and Errors when an error came back after its fix shipped this week; Needs your answer, the groom's asks and every parked item, each its question; Usage
   in one line; a section with nothing in it left out; a line at most 100 columns). Only where the board runs; it remembers the time of the look,

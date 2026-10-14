@@ -171,7 +171,7 @@ test('while builds wait now: the flat part thin and green to where they go on, i
     let n = 0
     for (let x = Math.round(now[0]) + 8; x < Math.round(back[0]) - 8; x++) {
       const i = (Math.round(now[1]) * width + x) * 4
-      if (bytes[i] === P.success.r && bytes[i + 1] === P.success.g && bytes[i + 2] === P.success.b && bytes[i + 3]! < 255) n += 1
+      if (bytes[i] === P.warning.r && bytes[i + 1] === P.warning.g && bytes[i + 2] === P.warning.b && bytes[i + 3]! < 255) n += 1   // amber
     }
     return n
   }

@@ -77,7 +77,8 @@ Layout:
   `swifttool.py`, `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
   `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
   it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
-- `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
+- `devboard/`: a Claude Code mod, `/devboard` (`/devboard full`: as wide and tall as the terminal, for a Ghostty split
+  of its own): cards as in `specs/restyle-devboard-reference.png`: under its top line
   (its name and live time; no Close button, the pane's own ✕ or Escape closes it) the RUNNERS card
   (`hooks/components/Runners.tsx`), across the board: Pause or Resume for every runner, and Stop, at the right end of
   its title line (stopped by you, Start); in it the NOW card, each runner's state a line, in columns: the names
@@ -109,12 +110,14 @@ Layout:
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
   the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
-  under it grey lines, each led by its mark: the calendar and when the week resets, where builds pause and the gate: a
-  dropdown for its mode ("gate: Pause line ▾" or "Builds' budget", the builds' own budget, after Rules below), a
-  switch [on]/[off] and the points' box, ▲ ▼, the arrow keys or typed digits; shown at once, written to state/gate.json
-  after a run of presses, the latest last; then "builds go on about Thu 14:20, in about 18 h" while builds wait (the
-  time from the zig-zag where the week's hours were read, else usage.py's, with no how long), and "no pause from
-  Sun 20:00"; a line that does not fit drops its last part), Queue · Bugs (each under its own In flight card, Queue
+  under it grey lines, each led by its mark: the calendar and when the week resets, then the gate's rows, their
+  controls in a column that never moves (the mark, a switch [on]/[off], the points' box with room for three digits,
+  ▲ ▼, the arrow keys, or a click on the number to type it; then a dropdown for its mode, "Pause line ▾" or "Builds'
+  budget ▾", the builds' own budget, after Rules below; the resume line's row "resume gap"), and beside them their
+  words, wrapped (under them in a narrow card): where builds pause and, while they wait, "builds go on about Thu 14:20,
+  in about 18 h" (the time from the zig-zag where the week's hours were read, else usage.py's, with no how long); a
+  press shows at once and is written to state/gate.json after a run of presses, the latest last, the chart following
+  then; "no pause from Sun 20:00" last; any other line that does not fit drops its last part), Queue · Bugs (each under its own In flight card, Queue
   under In flight, Bugs under Bugs in flight; each list as its runner works it, its counts in its title, "1 building · 29 waiting";
   its first row the item being built: a spinner, its title in blue with a light along it, "building"; the rest
   numbered from 1; an item built in parts ends "5 parts · 1 shipped", grey, shipped counted from the released

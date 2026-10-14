@@ -100,6 +100,69 @@ export function wrap(s: string, w: number) {
   return [...lines, line]
 }
 
+export const KEEP = ' '                           // a space no line breaks at: wrapSegs draws it as a space
+
+// Runs of text on as many lines of `w` as they need, each word in its own colour and weight: broken between words,
+// never before a unit or a dot ("56 %", "18 h", "56 % ·" stay whole) nor at KEEP, a word longer than a line broken in it
+export function wrapSegs(segs: TextSeg[], w: number): TextSeg[][] {
+  const style = ({ t: _, ...rest }: TextSeg) => rest
+  const words: TextSeg[][] = []
+  let word: TextSeg[] = []
+  const end = () => {
+    if (!word.length) return
+    const prev = words.at(-1)
+    const t = word.map((s) => s.t).join('')
+    if (prev && /^(%|·|h|min)[,.]?$/.test(t)) prev.push({ ...style(prev.at(-1)!), t: ' ' }, ...word)
+    else words.push(word)
+    word = []
+  }
+  for (const s of segs) {
+    s.t.split(/( +)/).forEach((part) => (/^ +$/.test(part) ? end() : part && word.push({ ...style(s), t: part })))
+  }
+  end()
+  const lines: TextSeg[][] = [[]]
+  for (let x of words) {
+    for (;;) {
+      const line = lines.at(-1)!
+      const room = w - segsWidth(line) - (line.length ? 1 : 0)
+      if (segsWidth(x) <= room) {
+        line.push(...(line.length ? [{ ...style(line.at(-1) as TextSeg), t: ' ' }] : []), ...x)
+        break
+      }
+      if (line.length) {
+        lines.push([])
+        continue
+      }
+      line.push(...colsOf(x, 0, w))                     // a word longer than the line: as much as fits, the rest under it
+      x = colsOf(x, w, Infinity)
+      lines.push([])
+    }
+  }
+  return lines.map((l) => merged(l).map((s) => ({ ...s, t: s.t.split(KEEP).join(' ') }))).filter((l, i) => l.length || i === 0)
+}
+
+// The runs' columns `from` up to `to`
+function colsOf(segs: TextSeg[], from: number, to: number): TextSeg[] {
+  let at = 0
+  return segs.flatMap((s) => {
+    const chars = [...s.t]
+    const part = chars.slice(Math.max(0, from - at), Math.max(0, to - at)).join('')
+    at += chars.length
+    return part ? [{ ...s, t: part }] : []
+  })
+}
+
+// Neighbouring runs of the same look as one
+function merged(segs: TextSeg[]): TextSeg[] {
+  const same = (a: TextSeg, b: TextSeg) => a.c === b.c && a.b === b.b && a.d === b.d && a.bg === b.bg && a.href === b.href
+  return segs.reduce<TextSeg[]>((out, s) => {
+    const last = out.at(-1)
+    if (last && same(last, s)) out[out.length - 1] = { ...last, t: last.t + s.t }
+    else out.push({ ...s })
+    return out
+  }, [])
+}
+
 // Spans as pr-watch says them: min, h, d, then w (never months)
 export function span(minutes: number) {
   if (minutes < 60) return minutes + ' min'

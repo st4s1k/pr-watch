@@ -41,8 +41,9 @@ import { drawWith, type Drawing } from './ui/context.ts'
 
 const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
+const FULL_ROWS = 256                          // /devboard full before the pane saw the terminal: as tall as the layout lets
 const COMMANDS = [
-  { name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions' },
+  { name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions', argumentHint: '[full]' },
   { name: 'progress', description: 'How the runners do: released, running now, what needs your answer, usage', argumentHint: '[--peek] [--all] [--since ISO]' },
 ]
 const KEEP = 'Keep it running'
@@ -292,12 +293,16 @@ export function register(on: On) {
     return next(e)
   })
 
-  on('command.run', { command: 'devboard' }, async ($) => {
+  // /devboard full: as wide and tall as the terminal, for a Ghostty split of its own (the maintainer, 2026-10-15: "I
+  // mean full terminal window, I've split ghostty"): the terminal's width as the command runs, its height as the pane
+  // last saw it, else as tall as the layout lets it (the engine caps a request at that)
+  on('command.run', { command: 'devboard' }, async ($, e) => {
     if (!board.tools) return { text: 'devboard runs only in a pr-watch clone and its folders.' }
     board.isOpen = true
     forgetLaid()                               // opened, it is laid out afresh
     refresh($)                                 // not awaited: a slow first read must not hold the command past its budget
-    const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, rows: 40 })
+    const full = e.args.trim() === 'full' ? { columns: e.presentation.columns, rows: look.rows || FULL_ROWS } : { rows: 40 }
+    const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, ...full })
     if (placed && placed.isPlaced === false) $.ui.toast('The dev board waits: ' + placed.reason)
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
@@ -322,6 +327,7 @@ export function register(on: On) {
     if (e.requestId !== PANE) return next(e)
     board.isOpen = true                        // drawn means open, also after a reload reset the variable
     look.surface = e.surface
+    look.rows = e.viewport?.rows || look.rows
     const cols = Math.max(40, e.props?.bodyColumns || e.viewport?.columns || 80)
     view.paneOffset = e.props?.scroll?.offset || 0
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows

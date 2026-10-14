@@ -24,6 +24,7 @@ const PAGE: Record<string, number> = { pageup: -1, pagedown: 1 }
 function setGate($: EngineInterface, want: GateValue) {
   gate.want = want
   gate.seq += 1
+  gate.settling = true
   board.data = withGate(board.data, want)
   changedByPress()
   $.ui.status(statusText())
@@ -31,6 +32,8 @@ function setGate($: EngineInterface, want: GateValue) {
   if (gate.timer) gate.timer.cancel()
   gate.timer = $.clock.after(GATE_MS, () => {
     gate.timer = null
+    gate.settling = false
+    $.ui.invalidate('ui.render')                       // the charts draw the new gate now, the write still to come
     writeGate($)
   })
 }
@@ -64,7 +67,7 @@ async function writeGate($: EngineInterface) {
     }
   })().finally(() => {
     gate.writing = null
-    $.ui.invalidate('ui.render')                       // the charts draw the gate as written (gate.ts pressing)
+    $.ui.invalidate('ui.render')
   })
   return gate.writing
 }

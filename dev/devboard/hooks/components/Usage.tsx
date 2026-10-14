@@ -3,22 +3,23 @@
 // things"). A blank line under the title, one between the window's bar and the week (the maintainer, 2026-10-12, on Ghostty's
 // block bar: "need space between the 5h line and week"; none before, 2026-10-09) and one under the week's bar; one between the calendar and the gate, whose marks a terminal that draws ┃ and ┇ edge to
 // edge (Ghostty) joins into one bar (the maintainer, 2026-10-09: "I think we need a space here"). Under the week's bar, grey lines led by the mark each names: ┃ the calendar and when the week resets, ┇
-// where builds pause and the gate's box, then when builds go again. A line that does not fit drops its last part;
-// the box always stays. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
+// the gate's controls, where builds pause and when they go again (its words wrap; GateRows.tsx). Any other line that
+// does not fit drops its last part. Narrow and calm (not ahead, not near the gate), two lines: the week's bar and words, then the
 // gate, its box by its label (the maintainer: "I don't like the placement of the on-off button"). In Ghostty the week's
 // bar is a chart with the days under it (WeekChart.tsx), and the week's name a dropdown: "Week ▾" picks the week or
 // the day that holds now (DayChart.tsx; the maintainer, 2026-10-12). Under the gate, while the week's chart is drawn,
 // a line for each mark it draws (weekmarks.ts), a blank line before each, then "no pause from …" last (the maintainer,
-// 2026-10-14: "move it to the bottom", "and space between legend items"). With the gate on, under its line the resume
-// line's: "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box and switch (gate.ts: after a wait, builds go on only
-// under it); off, "┇ resume [off]  5 % ▲▼ · builds go on at the pause line". The gate's row names its mode in a
-// dropdown before its box, "gate: Pause line ▾" or "gate: Builds' budget ▾" (the builds' own budget, budget.ts: then
-// the rows under the week are Budget.tsx's, mockups/usage-builds-budget "A", the gate in three rows)
+// 2026-10-14: "move it to the bottom", "and space between legend items"). The gate's rows, the controls in a column
+// of their own and the words wrapped beside them (GateRows.tsx): "┇ [on]   25 % ▲▼  Pause line ▾       pause 56 % ·
+// builds go on about Thu 06:20, in about 18 h", the mode's dropdown after the box (the builds' own budget, budget.ts:
+// then the rows under the week are Budget.tsx's, mockups/usage-builds-budget "A"); with the gate on, under it the
+// resume line's, "┇ [on]    5 % ▲▼  resume gap         resume 60 %" in green, its own box and switch (gate.ts: after a
+// wait, builds go on only under it); off, "… resume gap         builds go on at the pause line"
 import { withNext, type Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
 import { aheadOf, allowedOf, behindOf, budgetOf, buildsOf, gapOf, gateOf, gateParts, resumeOf, resumeOn } from '../gate.ts'
-import { TOP, WIDTH, widthOf } from '../gatebox.tsx'
+import { TOP, WIDTH } from '../gatebox.tsx'
 import { fitParts, pad, segsWidth, width as textWidth, type ElementSeg, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -29,30 +30,29 @@ import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { goesOn, marksOf, type Mark } from '../weekmarks.ts'
 import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
-import { budgetRows, firstOf, modeRow, type GoOn, type Row } from './Budget.tsx'
+import { budgetRows, type GoOn } from './Budget.tsx'
+import { gateRow, MODES } from './GateRows.tsx'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 
-// The gate's switch and points, a Client of its own; in budget mode the builds' budget, up to 100 (a column wider)
+// The gate's switch and points, a Client of its own; in budget mode the builds' budget, up to 100
 function gateBox(u: Week): ElementSeg {
   const { Client } = drawing().el
   const budget = budgetOf(u)
-  const [props, w] = budget != null ? [{ points: budget, on: u.gate_on !== false, max: TOP }, widthOf(TOP)]
-    : [{ points: u.gate_points, on: u.gate_on !== false }, WIDTH]
-  return { element: <Client key="gate-box" module="../gatebox.tsx" props={props} width={w} />, columns: w }
+  const props = budget != null ? { points: budget, on: u.gate_on !== false, max: TOP } : { points: u.gate_points, on: u.gate_on !== false }
+  return { element: <Client key="gate-box" module="../gatebox.tsx" props={props} width={WIDTH} />, columns: WIDTH }
 }
 
-// The gate's modes, its row's dropdown: "gate: Pause line ▾" (`labelled`) or "Pause line ▾"
-export const MODES = [{ value: 'pause', label: 'Pause line' }, { value: 'budget', label: "Builds' budget" }]
-function modeDrop(u: Week, labelled: boolean, onMode?: (mode: string) => void): ElementSeg {
-  const shut = { ...(labelled ? { label: 'gate' } : {}), options: MODES, value: budgetOf(u) != null ? 'budget' : 'pause' }
+// The gate's modes, its row's dropdown: "Pause line ▾", "Builds' budget ▾"
+function modeDrop(u: Week, onMode?: (mode: string) => void): ElementSeg {
+  const shut = { options: MODES, value: budgetOf(u) != null ? 'budget' : 'pause' }
   return { element: <Dropdown key="u-gate-mode" {...shut} onPick={(v) => onMode?.(v)} />, columns: textWidth(face(shut)) }
 }
 
 // The resume line's switch and gap, a Client of its own, the gate's box: the gap under the pause points, up to them (the
 // maintainer, 2026-10-14: "like 5% instead of 35% ... when I move the pause, resume moves with it")
-function resumeBox(u: Week): Seg {
+function resumeBox(u: Week): ElementSeg {
   const { Client } = drawing().el
   return { element: <Client key="resume-box" module="../gatebox.tsx" props={{ points: gapOf(u), on: resumeOn(u), max: u.gate_points }}
     width={WIDTH} />, columns: WIDTH }
@@ -114,48 +114,33 @@ function chartName(shown: Chart | null, col: number, onChart?: (pick: Chart) => 
 const calendarParts = (u: Week): Seg[][] => [u.calendar != null ? [{ t: '┃ ', b: true }, grey('calendar ' + u.calendar + ' %')] : [],
   u.week_resets ? [grey('resets ' + u.week_resets.replace(/^(\w+) \d+ /, '$1 '))] : []]
 
-// "┇ pause 53 % · gate [on] 25 % ▲▼": where builds pause (at 0 points the calendar's ┃ is the mark), then the box;
-// off, "┇ gate [off] 25 % ▲▼ · builds never pause". The words give, the box stays. Where the row has room for it,
-// the mode's dropdown in place of "gate ": "┇ pause 53 % · gate: Pause line ▾ [on] 25 % ▲▼", "gate: " giving first;
-// else on a row of its own under it (modeRow)
-function gateSegs(u: Week, w: number, onMode?: (mode: string) => void): Row {
+// The gate's row (GateRows.tsx): the mark (at 0 points the calendar's ┃), the box, the mode's dropdown, then where
+// builds pause and, while they wait, when they go on (the maintainer, 2026-10-14: "a time estimate of how long will it
+// take"): "pause 56 % · builds go on about Thu 06:20, in about 18 h", the time in green as the chart's mark; off,
+// "builds never pause"
+function gateRows(u: Week, w: number, onMode?: (mode: string) => void) {
   const g = gateOf(u)
   const mark: TextSeg = g.pauses && !u.gate_points ? { t: '┃ ', b: true } : { t: '┇ ', c: g.pauses ? 'warning' : 'inactive' }
-  const box = gateBox(u)
-  const dropped = (labelled: boolean): Seg[] => [modeDrop(u, labelled, onMode), grey(' '), box]
-  const first = (ways: Seg[][]) => firstOf(w, ways.map((x) => [mark, ...x]))
-  if (!g.on) {                                         // "gate " gives before "never pause" does
-    const [lead, words] = ['gate ', ''].map((t) => [t, gateWords(u, w - 2 - textWidth(t) - WIDTH - 2)]).find(([, x]) => x) || ['gate ', '']
-    const tail = words ? [grey('· ' + words)] : []
-    return first([[...dropped(true), ...tail], [...dropped(false), ...tail], [grey(lead || ''), box, ...tail]])
-  }
-  const pause = g.pauses ? 'pause ' + g.pause + ' % · ' : ''
-  const lead = [pause + 'gate ', pause, 'gate '].find((t) => 2 + textWidth(t) + WIDTH <= w) ?? ''
-  const words = pause && lead.startsWith(pause) ? [grey(pause)] : []
-  return first([[...words, ...dropped(true)], [...words, ...dropped(false)], [grey(lead), box]])
+  const back = backSegs(u)
+  const pause = g.pauses ? [grey('pause ' + g.pause + ' %')] : []
+  const segs = !g.on ? [grey('builds never pause')] : [...pause, ...(pause.length && back.length ? [grey(' · ')] : []), ...back]
+  return gateRow('u-gate', w, mark, gateBox(u), modeDrop(u, onMode), segs.length ? [{ key: 'u-gate-words', segs }] : [])
 }
 
-// "┇ resume 60 % · gap [on]  5 % ▲▼": where builds go on after a wait, then its box; off, "┇ resume [off]  5 % ▲▼ ·
-// builds go on at the pause line"; with the gate on. The words give, the box stays
-function resumeSegs(u: Week, w: number): Seg[] {
+// The resume line's row, with the gate on: its mark green, its box, "resume gap", then where builds go on after a
+// wait, "resume 60 %"; off, its mark grey and "builds go on at the pause line"
+function resumeRows(u: Week, w: number) {
   if (!gateOf(u).on) return []
-  const fits = (t: string) => 2 + textWidth(t) + WIDTH <= w
-  if (!resumeOn(u)) {
-    const after = ['· builds go on at the pause line', '· go on at the pause line', ''].find((t) => fits('resume ' + t)) ?? ''
-    return [{ t: '┇ ', c: 'inactive' }, grey(fits('resume ') ? 'resume ' : ''), resumeBox(u), ...(after ? [grey(after)] : [])]
-  }
-  const at = u.calendar != null ? 'resume ' + (u.calendar + resumeOf(u)) + ' % · ' : 'resume '   // "gap" gives first, as "gate"
-  return [{ t: '┇ ', c: 'success' }, grey([at + 'gap ', at, 'gap ', ''].find(fits) ?? ''), resumeBox(u)]
+  const on = resumeOn(u)
+  const words = !on ? 'builds go on at the pause line' : u.calendar != null ? 'resume ' + (u.calendar + resumeOf(u)) + ' %' : ''
+  return gateRow('u-resume', w, { t: '┇ ', c: on ? 'success' : 'inactive' }, resumeBox(u), grey('resume gap'),
+    words ? [{ key: 'u-resume-words', segs: [grey(words)] }] : [])
 }
 
-// While builds wait, when they go on (the maintainer, 2026-10-14: "a time estimate of how long will it take"): "builds
-// go on about Thu 07:50, in about 18 h", the time in green as the chart's mark; the longest way that fits `w`
-function backSegs(u: Week, w: number): Seg[] {
+// While builds wait, when they go on: "builds go on about Thu 07:50, in about 18 h", the time green
+function backSegs(u: Week): TextSeg[] {
   const g = goOnOf(u)
-  if (!g) return []
-  const ways: Seg[][] = [[grey('builds go on about '), { t: g.time, c: 'success' }, ...(g.hours != null ? [grey(inHours(g))] : [])],
-    [grey('builds go on about '), { t: g.time, c: 'success' }], [grey('go on about '), { t: g.time, c: 'success' }]]
-  return ways.find((x) => segsWidth(x) <= w) || ways[ways.length - 1]!
+  return g ? [grey('builds go on about '), { t: g.time, c: 'success' }, ...(g.hours != null ? [grey(inHours(g))] : [])] : []
 }
 
 // A mark the week's chart draws, named: "┇ runs out · at this week's usual pace, 1.5 % an hour: builds run about 6 h,
@@ -201,10 +186,9 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
   }
   const col = nameWidth(u, iw)
   const shown = shownChart(u, chart)
-  const marks = shown === 'week' && u.series ? marksOf(u.series, u).filter((m) => m.kind !== 'back') : []   // the go-on: u-back says it
+  const marks = shown === 'week' && u.series ? marksOf(u.series, u).filter((m) => m.kind !== 'back') : []   // the go-on: the gate row says it
   const free = freeParts(u, iw)
-  const resume = resumeSegs(u, iw)
-  const gate = gateSegs(u, iw, onGateMode)
+  const resume = resumeRows(u, iw)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
   const top = [<Gap key="u-gap" />, <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />,
     <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />, <Gap key="u-gap-win" />,
@@ -214,21 +198,18 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
     return (
       <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
         {top}
-        {budgetRows(u, iw, { box: gateBox(u), mode: (labelled) => modeDrop(u, labelled, onGateMode), goOn: goOnOf(u),
-          calendar: calendarParts(u), free, charted: shown === 'week' })}
+        {budgetRows(u, iw, { box: gateBox(u), mode: modeDrop(u, onGateMode), goOn: goOnOf(u), calendar: calendarParts(u), free,
+          charted: shown === 'week' })}
       </BoardCard>
     )
   }
-  const back = backSegs(u, iw)
   return (
     <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
       {top}
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
-      <Line key="u-gate" width={iw} segs={gate.segs} />
-      {gate.inline ? [] : modeRow(iw, (labelled) => modeDrop(u, labelled, onGateMode))}
-      {back.length ? [<Line key="u-back" width={iw} segs={back} />] : []}
-      {resume.length ? [<Gap key="u-gap-resume" />, <Line key="u-resume" width={iw} segs={resume} />] : []}
+      {gateRows(u, iw, onGateMode)}
+      {resume.length ? [<Gap key="u-gap-resume" />, ...resume] : []}
       {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m, u))])}
       {(marks.length || resume.length) && free.length ? [<Gap key="u-gap-free" />] : []}
       {line('u-free', free)}
@@ -248,7 +229,7 @@ export function UsageLine({ usage: u, width }: { usage: Week; width: number }) {
 }
 
 export function GateLine({ usage: u, width, onGateMode }: { usage: Week; width: number; onGateMode?: (mode: string) => void }) {
-  const [box, mode] = [gateBox(u), modeDrop(u, false, onGateMode)]
+  const [box, mode] = [gateBox(u), modeDrop(u, onGateMode)]
   return <BoardLine key="u-gate" width={width} segs={[{ t: pad('GATE', 8), d: true, b: true }, box, mode, grey(' '),
     { t: gateWords(u, width - 8 - box.columns - mode.columns - 3), c: 'inactive' }]} />
 }

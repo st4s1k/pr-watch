@@ -8,7 +8,7 @@
 import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
-import { gateOf, resumeOf } from '../gate.ts'
+import { gateOf, pressing, resumeOf } from '../gate.ts'
 import type { Usage, WeekSeries } from '../model.ts'
 import { fitParts, pad, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
@@ -103,7 +103,7 @@ export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Ro
   const days = daysOf(u.series)
   return [
     ...timeLines(u, width),
-    <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS)} columns={width} rows={CHART_ROWS}
+    <el.Image key="week-chart" source={weekPicture(u.series, u, palette, width, CHART_ROWS, pressing())} columns={width} rows={CHART_ROWS}
       alt={'The week: ' + u.week + ' % used'} />,
     <Line key="u-days" width={width} segs={[{ t: days ? dayRow(days.names, width, days.at) : dayRow(u.series.days, width), c: 'inactive' }]} />,
   ]

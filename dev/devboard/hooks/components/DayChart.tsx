@@ -6,6 +6,7 @@
 import { HOUR, HOUR_MS, type Day, type Turn } from '../dayview.ts'
 import { CHART_ROWS } from '../chart.ts'
 import { dayPicture } from '../daychart.ts'
+import { pressing } from '../gate.ts'
 import type { Tone, Usage } from '../model.ts'
 import { dayHm, hm } from '../reader/clock.ts'
 import { segsWidth, width as textWidth, type Seg } from '../text.ts'
@@ -121,7 +122,7 @@ export function dayRows(u: Usage, day: Day, width: number) {
   const { el, palette } = drawing()
   const tone = weekTone(u)
   return [
-    <el.Image key="day-chart" source={dayPicture(day, palette[tone], palette, width, CHART_ROWS)} columns={width} rows={CHART_ROWS}
+    <el.Image key="day-chart" source={dayPicture(day, palette[tone], palette, width, CHART_ROWS, pressing())} columns={width} rows={CHART_ROWS}
       alt={'Today: ' + u.week + ' % of the week used'} />,
     <Line key="u-hours" width={width} segs={hoursRow(day, width, tone)} />,
     <Gap key="u-gap-day" />,

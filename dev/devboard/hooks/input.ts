@@ -53,7 +53,10 @@ async function writeGate($: EngineInterface) {
         gate.written = gate.seq
       }
     }
-  })().finally(() => { gate.writing = null })
+  })().finally(() => {
+    gate.writing = null
+    $.ui.invalidate('ui.render')                       // the charts draw the gate as written (gate.ts pressing)
+  })
   return gate.writing
 }
 

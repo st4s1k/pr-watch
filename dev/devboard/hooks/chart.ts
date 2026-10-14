@@ -32,10 +32,13 @@ export function clip([[x0, y0], [x1, y1]]: [At, At], [lo, hi]: [number, number])
 }
 
 // A picture drawn again only when a number in it changed: a redraw of the pane gives the same source, which sends the
-// terminal nothing
+// terminal nothing. `still`: the last one stays whatever changed, while the gate's box is being pressed (a picture is
+// about 1.6 MB to the terminal; the maintainer, 2026-10-14: "there's a long delay between clicking the arrow on the
+// pause gate and the state changing")
 export function keeper() {
   let last: { key: string; source: ImageSource } | null = null
-  return (numbers: unknown[], draw: () => ImageSource) => {
+  return (numbers: unknown[], draw: () => ImageSource, still = false) => {
+    if (still && last) return last.source
     const key = JSON.stringify(numbers)
     if (last?.key !== key) last = { key, source: draw() }
     return last.source

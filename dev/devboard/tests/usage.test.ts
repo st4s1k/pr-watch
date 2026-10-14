@@ -171,8 +171,8 @@ test("the week's last 12 h: no pause mark, and the card says there is no pause",
 test('a high week mid-week still pauses: no off stretch, the pause mark where the line is; red once builds wait', () => {
   const u = { ...RUNNING.usage!, week: 90, calendar: 50, pace: '40 % ahead', gate_points: 15 }    // once: no pause from 85 %
   const roles = usageShape(u, 100).map((c) => c.role)
-  expect(roles[65]).toBe('gatemark')
-  expect(roles.filter((r) => !['used', 'tip', 'track', 'gatemark', 'calendar'].includes(r))).toEqual([])
+  expect([roles[60], roles[65]]).toEqual(['resumemark', 'gatemark'])               // the resume line 5 under
+  expect(roles.filter((r) => !['used', 'tip', 'track', 'resumemark', 'gatemark', 'calendar'].includes(r))).toEqual([])
   const tone = (pace: string, gate_points = 0) => weekTone({ ...u, pace, gate_points })
   expect([tone('on pace'), tone('1 % ahead'), tone('5 % ahead', 5), tone('6 % ahead', 5), tone('2 % behind')])
     .toEqual(['success', 'error', 'warning', 'error', 'success'])
@@ -199,7 +199,7 @@ test('the week bar: used, the calendar tick and the pause mark, and the lines th
   expect(roles[40]).toBe('calendar')
   expect(roles.slice(0, 20).every((r) => r === 'used')).toBe(true)
   expect(roles.slice(56).every((r) => r === 'track')).toBe(true)                    // no off stretch
-  expect(usageText(u, 20).map((x) => x.t).join('')).toBe('━━━━━━━━┃━━┇━━━━━━━━')
+  expect(usageText(u, 20).map((x) => x.t).join('')).toBe('━━━━━━━━┃━┇┇━━━━━━━━')   // the resume tick, then the pause's
   const card = texts(must(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
   expect(card).toMatch(/\|┃ \|calendar 40 %\|/)
   expect(card).toMatch(/\|┇ \|pause 55 % · gate \|/)
@@ -212,7 +212,7 @@ const DRAWN = { ...RUNNING.usage!, window: 44, window_resets: '01:49', week: 44,
 // The card's lines as drawn: a line's words, a bar's characters, '' for the gap
 const lines = (u: typeof DRAWN, cols: number) => inFlow(must(board({ ...SHIPPING, usage: u }, cols), 'usage'))
   .map((n) => (n.type === 'Raster' ? colours(String(n.props?.cells)).map((c) => c[0]).join('') : said(n)))
-const WEEK_BAR = '─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─'.repeat(3) + '┇' + '─'.repeat(15)   // thin, as the window's
+const WEEK_BAR = '─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─┇─┇' + '─'.repeat(15)   // thin, as the window's; resume, pause
 
 test('the card: the 5-hour window, then the week in the same shape, the grey lines under it led by their marks', () => {
   expect(lines(DRAWN, 117)).toEqual([
@@ -245,7 +245,7 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
 
 test('the card with the gate off: "builds never pause" after the box, no pause mark, no "no pause" line', () => {
   const off = { ...DRAWN, gate_on: false }
-  expect(lines(off, 117).slice(6)).toEqual([WEEK_BAR.replace('┇', '─'), '', '┃ calendar 28 % · resets Mon 07:59', '', '┇ gate ' + BOX + '· never pause'])
+  expect(lines(off, 117).slice(6)).toEqual([WEEK_BAR.replace(/┇/g, '─'), '', '┃ calendar 28 % · resets Mon 07:59', '', '┇ gate ' + BOX + '· never pause'])
   expect(lines(off, 140).at(-1)).toBe('┇ gate ' + BOX + '· builds never pause')
   expect(lines(off, 110).at(-1)).toBe('┇ ' + BOX + '· never pause')                // narrowest: "gate " gives first
   expect(find(must(board({ ...SHIPPING, usage: off }, 117), 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 25, on: false })
@@ -265,4 +265,12 @@ test('a narrow card drops each line\'s last parts and never wraps; the box stays
   expect(fitParts(parts, 34).map((x) => ('t' in x ? x.t : '')).join('')).toBe('calendar 28 % · resets Mon 07:59')
   expect(fitParts(parts, 31)).toEqual([{ t: 'calendar 28 %' }])
   expect(fitParts(parts, 5)).toEqual([{ t: 'calendar 28 %' }])                    // the first stays: its line cuts it
+})
+
+test('the bar: the resume line\'s green tick under the pause tick, the gap under it; none with its switch off or no gap', () => {
+  const u = { ...DRAWN, gate_points: 25, gate_gap: 5 }                               // the calendar 28: pause 53, resume 48
+  const marks = (w: typeof u) => usageShape(w, 100).flatMap((c, i) => (/mark/.test(c.role) ? [[c.role, i]] : []))
+  expect(marks(u)).toEqual([['resumemark', 48], ['gatemark', 53]])
+  expect(usageText(u, 100)).toContainEqual({ t: '┇', c: 'success' })
+  expect([marks({ ...u, gate_resume: false }), marks({ ...u, gate_gap: 0 })]).toEqual([[['gatemark', 53]], [['gatemark', 53]]])
 })

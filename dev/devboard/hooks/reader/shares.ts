@@ -6,7 +6,9 @@
 // once) in state/.progress-shares.json, its logs' places while it runs: a read reads on only what grew, and a session
 // that ended keeps only its sums and is not read again, so a read costs no more as the week grows. A session read for
 // the first time takes a few log parts a read (PARTS); the shares wait until every session was read to its end once.
-// A new week starts the file again; a reset that moved by seconds does not.
+// A new week starts the file again; a reset that moved by seconds does not. Which sessions are the runners' is one
+// rule with usage/builds.py (the builds' own use, for the gate's budget): an id in sessions/*.txt.sid named from 12 h
+// before the week on, its agents' logs beside its transcript; a change to it changes both.
 import type { Shares } from '../model.ts'
 import { resultOf } from './buildcosts.ts'
 import { fileStamp, midnight } from './clock.ts'

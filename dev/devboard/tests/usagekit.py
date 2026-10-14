@@ -30,7 +30,7 @@ class UsageCase(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.d)
-        for part, name in (("usage", "usage.py"), ("usage", "tenths.py"), ("runner", "paths.py")):
+        for part, name in (("usage", "usage.py"), ("usage", "tenths.py"), ("usage", "builds.py"), ("runner", "paths.py")):
             os.makedirs(os.path.join(self.d, part), exist_ok=True)
             shutil.copy(os.path.join(TOOLS, part, name), os.path.join(self.d, part, name))
         write(os.path.join(self.d, "bin", "security"), "#!/bin/bash\nexit 1\n")   # no keychain, so no network
@@ -74,9 +74,19 @@ class UsageCase(unittest.TestCase):
     def replies(self, *spent):
         """A session log under the temp HOME: (when, units) each, as output tokens (5 units each); usage.py's cache
         dropped (a log written again within the same second at the same size would read as the one before)."""
+        self.log("x", "s", *spent)
+
+    def log(self, project, name, *spent):
+        """The log `name` (a session's id, or its subagent's path under it) in the project folder `project`, as
+        replies() writes one."""
         lines = [json.dumps({"timestamp": at.isoformat(), "requestId": f"r{i}", "message": {
             "id": f"m{i}", "model": "claude-opus", "usage": {"output_tokens": units / 5}}}) for i, (at, units) in enumerate(spent)]
-        write(os.path.join(self.d, ".claude", "projects", "x", "s.jsonl"), "\n".join(lines) + "\n")
+        write(os.path.join(self.d, ".claude", "projects", project, name + ".jsonl"), "\n".join(lines) + "\n")
         cache = os.path.join(self.d, "usage", "usage-cache.json")
         if os.path.exists(cache):
             os.remove(cache)
+
+    def runner(self, sid, at, label="build"):
+        """A runner session's answer file, its id beside it (sessions/<time>-<label>.txt.sid, as runner/live.py writes
+        it), named at `at`."""
+        write(os.path.join(self.d, "sessions", f"{at.astimezone():%Y%m%d-%H%M%S}-{label}.txt.sid"), sid + "\n")

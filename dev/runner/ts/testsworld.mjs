@@ -37,6 +37,6 @@ export function testsWorld(given) {
       return logLines(log)
     },
     seconds: () => Date.now() / 1000,
-    slept: () => macSlept() ?? 0,                   // seconds this Mac has slept since it started
+    slept: () => macSlept(f.s) ?? 0,                // seconds this Mac has slept since it started, dark wake too
   }
 }

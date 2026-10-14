@@ -13,6 +13,7 @@ import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.t
 import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
 import { RUNNERS, startLoop, startRunner, type ControlWorld } from './control.ts'
+import { DARK_FILE, darkNext, darkOf, darkText } from './darkwake.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
 import { HAND, laneLines, LANES, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
@@ -29,7 +30,8 @@ export type WatchWorld = ControlWorld & DoctorWorld & {
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
   steps(answer: string): string                     // a runner session's steps, as live.py writes them (<answer>.live)
-  asleep(): number | null                           // the seconds this Mac has slept since it started; null: not read
+  asleep(): number | null                           // seconds the Mac's clocks slept since it started; null: not read
+  dark(): boolean                                   // the Mac is in dark wake now: no screen, slow (darkwake.ts)
   code(): string                                    // the watchdog's code as one stamp: it changes when a file does
   again(): void                                     // the watchdog started again on the new files, in its own pane
 }
@@ -124,13 +126,15 @@ async function stuck(w: WatchWorld, l: Lane, k: Look, look: () => Look): Promise
   return true
 }
 
-// The Mac's sleep, noted now (state/.mac-sleep, read by the board too): its notes, the newest now; the notes as they
-// were when the reading failed
+// The Mac's sleep, noted now (state/.mac-sleep, read by the board too), its dark wake counted as sleep
+// (state/.mac-dark): its notes, the newest now; the notes as they were when the reading failed
 function noteSleep(w: WatchWorld) {
   const old = notes(w.read(SLEEP_FILE))
   const slept = w.asleep()
   if (slept === null) return old
-  const asleep = noted(old, { at: w.seconds(), slept })
+  const dark = darkNext(darkOf(w.read(DARK_FILE)), w.seconds(), slept, w.dark())
+  w.write(DARK_FILE, darkText(dark))
+  const asleep = noted(old, { at: w.seconds(), slept: slept + dark.dark })
   w.write(SLEEP_FILE, noteText(asleep))
   return asleep
 }

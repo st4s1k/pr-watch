@@ -19,9 +19,9 @@ export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes
 
 // <results>: the doctors' ends, one a session ({ result, limited, limitWait }, or a function of the world); <stopAt>:
 // Stop at that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer
-// file; <asleep>: the seconds the Mac has slept since it started
+// file; <asleep>: the seconds the Mac's clocks slept since it started; <dark>: the Mac is in dark wake
 export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, asleep = 0,
-  ...opts } = {}) {
+  dark = false, ...opts } = {}) {
   const w = controlWorld(opts)
   return Object.assign(w, {
     logLines: lines, procs, results, codeNow: 'v1', looks: 0, tasks: [], prompts: [], napped: [], restarts: 0,
@@ -46,6 +46,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     held: () => held,
     steps: (answer) => steps[answer] ?? '',
     asleep: () => asleep,
+    dark: () => dark,
     code: () => w.codeNow,
     again: () => w.restarts++,
   })

@@ -1,6 +1,6 @@
 // The tests job's suite (runner/ts/suite.ts) on a made-up world: passed with its minutes, the quick checks of a release
-// that changes only text, a run the Mac slept through, a failed check, the failed tests rerun alone by name or by
-// module, a rerun that passed (the flakes), one that ran nothing, one that failed too. The checkout before it:
+// that changes only text, a run or a rerun the Mac slept through, a failed check, the failed tests rerun alone by name
+// or by module, a rerun that passed (the flakes), one that ran nothing, one that failed too. The checkout before it:
 // checkout.test.mjs. The bash side, node, git and a fake tests/run.sh: devboard/tests/test_testsjob.py. Run by node's
 // own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -71,6 +71,17 @@ test('a run the Mac slept through more than a minute does not count; a minute do
   assert.deepEqual(w.said, ['  suite abc1234: the Mac slept during the run: it does not count, run again'])
   const minute = world({ runs: [FAILED], slept: [100, 160] })
   assert.equal(suite(minute, SHA).end, 'passed')                 // its rerun passed
+})
+
+test('a rerun the Mac slept through more than a minute does not count either: no flake, no failure, run again', () => {
+  const again = ['== tests', ...failure('ERROR', 'test_a', 'test_x.A', 'OSError: timed out'), 'Ran 1 test in 1s',
+    'SOME CHECKS FAILED (Ran 1 test)']
+  const w = world({ runs: [FAILED, again], slept: [100, 100, 161] })
+  assert.deepEqual(suite(w, SHA), { end: 'slept', log: LOG, failed: [] })
+  assert.equal(w.said.at(-1), '  suite abc1234: the Mac slept during the rerun: it does not count, run again')
+  assert.deepEqual(w.added, [])
+  const minute = world({ runs: [FAILED, again], slept: [100, 100, 160] })
+  assert.equal(suite(minute, SHA).end, 'failed')
 })
 
 test('a failed check and no failed module: its last line, the log, the check to queue', () => {

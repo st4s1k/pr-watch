@@ -514,8 +514,9 @@ most 3 in 12 h). Spec: `specs/tools-runner.md`.
   a lane, no usage gate) for: a stop that is not STOP nor an empty queue (then the runner starts again); a release
   that failed (fixed, then cut again: `run-queue.sh release`); a stage or session stuck, past three times its usual
   time awake from the last ships and builds, at least 10 min, with no new line from its lane nor a new step from its
-  Claude session; the Mac's sleep does not count (noted at each look in `state/.mac-sleep`). The doctor ends the hung
-  process; still stuck, the lane restarts, a ship that hung shipped first. A lane gone with no word starts again; one
+  Claude session; the Mac's sleep does not count, dark wake with the lid closed neither (noted at each look in
+  `state/.mac-sleep` and `state/.mac-dark`). The doctor ends the hung process; still stuck, the lane restarts, a ship
+  that hung shipped first. A lane gone with no word starts again; one
   turned off by `stop-tests`, `stop-errors` or `unwatch` stays off until `start`. The doctor settles it (rebase, fix,
   ship through `run-queue.sh push`, park, end a process) and fixes the cause where it lies: PR Watch's scripts as an
   S · bug item, the tools as a tools item in work.md. Every runner session's prompt opens with `runner/charter.md`,

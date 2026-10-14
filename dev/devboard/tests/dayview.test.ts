@@ -1,7 +1,7 @@
 // The Usage card's Day view (specs/usage-day-accepted.png): "Week ▾" picks the week or the day in Ghostty only; the
 // day's window across the reset's hour, its height to 10 %, the zig-zag at this week's usual pace and where it first
 // meets the pause line (100 % with the gate off), the hours every 3 h with that time in place of the hour it covers, the line's wordings, its
-// pixels, and the pick kept across a reload.
+// pixels (no zig-zag over the pause line), and the pick kept across a reload.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { CHART_ROWS, clip, scale, sizeOf } from '../hooks/chart.ts'
@@ -176,6 +176,30 @@ test('while builds wait now: the flat part thin and green to where they go on, i
     return n
   }
   expect([thin(held) > 20, thin({ ...held, over: false })]).toEqual([true, 0])       // dashed: about half of the row
+})
+
+test("no zig-zag over the pause line where it rides it, as the week's: the climb to it, the ring and the flat wait stay", () => {
+  const { width, height } = sizeOf(40, CHART_ROWS)
+  const red = (day: Day, left: number, right: number) => {                         // the zig-zag in red, 8 pixels in from each column
+    const bytes = Uint8Array.from(atob(dayPixels(day, P.error, P, 40, CHART_ROWS).rgba), (c) => c.charCodeAt(0))
+    let n = 0
+    for (let y = 0; y < height; y++) {
+      for (let x = Math.round(left) + 8; x < Math.round(right) - 8; x++) {
+        const i = (y * width + x) * 4
+        if (bytes[i] === P.error.r && bytes[i + 1] === P.error.g && bytes[i + 2] === P.error.b && bytes[i + 3]! > 0) n += 1
+      }
+    }
+    return n
+  }
+  const d = dayFor(WEEK)                                                             // the resume line off: up to the line, then on it
+  const at = scale(width, height, [d.from, d.to], [d.low, d.high])
+  const [now, cross, end] = [at(d.used.at(-1)!)[0], at(sure(d.cross))[0], at([d.to, 0])[0]]
+  expect([red(d, now, cross) > 20, red(d, cross, end)]).toEqual([true, 0])         // the climb; nothing over the amber line
+  expect(red({ ...d, cross: null }, cross - 12, cross + 12)).toBeLessThan(red(d, cross - 12, cross + 12))   // its ring stays
+  expect(red(dayFor({ ...WEEK, gate_gap: 0, gate_resume: true }), cross, end)).toBe(0)   // no gap: the same
+  expect(red(dayFor({ ...WEEK, gate_resume: true }), cross, end)).toBeGreaterThan(20)   // a gap: it waits flat, as before
+  const held = dayFor({ ...WEEK, series: series([0, 0, 0, 10, 20, 25, 30]) })       // builds wait: flat to the line, then on it
+  expect(red(held, at(sure(held.back))[0], end)).toBe(0)
 })
 
 const DATA: BoardData = { ...SHIPPING, usage: WEEK }

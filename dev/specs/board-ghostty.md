@@ -59,10 +59,11 @@ left today, middle block bars, right block bars and the chart. Build the right o
   well", then "5"; `specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
   (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py writes
   state/gate-held.json while builds wait; the board reads it): the week bounces between the two lines. Under the
-  gate's line, "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box: the gap under the pause points, up to them,
-  and its own switch (the maintainer: "like 5% instead of 35% ... when I move the pause, resume moves with it", "I'd
-  rather make it a toggle instead of setting it to 0"; gate.json `"resume": false`, the gap kept); off, "┇ resume
-  [off]  5 % ▲▼ · builds go on at the pause line". The pause box moves both lines, the gap kept. Whether builds wait
+  gate's line, "┇ [on]    5 % ▲▼  resume gap         resume 60 %", its mark green, its own box: the gap under the
+  pause points, up to them, and its own switch (the maintainer: "like 5% instead of 35% ... when I move the pause,
+  resume moves with it", "I'd rather make it a toggle instead of setting it to 0"; gate.json `"resume": false`, the
+  gap kept); off, "┇ [off]   5 % ▲▼  resume gap         builds go on at the pause line" (the layout: "The gate's
+  rows" below). The pause box moves both lines, the gap kept. Whether builds wait
   is worked out again at every look (usage.py --gate before a build, and its minute read for the board) from the
   week's own course, the series' 15-minute points: walking them forward, a wait starts where the week is over the
   pause line and ends where it is at or under the resume line, with gate.json as it is now (a pause moved below the use
@@ -99,17 +100,50 @@ left today, middle block bars, right block bars and the chart. Build the right o
   till about Thu 07:50 (in about 18 h).", the time green, its day only past the day; narrower, "Builds wait now, till
   about Thu 07:50.", "Builds wait till Thu 07:50.", "Builds wait now.". The gate's words say "builds go on about Thu
   14:20" (was "on pace again about"; usage.py's own words and the reader's parsing stay); with the week's hours read
-  the time is the zig-zag's and ", in about 18 h" follows, the time in green on the card's line under the gate.
+  the time is the zig-zag's and ", in about 18 h" follows, the time in green in the gate row's words.
 - The calendar and gate lines under the card stay as they are, with their marks.
+
+## The gate's rows
+The maintainer, 2026-10-14: "can you make this more structured, so that the controls don't move when I change value,
+it's just wrapped text that changes" (the controls sat after words whose width changed: "┇ pause 56 % · gate [on] 25 %
+▲▼", and the box widened at 100 %), then "yes build it" to:
+```
+┇ [on]   79 % ▲▼  Builds' budget ▾   of the week, spread evenly
+                                     builds used 37 % · their share by now: 30 % · 7 % over it
+                                     builds go on about Thu 15:41, in about 16 h, when their share reaches 37 %
+┇ [on]   25 % ▲▼  Pause line ▾       pause 56 % · builds go on about Thu 06:20, in about 18 h
+┇ [off]   5 % ▲▼  resume gap         builds go on at the pause line
+```
+- A column of controls at the left of each gate row (`components/GateRows.tsx`): the mark, the switch, the box (room
+  for three digits, " 5 %", "79 %", "100 %", so ▲▼ never move), a space, then the mode's dropdown padded to its
+  longest choice, or the resume row's "resume gap" in the same width. Every gate row's controls start and end at the
+  same columns, whatever the value, the switch or the mode.
+- The row's words in a column 3 to the right of it, wrapped there between words (several lines when long), never
+  moving the controls; their colours and bold as before. A number keeps its unit ("56 %", "18 h"); "24 % over it"
+  stays whole. In pause mode the go-on joins the gate row's words ("pause 56 % · builds go on about …"), no row of its
+  own; in budget mode the state and the go-on go under row 1's words. With the resume line on, its words "resume
+  60 %"; off, "builds go on at the pause line".
+- In a card under 70 columns inside (the board's right column at every width up to about 220, a one-column board
+  under 74), the words go on the lines under the controls, from the card's left edge, still wrapped. In the
+  narrowest card (33) the space after the box goes; narrower than the controls, the dropdown takes a line of its own.
+- Every other row keeps its place: the calendar above, the resume row under a blank line, the share row, the legend
+  rows and "no pause from …" under them.
+- The box's number is an edit field (the maintainer, 2026-10-15: "all controls that have arrows for
+  incrementing/decrementing numbers should be editable <editable number only> % ^v"): a click on it, or a digit,
+  starts an edit, the field blue and underlined with a block where the next digit goes; digits only, three at most,
+  Backspace takes one back; Enter, Tab or the pointer leaving the box keeps it (within the box's range), Escape drops
+  it (where the terminal hands Escape to the box: Claude Code keeps it to give the focus back); ▲ ▼ step from the
+  typed number. The % never moves.
+- The charts follow a run of presses GATE_MS (0.3 s) after its last press, not once gate.json is written (the
+  maintainer, 2026-10-15: "it takes a couple of seconds to update the chart when changing budget value").
 
 ## The builds' own budget
 The maintainer, 2026-10-14: "will builds still happen the whole week alongside with my work?" The pause line caps
 only the week's total: the runners used about 30 % of the week in their first 16 h, then stopped for days. Chosen:
 "A" of `mockups/usage-builds-budget` (the chart draws the builds' own use and their even line), with a 40 % budget.
 - The mode: gate.json `"budget": 40` (whole % of the week); none, the pause line as before, unchanged. The gate row
-  names its mode in a dropdown before its box, "gate: Pause line ▾" or "gate: Builds' budget ▾" (no pill row); with no
-  room on the row it takes a row of its own under it. A switch to the budget starts at 40 %; back to the pause line
-  keeps the points, gap and resume switch.
+  names its mode in a dropdown after its box, "Pause line ▾" or "Builds' budget ▾" (no pill row; "The gate's rows"
+  above). A switch to the budget starts at 40 %; back to the pause line keeps the points, gap and resume switch.
 - The builds' own use: the runners' sessions, by the ids the runners write in `sessions/*.txt.sid` (every session
   `runner/ts/session.ts` starts: the three runners' builds, fixes and rebases, the doctors, the errors triage, the
   groom), their agents' logs too; one rule in `usage/builds.py` and `hooks/reader/shares.ts`. Measured that day: the
@@ -126,16 +160,15 @@ only the week's total: the runners used about 30 % of the week in their first 16
 - The card (`components/Budget.tsx`), as the mockup, the gate in three rows (the maintainer, 2026-10-14, on "┇ builds
   37 % of their 40 % · by now they may use 13 % · Builds' budget ▾ [on] 40 % ▲▼" over "builds go on about Sun 19:40,
   in about 101 h": "this is a bit confusing", then "yes and fold in"): the setting, the state, the time.
-  - "┇ Builds' budget ▾ [on]  40 % ▲▼ · of the week, spread evenly": the mark (blue, as their line), the mode's
-    dropdown, the switch and box (0 to 100), then the grey words, which drop first when narrow. Off, "· builds never
-    pause" in their place.
-  - "builds used 37 % · their share by now: 13 % · 24 % over it": grey words, the numbers bold (the share blue);
-    "24 % over it" red when over, "13 % under it" green when under ("just over it" when both show the same %). The
-    share drops first when narrow, then the over or under. Off, "builds used 37 %" alone.
-  - While they wait, "builds go on about Sun 20:00, in about 101 h, when their share reaches 38 %", the time green;
-    when only the week's last 12 h let them, ", when the week's last 12 h start". The why drops first, then the hours.
-    Under their line, no third row.
-  - Each row gives by width, the most needed part kept, and never wraps; the ▲▼ box stays on its row.
+  - "┇ [on]   40 % ▲▼  Builds' budget ▾   of the week, spread evenly": the controls (the mark, blue as their line,
+    the switch and box, 0 to 100, the mode's dropdown), then the grey words in the text column (below). Off,
+    "builds never pause" in their place.
+  - Under them in the text column, "builds used 37 % · their share by now: 13 % · 24 % over it": grey words, the
+    numbers bold (the share blue); "24 % over it" red when over, "13 % under it" green when under ("just over it" when
+    both show the same %), never broken over two lines. Off, "builds used 37 %" alone.
+  - While they wait, under it "builds go on about Sun 20:00, in about 101 h, when their share reaches 38 %", the time
+    green; when only the week's last 12 h let them, ", when the week's last 12 h start". Under their line, none.
+  - Each wraps in the text column; nothing drops by width any more ("The gate's rows" above).
   Then "your sessions 23 % · PR Watch 8 % · together 14 % a day · the gate never stops these" (the maintainer, on "you
   23 % · … · never held": "I also don't understand this"), the numbers bold, "the gate never stops these" dropping
   first, then "together …"; "┇ runs out about Fri 18:40 · at this week's pace" in red, the calendar, "no pause from
@@ -206,3 +239,7 @@ picture drawn again only when the numbers change. The day (`tests/dayview.test.t
 the height's range, the crossing time from fixed points (past the pause line's end too, after a refill, and 37.4 %
 against 37.0 %), the line's wordings, the hours row, a line cut to the height, the pick kept. Not checked here: that
 the dropdown's open list shows over the chart in Ghostty (a real window); the maintainer sees it at the first pick.
+The gate's rows (`tests/gaterows.test.ts`, `tests/gatebox.test.ts`, `tests/weekmarks.test.ts`): the controls at the
+same columns for 5, 25, 50, 79 and 100, on and off, in both modes and at three widths; the words wrapped, colours
+kept; each box on its line with the words wrapped to 3 lines; the number typed, kept on Enter, dropped on Escape, the
+box's width the same throughout; the chart following GATE_MS after the last press while the write still runs.

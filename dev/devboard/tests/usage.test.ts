@@ -10,10 +10,13 @@ import type { BoardData, WeekSeries } from '../hooks/model.ts'
 import { usageShape, usageText, weekTone } from '../hooks/usagebar.ts'
 import { RUNNING, SHIPPING } from './fixtures.ts'
 import { fitParts } from '../hooks/text.ts'
-import { board, colours, face, find, findAll, fits, GATE, has, must, opened, runs, said, stubs, texts } from './kit.tsx'
+import { board, face, find, findAll, fits, GATE, has, must, opened, runs, said, stubs, texts } from './kit.tsx'
+import { cardRows } from './screen.ts'
 
 const BOX = ' '.repeat(WIDTH)                         // the gate's box, a Client: blank in the drawn text
 const RBOX = BOX                                      // the resume line's box: the gate's
+const GATE_ROW = '┇ ' + BOX + ' Pause line ▾'          // the gate's controls, the words under them in a narrow card
+const RESUME_ROW = '┇ ' + RBOX + ' resume gap'
 // The gate mode's dropdown as it reads shut, lifted over its line
 const modeFace = (b: Node) => face(findAll(must(b, 'tb-u-gate-mode'), 'Button')[0]!)
 
@@ -22,14 +25,14 @@ test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.jso
   const ui = await opened($, 140)
   expect((await ui.find({ key: 'gate-box' }))?.type).toBe('Client')
   await has(ui, 'no pause from Sun 20:00')
-  await has(ui, 'pause 45 % · gate ')
+  await has(ui, 'pause 45 %')
   await ui.key({ key: 'up', in: 'gate-box' })
-  await has(ui, 'pause 46 % · gate ')                                               // at once
+  await has(ui, 'pause 46 %')                                               // at once
   expect(calls.writes).toEqual([])                                                  // the write a moment later
   await clock.advance(400)
   expect(calls.writes).toEqual([[GATE + '.tmp', '{"points":6}']])
   expect(calls.runs.filter((a) => a[0] === '/bin/mv')).toEqual([['/bin/mv', '-f', GATE + '.tmp', GATE]])
-  await has(ui, 'pause 46 % · gate ')
+  await has(ui, 'pause 46 %')
   await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })
   await ui.pointer({ type: 'down', x: DOWN, y: 0, button: 'left', in: 'gate-box' })
   await clock.advance(400)
@@ -38,7 +41,7 @@ test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.jso
   for (const k of ['2', '0', 'return']) await ui.key({ key: k, in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":20}'])
-  await has(ui, 'pause 60 % · gate ')
+  await has(ui, 'pause 60 %')
   for (const k of ['9', '9', 'return']) await ui.key({ key: k, in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":50}'])     // 50 at most
@@ -48,23 +51,23 @@ test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.jso
 test("the resume line's box: the gap under the pause points, kept when the points move, never over them; its switch", async ($, on) => {
   const { calls, clock } = stubs(on, [RUNNING])
   const ui = await opened($, 140)
-  await has(ui, 'resume 40 % · gap ')                                              // 5 points, the gap 5: at the calendar
+  await has(ui, 'resume 40 %')                                              // 5 points, the gap 5: at the calendar
   await ui.key({ key: 'down', in: 'resume-box' })
-  await has(ui, 'resume 41 % · gap ')
+  await has(ui, 'resume 41 %')
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":5,"gap":4}'])
   await ui.key({ key: 'up', in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":6,"gap":4}'])      // the resume line moves with it
-  await has(ui, 'resume 42 % · gap ')
+  await has(ui, 'resume 42 %')
   for (const k of ['up', 'up', 'up', 'up']) await ui.key({ key: k, in: 'resume-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":6,"gap":6}'])      // at most the pause points
   await ui.key({ key: ' ', in: 'resume-box' })                                     // its switch: the gap kept
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":6,"gap":6,"resume":false}'])
-  const off = board({ ...SHIPPING, usage: { ...DRAWN, gate_resume: false } }, 100)      // one column: room for its words
-  expect(said(must(off, 'u-resume'))).toBe('┇ resume ' + RBOX + '· builds go on at the pause line')
+  const off = board({ ...SHIPPING, usage: { ...DRAWN, gate_resume: false } }, 100)      // one column: its words beside it
+  expect(cardRows(off, 'usage')).toContain(RESUME_ROW + ' '.repeat(9) + 'builds go on at the pause line')
 })
 
 test("the week's tone while a wait holds: red over the resume line, though under the pause line", () => {
@@ -86,12 +89,12 @@ test('the gate box: ten fast presses end where they should, and a late read with
     seen.push(await shown())
   }
   expect(seen).toEqual([49, 48, 47, 46, 45, 44, 43, 42, 41, 40])                    // never a step back
-  await has(ui, 'pause 51 % · gate ')
+  await has(ui, 'pause 51 %')
   await clock.advance(400)
   expect(calls.writes).toEqual([[GATE + '.tmp', '{"points":40}']])                  // one write, the last value
   await clock.advance(5000)                                                          // a read after the write: 40
   expect(await shown()).toBe(40)
-  await has(ui, 'pause 51 % · gate ')
+  await has(ui, 'pause 51 %')
 })
 
 test('the gate box: a press while a slow read runs, after the write before it landed, never steps it back', async ($, on) => {
@@ -116,11 +119,11 @@ test('the gate box: a write that fails says so, and the next read shows the gate
   const { calls, clock } = stubs(on, [RUNNING], { mv: 'Permission denied' })
   const ui = await opened($, 140)
   await ui.key({ key: 'down', in: 'gate-box' })
-  await has(ui, 'pause 44 % · gate ')                                               // at once, before the write
+  await has(ui, 'pause 44 %')                                               // at once, before the write
   await clock.advance(400)
   expect(calls.toasts).toEqual(['Could not save the gate: Permission denied'])
   await clock.advance(5000)                                                          // the next read: 5, as on disk
-  await has(ui, 'pause 45 % · gate ')
+  await has(ui, 'pause 45 %')
 })
 
 test('the gate switch: off lets every build go, its mark gone, the number kept and still changeable', async ($, on) => {
@@ -129,7 +132,7 @@ test('the gate switch: off lets every build go, its mark gone, the number kept a
   await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'gate-box' })     // the switch
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":22,"on":false}'])
-  await has(ui, '· builds never pause')                                             // after the box, at 140
+  await has(ui, 'builds never pause')                                               // under the controls, at 140
   expect(gateWords({ ...RUNNING.usage!, gate_points: 22, gate_on: false }, 99)).toBe('builds never pause')
   await ui.key({ key: 'down', in: 'gate-box' })
   await clock.advance(400)
@@ -139,9 +142,9 @@ test('the gate switch: off lets every build go, its mark gone, the number kept a
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":21}'])
   const u = { ...RUNNING.usage!, week: 20, calendar: 40, gate_points: 15, gate_on: false }
   expect(usageShape(u, 100).map((c) => c.role).filter((r) => /mark/.test(r))).toEqual([])        // no pause mark
-  const card = texts(must(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
-  expect(card).toMatch(/┇ \|gate \|\s+\|· builds never pause/)
-  expect(card).not.toMatch(/pause \d+ %|no pause from/)
+  const card = cardRows(board({ ...SHIPPING, usage: u }, 140), 'usage')
+  expect(card.slice(-2)).toEqual([GATE_ROW, 'builds never pause'])                // under the controls: a narrow card
+  expect(card.join('\n')).not.toMatch(/pause \d+ %|no pause from/)
 })
 
 test('the gate\'s words: on pace, or how far ahead and when builds go on, and from when no pause; the words give, the box stays', () => {
@@ -156,11 +159,12 @@ test('the gate\'s words: on pace, or how far ahead and when builds go on, and fr
   expect(gateWords({ ...u, gate_free: true }, 99)).toBe("no pause in the week's last 12 h")
   const b = board({ ...SHIPPING, usage: u }, 160)
   expect(said(must(b, 'u-week'))).toBe('Week            45 % · 5 % ahead')
-  expect(said(must(b, 'u-gate'))).toBe('┃ pause 40 % ·  ' + BOX)                       // at 0 points the calendar is the mark
-  expect(modeFace(b)).toBe('gate: Pause line ▾')                                   // the mode's dropdown for "gate "
-  expect(said(must(b, 'u-back'))).toBe('builds go on about Thu 14:20')              // builds wait: when they go on (usage.py's time)
+  expect(said(must(b, 'u-gate'))).toBe('┃ ' + BOX + '     ')                       // at 0 points the calendar is the mark
+  expect(modeFace(b)).toBe('Pause line ▾')                                         // the mode's dropdown after the box
+  expect(said(must(b, 'u-gate-words'))).toBe('pause 40 % · builds go on about Thu 14:20')   // builds wait: when they go on (usage.py's time)
   expect(said(must(b, 'u-free'))).toBe('no pause from Sun 20:00')
-  expect(find(board({ ...SHIPPING, usage: { ...u, gate_points: 10 } }, 160), 'u-back')).toBeUndefined()   // not waiting
+  expect(said(must(board({ ...SHIPPING, usage: { ...u, gate_points: 10 } }, 160), 'u-gate-words'))).toBe('pause 50 %')   // not waiting
+  expect(find(b, 'u-back')).toBeUndefined()                                        // no line of its own
 })
 
 test("while builds wait, the week's hours give when they go on and how long till then; without them usage.py's time", () => {
@@ -169,7 +173,8 @@ test("while builds wait, the week's hours give when they go on and how long till
   expect(gateWords(u, 99)).toBe('37 % ahead · builds go on about Wed 22:00, in about 21 h · no pause from Sun 19:59')   // the zig-zag's
   expect(gateWords({ ...u, series: undefined }, 99)).toBe('37 % ahead · builds go on about Wed 23:10 · no pause from Sun 19:59')
   const b = board({ ...SHIPPING, usage: u }, 60)
-  expect([said(must(b, 'u-back')), runs(must(b, 'u-back'))[1]]).toEqual(['builds go on about Wed 22:00, in about 21 h', ['Wed 22:00', 'success']])
+  expect([said(must(b, 'u-gate-words')), runs(must(b, 'u-gate-words'))[1]])
+    .toEqual(['pause 55 % · builds go on about Wed 22:00, in about 21 h', ['Wed 22:00', 'success']])
 })
 
 test("the week's last 12 h: no pause mark, and the card says there is no pause", () => {
@@ -212,19 +217,17 @@ test('the week bar: used, the calendar tick and the pause mark, and the lines th
   expect(roles.slice(0, 20).every((r) => r === 'used')).toBe(true)
   expect(roles.slice(56).every((r) => r === 'track')).toBe(true)                    // no off stretch
   expect(usageText(u, 20).map((x) => x.t).join('')).toBe('━━━━━━━━┃━┇┇━━━━━━━━')   // the resume tick, then the pause's
-  const card = texts(must(board({ ...SHIPPING, usage: u }, 140), 'usage')).join('|')
-  expect(card).toMatch(/\|┃ \|calendar 40 %\|/)
-  expect(card).toMatch(/\|┇ \|pause 55 % · \| \|/)                                   // the mode's dropdown, then the box
-  expect(modeFace(board({ ...SHIPPING, usage: u }, 140))).toBe('Pause line ▾')     // "gate: " gave first
-  expect(card).toMatch(/\|no pause from Sun 20:00$/)
+  const card = cardRows(board({ ...SHIPPING, usage: u }, 140), 'usage')
+  expect(card).toContain('┃ calendar 40 % · resets Mon 08:00')
+  expect(card.slice(card.indexOf(GATE_ROW), card.indexOf(GATE_ROW) + 2)).toEqual([GATE_ROW, 'pause 55 %'])   // the box, the mode's dropdown, the words
+  expect(card.at(-1)).toBe('no pause from Sun 20:00')
 })
 
 // The maintainer's drawing, 2026-10-09: a card 35 columns inside (the board 117 wide; 110, the narrowest, gives 33)
 const DRAWN = { ...RUNNING.usage!, window: 44, window_resets: '01:49', week: 44, week_resets: 'Mon 12 07:59', calendar: 28,
   pace: '16 % ahead', gate_points: 25, gate_opens: 'Sun 19:59' }
-// The card's lines as drawn: a line's words, a bar's characters, '' for the gap
-const lines = (u: typeof DRAWN, cols: number) => inFlow(must(board({ ...SHIPPING, usage: u }, cols), 'usage'))
-  .map((n) => (n.type === 'Raster' ? colours(String(n.props?.cells)).map((c) => c[0]).join('') : said(n)))
+// The card's rows as drawn: its words, a bar's characters, '' for the gap
+const lines = (u: typeof DRAWN, cols: number) => cardRows(board({ ...SHIPPING, usage: u }, cols), 'usage')
 const WEEK_BAR = '─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─┇─┇' + '─'.repeat(15)   // thin, as the window's; resume, pause
 
 test('the card: the 5-hour window, then the week in the same shape, the grey lines under it led by their marks', () => {
@@ -239,10 +242,11 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
     '',
     '┃ calendar 28 % · resets Mon 07:59',
     '',
-    '┇ pause 53 % · gate ' + BOX,
-    '  ',                                                                             // the mode's dropdown: no room above
+    GATE_ROW,                                                                         // the controls, the words under them
+    'pause 53 %',
     '',
-    '┇ resume 48 % · gap ' + RBOX,
+    RESUME_ROW,
+    'resume 48 %',
     '',
     'no pause from Sun 19:59',
   ])
@@ -257,19 +261,21 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
     'Week            ≈ 44 % · 16 % ahead'])                                           // the window's reset no longer fits
 })
 
-test('the card with the gate off: "builds never pause" after the box, no pause mark, no "no pause" line', () => {
+test('the card with the gate off: "builds never pause" by the controls, no pause mark, no "no pause" line', () => {
   const off = { ...DRAWN, gate_on: false }
-  expect(lines(off, 117).slice(6)).toEqual([WEEK_BAR.replace(/┇/g, '─'), '', '┃ calendar 28 % · resets Mon 07:59', '', '┇ gate ' + BOX + '· never pause',
-    '  '])                                                                          // the mode's dropdown under it
-  expect(lines(off, 140).at(-2)).toBe('┇ gate ' + BOX + '· builds never pause')
-  expect(lines(off, 110).at(-2)).toBe('┇ ' + BOX + '· never pause')                // narrowest: "gate " gives first
+  expect(lines(off, 117).slice(6)).toEqual([WEEK_BAR.replace(/┇/g, '─'), '', '┃ calendar 28 % · resets Mon 07:59', '', GATE_ROW,
+    'builds never pause'])
+  expect(lines(off, 140).slice(-2)).toEqual([GATE_ROW, 'builds never pause'])
+  expect(lines(off, 110).slice(-2)).toEqual(['┇ ' + BOX + 'Pause line ▾', 'builds never pause'])   // narrowest: no space after the box
+  expect(lines(off, 100).at(-1)).toBe(GATE_ROW + ' '.repeat(7) + 'builds never pause')          // one column: beside them
   expect(find(must(board({ ...SHIPPING, usage: off }, 117), 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 25, on: false })
   expect(lines({ ...DRAWN, gate_free: true, gate_opens: '' }, 117).at(-1)).toBe("no pause in the week's last 12 h")
 })
 
-test('a narrow card drops each line\'s last parts and never wraps; the box stays', () => {
+test('a narrow card drops each line\'s last parts, its gate\'s words under the controls; the box stays', () => {
   expect(lines(DRAWN, 110)).toEqual(['▾ USAGE', '', '5-hour window   44 %', '─'.repeat(33), '', 'Week            44 % · 16 % ahead',
-    expect.any(String), '', '┃ calendar 28 %', '', '┇ pause 53 % · ' + BOX, '  ', '', '┇ resume 48 % · ' + RBOX, '', 'no pause from Sun 19:59'])
+    expect.any(String), '', '┃ calendar 28 %', '', '┇ ' + BOX + 'Pause line ▾', 'pause 53 %', '', '┇ ' + RBOX + 'resume gap', 'resume 48 %', '',
+    'no pause from Sun 19:59'])
   expect(lines({ ...DRAWN, estimated: true }, 110).slice(2, 6)).toEqual(['5-hour window ≈ 44 %', '─'.repeat(33),
     '',
     'Week          ≈ 44 % · 16 % ahead'])                                             // the names' column gives before the pace

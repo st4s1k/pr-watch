@@ -27,7 +27,7 @@ test('/devboard reads the runners\' state in this session, no Python, and draws 
     for (const t of ['IN FLIGHT', 'TESTS JOB', 'USAGE', 'WAITING ON THE SIDE', 'SESSIONS', 'QUEUE', 'RELEASED', '● ',
       "The tests never show a notification on the Mac's screen", ' 83201e2 ', '8.60 M units', 'release ~11:20', ' Build',
       '43', ' Check', 'scripts parse', ' of ~4 min', 'v1.72.4', ' Next build: ', ' v1.72.3', '  running', ' of ~38 min',
-      'ends ~11:43 · ~1094 tests', '20 %', '20 % behind', 'pause 45 % · gate ', 'resets Mon 08:00']) await has(ui, t)
+      'ends ~11:43 · ~1094 tests', '20 %', '20 % behind', 'pause 45 %', 'resets Mon 08:00']) await has(ui, t)
     await has(ui, /^S · behaviour/)
     await has(ui, /^An update says the app/)
     expect((await ui.find({ key: 'flight' }))?.props.borderStyle).toBe('round')
@@ -40,6 +40,23 @@ test('/devboard reads the runners\' state in this session, no Python, and draws 
   expect(calls.status.at(-1)).toBe('release █████───── 2/~4 min · tests v1.72.3 10/~38 min · week 20 %')
   expect(calls.reads).toBeGreaterThan(0)
   expect(calls.runs.filter((argv) => argv.some((a) => a.includes('python')))).toEqual([])
+})
+
+test('/devboard full fills the terminal: its width as the command runs, its height as the pane saw it; /devboard as before', async ($, on) => {
+  // the maintainer, 2026-10-15: "I mean full terminal window, I've split ghostty"
+  const { calls } = stubs(on, [SHIPPING])
+  await start($)
+  const run = (args: string) => $.command.run({ command: 'devboard', args, presentation: { isFullscreen: true, columns: 187 } } as never)
+  await run('')
+  expect(calls.opened.at(-1)).toMatchObject({ id: 'devboard', rows: 40 })
+  expect(calls.opened.at(-1)?.columns).toBeUndefined()
+  await run('full')
+  expect(calls.opened.at(-1)).toMatchObject({ id: 'devboard', columns: 187, rows: 256 })   // not drawn yet: as tall as the layout lets
+  await $.ui.mount({ ...pane(140), surface: 'terminal' } as never)                         // drawn in a terminal 60 rows tall
+  await run(' full ')
+  expect(calls.opened.at(-1)).toMatchObject({ id: 'devboard', columns: 187, rows: 60 })
+  await run('')
+  expect([calls.opened.at(-1)?.rows, calls.opened.at(-1)?.columns]).toEqual([40, undefined])
 })
 
 test('the Raster colours follow the theme: light and dark', async ($, on) => {

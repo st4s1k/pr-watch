@@ -26,7 +26,12 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   suite stuck at "52 min (usually 15 min)", most of it asleep, twice. At each look the watchdog notes how long the Mac
   has slept since it started (`state/.mac-sleep`, a line a look, the last 24 h; `devboard/hooks/reader/sleep.ts`);
   between two notes the sleep is spread evenly; a reading up to 1 min lower than the last is the clock's drift, and a
-  failed reading keeps the notes as they were. The stuck line, the doctor's prompt and the board give the time awake.
+  failed reading keeps the notes as they were. Dark wake counts as sleep too: on 2026-10-14 the lid was closed at
+  03:49 and from 04:21 to 07:00 the Mac stayed awake with no screen, about 5 times slower; both clocks counted it as
+  awake, so the suite looked stuck and got a doctor. A look that finds no Graphics in `pmset -g systemstate` adds
+  its time awake, at most 5 min, to the dark wake noted in `state/.mac-dark` (`runner/ts/darkwake.ts`); the sleep
+  noted is the clocks' plus it. The tests job reads the same: a full run or a rerun the Mac slept through over 1 min
+  does not count, and the suite runs again. The stuck line, the doctor's prompt and the board give the time awake.
   The board reads the same notes, so it knows the sleep up to the watchdog's last look. The usual times come from the last ships and builds in
   queue.log: a ship's Check (its build's READY to "parses"), a fix session, Push, Release, a build, the tests job's
   suite, a triage; a health check (runner/health.py) running past 10 min. A ship's stage comes from its process

@@ -199,9 +199,9 @@ Layout:
   `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as progress.py took them (with `--all` or `--since`,
   Released counts from then). Only in
   interactive sessions in the pr-watch clone or pr-watch-tools or a folder under them (`hooks/places.ts`; never
-  pr-watch-dev or ../pr-watch-work/tools); there it names its session pr-watch-dev as it
-  starts (/rename, so other sessions' messages find it; pr-watch-dev-2 when another live session has that name; a name
-  given by hand stays; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
+  pr-watch-dev or ../pr-watch-work/tools); there it names its session pr-watch-devboard as it
+  starts (/rename, so other sessions' messages find it; pr-watch-devboard-2 when another live session has that name; a
+  name given by hand stays, as the dev session's pr-watch-dev; `hooks/sessionname.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/dropdownio.ts` what opens and shuts a dropdown, `hooks/laid.ts` the board as last laid out, kept while only
   the scroll changes, `hooks/components/` one TSX component per part of the board,

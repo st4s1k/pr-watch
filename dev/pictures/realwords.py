@@ -22,8 +22,8 @@ def pattern(pairs):
     kept = "|".join(sorted(neutral.KEPT))
     found = [rf"(?<![\w-])(?!(?:{kept})-)[A-Z][A-Z0-9]{{1,9}}-\d+(?!\w)"]   # a key neutral.swap swaps
     reals = sorted({real.lower() for real, made in pairs if real.lower() != made.lower()}, key=lambda w: (-len(w), w))
-    if reals:                                  # a word neutral.swap swaps, in any case, whole
-        found.append(r"(?i:(?<![A-Za-z0-9])(?:" + "|".join(re.escape(word) for word in reals) + r")(?![A-Za-z0-9]))")
+    if reals:                                  # a word neutral.swap swaps: whole, or one part of a CamelCase name
+        found.append(neutral.named(reals))
     return "|".join(found + [CAPTION])
 
 

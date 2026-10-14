@@ -100,6 +100,7 @@ Nothing waits.
 
 ## Done
 
+- **The week's catch-up is not shown when it comes after the run-out.** *(S · polish)* 34041613: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "maybe don't show when it catches up if it is after it runs out"); 540 board tests pass. Board 1.39.5.
 - **The usage charts leave out the zig-zag where it rides the pause line.** *(S · polish)* 760ec5fb: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "I don't understand why are we still rendering the zig-zag with resume off, it looks like a red line over the pause"); 539 board tests pass. Board 1.39.2.
 - **The usage gate works out each wait from the week's course, not from a crossing someone saw.** *(S · bug)* b0e21c44: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "don't rely on crossing over event, it can be already crossed over"); usage.py waited() replays the 15-minute course; 24 gate tests pass.
 - **The Bar view says when waiting builds go on, in a row of its own.** *(S · feature)* a879b540: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "yes build C", mockup dev/mockups/bar-goon); "builds wait · go on about 20:30, in about 8 h, when the green tick passes 66 %". 536 board tests pass. Board 1.39.0.

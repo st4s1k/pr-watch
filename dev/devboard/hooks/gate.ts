@@ -125,6 +125,8 @@ export const gate = {
 
 // The box's value is on disk and no write runs
 export const gateSettled = () => gate.want != null && gate.written === gate.seq && !gate.writing
+// A run of presses on the gate's box not yet on disk: the charts keep their pictures till it is (chart.ts keeper)
+export const pressing = () => gate.want != null && !gateSettled()
 
 // The board's data with the box's gate in it
 export const withGate = (d: BoardData | null, g: GateValue): BoardData | null =>

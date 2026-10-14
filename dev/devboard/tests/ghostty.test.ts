@@ -178,6 +178,9 @@ test('the picture is drawn again only when a number in it changed', () => {
   const moved = weekPicture({ ...SERIES, points: [...SERIES.points, [41, 45]] }, AHEAD, P, 40, CHART_ROWS)
   expect(moved).not.toBe(first)
   expect(weekPicture(SERIES, { ...AHEAD, gate_points: 10 }, P, 40, CHART_ROWS)).not.toBe(moved)
+  const before = weekPicture(SERIES, AHEAD, P, 40, CHART_ROWS)
+  expect(weekPicture(SERIES, { ...AHEAD, gate_points: 3 }, P, 40, CHART_ROWS, true)).toBe(before)   // the gate's box pressed: kept
+  expect(weekPicture(SERIES, { ...AHEAD, gate_points: 3 }, P, 40, CHART_ROWS)).not.toBe(before)     // then drawn as written
 })
 
 test('the hours are read only when asked, kept a minute, and nothing from a series usage.py did not give', async () => {

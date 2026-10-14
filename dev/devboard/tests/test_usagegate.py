@@ -304,5 +304,92 @@ class Gate(UsageCase):
         self.assertTrue(said.endswith("(the runners' own sessions) · PR Watch 8.0 %"), said)
 
 
+class Budget(UsageCase):
+    """The gate's budget mode (gate.json "budget"; usage/budget.py): the builds alone, against their own even line."""
+
+    week_with_builds = Gate.the_week_with_builds
+
+    def test_the_builds_wait_by_their_own_use_against_their_line_never_for_the_rest(self):
+        held = os.path.join(self.state, "gate-held.json")
+        reset = self.now + 3.5 * DAY                                      # the calendar at 50 %
+        start = reset - 7 * DAY
+        self.week_with_builds(reset)
+        self.reading(60, reset)                                           # 10 % ahead: the builds 24 %, PR Watch 12 %
+        self.rule(points=0)
+        self.assertEqual(self.gate()[0], 2)                               # the pause line holds everyone's use
+        self.rule(points=0, budget=50)                                    # their line at 25 %
+        self.assertEqual(self.gate(), (0, ""))
+        self.assertEqual(self.gate("--cost", "0.5", "--running", "0.4"), (0, ""))   # their top at 24.9 %
+        rc, said = self.gate("--cost", "0.5", "--running", "0.6")         # at 25.1 %
+        self.assertEqual(rc, 2)
+        self.assertIn("Build waits for room: the builds used 24 % of the week, their budget line is at 25 % (50 % at the"
+                      " reset). The builds running still need about 0.6 % and this one about 0.5 %.", said)
+        self.assertIn(f"Room about {room(start + 7 * DAY * 25.1 / 50, self.now)}, no pause from "
+                      f"{hm(reset - timedelta(hours=12))}.", said)
+        self.assertFalse(os.path.exists(held))                            # the builds' own use is under their line
+        self.rule(points=0, budget=40, resume=True)                       # their line at 20 %: they wait, costs or not
+        rc, said = self.gate()
+        self.assertEqual(rc, 2)
+        self.assertIn("the builds used 24 % of the week, their budget line is at 20 % (40 % at the reset). Room about "
+                      f"{room(start + 7 * DAY * 0.6, self.now)}", said)
+        self.assertTrue(os.path.exists(held))                             # told to the board
+        self.assertIn(f"builds 24.0 % of their 40 %, on pace again about {hm(start + 7 * DAY * 0.6)}, no pause from",
+                      self.run_usage().stdout)
+        self.rule(points=0, budget=40, on=False)                          # the gate off: never
+        self.assertEqual(self.gate(), (0, ""))
+        self.assertFalse(os.path.exists(held))
+
+    def test_the_builds_wait_when_the_week_would_pass_100_and_never_in_its_last_12_hours(self):
+        reset = self.now + timedelta(hours=13)                            # the calendar at 92 %: their line at 55 %
+        self.week_with_builds(reset)
+        self.reading(99, reset)                                           # the builds 39.6 %: under it
+        self.rule(budget=60)
+        self.assertEqual(self.gate("--cost", "0.5", "--running", "0.4"), (0, ""))
+        rc, said = self.gate("--cost", "0.5", "--running", "0.6")         # 100.1 %
+        self.assertEqual(rc, 2)
+        self.assertIn("Build waits for room: 99 % of the week is used, and the builds would take it past 100 %. The "
+                      "builds running still need about 0.6 % and this one about 0.5 %. No pause from", said)
+        self.rule(budget=0)                                               # no budget at all: waits till the last 12 h
+        rc, said = self.gate()
+        self.assertEqual(rc, 2)
+        self.assertIn(f"their budget line is at 0 % (0 % at the reset). No pause from {hm(reset - timedelta(hours=12))}", said)
+        reset = self.now + timedelta(hours=6)
+        self.reading(99, reset)
+        self.assertEqual(self.gate("--cost", "5", "--running", "5"), (0, ""))   # the week's last 12 h: never
+
+    def test_the_budget_line_starts_again_from_a_refill_and_counts_the_builds_since(self):
+        reset = self.now + 3.5 * DAY
+        refill = self.now - timedelta(hours=12)                           # their line from it: 40 % of 12/96, 5 % now
+        write(os.path.join(self.state, "usage-refill.json"), {"at": refill.isoformat(), "week_reset": reset.isoformat()})
+        self.week_with_builds(reset)                                      # all before the refill
+        self.runner("b2", self.now - timedelta(hours=7))
+        self.log("-Users-x-pr-watch", "b2", (self.now - timedelta(hours=6), 10000))
+        self.log("-Users-x-pr-watch", "me2", (self.now - timedelta(hours=8), 10000))
+        self.reading(10, reset)                                           # the builds 5 % since the refill
+        self.rule(budget=40)
+        self.assertEqual(self.gate(), (0, ""))
+        rc, said = self.gate("--cost", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn(f"the builds used 5 % of the week, their budget line is at 5 % (40 % at the reset). The builds "
+                      f"running still need about 0.0 % and this one about 1.0 %. Room about "
+                      f"{room(refill + (reset - refill) * 6 / 40, self.now)}", said)
+
+    def test_a_wait_is_worked_out_again_from_the_builds_own_course(self):
+        held = os.path.join(self.state, "gate-held.json")
+        reset = self.now + 3.5 * DAY
+        start = reset - 7 * DAY
+        self.runner("b1", start)
+        self.log("-Users-x-pr-watch", "b1", (start + 7 * DAY * 0.3, 20000))       # 20 % by the calendar's 30 %
+        self.log("-Users-x-pr-watch", "me", (start + 7 * DAY * 0.1, 30000))
+        self.reading(50, reset)                                           # the builds 20 %
+        self.rule(budget=30)                                              # their line at 9 % then, 15 % now: waits since
+        self.assertEqual(self.gate()[0], 2)
+        step = start + timedelta(hours=50.5)                              # the course's first step after it (50.4 h)
+        self.assertEqual(read(held)["since"], step.isoformat())          # where they went over
+        self.rule(budget=40)                                              # their line at 20 % now: under it again
+        self.assertEqual(self.gate(), (0, ""))
+        self.assertFalse(os.path.exists(held))
+
+
 if __name__ == "__main__":
     unittest.main()

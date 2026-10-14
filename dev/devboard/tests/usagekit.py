@@ -30,7 +30,7 @@ class UsageCase(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.d)
-        for part, name in (("usage", "usage.py"), ("usage", "tenths.py"), ("usage", "builds.py"), ("runner", "paths.py")):
+        for part, name in (("usage", "usage.py"), ("usage", "tenths.py"), ("usage", "builds.py"), ("usage", "budget.py"), ("runner", "paths.py")):
             os.makedirs(os.path.join(self.d, part), exist_ok=True)
             shutil.copy(os.path.join(TOOLS, part, name), os.path.join(self.d, part, name))
         write(os.path.join(self.d, "bin", "security"), "#!/bin/bash\nexit 1\n")   # no keychain, so no network

@@ -11,7 +11,10 @@
                               default); once the week went over that line, until it is under the resume line,
                               gate.json's gap (5 by default) lower, worked out again from the week's course at each
                               ask (waited() below; state/gate-held.json only tells the dev board); never in the last
-                              12 h before the weekly reset; POINTS only without gate.json
+                              12 h before the weekly reset; POINTS only without gate.json. With gate.json's
+                              "budget" (budget.py: the builds' own budget) the builds alone: a build waits while
+                              their own use plus R and C is over the budget line, or the week plus them would pass
+                              100 %
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
     usage.py --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series() below),
                               the builds' own use beside it (builds.py: the runners' sessions)
@@ -40,6 +43,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
 import paths  # noqa: E402   gate.json, gate-override and usage-refill.json, in state/
 import tenths  # noqa: E402   the live week's tenths, from the replies since its whole % went up
 import builds  # noqa: E402   which replies are the runners' own (one rule with the dev board's reader/shares.ts)
+import budget as budgets  # noqa: E402   the gate's budget mode: the builds' own line
 
 ROOT = os.path.expanduser("~/.claude/projects")
 CACHE = os.path.join(HERE, "usage-cache.json")
@@ -326,6 +330,50 @@ def watch(rows, used, week_reset, now, points, rule):
     return resume_points(points, rule) if since else points
 
 
+def builds_now(rows, used, week_reset, now):
+    """The builds' own use since the pace line starts, in % of the week (builds.py), and their course (course())."""
+    begin = line_start(week_reset, now)
+    mine, _ = builds.parts(rows or [], ROOT, builds.runner_ids(paths.SESSIONS, begin))
+    own = builds.share(mine, rows or [], used, begin, now)
+    return own, course(mine, own, begin, now)
+
+
+def watch_budget(rows, used, week_reset, now, budget, rule):
+    """The gate's look in budget mode (budget.py): whether the builds wait, from their own course (budget.waited), told
+    to the board (hold()); the builds' own use now."""
+    own, walk = builds_now(rows, used, week_reset, now)
+    start, opens = line_start(week_reset, now), week_reset - timedelta(hours=FREE_HOURS)
+    hold(week_reset, budgets.waited(walk, start, week_reset, budget, opens) if rule.get("on") is not False else None)
+    return own
+
+
+def looked(rows, used, week_reset, now, points, rule):
+    """The gate's look (watch(), or watch_budget() with gate.json's budget) and the pace words with it (pace())."""
+    budget = budgets.budget_of(rule)
+    if budget is None:
+        return pace(used, week_reset, now, watch(rows, used, week_reset, now, points, rule))
+    return pace(used, week_reset, now, points, budget, watch_budget(rows, used, week_reset, now, budget, rule))
+
+
+def wait_budget(rows, used, week_reset, now, budget, rule, cost, running, override):
+    """--gate in budget mode: exit 2 with the wait's words while the builds' own use plus `running` and `cost` is over
+    the budget line, or the week plus them would pass 100 %; the week's last 12 h never wait."""
+    own = watch_budget(rows, used, week_reset, now, budget, rule)
+    g = budgets.gate(own, used, line_start(week_reset, now), week_reset, now, budget,
+                     week_reset - timedelta(hours=FREE_HOURS), cost + running)
+    if not g["waits"]:
+        return
+    needs = (f" The builds running still need about {running:.1f} % and this one about {cost:.1f} %."
+             if cost or running else "")
+    why = (f"{round(used, 1):g} % of the week is used, and the builds would take it past 100 %." if g["full"] else
+           f"the builds used {round(own, 1):g} % of the week, their budget line is at {g['line']:.0f} % "
+           f"({budget:g} % at the reset).")
+    back = f"Room about {when(g['back'], now)}, n" if g["back"] else "N"
+    sys.stderr.write(f"Build waits for room: {why}{needs} {back}o pause from {g['opens'].astimezone():%a %H:%M}. "
+                     f"Small fixes can go on; the maintainer lifts it for today with: date +%Y-%m-%d > {override}\n")
+    sys.exit(2)
+
+
 def week_rows(now):
     """The last 7 days' replies, as the plain run reads them each minute (the same cache); None when a log cannot be
     read (one gone while read, two runs at once)."""
@@ -393,13 +441,19 @@ def side(used, calendar):
     return "on pace" if not gap else f"{abs(gap)} % {'ahead' if gap > 0 else 'behind'}"
 
 
-def pace(used, week_reset, now, points):
+def pace(used, week_reset, now, points, budget=None, own=0.0):
     """The week's use against the pace line, then the gate's times: "calendar 74 %, 2 % ahead, on pace again about
-    Thu 14:20, no pause from Sun 20:00"; after a refill "... ahead since the refill of Wed 10:00, ..."."""
+    Thu 14:20, no pause from Sun 20:00"; after a refill "... ahead since the refill of Wed 10:00, ...". With a
+    `budget` (budget.py), the builds' `own` use against it, and when their line reaches it: "calendar 32 %, 35 %
+    ahead, builds 36.6 % of their 40 %, on pace again about Fri 13:20, ..." (the dev board reads both)."""
     g = gate(used, week_reset, now, points)
     words = f"calendar {g['calendar']:.0f} %, {side(used, g['calendar'])}"
     if g["start"]:
         words += f" since the refill of {g['start'].astimezone():%a %H:%M}"
+    if budget is not None:
+        b = budgets.gate(own, used, line_start(week_reset, now), week_reset, now, budget, g["opens"])
+        words += f", builds {own:.1f} % of their {budget:g} %"
+        g = dict(g, back=b["back"])
     if g["back"]:
         words += f", on pace again about {g['back'].astimezone():%a %H:%M}"
     return words + (", no pause now (the week's last 12 h)" if g["free"] else f", no pause from {g['opens'].astimezone():%a %H:%M}")
@@ -540,6 +594,8 @@ def main(argv):
         if not week:
             return                                       # no calibration: no gate (say so elsewhere)
         used, week_reset = week
+        if budgets.budget_of(rule) is not None:          # the builds' own budget (budget.py)
+            return wait_budget(rows, used, week_reset, now, budgets.budget_of(rule), rule, cost, running, override)
         line = watch(rows, used, week_reset, now, points, rule)   # the resume line while builds wait
         if rule.get("resume") is not False:              # the resume line on: the two lines alone, no cost counted
             cost = running = 0.0
@@ -573,13 +629,13 @@ def main(argv):
     if real:
         used = live_week(real, now, rows)                # the gate's figure: its pace and times, the shown % whole
         seen = used, real["week_reset"]
-        line = watch(rows, used, real["week_reset"], now, points, rule)
+        said = looked(rows, used, real["week_reset"], now, points, rule)
         days_left = max((real["week_reset"] - now).total_seconds() / 86400, 0.01)
         in_win = (f"{real['window']:.0f} % of this 5 h window (resets {real['window_reset'].astimezone():%H:%M})"
                   if real["window_reset"] else "0 % of this 5 h window (none open)")
         est = (f"  {in_win} · "
                f"{real['week']:.0f} % of the week (resets {real['week_reset'].astimezone():%a %d %H:%M}), "
-               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {pace(used, real['week_reset'], now, line)}"
+               f"{(100 - real['week']) / days_left:.0f} % a day left to spend; {said}"
                f"{said_tenths(used, real['week'])} (live, from Anthropic)")
         try:                                             # keep the estimate honest for when live() fails
             week_units = total(line_start(real["week_reset"], now))   # after a refill, the % counts from it
@@ -597,12 +653,12 @@ def main(argv):
         kept = from_anchor(rows, cal, now)
         if kept:
             seen = kept["week"], kept["week_reset"]
-            line = watch(rows, kept["week"], kept["week_reset"], now, points, rule)
+            said = looked(rows, kept["week"], kept["week_reset"], now, points, rule)
             days_left = max((kept["week_reset"] - now).total_seconds() / 86400, 0.01)
             in_win = (f"≈ {kept['window']:.0f} % of this 5 h window (resets {kept['window_reset'].astimezone():%H:%M})"
                       if kept["window"] is not None else "the 5 h window of the last reading has ended")
             est = (f"  {in_win} · ≈ {kept['week']:.0f} % of the week (resets {kept['week_reset'].astimezone():%a %d %H:%M}), "
-                   f"{(100 - kept['week']) / days_left:.0f} % a day left to spend; {pace(kept['week'], kept['week_reset'], now, line)} "
+                   f"{(100 - kept['week']) / days_left:.0f} % a day left to spend; {said} "
                    f"(from the reading of "
                    f"{kept['since'].astimezone():%a %H:%M} on)")
             raise KeyError("anchored")
@@ -610,11 +666,11 @@ def main(argv):
         week_pct = total(line_start(week_reset, now)) / cal["week_per_pct"]
         seen = week_pct, week_reset
         days_left = max((week_reset - now).total_seconds() / 86400, 0.01)
-        line = watch(rows, week_pct, week_reset, now, points, rule)
+        said = looked(rows, week_pct, week_reset, now, points, rule)
         in_window = (f"≈ {total(start) / cal['window_per_pct']:.0f} % of this 5 h window (resets {end.astimezone():%H:%M})"
                   if start else "no 5 h window open")
         est = (f"  {in_window} · ≈ {week_pct:.0f} % of the week (resets {week_reset.astimezone():%a %d %H:%M}), "
-               f"{(100 - week_pct) / days_left:.0f} % a day left to spend; {pace(week_pct, week_reset, now, line)}")
+               f"{(100 - week_pct) / days_left:.0f} % a day left to spend; {said}")
     except (OSError, ValueError, KeyError):
         if est is None:
             est = "  (no calibration: usage.py --calibrate <week %> <5h %> <week reset ISO> <5h reset ISO>, from /usage)"

@@ -145,7 +145,7 @@ test("Bar: the one-row bar, the chart's news in words under it, the times in the
   const bar = board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart: 'bar' })
   const rows = inFlow(must(bar, 'usage')).map((n) => n.props?.key)
   expect([must(bar, 'week').type, rows.includes('week-chart')]).toEqual(['Raster', false])
-  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 3)).toEqual(['week', 'u-bar-words', 'u-gap-week'])
+  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 4)).toEqual(['week', 'u-gap-bar', 'u-bar-words', 'u-gap-week'])   // a blank row first
   expect(said(must(bar, 'u-bar-words'))).toBe(words)
   expect(runs(must(bar, 'u-bar-words')).filter(([, c]) => c !== 'inactive')).toEqual([['Fri 15:20', 'error'], ['Fri 16:00', undefined]])
   expect(said(must(board({ ...SHIPPING, usage: U }, 100), 'u-bar-words'))).toBe(words)          // no pictures: the same words
@@ -159,7 +159,7 @@ test('Bar while builds wait: a row of its own over the words, when they go on an
   const bar = (u: Usage, cols = 100) => board({ ...SHIPPING, usage: u }, cols, { pictures: true, chart: 'bar' })
   const row = (u: Usage, cols?: number) => said(find(bar(u, cols), 'u-bar-wait'))
   const rows = inFlow(must(bar(W), 'usage')).map((n) => n.props?.key)
-  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 3)).toEqual(['week', 'u-bar-wait', 'u-bar-words'])
+  expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 4)).toEqual(['week', 'u-gap-bar', 'u-bar-wait', 'u-bar-words'])
   expect(row(W)).toBe('builds wait · go on about 22:00, in about 21 h, when the green tick passes 61 %')
   const shown = runs(must(bar(W), 'u-bar-wait'))
   expect(shown.slice(0, 3)).toEqual([['builds wait', 'error'], [' · go on about ', 'inactive'], ['22:00', 'success']])

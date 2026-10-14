@@ -123,8 +123,8 @@ test('the chart: 6 rows by the card\'s width, the days under it, fitting from 60
     fits(b, cols)
     const [image] = findAll(b, 'Image')
     expect(image?.props?.rows).toBe(CHART_ROWS)
-    // the chart and its days, where elsewhere the bar and its words
-    expect(height(must(b, 'usage')) - height(must(board({ ...SHIPPING, usage: AHEAD }, cols), 'usage'))).toBe(CHART_ROWS + 1 - 2)
+    // the chart and its days, where elsewhere the bar, a blank row and its words
+    expect(height(must(b, 'usage')) - height(must(board({ ...SHIPPING, usage: AHEAD }, cols), 'usage'))).toBe(CHART_ROWS + 1 - 3)
   }
   const plain = board({ ...SHIPPING, usage: AHEAD }, 140)
   expect(findAll(plain, 'Image')).toEqual([])

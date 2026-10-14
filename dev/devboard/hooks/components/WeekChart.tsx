@@ -12,7 +12,7 @@ import { gateOf, resumeOf } from '../gate.ts'
 import type { Usage, WeekSeries } from '../model.ts'
 import { fitParts, pad, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
-import { Line } from '../ui/Line.tsx'
+import { Gap, Line } from '../ui/Line.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { weekPicture } from '../weekchart.ts'
 import { daysOf, goesOn, marksOf, timeRows, type Mark } from '../weekmarks.ts'
@@ -94,7 +94,9 @@ function barWait(u: Usage, width: number) {
 export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null) {
   const { el, palette } = drawing()
   if (!charted(u) || pick === 'bar') {
-    return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />, ...barWait(u, width), ...barWords(u, width)]
+    const said = [...barWait(u, width), ...barWords(u, width)]           // a blank row between the bar and its words (the
+    return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />,   // maintainer: "too crammed here,
+      ...(said.length ? [<Gap key="u-gap-bar" />, ...said] : [])]                                   // need some space between the line and text")
   }
   const day = pick === 'day' ? dayOf(u.series, u, room) : null
   if (day) return dayRows(u, day, width)

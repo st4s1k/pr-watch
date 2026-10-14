@@ -34,6 +34,7 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   const now = used[used.length - 1]!
   for (let i = 1; i < day.zig.length; i++) draw([day.zig[i - 1]!, day.zig[i]!], tone, 3)   // the zig-zag
   if (day.cross) marked(cv, at(day.cross), foot, tone)
+  if (day.back) marked(cv, at(day.back), foot, p.success)                                // where builds go on, in green
   polyline(cv, used, tone, 3)
   dot(cv, now, 5, tone)
   if (day.room) drawRoom(cv, barOf(day, at), day.room.fits, foot, tone, p)   // over the dot: a small build still shows

@@ -41,7 +41,7 @@ class Gate(UsageCase):
     def test_three_runners_at_the_line_each_with_a_small_build_one_starts_the_others_wait_for_room(self):
         reset = self.now + 3.5 * DAY                                      # the calendar at 50 %
         start = reset - 7 * DAY
-        self.rule(points=0)
+        self.rule(points=0, resume=False)                                 # the fit check: the resume line off
         self.reading(49.7, reset)                                         # room for one 0.2 % build
         self.assertEqual(self.gate("--cost", "0.2", "--running", "0"), (0, ""))   # the first: nothing runs yet
         rc, said = self.gate("--cost", "0.2", "--running", "0.2")         # the second counts the first one's build
@@ -55,17 +55,21 @@ class Gate(UsageCase):
 
     def test_a_build_that_fits_under_the_line_starts(self):
         reset = self.now + 3.5 * DAY
-        self.rule(points=1)                                               # the line at 51 %
+        self.rule(points=1, resume=False)                                 # the line at 51 %, the fit check
         self.reading(50, reset)
         self.assertEqual(self.gate("--cost", "0.5", "--running", "0.4"), (0, ""))   # its top at 50.9 %
         self.assertEqual(self.gate("--cost", "0.5", "--running", "0.6")[0], 2)      # at 51.1 %
         self.assertEqual(self.gate()[0], 0)                               # no figures: the week alone, as before
+        self.rule(points=1)                                               # the resume line on: no cost counted (the
+        self.assertEqual(self.gate("--cost", "0.5", "--running", "0.6"), (0, ""))   # maintainer: "disable that fit check")
 
     def test_figures_it_cannot_read_count_as_none_and_points_still_come_first(self):
         reset = self.now + 3.5 * DAY
         self.reading(52.5, reset)                                         # no gate.json: the points given, 3
         self.assertEqual(self.gate("3", "--cost", "x", "--running", "-4")[0], 0)   # read as 0 and 0: 52.5 under 53
-        self.assertEqual(self.gate("3", "--cost", "x", "--running", "1")[0], 2)    # 53.5 over 53
+        self.assertEqual(self.gate("3", "--cost", "x", "--running", "1")[0], 0)    # the resume line on: no cost counted
+        self.rule(points=3, resume=False)
+        self.assertEqual(self.gate("--cost", "x", "--running", "1")[0], 2)         # the fit check: 53.5 over 53
 
     def test_the_points_are_the_slack_above_the_line_and_none_by_default(self):
         reset = self.now + 3.5 * DAY

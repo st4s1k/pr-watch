@@ -1,17 +1,20 @@
 // The gate's room at now, for the Usage card's Day chart (the maintainer, 2026-10-13: "would be nice to see the
 // hysteresis visualized in the chart", then "the mockup looks fine for now"): what the builds running still spend and
 // the next build's cost, in % of the week, as the runners' gate counts them (gateroom.ts); whether that build fits
-// under the pause line now, and when its room comes when it does not, as usage.py's gate says it. Pure, no $.
-import { calendarOf, gateOf, pauseAt, roomAt, usedOf } from './gate.ts'
+// under the pause line now, and when its room comes when it does not, as usage.py's gate says it. Only with the
+// resume line off: with it on, the gate counts no cost (the maintainer, 2026-10-14: "only show next build fits if
+// resume is off, disable that fit check when resume is on"). Pure, no $.
+import { calendarOf, gateOf, pauseAt, resumeOn, roomAt, usedOf } from './gate.ts'
 import { fits, inFlight } from './gateroom.ts'
 import { QUEUES, turnLists, type QueueKey } from './lists.ts'
 import type { BoardData, QueueItem } from './model.ts'
 import { queuesOf } from './reader/expected.ts'
 
-// running: what the builds in flight still spend; cost: the next build's, both in % of the week; fits: the week used
-// and both at or under the pause line now; at: when its room comes, in ms (null when it fits, or from the week's last
-// 12 h on); opens: where the week's last 12 h start ("Sun 20:00"), no pause from then
-export type Room = { running: number; cost: number; fits: boolean; at: number | null; opens: string }
+// running: what the builds in flight still spend; cost: the next build's, both in % of the week; minutes: how long it
+// is expected to take (null when not known); fits: the week used and both at or under the pause line now; at: when its
+// room comes, in ms (null when it fits, or from the week's last 12 h on); opens: where the week's last 12 h start
+// ("Sun 20:00"), no pause from then
+export type Room = { running: number; cost: number; minutes: number | null; fits: boolean; at: number | null; opens: string }
 
 // The next build the gate looks at: the first waiting item of a runner with no build in flight (it asks the gate
 // now), else the first waiting item of any, in the runners' order; null when none waits
@@ -28,9 +31,9 @@ export function roomOf(d: BoardData | null): Room | null {
   const unit = u?.week_unit
   const next = nextBuild(turnLists(d))
   const pause = u ? pauseAt(u, 0) : null
-  if (!d || !u || !unit || !next || pause == null || !gateOf({ ...u, calendar: calendarOf(u) }).pauses) return null
+  if (!d || !u || !unit || !next || pause == null || resumeOn(u) || !gateOf({ ...u, calendar: calendarOf(u) }).pauses) return null
   const [running, cost] = [inFlight(queuesOf(d)) / unit, (next.cost || 0) / unit]
   const used = u.series?.points[u.series.points.length - 1]?.[1] ?? usedOf(u)
   const room = fits(used + running, cost, pause)
-  return { running, cost, fits: room, at: room ? null : roomAt(u, used + running + cost), opens: u.gate_opens || '' }
+  return { running, cost, minutes: next.minutes ?? null, fits: room, at: room ? null : roomAt(u, used + running + cost), opens: u.gate_opens || '' }
 }

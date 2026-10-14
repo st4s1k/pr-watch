@@ -7,7 +7,7 @@ import { CHART_ROWS } from '../hooks/chart.ts'
 import { dayRow } from '../hooks/components/WeekChart.tsx'
 import { inFlow } from '../hooks/layout.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
-import { PALETTES, type Rgb } from '../hooks/palette.ts'
+import { mix, PALETTES, type Rgb } from '../hooks/palette.ts'
 import { weekPixels } from '../hooks/weekchart.ts'
 import { catchesUp, columnOf, daysOf, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
 import { SHIPPING } from './fixtures.ts'
@@ -54,20 +54,21 @@ test('the times on top of their lines: the later one a row up when they would to
   expect(timeRows([{ kind: 'meet', x: 100, time: 'Mon 07:50' }], 40, CHART_ROWS)[0]![0]!.end).toBe(39)   // kept within the chart
 })
 
-// How many pixels of a picture are `c`, at any strength
-function count(src: { rgba: string }, c: Rgb) {
+// How many pixels of a picture are `c`, at any strength (`thin`: only the softened ones, as the dashed drops draw)
+function count(src: { rgba: string }, c: Rgb, thin = false) {
   const bytes = Uint8Array.from(atob(src.rgba), (ch) => ch.charCodeAt(0))
   let n = 0
-  for (let i = 0; i < bytes.length; i += 4) if (bytes[i] === c.r && bytes[i + 1] === c.g && bytes[i + 2] === c.b && bytes[i + 3]! > 0) n += 1
+  for (let i = 0; i < bytes.length; i += 4) if (bytes[i] === c.r && bytes[i + 1] === c.g && bytes[i + 2] === c.b && bytes[i + 3]! > 0 && (!thin || bytes[i + 3]! < 255)) n += 1
   return n
 }
 
 test('the chart draws the red upright where the week runs out and the dotted lines to the calendar; neither when not there', () => {
   const P = PALETTES.dark
   const src = weekPixels(TODAY, U, P, 96, CHART_ROWS)
-  expect([count(src, P.error), count(src, P.tick)].every((n) => n > 50)).toBe(true)
+  const grey = mix(P.track, P.tick, 0.45)                                            // the calendar's: the catch-up thin in it
+  expect([count(src, P.error) > 50, count(src, grey, true) > 50, count(src, P.tick)]).toEqual([true, true, 0])
   const calm = weekPixels({ ...TODAY, points: [[24.69, 20]] }, { ...U, gate_on: false }, P, 96, CHART_ROWS)
-  expect([count(calm, P.error), count(calm, P.tick)]).toEqual([0, 0])
+  expect([count(calm, P.error), count(calm, grey, true)]).toEqual([0, 0])
   expect(count(src, P.success)).toBeGreaterThan(50)                                 // the resume line, 5 under the pause line
   expect(count(weekPixels(TODAY, { ...U, gate_gap: 0 }, P, 96, CHART_ROWS), P.success)).toBe(0)   // none without a gap
   expect(count(weekPixels(TODAY, { ...U, gate_resume: false }, P, 96, CHART_ROWS), P.success)).toBe(0)   // nor switched off

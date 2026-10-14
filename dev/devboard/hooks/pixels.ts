@@ -76,6 +76,11 @@ export function ring(cv: Canvas, [x, y]: Point, r: number, thick: number, c: Rgb
   }
 }
 
+// A line across at `y` from `left` to `right`, one pixel high, `alpha` of `c`; dashed as upright
+export function across(cv: Canvas, y: number, left: number, right: number, c: Rgb, alpha = 1, dash = 0) {
+  for (let x = Math.round(left); x <= Math.round(right); x++) if (!dash || Math.floor((x - Math.round(left)) / dash) % 2 === 0) plot(cv, x, y, c, alpha)
+}
+
 // An upright line at `x` from `top` down to `foot`, one pixel wide, `alpha` of `c`; dotted, `dash` pixels drawn then
 // as many left out
 export function upright(cv: Canvas, x: number, top: number, foot: number, c: Rgb, alpha = 1, dash = 0) {

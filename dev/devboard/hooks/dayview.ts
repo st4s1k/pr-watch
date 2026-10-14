@@ -12,7 +12,7 @@ import { STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { pauseLine, resumeLine } from './weekchart.ts'
-import { zigzag } from './zigzag.ts'
+import { turnOf, zigzag } from './zigzag.ts'
 
 // The chart the card draws, its dropdown's pick: the week or the day; kept across reloads (listsio.ts)
 export type Chart = 'week' | 'day'
@@ -23,6 +23,10 @@ export const HOUR_MS = 3600 * 1000
 const WEEK_MS = 168 * HOUR_MS
 export const HOUR = 100 / 168                          // an hour, in % of the week
 const DAY = 24 * HOUR
+
+// The zig-zag's next turn, in ms to the nearest 10 minutes: when builds pause (null while they wait now), how long they
+// wait (hours; null with no gap), when they go on (null when they ride the pause line, or not before the reset)
+export type Turn = { pause: number | null; wait: number | null; on: number | null }
 
 export type Day = {
   from: number                                         // the day's first hour, in % of the week
@@ -41,6 +45,9 @@ export type Day = {
   at: number | null                                    // and when, in ms, to the nearest 10 minutes (gate.ts)
   zig: At[]                                            // the zig-zag within the day, from now
   room: Room | null                                    // the gate's room at now: the builds running, then the next one
+  rate: number | null                                  // this week's usual pace, % of the week an hour (zigzag.ts)
+  turn: Turn | null                                    // the zig-zag's next pause and go-on, any day; null with none
+  back: At | null                                      // where builds go on after that wait, within the day
   ring: At | null                                      // where builds go on for it, at its top, within the day; null when it fits
 }
 
@@ -101,6 +108,15 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const over = now[1] >= 100 || !!z?.waits
   const met = z && !over ? z.meets ?? z.out : null                    // its first pause, else where it runs out
   const cross = met != null && met <= to ? z!.path.find(([x]) => x === met) ?? null : null
+  const ms = (x: number) => Math.round((start + (x / 100) * WEEK_MS) / STEP_MS) * STEP_MS
+  const flat = (i: number) => {                                         // where the wait that starts at path[i] ends
+    const [p, q] = [z?.path[i], z?.path[i + 1]]
+    return p && q && q[0] > p[0] && q[1] === p[1] ? q : null
+  }
+  const at0 = z && !over && z.meets != null ? z.path.findIndex(([x]) => x === z.meets) : z?.waits ? 0 : -1
+  const onAt = at0 >= 0 ? flat(at0) : null
+  const turn: Turn | null = at0 < 0 || !z ? null
+    : { pause: over ? null : ms(z.meets!), wait: turnOf(s, u)?.wait ?? null, on: onAt ? ms(onAt[0]) : null }
   const [a, b] = [Math.max(from, s.from), Math.min(to, full)]           // the day, from where the pace line starts
   const resumes = resumeLine(s, u)
   const rb = resumes ? Math.min(to, resumes[1][0]) : a
@@ -115,5 +131,6 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
     line: pauses && a < b ? [[a, on(pauses, a)], [b, on(pauses, b)]] : null,
     resume: resumes && a < rb ? [[a, on(resumes, a)], [rb, on(resumes, rb)]] : null, over, held: over && now[1] < 100 && !!u.gate_held, cross,
     at: cross ? Math.round((start + (cross[0] / 100) * WEEK_MS) / STEP_MS) * STEP_MS : null,
-    zig: upTo(z?.path ?? [now], to), room, ring: goes != null && goes <= to ? [goes, roomTop] : null }
+    zig: upTo(z?.path ?? [now], to), room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
+    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null }
 }

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Move-out: the reference repos
+
+- **Changed** Nothing changes for you. The reference repos' fetch, what a review reads of them and Settings' Fetch
+  now moved into a plugin of their own, `bin/refs/`.
+- **Changed** `bin/refs.py` stays the command that review sessions and the skills run, with the same words. It now
+  runs the plugin's command.
+
 ## v1.172.3 · 2026-10-14
 
 ### Open on your phone moves into a plugin

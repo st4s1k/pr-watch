@@ -178,7 +178,6 @@ import preparing  # noqa: E402
 import prwatch  # noqa: E402
 import queueplace  # noqa: E402
 import readsnow  # noqa: E402
-import refs  # noqa: E402
 import refusals  # noqa: E402
 import reviewowes  # noqa: E402
 import reviewtools  # noqa: E402
@@ -574,7 +573,7 @@ def checkout(config, repo):
         git.own_clone(prwatch.gh_text, repo, where)
         trust(config, where)
         exclude_claude(where)
-    refs.ask_origin(where, refs.fetchable(where), "fetch", "--quiet", "origin")
+    git.ask_origin(where, git.fetchable(where), "fetch", "--quiet", "origin")
     return where
 
 

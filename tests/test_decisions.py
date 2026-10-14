@@ -32,7 +32,7 @@ os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is 
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import recency  # noqa: E402
-import refs  # noqa: E402
+from refs.refs import ago  # noqa: E402
 import repocards  # noqa: E402
 import server  # noqa: E402
 import setup  # noqa: E402
@@ -1142,7 +1142,7 @@ class Spans(unittest.TestCase):
     def test_setup_and_the_reference_repos_say_them_alike(self):
         self.assertEqual([setup.span(s) for s in self.SECONDS], self.SAID)
         now = datetime(2026, 10, 1, 12, 0, tzinfo=timezone.utc)
-        said = [refs.ago((now - timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ"), now) for s in self.SECONDS]
+        said = [ago((now - timedelta(seconds=s)).strftime("%Y-%m-%dT%H:%M:%SZ"), now) for s in self.SECONDS]
         self.assertEqual(said, [s + " ago" for s in self.SAID])
 
 

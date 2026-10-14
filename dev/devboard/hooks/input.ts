@@ -145,12 +145,14 @@ export function registerInput(on: On) {
     const n = Math.round(Number(d.points))
     if (!Number.isFinite(n) || n < MIN || n > MAX) return next(e)
     const u = board.data?.usage
-    const was: GateValue = { points: u?.gate_points ?? 0, on: u?.gate_on !== false, gap: gapOf(u || {}) }
-    // the gate's box sets the points and the switch, the gap kept; the resume line's box sets the gap under them
-    const want = e.element === 'gate-box' ? { ...was, points: n, on: d.on !== false } : { ...was, gap: was.points - Math.min(n, was.points) }
-    if (!u || want.points !== was.points || want.on !== was.on || want.gap !== was.gap) setGate($, want)
+    const was: GateValue = { points: u?.gate_points ?? 0, on: u?.gate_on !== false, gap: gapOf(u || {}), resume: u?.gate_resume !== false }
+    // the gate's box sets the points and the gate's switch, the gap kept; the resume line's box sets the gap under
+    // them and its own switch
+    const want = e.element === 'gate-box' ? { ...was, points: n, on: d.on !== false }
+      : { ...was, gap: Math.min(n, was.points), resume: d.on !== false }
+    if (!u || want.points !== was.points || want.on !== was.on || want.gap !== was.gap || want.resume !== was.resume) setGate($, want)
     return { props: e.element === 'gate-box' ? { points: want.points, on: want.on }
-      : { points: Math.max(0, want.points - want.gap), on: true, bare: true, max: want.points } }
+      : { points: want.gap, on: want.resume, max: want.points } }
   })
 
   // The pane's ✕ or Escape: an open dropdown shuts first, then a selected list lets go; the next closes the pane

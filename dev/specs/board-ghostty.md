@@ -49,15 +49,18 @@ left today, middle block bars, right block bars and the chart. Build the right o
   well", then "5"; `specs/usage-resume-accepted.png`): a green dashed line parallel to the pause line, gate.json's `gap`
   (5 by default) under it. After a wait, builds go on only once the week fits under it (usage.py --gate writes
   state/gate-held.json while a wait holds; the board reads it): the week bounces between the two lines. Under the
-  gate's line, "┇ resume 60 % · 35 % ▲▼" in green, its own box (the number and its arrows, up to the pause points);
-  the pause box moves both lines, the gap kept. No vertical at the resume line's end: the week never runs down it
+  gate's line, "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box: the gap under the pause points, up to them,
+  and its own switch (the maintainer: "like 5% instead of 35% ... when I move the pause, resume moves with it", "I'd
+  rather make it a toggle instead of setting it to 0"; gate.json `"resume": false`, the gap kept); off, "┇ resume
+  [off]  5 % ▲▼ · builds go on at the pause line". The pause box moves both lines, the gap kept. No vertical at the resume line's end: the week never runs down it
   ("it will bounce between resume and pause").
 - The zig-zag (the maintainer, 2026-10-14, "A" and "B" of mockups/usage-zigzag and mockups/usage-dayzigzag, then "yes"
   to the median; `hooks/zigzag.ts`; `specs/usage-zigzag-accepted.png`): from now the week climbs at this week's usual pace (the median of its 15-minute
   steps with use; usage.py --series steps every 15 minutes, "for the day view it's more rough"), waits flat at the
   pause line until the resume line reaches it, climbs again; with no gap it rides the pause line, with the gate off and
   in the last 12 h it climbs straight on. The red line and its time sit where it reaches 100 % ("┇ runs out · at this
-  week's usual pace, 1.3 % an hour, waiting at each pause"); the week chart draws it dotted in the week's tone. The Day
+  week's usual pace, 1.5 % an hour: builds run about 6 h, then wait about 8 h": one turn, `turnOf`; "held to the pause
+  line" with no gap or the switch off); the week chart draws it dotted in the week's tone. The Day
   view draws it in place of the last 3 h's pace, with the resume line in green, both cut to the chart; its line says
   "At this week's usual pace, builds pause at about 02:50." or, while a wait holds, "Builds wait now, until the resume
   line reaches the week." Worked out again with the series, once a minute while the pane is open.

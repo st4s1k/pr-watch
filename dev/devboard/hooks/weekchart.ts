@@ -8,7 +8,7 @@
 // midnight. No words in it: the days' names are a text row under it, the marks' times rows above. Pure, no $.
 import type { ImageSource } from 'claude-code'
 import { keeper, scale, sizeOf, type At } from './chart.ts'
-import { gapOf, gateOf, resumeOf } from './gate.ts'
+import { gateOf, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { mix, type Palette, type Rgb } from './palette.ts'
 import { base64 } from './base64.ts'
@@ -20,8 +20,8 @@ import { zigzag } from './zigzag.ts'
 // Where builds pause, from where the pace line starts up to the week's last 12 h (nothing pauses there) or to 100 %;
 // null with the gate off
 export const pauseLine = (s: WeekSeries, u: Usage) => gateLine(s, u, u.gate_points)
-// Where builds go on after a wait (the resume line, `gap` under it), the same way; none without a gap
-export const resumeLine = (s: WeekSeries, u: Usage) => (gapOf(u) > 0 ? gateLine(s, u, resumeOf(u)) : null)
+// Where builds go on after a wait (the resume line, `gap` under it), the same way; none without a gap or switched off
+export const resumeLine = (s: WeekSeries, u: Usage) => (resumeOf(u) < u.gate_points ? gateLine(s, u, resumeOf(u)) : null)
 
 function gateLine(s: WeekSeries, u: Usage, points: number): [At, At] | null {
   if (!gateOf(u).on || points >= 100) return null

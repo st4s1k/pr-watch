@@ -4,7 +4,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
-import { climbRate, zigzag } from '../hooks/zigzag.ts'
+import { climbRate, turnOf, zigzag } from '../hooks/zigzag.ts'
 import { SHIPPING } from './fixtures.ts'
 
 const H = 100 / 168                                                               // an hour, in % of the week
@@ -29,6 +29,7 @@ test('it climbs to the pause line, waits flat for the resume line, then climbs a
 test('no gap: it rides the pause line to 100 %; the gate off: straight on; a wait that holds now starts it flat', () => {
   const s = { ...S, points: [[0, 0], [H, 2], [2 * H, 4], [24 * H, 25]] as [number, number][] }   // 2 % an hour
   expect(near(zigzag(s, { ...U, gate_gap: 0 })!.out)).toBe(80)                     // where the pause line reaches 100 %
+  expect(near(zigzag(s, { ...U, gate_resume: false })!.out)).toBe(80)              // the resume line switched off: the same
   const off = zigzag(s, { ...U, gate_on: false })!
   expect([off.path.length, near(off.out)]).toEqual([2, near(24 * H + 75 / 2 * H)])  // 75 % to go at 2 % an hour
   const held = zigzag(s, { ...U, gate_held: true, gate_points: 12 })!              // 25 % used: over the resume line at 21.3 %
@@ -39,4 +40,12 @@ test("in the week's last 12 h it climbs straight on; none ends when it does not 
   const late = zigzag({ ...S, points: [[0, 0], [H, 1], [2 * H, 2], [157 * H, 96]] }, U)!   // Sun 20:59, 1 % an hour: 100 % at 01:00
   expect([late.path.length, near(late.out)]).toEqual([2, near(161 * H)])
   expect(zigzag({ ...S, points: [[0, 0], [H, 0.1], [2 * H, 0.2], [160 * H, 16]] }, U)!.out).toBeNull()   // 0.1 % an hour: never
+})
+
+test('one turn: builds run from the resume line to the pause line at the usual pace, then wait while the calendar climbs the gap', () => {
+  const s = { ...S, points: [[0, 0], [H, 2], [2 * H, 4], [24 * H, 25]] as [number, number][] }   // 2 % an hour, the gap 5
+  const turn = turnOf(s, U)!
+  expect([near(turn.run), near(turn.wait)]).toEqual([near(5 / (2 - 100 / 168)), near(5 / (100 / 168))])   // about 3.6 h, 8.4 h
+  expect(turnOf({ ...s, points: [[0, 0], [H, 0.3], [2 * H, 0.6]] }, U)!.run).toBeNull()   // slower than the calendar: no pause
+  expect([turnOf(s, { ...U, gate_gap: 0 }), turnOf(s, { ...U, gate_resume: false }), turnOf(s, { ...U, gate_on: false })]).toEqual([null, null, null])
 })

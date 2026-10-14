@@ -4,7 +4,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { gateWords } from '../hooks/components/Usage.tsx'
-import { BARE_WIDTH, DOWN, WIDTH } from '../hooks/gatebox.tsx'
+import { DOWN, WIDTH } from '../hooks/gatebox.tsx'
 import { inFlow } from '../hooks/layout.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { usageShape, usageText, weekTone } from '../hooks/usagebar.ts'
@@ -13,7 +13,7 @@ import { fitParts } from '../hooks/text.ts'
 import { board, colours, find, fits, GATE, has, must, opened, runs, said, stubs, texts } from './kit.tsx'
 
 const BOX = ' '.repeat(WIDTH)                         // the gate's box, a Client: blank in the drawn text
-const RBOX = ' '.repeat(BARE_WIDTH)                   // the resume line's box
+const RBOX = BOX                                      // the resume line's box: the gate's
 
 test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.json is written whole and the card follows', async ($, on) => {
   const { calls, clock } = stubs(on, [RUNNING])
@@ -43,21 +43,26 @@ test('the gate box: ▲ ▼, the arrow keys and typed digits change it, gate.jso
   expect(calls.status.at(-1)).toMatch(/week 20 %$/)
 })
 
-test("the resume line's box: its own ▲ ▼ set the gap under the pause points, kept when the points move", async ($, on) => {
+test("the resume line's box: the gap under the pause points, kept when the points move, never over them; its switch", async ($, on) => {
   const { calls, clock } = stubs(on, [RUNNING])
   const ui = await opened($, 140)
-  await has(ui, 'resume 40 % · ')                                                  // 5 points, the gap 5: at the calendar
-  await ui.key({ key: 'up', in: 'resume-box' })
-  await has(ui, 'resume 41 % · ')
+  await has(ui, 'resume 40 % · gap ')                                              // 5 points, the gap 5: at the calendar
+  await ui.key({ key: 'down', in: 'resume-box' })
+  await has(ui, 'resume 41 % · gap ')
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":5,"gap":4}'])
   await ui.key({ key: 'up', in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":6,"gap":4}'])      // the resume line moves with it
-  await has(ui, 'resume 42 % · ')
-  for (const k of ['up', 'up', 'up', 'up', 'up']) await ui.key({ key: k, in: 'resume-box' })
+  await has(ui, 'resume 42 % · gap ')
+  for (const k of ['up', 'up', 'up', 'up']) await ui.key({ key: k, in: 'resume-box' })
   await clock.advance(400)
-  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":6,"gap":0}'])      // never over the pause line
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":6,"gap":6}'])      // at most the pause points
+  await ui.key({ key: ' ', in: 'resume-box' })                                     // its switch: the gap kept
+  await clock.advance(400)
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":6,"gap":6,"resume":false}'])
+  const off = board({ ...SHIPPING, usage: { ...DRAWN, gate_resume: false } }, 100)      // one column: room for its words
+  expect(said(must(off, 'u-resume'))).toBe('┇ resume ' + RBOX + '· builds go on at the pause line')
 })
 
 test("the week's tone while a wait holds: red over the resume line, though under the pause line", () => {
@@ -223,7 +228,7 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
     '',
     '┇ pause 53 % · gate ' + BOX,
     '',
-    '┇ resume 48 % · ' + RBOX,
+    '┇ resume 48 % · gap ' + RBOX,
     '',
     'no pause from Sun 19:59',
   ])

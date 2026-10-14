@@ -1,8 +1,8 @@
 // The feature and bug runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
 // while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the lock on origin
-// (originlock.ts: one Mac builds), the daily groom (groom.ts), the inbox on the base (inbox.ts), the first item of
-// the runner's list, the waits (waits.ts), one build session in ../pr-watch; READY ships it beside the next build
-// (ship.ts, in a node of its own, as bash's ( ship ) &).
+// (originlock.ts: one Mac builds), the daily groom (groom.ts) and docs sweep (docsweep.ts), the inbox on the base
+// (inbox.ts), the first item of the runner's list, the waits (waits.ts), one build session in ../pr-watch; READY
+// ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
 // after two parked items in a row; the bug runner waits for a bug instead of ending. A session stopped by the
 // account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
@@ -28,6 +28,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   list: string                                      // its WORK.md list: Queue (Bugs)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(): Promise<unknown>                         // the daily groom session (groom.ts)
+  docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
   queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
   workAt(sha: string): string                       // WORK.md as of that commit
@@ -121,6 +122,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       }
       await w.groom()                               // once a day: what shipped or is there twice leaves the lists
+      await w.docs()                                // once a day: a page that no longer matches the app is queued
       w.fetch()
       const from = start || base || w.mainHead()
       start = ''

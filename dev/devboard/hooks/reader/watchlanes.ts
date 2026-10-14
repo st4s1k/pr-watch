@@ -53,7 +53,7 @@ export function laneLines(log: string[]): Record<string, string[]> {
   const { job } = parse(log)
   const { items, bugs } = split(log, job)
   return {
-    runner: items.filter((l) => !NOT_A_LANE.test(l)),   // not the watchdog's (its doctor's too) nor the groom's
+    runner: items.filter((l) => !NOT_A_LANE.test(l)),   // not the watchdog's (its doctor's too), the groom's or the sweep's
     bugs,
     tools: tagged(log, '[tools] '),
     tests: log.filter((_, i) => job.has(i)),

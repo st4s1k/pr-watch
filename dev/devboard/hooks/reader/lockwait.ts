@@ -1,6 +1,6 @@
 // What a runner waits for at the ship lock: runner/ts/hold.ts says it once in queue.log ("  waits for the bug runner's
 // release v1.154.3, then pushes the queue change") and nothing more until it has the lock, so it waits while that is
-// its last line. The watchdog's lines and the groom's are no runner's.
+// its last line. The watchdog's lines, the groom's and the docs sweep's are no runner's.
 import type { LockWait } from '../model.ts'
 import { NOT_A_LANE } from './hang.ts'
 

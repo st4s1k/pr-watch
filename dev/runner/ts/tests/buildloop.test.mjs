@@ -43,6 +43,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     lock: () => locks.shift() ?? '',                 // the lock on origin: why it waits; none left: held
     gateFile: () => gateFiles.shift() ?? '',
     groom: async () => step('groom'),
+    docs: async () => step('docs'),
     fetch: () => {},
     mainHead: () => 'main0',
     queueTree: (commit) => {
@@ -103,7 +104,8 @@ const ready = (sha, title = 'x') => ({ result: `READY ${sha} ${title}` })
 test('an item built on main and shipped beside the next pass; the queue empty: done once the ship ended', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.deepEqual(w.steps, ['dev tree', 'groom', 'base main0', 'session build', 'ship sha1', 'groom', 'base sha1'])
+  assert.deepEqual(w.steps, ['dev tree', 'groom', 'docs', 'base main0', 'session build', 'ship sha1', 'groom', 'docs',
+    'base sha1'])
   assert.deepEqual(w.said, ['start: First.', 'the queue is empty: done'])
   assert.equal(w.tasks[0], buildPrompt('PROMPT\n', 'main0', DEV, false, false, 'First.'))
 })
@@ -224,8 +226,8 @@ test('a build that fails, is cut or whose item parks: its queue change and inbox
   for (const [end, ship] of [[{ result: '' }, ''], [{ limited: true }, ''], [ready('a'), 'parked']]) {
     const w = world({ items: ['A.', ''], sessions: [end, ready('a')], ships: [ship || 'shipped'], inbox: ['New.\t01-new.item'] })
     await buildLoop(w, '')
-    assert.deepEqual(w.steps.slice(1, 6), ['groom', 'push queue q-main0 from main0', 'take 01-new.item', 'base q-main0',
-      'session build'])
+    assert.deepEqual(w.steps.slice(1, 7), ['groom', 'docs', 'push queue q-main0 from main0', 'take 01-new.item',
+      'base q-main0', 'session build'])
   }
   const failed = world({ items: ['A.'], sessions: [{ result: '' }] })
   assert.equal(await buildLoop(failed, ''), 'stopping')
@@ -307,7 +309,7 @@ test('the bug runner: an empty Bugs list waits for a bug, said once, then builds
 test('a commit to ship first: said, and the first item builds on it', async () => {
   const w = world({ items: ['A.', ''], sessions: [ready('a')] })
   assert.equal(await buildLoop(w, 'first00aaa'), 'done')
-  assert.deepEqual(w.steps.slice(0, 4), ['dev tree', 'ship first00aaa', 'groom', 'base first00aaa'])
+  assert.deepEqual(w.steps.slice(0, 5), ['dev tree', 'ship first00aaa', 'groom', 'docs', 'base first00aaa'])
   assert.equal(w.said[0], 'shipping first00 first (the next item builds on it meanwhile)')
   assert.equal(w.said[1], 'start: A. (while the item before is tested)')
 })
@@ -349,7 +351,7 @@ test('a STOP while paused before the item: the queue change already on main, the
 test('the queue empty after a removal: the queue change pushed before the end; nothing new: no push', async () => {
   const empty = world({ items: [''], inbox: ['dropped A.\tremove-a.txt'] })
   assert.equal(await buildLoop(empty, ''), 'done')
-  assert.deepEqual(empty.steps.slice(2, 4), ['push queue q-main0 from main0', 'take remove-a.txt'])
+  assert.deepEqual(empty.steps.slice(3, 5), ['push queue q-main0 from main0', 'take remove-a.txt'])
   const stuck = world({ items: ['A.', 'A.', 'A.'], sessions: [ready('a1'), ready('a2')], inbox: [] })
   stuck.ship = (sha) => (stuck.steps.push(`ship ${sha}`), Promise.resolve('shipped'))
   assert.equal(await buildLoop(stuck, ''), 'stopping')

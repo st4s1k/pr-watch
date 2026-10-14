@@ -183,7 +183,10 @@ could choose which runners to leave going overnight"). One block each:
    of the last 7 days, by each line's own date, and the last of them; no row with none; 2026-10-13), and the daily groom
    (runner/groom.py, state/groom.json): what it asks you about, else how many items it dropped and when. An ask whose
    item is in no list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue; say dropped by hand) is
-   not shown here nor in /progress (reader/asks.ts); the next groom starts its record afresh.
+   not shown here nor in /progress (reader/asks.ts); the next groom starts its record afresh. Last, the daily docs
+   sweep (runner/docsweep.py, state/docsweep.json; reader/docsweep.ts): "Docs  2  queued · last 07:10", the count
+   the pages it queued a fix for, grey (the runner builds them; nothing waits for you); "no daily sweep yet" before
+   the first.
 7. **Releases**: newest first, with time, title and cost; wide, under Usage, as many as fill the side column.
 8. **Usage**: % of the week and of the 5 h window, against the pace line (the calendar, or from a refill), the
    gate's points (gate.json, 0 by default) and what it does: "on pace" or "2 % ahead · on pace again about Thu 14:20",

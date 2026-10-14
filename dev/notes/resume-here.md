@@ -28,22 +28,12 @@ merge: switch state/gate.json to {"budget": 40, …} unless the maintainer does.
 day, development by hand 7.4, PR Watch 3.7, own work 2.1, other 0.8. The Auto gate mockup (dev/mockups/usage-auto) was
 set aside for the budget.
 
-## Hand-over, 2026-10-15 ~00:45 (pr-watch-dev, before /clear)
+## Hand-over, 2026-10-15 ~01:10 (pr-watch-dev, before a Claude Code restart for its update)
 
-In flight, NOT merged: an agent builds in .claude/worktrees/agent-a85702ef6701a075c (branch
-worktree-agent-a85702ef6701a075c), all four confirmed by the maintainer:
-1. The gate rows get a fixed control column: mark, switch, box (room for 3 digits), the mode dropdown padded to its
-   longest choice (resume row: the label "resume gap" in the same width), then a text column that wraps; under ~70
-   columns the text goes under the controls. Pause mode: the go-on joins the gate row's text; budget mode: the state
-   and go-on lines under row 1's text, words "builds go on about …".
-2. The box's number is an edit field: click, digits only, Enter/click elsewhere keeps, Escape undoes; "%" and ▲▼ stay
-   put.
-3. The charts redraw GATE_MS (0.3 s) after the last press, not after gate.json's write.
-4. `/devboard full`: the pane opens as wide and tall as the terminal (for the board's own Ghostty split).
-If the agent finished: `/usr/bin/git -C <worktree> log main..HEAD`, run `cd <worktree>/dev/devboard && ./check.sh
---no-update types tests plugin` there, look at the text renders (the agent was asked for them), rebase onto main, merge
---ff-only, add a Done entry in dev/work.md, push. If it stopped half-way (uncommitted edits there): send it a message to
-carry on, or start a fresh agent with this list. Run git as /usr/bin/git (the rtk hook rewrites `git`).
+Nothing in flight. Merged and pushed: 648e141f (board 1.41.0: the gate's fixed control column with wrapped words, the
+box's number an edit field, the charts redraw 0.3 s after the last press, `/devboard full`), 0e563edb (the board names
+its session pr-watch-devboard; this dev session keeps pr-watch-dev by hand). Limit found: Escape never reaches the box
+(Claude Code takes it), so an edit ends with Enter, Tab, ▲▼ or the pointer leaving the box.
 
 Also today: rtk set up (memory rtk-proxy-required): the proxy runs as a login service with compression "light" in
 ~/Library/Application Support/rtk-proxy/rtk-proxy.toml; the bug and tools runners resumed; the parked patch deleted.

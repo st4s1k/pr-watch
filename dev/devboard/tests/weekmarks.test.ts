@@ -65,10 +65,10 @@ function count(src: { rgba: string }, c: Rgb, thin = false) {
 test('the chart draws the red upright where the week runs out and the dotted lines to the calendar; neither when not there', () => {
   const P = PALETTES.dark
   const src = weekPixels(TODAY, U, P, 96, CHART_ROWS)
-  const grey = mix(P.track, P.tick, 0.45)                                            // the calendar's: the catch-up thin in it
-  expect([count(src, P.error) > 50, count(src, grey, true) > 50, count(src, P.tick)]).toEqual([true, true, 0])
+  const grey = mix(P.track, P.tick, 0.45)                                            // the calendar's
+  expect([count(src, P.error) > 50, count(src, P.tick, true) > 50]).toEqual([true, true])   // the catch-up thin, in white
   const calm = weekPixels({ ...TODAY, points: [[24.69, 20]] }, { ...U, gate_on: false }, P, 96, CHART_ROWS)
-  expect([count(calm, P.error), count(calm, grey, true)]).toEqual([0, 0])
+  expect([count(calm, P.error), count(calm, P.tick, true), count(calm, grey, true)]).toEqual([0, 0, 0])
   expect(count(src, P.success)).toBeGreaterThan(50)                                 // the resume line, 5 under the pause line
   expect(count(weekPixels(TODAY, { ...U, gate_gap: 0 }, P, 96, CHART_ROWS), P.success)).toBe(0)   // none without a gap
   expect(count(weekPixels(TODAY, { ...U, gate_resume: false }, P, 96, CHART_ROWS), P.success)).toBe(0)   // nor switched off
@@ -87,3 +87,4 @@ test('the card: the times above the chart, a line for each mark with a blank lin
   expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ pause 65 %/), '', expect.stringMatching(/^┇ resume 60 % · gap /), '',
     'no pause from Sun 19:59'])
 })
+

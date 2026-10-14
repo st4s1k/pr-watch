@@ -102,6 +102,40 @@ left today, middle block bars, right block bars and the chart. Build the right o
   the time is the zig-zag's and ", in about 18 h" follows, the time in green on the card's line under the gate.
 - The calendar and gate lines under the card stay as they are, with their marks.
 
+## The builds' own budget
+The maintainer, 2026-10-14: "will builds still happen the whole week alongside with my work?" The pause line caps
+only the week's total: the runners used about 30 % of the week in their first 16 h, then stopped for days. Chosen:
+"A" of `mockups/usage-builds-budget` (the chart draws the builds' own use and their even line), with a 40 % budget.
+- The mode: gate.json `"budget": 40` (whole % of the week); none, the pause line as before, unchanged. The gate row
+  names its mode in a dropdown before its box, "gate: Pause line ▾" or "gate: Builds' budget ▾" (no pill row); with no
+  room on the row it takes a row of its own under it. A switch to the budget starts at 40 %; back to the pause line
+  keeps the points, gap and resume switch.
+- The builds' own use: the runners' sessions, by the ids the runners write in `sessions/*.txt.sid` (every session
+  `runner/ts/session.ts` starts: the three runners' builds, fixes and rebases, the doctors, the errors triage, the
+  groom), their agents' logs too; one rule in `usage/builds.py` and `hooks/reader/shares.ts`. Measured that day: the
+  folders alone found 6 % (the queue and bug runners run in the clone, beside the maintainer's own sessions), the ids
+  36 %. PR Watch's sessions: project folders with "pr-watch-checkouts". `usage.py --series` gives the builds' course
+  ("builds", at the same x as "points") and PR Watch's use ("prwatch"); the plain run says "builds 36.6 % of their 40
+  %" in its pace words.
+- The gate (`usage/budget.py`): the budget line runs from 0 where the pace line starts (the week's start or a refill)
+  to the budget at the reset. A build waits while the builds' own use, what the running builds still spend and its
+  cost (--running, --cost) are over the line now, or the week's total plus those would pass 100 %. The week's last
+  12 h hold nothing. The maintainer's own sessions and PR Watch's never wait. Whether builds wait is worked out again
+  at each look from the builds' own course (state/gate-held.json tells the board). The wait's words and "on pace
+  again about" say when the line reaches the builds.
+- The card (`components/Budget.tsx`), as the mockup: "┇ builds 36 % of their 40 % · by now they may use 13 % · gate:
+  Builds' budget ▾ [on] 40 % ▲▼" (┇ and the 13 % blue; the box 0 to 100), while they wait "builds go on about Fri
+  13:20, in about 48 h", then "you 23 % · PR Watch 8 % · together 14 % a day · never held", "┇ runs out about Fri
+  18:40 · at this week's pace" in red, the calendar, "no pause from …". No resume row in this mode.
+- The week chart (`hooks/budget.ts`, `weekchart.ts`): the total as before; the builds' own use as a blue line with its
+  dot, their budget line blue and dashed; the week from now dotted in its tone (you and PR Watch at this week's pace,
+  the builds flat while they wait, then along their line) to the red upright where it runs out; while builds wait,
+  the amber dotted wait from their dot to a green ring and upright where their line reaches them, its time in green on
+  top. No pause, resume, catch-up or zig-zag lines.
+- The Bar view: "builds 36 % of their 40 % · runs out Fri 18:40"; while they wait a row over it, "builds wait · go on
+  about Fri 13:20, in about 48 h". The Day view draws the week's forecast; its room line says "under the builds'
+  line". The queues' "builds pause here · go on ≈ …" lines go by the builds' line (`forecast.ts`).
+
 ## The day as a chart (Ghostty)
 The maintainer, 2026-10-12, on the week chart: "can this chart have another view for the week - day, this way I could
 estimate visually when my usage runs out and the segments would be more granular with hours"; then "yes queue it" to

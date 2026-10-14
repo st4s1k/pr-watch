@@ -10,29 +10,21 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The watchdog and the tests job count lid-closed time as awake, so a slow suite looks stuck.** *(S · bug)*
-   On 2026-10-14 the lid was closed at 03:49. From 04:21 to 07:00 the Mac stayed in dark wake: no screen, slow, no network. The suite ran 138 min (usually 26). The watchdog said "stuck 1 h 18 min awake" and started a doctor. The doctor found no hung process: the suite was still moving, about 5 times slower, and ended at 06:49.
-   The rerun (06:49 to 11:28) ran while the Mac slept and woke every 15 min. Its failures were queued as bugs. This time they matched v1.172.1's awake run, so no false bug came of it.
-   Why: macSlept() reads sleep from two clocks, and both count dark wake as awake. suite.ts checks the sleep around the full run only, never around the rerun.
-   Expected: dark-wake time counts as sleep, for the watchdog's stuck check and for the suite. One way: on each pass, when `pmset -g systemstate` has no "Graphics", the watchdog adds that pass's time to the sleep it notes, and macSlept() adds what it noted. The rerun gets the full run's check: slept through, it does not count and runs again.
-   Where: runner/ts/world.mjs macSlept(); runner/ts/watchdog.ts noteSleep(); runner/ts/suite.ts, the rerun.
-   Tests: a watchdog pass in dark wake is not stuck; a rerun the Mac slept through ends 'slept'.
-
-2. **A push that waits for the network replays over main when main moved, instead of stopping the build lane.** *(S · bug)*
+1. **A push that waits for the network replays over main when main moved, instead of stopping the build lane.** *(S · bug)*
    On 2026-10-14 at 06:57 the network was down, so the fetch before the push failed without a word. The item ("Move-out: the reference repos") was replayed over an old main: c6237a1, without three commits pushed at 05:49. Its push failed for 5 hours as "GitHub not reachable?". At 12:06 the network came back. The fetch saw main had moved, and the lane stopped with "stopping: the item being tested failed", though no test had failed. A doctor replayed the item by hand and pushed it as 19fac1b (v1.172.4).
    Expected: when main moved while the push waits, the item is replayed over the new main, as on the first try, and pushed. It stops only when the replay cannot. The stop line says why: "the push could not land", not "the item being tested failed".
    Where: runner/ts/push.ts toMain(), the retry loop; runner/ts/buildloop.ts, the line said when finish() fails.
    Tests: push.test.mjs "main moves while the push waits": replayed and pushed; a replay that cannot still stops.
-3. **A tools item whose only clash with main is the board's version line settles it itself, instead of parking.** *(S · behaviour)*
+2. **A tools item whose only clash with main is the board's version line settles it itself, instead of parking.** *(S · behaviour)*
    On 2026-10-14 and 2026-10-15 three tools items parked with "it clashes with main (devboard/.claude-plugin/plugin.json): rebase it by hand". Each clash was only the "version" line: the item and a hand commit on main had both bumped it. Each then needed a hand rebase, or a full rebuild once put back in the Queue.
    Expected: when the rebase's only conflict is plugin.json's "version" line, the runner takes main's version, bumps it as the item did (minor or patch), goes on with the rebase and checks again as usual. A clash in any other line or file still parks as now.
    Where: runner/ts/toolsland.ts, the rebase step that returns `clash`.
    Tests: only the version clashes (main 1.42.0, the item 1.40.1 → 1.41.0): it lands as 1.43.0; a patch bump on the item gives 1.42.1; the description clashes too: parked as now.
    Confirmed: the maintainer, 2026-10-15: "yes to all three", to "when the version is the only clash, the tools runner takes main's version and bumps it".
-4. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+3. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about 02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds start to wait), each queue's when its item under the line can start again (the line has climbed to the use after the items above it), later in the Queue because more build cost runs before its item. Today devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests): a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the go-on time alone; the from time equals the Day view's for the same usage. Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
    Rebuilt from main (2026-10-15): its first build (branch tools/the-queues-pause-line-says-when-builds-s, board 1.30.5) clashes with today's dayview.ts, forecast.ts and model.ts.
-5. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+4. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -45,7 +37,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -909,3 +901,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   "BillingGradingConfig.java" and "nxtBilling" are made neutral in a mockup's text and refused in a picture, and
   "borders" keeps its "orders". One shared pattern in neutral.py serves both the text swap and the picture check, and
   the Mac's own text reading finds the same words as Python. Live at once: the picture tools read it on their next run.
+- **The watchdog and the tests job count lid-closed time as awake, so a slow suite looks stuck.** *(S · bug)* 8a61f2b:
+  Dark wake now counts as sleep. At each look the watchdog asks pmset whether the Mac has a screen; with none, it adds
+  that look's time awake (at most 5 min) to a new note, state/.mac-dark, and the sleep it notes in state/.mac-sleep is
+  the clocks' plus that. So a suite slowed by a closed lid is no longer called stuck and gets no doctor, and the board's
+  times awake leave dark wake out too. The tests job reads the same sleep, and now checks the rerun as it checks the
+  full run: a rerun the Mac slept through over a minute does not count, and the suite runs again, so no bug is queued
+  from it. Live at the runners' restart; the watchdog starts again on its new files by itself.

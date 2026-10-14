@@ -35,6 +35,14 @@ box's number an edit field, the charts redraw 0.3 s after the last press, `/devb
 its session pr-watch-devboard; this dev session keeps pr-watch-dev by hand). Limit found: Escape never reaches the box
 (Claude Code takes it), so an edit ends with Enter, Tab, ▲▼ or the pointer leaving the box.
 
+Next, asked by the maintainer before the restart (not built): "don't want pr-watch-devboard-2 I want a message saying
+that a devboard is already running, want to stop that session and restart here?". So: when /devboard (or the board's
+start) finds another live session named pr-watch-devboard (hooks/sessionname.ts reads ~/.claude/sessions/<pid>.json),
+it does not take pr-watch-devboard-2; it asks, in the board's own look: "A dev board already runs in another session
+(<its folder or name>). Stop it and run the board here? [Yes] [No]". Yes: that session is ended (its pid, SIGTERM;
+only a session named pr-watch-devboard), this one takes the name and opens the board. No: nothing opens here. Build in
+a worktree (board edits run live), tests first (sessionname.test.ts has the naming tests).
+
 Also today: rtk set up (memory rtk-proxy-required): the proxy runs as a login service with compression "light" in
 ~/Library/Application Support/rtk-proxy/rtk-proxy.toml; the bug and tools runners resumed; the parked patch deleted.
 The gate is in the builds' budget mode (the maintainer set it on the board). Board-only Ghostty split: `claude` in the

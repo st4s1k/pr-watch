@@ -26,6 +26,14 @@ row). Delegated to a fresh agent in its own worktree (results checked by this se
    "builds go on about …, in about 18 h". Board 1.37.0.
 2. The Bar view's words row (dev/parked/bar-view.patch): find and fix the three faults, bring it back; the Bar view's
    week bar reads like the 5-hour window's ("the segment bars are weird thin, but with big space"). Board 1.38.0.
+Result (~05:45): both built and merged into main (6829d5ed board 1.37.0, cbe9e883 board 1.38.0), checked by this
+session (types, plugin, Python tests; board tests pass, four slow ones time out at 30 s under load ~250 and pass with
+180 s). The agent's own choices, for the maintainer to look at: with no gap or the resume line off, a wait stays flat
+until the pause line reaches the week, then rides it (before: a jump along the pause line); /progress says "builds go
+on about …" too; the catch-up line starts at the green ring; the Usage card's week bar marks are whole coloured cells
+standing over the bar, no gaps (picture: scratchpad barmock.png, not kept); the hours read in every terminal while the
+pane is open; the green wait line is 1 px (2 px if hard to read). Open: dev/parked/bar-view.patch is superseded (delete
+on the maintainer's word); "never name a thing `h` in a .tsx file" could go into the create-mod skill's lessons.
 Then: merge after ./check.sh passes, push, Done entries in dev/work.md, this note updated. If this session was cleared before
 that: the agent works in .claude/worktrees/agent-a5ae6c6b323cc2de8 on branch worktree-agent-a5ae6c6b323cc2de8; check its
 commits (`git log main..<branch>`), run `cd <worktree>/dev/devboard && ./check.sh --no-update` there, then merge into

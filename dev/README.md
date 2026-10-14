@@ -174,14 +174,16 @@ Layout:
   (`state/gate-held.json`, usage.py --gate), and the zig-zag to where the week runs out: this week's usual pace (the median of
   its 15-minute steps with use), waiting at each pause for the resume line (`hooks/zigzag.ts`); while builds wait now,
   that wait a thin green line from the dot to where builds go on, a green ring there, its time on top in green; in the Day view too in
-  place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Day draws
+  place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Bar draws the one-row bar, its
+  marks whole cells, with the chart's news in words under it ("runs out Fri 13:30 · catches up Fri 20:30 · builds run
+  about 6 h, wait about 8 h", as under the bar in every other terminal), and whose Day draws
   today every 15 minutes, from the reset's hour, with the zig-zag dotted and the resume line in green, and under it when
   builds pause at this week's usual pace, or while they wait till when ("Builds wait now, till about Thu 07:50 (in about
   18 h).") (`hooks/dayview.ts`, `hooks/daychart.ts`; `specs/usage-day-accepted.png`), and with the
   gate on a bar on now's dot at true size: what the running builds still need, then the next build's cost on top,
   green when it fits under the pause line, red when it waits, with a dotted line to a ring where builds go on, its time
   in the hour row and "next build fits" or "next build waits till 03:40" under the chart (`hooks/dayroom.ts`); every other
-  terminal keeps the box-drawing bars and the one-row week. Links open on ⌘Click (`hooks/links.ts`): a release's
+  terminal keeps the box-drawing bars and the one-row week, the chart's news in words under it. Links open on ⌘Click (`hooks/links.ts`): a release's
   version its GitHub page, an item's commit chip its commit page once pushed (pr-watch's origin), a queue item's title its spec, an error's
   message its record's link. Nothing moves with /config's reduced motion. One toast per session for
   a stop (either PR Watch runner), a failed test, a release, a tests job run that failed, an inbox file a runner could

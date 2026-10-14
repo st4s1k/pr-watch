@@ -59,16 +59,20 @@ const dotCells = (p: Palette, frame: number, color: 'success'): Cell[] =>
 const barRow = (cells: Cell[]): Cell[] => cells.map(([ch, color, kind]) => (kind === 'gap' ? [' ', null] : [ch, color]))
 
 // Block bars (Ghostty): a row of lower half blocks, the fill's end half a cell, every mark a thin full-height line in
-// its own colour (the calendar in the text colour, the gate's in amber). No glyph ends at 1/8 of a half cell
+// its own colour (the calendar in the text colour, the gate's in amber). No glyph ends at 1/8 of a half cell.
+// `posts`: each mark a whole cell in its colour, so the bar runs on at it with no gap and the mark stands over it (the
+// Usage card's week bar, `thin`; the maintainer, 2026-10-14, on the Bar view's: "the segment bars are weird thin, but
+// with big space")
 const BLOCK: Record<string, string> = { '━': '▄', '─': '▄', '╸': '▖', '╴': '▖', '┃': '▏', '┇': '▏' }
-const blockRow = (cells: Cell[]): Cell[] => barRow(cells).map(([ch, color]) => [BLOCK[ch] || ch, color])
-const bar = (cells: Cell[], blocks: boolean) => (blocks ? blockRow(cells) : barRow(cells))
+const blockRow = (cells: Cell[], posts = false): Cell[] =>
+  cells.map(([ch, color, kind]) => (kind === 'gap' ? [' ', null] : [posts && kind === 'mark' ? '█' : BLOCK[ch] || ch, color]))
+const bar = (cells: Cell[], blocks: boolean, posts = false) => (blocks ? blockRow(cells, posts) : barRow(cells))
 
 // The cells of one drawing at a frame; `blocks`: the terminal draws block bars (terminal.ts)
 export function drawCells(draw: Draw, columns: number, p: Palette, frame: number, blocks = false): Cell[] {
   switch (draw.kind) {
     case 'journey': return bar(journeyCells(draw.shape, p, frame), blocks)
-    case 'usage': return bar(usageCells(draw.usage, columns, p, draw.thin), blocks)
+    case 'usage': return bar(usageCells(draw.usage, columns, p, draw.thin), blocks, draw.thin)
     case 'mini': return bar(miniCells(draw.fraction, columns, p, blocks), blocks)
     case 'spin': return spinCells(p, frame)
     case 'shimmer': return shimmerCells(draw.text, p, frame)

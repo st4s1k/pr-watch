@@ -41,7 +41,8 @@ export function usageShape(u: Usage, columns: number): UsageCell[] {
 
 // The week as Raster cells: used in a green gradient (amber or red when ahead), the track, the calendar tick and the
 // gate's dashed tick. `thin`: in ─ as the 5-hour window's bar, on the Usage card (the maintainer, 2026-10-09: "can you
-// make something like this for the week"); in text both bars are already one weight
+// make something like this for the week"), in block bars with its marks whole cells (paint.ts); in text both bars are
+// already one weight
 export function usageCells(u: Usage, columns: number, p: Palette, thin = false): Cell[] {
   const top = p[weekTone(u)]
   const low = mix(top, p.track, 0.45)

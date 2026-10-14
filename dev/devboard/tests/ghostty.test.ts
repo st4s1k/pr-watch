@@ -1,7 +1,7 @@
 // The board in Ghostty (specs/board-ghostty.md): which terminal it draws in, block bars there (moving ones too) and
 // today's bars elsewhere, the half-cell end, the week as a chart with the days under it (its pixels at a few points,
 // where the pause line ends, drawn again only when a number changed), one row and no picture outside Ghostty, in the
-// desktop app or with no hours read, the hours read only when asked: in Ghostty, the pane open.
+// desktop app or with no hours read, the hours read only when asked: with the pane open, in any terminal.
 import { expect, type Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { test } from './test.ts'
@@ -46,12 +46,13 @@ test('a session with no TERM_PROGRAM, Ghostty\'s own variable set: block bars, t
   expect(await ui.find({ key: 'week' })).toBeDefined()
 })
 
-test('block bars in Ghostty: half blocks, the fill ending at half a cell, thin marks in their colours; elsewhere today\'s', () => {
+test('block bars in Ghostty: half blocks, the fill ending at half a cell, marks in their colours; elsewhere today\'s', () => {
   const week = { kind: 'usage', usage: { ...AHEAD, calendar: 28 }, thin: true } as const
   expect(chars(drawCells(week, 35, P, 0))).toBe('─'.repeat(10) + '┃' + '─'.repeat(4) + '╴' + '─┇─┇' + '─'.repeat(15))   // resume, pause
-  const blocks = drawCells(week, 35, P, 0, true)
-  expect(chars(blocks)).toBe('▄'.repeat(10) + '▏' + '▄'.repeat(4) + '▖' + '▄▏▄▏' + '▄'.repeat(15))   // resume, pause
-  expect([blocks[10]![1], blocks[19]![1], blocks[15]![1]]).toEqual([P.tick, P.warning, P.warning])   // the calendar, the gate, the fill's end
+  const blocks = drawCells(week, 35, P, 0, true)                                    // the card's: each mark a whole cell, no gap
+  expect(chars(blocks)).toBe('▄'.repeat(10) + '█' + '▄'.repeat(4) + '▖' + '▄█▄█' + '▄'.repeat(15))   // resume, pause
+  expect([blocks[10]![1], blocks[17]![1], blocks[19]![1], blocks[15]![1]]).toEqual([P.tick, P.success, P.warning, P.warning])   // the calendar, resume, gate, fill's end
+  expect(chars(drawCells({ ...week, thin: false }, 35, P, 0, true))).toBe('▄'.repeat(10) + '▏' + '▄'.repeat(4) + '▖' + '▄▏▄▏' + '▄'.repeat(15))   // the calm line's: thin
   const mini = { kind: 'mini', fraction: 0.5 } as const
   expect(drawCells(mini, 3, P, 0, true)).toEqual([['▄', P.blue], ['▖', P.blue], ['▄', P.track]])
   expect(drawCells(mini, 3, P, 0)).toEqual([['─', P.blue], ['─', P.track], ['─', P.track]])
@@ -100,12 +101,12 @@ async function seriesRuns($: Engine, on: On, term: string) {
   return [closed, asked()]
 }
 
-test("the hours are asked only in Ghostty and only with the pane open", async ($, on) => {
+test("the hours are asked only with the pane open", async ($, on) => {
   expect(await seriesRuns($, on, 'ghostty')).toEqual([0, 1])
 })
 
-test("Terminal.app's board never asks usage.py for the hours", async ($, on) => {
-  expect(await seriesRuns($, on, 'Apple_Terminal')).toEqual([0, 0])
+test("Terminal.app's board asks for the hours too, with the pane open: the words under its bar", async ($, on) => {
+  expect(await seriesRuns($, on, 'Apple_Terminal')).toEqual([0, 1])
 })
 
 test('in Terminal.app: today\'s bars, the week one row, no picture', async ($, on) => {
@@ -122,7 +123,8 @@ test('the chart: 6 rows by the card\'s width, the days under it, fitting from 60
     fits(b, cols)
     const [image] = findAll(b, 'Image')
     expect(image?.props?.rows).toBe(CHART_ROWS)
-    expect(height(must(b, 'usage')) - height(must(board({ ...SHIPPING, usage: AHEAD }, cols), 'usage'))).toBe(CHART_ROWS)
+    // the chart and its days, where elsewhere the bar and its words
+    expect(height(must(b, 'usage')) - height(must(board({ ...SHIPPING, usage: AHEAD }, cols), 'usage'))).toBe(CHART_ROWS + 1 - 2)
   }
   const plain = board({ ...SHIPPING, usage: AHEAD }, 140)
   expect(findAll(plain, 'Image')).toEqual([])

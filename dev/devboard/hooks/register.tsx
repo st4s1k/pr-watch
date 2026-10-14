@@ -90,7 +90,7 @@ async function read($: EngineInterface) {
   const settingsAtStart = settingsSettled()
   const changesAtStart = board.changes
   try {
-    const { data } = await boardRead(await ioOf($), await given($), { json: true, peek: true, series: look.pictures && board.isOpen })
+    const { data } = await boardRead(await ioOf($), await given($), { json: true, peek: true, series: board.isOpen })
     if (board.changes !== changesAtStart) {    // a press while it ran: what it read is older than what the board shows
       again = true
       return

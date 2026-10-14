@@ -21,14 +21,14 @@ type Mark = { at: number; t: string; c?: Tone; b?: boolean }
 // week's tone, each in place of the hours it covers; of two times that would touch, the room's
 export function hoursRow(day: Day, width: number, tone: Tone): Seg[] {
   const col = (x: number) => Math.round(((x - day.from) / (day.to - day.from)) * width)
-  const hours: Mark[] = [0, 3, 6, 9, 12, 15, 18, 21].map((h) => ({ at: col(day.from + h * HOUR), t: hm(new Date(day.start + h * HOUR_MS)).slice(0, 2) }))
+  const hours: Mark[] = [0, 3, 6, 9, 12, 15, 18, 21].map((n) => ({ at: col(day.from + n * HOUR), t: hm(new Date(day.start + n * HOUR_MS)).slice(0, 2) }))
   const time = (x: number, ms: number, c: Tone): Mark => ({ at: Math.max(0, Math.min(width - 5, col(x) - 2)), t: hm(new Date(ms)), c, b: true })
   const apart = (a: Mark) => (b: Mark) => a.at + textWidth(a.t) < b.at || a.at > b.at + textWidth(b.t)
   const times: Mark[] = [...(day.ring && day.room?.at != null ? [time(day.ring[0], day.room.at, 'warning')] : []),
     ...(day.cross && day.at != null ? [time(day.cross[0], day.at, tone)] : []),
     ...(day.back && day.turn?.on != null ? [time(day.back[0], day.turn.on, 'success')] : [])]
   const met = times.reduce<Mark[]>((kept, m) => (kept.every(apart(m)) ? [...kept, m] : kept), [])
-  const marks = [...hours.filter((h) => met.every(apart(h))), ...met].sort((a, b) => a.at - b.at)
+  const marks = [...hours.filter((m) => met.every(apart(m))), ...met].sort((a, b) => a.at - b.at)
   const segs: Seg[] = []
   let used = 0
   for (const m of marks) {

@@ -317,6 +317,10 @@ item says its size and kind after its title; a new item goes in by the same rule
   projects, hosts, orgs or teams. Not now. When done: publish from a filtered export (never this repo's history),
   check it with the company-string check, and ask the maintainer what the public copy ships in place of
   `presets/default-presets.json`. The presets in this repo stay exactly as they are.
+  Donations (the maintainer, 2026-10-15: "make buy me a coffee a commonly used way to donate, instead of writing my
+  personal phone number"): the public copy asks for support through a Buy Me a Coffee link, never a phone number.
+  A private copy with the full history is on github.com/st4s1k/pr-watch since 2026-10-15, kept in step by a second
+  push address on origin; the public one is still made from a filtered export.
   Then also: the tests job runs there on GitHub (free for a public repo, Mac machines too), and this Mac only reads
   each run's failures and queues them as bugs (the maintainer, 2026-10-13: not possible on the company GitHub, where
   Actions is off and no machine is free).

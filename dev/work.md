@@ -75,20 +75,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 ## Waiting for the maintainer
 
 Nothing waits.
-- **The dev board's and the runner's own tests leave no process and no temp folder behind.** *(S · bug)* Parked by the
-  tools runner on 2026-10-14 01:00: it clashes with main (devboard/.claude-plugin/plugin.json): rebase it by hand. Its
-  branch: tools/the-dev-board-s-and-the-runner-s-own-tes (git log -p
-  origin/main..tools/the-dev-board-s-and-the-runner-s-own-tes). Back into the Queue by hand once settled. The item: The
-  maintainer, 2026-10-14: "yes" to ending six idle `node runner/ts/cli.mjs tests` loops left from test runs of
-  2026-10-13 20:06–20:25 (each in a temp HOME holding Workspace/pr-watch-tools, origin.git and bin/: test_testsjob.py's
-  world, from before the move) and queueing the leak. $TMPDIR also held 10,837 tmp* folders. Expected: each test that
-  starts a loop or a process ends it in tearDown (or addCleanup), also when it fails; each temp HOME and mkdtemp folder
-  is removed the same way. Tests: a check like pr-watch's test_harness.Cleanup for devboard/tests and runner/ts/tests:
-  after the run, no process whose command names the run's temp folders, and no new tmp* folder in $TMPDIR. Confirmed:
-  the maintainer, 2026-10-14: "yes and yes".
 
 ## Done
 
+- **The dev board's and the runner's own tests leave no process and no temp folder behind.** *(S · bug)* ca6fb7e6: built by the tools runner on 2026-10-14, parked at 01:00 only because a hand commit on main had bumped the board's version too; rebased and landed by hand on 2026-10-15 (board 1.43.1), its checks passing (tests, types, plugin, readers, runner).
 - **Once a day a short docs sweep finds docs, pictures and How it works texts that no longer match the app, and queues each fix.** *(M · behaviour)* 969efaaf: built by the tools runner on 2026-10-15, parked at 01:24 only because a hand commit on main had bumped the board's version too (devboard/.claude-plugin/plugin.json); rebased and landed by hand the same night (board 1.43.0), its checks passing (tests, types, plugin, readers, runner). The pause-line item parked beside it went back to the tools inbox for a fresh build: its first build, on board 1.30, clashes with today's dayview.ts, forecast.ts and model.ts.
 - **/devboard names the board's session, never the start; a second board asks to take over.** *(S · behaviour)* Built by the board's session on 2026-10-15 (the maintainer: "why is devboard running automatically in this repo?", "don't want pr-watch-devboard-2 I want a message saying that a devboard is already running, want to stop that session and restart here?", "command /devboard full doesn't do anything"). The hooks load in every session in the clone and each took the name as it started; now /devboard names it. When another live session has the name, the pane asks in place of the board: Yes stops that session (only while it still has the name) and takes the name, No closes the pane. A name given by hand stays. /devboard full did nothing because Claude Code keeps the height a pane was last resized to (~/.claude.json, pluginPanes.inlineRows: 21), which beats any size asked; the board now says so. The /progress "not added" line no longer shows at every start. 565 board tests pass. Board 1.42.0.
 - **The gate's controls stay put: a fixed column, the words wrapped beside it; the box's number is an edit field; /devboard full.** *(M · feature)* 648e141f: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-15 (the maintainer: "the controls don't move when I change value", "<editable number only> % ^v", "it takes a couple of seconds to update the chart", "I mean full terminal window, I've split ghostty"); 559 board tests pass. Escape cannot cancel an edit on the real board (Claude Code takes it); Enter, Tab, ▲▼ or leaving the box keep it. Board 1.41.0.

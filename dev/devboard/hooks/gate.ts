@@ -12,8 +12,9 @@ import { GAP } from './reader/usage.ts'
 
 export { GAP }
 
-export type GateValue = { points: number; on: boolean; gap: number }
-type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free' | 'gate_gap' | 'gate_held'>
+export type GateValue = { points: number; on: boolean; gap: number; resume: boolean }
+type Resume = Pick<Usage, 'gate_points' | 'gate_gap' | 'gate_resume'>
+type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free' | 'gate_gap' | 'gate_resume' | 'gate_held'>
 
 const FREE_MS = 12 * 3600 * 1000                       // no pause in the week's last 12 h (usage.py's FREE_HOURS)
 export const STEP_MS = 10 * 60 * 1000                  // a time it says, to the nearest 10 minutes (dayview.ts too)
@@ -25,11 +26,15 @@ export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ?
 // How far behind it, in points (0 on pace or ahead)
 export const behindOf = (u: Pick<Usage, 'pace'>) => (/behind/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
 
-// The resume line's gap (GAP when not said) and its points above the calendar, never under it
+// The resume line's gap (GAP when not said), its switch (on unless gate.json says false; the maintainer, 2026-10-14:
+// "I'd rather make it a toggle instead of setting it to 0") and its points above the calendar as set, never under it
 export const gapOf = (u: Pick<Usage, 'gate_gap'>) => Math.max(0, u.gate_gap ?? GAP)
-export const resumeOf = (u: Pick<Usage, 'gate_points' | 'gate_gap'>) => Math.max(0, u.gate_points - gapOf(u))
+export const resumeOn = (u: Pick<Usage, 'gate_resume'>) => u.gate_resume !== false
+export const resumeSet = (u: Resume) => Math.max(0, u.gate_points - gapOf(u))
+// Where builds go on after a wait, in points: the resume line, or the pause line with its switch off
+export const resumeOf = (u: Resume) => (resumeOn(u) ? resumeSet(u) : u.gate_points)
 // The line a build must fit under now, in points: the resume line while a wait holds, else the pause line
-export const lineOf = (u: Pick<Usage, 'gate_points' | 'gate_gap' | 'gate_held'>) => (u.gate_held ? resumeOf(u) : u.gate_points)
+export const lineOf = (u: Resume & Pick<Usage, 'gate_held'>) => (u.gate_held ? resumeOf(u) : u.gate_points)
 
 // What the gate does now: on (true unless gate.json says false), where builds pause (the calendar plus the points),
 // whether that mark means anything (on, not the week's last 12 h, within the week) and whether builds wait now
@@ -55,7 +60,7 @@ export function calendarOf(u: Pick<Usage, 'calendar' | 'pace_line'>): number | n
 // Where builds pause <minutes> after the read, in % of the week: the pace line then plus the points (the resume
 // line's while a wait holds); null from the week's last 12 h on (no pause then). With no pace line read, the calendar
 // now plus the points, as it stays
-export function pauseAt(u: Pick<Usage, 'calendar' | 'gate_points' | 'gate_gap' | 'gate_held' | 'pace_line'>, minutes: number): number | null {
+export function pauseAt(u: Resume & Pick<Usage, 'calendar' | 'gate_held' | 'pace_line'>, minutes: number): number | null {
   const l = line(u)
   if (!l) return u.calendar != null ? u.calendar + lineOf(u) : null
   const at = l.now + minutes * 60000
@@ -65,7 +70,7 @@ export function pauseAt(u: Pick<Usage, 'calendar' | 'gate_points' | 'gate_gap' |
 // When builds go on for one that starts <start> minutes after the read with <used> % of the week used: when the resume
 // line (the pace line plus the points less the gap: a wait ends there) climbs to it, to the nearest 10 minutes, not before that start; null from the
 // week's last 12 h on (no pause then) or with no pace line read
-export function goOn(u: Pick<Usage, 'gate_points' | 'gate_gap' | 'pace_line'>, used: number, start = 0): Date | null {
+export function goOn(u: Resume & Pick<Usage, 'pace_line'>, used: number, start = 0): Date | null {
   const l = line(u)
   if (!l) return null
   const at = climbs(l, resumeOf(u), used)
@@ -75,7 +80,7 @@ export function goOn(u: Pick<Usage, 'gate_points' | 'gate_gap' | 'pace_line'>, u
 
 // When the resume line climbs to <used> % of the week, in ms, not rounded, as usage.py's gate says a build's room
 // comes ("waits for room · about 19:44"); null from the week's last 12 h on (no pause then) or with no pace line read
-export function roomAt(u: Pick<Usage, 'gate_points' | 'gate_gap' | 'pace_line'>, used: number): number | null {
+export function roomAt(u: Resume & Pick<Usage, 'pace_line'>, used: number): number | null {
   const l = line(u)
   if (!l) return null
   const at = climbs(l, resumeOf(u), used)
@@ -118,7 +123,7 @@ export const gateSettled = () => gate.want != null && gate.written === gate.seq 
 
 // The board's data with the box's gate in it
 export const withGate = (d: BoardData | null, g: GateValue): BoardData | null =>
-  (d && d.usage ? { ...d, usage: { ...d.usage, gate_points: g.points, gate_on: g.on, gate_gap: g.gap } } : d)
+  (d && d.usage ? { ...d, usage: { ...d.usage, gate_points: g.points, gate_on: g.on, gate_gap: g.gap, gate_resume: g.resume } } : d)
 
 // A read of progress.py that began before the box's last write landed says the old gate: the box's value stays the
 // truth. Once a read began and ended with the box's value on disk, the read is the truth again
@@ -128,6 +133,6 @@ export function afterRead(d: BoardData, settledAtStart: boolean): BoardData {
   return d
 }
 
-// gate.json: the gap only when it is not the default, "on" only when off
-export const gateJson = (want: GateValue) =>
-  JSON.stringify({ points: want.points, ...(want.gap !== GAP ? { gap: want.gap } : {}), ...(want.on ? {} : { on: false }) })
+// gate.json: the gap only when it is not the default, "resume" and "on" only when off
+export const gateJson = (want: GateValue) => JSON.stringify({ points: want.points, ...(want.gap !== GAP ? { gap: want.gap } : {}),
+  ...(want.resume ? {} : { resume: false }), ...(want.on ? {} : { on: false }) })

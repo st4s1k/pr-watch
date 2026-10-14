@@ -7,7 +7,7 @@
 // off, it climbs straight on. Where it reaches 100 % is where the week runs out (weekmarks.ts), and the Day view draws
 // it in place of a straight pace (dayview.ts). x in % of the week's time, y in % of the week used. Pure, no $.
 import type { At } from './chart.ts'
-import { gapOf, gateOf, resumeOf } from './gate.ts'
+import { gateOf, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 
 const HOUR = 100 / 168                                 // an hour, in % of the week's time
@@ -40,6 +40,18 @@ function median(ns: number[]): number | null {
   return !sorted.length ? null : sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2
 }
 
+// One turn of the zig-zag, in hours (the maintainer, 2026-10-14: "the pause length", "and maximum work ... length"):
+// how long builds run from the resume line up to the pause line at this week's usual pace (null when that pace does
+// not outrun the calendar), then how long they wait while the calendar climbs the gap; null with no gap, the resume
+// line or the gate off, or no pace read
+export function turnOf(s: WeekSeries, u: Usage): { run: number | null; wait: number } | null {
+  const rate = climbRate(s)
+  const gap = u.gate_points - resumeOf(u)
+  if (rate == null || !gateOf(u).on || gap <= 0) return null
+  const calendar = (100 / (100 - s.from)) * HOUR       // the calendar's climb, in % of the week an hour
+  return { run: rate > calendar ? gap / (rate - calendar) : null, wait: gap / calendar }
+}
+
 // The zig-zag from now; null with no pace read yet
 export function zigzag(s: WeekSeries, u: Usage): Zig | null {
   const rate = climbRate(s)
@@ -57,8 +69,8 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
   const zig: Zig = { rate, path, out: null, meets: null, waits: held }
   for (let n = 0; n < 1000 && x < 100 && y < 100; n++) {
     if (held && holds(x)) {
-      if (gapOf(u) > 0) x = Math.min(Math.max(x, s.from + (y - resume) / c), s.opens, 100)   // flat till the resume line
-      else {                                           // no gap: it rides the pause line
+      if (resume < pause) x = Math.min(Math.max(x, s.from + (y - resume) / c), s.opens, 100)   // flat till the resume line
+      else {                                           // no gap, or the resume line off: it rides the pause line
         x = Math.min(Math.max(x, s.from + (100 - pause) / c), s.opens, 100)
         y = Math.min(100, cal(x) + pause)
       }

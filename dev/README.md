@@ -169,7 +169,7 @@ Layout:
   out if builds use all the gate allows and a dotted line from now across to the calendar and up where it catches up,
   each time on top of its line, the later one a row up when they would touch, each line named under the gate before
   "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), and the resume line in green, a gap (5 by
-  default, its own ▲▼ on the card) under the pause line: after a wait builds go on only under it
+  default; its own box on the card, the gap and a switch) under the pause line: after a wait builds go on only under it
   (`state/gate-held.json`, usage.py --gate), and the zig-zag to where the week runs out: this week's usual pace (the median of
   its 15-minute steps with use), waiting at each pause for the resume line (`hooks/zigzag.ts`), in the Day view too in
   place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Day draws

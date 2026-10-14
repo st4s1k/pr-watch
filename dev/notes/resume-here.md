@@ -34,10 +34,26 @@ In the main checkout, NOT committed (all 527 board tests and test_usagegate pass
   pause" (weekmarks.test.ts expects it) and plugin.json 1.34.0. Docs not yet: specs/board-ghostty.md (the switch, the
   wait length), README.
 
+Later the same night (built, the maintainer's "yes build it like you've shown above"): the resume box shows the gap
+(5 %, not 35 %), the pause box moves both; the zig-zag row "…: builds run about 6 h, then wait about 8 h" (zigzag.ts
+turnOf). Committed with the switch once ./check.sh passed (see git log).
+
+Next, all four confirmed by the maintainer ("yes build", "yes"), not built yet:
+1. The resume switch picks the mode: resume on = the two lines alone, no cost counted (usage.py --gate ignores
+   --cost/--running; dayroom.ts roomOf null: no room line, no bar); resume off = the fit check under the pause line.
+   Python tests that test the fit check (three runners, fits under the line, figures it cannot read) get resume=False.
+2. The Day view's room line (DayChart.tsx roomSays, only with resume off): "next build fits · about 1.2 % · 35 min ·
+   under the pause line" / "next build waits till 03:40 · about 1.2 % · 35 min · over the pause line", "pause" in
+   amber; the cost is Room.cost (% of the week), the minutes the next item's QueueItem.minutes; its words give by width.
+3. The catch-up mark thin and dashed as the vertical lines (upright's style: 1 px, dash 3, alpha 0.6; a horizontal one
+   needs an `across` beside pixels.ts's upright), in the calendar's grey (the maintainer: "or keep it gray"), its ring,
+   its time on top and its ┋ mark grey too.
+4. The Day view's details from the zig-zag: the hours row shows the pause time in amber and the go-on time in green at
+   their places when within the day; the chart an amber ring where builds pause and a green ring where they go on; the
+   line: "At this week's usual pace, 1.5 % an hour: builds pause about 04:30, wait about 8 h, go on about 12:50." (the
+   times past the day's end too), or that the week runs out within the day, with its time.
+
 Waiting for the maintainer:
-- The zig-zag row also names how long builds run before each pause (the maintainer: "and maximum work … length"):
-  proposed "┇ runs out · at this week's usual pace, 1.5 % an hour: builds run about 6 h, then wait about 8 h" (run =
-  gap / (pace − 0.6 % an hour), wait = gap × 1.68 h). Build on a yes, run ./check.sh, then commit the switch with it.
 - PR Watch's own reviews keep spending while builds wait: draw each wait as a slow climb at the pace of the hours when
   no build ran (queue.log)? Asked, not answered.
 - Answered (no change): the fit check stays on with no switch; after a wait a build needs its whole cost under the

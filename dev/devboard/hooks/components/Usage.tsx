@@ -10,12 +10,13 @@
 // the day that holds now (DayChart.tsx; the maintainer, 2026-10-12). Under the gate, while the week's chart is drawn,
 // a line for each mark it draws (weekmarks.ts), a blank line before each, then "no pause from …" last (the maintainer,
 // 2026-10-14: "move it to the bottom", "and space between legend items"). With the gate on, under its line the resume
-// line's: "┇ resume 60 % · 35 % ▲▼" in green, its own box (gate.ts: after a wait, builds go on only under it)
+// line's: "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box and switch (gate.ts: after a wait, builds go on only
+// under it); off, "┇ resume [off]  5 % ▲▼ · builds go on at the pause line"
 import type { Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
-import { aheadOf, behindOf, gateOf, gateParts, resumeOf } from '../gate.ts'
-import { BARE_WIDTH, WIDTH } from '../gatebox.tsx'
+import { aheadOf, behindOf, gapOf, gateOf, gateParts, resumeOf, resumeOn } from '../gate.ts'
+import { WIDTH } from '../gatebox.tsx'
 import { fitParts, pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
@@ -25,7 +26,7 @@ import { Gap, Line } from '../ui/Line.tsx'
 import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { marksOf, type Mark } from '../weekmarks.ts'
-import { climbRate } from '../zigzag.ts'
+import { climbRate, turnOf } from '../zigzag.ts'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -36,11 +37,12 @@ function gateBox(u: Week): Seg {
   return { element: <Client key="gate-box" module="../gatebox.tsx" props={{ points: u.gate_points, on: u.gate_on !== false }} width={WIDTH} />, columns: WIDTH }
 }
 
-// The resume line's points, a Client of its own: the number and its arrows, up to the pause points
+// The resume line's switch and gap, a Client of its own, the gate's box: the gap under the pause points, up to them (the
+// maintainer, 2026-10-14: "like 5% instead of 35% ... when I move the pause, resume moves with it")
 function resumeBox(u: Week): Seg {
   const { Client } = drawing().el
-  return { element: <Client key="resume-box" module="../gatebox.tsx" props={{ points: resumeOf(u), on: true, bare: true, max: u.gate_points }}
-    width={BARE_WIDTH} />, columns: BARE_WIDTH }
+  return { element: <Client key="resume-box" module="../gatebox.tsx" props={{ points: gapOf(u), on: resumeOn(u), max: u.gate_points }}
+    width={WIDTH} />, columns: WIDTH }
 }
 
 // What the gate does: "on pace · no pause from Sun 20:00", or "2 % ahead · on pace again about Thu 14:20 · no pause
@@ -100,24 +102,34 @@ function gateSegs(u: Week, w: number): Seg[] {
   return [mark, grey(lead), gateBox(u)]
 }
 
-// "┇ resume 60 % · 35 % ▲▼": where builds go on after a wait, then its box; with the gate on. The words give, the box
-// stays
+// "┇ resume 60 % · gap [on]  5 % ▲▼": where builds go on after a wait, then its box; off, "┇ resume [off]  5 % ▲▼ ·
+// builds go on at the pause line"; with the gate on. The words give, the box stays
 function resumeSegs(u: Week, w: number): Seg[] {
   if (!gateOf(u).on) return []
-  const at = u.calendar != null ? 'resume ' + (u.calendar + resumeOf(u)) + ' % · ' : 'resume '
-  return [{ t: '┇ ', c: 'success' }, grey([at, 'resume ', ''].find((t) => 2 + textWidth(t) + BARE_WIDTH <= w) ?? ''), resumeBox(u)]
+  const fits = (t: string) => 2 + textWidth(t) + WIDTH <= w
+  if (!resumeOn(u)) {
+    const after = ['· builds go on at the pause line', '· go on at the pause line', ''].find((t) => fits('resume ' + t)) ?? ''
+    return [{ t: '┇ ', c: 'inactive' }, grey(fits('resume ') ? 'resume ' : ''), resumeBox(u), ...(after ? [grey(after)] : [])]
+  }
+  const at = u.calendar != null ? 'resume ' + (u.calendar + resumeOf(u)) + ' % · ' : 'resume '   // "gap" gives first, as "gate"
+  return [{ t: '┇ ', c: 'success' }, grey([at + 'gap ', at, 'gap ', ''].find(fits) ?? ''), resumeBox(u)]
 }
 
 // While builds wait, when the week is on pace again: "on pace again about Thu 14:20"
 const backParts = (u: Week): Seg[][] => (gateOf(u).waits && u.gate_back ? [[grey('on pace again about ' + u.gate_back)]] : [])
 
-// A mark the week's chart draws, named: "┇ runs out · at this week's usual pace, 1.4 % an hour, waiting at each pause"
-// in red (zigzag.ts; with the gate off no waiting), "┋ calendar catches up · if you use nothing more"
+// A mark the week's chart draws, named: "┇ runs out · at this week's usual pace, 1.5 % an hour: builds run about 6 h,
+// then wait about 8 h" in red (zigzag.ts turnOf; with no gap or the resume line off "held to the pause line", with the
+// gate off no turn), "┋ calendar catches up · if you use nothing more"
 function markParts(m: Mark, u: Week): Seg[][] {
   if (m.kind === 'meet') return [[{ t: '┋ ', b: true }, grey('calendar catches up')], [grey('if you use nothing more')]]
   const rate = u.series ? climbRate(u.series) : null
   const pace = rate != null ? "at this week's usual pace, " + rate.toFixed(1) + ' % an hour' : ''
-  return [[{ t: '┇ ', c: 'error' }, grey('runs out')], ...(pace ? [[grey(pace + (gateOf(u).on ? ', waiting at each pause' : ''))]] : [])]
+  const turn = u.series ? turnOf(u.series, u) : null
+  const h = (n: number) => (n < 1 ? 'under 1 h' : 'about ' + Math.round(n) + ' h')
+  const how = !gateOf(u).on ? '' : !turn ? ', held to the pause line'
+    : turn.run == null ? ', under the pause line' : ': builds run ' + h(turn.run) + ', then wait ' + h(turn.wait)
+  return [[{ t: '┇ ', c: 'error' }, grey('runs out')], ...(pace ? [[grey(pace + how)]] : [])]
 }
 
 // From when nothing pauses, "no pause from Sun 19:59"; in the week's last 12 h, that nothing pauses, in the words that

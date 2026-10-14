@@ -243,7 +243,10 @@ def gate_points():
 def resume_points(points, rule):
     """Where builds go on after a wait, in points above the pace line: gate.json's gap under the pause points (5 by
     default; the maintainer, 2026-10-14: "the unpause line which will be below the pause line and configurable", then
-    "5"), never under the line itself."""
+    "5"), never under the line itself; with its switch off (gate.json "resume": false; "I'd rather make it a toggle
+    instead of setting it to 0") the pause line itself, the gap kept."""
+    if rule.get("resume") is False:
+        return points
     try:
         gap = max(0.0, float(rule.get("gap", GAP)))
     except (TypeError, ValueError):

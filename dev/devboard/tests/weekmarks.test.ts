@@ -70,6 +70,7 @@ test('the chart draws the red upright where the week runs out and the dotted lin
   expect([count(calm, P.error), count(calm, P.tick)]).toEqual([0, 0])
   expect(count(src, P.success)).toBeGreaterThan(50)                                 // the resume line, 5 under the pause line
   expect(count(weekPixels(TODAY, { ...U, gate_gap: 0 }, P, 96, CHART_ROWS), P.success)).toBe(0)   // none without a gap
+  expect(count(weekPixels(TODAY, { ...U, gate_resume: false }, P, 96, CHART_ROWS), P.success)).toBe(0)   // nor switched off
 })
 
 test('the card: the times above the chart, a line for each mark with a blank line before it, "no pause from" last', () => {
@@ -77,11 +78,11 @@ test('the card: the times above the chart, a line for each mark with a blank lin
   const shown = inFlow(must(b, 'usage')).map((n) => (n.type === 'Image' ? '[chart]' : said(n)))
   const at = shown.indexOf('[chart]')
   expect(shown.slice(at - 2, at).map((t) => t.trim())).toEqual(['Fri 16:00', 'Fri 15:20'])
-  expect(shown.slice(-6)).toEqual(['', "┇ runs out · at this week's usual pace, 1.3 % an hour, waiting at each pause", '',
+  expect(shown.slice(-6)).toEqual(['', "┇ runs out · at this week's usual pace, 1.3 % an hour: builds run about 7 h, then wait about 8 h", '',
     '┋ calendar catches up · if you use nothing more',
     '', 'no pause from Sun 19:59'])
   expect(runs(must(b, 'u-out'))[0]).toEqual(['┇ ', 'error'])
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
-  expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ pause 65 %/), '', expect.stringMatching(/^┇ resume 60 % · /), '',
+  expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ pause 65 %/), '', expect.stringMatching(/^┇ resume 60 % · gap /), '',
     'no pause from Sun 19:59'])
 })

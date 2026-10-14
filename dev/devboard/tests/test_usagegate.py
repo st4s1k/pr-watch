@@ -176,7 +176,7 @@ class Gate(UsageCase):
         self.reading(59, reset)
         self.assertEqual(self.gate(), (0, ""))                            # the pause line again
 
-    def test_the_resume_line_is_5_under_by_default_never_under_the_calendar_and_a_wait_ends_with_the_gate_off(self):
+    def test_the_resume_line_is_5_under_by_default_never_under_the_calendar_its_switch_and_a_wait_ends_with_the_gate_off(self):
         reset = self.now + 3.5 * DAY
         held = os.path.join(self.state, "gate-held.json")
         self.rule(points=10)                                              # no gap given: 5
@@ -194,6 +194,11 @@ class Gate(UsageCase):
         self.assertEqual(self.gate()[0], 2)
         self.reading(50, reset)
         self.assertEqual(self.gate(), (0, ""))
+        self.rule(points=10, gap=5, resume=False)                         # the resume line switched off: the pause line
+        self.reading(61, reset)
+        self.assertEqual(self.gate()[0], 2)
+        self.reading(59, reset)
+        self.assertEqual(self.gate(), (0, ""))                            # under 60 %: goes, though over 55 %
         write(held, {"since": (self.now - DAY).isoformat(), "week_reset": (reset - 7 * DAY).isoformat()})
         self.rule(points=10)
         self.reading(57, reset)

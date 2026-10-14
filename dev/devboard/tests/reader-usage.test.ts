@@ -18,7 +18,7 @@ const usagePy = (line = LINE) => (argv: string[]) => (argv[0] === '/usr/bin/pyth
 test("usage.py's line in numbers, with the gate's points and times; 0 points when gate.json is not there", async () => {
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 22, "on": false}' } })
   expect(await usage(io, filesOf(io))).toEqual({ window: 18, window_resets: '14:20', week: 76, week_resets: 'Mon 12 08:00', calendar: 27,
-    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_gap: 5, gate_held: false, gate_back: 'Thu 14:20',
+    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_gap: 5, gate_resume: true, gate_held: false, gate_back: 'Thu 14:20',
     gate_opens: 'Sun 20:00', gate_free: false, estimated: false })
   const none = fakeIo({ now: NOW, runs: usagePy('≈ 5 % of this 5 h window · 40 % of the week') })
   expect(await usage(none, filesOf(none))).toMatchObject({ week: 40, calendar: null, gate_points: 0, gate_on: true, estimated: true,

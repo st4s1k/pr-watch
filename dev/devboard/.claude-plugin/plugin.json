@@ -1,6 +1,6 @@
 {
   "name": "devboard",
-  "version": "1.33.0",
+  "version": "1.34.0",
   "description": "Adds /devboard: a pane with everything the pr-watch development flow runs (both runners and their items in flight, the watchdog, the tests job, the queue and the bugs, releases, usage and its gate, PR Watch's error records the runner triaged, the tools' own queue, its runner and its item in flight, sessions, log), and one status line, read in the session with no Python; /progress says the same in named sections, one line per thing, with no Claude turn; it names its session pr-watch-dev. Only in a pr-watch clone and the folders under it.",
   "author": {
     "name": "pr-watch maintainer"

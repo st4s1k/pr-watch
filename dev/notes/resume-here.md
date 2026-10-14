@@ -16,6 +16,19 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Night of 2026-10-14 (pr-watch-dev-2, the maintainer asleep: "don't stop, don't ask, do what you think is best",
+## "use agents with clear context and check results, cause I won't be able to clear anymore")
+
+Live on main by ~05:00: dev board 1.35.2 (the bar's green resume tick), 1.36.0 (Bar back in the Week dropdown, no words
+row). Delegated to a fresh agent in its own worktree (results checked by this session before any merge to main):
+1. When builds wait now: a thin green dashed line from the dot to the resume line, a green ring, its time on top; Day
+   view words "Builds wait now, till about Thu 07:50 (in about 18 h)."; the gate's "on pace again about" becomes
+   "builds go on about …, in about 18 h". Board 1.37.0.
+2. The Bar view's words row (dev/parked/bar-view.patch): find and fix the three faults, bring it back; the Bar view's
+   week bar reads like the 5-hour window's ("the segment bars are weird thin, but with big space"). Board 1.38.0.
+Then: merge after ./check.sh passes, push, Done entries in dev/work.md, this note updated. Not started tonight (needs
+the maintainer): the zig-zag's waits climbing at PR Watch's own pace while builds wait.
+
 ## Hand-over, 2026-10-14 ~03:00 (pr-watch-dev-2, before /clear: the usage gate's chart and resume line)
 
 Shipped tonight on main (dev board): 1.31.0 the week chart's marks (red run-out, white catch-up, times on their lines,

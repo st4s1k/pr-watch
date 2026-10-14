@@ -1,13 +1,14 @@
-// The board names its session (the maintainer, 2026-10-07: "can the devboard upon start run /rename pr-watch-dev?"):
-// a second after the session starts, it runs /rename pr-watch-dev, so messages from other sessions find the board's
-// session by name. A name another session on this Mac carries is skipped: a second session there becomes
-// pr-watch-dev-2, the next pr-watch-dev-3. A session that already carries one of these names (a reload, a resume) or a
+// The board names its session (the maintainer, 2026-10-07: "can the devboard upon start run /rename pr-watch-dev?";
+// 2026-10-15: "I want the rename in devboard to call the session pr-watch-devboard", the board in its own session,
+// the dev session keeping pr-watch-dev): a second after the session starts, it runs /rename pr-watch-devboard, so
+// messages from other sessions find the board's session by name. A name another session on this Mac carries is
+// skipped: a second session there becomes pr-watch-devboard-2, the next pr-watch-devboard-3. A session that already carries one of these names (a reload, a resume) or a
 // name you gave it by hand keeps it. The names come from Claude Code's own records, ~/.claude/sessions/<pid>.json,
 // each counted only while its process runs (a crashed session leaves its record behind).
 import type { EngineInterface, On } from 'claude-code'
 import { board } from './state.ts'
 
-export const NAME = 'pr-watch-dev'
+export const NAME = 'pr-watch-devboard'
 const AFTER_MS = 1000                        // after the start, so the hook never holds the session up
 
 // One record of ~/.claude/sessions: what this file reads of it
@@ -15,7 +16,7 @@ export type SessionRecord = { pid?: number; sessionId?: string; name?: string; n
 
 const isOurs = (name: string) => name === NAME || new RegExp('^' + NAME + '-\\d+$').test(name)
 
-// The first of pr-watch-dev, pr-watch-dev-2, -3, … that no name in <taken> is
+// The first of pr-watch-devboard, pr-watch-devboard-2, -3, … that no name in <taken> is
 export function freeName(taken: readonly string[]) {
   for (let n = 1; ; n++) {
     const name = n === 1 ? NAME : NAME + '-' + n

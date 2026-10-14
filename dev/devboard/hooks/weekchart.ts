@@ -107,5 +107,6 @@ const kept = keeper()
 
 // The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
 export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number, still = false): ImageSource =>
-  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, budgetOf(u), u.gate_on !== false, p, columns, rows],
+  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, budgetOf(u), u.gate_on !== false, u.gate_next ?? null, p,
+    columns, rows],
     () => weekPixels(s, u, p, columns, rows), still)

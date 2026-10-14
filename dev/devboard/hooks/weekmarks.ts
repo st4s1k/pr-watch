@@ -43,14 +43,18 @@ export function catchesUp(s: WeekSeries): number | null {
   return x > now[0] ? x : null
 }
 
-// Where builds go on after the wait that holds now (zigzag.ts: where its flat part ends), its time, the same without its
-// day when it is today's (`when`), and how many hours from now; null when builds do not wait now, with no pace read or
-// when the week's start was not said
-export type GoesOn = { x: number; y: number; time: string; when: string; hours: number }
+// Where builds go on after the wait that holds now (zigzag.ts: where its flat part ends; budget mode: budget.ts, the
+// next build's room as usage.py's gate says it, to the minute), its time, the same without its day when it is today's
+// (`when`), how many hours from now, and in budget mode their line there (`share`) or that only the week's last 12 h
+// let them (`free`); null when builds do not wait now, with no pace read or when the week's start was not said
+export type GoesOn = { x: number; y: number; time: string; when: string; hours: number; share: number | null; free: boolean }
 export function goesOn(s: WeekSeries, u: Usage): GoesOn | null {
-  const [start, now, back] = [startOf(s), nowOf(s), budgetOf(u) != null ? budgetPlan(s, u)?.back : zigzag(s, u)?.back]
-  return start != null && now && back ? { x: back[0], y: back[1], time: timeAt(start, back[0]), when: timeFrom(start, back[0], now[0]),
-    hours: ((back[0] - now[0]) / 100) * 168 } : null
+  const plan = budgetOf(u) != null ? budgetPlan(s, u) : null
+  const [start, now, back] = [startOf(s), nowOf(s), plan ? plan.back : zigzag(s, u)?.back]
+  if (start == null || !now || !back) return null
+  const at = plan?.at != null ? new Date(plan.at) : stepAt(start, back[0])
+  return { x: back[0], y: back[1], time: dayHm(at), when: saidFrom(at, start, now[0]), hours: ((back[0] - now[0]) / 100) * 168,
+    share: plan?.share ?? null, free: !!plan?.free }
 }
 
 // The time at `x`, to the nearest 10 minutes
@@ -58,9 +62,9 @@ const stepAt = (start: number, x: number) => new Date(Math.round((start + (x / 1
 // "Fri 12:50": the time at `x`
 export const timeAt = (start: number, x: number) => dayHm(stepAt(start, x))
 // "20:30" on the day of `now`, else "Thu 07:50": the time at `x` as said at `now` (both in % of the week's time)
-export function timeFrom(start: number, x: number, now: number) {
-  const [at, today] = [stepAt(start, x), midnight(new Date(start + (now / 100) * WEEK_MS))]
-  return midnight(at).getTime() === today.getTime() ? hm(at) : dayHm(at)
+export const timeFrom = (start: number, x: number, now: number) => saidFrom(stepAt(start, x), start, now)
+function saidFrom(at: Date, start: number, now: number) {
+  return midnight(at).getTime() === midnight(new Date(start + (now / 100) * WEEK_MS)).getTime() ? hm(at) : dayHm(at)
 }
 
 // The marks the chart draws, each with its time: where the week runs out, where the calendar catches up, where builds

@@ -123,18 +123,36 @@ only the week's total: the runners used about 30 % of the week in their first 16
   12 h hold nothing. The maintainer's own sessions and PR Watch's never wait. Whether builds wait is worked out again
   at each look from the builds' own course (state/gate-held.json tells the board). The wait's words and "on pace
   again about" say when the line reaches the builds.
-- The card (`components/Budget.tsx`), as the mockup: "┇ builds 36 % of their 40 % · by now they may use 13 % · gate:
-  Builds' budget ▾ [on] 40 % ▲▼" (┇ and the 13 % blue; the box 0 to 100), while they wait "builds go on about Fri
-  13:20, in about 48 h", then "you 23 % · PR Watch 8 % · together 14 % a day · never held", "┇ runs out about Fri
-  18:40 · at this week's pace" in red, the calendar, "no pause from …". No resume row in this mode.
+- The card (`components/Budget.tsx`), as the mockup, the gate in three rows (the maintainer, 2026-10-14, on "┇ builds
+  37 % of their 40 % · by now they may use 13 % · Builds' budget ▾ [on] 40 % ▲▼" over "builds go on about Sun 19:40,
+  in about 101 h": "this is a bit confusing", then "yes and fold in"): the setting, the state, the time.
+  - "┇ Builds' budget ▾ [on]  40 % ▲▼ · of the week, spread evenly": the mark (blue, as their line), the mode's
+    dropdown, the switch and box (0 to 100), then the grey words, which drop first when narrow. Off, "· builds never
+    pause" in their place.
+  - "builds used 37 % · their share by now: 13 % · 24 % over it": grey words, the numbers bold (the share blue);
+    "24 % over it" red when over, "13 % under it" green when under ("just over it" when both show the same %). The
+    share drops first when narrow, then the over or under. Off, "builds used 37 %" alone.
+  - While they wait, "builds go on about Sun 20:00, in about 101 h, when their share reaches 38 %", the time green;
+    when only the week's last 12 h let them, ", when the week's last 12 h start". The why drops first, then the hours.
+    Under their line, no third row.
+  - Each row gives by width, the most needed part kept, and never wraps; the ▲▼ box stays on its row.
+  Then "your sessions 23 % · PR Watch 8 % · together 14 % a day · the gate never stops these" (the maintainer, on "you
+  23 % · … · never held": "I also don't understand this"), the numbers bold, "the gate never stops these" dropping
+  first, then "together …"; "┇ runs out about Fri 18:40 · at this week's pace" in red, the calendar, "no pause from
+  …". No resume row in this mode.
+- One go-on time everywhere (the Day view's "next build waits till Sun 20:00" and the card's "go on about Sun 19:40"
+  disagreed): the card's third row, the week chart's green ring and its time, and the Day view all say when the next
+  build fits, as `dayroom.ts` and usage.py's gate say it (its own cost counted, to the minute; nothing holds in the
+  week's last 12 h, so at the latest where they start). With no next build known, where their line reaches their
+  use, as before.
 - The week chart (`hooks/budget.ts`, `weekchart.ts`): the total as before; the builds' own use as a blue line with its
   dot, their budget line blue and dashed; the week from now dotted in its tone (you and PR Watch at this week's pace,
   the builds flat while they wait, then along their line) to the red upright where it runs out; while builds wait,
-  the amber dotted wait from their dot to a green ring and upright where their line reaches them, its time in green on
-  top. No pause, resume, catch-up or zig-zag lines.
-- The Bar view: "builds 36 % of their 40 % · runs out Fri 18:40"; while they wait a row over it, "builds wait · go on
-  about Fri 13:20, in about 48 h". The Day view draws the week's forecast; its room line says "under the builds'
-  line". The queues' "builds pause here · go on ≈ …" lines go by the builds' line (`forecast.ts`).
+  the amber dotted wait from their dot to a green ring and upright where they go on (the next build's time), its
+  time in green on top. No pause, resume, catch-up or zig-zag lines.
+- The Bar view says nothing twice: the gate's rows under it say the builds' share and when they go on, so it says
+  only "runs out Fri 18:40", and with no run-out no row (and no blank row before it). The Day view draws the week's
+  forecast; its room line says "under the builds' line". The queues' "builds pause here · go on ≈ …" lines go by the builds' line (`forecast.ts`).
 
 ## The day as a chart (Ghostty)
 The maintainer, 2026-10-12, on the week chart: "can this chart have another view for the week - day, this way I could

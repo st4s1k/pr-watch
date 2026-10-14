@@ -8,7 +8,7 @@
 import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
-import { budgetOf, buildsOf, gateOf, pressing, resumeOf } from '../gate.ts'
+import { budgetOf, gateOf, pressing, resumeOf } from '../gate.ts'
 import type { Usage, WeekSeries } from '../model.ts'
 import { fitParts, pad, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
@@ -72,13 +72,11 @@ function barWords(u: Usage, width: number) {
   return parts.some((p) => p.length) ? [<Line key="u-bar-words" width={width} segs={fitParts(parts, width)} />] : []
 }
 
-// In budget mode (budget.ts): "builds 36 % of their 40 % · runs out Fri 18:40", the run-out red; the builds' part
-// without the week's hours too (usage.py's words)
+// In budget mode (budget.ts) only what the gate's rows under the week do not say (the maintainer, 2026-10-14: "this
+// is a bit confusing"; their share and when they go on are there): "runs out Fri 18:40", red; none when it does not
 function budgetWords(u: Usage, width: number) {
   const out = u.series ? marksOf(u.series, u).find((m) => m.kind === 'out') : null
-  const parts: Seg[][] = [[grey('builds '), { t: Math.round(buildsOf(u)) + ' %', b: true }, grey(' of their ' + budgetOf(u) + ' %')],
-    out ? [grey('runs out '), { t: out.time, ...TIMES.out }] : []]
-  return [<Line key="u-bar-words" width={width} segs={fitParts(parts, width)} />]
+  return out ? [<Line key="u-bar-words" width={width} segs={fitParts([[grey('runs out '), { t: out.time, ...TIMES.out }]], width)} />] : []
 }
 
 // While builds wait now, a row of its own over the words (the maintainer, 2026-10-14, on the Bar view: "a bit unclear
@@ -87,9 +85,9 @@ function budgetWords(u: Usage, width: number) {
 // day only when not today's (the zig-zag's go-on; usage.py's time without the week's hours); the tick the bar draws
 // where builds go on (usagebar.ts): with the resume line off or no gap the amber one, at 0 points the calendar's white.
 // The tick's part gives first, then the hours. None when builds do not wait (a wait holds or the zig-zag starts flat),
-// with the gate off or in the week's last 12 h
+// with the gate off or in the week's last 12 h. In budget mode none: the gate's rows say when they go on
 function barWait(u: Usage, width: number) {
-  if (budgetOf(u) != null) return budgetWait(u, width)
+  if (budgetOf(u) != null) return []
   if (!gateOf(u).on || u.gate_free || !(u.gate_held || (u.series && zigzag(u.series, u)?.waits))) return []
   const back = u.series ? goesOn(u.series, u) : null
   const time = back?.when ?? u.gate_back ?? ''
@@ -99,18 +97,6 @@ function barWait(u: Usage, width: number) {
   const segs = !time ? fitParts([[wait], [grey('go on ' + tick)]], width)
     : fitParts([[wait, grey(' · go on about '), { t: time, c: 'success', b: true }], back ? [grey('in ' + aboutHours(back.hours))] : [],
       [grey(tick)]], width, ', ')
-  return [<Line key="u-bar-wait" width={width} segs={segs} />]
-}
-
-// In budget mode, while the builds wait: "builds wait · go on about Sun 17:40, in about 79 h", when their own line
-// reaches them (budget.ts; usage.py's time without the week's hours); the hours give first
-function budgetWait(u: Usage, width: number) {
-  if (!gateOf(u).waits) return []
-  const back = u.series ? goesOn(u.series, u) : null
-  const time = back?.when ?? u.gate_back ?? ''
-  const wait: TextSeg = { t: 'builds wait', c: 'error' }
-  const segs = fitParts([[wait, ...(time ? [grey(' · go on about '), { t: time, c: 'success' as const, b: true }] : [])],
-    back ? [grey('in ' + aboutHours(back.hours))] : []], width, ', ')
   return [<Line key="u-bar-wait" width={width} segs={segs} />]
 }
 

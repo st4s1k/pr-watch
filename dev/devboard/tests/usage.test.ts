@@ -1,12 +1,12 @@
 // Usage and its gate: the box's presses written to gate.json (once, the latest, never stepping back), the switch, the
 // week's bar with its marks (no off stretch: the gate keeps the week on pace to its end), the lines under it and the
-// calm Gate row's words (on pace, how far ahead and when on pace again, from when no pause).
+// calm Gate row's words (on pace, how far ahead and when builds go on, from when no pause).
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { gateWords } from '../hooks/components/Usage.tsx'
 import { DOWN, WIDTH } from '../hooks/gatebox.tsx'
 import { inFlow } from '../hooks/layout.ts'
-import type { BoardData } from '../hooks/model.ts'
+import type { BoardData, WeekSeries } from '../hooks/model.ts'
 import { usageShape, usageText, weekTone } from '../hooks/usagebar.ts'
 import { RUNNING, SHIPPING } from './fixtures.ts'
 import { fitParts } from '../hooks/text.ts'
@@ -142,10 +142,10 @@ test('the gate switch: off lets every build go, its mark gone, the number kept a
   expect(card).not.toMatch(/pause \d+ %|no pause from/)
 })
 
-test('the gate\'s words: on pace, or how far ahead and when on pace again, and from when no pause; the words give, the box stays', () => {
+test('the gate\'s words: on pace, or how far ahead and when builds go on, and from when no pause; the words give, the box stays', () => {
   const u = { ...RUNNING.usage!, week: 45, calendar: 40, pace: '5 % ahead', gate_points: 0, gate_back: 'Thu 14:20', gate_opens: 'Sun 20:00' }
-  expect(gateWords(u, 99)).toBe('5 % ahead · on pace again about Thu 14:20 · no pause from Sun 20:00')
-  expect(gateWords(u, 45)).toBe('5 % ahead · on pace again about Thu 14:20')
+  expect(gateWords(u, 99)).toBe('5 % ahead · builds go on about Thu 14:20 · no pause from Sun 20:00')
+  expect(gateWords(u, 45)).toBe('5 % ahead · builds go on about Thu 14:20')
   expect(gateWords(u, 20)).toBe('5 % ahead')
   expect(gateWords(u, 5)).toBe('')
   expect(gateWords({ ...u, gate_back: '' }, 99)).toBe('5 % ahead · no pause from Sun 20:00')   // the last 12 h come first
@@ -155,9 +155,18 @@ test('the gate\'s words: on pace, or how far ahead and when on pace again, and f
   const b = board({ ...SHIPPING, usage: u }, 160)
   expect(said(must(b, 'u-week'))).toBe('Week            45 % · 5 % ahead')
   expect(said(must(b, 'u-gate'))).toBe('┃ pause 40 % · gate ' + BOX)                   // at 0 points the calendar is the mark
-  expect(said(must(b, 'u-back'))).toBe('on pace again about Thu 14:20')             // builds wait: when they go again
+  expect(said(must(b, 'u-back'))).toBe('builds go on about Thu 14:20')              // builds wait: when they go on (usage.py's time)
   expect(said(must(b, 'u-free'))).toBe('no pause from Sun 20:00')
   expect(find(board({ ...SHIPPING, usage: { ...u, gate_points: 10 } }, 160), 'u-back')).toBeUndefined()   // not waiting
+})
+
+test("while builds wait, the week's hours give when they go on and how long till then; without them usage.py's time", () => {
+  const series: WeekSeries = { points: [[0, 0], [5, 10], [15, 40], [24.69, 61.9]], from: 0, opens: 92.86, days: [], start: '2026-10-12T07:59' }
+  const u = { ...RUNNING.usage!, week: 61, calendar: 25, pace: '37 % ahead', gate_points: 30, gate_back: 'Wed 23:10', gate_opens: 'Sun 19:59', series }
+  expect(gateWords(u, 99)).toBe('37 % ahead · builds go on about Wed 22:00, in about 21 h · no pause from Sun 19:59')   // the zig-zag's
+  expect(gateWords({ ...u, series: undefined }, 99)).toBe('37 % ahead · builds go on about Wed 23:10 · no pause from Sun 19:59')
+  const b = board({ ...SHIPPING, usage: u }, 60)
+  expect([said(must(b, 'u-back')), runs(must(b, 'u-back'))[1]]).toEqual(['builds go on about Wed 22:00, in about 21 h', ['Wed 22:00', 'success']])
 })
 
 test("the week's last 12 h: no pause mark, and the card says there is no pause", () => {

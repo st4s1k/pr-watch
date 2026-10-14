@@ -219,7 +219,7 @@ test('the plain gate words say where builds pause, the gate\'s times, the last 1
   const week = (pace: string) => '  20 % of the week · calendar 11 % · ' + pace
   expect(usage({})).toEqual([week('9 points behind'), '  builds pause past 15 points ahead, no pause from Sun 20:00'])   // too long for one
   expect(usage({ pace: '9 % ahead', gate_points: 0, gate_back: 'Thu 14:20' }))
-    .toEqual([week('9 points ahead'), '  builds pause past the calendar, on pace again about Thu 14:20, no pause from Sun 20:00'])
+    .toEqual([week('9 points ahead'), '  builds pause past the calendar, builds go on about Thu 14:20, no pause from Sun 20:00'])
   expect(usage({ pace: '9 % ahead', gate_points: 0, gate_free: true })).toEqual([week('9 points ahead') + " · no pause in the week's last 12 h"])
   expect(usage({ gate_points: 22, gate_on: false })).toEqual([week('9 points behind') + ' · gate off'])
   expect(usage({ calendar: null })).toEqual(['  20 % of the week'])            // no calendar: no pace and no gate

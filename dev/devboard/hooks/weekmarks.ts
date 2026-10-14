@@ -3,7 +3,9 @@
 // the calendar line, indicating when the calendar will catch up with me"; then "put the time on the top of the vertical
 // lines", "if times are too close/overlap show the next one to the right higher"). Runs out: where the zig-zag reaches
 // 100 % (zigzag.ts: this week's usual pace, waiting at each pause). Catches up: where the calendar reaches the week used
-// now, if nothing more is used. Each time on a row above the chart, centred on its line. The days start at midnight,
+// now, if nothing more is used. Goes on: while builds wait now, where they go on again (where the zig-zag's first flat
+// part ends; the maintainer, 2026-10-14: "a time estimate of how long will it take"). Each time on a row above the
+// chart, centred on its line. The days start at midnight,
 // this Mac's, not at the reset's hour ("it's 1:28 Wed for me, not Tue"). x in % of the week's time, as weekchart.ts.
 // Pure, no $.
 import { scale, sizeOf } from './chart.ts'
@@ -15,7 +17,7 @@ import { zigzag } from './zigzag.ts'
 const WEEK_MS = 7 * 24 * 3600 * 1000
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
-export type Mark = { kind: 'out' | 'meet'; x: number; time: string }
+export type Mark = { kind: 'out' | 'meet' | 'back'; x: number; time: string }
 // A time on its row above the chart: its first column, its last and its mark
 export type Placed = { start: number; end: number; mark: Mark }
 
@@ -39,17 +41,27 @@ export function catchesUp(s: WeekSeries): number | null {
   return x > now[0] ? x : null
 }
 
+// Where builds go on after the wait that holds now (zigzag.ts: where its flat part ends), its time and how many hours
+// from now; null when builds do not wait now, with no pace read or when the week's start was not said
+export function goesOn(s: WeekSeries, u: Usage): { x: number; y: number; time: string; hours: number } | null {
+  const [start, now, back] = [startOf(s), nowOf(s), zigzag(s, u)?.back]
+  return start != null && now && back ? { x: back[0], y: back[1], time: timeAt(start, back[0]), hours: ((back[0] - now[0]) / 100) * 168 } : null
+}
+
 // "Fri 12:50": the time at `x`, to the nearest 10 minutes
 export const timeAt = (start: number, x: number) => dayHm(new Date(Math.round((start + (x / 100) * WEEK_MS) / STEP_MS) * STEP_MS))
 
-// The marks the chart draws, each with its time; none when the week's start was not said
+// The marks the chart draws, each with its time: where the week runs out, where the calendar catches up, where builds
+// go on; none when the week's start was not said
 export function marksOf(s: WeekSeries, u: Usage): Mark[] {
   const start = startOf(s)
   if (start == null) return []
   const out = runsOut(s, u)
   const meet = catchesUp(s)
+  const back = goesOn(s, u)
   return [...(out != null ? [{ kind: 'out' as const, x: out, time: timeAt(start, out) }] : []),
-    ...(meet != null ? [{ kind: 'meet' as const, x: meet, time: timeAt(start, meet) }] : [])]
+    ...(meet != null ? [{ kind: 'meet' as const, x: meet, time: timeAt(start, meet) }] : []),
+    ...(back ? [{ kind: 'back' as const, x: back.x, time: back.time }] : [])]
 }
 
 // Each midnight of this Mac's clock within the week, in % of its time; null when the week's start was not said

@@ -4,7 +4,7 @@
 // pixels, and the pick kept across a reload.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { CHART_ROWS, clip } from '../hooks/chart.ts'
+import { CHART_ROWS, clip, scale, sizeOf } from '../hooks/chart.ts'
 import { hoursRow, paceSays } from '../hooks/components/DayChart.tsx'
 import { dayPixels } from '../hooks/daychart.ts'
 import { chartOf, dayOf, dayWindow, HOUR, type Day } from '../hooks/dayview.ts'
@@ -105,9 +105,9 @@ test("the line under the chart: when builds pause, when the week runs out, that 
   expect(says({ ...WEEK, gate_on: false, series: series([0, 0, 0, 40, 50, 60, 70]) })).toBe("At this week's usual pace, the week runs out at about 17:00.")
   expect(says({ ...WEEK, series: series([0, 0, 0, 9.7, 9.8, 9.9, 10]) })).toBe("At this week's usual pace, builds do not pause before 08:00.")
   expect(says({ ...WEEK, gate_on: false })).toBe("At this week's usual pace, the week does not run out before 08:00.")
-  expect(says({ ...WEEK, series: series([0, 0, 0, 10, 20, 25, 30]) })).toBe('Builds wait now: the week is past the pause line.')
+  expect(says({ ...WEEK, series: series([0, 0, 0, 10, 20, 25, 30]) })).toBe('Builds wait now, till about 16:20 (in about 2 h).')   // the line at 30 %
   expect(says({ ...WEEK, gate_resume: true, gate_held: true, series: series([0, 0, 0, 10, 20, 24, 27]) }))         // under 28.6 %, over 23.6 %
-    .toBe('Builds wait now, until the resume line reaches the week.')
+    .toBe('Builds wait now, till about 19:40 (in about 6 h).')
   expect([says(WEEK, 45), says(WEEK, 30)]).toEqual(['At this pace: builds pause about 21:40.', 'Builds pause about 21:40.'])
   expect(paceSays(dayFor(WEEK), 80, 'warning')[1]).toEqual({ t: '21:40', c: 'warning', b: true })   // the time in the week's tone
 })
@@ -152,6 +152,30 @@ test('with the resume line on: the wait, the go-on in green in the hour row, a g
   expect(green(d)).toBeGreaterThan(green({ ...d, back: null }))                       // the ring and its drop
   const late = dayFor({ ...on, series: series([0, 0, 0, 1, 4, 7, 8]) })              // slower: the go-on past the day's end
   expect(text(paceSays(late, 120, 'warning'))).toMatch(/: builds pause about \d\d:\d\d, wait about 8 h, go on about Tue \d\d:\d\d\.$/)
+})
+
+test('while builds wait now: the flat part thin and green to where they go on, its ring and time, the words with how long', () => {
+  const held = dayFor({ ...WEEK, gate_resume: true, gate_held: true, series: series([0, 0, 0, 10, 20, 24, 27]) })   // flat at 27 %
+  expect([held.over, hm(sure(held.turn?.on)), held.back![1]]).toEqual([true, '19:40', 27])   // the resume line at 27 %: 19:44
+  expect([45, 30, 20].map((room) => text(paceSays(held, room, 'warning'))))
+    .toEqual(['Builds wait now, till about 19:40.', 'Builds wait till 19:40.', 'Builds wait now.'])
+  expect(paceSays(held, 80, 'warning')[1]).toEqual({ t: '19:40', c: 'success', b: true })   // green, as its ring
+  expect(hoursRow(held, 96, 'warning')).toContainEqual({ t: '19:40', c: 'success', b: true })
+  const far = dayFor({ ...WEEK, gate_resume: true, gate_held: true, gate_gap: 20, series: series([0, 0, 0, 10, 20, 24, 27]) })
+  expect([far.back, text(paceSays(far, 80, 'warning'))]).toEqual([null, 'Builds wait now, till about Tue 21:00 (in about 31 h).'])
+  const { width, height } = sizeOf(40, CHART_ROWS)                                  // the dot's row, from it to the ring
+  const at = scale(width, height, [held.from, held.to], [held.low, held.high])
+  const [now, back] = [at(held.used.at(-1)!), at(held.back!)]
+  const thin = (day: Day) => {
+    const bytes = Uint8Array.from(atob(dayPixels(day, P.error, P, 40, CHART_ROWS).rgba), (c) => c.charCodeAt(0))
+    let n = 0
+    for (let x = Math.round(now[0]) + 8; x < Math.round(back[0]) - 8; x++) {
+      const i = (Math.round(now[1]) * width + x) * 4
+      if (bytes[i] === P.success.r && bytes[i + 1] === P.success.g && bytes[i + 2] === P.success.b && bytes[i + 3]! < 255) n += 1
+    }
+    return n
+  }
+  expect([thin(held) > 20, thin({ ...held, over: false })]).toEqual([true, 0])       // dashed: about half of the row
 })
 
 const DATA: BoardData = { ...SHIPPING, usage: WEEK }

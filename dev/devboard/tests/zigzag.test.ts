@@ -1,6 +1,7 @@
 // The zig-zag (zigzag.ts): this week's usual pace, the median of its steps with use; from now it climbs to the pause
 // line, waits flat for the resume line, climbs again; with no gap it rides the pause line; with the gate off, and in
-// the week's last 12 h, it climbs straight on; a wait that holds now starts it flat; no end when not before the reset.
+// the week's last 12 h, it climbs straight on; a wait that holds now starts it flat (with no gap too), builds going
+// on where that ends; no end when not before the reset.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
@@ -33,7 +34,11 @@ test('no gap: it rides the pause line to 100 %; the gate off: straight on; a wai
   const off = zigzag(s, { ...U, gate_on: false })!
   expect([off.path.length, near(off.out)]).toEqual([2, near(24 * H + 75 / 2 * H)])  // 75 % to go at 2 % an hour
   const held = zigzag(s, { ...U, gate_held: true, gate_points: 12 })!              // 25 % used: over the resume line at 21.3 %
-  expect([held.waits, held.path[1]![1]]).toEqual([true, 25])
+  expect([held.waits, held.path[1]![1], held.back]).toEqual([true, 25, held.path[1]])   // builds go on where its flat part ends
+  const over = zigzag(s, { ...U, gate_resume: false, gate_points: 5 })!            // over the pause line at 19.3 %, no gap
+  expect([over.waits, near(over.back![0]), over.back![1], near(over.out)])          // flat till it, on it to the last 12 h, then up
+    .toEqual([true, 20, 25, near(156 * H + ((100 - 156 * H - 5) / 2) * H)])
+  expect([zigzag(s, U)!.back, zigzag(s, { ...U, gate_gap: 0 })!.back]).toEqual([null, null])   // under the pause line: no wait
 })
 
 test("in the week's last 12 h it climbs straight on; none ends when it does not reach 100 % before the reset", () => {

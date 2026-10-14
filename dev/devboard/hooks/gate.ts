@@ -90,15 +90,20 @@ export function roomAt(u: Resume & Pick<Usage, 'pace_line'>, used: number): numb
 // When the pace line plus `points` reaches `used` %, in ms
 const climbs = (l: { from: number; to: number }, points: number, used: number) => l.from + (l.to - l.from) * (used - points) / 100
 
-// The gate's words, in parts from the most to the least needed: "2 % ahead", "on pace again about Thu 14:20",
-// "no pause from Sun 20:00"; under the line "on pace" (or "2 % ahead (3 % allowed)"); [] when it is off
-export function gateParts(u: Week & Pick<Usage, 'gate_back' | 'gate_opens'>): string[] {
+// When builds go on again, as usage.py says it while they wait ("on pace again about Thu 14:20"): "builds go on about
+// Thu 14:20" (the maintainer, 2026-10-14); '' when it says none
+export const goOnSaid = (u: Pick<Usage, 'gate_back'>) => (u.gate_back ? 'builds go on about ' + u.gate_back : '')
+
+// The gate's words, in parts from the most to the least needed: "2 % ahead", "builds go on about Thu 14:20" (`back`:
+// usage.py's time, or the board's own from the week's hours, with how long), "no pause from Sun 20:00"; under the
+// line "on pace" (or "2 % ahead (3 % allowed)"); [] when it is off
+export function gateParts(u: Week & Pick<Usage, 'gate_back' | 'gate_opens'>, back = goOnSaid(u)): string[] {
   const g = gateOf(u)
   const ahead = aheadOf(u)
   if (!g.on) return []
   if (u.gate_free) return ["no pause in the week's last 12 h"]
   const opens = u.gate_opens ? ['no pause from ' + u.gate_opens] : []
-  if (g.waits) return [ahead + ' % ahead', ...(u.gate_back ? ['on pace again about ' + u.gate_back] : []), ...opens]
+  if (g.waits) return [ahead + ' % ahead', ...(back ? [back] : []), ...opens]
   return [ahead > 0 ? ahead + ' % ahead (' + u.gate_points + ' % allowed)' : 'on pace', ...opens]
 }
 

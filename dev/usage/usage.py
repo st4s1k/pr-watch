@@ -13,7 +13,8 @@
                               ask (waited() below; state/gate-held.json only tells the dev board); never in the last
                               12 h before the weekly reset; POINTS only without gate.json
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
-    usage.py --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series() below)
+    usage.py --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series() below),
+                              the builds' own use beside it (builds.py: the runners' sessions)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
                               window, and when each resets (ISO); later runs estimate both, and the daily pace
 
@@ -38,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))   # usage/: this file and its 
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "runner"))
 import paths  # noqa: E402   gate.json, gate-override and usage-refill.json, in state/
 import tenths  # noqa: E402   the live week's tenths, from the replies since its whole % went up
+import builds  # noqa: E402   which replies are the runners' own (one rule with the dev board's reader/shares.ts)
 
 ROOT = os.path.expanduser("~/.claude/projects")
 CACHE = os.path.join(HERE, "usage-cache.json")
@@ -474,7 +476,9 @@ def series(now):
     """The week every 15 minutes, for the dev board's chart in Ghostty (specs/board-ghostty.md; the maintainer,
     2026-10-14: "for the day view it's more rough ... maybe we should take 15 to 30 min"): {"points": [[x, y], ...]
     with x in % of the week's time from its start (Monday to Monday) and y in % of the week used: the week's course
-    (course(), the one the gate walks); "from": where the pace line starts (a refill, else 0); "opens": where the
+    (course(), the one the gate walks); "builds": the same for the runners' own sessions (builds.py; the maintainer,
+    2026-10-14: "will builds still happen the whole week alongside with my work?"), at the same x; "prwatch": what PR
+    Watch's sessions used so far, in %; "from": where the pace line starts (a refill, else 0); "opens": where the
     week's last 12 h start; "days": each day's name from the start; "start": when the week started (ISO), for the Day
     view's hours}. None with no numbers."""
     rows = load_all(now - timedelta(days=7))          # as the plain run each minute, so the cache keeps the same files
@@ -487,8 +491,21 @@ def series(now):
     def x(at):
         return round((at - start).total_seconds() / span * 100, 2)
     points = [[x(at), round(y, 2)] for at, y in course(rows, used, begin, now)]
-    return {"points": points, "from": x(begin), "opens": x(week_reset - timedelta(hours=FREE_HOURS)),
+    mine, theirs = builds.parts(rows, ROOT, builds.runner_ids(paths.SESSIONS, begin))
+    own = builds.share(mine, rows, used, begin, now)  # course() scales by its rows: the builds' share keeps the week's
+    return {"points": points, "builds": [[x(at), round(y, 2)] for at, y in course(mine, own, begin, now)],
+            "prwatch": round(builds.share(theirs, rows, used, begin, now), 2), "from": x(begin),
+            "opens": x(week_reset - timedelta(hours=FREE_HOURS)),
             "days": [f"{(start + timedelta(days=d)).astimezone():%a}" for d in range(7)], "start": start.isoformat()}
+
+
+def builds_said(rows, used, week_reset, now):
+    """The builds' own use so far, in words: "builds 36.1 % of the week since Mon 07:59 (the runners' own sessions) ·
+    PR Watch 7.9 %"."""
+    begin = line_start(week_reset, now)
+    mine, theirs = builds.parts(rows, ROOT, builds.runner_ids(paths.SESSIONS, begin))
+    return (f"builds {builds.share(mine, rows, used, begin, now):.1f} % of the week since {begin.astimezone():%a %H:%M} "
+            f"(the runners' own sessions) · PR Watch {builds.share(theirs, rows, used, begin, now):.1f} %")
 
 
 def main(argv):
@@ -550,11 +567,12 @@ def main(argv):
     local = now.astimezone()
     today = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
     window, week = total(now - timedelta(hours=5)), total(now - timedelta(days=7))
-    est = None
+    est = seen = None                                    # seen: the week's % and its reset, once read
     points, rule = gate_points()
     real = live(now)
     if real:
         used = live_week(real, now, rows)                # the gate's figure: its pace and times, the shown % whole
+        seen = used, real["week_reset"]
         line = watch(rows, used, real["week_reset"], now, points, rule)
         days_left = max((real["week_reset"] - now).total_seconds() / 86400, 0.01)
         in_win = (f"{real['window']:.0f} % of this 5 h window (resets {real['window_reset'].astimezone():%H:%M})"
@@ -578,6 +596,7 @@ def main(argv):
         cal = json.load(open(CALIBRATION))
         kept = from_anchor(rows, cal, now)
         if kept:
+            seen = kept["week"], kept["week_reset"]
             line = watch(rows, kept["week"], kept["week_reset"], now, points, rule)
             days_left = max((kept["week_reset"] - now).total_seconds() / 86400, 0.01)
             in_win = (f"≈ {kept['window']:.0f} % of this 5 h window (resets {kept['window_reset'].astimezone():%H:%M})"
@@ -589,6 +608,7 @@ def main(argv):
             raise KeyError("anchored")
         week_reset, start, end = windows(rows, cal, now)
         week_pct = total(line_start(week_reset, now)) / cal["week_per_pct"]
+        seen = week_pct, week_reset
         days_left = max((week_reset - now).total_seconds() / 86400, 0.01)
         line = watch(rows, week_pct, week_reset, now, points, rule)
         in_window = (f"≈ {total(start) / cal['window_per_pct']:.0f} % of this 5 h window (resets {end.astimezone():%H:%M})"
@@ -610,6 +630,8 @@ def main(argv):
     print("biggest this week:")
     for name, u in sorted(users.items(), key=lambda kv: -kv[1])[:8]:
         print(f"  {u / 1e6:6.1f} M  {name}")
+    if seen:
+        print(builds_said(rows, seen[0], seen[1], now))
 
 
 if __name__ == "__main__":                  # progress.py imports it for a session's own cost

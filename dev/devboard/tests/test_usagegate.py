@@ -273,6 +273,36 @@ class Gate(UsageCase):
         self.assertEqual(got["from"], round(60 / 168 * 100, 2))         # after a refill: from it, the replies since
         self.assertEqual([got["points"][0], got["points"][-1]], [[got["from"], 0], [50.0, 40.0]])
 
+    def the_week_with_builds(self, reset):
+        """A week of 100000 units, 40 % used: the runners' sessions 40000 (a build and its subagent in the clone, a
+        doctor, a tools build in its own folder), PR Watch's 20000, the maintainer's own 40000."""
+        clone, tools, checkout = "-Users-x-pr-watch", "-Users-x-pr-watch-tools-wt-runner", "-Users-x-tickets--pr-watch-checkouts--a-1"
+        self.runner("b1", self.now - 2 * DAY)
+        self.runner("d1", self.now - 2 * DAY, "doctor")
+        self.runner("t1", self.now - DAY)
+        self.runner("old", reset - 7 * DAY - timedelta(hours=13))       # named before the week (12 h before it counts)
+        self.log(clone, "b1", (self.now - 2 * DAY, 20000))
+        self.log(clone, "b1/subagents/agent-a", (self.now - DAY, 10000))
+        self.log(clone, "d1", (self.now - DAY, 5000))
+        self.log(tools, "t1", (self.now - DAY, 5000))
+        self.log(clone, "me", (self.now - 1.5 * DAY, 30000))               # the maintainer's own, in the clone too
+        self.log(clone, "old", (self.now - 1.5 * DAY, 10000))
+        self.log(checkout, "p1", (self.now - DAY, 20000))
+        self.reading(40, reset)
+
+    def test_the_builds_own_use_is_the_runners_sessions_by_their_ids_with_their_agents(self):
+        reset = self.now + 3.5 * DAY                                      # the week started 84 h ago: now at 50 %
+        self.the_week_with_builds(reset)
+        got = json.loads(self.run_usage("--series").stdout)
+        self.assertEqual([len(got["builds"]), got["builds"][0][0]], [len(got["points"]), got["points"][0][0]])   # at the same x
+        at = dict((x, y) for x, y in got["builds"][:-1])
+        self.assertEqual([at[round(35 / 168 * 100, 2)], at[round(36 / 168 * 100, 2)]], [0, 8])   # the build, 2 days ago
+        self.assertEqual(at[round(60 / 168 * 100, 2)], 16)               # its subagent, the doctor, the tools build
+        self.assertEqual([got["builds"][-1], got["prwatch"], got["points"][-1]], [[50.0, 16.0], 8.0, [50.0, 40.0]])
+        said = self.run_usage().stdout.splitlines()[-1]
+        self.assertTrue(said.startswith("builds 16.0 % of the week since "), said)
+        self.assertTrue(said.endswith("(the runners' own sessions) · PR Watch 8.0 %"), said)
+
 
 if __name__ == "__main__":
     unittest.main()

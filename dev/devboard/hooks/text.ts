@@ -57,11 +57,11 @@ export function fitLine(segs: Seg[], w: number, right?: Seg[], buttons: string[]
   return fitSegs([...left, { t: ' '.repeat(gap) }, ...right], room)
 }
 
-// Parts joined with a grey " · " on one line of `w`: the last parts dropped until it fits, the first kept (its line cuts
-// it with …, never wraps)
-export function fitParts(parts: Seg[][], w: number): Seg[] {
+// Parts joined with a grey " · " (or `sep`) on one line of `w`: the last parts dropped until it fits, the first kept
+// (its line cuts it with …, never wraps)
+export function fitParts(parts: Seg[][], w: number, sep = ' · '): Seg[] {
   const kept = parts.filter((p) => p.length)
-  const joined = (n: number) => kept.slice(0, n).flatMap((p, i) => (i ? [{ t: ' · ', c: 'inactive' as const }, ...p] : p))
+  const joined = (n: number) => kept.slice(0, n).flatMap((p, i) => (i ? [{ t: sep, c: 'inactive' as const }, ...p] : p))
   for (let n = kept.length; n > 1; n--) if (segsWidth(joined(n)) <= w) return joined(n)
   return kept[0] || []
 }

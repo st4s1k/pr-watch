@@ -3,12 +3,12 @@
 // usual pace (zigzag.ts; first the last 3 h's pace, the maintainer, 2026-10-12, to specs/usage-day-accepted.png: "yes
 // queue it"; the zig-zag since 2026-10-14) and one on the gate's room for the next
 // build (dayroom.ts; the maintainer, 2026-10-13: "the mockup looks fine for now").
-import { HOUR, HOUR_MS, type Day } from '../dayview.ts'
+import { HOUR, HOUR_MS, type Day, type Turn } from '../dayview.ts'
 import { CHART_ROWS } from '../chart.ts'
 import { dayPicture } from '../daychart.ts'
 import type { Tone, Usage } from '../model.ts'
 import { dayHm, hm } from '../reader/clock.ts'
-import { width as textWidth, type Seg } from '../text.ts'
+import { segsWidth, width as textWidth, type Seg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { drawing } from '../ui/context.ts'
 import { Gap, Line } from '../ui/Line.tsx'
@@ -24,7 +24,8 @@ export function hoursRow(day: Day, width: number, tone: Tone): Seg[] {
   const time = (x: number, ms: number, c: Tone): Mark => ({ at: Math.max(0, Math.min(width - 5, col(x) - 2)), t: hm(new Date(ms)), c, b: true })
   const apart = (a: Mark) => (b: Mark) => a.at + textWidth(a.t) < b.at || a.at > b.at + textWidth(b.t)
   const times: Mark[] = [...(day.ring && day.room?.at != null ? [time(day.ring[0], day.room.at, 'warning')] : []),
-    ...(day.cross && day.at != null ? [time(day.cross[0], day.at, tone)] : [])]
+    ...(day.cross && day.at != null ? [time(day.cross[0], day.at, tone)] : []),
+    ...(day.back && day.turn?.on != null ? [time(day.back[0], day.turn.on, 'success')] : [])]
   const met = times.reduce<Mark[]>((kept, m) => (kept.every(apart(m)) ? [...kept, m] : kept), [])
   const marks = [...hours.filter((h) => met.every(apart(h))), ...met].sort((a, b) => a.at - b.at)
   const segs: Seg[] = []
@@ -52,6 +53,7 @@ const SAYS = {
 // pace, builds pause at about 20:45.", the time in the week's tone), with the gate off when the week runs out, not within the day
 // that nothing happens before its end ("… builds do not pause before 08:00."); past the line already, that builds wait
 export function paceSays(day: Day, room: number, tone: Tone): Seg[] {
+  if (day.turn?.pause != null && !day.over) return turnSays(day, day.turn, room, tone)
   const kind = day.over ? (day.held ? 'held' : day.pause ? 'waits' : 'gone') : day.cross ? (day.pause ? 'pause' : 'out') : day.pause ? 'stays' : 'lasts'
   const time = hm(new Date(day.at ?? day.start + 24 * HOUR_MS))
   const said = SAYS[kind].find((w) => textWidth(w.replace('#', time)) <= room) || SAYS[kind][SAYS[kind].length - 1]!
@@ -60,16 +62,42 @@ export function paceSays(day: Day, room: number, tone: Tone): Seg[] {
   return [{ t: before, c: 'inactive' }, day.cross ? { t: time, c: tone, b: true } : { t: time, c: 'inactive' }, { t: after, c: 'inactive' }]
 }
 
-// The gate's room for the next build: "next build fits" in green, or "next build waits till 03:40" in red with the
-// time in amber (its day when not within the day; where the week's last 12 h start when builds go on only then); []
-// with no room shown
-export function roomSays(day: Day): Seg[] {
+// How long a build is expected to take: "35 min", "1 h 10 min"
+const lasts = (m: number) => (m < 60 ? Math.round(m) + ' min' : Math.floor(m / 60) + ' h' + (Math.round(m % 60) ? ' ' + Math.round(m % 60) + ' min' : ''))
+
+// The zig-zag's next turn in words (the maintainer, 2026-10-14: "relevant details about time ... in day view"): "At this
+// week's usual pace, 1.5 % an hour: builds pause about 04:30, wait about 8 h, go on about 12:50.", the pause's time in
+// the week's tone, the go-on's in green, each with its day when not within the day; the longest way that fits `room`
+function turnSays(day: Day, turn: Turn, room: number, tone: Tone): Seg[] {
+  const when = (ms: number) => (ms < day.start + 24 * HOUR_MS && ms >= day.start ? hm(new Date(ms)) : dayHm(new Date(ms)))
+  const grey = (t: string): Seg => ({ t, c: 'inactive' })
+  const pause: Seg = { t: when(turn.pause!), c: tone, b: true }
+  const on: Seg[] = turn.on != null ? [grey(', go on about '), { t: when(turn.on), c: 'success', b: true }] : []
+  const wait = turn.wait != null ? ', wait about ' + Math.max(1, Math.round(turn.wait)) + ' h' : ''
+  const rate = day.rate != null ? "At this week's usual pace, " + day.rate.toFixed(1) + ' % an hour: builds' : 'Builds'
+  const ways: Seg[][] = [[grey(rate + ' pause about '), pause, grey(wait), ...on, grey('.')],
+    [grey('At this pace: builds pause about '), pause, grey(wait), ...on, grey('.')],
+    [grey('Builds pause about '), pause, ...on, grey('.')], [grey('Builds pause about '), pause, grey('.')]]
+  return ways.find((w) => segsWidth(w) <= room) || ways[ways.length - 1]!
+}
+
+// The gate's room for the next build (the maintainer, 2026-10-14: "how long is the build estimate and fits under what
+// (pause written in yellow)"): "next build fits · about 1.2 % · 35 min · under the pause line" with "next build fits" in
+// green, or "next build waits till 03:40 · … · over the pause line" in red with the time in amber (its day when not
+// within the day; where the week's last 12 h start when builds go on only then); "pause" in amber. The details give
+// by `room`, the minutes first; [] with no room shown
+export function roomSays(day: Day, room = 99): Seg[] {
   const r = day.room
   if (!r) return []
-  if (r.fits) return [{ t: 'next build fits', c: 'success' }]
   const within = r.at != null && r.at < day.start + 24 * HOUR_MS
   const time = r.at == null ? r.opens : within ? hm(new Date(r.at)) : dayHm(new Date(r.at))
-  return [{ t: 'next build waits' + (time ? ' till ' : ''), c: 'error' }, ...(time ? [{ t: time, c: 'warning' as Tone, b: true }] : [])]
+  const head: Seg[] = r.fits ? [{ t: 'next build fits', c: 'success' }]
+    : [{ t: 'next build waits' + (time ? ' till ' : ''), c: 'error' }, ...(time ? [{ t: time, c: 'warning' as Tone, b: true }] : [])]
+  const line = (parts: string[]): Seg[] => [...head, { t: ' · ' + [...parts, (r.fits ? 'under' : 'over') + ' the '].join(' · '), c: 'inactive' },
+    { t: 'pause', c: 'warning' }, { t: ' line', c: 'inactive' }]
+  const cost = 'about ' + r.cost.toFixed(1) + ' %'
+  const ways = [line(r.minutes != null ? [cost, lasts(r.minutes)] : [cost]), line([cost]), head]
+  return ways.find((w) => segsWidth(w) <= room) || head
 }
 
 export function dayRows(u: Usage, day: Day, width: number) {
@@ -81,6 +109,6 @@ export function dayRows(u: Usage, day: Day, width: number) {
     <Line key="u-hours" width={width} segs={hoursRow(day, width, tone)} />,
     <Gap key="u-gap-day" />,
     <Line key="u-day-pace" width={width} segs={paceSays(day, width, tone)} />,
-    ...(day.room ? [<Line key="u-day-room" width={width} segs={roomSays(day)} />] : []),
+    ...(day.room ? [<Line key="u-day-room" width={width} segs={roomSays(day, width)} />] : []),
   ]
 }

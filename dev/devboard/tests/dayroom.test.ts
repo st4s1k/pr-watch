@@ -24,7 +24,7 @@ const text = (segs: Seg[]) => segs.map((s) => ('t' in s ? s.t : '')).join('')
 // Six hours in (13:59): 10 % used; the gate on at 25 points, so builds pause at 28.6 % now; 10 M units in 1 %
 const SERIES: WeekSeries =
   { points: [0, 0, 0, 1, 4, 7, 10].map((y, k) => [x(k), y]), from: 0, opens: x(156), days: ['Mon'], start: START.toISOString() }
-const WEEK: Usage = { ...SHIPPING.usage!, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, gate_gap: 0,
+const WEEK: Usage = { ...SHIPPING.usage!, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, gate_gap: 0, gate_resume: false,
   week_unit: 10, pace_line: { from: iso(0), to: iso(168), now: iso(6) }, series: SERIES }
 
 const q = (title: string, cost: number, building = false, spent = 0): QueueItem =>
@@ -59,6 +59,7 @@ test("the room's figures: the builds running, the next build's cost, in % of the
   const off = { ...stopped, bugs: { ...stopped.bugs!, runner: { ...stopped.bugs!.runner, running: false } } }
   expect(near(roomFor(off).cost, 5)).toBe(true)                    // the bug runner off: the runner's next, b
   expect(roomOf(world(70, { gate_on: false }))).toBeNull()         // the gate off: no bar
+  expect(roomOf(world(70, { gate_resume: true }))).toBeNull()      // the resume line on: no cost counted, no bar
   expect(roomOf({ ...off, queue: { ...off.queue!, next: [q('a', 30, true, 10)], count: 1 } })).toBeNull()   // no next build
   expect(roomOf(world(70, { week_unit: undefined }))).toBeNull()   // the week's unit not known
   expect(roomOf(world(70, { gate_free: true }))).toBeNull()        // the week's last 12 h: no pause
@@ -75,7 +76,12 @@ test('the next build: a waiting runner first, else the first waiting item in the
 
 test('it fits: the green top under the pause line, no ring, "next build fits"', () => {
   const day = dayFor(roomFor(world()))
-  expect([day.ring, text(roomSays(day)), roomSays(day)[0]]).toEqual([null, 'next build fits', { t: 'next build fits', c: 'success' }])
+  expect([day.ring, text(roomSays(day)), roomSays(day)[0]]).toEqual([null, 'next build fits · about 7.0 % · under the pause line',
+    { t: 'next build fits', c: 'success' }])
+  const timed = { ...day, room: { ...day.room!, minutes: 70 } }                    // its expected time, then less as room shrinks
+  expect([text(roomSays(timed)), text(roomSays(timed, 55)), text(roomSays(timed, 30))])
+    .toEqual(['next build fits · about 7.0 % · 1 h 10 min · under the pause line', 'next build fits · about 7.0 % · under the pause line', 'next build fits'])
+  expect(roomSays(timed).at(-2)).toEqual({ t: 'pause', c: 'warning' })             // "pause" in amber
   expect([count(day, P.success) > 0, count(day, P.error)]).toEqual([true, 0])
   expect(text(hoursRow({ ...day, cross: null }, 48, 'warning'))).toBe('08    11    14    17    20    23    02    05    ')
 })
@@ -91,10 +97,11 @@ test('it waits: the red top, the ring at the gate\'s go-on time, that time in th
   const row = hoursRow({ ...day, cross: null }, 48, 'warning')
   expect(text(row)).toBe('08    11    14    17 19:44    23    02    05    ')   // in place of 20
   expect(row).toContainEqual({ t: '19:44', c: 'warning', b: true })
-  expect(roomSays(day)).toEqual([{ t: 'next build waits till ', c: 'error' }, { t: '19:44', c: 'warning', b: true }])
+  expect(roomSays(day)).toEqual([{ t: 'next build waits till ', c: 'error' }, { t: '19:44', c: 'warning', b: true },
+    { t: ' · about 20.0 % · over the ', c: 'inactive' }, { t: 'pause', c: 'warning' }, { t: ' line', c: 'inactive' }])
   const later = dayFor({ ...r, at: START.getTime() + 30 * H })     // past the day: its day, no ring
-  expect([later.ring, text(roomSays(later))]).toEqual([null, 'next build waits till Tue 13:59'])
-  expect(text(roomSays(dayFor({ ...r, at: null, opens: 'Sun 20:00' })))).toBe('next build waits till Sun 20:00')
+  expect([later.ring, text(roomSays(later))]).toEqual([null, 'next build waits till Tue 13:59 · about 20.0 % · over the pause line'])
+  expect(text(roomSays(dayFor({ ...r, at: null, opens: 'Sun 20:00' })))).toBe('next build waits till Sun 20:00 · about 20.0 % · over the pause line')
 })
 
 test("the room's time and the pace's both in the hour row when apart; the room's when they would touch", () => {
@@ -105,21 +112,21 @@ test("the room's time and the pace's both in the hour row when apart; the room's
 })
 
 test("the bar's heights are the figures' on the chart's scale, and the chart is tall enough for its top", () => {
-  const day = dayFor({ running: 2, cost: 25, fits: false, at: null, opens: '' })
+  const day = dayFor({ running: 2, cost: 25, fits: false, at: null, opens: '', minutes: null })
   expect(day.high).toBe(40)                                        // 10 + 27 = 37: up to 40
   const { width, height } = sizeOf(40, CHART_ROWS)
   const at = scale(width, height, [day.from, day.to], [day.low, day.high])
   const bar = barOf(day, at)
   const px = (pct: number) => (pct / (day.high - day.low)) * (height - 1 - 12)   // the chart's height less its edges
   expect([near(bar.base - bar.running, px(2)), near(bar.running - bar.top, px(25))]).toEqual([true, true])
-  const tall = dayFor({ running: 2, cost: 50, fits: false, at: null, opens: '' })
+  const tall = dayFor({ running: 2, cost: 50, fits: false, at: null, opens: '', minutes: null })
   expect(tall.high).toBe(70)                                       // over the pause line's end: the chart grows
 })
 
 test('a small build is a few pixels, never a minimum, yet always shows: 0.2 % of the week', () => {
   for (const used of [10, 9.97, 9.9, 9.83]) {                      // the dot anywhere within a pixel
     const s = { ...SERIES, points: SERIES.points.map(([h, y], k) => [h, k === 6 ? used : y] as [number, number]) }
-    const day = sure(dayOf(s, WEEK, { running: 0, cost: 0.2, fits: true, at: null, opens: '' }))
+    const day = sure(dayOf(s, WEEK, { running: 0, cost: 0.2, fits: true, at: null, opens: '', minutes: null }))
     expect(count(day, P.success)).toBeGreaterThan(0)
     expect(count(day, P.success)).toBeLessThan(17 * 3)             // 17 pixels wide, under 3 high
   }
@@ -129,7 +136,7 @@ test('the board: the Day view says the room under its pace line, fitting from 60
   for (let cols = 60; cols <= 140; cols += 5) {
     const b = board(world(200), cols, { pictures: true, chart: 'day' })
     fits(b, cols)
-    expect(said(sure(findAll(b, 'Box').find((n) => n.props?.key === 'u-day-room')))).toBe('next build waits till 19:44')
+    expect(said(sure(findAll(b, 'Box').find((n) => n.props?.key === 'u-day-room')))).toMatch(/^next build waits till 19:44/)
   }
   const week = board(world(200), 140, { pictures: true })
   expect(findAll(week, 'Box').some((n) => n.props?.key === 'u-day-room')).toBe(false)

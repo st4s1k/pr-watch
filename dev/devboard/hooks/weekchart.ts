@@ -3,7 +3,9 @@
 // builds pause (the calendar plus the gate's points) as an amber dashed line up to the week's last 12 h, where they go
 // on after a wait (the resume line, the gap under it) as a green one, a dot at now;
 // where the week runs out if builds use all the gate allows, a thin red dashed upright as the Day view's, and where the calendar catches up
-// with the week used now, a dotted line across to it, a thin white upright, a ring where they meet (weekmarks.ts), and
+// with the week used now, a thin dashed line across to it and up, in the calendar's grey (the maintainer, 2026-10-14:
+// "make the calendar catches up thin as the vertical lines, same style", "or keep it gray"), a ring where they meet
+// (weekmarks.ts), and
 // the zig-zag that leads to where it runs out, dotted in the week's tone (zigzag.ts); each day from
 // midnight. No words in it: the days' names are a text row under it, the marks' times rows above. Pure, no $.
 import type { ImageSource } from 'claude-code'
@@ -12,7 +14,7 @@ import { gateOf, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { mix, type Palette, type Rgb } from './palette.ts'
 import { base64 } from './base64.ts'
-import { area, canvas, dot, line, polyline, ring, upright } from './pixels.ts'
+import { across, area, canvas, dot, line, polyline, ring, upright } from './pixels.ts'
 import { weekTone } from './usagebar.ts'
 import { marksOf, midnights } from './weekmarks.ts'
 import { zigzag } from './zigzag.ts'
@@ -38,7 +40,8 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
   for (const x of midnights(s) ?? [1, 2, 3, 4, 5, 6].map((d) => (d / 7) * 100)) line(cv, at([x, 0]), at([x, 100]), p.track)   // each day's start
   const used = s.points.map(at)
   area(cv, used, at([0, 0])[1], tone, 0.25)
-  line(cv, at([s.from, 0]), at([100, 100]), mix(p.track, p.tick, 0.45), 2)                         // the calendar
+  const grey = mix(p.track, p.tick, 0.45)
+  line(cv, at([s.from, 0]), at([100, 100]), grey, 2)                                                 // the calendar
   const pause = pauseLine(s, u)
   if (pause) line(cv, at(pause[0]), at(pause[1]), p.warning, 2, 8)
   const resume = resumeLine(s, u)
@@ -51,9 +54,9 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
     if (m.kind === 'out') drop(m.x, p.error)
     else if (now) {
       const meet = at([m.x, s.points[s.points.length - 1]![1]])
-      line(cv, now, meet, p.tick, 2, 3)
-      drop(m.x, p.tick)
-      ring(cv, meet, 5, 2, p.tick)
+      across(cv, now[1], now[0], meet[0], grey, 0.6, 3)
+      drop(m.x, grey)
+      ring(cv, meet, 5, 2, grey)
     }
   }
   polyline(cv, used, tone, 3)

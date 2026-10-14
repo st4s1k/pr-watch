@@ -5,7 +5,9 @@
     usage.py --gate [POINTS] [--cost C] [--running R]
                               exit 2 (a build waits) when gate.json's "on" is not false and the week used, plus R
                               (what the builds running in the other runners still spend) and C (this build's
-                              expected cost), both in % of the week, is over the pace line plus its points (0 by
+                              expected cost), both in % of the week, counted only with the resume line off
+                              ("resume": false; the maintainer, 2026-10-14: "disable that fit check when resume is
+                              on"), is over the pace line plus its points (0 by
                               default); after such a wait, until it fits under the resume line, gate.json's gap (5
                               by default) lower (state/gate-held.json); never in the last 12 h before the weekly
                               reset; POINTS only without gate.json
@@ -476,6 +478,8 @@ def main(argv):
         used, week_reset = week
         waiting = held(week_reset)
         line = resume_points(points, rule) if waiting else points
+        if rule.get("resume") is not False:              # the resume line on: the two lines alone, no cost counted
+            cost = running = 0.0
         g = gate(used, week_reset, now, line, cost + running)
         if not waiting or not g["waits"]:
             hold(week_reset, now, g["waits"])

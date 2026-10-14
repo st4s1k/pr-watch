@@ -53,7 +53,7 @@ class Progress(unittest.TestCase):
         write(os.path.join(self.t, "work.md"), WORK)
         write(os.path.join(self.t, "state", "queue.log"), LOG)
         self.bin = os.path.join(self.d, "bin")
-        write(os.path.join(self.bin, "claude"), "#!/bin/bash\necho '[]'\n", 0o755)      # claude agents --json: none
+        write(os.path.join(self.bin, "claude"), "#!/bin/bash\necho '[]'\n", 0o755)      # no real claude in a test
         write(os.path.join(self.bin, "tmux"), "#!/bin/bash\nexit 1\n", 0o755)           # no runner's tmux session
         self.env = dict(os.environ, HOME=os.path.join(self.d, "home"), PATH=self.bin + ":" + os.environ.get("PATH", ""))
 

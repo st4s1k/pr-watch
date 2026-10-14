@@ -1,7 +1,8 @@
-// /devboard names its session pr-watch-devboard, so messages from other sessions find the board; the start names
-// nothing (the maintainer, 2026-10-15: "why is devboard running automatically in this repo?"). When another live session
-// has the name, the pane asks in place of the board, no pr-watch-devboard-2 ("don't want pr-watch-devboard-2 I want a
-// message saying that a devboard is already running, want to stop that session and restart here?")
+// /devboard names its session pr-watch-dev, so messages from other sessions find the board; the start names nothing
+// (the maintainer, 2026-10-15: "why is devboard running automatically in this repo?"; then, the board back in the dev
+// session: "gotta move back to naming the session for the devboard pr-watch-dev"). When another live session has the
+// name, the pane asks in place of the board, no pr-watch-dev-2 ("I want a message saying that a devboard is already
+// running, want to stop that session and restart here?")
 import { expect, type Engine } from 'claude-code/testing'
 import { test } from './test.ts'
 import { holderOf, takesName } from '../hooks/sessionname.ts'
@@ -20,24 +21,25 @@ const devboard = async ($: Engine, args = '') => {
 test('the session takes the name unless it has it or carries one given by hand', () => {
   expect(takesName(undefined)).toBe(true)
   expect(takesName(own('pr-watch-89'))).toBe(true)
-  expect(takesName(own('pr-watch-dev'))).toBe(true)                             // the old name, given by the board
-  expect(takesName(own('pr-watch-devboard-2', 'user'))).toBe(true)              // the old second board's
-  expect(takesName(own('pr-watch-devboard', 'user'))).toBe(false)
-  expect(takesName(own('pr-watch-dev', 'user'))).toBe(false)                    // given by hand
+  expect(takesName(own('pr-watch-devboard', 'user'))).toBe(true)                // the split's name, given by the board
+  expect(takesName(own('pr-watch-devboard-2', 'user'))).toBe(true)              // the split's second board's
+  expect(takesName(own('pr-watch-dev-2', 'user'))).toBe(true)                   // an old second board's
+  expect(takesName(own('pr-watch-dev', 'user'))).toBe(false)
+  expect(takesName(own('pr-watch-dev-x', 'user'))).toBe(false)                  // given by hand
   expect(takesName(own('release-fix', 'user'))).toBe(false)
 })
 
 test('the question names the session by its pid and folder, ~ for the home folder', () => {
-  expect(takeOverText(other(2, 'pr-watch-devboard'), '/Users/dev')).toBe(
+  expect(takeOverText(other(2, 'pr-watch-dev'), '/Users/dev')).toBe(
     'A dev board already runs in another session (pid 2, in ~/code/pr-watch). Stop that session and run the board here?')
   expect(takeOverText({ pid: 7, cwd: '/opt/pr-watch' }, '/Users/dev')).toBe(
     'A dev board already runs in another session (pid 7, in /opt/pr-watch). Stop that session and run the board here?')
   expect(takeOverText({ pid: 7 }, '/Users/dev')).toBe('A dev board already runs in another session (pid 7). Stop that session and run the board here?')
 })
 
-test('the session that holds the name: only pr-watch-devboard itself', () => {
-  expect(holderOf([other(2, 'pr-watch-devboard-2'), other(3, 'API-013')])).toBeUndefined()
-  expect(holderOf([other(2, 'API-013'), other(3, 'pr-watch-devboard')])?.pid).toBe(3)
+test('the session that holds the name: only pr-watch-dev itself', () => {
+  expect(holderOf([other(2, 'pr-watch-dev-2'), other(3, 'pr-watch-devboard')])).toBeUndefined()
+  expect(holderOf([other(2, 'API-013'), other(3, 'pr-watch-dev')])?.pid).toBe(3)
 })
 
 test('the start names nothing', async ($, on) => {
@@ -48,18 +50,18 @@ test('the start names nothing', async ($, on) => {
   expect(calls.registered).toContain('devboard')
 })
 
-test('/devboard: /rename pr-watch-devboard and the board', async ($, on) => {
+test('/devboard: /rename pr-watch-dev and the board', async ($, on) => {
   const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'API-013')] })
   await start($)
   const ui = await devboard($)
   await clock.advance(10)
-  expect(calls.renamed).toEqual(['pr-watch-devboard'])
+  expect(calls.renamed).toEqual(['pr-watch-dev'])
   await has(ui, 'pr-watch dev')
   expect(await ui.find({ key: 'takeover-yes' })).toBeUndefined()
 })
 
 test('another session has the name: the pane asks, nothing renamed, nothing stopped', async ($, on) => {
-  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-devboard')] })
+  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-dev')] })
   await start($)
   const ui = await devboard($)
   await clock.advance(10)
@@ -71,13 +73,13 @@ test('another session has the name: the pane asks, nothing renamed, nothing stop
 })
 
 test('Yes: that session is stopped, this one takes the name and shows the board', async ($, on) => {
-  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-devboard')] })
+  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-dev')] })
   await start($)
   const ui = await devboard($)
   await ui.press({ key: 'takeover-yes' })
   await clock.advance(10)
   expect(calls.runs.filter((r) => r[0] === '/bin/kill')).toEqual([['/bin/kill', '2']])
-  expect(calls.renamed).toEqual(['pr-watch-devboard'])
+  expect(calls.renamed).toEqual(['pr-watch-dev'])
   await ui.redraw({ ...pane(100).props } as never)
   expect(await ui.find({ type: 'Text', text: QUESTION })).toBeUndefined()
   await has(ui, 'pr-watch dev')
@@ -85,18 +87,18 @@ test('Yes: that session is stopped, this one takes the name and shows the board'
 
 test('Yes after that session ended by itself: nothing to stop, the name taken', async ($, on) => {
   const gone: number[] = []
-  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-devboard')], gone })
+  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-dev')], gone })
   await start($)
   const ui = await devboard($)
   gone.push(2)
   await ui.press({ key: 'takeover-yes' })
   await clock.advance(10)
   expect(calls.runs.filter((r) => r[0] === '/bin/kill')).toEqual([])
-  expect(calls.renamed).toEqual(['pr-watch-devboard'])
+  expect(calls.renamed).toEqual(['pr-watch-dev'])
 })
 
 test('No: the pane closes, nothing renamed, nothing stopped', async ($, on) => {
-  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-devboard')] })
+  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-dev')] })
   await start($)
   const ui = await devboard($)
   await ui.press({ key: 'takeover-no' })
@@ -107,16 +109,16 @@ test('No: the pane closes, nothing renamed, nothing stopped', async ($, on) => {
 })
 
 test('a record whose process ended holds nothing: no question', async ($, on) => {
-  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-devboard')], gone: [2] })
+  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-89'), other(2, 'pr-watch-dev')], gone: [2] })
   await start($)
   const ui = await devboard($)
   await clock.advance(10)
-  expect(calls.renamed).toEqual(['pr-watch-devboard'])
+  expect(calls.renamed).toEqual(['pr-watch-dev'])
   expect(await ui.find({ key: 'takeover-yes' })).toBeUndefined()
 })
 
 test('a session named by hand keeps its name and shows the board: no question', async ($, on) => {
-  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-dev', 'user'), other(2, 'pr-watch-devboard')] })
+  const { calls, clock } = stubs(on, [], { sessions: [own('release-fix', 'user'), other(2, 'pr-watch-dev')] })
   await start($)
   const ui = await devboard($)
   await clock.advance(10)
@@ -124,8 +126,8 @@ test('a session named by hand keeps its name and shows the board: no question', 
   expect(await ui.find({ key: 'takeover-yes' })).toBeUndefined()
 })
 
-test('already pr-watch-devboard (a reload, a resume): nothing renamed', async ($, on) => {
-  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-devboard', 'user'), other(2, 'API-013')] })
+test('already pr-watch-dev (a reload, a resume): nothing renamed', async ($, on) => {
+  const { calls, clock } = stubs(on, [], { sessions: [own('pr-watch-dev', 'user'), other(2, 'API-013')] })
   await start($)
   await devboard($)
   await clock.advance(10)

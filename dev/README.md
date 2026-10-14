@@ -80,8 +80,7 @@ Layout:
   `swifttool.py`, `pagecss.py`, the page's styles for mock, and `contrast.js`, shoot's
   `--scan`: it reads rgb(), rgba() and color(srgb …), as Chrome gives a color-mix(); a text whose colour or background
   it cannot read is skipped. Their output goes to `shots/` and `mockups/` at the top (not in git).
-- `devboard/`: a Claude Code mod, `/devboard` (`/devboard full`: as wide and tall as the terminal, for a Ghostty split
-  of its own): cards as in `specs/restyle-devboard-reference.png`: under its top line
+- `devboard/`: a Claude Code mod, `/devboard`: cards as in `specs/restyle-devboard-reference.png`: under its top line
   (its name and live time; no Close button, the pane's own ✕ or Escape closes it) the RUNNERS card
   (`hooks/components/Runners.tsx`), across the board: Pause or Resume for every runner, and Stop, at the right end of
   its title line (stopped by you, Start); in it the NOW card, each runner's state a line, in columns: the names
@@ -198,19 +197,18 @@ Layout:
   not apply (its queue.log line, the last day's), a new Stuck row or a build at twice its usual cost; each stays in the
   Notifications card until dismissed, never cut there (a long one wraps under its text, the × on its first line). Reads the runners' files itself every 5 s while
   open, every 30 s for the status line and the toasts (`hooks/reader/`, in the session: no Python process; usage.py
-  at most once a minute). The status line shows only while the board is open, or in a session named pr-watch-devboard or
-  pr-watch-dev (`hooks/sessionname.ts`). `/progress` says the same read in named sections, one line per thing, with no Claude turn
+  at most once a minute). The status line shows only while the board is open, or in a session named pr-watch-dev
+  (`hooks/sessionname.ts`). `/progress` says the same read in named sections, one line per thing, with no Claude turn
   (`specs/progress-format.txt`: the time; what was released today, the last three in columns; Running now, a row each
   for Build, Tests, Tools and Bugs, and Errors when an error came back after its fix shipped this week; Needs your answer, the groom's asks and every parked item, each its question; Usage
   in one line; a section with nothing in it left out; a line at most 100 columns). Only where the board runs; it remembers the time of the look,
   `state/.progress-seen`; `--peek`, `--all`, `--since <ISO>` as progress.py took them (with `--all` or `--since`,
   Released counts from then). Only in
   interactive sessions in the pr-watch clone or pr-watch-tools or a folder under them (`hooks/places.ts`; never
-  pr-watch-dev or ../pr-watch-work/tools); there /devboard names its session pr-watch-devboard
-  (/rename, so other sessions' messages find it; never as a session starts; a name given by hand stays, as the dev
-  session's pr-watch-dev). When another live session has the name, the pane asks first: Yes stops that session and
-  takes the name, No closes the pane (`hooks/sessionname.ts`, `components/TakeOver.tsx`). /devboard full says when
-  Claude Code's kept pane height keeps it short (`hooks/keptsize.ts`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
+  pr-watch-dev or ../pr-watch-work/tools); there /devboard names its session pr-watch-dev
+  (/rename, so other sessions' messages find it; never as a session starts; a name given by hand stays). The place is
+  where the session started, so a shell cd or a reload of the board keeps it. When another live session has the name, the pane asks first: Yes stops that session and
+  takes the name, No closes the pane (`hooks/sessionname.ts`, `components/TakeOver.tsx`). Code (TypeScript, 1.9.4): `hooks/register.tsx`
   the hooks (reads, timers, the pane, what each button does), `hooks/input.ts` the pane's clicks, keys and gate box,
   `hooks/dropdownio.ts` what opens and shuts a dropdown, `hooks/laid.ts` the board as last laid out, kept while only
   the scroll changes, `hooks/components/` one TSX component per part of the board,

@@ -24,7 +24,6 @@ import { registerSettings } from './settingsio.ts'
 import { registerLists } from './listsio.ts'
 import { afterVersionRead, registerVersion } from './version.ts'
 import { asking, claimName, keepThere, ownName, registerSessionName, showsStatus, takeOver } from './sessionname.ts'
-import { tellKeptHeight } from './keptsize.ts'
 import { registerSwitches } from './switches.ts'
 import { registerMotion } from './motion.ts'
 import { registerTerminal } from './terminal.ts'
@@ -43,9 +42,8 @@ import { drawWith, type Drawing } from './ui/context.ts'
 
 const OPEN_EVERY_MS = 5000
 const CLOSED_EVERY_MS = 30000
-const FULL_ROWS = 256                          // /devboard full before the pane saw the terminal: as tall as the layout lets
 const COMMANDS = [
-  { name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions', argumentHint: '[full]' },
+  { name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions' },
   { name: 'progress', description: 'How the runners do: released, running now, what needs your answer, usage', argumentHint: '[--peek] [--all] [--since ISO]' },
 ]
 const KEEP = 'Keep it running'
@@ -272,7 +270,12 @@ function actions($: EngineInterface): BoardActions {
 
 export function register(on: On) {
   on('session.start', async ($, e, next) => {
-    const tools = e.isInteractive ? await toolsOf((path) => $.fs.stat(path).then((s) => s.kind, () => null), e.cwd || '') : ''
+    // From where the session started, which a shell cd does not move: a reload of this module (each save) starts it
+    // again, and from the folder a cd left it in the board was gone (2026-10-15: "devboard runs only in a pr-watch
+    // clone" in the dev session itself). The folder it is in now, for a session that started outside the clone
+    const kind = (path: string) => $.fs.stat(path).then((s) => s.kind, () => null)
+    const tools = !e.isInteractive ? ''
+      : (await toolsOf(kind, await $.session.root().catch(() => ''))) || (await toolsOf(kind, e.cwd || ''))
     if (!tools) return next(e)
     board.tools = tools
     board.work = (await $.env.get('PR_WATCH_WORK')) || ''      // the work folders' place, when not beside the clone
@@ -297,19 +300,14 @@ export function register(on: On) {
     return next(e)
   })
 
-  // /devboard full: as wide and tall as the terminal, for a Ghostty split of its own (the maintainer, 2026-10-15: "I
-  // mean full terminal window, I've split ghostty"): the terminal's width as the command runs, its height as the pane
-  // last saw it, else as tall as the layout lets it (the engine caps a request at that)
-  on('command.run', { command: 'devboard' }, async ($, e) => {
+  on('command.run', { command: 'devboard' }, async ($) => {
     if (!board.tools) return { text: 'devboard runs only in a pr-watch clone and its folders.' }
     await claimName($)                         // the session's name, or the question in place of the board
     board.isOpen = true
     forgetLaid()                               // opened, it is laid out afresh
     refresh($)                                 // not awaited: a slow first read must not hold the command past its budget
-    const full = e.args.trim() === 'full' ? { columns: e.presentation.columns, rows: look.rows || FULL_ROWS } : { rows: 40 }
-    const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, ...full })
+    const placed = await $.ui.open({ id: PANE, title: 'Dev board', closeOnEscape: true, rows: 40 })
     if (placed && placed.isPlaced === false) $.ui.toast('The dev board waits: ' + placed.reason)
-    else if ('columns' in full) await tellKeptHeight($, full.rows)
     return {}                                  // a { text } would go into the transcript, and Claude reads it
   })
 
@@ -333,7 +331,6 @@ export function register(on: On) {
     if (e.requestId !== PANE) return next(e)
     board.isOpen = true                        // drawn means open, also after a reload reset the variable
     look.surface = e.surface
-    look.rows = e.viewport?.rows || look.rows
     const cols = Math.max(40, e.props?.bodyColumns || e.viewport?.columns || 80)
     view.paneOffset = e.props?.scroll?.offset || 0
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows

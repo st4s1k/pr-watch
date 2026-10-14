@@ -48,10 +48,10 @@ function runnerRows(s: RunnerSession, w: number, onEnd: SessionsProps['onEnd'], 
 export function Sessions({ data: d, width, wide, onLog, onEnd, onOpen }: SessionsProps) {
   const iw = inside(width)
   const s = d.sessions || { runner: [], other: [] }
-  const count = (state: string) => s.other.filter((o) => o.state === state).length
+  const count = (state: string) => s.other.filter((o) => o.state === state).length   // the runners are busy too ("also 0 busy" beside two)
   const rest = s.other.length - count('busy') - count('idle')
   const head = <Eyebrow key="ses-h" width={iw} title="Sessions"
-    extra={count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') + ' · runner ' + s.runner.length}
+    extra={s.runner.length + count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') + ' · runner ' + s.runner.length}
     buttons={[{ key: 'log', label: 'Log', onPress: onLog }]} fold="sessions" />
   if (shut('sessions')) return <BoardCard key="sessions" width={width} head={head} />
   const { Box } = drawing().el

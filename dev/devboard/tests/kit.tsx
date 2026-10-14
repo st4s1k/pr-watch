@@ -45,6 +45,7 @@ type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; m
   term?: string         // TERM_PROGRAM: the terminal the session runs in (unset: one that draws no pictures)
   ghostty?: boolean     // GHOSTTY_RESOURCES_DIR set: Ghostty's own variable, kept where TERM_PROGRAM is not
   sessions?: SessionRecord[]; gone?: number[]    // the records in ~/.claude/sessions; the pids whose process ended
+  root?: string         // $.session.root(), where the session started ('' unset: only the folder it is in counts)
   slowRead?: number; slowMv?: number }   // ms a read takes (its answer is what holds when it starts), and the rename that writes gate.json
 export type Calls = {
   runs: string[][]; reads: number; status: string[]; registered: string[]; toasts: string[]; asked: string[]; blits: string[]
@@ -89,6 +90,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     return { value: opts.sessions.map((r) => ({ name: r.pid + '.json', kind: 'file', size: 1, mtimeMs: 0, isLink: false })) } as never
   })
   on('session.id', () => ({ value: ME }) as never)
+  on('session.root', () => ({ value: opts.root ?? '' }) as never)
   on('command.run', { command: 'rename' }, ($, e) => {
     calls.renamed.push(e.args)
     return { text: '' }

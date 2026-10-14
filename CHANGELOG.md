@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the type check of the reviews feature
+
+- **Fixed** Nothing changes for you, only a test. `reviews.tests.test_api.Contract.test_pyright_finds_no_fault_in_its_modules`
+  failed since v1.168.0.
+- **Fixed** In `bin/reviews/passmark.py`, `carried()` looked up a mark made by hand in a table that has no entry for it.
+  It now returns nothing for that mark first, as its text says.
+
 ## v1.172.5 · 2026-10-15
 
 ### Fixed a failing test of My tickets on a phone

@@ -34,6 +34,8 @@ on about …" too; the catch-up line starts at the green ring; the Usage card's 
 standing over the bar, no gaps (picture: scratchpad barmock.png, not kept); the hours read in every terminal while the
 pane is open; the green wait line is 1 px (2 px if hard to read). Open: dev/parked/bar-view.patch is superseded (delete
 on the maintainer's word); "never name a thing `h` in a .tsx file" could go into the create-mod skill's lessons.
+Idea, the maintainer's "maybe" (2026-10-14 noon): while builds wait, the Bar view's words row also says "builds go on
+about 20:10" (today only the line under the gate says it). Build on a yes.
 Then: merge after ./check.sh passes, push, Done entries in dev/work.md, this note updated. If this session was cleared before
 that: the agent works in .claude/worktrees/agent-a5ae6c6b323cc2de8 on branch worktree-agent-a5ae6c6b323cc2de8; check its
 commits (`git log main..<branch>`), run `cd <worktree>/dev/devboard && ./check.sh --no-update` there, then merge into

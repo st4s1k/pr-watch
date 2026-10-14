@@ -49,3 +49,4 @@
 - [Sessions report to dev](sessions-report-to-dev.md) — PR Watch ticket sessions message pr-watch-dev about PR Watch problems (a Text in Your instructions, not ticket-workflow)
 - [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is groom.py's
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
+- [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing

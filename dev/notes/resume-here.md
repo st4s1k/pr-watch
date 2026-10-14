@@ -16,6 +16,33 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Hand-over, 2026-10-14 ~03:00 (pr-watch-dev-2, before /clear: the usage gate's chart and resume line)
+
+Shipped tonight on main (dev board): 1.31.0 the week chart's marks (red run-out, white catch-up, times on their lines,
+days from midnight); 1.32.0 the resume line (gate.json `gap`, 5 default; state/gate-held.json; its own ▲▼); 1.33.0 the
+zig-zag (hooks/zigzag.ts: median of the 15-minute steps with use; usage.py --series every 15 min; the Day view draws it
+in place of the last 3 h's pace). Also: 36 specs committed with neutral names (neutral.py swap, blurred pictures);
+WORK.md item 49 (Usage tab) takes the resume line (gap = about 8 h of its budget line) and the chart marks; tools inbox
+item `inbox/tools/01-name-check-camelcase.item` (a real word inside a CamelCase name).
+
+In the main checkout, NOT committed (all 527 board tests and test_usagegate pass as of the toggle):
+- The resume line's switch (the maintainer: "I'd rather make it a toggle instead of setting it to 0"): gate.json
+  `"resume": false`; usage.py resume_points; gate.ts resumeOn/resumeSet/resumeOf; the resume box is the gate's box
+  with its own switch (gatebox.tsx: `bare` removed); input.ts; Usage.tsx row off: "┇ resume [off] 35 % ▲▼ · builds go
+  on at the pause line"; tests in usage.test.ts, zigzag.test.ts, weekmarks.test.ts, test_usagegate.py.
+- Written by a step the maintainer stopped (not yet checked): Usage.tsx's zig-zag row "…, waiting about 8 h at each
+  pause" (weekmarks.test.ts expects it) and plugin.json 1.34.0. Docs not yet: specs/board-ghostty.md (the switch, the
+  wait length), README.
+
+Waiting for the maintainer:
+- The zig-zag row also names how long builds run before each pause (the maintainer: "and maximum work … length"):
+  proposed "┇ runs out · at this week's usual pace, 1.5 % an hour: builds run about 6 h, then wait about 8 h" (run =
+  gap / (pace − 0.6 % an hour), wait = gap × 1.68 h). Build on a yes, run ./check.sh, then commit the switch with it.
+- PR Watch's own reviews keep spending while builds wait: draw each wait as a slow climb at the pace of the hours when
+  no build ran (queue.log)? Asked, not answered.
+- Answered (no change): the fit check stays on with no switch; after a wait a build needs its whole cost under the
+  green line.
+
 ## Hand-over, 2026-10-10 ~02:10 (session closed by the maintainer)
 
 - Usage: week 95 %, resets Mon 12 08:00. All three runners paused by the maintainer (bugs 01:43, tools 01:47, queue

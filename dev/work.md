@@ -100,6 +100,7 @@ Nothing waits.
 
 ## Done
 
+- **The gate gets a builds' budget mode: the runners' own sessions wait on their own even line.** *(L · feature)* d75d3345 and the three before it: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "will builds still happen the whole week alongside with my work?", then "A" to mockups/usage-builds-budget); usage/builds.py counts the runners' sessions by their ids; 31 gate tests, 549 board tests pass. Board 1.40.0. Off until gate.json gets "budget".
 - **The week's catch-up is not shown when it comes after the run-out.** *(S · polish)* 34041613: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "maybe don't show when it catches up if it is after it runs out"); 540 board tests pass. Board 1.39.5.
 - **The usage charts leave out the zig-zag where it rides the pause line.** *(S · polish)* 760ec5fb: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "I don't understand why are we still rendering the zig-zag with resume off, it looks like a red line over the pause"); 539 board tests pass. Board 1.39.2.
 - **The usage gate works out each wait from the week's course, not from a crossing someone saw.** *(S · bug)* b0e21c44: built by a fresh agent in a worktree, checked and merged by the dev session on 2026-10-14 (the maintainer: "don't rely on crossing over event, it can be already crossed over"); usage.py waited() replays the 15-minute course; 24 gate tests pass.

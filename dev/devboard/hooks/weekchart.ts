@@ -3,8 +3,8 @@
 // builds pause (the calendar plus the gate's points) as an amber dashed line up to the week's last 12 h, where they go
 // on after a wait (the resume line, the gap under it) as a green one, a dot at now;
 // where the week runs out if builds use all the gate allows, a thin red dashed upright as the Day view's, and where the calendar catches up
-// with the week used now, a thin dashed line across to it and up, in the calendar's grey (the maintainer, 2026-10-14:
-// "make the calendar catches up thin as the vertical lines, same style", "or keep it gray"), a ring where they meet
+// with the week used now, a thin dashed line across to it and up, in the text's white (the maintainer, 2026-10-14:
+// "make the calendar catches up thin as the vertical lines, same style", then "try making it white"), a ring where they meet
 // (weekmarks.ts), and
 // the zig-zag that leads to where it runs out, dotted in the week's tone (zigzag.ts); each day from
 // midnight. No words in it: the days' names are a text row under it, the marks' times rows above. Pure, no $.
@@ -54,9 +54,9 @@ export function weekPixels(s: WeekSeries, u: Usage, p: Palette, columns: number,
     if (m.kind === 'out') drop(m.x, p.error)
     else if (now) {
       const meet = at([m.x, s.points[s.points.length - 1]![1]])
-      across(cv, now[1], now[0], meet[0], grey, 0.6, 3)
-      drop(m.x, grey)
-      ring(cv, meet, 5, 2, grey)
+      across(cv, now[1], now[0], meet[0], p.tick, 0.6, 3)
+      drop(m.x, p.tick)
+      ring(cv, meet, 5, 2, p.tick)
     }
   }
   polyline(cv, used, tone, 3)

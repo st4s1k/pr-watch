@@ -56,7 +56,20 @@ Next, all four confirmed by the maintainer ("yes build", "yes"), not built yet:
    some of the new info we added to the usage on the linear view would be nice". Idea: "Week ▾" gets a third pick, Bar
    (in Ghostty), and the one-row bar view gains a words row: runs out Fri 13:00 · catches up Fri 19:00 · builds run
    about 6 h, wait about 8 h · resume 60 %. Show the 3-line wording first.
-Done of these: 1 to 4 (dev board 1.35.0, 1320667e); the Usage tab item (WORK.md 49) takes them all (fbd99818). Open: 5.
+Done of these: 1 to 4 (dev board 1.35.0, 1320667e); the Usage tab item (WORK.md 49) takes them all (fbd99818).
+Then the catch-up marks white, thin (the maintainer: "try making it white first"; 1.35.1). The maintainer also said the
+thin horizontal is hard to read ("vertical lines being so thin works, horizontal ... my brain doesn't comprehend it"):
+if white is not enough, draw the across line 2 px.
+
+5. The Bar view: the maintainer said "yes", it was built, then taken out again because the live board showed it broken
+   (the board reloads on every file change, so uncommitted code runs live: build such things in a worktree, or keep
+   ./check.sh green before each save). The work is in dev/parked/bar-view.patch (git apply it). Three faults to fix:
+   a) the ▲▼ boxes sat one row too high: ui/layers.tsx block() places them with layout.ts placeAll, which did not count
+      the new words row; b) the row showed "about NaN h" on the live board, though weekmarks/zigzag give sane numbers
+      on the live series (checked with node); c) in the plugin tests the words row was not in the card's tree at all
+      (inFlow showed none after 'week'), so its test failed. Likely one cause: look at how Painted's Raster and a Line
+      after it lay out in the card, and what `u` the card gets. Also the maintainer, on the bar in that view: "the
+      segment bars are weird thin, but with big space" (the thin block bar with gaps at its ticks).
 
 Waiting for the maintainer:
 - PR Watch's own reviews keep spending while builds wait: draw each wait as a slow climb at the pace of the hours when

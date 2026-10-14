@@ -6,10 +6,10 @@
 // resume is off, disable that fit check when resume is on"). In budget mode (budget.ts) always, against the builds' own
 // line: their own use, the builds running and the next one's cost under it, and the week under 100 %. Pure, no $.
 import { allowedAt, reachesAt } from './budget.ts'
-import { budgetOf, buildsOf, calendarOf, gateOf, pauseAt, resumeOn, roomAt, usedOf } from './gate.ts'
+import { budgetOf, buildsOf, calendarOf, FREE_MS, gateOf, paceMs, pauseAt, resumeOn, roomAt, usedOf } from './gate.ts'
 import { fits, inFlight } from './gateroom.ts'
 import { QUEUES, turnLists, type QueueKey } from './lists.ts'
-import type { BoardData, QueueItem } from './model.ts'
+import type { BoardData, QueueItem, Usage } from './model.ts'
 import { queuesOf } from './reader/expected.ts'
 
 // running: what the builds in flight still spend; cost: the next build's, both in % of the week; minutes: how long it
@@ -52,4 +52,20 @@ function budgetRoom(d: BoardData, u: NonNullable<BoardData['usage']>, unit: numb
   const room = own + running + cost <= allowed && used + running + cost <= 100
   return { running, cost, minutes: next.minutes ?? null, fits: room, at: room ? null : reachesAt(u, own + running + cost),
     opens: u.gate_opens || '', budget: true }
+}
+
+// Budget mode: when the next build goes on, the one time the card's rows, the week chart and the Day view say (the
+// maintainer, 2026-10-14: the Day view's "next build waits till Sun 20:00" and the card's "go on about Sun 19:40"
+// disagreed): when its room comes, as usage.py's gate says it (its own cost counted); else where the week's last 12 h
+// start, which hold nothing (`free`). Null when it fits or no next build is known: then their line reaching their use
+export function nextOn(u: Usage, room: Room | null): Usage['gate_next'] | null {
+  if (!room?.budget || room.fits) return null
+  const l = paceMs(u)
+  return room.at != null ? { at: room.at, free: false } : l ? { at: l.to - FREE_MS, free: true } : null
+}
+
+// The week with that time in it, for every view to read (budget.ts budgetPlan)
+export function withNext(u: Usage, room: Room | null): Usage {
+  const next = nextOn(u, room)
+  return next ? { ...u, gate_next: next } : u
 }

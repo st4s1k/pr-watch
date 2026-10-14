@@ -3,16 +3,19 @@
 // gate.json's "budget" gives the builds their own line: 0 where the pace line starts, the budget at the reset. They
 // wait while their own use is over it; the maintainer's own sessions and PR Watch's never wait. The week from now: you
 // and PR Watch at this week's pace, the builds along their line (flat while they wait, then on it; under it, at their
-// usual pace up to it; in the week's last 12 h at their usual pace); where it reaches 100 % the week runs out. The
+// usual pace up to it; in the week's last 12 h at their usual pace); where it reaches 100 % the week runs out. They go
+// on where the next build's room comes (dayroom.ts nextOn: one time in every view), else where their line reaches them. The
 // queue's pause lines (forecast.ts) and the Day view's room (dayroom.ts) go by the builds' line too. x in % of the
 // week's time, y in % of the week used, as weekchart.ts. Pure, no $.
 import type { At } from './chart.ts'
 import { allowedOf, budgetOf, buildsOf, FREE_MS, gateOf, paceMs, STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
+import { iso } from './reader/clock.ts'
 import { climbRate, zigzag, type Zig } from './zigzag.ts'
 
 const HOUR = 100 / 168                                 // an hour, in % of the week's time
 const ON = 1e-6                                        // this near their line, in % of the week, is on it
+const WEEK_MS = 168 * 3600 * 1000
 
 export type Plan = {
   line: [At, At]                                       // the builds' budget line, from where the pace line starts to the reset
@@ -21,8 +24,11 @@ export type Plan = {
   path: At[]                                           // the week from now, the last point where it ends
   out: number | null                                   // where the week runs out; null when not before the reset, or out already
   waits: boolean                                       // the builds wait now: over their line
-  back: At | null                                      // where their line reaches their use: they go on; null when they do not wait,
-  // or not before the week's last 12 h
+  back: At | null                                      // where they go on: where the next build's room comes (u.gate_next, dayroom.ts
+  // nextOn), else where their line reaches their use; null when they do not wait, or not before the week's last 12 h
+  at: number | null                                    // that go-on in ms when the next build's room gave it, not rounded (usage.py's)
+  share: number | null                                 // their line there, % of the week; null when only the week's last 12 h let them
+  free: boolean                                        // they go on only as the week's last 12 h start
   others: number                                       // you and PR Watch together, % of the week a day, at this week's pace
 }
 
@@ -75,9 +81,13 @@ export function budgetPlan(s: WeekSeries, u: Usage): Plan | null {
     }
     path.push([x, y1])
   }
-  const go = waits ? way[1]! : null
+  const start = iso(s.start)?.getTime()
+  const next = waits && start != null ? u.gate_next ?? null : null      // the next build's room: the one go-on (dayroom.ts)
+  const go: At | null = !waits ? null : next ? [Math.max(xn, ((next.at - start!) / WEEK_MS) * 100), own] : way[1]!
+  const back = go && (next || (go[0] < s.opens && Math.abs(go[1] - line(go[0])) < ON)) ? go : null
   return { line: [[s.from, 0], [100, budget]], builds, dot: [xn, own], path, out: out != null && out > xn ? out : null, waits,
-    back: go && go[0] < s.opens && Math.abs(go[1] - line(go[0])) < ON ? go : null, others: others * (100 / 7) }
+    back, at: back && next ? next.at : null, share: back && !next?.free ? line(back[0]) : null, free: !!(back && next?.free),
+    others: others * (100 / 7) }
 }
 
 // The week from now as the charts draw it: in budget mode the plan's (it never waits nor meets a pause line: the

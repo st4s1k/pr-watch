@@ -13,8 +13,8 @@
 // line's: "┇ resume 60 % · gap [on]  5 % ▲▼" in green, its own box and switch (gate.ts: after a wait, builds go on only
 // under it); off, "┇ resume [off]  5 % ▲▼ · builds go on at the pause line". The gate's row names its mode in a
 // dropdown before its box, "gate: Pause line ▾" or "gate: Builds' budget ▾" (the builds' own budget, budget.ts: then
-// the rows under the week are Budget.tsx's, mockups/usage-builds-budget "A")
-import type { Room } from '../dayroom.ts'
+// the rows under the week are Budget.tsx's, mockups/usage-builds-budget "A", the gate in three rows)
+import { withNext, type Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
 import { aheadOf, allowedOf, behindOf, budgetOf, buildsOf, gapOf, gateOf, gateParts, resumeOf, resumeOn } from '../gate.ts'
@@ -29,7 +29,7 @@ import { BoardCard, BoardLine } from '../ui/layers.tsx'
 import { Painted } from '../ui/Painted.tsx'
 import { goesOn, marksOf, type Mark } from '../weekmarks.ts'
 import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
-import { budgetRows, firstOf, modeRow, type Row } from './Budget.tsx'
+import { budgetRows, firstOf, modeRow, type GoOn, type Row } from './Budget.tsx'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
@@ -58,11 +58,13 @@ function resumeBox(u: Week): Seg {
     width={WIDTH} />, columns: WIDTH }
 }
 
-// When builds go on after the wait that holds now: the zig-zag's time and how many hours from now where the week's
-// hours were read (weekmarks.ts), else usage.py's time while builds wait; null when they do not wait
-function goOnOf(u: Week): { time: string; hours: number | null } | null {
+// When builds go on after the wait that holds now: the zig-zag's time (in budget mode the next build's, budget.ts) and
+// how many hours from now where the week's hours were read (weekmarks.ts), else usage.py's time while builds wait; null
+// when they do not wait
+function goOnOf(u: Week): GoOn | null {
   const back = u.series ? goesOn(u.series, u) : null
-  return back ? { time: back.time, hours: back.hours } : gateOf(u).waits && u.gate_back ? { time: u.gate_back, hours: null } : null
+  return back ? { time: back.time, hours: back.hours, share: back.share, free: back.free }
+    : gateOf(u).waits && u.gate_back ? { time: u.gate_back, hours: null, share: null, free: false } : null
 }
 
 // ", in about 18 h", when it is known
@@ -182,12 +184,14 @@ function freeParts(u: Week, w: number): Seg[][] {
 export const calm = (u: Week) => aheadOf(u) <= 0 && (budgetOf(u) != null ? !gateOf(u).waits && buildsOf(u) < (allowedOf(u) ?? Infinity) - 2
   : u.calendar == null || u.week < u.calendar + u.gate_points - 2)
 
-// room: the gate's room at now, for the Day view (dayroom.ts); onGateMode: the gate row's dropdown picked a mode
+// room: the gate's room at now, for the Day view (dayroom.ts; in budget mode every view's go-on: withNext); onGateMode:
+// the gate row's dropdown picked a mode
 type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null
   onGateMode?: (mode: string) => void }
 
-export function Usage({ usage: u, width, chart = 'week', onChart, room = null, onGateMode }: UsageProps) {
+export function Usage({ usage, width, chart = 'week', onChart, room = null, onGateMode }: UsageProps) {
   const iw = inside(width)
+  const u = usage ? withNext(usage, room) : usage
   if (!u) {
     return (
       <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
@@ -198,7 +202,6 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null, o
   const col = nameWidth(u, iw)
   const shown = shownChart(u, chart)
   const marks = shown === 'week' && u.series ? marksOf(u.series, u).filter((m) => m.kind !== 'back') : []   // the go-on: u-back says it
-  const back = backSegs(u, iw)
   const free = freeParts(u, iw)
   const resume = resumeSegs(u, iw)
   const gate = gateSegs(u, iw, onGateMode)
@@ -211,11 +214,12 @@ export function Usage({ usage: u, width, chart = 'week', onChart, room = null, o
     return (
       <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
         {top}
-        {budgetRows(u, iw, { box: gateBox(u), mode: (labelled) => modeDrop(u, labelled, onGateMode), back, calendar: calendarParts(u),
-          free, charted: shown === 'week' })}
+        {budgetRows(u, iw, { box: gateBox(u), mode: (labelled) => modeDrop(u, labelled, onGateMode), goOn: goOnOf(u),
+          calendar: calendarParts(u), free, charted: shown === 'week' })}
       </BoardCard>
     )
   }
+  const back = backSegs(u, iw)
   return (
     <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
       {top}

@@ -100,9 +100,21 @@ estimate visually when my usage runs out and the segments would be more granular
   the one-row bar, and under it, as under the bar in every other terminal, the chart's news in words: "runs out Fri
   13:30 · catches up Fri 20:30 · builds run about 6 h, wait about 8 h", the run-out time red, the catch-up's white,
   the rest giving by width (`WeekChart.tsx` barWords); none without the week's hours. While builds wait, the line under
-  the gate says when they go on. A first try (dev/parked/bar-view.patch) showed "about NaN h" and put the gate's boxes
+  the gate says when they go on, and a row over the words too (below). A first try (dev/parked/bar-view.patch) showed "about NaN h" and put the gate's boxes
   a row too high: a helper named `h` hid JSX's own `h`, so the row was a bare string, which the box placing does not
   count. No .tsx file names anything `h` (`tests/test_jsxname.py`); the boxes are tested on their lines in every view.
+- While builds wait now, the Bar view (and the bar in every other terminal) says when they go on, in a row of its own
+  right under the bar, over the words row (the maintainer, 2026-10-14: "a bit unclear how this bar is supposed to
+  achieve resume ... is it when calendar reaches green? cause that bar only grows", then "yes build C" to
+  `mockups/bar-goon/bar-goon.png`): "builds wait · go on about 20:30, in about 8 h, when the green tick passes 66 %".
+  "builds wait" red, the time green and bold, the rest grey; the time has its day only when not today's ("Thu 07:50");
+  66 % is the week used as the card shows it. The tick is the one the bar draws where builds go on: with the resume
+  line off (or no gap) "the amber tick", at 0 points the calendar's "white tick". By width the tick's part gives
+  first, then ", in about 8 h". Builds wait now while a wait holds (`gate_held`) or the zig-zag starts flat
+  (`waits`). The time is the zig-zag's go-on (`back`); without it (the week's hours not read), usage.py's time alone,
+  with no hours; with neither, "builds wait · go on when the green tick passes 66 %". No
+  row when builds do not wait, with the gate off or in the week's last 12 h (`WeekChart.tsx` barWait). The words row
+  under it stays as it was.
 - Day draws the week's day that holds now, from the reset's hour to the same hour next day (08:00 to 08:00 for a reset
   at 07:59): a faint line at every hour, a stronger one every 3 h, the hours under it every 3 h ("08 11 14 …"). Its
   height runs from the day's first value (down to 10 %) to the pause line at the day's end (up to 10 %; 100 % where

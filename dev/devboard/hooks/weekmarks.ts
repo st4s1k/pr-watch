@@ -11,7 +11,7 @@
 import { scale, sizeOf } from './chart.ts'
 import { STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
-import { dayHm, iso } from './reader/clock.ts'
+import { dayHm, hm, iso, midnight } from './reader/clock.ts'
 import { zigzag } from './zigzag.ts'
 
 const WEEK_MS = 7 * 24 * 3600 * 1000
@@ -41,15 +41,25 @@ export function catchesUp(s: WeekSeries): number | null {
   return x > now[0] ? x : null
 }
 
-// Where builds go on after the wait that holds now (zigzag.ts: where its flat part ends), its time and how many hours
-// from now; null when builds do not wait now, with no pace read or when the week's start was not said
-export function goesOn(s: WeekSeries, u: Usage): { x: number; y: number; time: string; hours: number } | null {
+// Where builds go on after the wait that holds now (zigzag.ts: where its flat part ends), its time, the same without its
+// day when it is today's (`when`), and how many hours from now; null when builds do not wait now, with no pace read or
+// when the week's start was not said
+export type GoesOn = { x: number; y: number; time: string; when: string; hours: number }
+export function goesOn(s: WeekSeries, u: Usage): GoesOn | null {
   const [start, now, back] = [startOf(s), nowOf(s), zigzag(s, u)?.back]
-  return start != null && now && back ? { x: back[0], y: back[1], time: timeAt(start, back[0]), hours: ((back[0] - now[0]) / 100) * 168 } : null
+  return start != null && now && back ? { x: back[0], y: back[1], time: timeAt(start, back[0]), when: timeFrom(start, back[0], now[0]),
+    hours: ((back[0] - now[0]) / 100) * 168 } : null
 }
 
-// "Fri 12:50": the time at `x`, to the nearest 10 minutes
-export const timeAt = (start: number, x: number) => dayHm(new Date(Math.round((start + (x / 100) * WEEK_MS) / STEP_MS) * STEP_MS))
+// The time at `x`, to the nearest 10 minutes
+const stepAt = (start: number, x: number) => new Date(Math.round((start + (x / 100) * WEEK_MS) / STEP_MS) * STEP_MS)
+// "Fri 12:50": the time at `x`
+export const timeAt = (start: number, x: number) => dayHm(stepAt(start, x))
+// "20:30" on the day of `now`, else "Thu 07:50": the time at `x` as said at `now` (both in % of the week's time)
+export function timeFrom(start: number, x: number, now: number) {
+  const [at, today] = [stepAt(start, x), midnight(new Date(start + (now / 100) * WEEK_MS))]
+  return midnight(at).getTime() === today.getTime() ? hm(at) : dayHm(at)
+}
 
 // The marks the chart draws, each with its time: where the week runs out, where the calendar catches up, where builds
 // go on; none when the week's start was not said

@@ -167,7 +167,7 @@ Layout:
   a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`; `hooks/terminal.ts`; where Claude Code's daemon runs the session, `GHOSTTY_RESOURCES_DIR`, the block bars alone) the bars are block
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
   `state/.progress-series`; `specs/board-ghostty.md`), each day from midnight, a red line where the week runs
-  out if builds use all the gate allows and a dotted line from now across to the calendar and up where it catches up,
+  out if builds use all the gate allows and a dotted line from now across to the calendar and up where it catches up (none when that comes after the run-out),
   each time on top of its line, the later one a row up when they would touch, each line named under the gate before
   "no pause from" (`hooks/weekmarks.ts`; `specs/usage-lines-accepted.png`), and the resume line in green, a gap (5 by
   default; its own box on the card, the gap and a switch) under the pause line: after a wait builds go on only under it
@@ -176,7 +176,7 @@ Layout:
   off it rides the pause line, and no chart draws that part over the amber line); while builds wait now,
   that wait a thin green line from the dot to where builds go on, a green ring there, its time on top in green; in the Day view too in
   place of the last 3 h's pace, its "Week ▾" a dropdown (kept across reloads) whose Bar draws the one-row bar, its
-  marks whole cells, with the chart's news in words under it ("runs out Fri 13:30 · catches up Fri 20:30 · builds run
+  marks whole cells, with the chart's news in words under it ("runs out Fri 20:30 · catches up Fri 13:30 · builds run
   about 6 h, wait about 8 h", as under the bar in every other terminal), and whose Day draws
   today every 15 minutes, from the reset's hour, with the zig-zag dotted and the resume line in green, and under it when
   builds pause at this week's usual pace, or while they wait till when ("Builds wait now, till about Thu 07:50 (in about

@@ -1,5 +1,6 @@
 // The week chart's marks (weekmarks.ts): where the week runs out at the gate and where the calendar catches up, their
-// times above the chart, the later one a row up when they would touch; the days from midnight; the card's lines for
+// times above the chart, the later one a row up when they would touch; no catch-up after the run-out, anywhere; the
+// days from midnight; the card's lines for
 // them, a blank line before each, "no pause from" last; while builds wait, where they go on; no zig-zag over the pause
 // line; the Bar view's words under its bar, while builds wait its row saying when they go on, and the gate's boxes on
 // their lines whatever the card draws above them.
@@ -21,13 +22,16 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const TODAY: WeekSeries = { points: [[0, 0], [5, 10], [15, 40], [24.69, 61.9]], from: 0, opens: 92.86, days: DAYS, start: '2026-10-12T07:59' }
 const U: Usage = { ...SHIPPING.usage!, week: 61, calendar: 25, pace: '38 % ahead', gate_points: 40, gate_opens: 'Sun 19:59',
   week_resets: 'Mon 19 07:59', series: TODAY }
+// The gate 2 points lower: the week runs out later (Fri 23:50), so the calendar catches up first (Fri 16:00). With U
+// it would catch up after the run-out (Fri 15:20), and is not shown
+const FIRST: Usage = { ...U, gate_points: 38 }
 // A % to six places, so 61.9 % compares whole (the kit has no toBeCloseTo)
 const near = (n: number | null | undefined) => (n == null ? n : Math.round(n * 1e6) / 1e6)
 
 test('runs out where the pause line reaches 100 %, the calendar catches up at the week used now; each with its time', () => {
   const out = runsOut(TODAY, U)!                                                    // the zig-zag's end (zigzag.ts)
   expect([out > 60, out < 60 + 5, near(catchesUp(TODAY))]).toEqual([true, true, 61.9])   // after the pause line's, within a wait
-  expect(marksOf(TODAY, U).map((m) => [m.kind, m.time])).toEqual([['out', 'Fri 15:20'], ['meet', 'Fri 16:00']])
+  expect(marksOf(TODAY, FIRST).map((m) => [m.kind, m.time])).toEqual([['out', 'Fri 23:50'], ['meet', 'Fri 16:00']])
   expect(runsOut(TODAY, { ...U, gate_on: false })!).toBeLessThan(60)                 // the gate off: straight on, sooner
   expect(runsOut(TODAY, { ...U, gate_points: 5 })!).toBeGreaterThan(TODAY.opens)     // held till the week's last 12 h
   expect(runsOut({ ...TODAY, points: [[70, 90]] }, U)).toBeNull()                    // already behind now
@@ -49,8 +53,8 @@ test("the days start at midnight, this Mac's: Wed 01:28 is past the Wed line", (
 })
 
 test('the times on top of their lines: the later one a row up when they would touch, one row when apart', () => {
-  const close = timeRows(marksOf(TODAY, U), 96, CHART_ROWS)
-  expect(close.map((r) => r.map((p) => p.mark.time))).toEqual([['Fri 16:00'], ['Fri 15:20']])
+  const close = timeRows(marksOf(TODAY, FIRST), 96, CHART_ROWS)
+  expect(close.map((r) => r.map((p) => p.mark.time))).toEqual([['Fri 23:50'], ['Fri 16:00']])
   for (const p of close.flat()) expect(p.start + Math.floor(p.mark.time.length / 2)).toBe(columnOf(p.mark.x, 96, CHART_ROWS))
   const apart: Mark[] = [{ kind: 'out', x: 75, time: 'Sat 14:00' }, { kind: 'meet', x: 45, time: 'Thu 11:40' }]
   expect(timeRows(apart, 96, CHART_ROWS).map((r) => r.map((p) => p.mark.time))).toEqual([['Thu 11:40', 'Sat 14:00']])
@@ -67,8 +71,8 @@ function count(src: { rgba: string }, c: Rgb, thin = false) {
 
 test('the chart draws the red upright where the week runs out and the dotted lines to the calendar; neither when not there', () => {
   const P = PALETTES.dark
-  const src = weekPixels(TODAY, U, P, 96, CHART_ROWS)
-  const grey = mix(P.track, P.tick, 0.45)                                            // the calendar's
+  const src = weekPixels(TODAY, FIRST, P, 96, CHART_ROWS)
+  const grey = mix(P.track, P.tick, 0.45)                                          // the calendar's
   expect([count(src, P.error) > 50, count(src, P.tick, true) > 50]).toEqual([true, true])   // the catch-up thin, in white
   const calm = weekPixels({ ...TODAY, points: [[24.69, 20]] }, { ...U, gate_on: false }, P, 96, CHART_ROWS)
   expect([count(calm, P.error), count(calm, P.tick, true), count(calm, grey, true)]).toEqual([0, 0, 0])
@@ -78,10 +82,10 @@ test('the chart draws the red upright where the week runs out and the dotted lin
 })
 
 test('the card: the times above the chart, a line for each mark with a blank line before it, "no pause from" last', () => {
-  const b = board({ ...SHIPPING, usage: U }, 100, { pictures: true })               // one column: the card 100 wide
+  const b = board({ ...SHIPPING, usage: FIRST }, 100, { pictures: true })           // one column: the card 100 wide
   const shown = inFlow(must(b, 'usage')).map((n) => (n.type === 'Image' ? '[chart]' : said(n)))
   const at = shown.indexOf('[chart]')
-  expect(shown.slice(at - 2, at).map((t) => t.trim())).toEqual(['Fri 16:00', 'Fri 15:20'])
+  expect(shown.slice(at - 2, at).map((t) => t.trim())).toEqual(['Fri 23:50', 'Fri 16:00'])
   expect(shown.slice(-6)).toEqual(['', "┇ runs out · at this week's usual pace, 1.3 % an hour: builds run about 7 h, then wait about 8 h", '',
     '┋ calendar catches up · if you use nothing more',
     '', 'no pause from Sun 19:59'])
@@ -89,6 +93,24 @@ test('the card: the times above the chart, a line for each mark with a blank lin
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
   expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ pause 65 %/), '', expect.stringMatching(/^┇ resume 60 % · gap /), '',
     'no pause from Sun 19:59'])
+})
+
+test('a catch-up after the run-out shows nowhere: no mark, white line, time, legend row or words; before it, all of them', () => {
+  expect(near(catchesUp(TODAY))! > runsOut(TODAY, U)!).toBe(true)                    // Fri 16:00, after Fri 15:20
+  expect(marksOf(TODAY, U).map((m) => [m.kind, m.time])).toEqual([['out', 'Fri 15:20']])
+  expect(marksOf(TODAY, FIRST).map((m) => m.kind)).toEqual(['out', 'meet'])           // before it: shown
+  expect(marksOf({ ...TODAY, points: [[70, 90]] }, U).map((m) => m.kind)).toEqual(['meet'])   // no run-out: shown
+  const P = PALETTES.dark
+  expect([count(weekPixels(TODAY, U, P, 96, CHART_ROWS), P.tick, true), count(weekPixels(TODAY, FIRST, P, 96, CHART_ROWS), P.tick, true) > 50])
+    .toEqual([0, true])                                                               // the white dotted line and upright
+  const after = board({ ...SHIPPING, usage: U }, 100, { pictures: true })
+  expect([said(must(after, 'u-times-0')).trim(), find(after, 'u-times-1'), find(after, 'u-meet'), find(after, 'u-gap-meet')])
+    .toEqual(['Fri 15:20', undefined, undefined, undefined])                          // one time above the chart, no legend row
+  const before = board({ ...SHIPPING, usage: FIRST }, 100, { pictures: true })
+  expect([find(before, 'u-times-1'), said(must(before, 'u-meet'))]).toEqual([expect.anything(), '┋ calendar catches up · if you use nothing more'])
+  const words = (u: Usage) => said(must(board({ ...SHIPPING, usage: u }, 100, { pictures: true, chart: 'bar' }), 'u-bar-words'))
+  expect([words(U), words(FIRST)]).toEqual(['runs out Fri 15:20 · builds run about 7 h, wait about 8 h',
+    'runs out Fri 23:50 · catches up Fri 16:00 · builds run about 7 h, wait about 8 h'])
 })
 
 test('builds wait now: a thin green line from the dot to the resume line, a green ring and upright there, its time in green', () => {
@@ -180,16 +202,16 @@ function boxesOnTheirLines(b: Node) {
 }
 
 test("Bar: the one-row bar, the chart's news in words under it, the times in their marks' colours, the rest giving by width", () => {
-  const words = 'runs out Fri 15:20 · catches up Fri 16:00 · builds run about 7 h, wait about 8 h'
-  const bar = board({ ...SHIPPING, usage: U }, 100, { pictures: true, chart: 'bar' })
+  const words = 'runs out Fri 23:50 · catches up Fri 16:00 · builds run about 7 h, wait about 8 h'
+  const bar = board({ ...SHIPPING, usage: FIRST }, 100, { pictures: true, chart: 'bar' })
   const rows = inFlow(must(bar, 'usage')).map((n) => n.props?.key)
   expect([must(bar, 'week').type, rows.includes('week-chart')]).toEqual(['Raster', false])
   expect(rows.slice(rows.indexOf('week'), rows.indexOf('week') + 4)).toEqual(['week', 'u-gap-bar', 'u-bar-words', 'u-gap-week'])   // a blank row first
   expect(said(must(bar, 'u-bar-words'))).toBe(words)
-  expect(runs(must(bar, 'u-bar-words')).filter(([, c]) => c !== 'inactive')).toEqual([['Fri 15:20', 'error'], ['Fri 16:00', undefined]])
-  expect(said(must(board({ ...SHIPPING, usage: U }, 100), 'u-bar-words'))).toBe(words)          // no pictures: the same words
-  expect(said(must(board({ ...SHIPPING, usage: U }, 140, { pictures: true, chart: 'bar' }), 'u-bar-words')))
-    .toBe('runs out Fri 15:20 · catches up Fri 16:00')                                    // a narrower card: the turn gives
+  expect(runs(must(bar, 'u-bar-words')).filter(([, c]) => c !== 'inactive')).toEqual([['Fri 23:50', 'error'], ['Fri 16:00', undefined]])
+  expect(said(must(board({ ...SHIPPING, usage: FIRST }, 100), 'u-bar-words'))).toBe(words)      // no pictures: the same words
+  expect(said(must(board({ ...SHIPPING, usage: FIRST }, 140, { pictures: true, chart: 'bar' }), 'u-bar-words')))
+    .toBe('runs out Fri 23:50 · catches up Fri 16:00')                                    // a narrower card: the turn gives
   expect(find(board({ ...SHIPPING, usage: { ...U, series: undefined } }, 100), 'u-bar-words')).toBeUndefined()   // no hours read
 })
 

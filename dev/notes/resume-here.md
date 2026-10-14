@@ -30,12 +30,7 @@ set aside for the budget.
 
 ## Hand-over, 2026-10-15 ~01:45 (pr-watch-dev, before /clear)
 
-In flight: the tools item "The dev board's and the runner's own tests leave no process and no temp folder behind" was
-rebased by hand in .claude/worktrees/testsleak-rebase (its branch tools/the-dev-board-s-and-the-runner-s-own-tes, now
-825c2769, board 1.43.1: its only clash was the version line); its checks run (dev/devboard/check.sh, all five). If they
-passed: rebase onto origin/main again, in dev/work.md move its "Waiting for the maintainer" entry to a Done line (as
-93758841 did for the docs sweep), ff main to the branch, push, `dev/run-queue.sh restart` (runner files changed), then
-`git worktree remove`. If they failed: look, fix or put it back in the tools inbox.
+Nothing in flight. The tools item "The dev board's and the runner's own tests leave no process and no temp folder behind" landed by hand (ca6fb7e6, board 1.43.1; runners restart after their items). "Waiting for the maintainer" in dev/work.md is empty.
 
 Done tonight: board 1.42.0 (eff410ab: /devboard names the session, a second board asks to take over, /devboard full
 says the kept pane height); the docs sweep landed by hand (969efaaf, board 1.43.0; runners restart after their items);

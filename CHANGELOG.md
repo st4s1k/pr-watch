@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.172.3 · 2026-10-14
 
 ### Open on your phone moves into a plugin
 - **Changed** Nothing changes for you, only where the code lives. Open on your phone is now a plugin, `bin/phone/`:

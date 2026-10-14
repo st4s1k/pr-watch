@@ -4,8 +4,8 @@
 // release, fixed and cut again in its lane; a Check stuck at 4 h, its hung process ended by the doctor, else the lane
 // restarted with its build shipped first (its STOP file kept), one doctor only though ps's time moves; a 4th in 12 h
 // left for the maintainer; a build whose session's steps go on is no hang, its steps stopped it is; a suite the Mac
-// slept through is no hang (the Mac's sleep noted at each look, in state/.mac-sleep; a failed reading keeps the notes),
-// one that hangs after a night asleep is stuck for its time awake; the usage limit
+// slept through is no hang (the Mac's sleep noted at each look, in state/.mac-sleep; a failed reading keeps the notes;
+// its dark wake counted as sleep), one that hangs after a night asleep is stuck for its time awake; the usage limit
 // is no try; a step by hand holds the doctor back; a lane gone with no word
 // starts again (never one turned off, nor one the maintainer stopped, whatever came after); its code changing starts
 // the watchdog again; Stop ends it; a runner paused by you (its own Pause or the header's) gets no doctor until
@@ -337,6 +337,27 @@ test("the Mac's sleep is noted at each look; a suite 52 min old that slept 48 of
   assert.equal(await lookOnce(unread), false)
   assert.equal(unread.read('.mac-sleep'), known)
 })
+
+test('a suite slowed by 47 min of dark wake (the clocks call it awake) gets no doctor; the same 47 min awake, it does',
+  async () => {
+    const looks = async (dark) => {                 // a look a minute from 47 min ago, the clocks' sleep never moving
+      const w = watchWorld({ alive: ['pr-watch-tests'], panes: { 'pr-watch-tests': ['100'] }, asleep: 600, dark,
+        lines: [ago(400, 'tests v1.79.0: the full suite, beside the builds'), ago(385, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
+          ago(384, 'tests v1.79.0: passed'), ago(52, 'tests v1.80.0: the full suite, beside the builds')],
+        files: { '.mac-sleep': `${NOW - 53 * 60} 600\n` }, results: [{ result: 'READY - doctor · ended the hung test' }] })
+      for (let m = 47; m >= 0; m--) {
+        w.seconds = () => NOW - m * 60
+        await lookOnce(w)
+      }
+      return w
+    }
+    const dark = await looks(true)
+    assert.deepEqual(dark.tasks, [])
+    assert.ok(dark.read('.mac-sleep').endsWith(`\n${NOW} ${600 + 47 * 60}\n`))
+    assert.equal(dark.read('.mac-dark'), `${NOW} 600 ${47 * 60}\n`)
+    const awake = await looks(false)
+    assert.deepEqual([awake.tasks, awake.read('.mac-dark')], [['doctor'], `${NOW} 600 0\n`])
+  })
 
 test('a suite that hangs 50 min after 6 h asleep is stuck for its 50 min awake, in its line and its prompt', async () => {
   const w = watchWorld({ alive: ['pr-watch-tests'], panes: { 'pr-watch-tests': ['100'] },

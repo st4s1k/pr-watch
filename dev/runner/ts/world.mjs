@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { testsJobFile } from '../../devboard/hooks/statefiles.ts'
+import { DARK_FILE, darkIn, darkNow, darkOf } from './darkwake.ts'
 import { RUNNERS } from './hold.ts'
 import { testsJobNext } from './testsjob.ts'
 
@@ -60,14 +61,26 @@ export const noRunner = (f) => ({ ...f, pauses: '' })
 
 const SLEPT = 'import time; c = time.clock_gettime; print(int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
 
-// Seconds this Mac has slept since it started: Python's clock that counts sleep minus the one that does not (node's own
-// clocks all count it: its hrtime is the Mac's continuous clock); null when Python failed. The tests job and the
-// watchdog read it
-export const macSlept = () => {
+// Seconds this Mac's clocks slept since it started: Python's clock that counts sleep minus the one that does not
+// (node's own clocks all count it: its hrtime is the Mac's continuous clock); null when Python failed. Both count dark
+// wake as awake. The watchdog reads it
+export const clocksSlept = () => {
   const ran = spawnSync('/usr/bin/python3', ['-c', SLEPT], { encoding: 'utf8' })
   const slept = Number(ran.stdout)
   return ran.status === 0 && ran.stdout.trim() && Number.isFinite(slept) ? Math.max(0, slept) : null
 }
+
+// Seconds this Mac has slept since it started: the clocks' sleep plus the dark wake the watchdog noted in <state>
+// (darkwake.ts); null when Python failed. The tests job reads it
+export const macSlept = (state) => {
+  const slept = clocksSlept()
+  return slept === null ? null : slept + darkNow(darkOf(readText(join(state, DARK_FILE))), slept)
+}
+
+// The Mac in dark wake now (`pmset -g systemstate` with no Graphics: the lid closed, no screen, slow); false when pmset
+// failed
+export const darkWake = () =>
+  darkIn(spawnSync('/usr/bin/pmset', ['-g', 'systemstate'], { encoding: 'utf8' }).stdout ?? '')
 
 const runPython = (args, err) => {
   const ran = spawnSync('/usr/bin/python3', args, { encoding: 'utf8', stdio: ['inherit', 'pipe', err] })

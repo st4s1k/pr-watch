@@ -121,11 +121,8 @@ keeps it up while someone looks at it.
                            put back as listed (and the LaunchAgent reloaded if needed): dashboard/configundo.py
     POST /api/approve      {"repo", "pr", "head"}: Approve, and Approve again, on a card: your approval at the
                            head its last pass offered it at, the PR open and a Full review: dashboard/approvepress.py
-    GET  /api/refs         the reference repos (config reference_repos), as the last fetch left them: per repo the
-                           default branch, the commit read, when it was fetched, the last failure (bin/refs.py
-                           status: <state_dir>/refs.json, no git, no network)
-    POST /api/refs/fetch   Fetch now: bin/refs.py sync (git fetch each one; never their files or branches), then
-                           {"ok", "message", "repos"}
+    GET  /api/refs, POST /api/refs/fetch   Settings' reference repos and Fetch now: the refs plugin's routes
+                           (bin/refs/)
     GET  /api/errors, POST /api/errors/acknowledge   the Errors panel's: the errors feature's routes (bin/errors/)
     GET  /api/presets      the team presets: yours (<state_dir>/presets.json) first, then the built-in ones
                            (presets/default-presets.json; PR_WATCH_PRESETS: another file) you did not hide, each
@@ -271,6 +268,7 @@ import settings.api as settings_api  # noqa: E402
 import threadcarry  # noqa: E402
 import merged.api as merged_api, netpause.api as netpause_api, reviews.api as reviews_api  # noqa: E402,E401
 from phone import api as phone_api  # noqa: E402
+from refs import api as refs_api  # noqa: E402
 sys.path.insert(0, HERE)
 import logread  # noqa: E402
 import mytickets, pages  # noqa: E402,E401
@@ -284,7 +282,7 @@ import minethread  # noqa: E402
 import needsyou  # noqa: E402
 import newcode  # noqa: E402
 from rebase import api as rebase  # noqa: E402
-import fontfiles, refs  # noqa: E402,E401,F401   (fontfiles: its routes, on import)
+import fontfiles  # noqa: E402   (its routes, on import)
 import approvepress  # noqa: E402
 import reviewpress  # noqa: E402
 from core import runlocks  # noqa: E402
@@ -357,6 +355,7 @@ PHONE = phone_api.register(prwatch.HOST, phone_api.Top(   # Open on your phone: 
     settings=lambda: settings_now(), port=lambda: SERVER.server_address[1] if SERVER is not None else None,
     token=lambda: TOKEN, handler=lambda: Handler, config_exists=lambda: config_exists(), read_raw=prwatch.read_raw,
     save_config=prwatch.save_config, dry_run=DRY_RUN))
+refs_api.register(prwatch.HOST, lambda: settings_now())   # the reference repos: Settings' list and Fetch now
 ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = newcode.Restart(lambda: updates.installing_now(settings_now()), lambda: hand_over())   # on new code
@@ -1061,19 +1060,6 @@ def hand_over():
     with open(os.path.join(WATCH_DIR, "dashboard.out"), "a") as out:
         subprocess.Popen([sys.executable, os.path.join(HERE, "server.py")], env=env, stdout=out, stderr=out,
                          stdin=subprocess.DEVNULL, start_new_session=True, cwd=REPO_DIR)
-
-
-# ---------- reference repos: Settings shows their last fetch, Fetch now fetches them ----------
-
-def fetch_refs():
-    """Fetch now: git fetch every reference repo (refs.sync). Returns {ok, message (for the toast), repos}."""
-    records = refs.sync(settings_now())
-    failed = [record for record in records if record["error"]]
-    if failed:
-        message = "; ".join(f"{record['name']}: {record['error']}" for record in failed)[:300]
-    else:
-        message = f"fetched {len(records)} reference repo{'' if len(records) == 1 else 's'}"
-    return {"ok": not failed, "message": message, "repos": records}
 
 
 # ---------- Buy me a coffee ----------
@@ -2444,8 +2430,6 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200, settingsread.answer(settings_now()))
         elif path == "/api/config/undo":
             self.send(200, configundo.preview(settings_now()["state_dir"]))
-        elif path == "/api/refs":
-            self.send(200, {"repos": refs.status(settings_now())})
         elif path == "/api/presets":
             self.send(200, presets_answer())
         elif path == "/api/health":
@@ -2526,14 +2510,6 @@ class Handler(BaseHTTPRequestHandler):
                 answer = {"ok": False, "message": f"check failed: {str(failure)[:200]}", "install": False, "notNow": None}
                 report("updates", "error", f"Update check failed: {failure}", traceback.format_exc())
             self.send(200 if answer["ok"] else 500, dict(answer, update=update_info()))
-            return
-        if path == "/api/refs/fetch":
-            try:
-                result = fetch_refs()
-            except Exception as failure:
-                result = {"ok": False, "message": f"fetch failed: {str(failure)[:200]}"}
-                report("reference repos", "error", f"Fetch now failed: {failure}", traceback.format_exc())
-            self.send(200 if result["ok"] else 500, result)
             return
         if path == "/api/presets/preview":
             try:

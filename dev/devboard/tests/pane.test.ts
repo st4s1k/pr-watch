@@ -42,21 +42,14 @@ test('/devboard reads the runners\' state in this session, no Python, and draws 
   expect(calls.runs.filter((argv) => argv.some((a) => a.includes('python')))).toEqual([])
 })
 
-test('/devboard full fills the terminal: its width as the command runs, its height as the pane saw it; /devboard as before', async ($, on) => {
-  // the maintainer, 2026-10-15: "I mean full terminal window, I've split ghostty"
+test('/devboard opens the board 40 rows tall, whatever follows it', async ($, on) => {
+  // /devboard full is gone (the maintainer, 2026-10-15: "devboard full doesn't do anything useful, get rid of it")
   const { calls } = stubs(on, [SHIPPING])
   await start($)
-  const run = (args: string) => $.command.run({ command: 'devboard', args, presentation: { isFullscreen: true, columns: 187 } } as never)
-  await run('')
-  expect(calls.opened.at(-1)).toMatchObject({ id: 'devboard', rows: 40 })
-  expect(calls.opened.at(-1)?.columns).toBeUndefined()
-  await run('full')
-  expect(calls.opened.at(-1)).toMatchObject({ id: 'devboard', columns: 187, rows: 256 })   // not drawn yet: as tall as the layout lets
-  await $.ui.mount({ ...pane(140), surface: 'terminal' } as never)                         // drawn in a terminal 60 rows tall
-  await run(' full ')
-  expect(calls.opened.at(-1)).toMatchObject({ id: 'devboard', columns: 187, rows: 60 })
-  await run('')
-  expect([calls.opened.at(-1)?.rows, calls.opened.at(-1)?.columns]).toEqual([40, undefined])
+  for (const args of ['', 'full']) {
+    await $.command.run({ command: 'devboard', args, presentation: { isFullscreen: true, columns: 187 } } as never)
+    expect([calls.opened.at(-1)?.rows, calls.opened.at(-1)?.columns]).toEqual([40, undefined])
+  }
 })
 
 test('the Raster colours follow the theme: light and dark', async ($, on) => {

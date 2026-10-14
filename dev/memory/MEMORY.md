@@ -50,3 +50,4 @@
 - [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is groom.py's
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
+- [Dev board edits run live](devboard-edits-run-live.md) — every save in dev/devboard shows on the maintainer's board at once; build layout changes in a worktree

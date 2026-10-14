@@ -4,13 +4,14 @@
 // lets it go; a folded list is never selected; a click on a hit layer or the gate's box shuts an open dropdown too
 // (dropdownio.ts the rest). A selected list takes the wheel over it and the arrow and page keys, never the pane; with
 // none selected the keys move the board. The gate's box shows each press at once; gate.json is written GATE_MS after
-// the last of a run.
+// the last of a run. In budget mode the gate's box sets the builds' budget, 0 to 100 %; the gate row's dropdown picks
+// the mode (setGateMode).
 import type { EngineInterface, On } from 'claude-code'
 import { PAD, paneRows } from './components/Pane.tsx'
 import { folded, keptWith } from './folds.ts'
 import { FOLDS_KEY } from './foldsio.ts'
-import { gapOf, gate, GATE_MS, gateJson, withGate, type GateValue } from './gate.ts'
-import { MAX, MIN } from './gatebox.tsx'
+import { BUDGET, gate, GATE_MS, gateJson, gateNow, withGate, type GateValue } from './gate.ts'
+import { MAX, MIN, TOP } from './gatebox.tsx'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
 import { isQueue, listOf, type QueueKey } from './lists.ts'
@@ -32,6 +33,14 @@ function setGate($: EngineInterface, want: GateValue) {
     gate.timer = null
     writeGate($)
   })
+}
+
+// The gate's mode, picked on its row's dropdown (Usage.tsx): the builds' budget (BUDGET to start; the maintainer,
+// 2026-10-14: "A", 40 %) or the pause line, every other number kept
+export function setGateMode($: EngineInterface, mode: string) {
+  const was = gateNow(board.data?.usage)
+  const budget = mode === 'budget' ? was.budget ?? BUDGET : null
+  if (board.data?.usage && budget !== was.budget) setGate($, { ...was, budget })
 }
 
 // One write at a time, the latest last, whole (a temp file, then a rename). A read of progress.py that began before
@@ -145,16 +154,17 @@ export function registerInput(on: On) {
     }
     if (e.element !== 'gate-box' && e.element !== 'resume-box') return next(e)
     if (clicked(null, 0)) $.ui.invalidate('ui.render')
-    const n = Math.round(Number(d.points))
-    if (!Number.isFinite(n) || n < MIN || n > MAX) return next(e)
     const u = board.data?.usage
-    const was: GateValue = { points: u?.gate_points ?? 0, on: u?.gate_on !== false, gap: gapOf(u || {}), resume: u?.gate_resume !== false }
+    const was: GateValue = gateNow(u)
+    const budget = e.element === 'gate-box' && was.budget != null       // budget mode: the gate's box sets the budget
+    const n = Math.round(Number(d.points))
+    if (!Number.isFinite(n) || n < MIN || n > (budget ? TOP : MAX)) return next(e)
     // the gate's box sets the points and the gate's switch, the gap kept; the resume line's box sets the gap under
     // them and its own switch
-    const want = e.element === 'gate-box' ? { ...was, points: n, on: d.on !== false }
+    const want = budget ? { ...was, budget: n, on: d.on !== false } : e.element === 'gate-box' ? { ...was, points: n, on: d.on !== false }
       : { ...was, gap: Math.min(n, was.points), resume: d.on !== false }
-    if (!u || want.points !== was.points || want.on !== was.on || want.gap !== was.gap || want.resume !== was.resume) setGate($, want)
-    return { props: e.element === 'gate-box' ? { points: want.points, on: want.on }
+    if (!u || JSON.stringify(want) !== JSON.stringify(was)) setGate($, want)
+    return { props: budget ? { points: want.budget, on: want.on, max: TOP } : e.element === 'gate-box' ? { points: want.points, on: want.on }
       : { points: want.gap, on: want.resume, max: want.points } }
   })
 

@@ -102,8 +102,8 @@ function turnSays(day: Day, turn: Turn, room: number, tone: Tone): Seg[] {
 // The gate's room for the next build (the maintainer, 2026-10-14: "how long is the build estimate and fits under what
 // (pause written in yellow)"): "next build fits · about 1.2 % · 35 min · under the pause line" with "next build fits" in
 // green, or "next build waits till 03:40 · … · over the pause line" in red with the time in amber (its day when not
-// within the day; where the week's last 12 h start when builds go on only then); "pause" in amber. The details give
-// by `room`, the minutes first; [] with no room shown
+// within the day; where the week's last 12 h start when builds go on only then); "pause" in amber; in budget mode
+// "under the builds' line" in blue, as their line. The details give by `room`, the minutes first; [] with no room shown
 export function roomSays(day: Day, room = 99): Seg[] {
   const r = day.room
   if (!r) return []
@@ -112,7 +112,7 @@ export function roomSays(day: Day, room = 99): Seg[] {
   const head: Seg[] = r.fits ? [{ t: 'next build fits', c: 'success' }]
     : [{ t: 'next build waits' + (time ? ' till ' : ''), c: 'error' }, ...(time ? [{ t: time, c: 'warning' as Tone, b: true }] : [])]
   const line = (parts: string[]): Seg[] => [...head, { t: ' · ' + [...parts, (r.fits ? 'under' : 'over') + ' the '].join(' · '), c: 'inactive' },
-    { t: 'pause', c: 'warning' }, { t: ' line', c: 'inactive' }]
+    ...(r.budget ? [{ t: "builds' line", c: 'permission' as Tone }] : [{ t: 'pause', c: 'warning' as Tone }, { t: ' line', c: 'inactive' as Tone }])]
   const cost = 'about ' + r.cost.toFixed(1) + ' %'
   const ways = [line(r.minutes != null ? [cost, lasts(r.minutes)] : [cost]), line([cost]), head]
   return ways.find((w) => segsWidth(w) <= room) || head

@@ -15,9 +15,10 @@ import { pauseLine, resumeLine } from './weekchart.ts'
 import { turnOf, zigzag } from './zigzag.ts'
 
 // The chart the card draws, its dropdown's pick: the week or the day; kept across reloads (listsio.ts)
-export type Chart = 'week' | 'day'
-export const CHARTS: { value: Chart; label: string }[] = [{ value: 'week', label: 'Week' }, { value: 'day', label: 'Day' }]
-export const chartOf = (kept: unknown): Chart => (kept === 'day' ? 'day' : 'week')
+// (the maintainer, 2026-10-14: "I want to be able to switch between ghostty and regular view": Bar, the one-row bar)
+export type Chart = 'week' | 'day' | 'bar'
+export const CHARTS: { value: Chart; label: string }[] = [{ value: 'week', label: 'Week' }, { value: 'day', label: 'Day' }, { value: 'bar', label: 'Bar' }]
+export const chartOf = (kept: unknown): Chart => (kept === 'day' || kept === 'bar' ? kept : 'week')
 
 export const HOUR_MS = 3600 * 1000
 const WEEK_MS = 168 * HOUR_MS

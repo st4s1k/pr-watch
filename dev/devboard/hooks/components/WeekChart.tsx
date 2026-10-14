@@ -1,8 +1,8 @@
 // The Usage card's week under its Week line. Where the terminal draws pictures (terminal.ts: Ghostty) and the week's
 // hours were read: a chart 6 rows by the card's width (weekchart.ts), its marks' times above it (weekmarks.ts), the
 // days' names under it in the board's font, each where its day starts at midnight;
-// or, picked from the line's "Week ▾", the day that holds now (DayChart.tsx). Elsewhere the one-row bar, never an
-// empty picture box (specs/board-ghostty.md)
+// or, picked from the line's "Week ▾", the day that holds now (DayChart.tsx), or Bar. Elsewhere, and with Bar, the
+// one-row bar, never an empty picture box (specs/board-ghostty.md)
 import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
@@ -43,14 +43,14 @@ function timeLines(u: Usage & { series: WeekSeries }, width: number) {
 const charted = (u: Usage): u is Usage & { series: WeekSeries } => !!(drawing().terminal && drawing().pictures && u.series)
 
 // The chart the card draws: none where it draws no picture (the one-row bar, and no dropdown); the day when picked and
-// the hours say when the week started, else the week
+// the hours say when the week started, the bar when picked, else the week
 export const shownChart = (u: Usage, pick: Chart): Chart | null =>
-  (!charted(u) ? null : pick === 'day' && dayOf(u.series, u) ? 'day' : 'week')
+  (!charted(u) ? null : pick === 'day' && dayOf(u.series, u) ? 'day' : pick === 'bar' ? 'bar' : 'week')
 
 // The rows under the Week line; the day's with the gate's room at now (dayroom.ts)
 export function weekRows(u: Usage, width: number, pick: Chart = 'week', room: Room | null = null) {
   const { el, palette } = drawing()
-  if (!charted(u)) return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />]
+  if (!charted(u) || pick === 'bar') return [<Painted key="week" columns={width} draw={{ kind: 'usage', usage: u, thin: true }} />]
   const day = pick === 'day' ? dayOf(u.series, u, room) : null
   if (day) return dayRows(u, day, width)
   const days = daysOf(u.series)

@@ -28,6 +28,35 @@ merge: switch state/gate.json to {"budget": 40, …} unless the maintainer does.
 day, development by hand 7.4, PR Watch 3.7, own work 2.1, other 0.8. The Auto gate mockup (dev/mockups/usage-auto) was
 set aside for the budget.
 
+## Hand-over, 2026-10-15 ~01:45 (pr-watch-dev, before /clear)
+
+In flight: the tools item "The dev board's and the runner's own tests leave no process and no temp folder behind" was
+rebased by hand in .claude/worktrees/testsleak-rebase (its branch tools/the-dev-board-s-and-the-runner-s-own-tes, now
+825c2769, board 1.43.1: its only clash was the version line); its checks run (dev/devboard/check.sh, all five). If they
+passed: rebase onto origin/main again, in dev/work.md move its "Waiting for the maintainer" entry to a Done line (as
+93758841 did for the docs sweep), ff main to the branch, push, `dev/run-queue.sh restart` (runner files changed), then
+`git worktree remove`. If they failed: look, fix or put it back in the tools inbox.
+
+Done tonight: board 1.42.0 (eff410ab: /devboard names the session, a second board asks to take over, /devboard full
+says the kept pane height); the docs sweep landed by hand (969efaaf, board 1.43.0; runners restart after their items);
+the pause-line item back in the tools inbox (dev/inbox/tools/02-…: its old build clashes with today's board code); the
+tools item "a version-only clash settles itself" queued (dev/inbox/tools/01-…); rtk leaves `find` and `grep -h` alone
+(exclude_commands in ~/Library/Application Support/rtk/config.toml; the old file in the session scratchpad).
+
+The maintainer's own GitHub: github.com/st4s1k/pr-watch, private, full history; origin has two push addresses (the
+company's and this one), so every push from this clone and its worktrees (all runners) goes to both. Actions are off
+there (the release-dmg workflow would run on each tag). gh is logged in on both hosts (st4s1k with repo, workflow).
+The releases are being copied by ~/.local/share/pr-watch-mirror/copy-releases.sh (started by the maintainer with
+nohup, log ~/Library/Logs/pr-watch-releases.log; 532 releases, ~1.5 h; rerun it to pick up what failed). New releases
+are not copied by themselves yet: offer a launchd job running that script every 10 min. Claude's auto mode blocks
+Claude from pushing company code to the personal account itself (it did once): the maintainer runs those steps.
+The public copy stays a filtered export (WORK.md, Later: "Public copy"), now with Buy Me a Coffee for donations.
+
+Answered tonight: a plugin cannot place its pane over the conversation (fullscreen 110+ columns docks it as a sidebar;
+the main screen, CLAUDE_CODE_NO_FLICKER=0, puts it above the prompt); the kept sizes in ~/.claude.json pluginPanes
+(inlineRows 21, dockColumns 103) beat any size asked: offered to remove them, no answer yet. Ghostty: unfocused splits
+no longer fade (unfocused-split-opacity = 1 in config.ghostty).
+
 ## Hand-over, 2026-10-15 ~01:10 (pr-watch-dev, before a Claude Code restart for its update)
 
 Nothing in flight. Merged and pushed: 648e141f (board 1.41.0: the gate's fixed control column with wrapped words, the

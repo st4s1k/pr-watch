@@ -1,0 +1,17 @@
+---
+name: personal-github-copy
+description: github.com/st4s1k/pr-watch is a private full-history copy; origin pushes to both; Claude may not push there itself
+metadata:
+  type: project
+---
+
+Since 2026-10-15 github.com/st4s1k/pr-watch is a private copy of pr-watch with its full history (the maintainer: "make
+the repo private and we'll clean up later, main thing is to keep it sync"). origin has two push addresses, the
+company's and this one, so every push from the clone and its worktrees (all the runners) lands in both. Actions are off
+there. Releases are copied by ~/.local/share/pr-watch-mirror/copy-releases.sh (log ~/Library/Logs/pr-watch-releases.log).
+
+**Why:** it becomes public later, made from a filtered export (WORK.md, Later, "Public copy"), never this history.
+
+**How to apply:** a push that fails only on github.com is that copy (login, outage), not the company's. Claude Code's
+auto mode blocks Claude from pushing company code to the personal account as such: the maintainer runs those steps.
+Before the copy goes public: [[suggest-improvements]] for what to clean, and Buy Me a Coffee for donations.

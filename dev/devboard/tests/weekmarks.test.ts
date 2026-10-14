@@ -14,7 +14,7 @@ import { mix, PALETTES, type Rgb } from '../hooks/palette.ts'
 import { pauseLine, weekPixels } from '../hooks/weekchart.ts'
 import { catchesUp, columnOf, daysOf, goesOn, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
 import { zigzag } from '../hooks/zigzag.ts'
-import { SHIPPING } from './fixtures.ts'
+import { BUDGET, SHIPPING } from './fixtures.ts'
 import { board, find, must, runs, said, shownAll } from './kit.tsx'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -192,11 +192,12 @@ function rowOf(card: Node, key: string) {
   return -1
 }
 
-// Each box over the Usage card on its own line, and no bare string in the card
-function boxesOnTheirLines(b: Node) {
+// Each box over the Usage card on its own line, and no bare string in the card; in budget mode the gate's alone
+const BOXES = [['tg-gate-box', 'u-gate'], ['tg-resume-box', 'u-resume']] as const
+function boxesOnTheirLines(b: Node, boxes: readonly (readonly [string, string])[] = BOXES) {
   const card = must(b, 'usage')
   expect((card.children || []).filter((c) => typeof c === 'string')).toEqual([])
-  for (const [box, line] of [['tg-gate-box', 'u-gate'], ['tg-resume-box', 'u-resume']] as const) {
+  for (const [box, line] of boxes) {
     expect([box, must(b, box).props?.top]).toEqual([box, rowOf(card, line)])
   }
 }
@@ -247,5 +248,9 @@ test("the gate's boxes sit on their lines whatever the card draws above them: th
   boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100, { pictures: true, chart: 'bar' }))   // and the Bar's wait row
   boxesOnTheirLines(board({ ...SHIPPING, usage: W }, 100))                                  // no pictures: the row too
   expect(find(board({ ...SHIPPING, usage: W }, 100), 'u-bar-wait')).toBeDefined()
+  for (const chart of ['bar', 'week', 'day'] as const) {                                    // budget mode: its three rows
+    for (const cols of [60, 100]) boxesOnTheirLines(board(BUDGET, cols, { pictures: true, chart }), BOXES.slice(0, 1))
+  }
+  boxesOnTheirLines(board(BUDGET, 60), BOXES.slice(0, 1))
 })
 

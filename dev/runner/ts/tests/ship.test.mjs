@@ -91,11 +91,11 @@ test('the usage limit stopped the fix session: the check again once it resets, w
   assert.ok(w.said.includes('  the usage limit stopped the fix session: the check again at 20:51 (the limit resets 20:50)'))
 })
 
-test('the push could not: stopping', async () => {
+test('the push could not land: unpushed, so the stop line names the push', async () => {
   const w = world()
   w.moved = true
   w.rebases = [false, false]
-  assert.equal(await ship(w, BUILT), 'stopping')
+  assert.equal(await ship(w, BUILT), 'unpushed')
 })
 
 test("the fix session's task names its folder, the build folder and its one last line", () => {

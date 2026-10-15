@@ -542,7 +542,8 @@ most 3 in 12 h). Spec: `specs/tools-runner.md`.
   Pause. The watchdog sends no doctor to a runner paused by you, nor do the tests job, the errors loop and the
   watchdog's doctors wait for a runner's own Pause.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
-  (CHANGELOG.md merged by `runner/changelog-merge.py`).
+  (CHANGELOG.md merged by `runner/changelog-merge.py`), and again each time main moves while the push waits. Only a
+  replay that cannot stops the runner: "stopping: the push could not land".
 - Helpers: `runner/queue-insert.py`, `runner/queue-remove.py`, `runner/queue-order.py` (only while the runner is stopped);
   the first two share `runner/queuefile.py`'s insert and remove with the runner's apply, and `ship.py --remove` its
   remove (the item from the Bugs, the Queue or Waiting for the maintainer).

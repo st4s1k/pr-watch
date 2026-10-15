@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed Claude Code's own line in PRs and commits of PR Watch's sessions
+- **Fixed** PRs and commits made by sessions that PR Watch starts no longer end with "🤖 Generated with Claude Code"
+  or a `Co-Authored-By: Claude` trailer.
+- **Changed** Each of those sessions now starts with Claude Code's `attribution` setting off, so no skill has to
+  remember it. `pr-implement` and `pr-fix` also say it at their commit and PR steps.
+
 ## v1.173.2 · 2026-10-15
 
 ### Fixed the conflict pass being refused a git read

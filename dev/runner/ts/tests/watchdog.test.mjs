@@ -72,10 +72,10 @@ test("a runner paused by you gets no doctor until Resume, the others still do; t
 
 test('the tests job paused by you is left alone, gone too; under the header\'s Pause it is still watched', async () => {
   const up = { '.watchdog-up': 'pr-watch-tests\n' }
-  const own = watchWorld({ files: { ...up, 'PAUSED-tests': '2026-10-15T03:18:00\n' } })
+  const own = watchWorld({ tests: false, files: { ...up, 'PAUSED-tests': '2026-10-15T03:18:00\n' } })
   assert.equal(await lookOnce(own), false)
   assert.deepEqual(own.started, [])
-  const all = watchWorld({ files: { ...up, PAUSED: '' } })   // its suite finishes: a hang there still gets a doctor
+  const all = watchWorld({ tests: false, files: { ...up, PAUSED: '' } })   // its suite finishes: a hang there still gets a doctor
   await lookOnce(all)
   assert.deepEqual(all.started, [`pr-watch-tests ${NICE} /t/run-queue.sh tests`])
 })
@@ -232,7 +232,7 @@ test('a step run by hand (a push, a ship, a fix, a park) holds the doctor back u
 
 test('a lane gone with no word starts again once, one lane a look; one turned off or stopped with its reason is left',
   async () => {
-    const w = watchWorld({ lines: [ago(2, '[tools] start: First item.'), ago(1, '[tools]   build session: READY x')],
+    const w = watchWorld({ tests: false, lines: [ago(2, '[tools] start: First item.'), ago(1, '[tools]   build session: READY x')],
       files: { '.watchdog-up': 'pr-watch-tools-runner\npr-watch-tests\npr-watch-errors\n', '.off-pr-watch-errors': '' } })
     await lookOnce(w)
     assert.deepEqual(w.started.map((s) => s.split(' ')[0]), ['pr-watch-tools-runner'])
@@ -249,6 +249,17 @@ test('a lane gone with no word starts again once, one lane a look; one turned of
     await lookOnce(stopped)
     assert.deepEqual([stopped.started, stopped.tasks], [[], []])
   })
+
+test('the tests job gone with its file at running starts again at one look, said in queue.log; one turned off stays off', async () => {
+  const w = watchWorld({ tests: false, files: { 'tests-job.json': '{"state": "running", "tag": "v1.172.8"}' } })   // never seen up
+  assert.equal(await lookOnce(w), true)
+  assert.deepEqual(w.started, [`pr-watch-tests ${NICE} /t/run-queue.sh tests`])
+  assert.deepEqual(w.said, ['watchdog: the tests job stopped with no word of its own: started it again'])
+  assert.deepEqual(w.tasks, [])                     // no doctor for a loop that only needs starting
+  const off = watchWorld({ tests: false, files: { '.off-pr-watch-tests': '' } })
+  await lookOnce(off)
+  assert.deepEqual(off.started, [])
+})
 
 test('a tools runner gone while it waited for an item starts again', async () => {
   const w = watchWorld({ lines: [ago(9, '[tools] stopping: x'), ago(5, "[tools] the tools' queue is empty: waiting for an item")],

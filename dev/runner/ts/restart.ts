@@ -3,7 +3,7 @@
 // the board says "restarts after this item", never "stopping" or "stopped". One that does not run stays as it is, and
 // one you stopped after its item stays stopped.
 // Pure: the runner's world comes in as a ControlWorld, the real one from commands.mjs (controlworld.mjs).
-import { MARK, RESTART, RUNNERS, startRunner, startWatchdog, WATCHDOG, type ControlWorld } from './control.ts'
+import { MARK, RESTART, RUNNERS, startLoop, startRunner, startWatchdog, TESTS, WATCHDOG, type ControlWorld } from './control.ts'
 
 export const LOOK = 3                               // seconds between two looks at the runners that end
 
@@ -15,6 +15,12 @@ function watchdogAgain(w: ControlWorld) {
   startWatchdog(w)
 }
 
+// The tests job on the new files too, if it is gone (2026-10-15: v1.172.9 and v1.172.10 had no full test run, the job
+// had ended at 03:08 and no restart named it); one you turned off (stop-tests) stays off
+function testsAgain(w: ControlWorld) {
+  if (!w.there(`.off-${TESTS}`)) startLoop(w, TESTS)
+}
+
 // run-queue.sh restart: the watchdog at once (it never waits for a lane: one may be stuck); each runner that runs gets
 // its mark and its STOP file; the wait for them runs in its own tmux session, pr-watch-restart (the caller never
 // waits). One you stopped after its item (its STOP file there, no mark of an earlier restart) gets no mark: it ends
@@ -23,6 +29,7 @@ function watchdogAgain(w: ControlWorld) {
 export function restart(w: ControlWorld) {
   if (w.there('STOPPED')) return w.print('stopped by you: start starts everything on the new files')
   if (w.has(WATCHDOG)) watchdogAgain(w)
+  testsAgain(w)
   const found = RUNNERS.filter((r) => w.has(r.name))
   if (!found.length) return w.print('no runner runs: run-queue.sh start starts them')
   const stays = found.filter((r) => w.there(r.stop) && !w.there(MARK + r.name))
@@ -74,5 +81,6 @@ export function restartWait(w: ControlWorld) {
     if (left) w.sleep(LOOK)
   }
   watchdogAgain(w)
+  testsAgain(w)
   w.remove('.restarting')
 }

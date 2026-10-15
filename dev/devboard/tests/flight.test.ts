@@ -102,7 +102,8 @@ test('the tests job: passed with how long and when; idle waits for a release; no
   const off = must(board(STOPPED, 95), 'tests')
   expect(edgeOf(off)).toBe('warning')
   expect(texts(off).filter((t) => t.trim()).slice(0, 7).join('|'))
-    .toBe('▾ |TESTS JOB|  not running|New releases go untested.|Start it with |run-queue.sh start|.')
+    .toBe('▾ |TESTS JOB|  not running|New releases go untested.|✓| v1.72.2 passed|38 min · yesterday 23:59')
+  expect(labels(board(STOPPED, 95), 't-h')).toEqual(['Start'])             // a button, never a command to type
   expect(said(must(board({ ...RUNNING, tests_job: { ...JOB_OFF, result: null, stopped: true, tag: 'v1.72.3' } }, 95), 't-stop')))
     .toBe('It stopped during v1.72.3.')
   expect(said(must(board({ ...RUNNING, tests_job: { ...JOB, result: null, tag: '' } }, 95), 't-none'))).toBe('Nothing tested yet.')

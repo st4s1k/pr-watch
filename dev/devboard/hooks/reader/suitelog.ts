@@ -60,7 +60,7 @@ export async function suiteLog(io: Io, tag: string, given = ''): Promise<SuiteLo
   const again = await io.read(path + '.rerun')
   const rerun = again === null ? null : splitLines(again)
   const ran = !!rerun && rerun.some((l) => /^Ran [1-9]\d* tests?/.test(l)) && !rerun.some((l) => l.startsWith('ALL CHECKS PASSED'))
-  const whole = [...full, ...(rerun?.length ? ['', '── the rerun of the failed tests alone ' + '─'.repeat(40), ...rerun] : [])]
+  const whole = [...full, ...(rerun?.length ? ['', '── the rerun of the failed tests ' + '─'.repeat(40), ...rerun] : [])]
   return { tag, path: relative(path, io.tools), failed: failed(ran ? rerun! : full, f.test + '/'), log: whole.slice(-LINES),
     cut: Math.max(0, whole.length - LINES), missing: '' }
 }

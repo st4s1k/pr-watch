@@ -67,7 +67,7 @@ Layout:
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `docsweep.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
-  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
+  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
@@ -106,9 +106,10 @@ Layout:
   of them, its stages as cards where wide, as lines where narrow); an item built in parts names
   the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
   line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it, Bugs in flight under Queue (the bug
-  runner's item, its stages as In flight's, its state; red stopped, amber not running), Tests job beside them (the full
-  suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
-  queued as bug items; idle with its last result; amber when not running; Pause beside its title (Resume while you
+  runner's item, its stages as In flight's, its state; red stopped, amber not running), Tests job beside them (each
+  release's changed files' tests, the full suite once a night; its title line says which kind ran, "changed: 212
+  tests" or "nightly: full suite": running with its minutes (a full suite's of the last full suite's, with a bar),
+  passed, or failed with the tests it queued as bug items; idle with its last result; amber when not running; Pause beside its title (Resume while you
   paused it: "Paused by you since 03:18 · tests the newest release at Resume"); Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
@@ -318,13 +319,20 @@ again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-faile
 line): shipping never waits for the full suite. The tests job (tmux `pr-watch-tests`, started by `start`; the
 maintainer, 2026-10-06: "tests can be a separate parallel job on the release tag or something, and you can add
 bugfixes to the queue later")
-runs the full suite on each new release tag in ../pr-watch-work/test, one at a time (a newer tag waits; the tags in between
-are covered by it), reruns failed tests alone, puts flakes in `state/flaky.log` and queues each real failure as an S · bug
-item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;
+tests each new release tag in ../pr-watch-work/test, one at a time (a newer tag waits; the tags in between are covered by
+it). Each release runs the tests of the files changed since the last tag tested (the maintainer, 2026-10-13: "yes" to
+"test only what changed on each release with the full suite nightly"): git's changed files, mapped by PR Watch's own
+tests/changed.py (a file it maps to no test: every test; git that cannot tell: every test), test_pages.Pictures left
+out (the README pictures, 159 s), a test file the release deleted left out; none covered: passed, nothing run. A
+release whose failures wait for a newer one's run ("vY is out already") does not move `state/.changed-since`: the
+newer run counts its files from before it, so those tests run again. Once a night, from 02:00, the full suite, the
+pictures in it: on a new release, or on the newest one when none came (`state/.night-ran`: when the last one ended;
+`runner/ts/testpick.ts`, `pickworld.mjs`). It reruns the failed tests 4 at a time, puts those that pass then in
+`state/flaky.log` and queues each real failure as an S · bug item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;
 `runner/ts/bugitems.ts`). A release it cannot check out stays untested and is tried again at each look, said once
 ("tests vX: no checkout, trying again: <what git said>"); an index.lock there that no git holds, older than 10 min, is
 removed and the checkout tried once more (`runner/ts/checkout.ts`). Its state, for the devboard:
-`state/tests-job.json` (written by `runner/ts/testsjob.ts`); the last tag tested: `state/.tested-tag`; `stop-tests`
+`state/tests-job.json` (written by `runner/ts/testsjob.ts`, with each run's kind: changed or nightly); the last tag tested: `state/.tested-tag`; `stop-tests`
 ends it. While `state/.test-later` exists the build prompt says to write tests and run none.
 The runner is TypeScript, run by node (`specs/runner-typescript.md`, moved in 8 steps while it ran, done 2026-10-07):
 run-queue.sh and runner/tools-runner.sh are a few lines that hand their arguments to `runner/ts/cli.mjs`
@@ -350,7 +358,7 @@ with `--settings`, refuses a Bash or Monitor command that names NSWindow or NSAp
 `park.ts`; `shipworld.mjs`: the ship lock holds node's own pid, so a node that died lets go, and who holds it and
 what for, `<lock>/for`: "the bug runner: release v1.154.3"; one that waits says so once in queue.log; `parsefile.mjs`: one
 parse, 60 s at most); the tests job
-(`testsloop.ts`, `checkout.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`: tests/run.sh never sees
+(`testsloop.ts`, `testpick.ts`, `checkout.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`, `pickworld.mjs`: tests/run.sh never sees
 the runner's folders; `gitlock.mjs`: an index.lock's age and whether a git holds it, by lsof); the errors loop
 (`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the daily docs sweep
 (`docsweep.ts`, `docsweepworld.mjs`); the

@@ -13,11 +13,13 @@ export type TestsJobFile = {
   at?: string                   // when it was written, this Mac's time: 2026-10-07T14:41:05
   tag?: string                  // the release tag it runs, or ran last
   since?: string                // running: when the suite began
+  kind?: string                 // the run's kind: changed (the changed files' tests) or nightly (the full suite)
   failed?: string[]             // the tests that failed on <tag>
   queued?: string[]             // of those, the ones queued as bug items
   note?: string
   minutes?: number              // the last suite's minutes
-  lastDone?: { tag: string | null; state: string; at: string }   // the last suite that ended: passed or failed
+  lastDone?: { tag: string | null; state: string; at: string; kind?: string }   // the last suite that ended: passed
+                                                // or failed
 }
 
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string') : undefined)
@@ -26,14 +28,17 @@ const strings = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string =>
 export function testsJobFile(raw: unknown): TestsJobFile {
   const r = asRecord(raw)
   const out: TestsJobFile = {}
-  for (const k of ['state', 'at', 'tag', 'since', 'note'] as const) if (typeof r[k] === 'string') out[k] = r[k]
+  for (const k of ['state', 'at', 'tag', 'since', 'note', 'kind'] as const) if (typeof r[k] === 'string') out[k] = r[k]
   for (const k of ['failed', 'queued'] as const) {
     const list = strings(r[k])
     if (list) out[k] = list
   }
   if (typeof r.minutes === 'number') out.minutes = r.minutes
   const last = asRecord(r.lastDone)
-  if (typeof last.state === 'string') out.lastDone = { tag: typeof last.tag === 'string' ? last.tag : null, state: last.state, at: str(last.at) }
+  if (typeof last.state === 'string') {
+    out.lastDone = { tag: typeof last.tag === 'string' ? last.tag : null, state: last.state, at: str(last.at) }
+    if (typeof last.kind === 'string') out.lastDone.kind = last.kind
+  }
   return out
 }
 

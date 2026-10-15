@@ -1,7 +1,7 @@
 // The tests job's bug items (run-queue.sh's queue_bugs and queue_flakes). A test that failed on a release and fails
-// alone too becomes an S · bug item, "<test> fails on vX.Y.Z."; two or more in one test file become one item for the
+// in the rerun too becomes an S · bug item, "<test> fails on vX.Y.Z."; two or more in one test file become one item for the
 // file, "<file> fails on vX.Y.Z: <n> tests." (M past 3 tests; the maintainer, 2026-10-13: one build per failing test
-// file, "yes I want fast development"); a test that failed in the full run and passed alone
+// file, "yes I want fast development"); a test that failed in the run and passed in the rerun
 // goes in flaky.log and becomes one too, "<test_name> passes every time." (DECISIONS "A flaky test is a bug",
 // 2026-10-04: the maintainer's "gotta fix the flakiness"). A test queued already is said, not queued again, and takes
 // none of a run's 8 places. Pure: the runner's world (its files, git, queue-add.py) comes in as a World, the real one
@@ -43,12 +43,12 @@ export const inQueue = (queue: string, needle: string) => queue.replace(/\s+/g, 
 // The bug item of <test>, found on release <tag> at <at> ("2026-10-07 14:41"): a check of tests/run.sh, or a test
 export function bugItem(f: Failed, tag: string, at: string): Item {
   const title = `${f.test} fails on ${tag}.`
-  const found = `Found by the tests job, the full suite on release ${tag} (${at})`
+  const found = `Found by the tests job on release ${tag} (${at})`
   const why = f.test.startsWith('check.')
     ? `${found}: the check "${f.test.slice('check.'.length)}" of tests/run.sh failed, no test: ${f.error}. Every ` +
       'tests/run.sh run makes its checks first (`tests/run.sh test_decisions`). Fix what it names (the item that ' +
       'brought it: its release notes); the check stays as it is.'
-    : `${found}, and it fails alone too. First error: ${f.error}. Alone: \`tests/run.sh ${f.test}\`. Find why: the ` +
+    : `${found}, and it fails in the rerun too. First error: ${f.error}. Alone: \`tests/run.sh ${f.test}\`. Find why: the ` +
       'item that brought it (its release notes), a test written but never run, or a real break; fix the code or the ' +
       'test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.'
   return { name: 'bug-' + f.test.replaceAll('.', '-'), title, text: `**${title}** *(S · bug)* ${why}\n` }
@@ -65,8 +65,8 @@ export function fileOf(test: string): string {
 export function fileItem(file: string, fs: Failed[], tag: string, at: string): Item {
   const title = `${file} fails on ${tag}: ${fs.length} tests.`
   const tests = fs.map((f) => `\`tests/run.sh ${f.test}\` (${f.error})`).join('; ')
-  const text = `**${title}** *(${fs.length > 3 ? 'M' : 'S'} · bug)* Found by the tests job, the full suite on release ` +
-    `${tag} (${at}), and each fails alone too. One build for the file (the maintainer, 2026-10-13: "yes I want fast ` +
+  const text = `**${title}** *(${fs.length > 3 ? 'M' : 'S'} · bug)* Found by the tests job on release ` +
+    `${tag} (${at}), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13: "yes I want fast ` +
     'development"): run each test alone, find why (the item that brought it: its release notes, a test written but ' +
     'never run, or a real break), and fix the code or the test so it passes for the right reason; its assertions ' +
     `stay unless the feature changed them on purpose. The tests: ${tests}.\n`
@@ -79,19 +79,19 @@ export function flakyDays(flakyLog: string, test: string): string[] {
   return [...new Set(days.map((w) => w[0]!))].sort()
 }
 
-// The flaky item of <test>, which failed in the full run of <sha> at <at> and passed alone; <before>: its flakyDays
+// The flaky item of <test>, which failed in the run of <sha> at <at> and passed in the rerun; <before>: its flakyDays
 export function flakyItem(f: Failed, sha: string, at: string, before: string[]): Item {
   const name = shortTest(f.test)                    // module.Class.test_name's last part
   const title = `${name} passes every time.`
-  let text = `**${title}** *(S · bug)* Flaky: it failed in the full run of ${sha.slice(0, 7)} on ${at} and passed ` +
-    `alone. First error: ${f.error}. DECISIONS "A flaky test is a bug": find why it fails under load (state shared ` +
+  let text = `**${title}** *(S · bug)* Flaky: it failed in the run of ${sha.slice(0, 7)} on ${at} and passed ` +
+    `in the rerun. First error: ${f.error}. DECISIONS "A flaky test is a bug": find why it fails under load (state shared ` +
     'with another test, a wait on time, a read the test does not wait for) and fix the test or the code; its ' +
     `assertions stay. Alone: \`tests/run.sh ${f.test}\`.`
   if (before.length) text += ` Flaky before (${before.join(' ')}): rewrite it or delete it, never retry around it.`
   return { name: 'flaky-' + name, title, text: text + '\n' }
 }
 
-// queue_bugs <tag> <log>: each test in <failed> (failedLines of <log>, the rerun's) still fails alone; the new ones
+// queue_bugs <tag> <log>: each test in <failed> (failedLines of <log>, the rerun's) still fails in the rerun; the new ones
 // become bug items, one per test file (fileOf: a file with one new failure keeps that test's own item), at most
 // MOST_BUGS new items (a test queued already takes no place: the list comes in the same order each run, so the first
 // 8 would hide the rest until fixed); it stops at MOST_BUGS refused too (a broken queue-add.py); tests-job.json names
@@ -136,7 +136,7 @@ export function queueBugs(w: World, tag: string, log: string, failed: string[]) 
   }
 }
 
-// queue_flakes <sha> <log>: each test in <failed> (failedLines of the full run's <log>) passed alone in the rerun:
+// queue_flakes <sha> <log>: each test in <failed> (failedLines of the run's <log>) passed in the rerun:
 // a line in flaky.log, and a bug item unless one is queued already
 export function queueFlakes(w: World, sha: string, failed: string[]) {
   for (const line of failed) {

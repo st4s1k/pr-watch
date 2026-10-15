@@ -46,8 +46,8 @@ export const doctorPrompt = (t: string, log: string, said: string, tail: string[
   'then find why and settle it the way the maintainer would. You may: end a hung process (kill <pid>); rebase a ' +
   "built commit onto main in ../pr-watch-work/fix (keep both sides' intent; where both changed the same words for the " +
   "same reason keep main's; CHANGELOG.md: the item's '### ' section under '## Unreleased'); run tests only in " +
-  '../pr-watch-work/fix (TEST_JOBS=4, foreground; ../pr-watch-work/test belongs to the tests job, which runs the full suite on ' +
-  "each release by itself); fix the item's code or a test in ../pr-watch-work/fix and amend; ship a commit whose scripts " +
+  '../pr-watch-work/fix (TEST_JOBS=4, foreground; ../pr-watch-work/test belongs to the tests job, which tests each ' +
+  "release by itself); fix the item's code or a test in ../pr-watch-work/fix and amend; ship a commit whose scripts " +
   `parse with '${t}/run-queue.sh push <sha>' (the tests job tests its release); take an item out of the queue with ` +
   `'${t}/run-queue.sh park <sha or -> <why> [title]' when it cannot be settled tonight. A test that fails in the ` +
   'suite but passes 3 of 3 alone is a flake: it does not block, name it. Fix the cause where it lies, so it fixes ' +

@@ -1,12 +1,12 @@
-// The tests job's suite (runner/ts/suite.ts) on a made-up world: passed with its minutes, the quick checks of a release
-// that changes only text, a run or a rerun the Mac slept through, a failed check, the failed tests rerun alone by name
-// or by module, a rerun that passed (the flakes), one that ran nothing, one that failed too. The checkout before it:
+// The tests job's suite (runner/ts/suite.ts) on a made-up world: passed with its minutes, a changed run's own tests (none:
+// passed, nothing run), a run or a rerun the Mac slept through, a failed check, the failed tests rerun 4 at a time by
+// name or by module, a rerun that passed (the flakes), one that ran nothing, one that failed too. The checkout before it:
 // checkout.test.mjs. The bash side, node, git and a fake tests/run.sh: devboard/tests/test_testsjob.py. Run by node's
 // own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { failedModules, rerunOf, suite } from '../suite.ts'
+import { failedModules, JOBS, rerunOf, suite } from '../suite.ts'
 
 const SHA = 'abc1234def5678'
 const LOG = '/s/suite-abc1234.log'
@@ -20,7 +20,7 @@ const FAILED = ['== tests', ...failure('FAIL', 'test_a', 'test_x.A', 'AssertionE
   'Ran 900 tests in 500s', 'SOME CHECKS FAILED (Ran 900 tests)']
 
 // A made-up world: each run gives the next output given (none left: passed); what it said, ran, queued, flaky.log
-function world({ runs = [], changed = [], slept = [0, 0], minutes = 12 } = {}) {
+function world({ runs = [], slept = [0, 0], minutes = 12 } = {}) {
   let clock = 1000
   const sleeps = [...slept]
   const w = {
@@ -32,7 +32,6 @@ function world({ runs = [], changed = [], slept = [0, 0], minutes = 12 } = {}) {
     testsJob: () => {},
     flakyLog: () => w.flakyText,
     flaky: (line) => { w.flakyText += line },
-    changed: () => changed,
     suiteLog: (sha) => `/s/suite-${sha.slice(0, 7)}.log`,
     run: (tests, jobs, log) => {
       w.ran.push(`run ${jobs} ${log} ${tests.join(' ')}`.trim())
@@ -52,17 +51,33 @@ test('a suite that passes says its last line and its minutes', () => {
   assert.deepEqual(w.said, ['  suite abc1234: ALL CHECKS PASSED (Ran 900 tests) · 12 min'])
 })
 
-test('a release that changes only text runs the quick checks; failed, the full suite after them', () => {
-  const w = world({ changed: ['README.md', 'docs/a.md', 'skills/x/SKILL.md'], runs: [['ALL CHECKS PASSED (quick)']] })
-  assert.equal(suite(w, SHA).end, 'passed')
-  assert.deepEqual(w.ran, [`run 4 ${LOG} test_decisions test_install`])
-  assert.deepEqual(w.said, ['  quick checks abc1234 (text only): ALL CHECKS PASSED (quick)'])
-  const failedFirst = world({ changed: ['WORK.md'], runs: [['SOME CHECKS FAILED']] })
-  assert.equal(suite(failedFirst, SHA).end, 'passed')
-  assert.deepEqual(failedFirst.ran, [`run 4 ${LOG} test_decisions test_install`, `run 4 ${LOG}`])
-  const code = world({ changed: ['README.md', 'bin/x.py'] })
-  suite(code, SHA)
-  assert.deepEqual(code.ran, [`run 4 ${LOG}`])
+test("a changed run names its own tests, under its own label; the full suite's estimate is not its", () => {
+  const w = world()
+  const plan = { kind: 'changed', tests: ['errors.tests.test_plugin', 'test_architecture'], said: '' }
+  assert.equal(suite(w, SHA, plan).end, 'passed')
+  assert.deepEqual(w.ran, [`run 4 ${LOG} errors.tests.test_plugin test_architecture`])
+  assert.deepEqual(w.said, ['  changed tests abc1234: ALL CHECKS PASSED (Ran 900 tests) · 12 min'])
+  const failed = world({ runs: [FAILED] })
+  suite(failed, SHA, plan)
+  assert.equal(failed.said[0], '  changed tests abc1234 (12 min): failed test_x - rerunning 1, 4 at a time · Ran 900 tests')
+})
+
+test('a changed run no test covers: passed, nothing run', () => {
+  const w = world()
+  assert.deepEqual(suite(w, SHA, { kind: 'changed', tests: [], said: '' }), { end: 'passed', log: LOG, failed: [] })
+  assert.deepEqual([w.ran, w.said], [[], ['  changed tests abc1234: no test covers the changed files']])
+})
+
+test('a changed run the Mac slept through says its own label', () => {
+  const w = world({ runs: [FAILED], slept: [100, 161] })
+  assert.equal(suite(w, SHA, { kind: 'changed', tests: ['test_x'], said: '' }).end, 'slept')
+  assert.deepEqual(w.said, ['  changed tests abc1234: the Mac slept during the run: it does not count, run again'])
+})
+
+test("the night's run is the full suite: no names", () => {
+  const w = world()
+  suite(w, SHA, { kind: 'nightly', tests: [], said: '' })
+  assert.deepEqual(w.ran, [`run 4 ${LOG}`])
 })
 
 test('a run the Mac slept through more than a minute does not count; a minute does', () => {
@@ -91,11 +106,12 @@ test('a failed check and no failed module: its last line, the log, the check to 
   assert.deepEqual(w.said, [`  suite abc1234: SOME CHECKS FAILED (Ran 900 tests) (see ${LOG})`])
 })
 
-test('the failed tests rerun alone by name; passed alone, they are flakes', () => {
+test('the failed tests rerun by name, 4 at a time; passed then, they are flakes', () => {
   const w = world({ runs: [FAILED, PASSED] })
   assert.deepEqual(suite(w, SHA), { end: 'passed', log: LOG, failed: [] })
-  assert.deepEqual(w.ran, [`run 4 ${LOG}`, `run 1 ${LOG}.rerun test_x.A.test_a`])
-  assert.deepEqual(w.said, ['  suite abc1234 (12 min): failed test_x - rerunning 1 alone',
+  assert.equal(JOBS, 4)
+  assert.deepEqual(w.ran, [`run 4 ${LOG}`, `run 4 ${LOG}.rerun test_x.A.test_a`])
+  assert.deepEqual(w.said, ['  suite abc1234 (12 min): failed test_x - rerunning 1, 4 at a time · Ran 900 tests',
     '    FAIL test_x.A.test_a: AssertionError: 1 != 2', '  rerun passed: flakes under load', '  flaky test_a: bugs place 1 of 1'])
   assert.equal(w.flakyText, '2026-10-07 14:41 abc1234 test_x.A.test_a\n')
   assert.equal(w.added[0].title, 'test_a passes every time.')

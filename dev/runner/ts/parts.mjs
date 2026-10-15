@@ -38,7 +38,7 @@ export const PARTS = {
     if (!isTestsJobStep(step)) return wrong(STEPS)  // tests-job.json after that step of the tests job
     testsState(file, step, tag, detail)
   } },
-  'queue-flakes': { args: '<sha> <suite log>', run: ([sha, log]) => {   // each test that passed alone: flaky.log,
+  'queue-flakes': { args: '<sha> <suite log>', run: ([sha, log]) => {   // each test that passed in the rerun: flaky.log,
     queueFlakes(bugWorld(f), sha, failedLines(logLines(log)))           // a bug item
   } },
   session: { args: '<label> <folder> <end file> <prompt>', run: async ([label, folder, end, prompt]) => {

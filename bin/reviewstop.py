@@ -6,7 +6,8 @@ a window's end (bin/background.py), the watcher's marks and state (prwatch), you
 (bin/devhands.py) and the automatic update's next try (bin/jobwait.py). Each goes through its module at call time, so
 a test's patch reaches it; background and the others are imported there, since they import the old names, which
 import this. Importing it registers the short passes' kinds (bin/shortpass.py): a process that loads no background,
-such as `bin/jobwait.py retry`, still tells a conflict pass from a review."""
+such as `bin/jobwait.py retry`, still tells a conflict pass from a review. Its parts for the queue, the starts and
+the turn (bin/reviews/topqueue.py's QueueTop) are bin/queuetop.py's."""
 import os
 import sys
 
@@ -15,6 +16,15 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
 import refusals  # noqa: E402
 import shortpass  # noqa: E402,F401  (the kinds the top registers)
+from queuetop import (  # noqa: E402,F401  (QueueTop's parts: the queue's, the starts' and the turn's)
+    WATCH, OUTSIDE, FULL_REVIEW, MINE_OFF, MINE_KEY, CLONING, FETCHING, STARTING, clock, gh, gh_text, gh_path,
+    quiet_minutes, review_state_file, working_hours, review_decision, overdue, interval_of, reread, reread_repo,
+    count_auto, claims_dir, fold_finished, login_ready, full_review, full_flag, full_due, switch_off, switch_author,
+    switch_reason, mine_off, reviewed_at, private_kind, private_prompt, private_tools, private_flags, owed_lines,
+    review_tools, review_flags, spec_sites, pass_kind, job_of, job_finished, kept_place, stop_over, try_again,
+    make_folder, record_found, preparing_at, prepared, tidy_clone, every_pr, start_round, not_started, started_again,
+    pr_key, go_on_next, paused, pause_turn, pause_ends, pause_after, plan_holds, plan_turn, take_off_lock, queue_of,
+    told_refusals, settle_reopened, keep_timer)
 
 SOURCE, DONE_FILE, QUIET_FILE = refusals.SOURCE, prwatch.DONE_FILE, prwatch.QUIET_FILE
 
@@ -85,8 +95,8 @@ def mark_of(folder, name):
     return prwatch.mark_of(folder, name)
 
 
-def live_claims(config):
-    return prwatch.live_claims(config)
+def live_claims(config, now=None):
+    return prwatch.live_claims(config, now)
 
 
 def agent_loaded(label):

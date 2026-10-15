@@ -3,8 +3,9 @@ runs in Claude Code sessions. Moved in parts: here are a pass's six steps, its s
 its card shows, a PR's mark, what the review did, a session's tool calls, the model per kind of session and Claude
 Code's own, the sessions' log and memory, the switches that take PRs off the queue, the state folder's records, and the
 sessions' files: the running jobs and their links, a first prompt, what a running review reads, a start between two
-checks, a finished window's end and the rogue sessions. The queue, the starts, the tmux sessions and their turn stay
-at the top for the next parts (bin/background.py): what the sessions' files need of them comes in as a Top (top.py).
+checks, a finished window's end and the rogue sessions, and the queue, its order, the start step, one session's start,
+a pass's folder and end, and the sessions' turn. Reopening a closed session, the review timer and the listing stay at
+the top for the last part (bin/background.py): what the plugin needs of the top comes in as a Top (top.py).
 
 It hooks Save's two points (register()); the top calls the rest of what it gives here. Each name is typed where it is
 defined; tests/typecheck.py checks the types."""
@@ -12,9 +13,10 @@ import sys
 import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from reviews import (actions, calls, claudedefaults, firstprompt, history, jobfiles, jobwait, lockbody,  # noqa: E402
-                     memory, messages, models, passcard, passloop, passmark, readsnow, records, rogue, sessionend,
-                     startsoon, steps, stepsfile, switchoff, workflows)
+from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, jobfiles, jobwait,  # noqa: E402
+                     launch, lockbody, memory, messages, models, passcard, passend, passloop, passmark, queue,
+                     queueorder, readsnow, ready, records, rogue, sessionend, startpick, startsoon, startstep, steps,
+                     stepsfile, switchoff, turn, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
     from core.host import Host
@@ -108,3 +110,29 @@ finished_line, window_ended, forget_ended, past_session, end_when_clean = (
 rogue_windows, rogue_scan, rogue_rows, rogue_check, rogue_count = (rogue.windows, rogue.scan, rogue.rogues,
                                                                    rogue.check, rogue.count)
 own_parts, held_sessions, end_rogue = rogue.own, rogue.records, rogue.end_it
+# whether review sessions may start, why not (the fix for each), a pass's minutes, a record's time stamp
+sessions_on, skill_path, minutes_of, record_stamp = ready.active, ready.skill_file, ready.minutes, ready.stamp
+say_mended, MISSING_TOOLS = ready.mended, ready.MISSING   # a review sessions' error that works again (planlimit.py)
+# the queue: a PR put in line, an event of its author's, what is shown, what leaves with a stopped pass
+put_in_line, by_author, shown_in_line, drop_hidden, pass_noun = (queue.queue, queue.by_author, queue.shown,
+                                                                  queue.drop_hidden, queue.noun)
+# its order: Review now first, your own order (the drag), Go first
+in_order, asked_ahead, placed, in_line, hurry, reorder = (queueorder.in_order, queueorder.ahead, queueorder.placed,
+                                                           queueorder.in_line, queueorder.hurry, queueorder.reorder)
+# a pass's folder: its repo's own, or pr-watch's clone and a worktree of it per pass, trusted by Claude Code
+checkout, own_copy, drop_copy, exclude_claude, trust_folder = (folders.checkout, folders.own_copy, folders.drop_copy,
+                                                                folders.exclude_claude, folders.trust)
+# one session's start: Claude Code in tmux with its prompt, its list and its hook
+start_session, prompt_of, spelled, pane_path, session_env = (launch.start, launch.prompt_of, launch.spelled,
+                                                             launch.pane_path, launch.session_env)
+REVIEW_PROMPT = launch.PROMPT
+# the start step: the sessions' turn, then the next queued PRs while a queue has a free worker
+tick, slots, folder_of, start_next = startstep.tick, startstep.slots, startstep.folder_of, startstep.start_next
+take_next, start_decision, switched_off, nothing_new = (startpick.take_next, startpick.start_decision,
+                                                         startpick.switched_off, startpick.nothing_new)
+# a pass's end: its claims, its lock taken off, its repo, the end and the begin its session says
+claims_of, end_pass, repo_of, pass_ended, pass_begun = (passend.claims_of, passend.end_pass, passend.repo_of,
+                                                         passend.ended, passend.begun)
+# the sessions' turn: the time limit, a session that died, a window that closes, the refused steps, a recheck
+settle, settle_one, refused, recheck_ended = turn.settle, turn.settle_one, turn.refused, turn.recheck_ended
+ASK_MINUTES = turn.ASK_MINUTES

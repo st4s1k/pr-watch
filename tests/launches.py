@@ -1,4 +1,4 @@
-"""A background session started under mocks (bin/background.py start()): no tmux, no Claude, nothing on the screen.
+"""A background session started under mocks (bin/reviews/launch.py start()): no tmux, no Claude, nothing on the screen.
 What it hands tmux's new-session, to read the session's prompt and flags."""
 import os
 import subprocess
@@ -8,7 +8,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 from core import tmux, tools  # noqa: E402
 import background  # noqa: E402
-from reviews import firstprompt  # noqa: E402
+from reviews import firstprompt, jobfiles  # noqa: E402
 
 CLAUDE = "/usr/local/bin/claude"
 TMUX_MAX = 16 * 1024                                   # what tmux sends its server at once, at most: "command too long"
@@ -25,7 +25,7 @@ def new_session(config, repo, entry, where, now, session, here, raw=False):
     with mock.patch.object(tmux, "run", side_effect=answer), \
             mock.patch.object(tools, "find", return_value=CLAUDE), \
             mock.patch.object(background.health, "ready", return_value=(True, "")), \
-            mock.patch.object(background.jobfiles, "link", return_value=here):
+            mock.patch.object(jobfiles, "link", return_value=here):
         background.start(config, repo, entry, where, now, session)
     args = list(next(call for call in calls if call[0] == "new-session"))
     return args if raw else run_as(args)

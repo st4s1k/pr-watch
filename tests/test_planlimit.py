@@ -24,6 +24,8 @@ import passstop  # noqa: E402
 import planlimit  # noqa: E402
 import prwatch  # noqa: E402
 import queueplace  # noqa: E402
+from reviews import jobfiles, queue, ready, startsoon, startstep  # noqa: E402
+import stoppedlock  # noqa: E402
 
 AT = "2026-10-06T10:00:00Z"                            # 13:00 in Chisinau (UTC+3 in October)
 NINE_PM = "2026-10-06T18:00:00Z"                       # "resets 9pm (Europe/Chisinau)"
@@ -60,7 +62,7 @@ class Turn(unittest.TestCase):
         mock.patch.object(tmux, "server_of", return_value=tmux.SERVER).start()   # its window is up
         mock.patch.object(tmux, "dead", return_value=None).start()                     # and Claude Code in it
         mock.patch.object(tmux, "kill").start()
-        self.take_off = mock.patch.object(background.stoppedlock, "take_off", return_value=("", "")).start()
+        self.take_off = mock.patch.object(stoppedlock, "take_off", return_value=("", "")).start()
         mock.patch.object(background.prwatch, "fold_finished", return_value=(None, "")).start()
 
     def record(self, repo="api", pr=215, **more):
@@ -170,11 +172,11 @@ class Turn(unittest.TestCase):
         record = self.record()
         self.log(record, entry("assistant", SAID, "rate_limit"))
         background.settle_one(self.config, {record["name"]: record}, record["name"], at(4))
-        with mock.patch.object(background, "lacking"), mock.patch.object(background, "settle_waits", return_value=[]), \
+        with mock.patch.object(ready, "lacking"), mock.patch.object(queue, "settle_waits", return_value=[]), \
                 mock.patch.object(background, "settle_reopened", return_value=[]), \
-                mock.patch.object(background.jobfiles, "prune"), mock.patch.object(background.startsoon, "stepped"), \
+                mock.patch.object(jobfiles, "prune"), mock.patch.object(startsoon, "stepped"), \
                 mock.patch.object(background.prwatch, "reread", side_effect=lambda config, *repo: config), \
-                mock.patch.object(background, "start_next", return_value=[("api PR 215: started", None)]) as start:
+                mock.patch.object(startstep, "start_next", return_value=[("api PR 215: started", None)]) as start:
             self.assertEqual(background.tick(self.config, {}, now=at(10)), [])
             start.assert_not_called()
             reset = prwatch.parse_stamp(NINE_PM)

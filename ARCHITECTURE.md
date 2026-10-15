@@ -189,9 +189,13 @@ Wave 1 of the move-outs (four built side by side, then merged):
   what a running review reads (`readsnow.py`), a start between two checks (`startsoon.py`), a finished window's end
   (`sessionend.py`) and the rogue sessions (`rogue.py`). What they need of the top comes in as a `Top`
   (`bin/reviews/top.py`), which the app gives as `bin/reviewstop.py`; their old names at the top are bound to it for
-  their callers, and `bin/jobwait.py` keeps its command line, whose path an older install runs. Left at the top: the
-  queue, the starts, the turn and reopen (`bin/background.py`) and `bin/review-status.py`'s loop: they move in its
-  next builds.
+  their callers, and `bin/jobwait.py` keeps its command line, whose path an older install runs. The fourth took in
+  the queue (`queue.py`, `queueorder.py`), the start step (`startstep.py`, `startpick.py`), one session's start
+  (`launch.py`), a pass's folder and end (`folders.py`, `passend.py`), the sessions' turn (`turn.py`) and whether
+  sessions may start (`ready.py`). What they need of the top is the Top's `QueueTop` (`bin/reviews/topqueue.py`),
+  which the app gives from `bin/queuetop.py`; `bin/background.py` keeps their old names, bound to it. Left at the top:
+  Stop and Close, Review now, reopen, the review timer and the listing (`bin/background.py`) and
+  `bin/review-status.py`'s loop: they move in its last build.
 
 The short passes (`bin/shortpasses/`): the kinds' table, their commands as `watch-prs.py` runs them, a pass decided
 as an event and the looks, a step of the watcher's check. Each kind registers in the table, and its own pass stays
@@ -300,6 +304,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/pushready.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pushseen.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/queueplace.py` | `bin/reviews/` | reviews, the rest |
+| `bin/queuetop.py` | the host | none: it stays |
 | `bin/readsnow.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/reapply.py` | the host | none: it stays |
 | `bin/rebasenow.py` | the host | none: it stays |
@@ -397,8 +402,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 
 Each is a queue item: "Move-out: " and the name in the table. Its size, and what it waits for (its "Pinned: after"):
 
-- reviews into a plugin, part 2 (L), queued: built in 5 parts, parts 1 (Claude in core) and 2 (Save and Claude
-  Code's defaults) built.
+- reviews into a plugin, part 2 (L), queued: built in 5 parts, parts 1 (Claude in core), 2 (Save and Claude Code's
+  defaults), 3 (the sessions' files) and 4 (the queue and the starts) built.
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
 - rebase, the rest (S).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).

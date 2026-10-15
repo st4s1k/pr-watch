@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket moves to In Progress when PR Watch's session starts on it
+- **Changed** Your ticket now moves from To Do to In Progress once PR Watch's session on it starts, not at
+  **Build it**. Your team sees it taken while the session plans.
+- **Changed** The move comes at the next check, after your **Start** or after **Plan**. It moves a ticket only from
+  To Do, and only once. **Build it**, **Stop** and **Resume** move nothing.
+- **Changed** A session that already runs when you update moves its ticket at the first check after the update.
+- **Changed** When Jira does not answer, the Errors panel says so and the next check tries again.
+- **Added** A switch in Settings › Tickets, **In Progress when it starts**, on by default. Off, PR Watch never moves a
+  ticket. Its key is `tickets.in_progress_at_start`.
+
 ## v1.172.13 · 2026-10-15
 
 ### A ticket session does what your answer on My tickets asks, a GitHub or Jira comment included

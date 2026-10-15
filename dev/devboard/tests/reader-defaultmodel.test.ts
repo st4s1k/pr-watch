@@ -21,10 +21,10 @@ function answer(files: Record<string, string>, stamp: string, how: string, lane:
   if (effort) files[base + '.effort'] = effort + '\n'
 }
 
-// The runners' settings: each lane's model, the default where not given
-const set = (models: Partial<Record<'' | 'bugs' | 'tools', string>> = {}): Settings => ({
-  '': { ...DEFAULT, model: models[''] ?? 'default' }, bugs: { ...DEFAULT, model: models.bugs ?? 'default' },
-  tools: { ...DEFAULT, model: models.tools ?? 'default' } })
+// The runners' settings: each lane's build model, "default" where not given
+const lane = (model: string | undefined) => ({ ...DEFAULT, build: { ...DEFAULT.build, model: model ?? 'default' } })
+const set = (models: Partial<Record<'' | 'bugs' | 'tools', string>> = {}): Settings =>
+  ({ '': lane(models['']), bugs: lane(models.bugs), tools: lane(models.tools) })
 
 // A world with Claude Code's folder at CLAUDE, and ANTHROPIC_MODEL when given
 const world = (files: Record<string, string>, model?: string) =>
@@ -47,6 +47,14 @@ test('the latest default session of each lane says its model', async () => {
   answer(files, '20261007-050000', 'default · low · workflows off', 'bugs')                            // no init seen yet
   answer(files, '20261007-060000', 'default · low · workflows off', 'tools', 'claude-sonnet-5-5')       // the tools runner's
   expect(await models(files)).toEqual({ '': 'Opus 5.5', bugs: 'Fable 5.1', tools: 'Sonnet 5.5' })
+})
+
+test('a .how from 2026-10-15 on starts with the stage (plan, build, retry): it is read as the same', async () => {
+  const files: Record<string, string> = {}
+  answer(files, '20261015-010000', 'plan · default · high · workflows off', 'runner', 'claude-opus-5-5')
+  answer(files, '20261015-020000', 'build · sonnet · high · workflows off', 'runner', 'claude-sonnet-5-5')    // --model
+  answer(files, '20261015-030000', 'retry · opus · high · workflows off', 'bugs', 'claude-opus-5-1')
+  expect(await models(files)).toEqual({ '': 'Opus 5.5', bugs: '', tools: '' })
 })
 
 test("before any such session, Claude Code's own setting says the model", async () => {

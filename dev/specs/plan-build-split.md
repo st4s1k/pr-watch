@@ -84,4 +84,25 @@ parks, and items stopped. Report to the maintainer in %.
 
 ## Built
 
-(to fill in by the build)
+2026-10-15, by the tools runner (Sonnet 5.5).
+
+- `runner/settings.py`: the per-lane shape `{plan, build, workflows}`, "by-size" in the efforts, an old one-model lane
+  read as above; `--stage` and `--size`. Tests: `devboard/tests/test_settings.py`.
+- `runner/ts/session.ts`: `settings(stage, size)`, the stage by label, `opts.retry` (Opus, high), the stage first in
+  the `.how`, the plan sessions and failed builds on its fourth and fifth lines, the model back in the end. Tests:
+  `runner/ts/tests/session.test.mjs`.
+- `runner/ts/plan.ts` (new): `planAndBuild`, used by `buildloop.ts` and `toolsloop.ts`: the plan session (M and larger),
+  the PLAN NOTE, "plan wrong" once, the retry on Opus. `runner/prompt-plan.md` (new), `ts/planworld.mjs` (the plan files
+  in `state/plans/`). Tests: `plan.test.mjs`, `buildloop.test.mjs`, `toolsloop.test.mjs`.
+- `ship.ts` and `toolsland.ts`: a fix that does not finish, or leaves the check failing, gets one more on Opus. Tests:
+  `ship.test.mjs`, `toolsland.test.mjs`.
+- `prompt.md` and `prompt-tools.md` step 4: the review subagent's call carries `model: "opus"` and `effort: "high"`.
+- The board: `settings.ts`, `reader/sessionsettings.ts`, `components/SessionSettings.tsx` (a block a runner, two lines),
+  `reader/defaultmodel.ts` and `components/Watch.tsx` (the stage first in the `.how`), `reader/sessionlane.ts` (a plan
+  session is its runner's), `reader/buildcosts.ts` and `usage/buildcost.py` (a build's cost adds its plan and failed
+  builds). Version 1.49.0.
+- Left as the spec allows: an S item has no plan session; the feature and bug runners' In flight rows show no stage of
+  their own (their Watch header and queue.log say `plan session`, then `build session`); the retry always runs on
+  Opus, high, with workflows off.
+- After a week shipped: cost per item, time per item, parks and stops against the week before, told to the maintainer
+  in %.

@@ -67,7 +67,7 @@ class Session(Home):
         self.assertEqual(call["pidfiles"], [os.path.basename(answer) + ".pid"])  # Pause and Stop end it by that pid
         self.assertTrue(any(re.search(r"live\.py \S+ build$", c) for c in call["beside"]), call["beside"])
         self.assertFalse([n for n in os.listdir(os.path.join(self.t, "sessions")) if n.endswith(".pid")])   # gone after
-        self.assertRegex(self.log(), r"  build session: READY abc1234 build · .* · default · default · workflows off\n")
+        self.assertRegex(self.log(), r"  build session: READY abc1234 build · .* · opus · high · workflows off\n")
 
     def test_its_settings_run_the_tools_screen_guard_which_refuses_open_and_lets_the_headless_browser_through(self):
         self.session("triage")

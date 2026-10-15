@@ -4,7 +4,9 @@
 // "M units since" (that counts every session on the Mac at once). The size and kind from WORK.md or work.md as the
 // build found it (git history). A build is read once, when its answer says READY, and kept in state/.build-costs.json
 // with the newest KEPT; a long log takes a few reads, so a read takes at most NEW of them. How long each took: from its
-// answer file's name (when its session started) to the answer's last write (when it said READY).
+// answer file's name (when its session started) to the answer's last write (when it said READY). A build that follows
+// plan sessions or took over from failed builds adds their cost: its .how names them (4th line the plan sessions' answer
+// files, 5th the failed builds'; runner/ts/session.ts), so an item's plan and retry are in its cost.
 import { tagOf } from './items.ts'
 import { sizeKind } from './shipping.ts'
 import { unitsOf } from './cost.ts'
@@ -31,6 +33,21 @@ async function took(io: Io, answer: string): Promise<number | null> {
   if (!m || !at) return null
   const [y, mo, d, h, mi, sec] = m.slice(1).map((x) => Number(x || 0)) as [number, number, number, number, number, number]
   return round((at.mtimeMs - new Date(y, mo - 1, d, h, mi, sec).getTime()) / 60000, 1)
+}
+
+// What the sessions named on the .how's 4th and 5th lines cost together, M units: each by its answer file's name in the
+// same folder; one with no session id or no log is nothing (a plan whose log is gone), one not read whole is null
+async function namedCost(io: Io, f: Files, how: string[]): Promise<number | null> {
+  let units = 0
+  for (const name of [how[3] ?? '', how[4] ?? ''].flatMap((l) => l.split(/\s+/)).filter((n) => /^[\w.-]+$/.test(n))) {
+    const sid = lastLine((await io.read(f.answers + '/' + name + '.sid')) ?? '')
+    for (const path of sid ? await logsOf(io, sid, '') : []) {
+      const read = await unitsOf(io, path)
+      if (read === null) return null
+      units += read
+    }
+  }
+  return units / 1e6
 }
 
 // The item's size and kind: pr-watch's builds from WORK.md (shipping.ts), the tools' from work.md, as each was built
@@ -61,9 +78,12 @@ async function readBuild(io: Io, f: Files, answer: string): Promise<Kept | null>
     units += read
   }
   if (!logs.length) return { units: null }
-  const lane = (splitLines((await io.read(answer + '.how')) ?? '')[1] ?? '').trim()
+  const how = splitLines((await io.read(answer + '.how')) ?? '')
+  const lane = (how[1] ?? '').trim()
+  const named = await namedCost(io, f, how)
+  if (named === null) return { units: null }
   const [size, kind] = await tagged(io, f, lane, sha, item)
-  return { units: units / 1e6, size, kind, minutes: await took(io, answer) }
+  return { units: units / 1e6 + named, size, kind, minutes: await took(io, answer) }
 }
 
 // The builds that finished, oldest first, each one's own cost in M units with its size and kind, and how long it took

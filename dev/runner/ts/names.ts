@@ -3,6 +3,10 @@
 // A sha as queue.log names it: its first 7 characters
 export const short = (sha: string) => sha.slice(0, 7)
 
+// A branch name's part from an item's title: "the-runner-in-typescript-step-7-the-buil"
+export const slugOf = (title: string) =>
+  title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '')
+
 // A folder's name, as the prompts name it (../<name>): what follows its last /
 export const nameOf = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1)
 // A work folder as a session in the clone names it: ../pr-watch-work/<name> (the runner's fillPrompt puts the full

@@ -10,9 +10,11 @@ import { BoardCard } from '../ui/layers.tsx'
 
 type WatchProps = { sessions: RunnerSession[]; lane: '' | 'bugs'; width: number }
 
-// What the session is, in a few words: "build session · opus · xhigh · workflows off · 12 min · 1.40 M units"
+// What the session is, in a few words: "build session · opus · xhigh · workflows off · 12 min · 1.40 M units". Its
+// .how starts with its stage (plan, build, retry): said once when it is the label's, else after it ("build session ·
+// retry · opus · high …")
 const about = (s: RunnerSession) =>
-  s.label + ' session · ' + (s.how ? s.how + ' · ' : '') + s.minutes + ' min' + (s.cost != null ? ' · ' + s.cost.toFixed(2) + ' M units' : '')
+  s.label + ' session · ' + (s.how ? s.how.replace(new RegExp('^' + s.label + ' · '), '') + ' · ' : '') + s.minutes + ' min' + (s.cost != null ? ' · ' + s.cost.toFixed(2) + ' M units' : '')
 
 export function Watch({ sessions, lane, width }: WatchProps) {
   const iw = inside(width)

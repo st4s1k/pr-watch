@@ -19,6 +19,7 @@ export function shipKit() {
     moved: false,                                    // main moved since the item's base: no sha is on top of it
     rebases: [],                                     // git's rebase at each try, true when none left
     sessions: [],                                    // each session's end ({ result, limited, offline }), in order
+    opts: [],                                        // each session's opts (a retry: { retry: true })
     pushes: [],                                      // each push, true when none left
     changelog: '## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n',
     tag: 'v1.2.3',
@@ -33,11 +34,12 @@ export function shipKit() {
     noTree: false,                                   // the fix folder cannot be checked out
     say: (line) => w.said.push(line),
     sleep: (s) => w.slept.push(s),
-    session: async (task, label) => {
+    session: async (task, label, opts = {}) => {
       step(`session ${label}`)
+      w.opts.push(opts)
       w.tasks.push(task)
       return { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, limitWait: NO_RESET,
-        ...w.sessions.shift() }
+        model: 'opus', ...w.sessions.shift() }       // opus: no retry unless a test says another model
     },
     hold: (doing) => {
       step('hold')

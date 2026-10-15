@@ -19,6 +19,7 @@ import { groomWorld } from './groomworld.mjs'
 import { nowNamed } from './inbox.ts'
 import { keepWork } from './keepwork.mjs'
 import { park } from './park.ts'
+import { planWorld } from './planworld.mjs'
 import { pushQueueChange } from './push.ts'
 import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
@@ -91,6 +92,7 @@ export function buildWorld(f) {
   return {
     ...pass,
     ...saveWorld(f),
+    ...planWorld(f),
     lane: f.lane,
     dev: f.dev,
     list: lane.list,

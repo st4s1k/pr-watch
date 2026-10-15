@@ -15,7 +15,7 @@
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
 import { pushWait } from './push.ts'
-import type { SessionEnd } from './session.ts'
+import type { SessionEnd, SessionOpts } from './session.ts'
 import { type ClashWorld, rebaseSettled } from './versionclash.ts'
 import type { WaitsWorld } from './waits.ts'
 
@@ -43,7 +43,7 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   t: string                                         // the tools root in the live folder: the clone's dev/
   wt: string                                        // the item's worktree: ../pr-watch-work/tools
   flight(args: string[]): void                      // runner/tools-flight.py <args>: the board's Tools In flight
-  session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the worktree
+  session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in the worktree
   read(path: string): string                        // '' when none
   head(dir: string): string                         // the sha checked out there
   fetch(): void                                     // git fetch origin: main as GitHub has it
@@ -72,6 +72,8 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   subject(sha: string): string
   body(sha: string): string                         // its message after the title
   dropTree(branch: string): void                    // the worktree gone, and <branch> with it when named
+  cleanTree(): void                                 // the worktree as its branch's last commit: a fix cut short left it
+                                                    // half done (a rebase given up, files changed or new)
   keepLeft(): void                                  // a rebase there given up, what it has uncommitted committed on its
                                                     // branch
   deleteBranch(branch: string): void
@@ -245,9 +247,11 @@ export function parkItem(w: LandWorld, item: string, branch: string, why: string
   w.dropTree('')
 }
 
-// The runner's own check, one fix session when it fails, then the landing; else parked
+// The runner's own check, one fix session when it fails (a fix that fails or does not make it pass gets one more, on
+// Opus, high, unless it ran on Opus), then the landing; else parked
 export async function land(w: LandWorld, item: string, branch: string) {
   const log = `${w.t}/sessions/tools-check-${branch.replace(/^tools\//, '')}.log`
+  let last = false                                  // the fix session that ran was the last to try (an Opus one)
   for (let fixes = 0, passed = ''; ;) {
     w.flight(['check', '--note', "the runner's own check"])
     const v = verify(w, branch, log, passed)
@@ -267,10 +271,21 @@ export async function land(w: LandWorld, item: string, branch: string) {
       return
     }
     if (v.clash) return parkItem(w, item, branch, v.why)
-    if (fixes >= 1) return parkItem(w, item, branch, `${v.why} after a fix session (log: ${log})`)
+    if (fixes >= 1 && last) return parkItem(w, item, branch, `${v.why} after a fix session (log: ${log})`)
+    const retry = fixes >= 1                        // the first fix did not make it pass
+    if (retry) w.cleanTree()
     fixes = 1
-    w.flight(['check', '--note', `a fix session: ${v.why}`])
-    const end = await w.session(fixPrompt(w.t, w.wt, item, branch, v.why, log), 'fix')
+    w.flight(['check', '--note', `${retry ? 'one more fix session, on Opus' : 'a fix session'}: ${v.why}`])
+    const task = fixPrompt(w.t, w.wt, item, branch, v.why, log)
+    let end = await w.session(task, 'fix', { retry })
+    last = retry || /opus/i.test(end.model)
+    if (!last && !end.limited && !end.offline && !end.result.startsWith('READY')) {
+      w.say('  the fix session did not finish: one more, on Opus, high')
+      w.flight(['check', '--note', `one more fix session, on Opus: ${v.why}`])
+      w.cleanTree()
+      end = await w.session(task, 'fix', { retry: true })
+      last = true
+    }
     if (end.result.startsWith('READY')) continue
     if (end.result) return parkItem(w, item, branch, `the fix session says: ${said(end.result)}`)
     if (end.limited || end.offline) {
@@ -278,6 +293,7 @@ export async function land(w: LandWorld, item: string, branch: string) {
         : '  the fix session was cut off (the network): the check again in 30 min')
       w.sleep(end.limited ? end.limitWait.seconds : CUT_WAIT)
       fixes = 0
+      last = false
       continue
     }
     return parkItem(w, item, branch, 'the fix session did not finish (no result line)')

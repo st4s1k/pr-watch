@@ -8,10 +8,11 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildLoop, buildPrompt, NET_WAIT } from '../buildloop.ts'
+import { buildLoop, buildPrompt, NET_WAIT, planPrompt } from '../buildloop.ts'
 import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
+import { planNote } from '../plan.ts'
 import { LOOK } from '../waits.ts'
 
 const STOP = '/s/STOP'
@@ -27,6 +28,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
+    size: 'S',                                       // every item's size: an S item has no plan session
     steps: [], said: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
     titles: [], kept: [],                            // the title each ship and park was handed; each keep
     came: (file) => file === STOP && w.stopping,
@@ -60,7 +62,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
       if (item === undefined) w.stopping = true
       const [title, body, next] = Array.isArray(item) ? item : [item, 'x', '']
       const doing = next ? `## In progress\n\nNext: ${next}\n\n` : ''
-      return title ? `${doing}## ${w.list} (in order)\n\n1. **${title}** *(S · bug)* ${body}\n` : ''
+      return title ? `${doing}## ${w.list} (in order)\n\n1. **${title}** *(${w.size} · bug)* ${body}\n` : ''
     },
     idle: () => w.idling,
     setIdle: (on) => {
@@ -70,10 +72,17 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     pull: () => {},
     prompt: () => 'PROMPT\n',
     testLater: () => false,
-    session: async (task, label) => {
+    planFile: (slug) => `/t/state/plans/${lane || 'runner'}-${slug}.md`,
+    planPrompt: () => 'PLANPROMPT\n',
+    read: () => w.plan,
+    plan: 'THE PLAN',                                // what a plan file holds when read
+    opts: [],                                        // each session's opts
+    session: async (task, label, opts = {}) => {
       step(`session ${label}`)
       w.tasks.push(task)
-      const end = { result: '', answer: '/t/a.txt', limited: false, offline: false, limitWait: NO_RESET, ...sessions.shift() }
+      w.opts.push(opts)
+      const end = { result: '', answer: '/t/a.txt', limited: false, offline: false, limitWait: NO_RESET, model: 'opus',
+        ...sessions.shift() }
       if (end.stop) w.stopping = true
       return end
     },
@@ -395,4 +404,45 @@ test("before each build, what the build folder has uncommitted goes on a branch,
   assert.equal(await buildLoop(failed, ''), 'done')                 // said; the build runs and its step 1 says more
   assert.deepEqual(failed.said.slice(0, 2), [`could not keep what dev had uncommitted (git -C ${DEV} status)`,
     'start: First.'])
+})
+
+test('an M item: a plan session first (the base to read at, the plan file), then the build with the plan in its prompt', async () => {
+  const file = '/t/state/plans/runner-first.md'
+  const w = world({ items: ['First.', ''], sessions: [{ result: `READY ${file}` }, ready('sha1', 'First.')] })
+  w.size = 'M'
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.steps.slice(4, 7), ['session plan', 'session build', 'ship sha1'])
+  assert.equal(w.tasks[0], planPrompt('PLANPROMPT\n', 'main0', DEV, false, file, '', 'First.'))
+  assert.match(w.tasks[0], /git -C \.\.\/pr-watch-work\/dev checkout --detach main0.* Write the plan to \/t\/state\/plans\/runner-first\.md\./)
+  assert.equal(w.tasks[1], buildPrompt('PROMPT\n', 'main0', DEV, false, false, 'First.') +
+    planNote('THE PLAN', 'FAILED <your item\'s title> · '))
+  assert.deepEqual(w.opts.map((o) => o.size), ['M', 'M'])
+  assert.deepEqual(w.opts[1].plans, ['a.txt'])                    // the plan's answer file, for the build's cost
+})
+
+test('the bug runner plans in its own folder, its plan file named for it; a plan that is wrong once is made again', async () => {
+  const file = '/t/state/plans/bugs-first.md'
+  const w = world({ lane: 'bugs', items: ['First.', ''], sessions: [{ result: `READY ${file}` },
+    { result: 'FAILED First. · plan wrong: no such file' }, { result: `READY ${file}` }, ready('sha1', 'First.')] })
+  w.size = 'M'
+  assert.equal(await buildLoop(w, ''), 'stopped')                 // the bug runner waits for a bug: STOP ends it
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('session')), ['session plan', 'session build', 'session plan',
+    'session build'])
+  assert.match(w.tasks[0], /You are the BUG runner: your folder is \.\.\/pr-watch-work\/bugs/)
+  assert.equal(w.tasks[2], planPrompt('PLANPROMPT\n', 'main0', DEV, true, file, 'no such file', 'First.'))
+  assert.equal(w.kept.length, 2)                                  // the folder kept clean before the second round
+})
+
+test('a build that fails on a cheaper model gets one more on Opus, high; its READY ships; on Opus none', async () => {
+  const w = world({ items: ['First.', ''], sessions: [{ result: 'FAILED First. · red', model: 'sonnet' },
+    ready('sha1', 'First.')] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, true])
+  assert.deepEqual(w.steps.slice(4, 7), ['session build', 'session build', 'ship sha1'])
+  assert.equal(w.kept.length, 2)                                  // a clean folder for the retry
+  assert.ok(w.said.includes('  the build did not finish: one more, on Opus, high'))
+  const opus = world({ items: ['First.'], sessions: [{ result: 'FAILED First. · red' }] })
+  assert.equal(await buildLoop(opus, ''), 'stopping')             // as before: the runner stops
+  assert.equal(opus.opts.length, 1)
+  assert.ok(opus.said.includes('stopping: the build session did not finish'))
 })

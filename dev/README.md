@@ -433,7 +433,7 @@ on Opus, high. The tools runner's In flight row says "planning", then "building"
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
-not run stays as it is, one you stopped after its item stays stopped; the watchdog at once); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
+not run stays as it is, one you stopped after its item stays stopped; the watchdog at once, and the tests job if it is gone); `start-tests` starts the tests job (the board's Start on its card); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
 
@@ -556,7 +556,7 @@ most 3 in 12 h). Spec: `specs/tools-runner.md`.
   time awake from the last ships and builds, at least 10 min, with no new line from its lane nor a new step from its
   Claude session; the Mac's sleep does not count, dark wake with the lid closed neither (noted at each look in
   `state/.mac-sleep` and `state/.mac-dark`). The doctor ends the hung process; still stuck, the lane restarts, a ship
-  that hung shipped first. A lane gone with no word starts again; one
+  that hung shipped first. A lane gone with no word starts again (the tests job too when it was never seen running); one
   turned off by `stop-tests`, `stop-errors` or `unwatch` stays off until `start`. The doctor settles it (rebase, fix,
   ship through `run-queue.sh push`, park, end a process) and fixes the cause where it lies: PR Watch's scripts as an
   S · bug item, the tools as a tools item in work.md. Every runner session's prompt opens with `runner/charter.md`,

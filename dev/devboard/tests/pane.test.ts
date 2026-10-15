@@ -245,6 +245,14 @@ test("the Tests job card's Pause runs run-queue.sh pause tests, its Resume resum
     ['/bin/bash', TOOLS + '/run-queue.sh', 'resume', 'tests']])
 })
 
+test("the Tests job card's Start, while it does not run, runs run-queue.sh start-tests", async ($, on) => {
+  const { calls } = stubs(on, [STOPPED])
+  const ui = await opened($)
+  expect((await ui.find({ type: 'Button', key: 'pause-tests' }))).toBeFalsy()   // Start takes Pause's place
+  await ui.press({ key: 'start-tests' })
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'start-tests']])
+})
+
 test('Stop asks how; Stop now runs run-queue.sh stop-all now and the amber banner shows at once', async ($, on) => {
   const { calls } = stubs(on, [SHIPPING], { ask: 'Stop now' })
   const ui = await opened($)

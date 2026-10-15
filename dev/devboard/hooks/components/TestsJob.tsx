@@ -11,14 +11,17 @@ import { plural, segsWidth, shortTest, type TextSeg } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line, type Press } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
-import { NOT_READ, spinner, startWith } from '../ui/segs.ts'
+import { NOT_READ, spinner } from '../ui/segs.ts'
 import { Journey, pausedSince, pauseButton } from './Flight.tsx'
 
-type TestsJobProps = { data: BoardData; width: number; onLog?: () => void; onPause: () => void }
+type TestsJobProps = { data: BoardData; width: number; onLog?: () => void; onPause: () => void; onStart: () => void }
 
-// Pause (Resume while you paused it), then Log on a card whose last run failed
-const buttons = ({ data: d, onLog, onPause }: TestsJobProps, j?: Job | null): Press[] =>
-  [pauseButton(d, 'tests', onPause), ...(j?.result === 'failed' && onLog ? [{ key: 't-log', label: 'Log', onPress: onLog }] : [])]
+// Pause (Resume while you paused it), then Log on a card whose last run failed; Start instead of Pause while it does
+// not run (the maintainer, 2026-10-15: "why didn't you just pause it, instead of stopping it, this way I could restart
+// it with a button")
+const buttons = ({ data: d, onLog, onPause, onStart }: TestsJobProps, j?: Job | null): Press[] =>
+  [j?.state === 'off' ? { key: 'start-tests', label: 'Start', onPress: onStart } : pauseButton(d, 'tests', onPause),
+    ...(j?.result === 'failed' && onLog ? [{ key: 't-log', label: 'Log', onPress: onLog }] : [])]
 
 // Its title line, "TESTS JOB" and what it says next to it, short enough to fit beside Pause in the side column at
 // 140 columns; a click on it folds the card (folds.ts)
@@ -93,7 +96,6 @@ export function TestsJob(p: TestsJobProps) {
       <BoardCard key="tests" width={width} edge="warning" head={head(iw, 'not running', { tone: 'warning', buttons: buttons(p, j) })}>
         {ownPause(d, iw)}
         <Line key="t-off" width={iw} segs={[{ t: 'New releases go untested.', c: 'warning' }]} />
-        <Line key="t-start" width={iw} segs={startWith('Start it')} />
         {j.stopped ? <Line key="t-stop" width={iw} segs={[{ t: 'It stopped during ' + j.tag + '.', d: true }]} /> : null}
         {done}
       </BoardCard>

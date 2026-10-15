@@ -228,6 +228,7 @@ function actions($: EngineInterface): BoardActions {
     pause: () => { if (letGo()) $.ui.invalidate('ui.render') },   // switches.ts pauses or resumes
     stop: () => { if (letGo()) $.ui.invalidate('ui.render') },    // switches.ts asks how, then stops
     start: () => { if (letGo()) $.ui.invalidate('ui.render') },   // switches.ts starts
+    startTests: () => { if (letGo()) $.ui.invalidate('ui.render') },   // switches.ts starts the tests job
     toggle: (what) => {
       letGo()
       toggle(what)

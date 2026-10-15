@@ -154,7 +154,7 @@ test('a stop and a pause come first; Build says why it stopped, what failed, the
     '          inbox at 11:00: not queued: x.item: no title',
     '          watchdog: left for the maintainer: no result line (00:37)',
     '          watchdog: not running (start it with run-queue.sh start)',
-    '  Tests   not running: new releases go untested (start it with run-queue.sh start)',
+    '  Tests   not running: new releases go untested (the watchdog starts it again)',
     '          last: v1.72.2 passed (38 min, yesterday 23:59)',
   ])
   const byYou = text({ ...d, pause: null, runner: { running: false, stopped: null }, stop: { how: 'now', since: '18:02', waits: '', ended: '18:03' } }, TODAY)

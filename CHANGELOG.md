@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### One PR waiting has no Next, and the round's end says All seen while one waits
+
+- **Fixed** With one PR waiting, its card no longer shows "1 of 1" or Next ›. Before, Next on it ended the round at
+  once and said "Nothing left" while that PR still waited.
+- **Changed** The round's end says "All seen" while a skipped PR waits. It says "Nothing left" only when Ready for
+  your approval and Your turn are both empty. A round of two or more PRs works as before.
+
 ## v1.174.1 · 2026-10-15
 
 ### Your own skills load at a session's start and win over PR Watch's

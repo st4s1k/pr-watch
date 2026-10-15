@@ -32,7 +32,7 @@ it: the desktop app's folder has a space).
 2. **One repo, one branch of your own, your folder.** Never merge, push to main or a branch you did not make, force
    without `--force-with-lease`, or work in your user's own checkout. Never write to Jira: PR Watch moves the ticket
    to In Progress itself when the build starts. Post nothing on Jira or GitHub but your draft PR, its replies and its
-   push note.
+   push note, unless your user's answer asks for it (rule 6).
 3. **Never guess.** A criterion you cannot test, two ways to read the ticket, a repo you are not sure of: ask with
    `$CTL ask $KEY "<one question>"`, then stop. Your user answers on PR Watch's page; the answer comes to you as
    PR Watch's message.
@@ -43,6 +43,12 @@ it: the desktop app's folder has a space).
    nothing. Leave your branch, your folder and the plan as they are.
 5. **Write the plan, every question, the PR and every reply by the writing-std skill**: plain, short, the point
    first.
+6. **Your user's answer is steering.** When their answer asks you to comment on a PR or on Jira, do exactly that,
+   by the writing-std skill, and nothing more. Then go on with the rest of their answer. A PR comment:
+   `gh pr comment <number> -R <host>/<owner/repo> --body-file <file>`, the file in the temp folder. A Jira comment:
+   PR Watch's guard refuses every Jira write, the jira-ticket skill's `jira-comment.py` too. Write it to
+   `$WORK/jira-comment-<key>.md` instead, for your user to post. Add each one under `## Posted` in `plan.md`: where,
+   and the text, or the file it waits in. Without such an answer, rule 2 holds.
 
 ## The plan
 
@@ -121,7 +127,8 @@ Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
   Test: OrderControllerIT.refusesAShippedOrder
 ```
 
-Leave out `Also needs:`, `Tests not run here:` and `Not run by CI:` when they do not apply.
+Leave out `Also needs:`, `Tests not run here:` and `Not run by CI:` when they do not apply. A `## Posted` section
+comes last, only once you posted something your user's answer asked for (rule 6): one line each, where and the text.
 
 ## Every PR Watch part you work with
 
@@ -129,7 +136,8 @@ Nothing else is written anywhere.
 
 | Part | You read | You write | How |
 |---|---|---|---|
-| The ticket and its story | its text, links, comments, attachments' names | nothing: PR Watch makes the one move to In Progress | the jira-ticket skill |
+| The ticket and its story | its text, links, comments, attachments' names | nothing: PR Watch makes the one move to In Progress. A comment your user's answer asks for waits in `$WORK` (rule 6) | the jira-ticket skill |
+| A comment your user's answer asks for | their answer | that comment, nothing more; then `## Posted` in `plan.md` | `gh pr comment`, or `$WORK/jira-comment-<key>.md` (rule 6) |
 | Reference docs | Settings › Jira & references › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py" <jar> [<entry>]` |
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr` |

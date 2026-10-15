@@ -2399,6 +2399,15 @@ shipped is in `CHANGELOG.md`.
   `dashboard_bytes` raised by that.
   Why: specs/mytickets.md (part 2, "The card" and "Asking you, on the page"): "the card's answer box sends your
   answer to the session through the messenger … It works from the phone; Open terminal stays for the Mac".
+- **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
+  pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
+  that, by writing-std. It notes each one under `## Posted` in `plan.md`. A Jira comment waits in a file for you to
+  post: the ticket's folder, or the temp folder for pr-fix. The guard still refuses every Jira write. It cannot tell
+  from your answer's words that it asked for one, and the answer is kept in the ticket's folder, which the session
+  writes. Without such an answer, the session posts nothing but its draft PR, its replies and its push notes.
+  Why: on 2026-10-15 a session asked whether to build a subtask from main, as a teammate's PR had built most of it.
+  The answer, "comment in github and jira about it and work on what is not implemented", stopped it: its rule said
+  post nothing. The maintainer: "this should not have been an issue it was a simple Q&A steering".
 - **Your answer leaves the card's box at once; the box takes a pasted thread.** On ⌘Return or Send the box goes, and
   the card says "Your answer: <text> · sending…". Then it shows the server's line: the text alone, or "· approve it
   in its session" while Claude Code holds it. One refused brings the box back with your words in it and the reason

@@ -3,9 +3,9 @@ keeps the story's start and launches it, after a fresh look at its branches; any
 story PR Watch's session already holds, no repo: no start, and why in the row's words; Resume keeps its repo and
 leaves out its own branch and PR. The repo: the parent's PRs and branches, then the title's [tag] or the component,
 then the one clone that holds a file the title names, else the only one, else the first. Build it tells the session
-first, then makes the one Jira move, only from To Do; a session the message does not reach moves nothing; a second
-press is refused; a message held for approval moves the ticket once the session builds. sweep(): an ended session, a
-start that never finished. On the test kit, with fake acts and clones of git's own; seconds."""
+and moves nothing; a second press is refused; a message held for approval says where to approve it. The one Jira
+move comes once a start's session runs (move.at_start()), only from To Do, once, while its switch is on; a failed
+Jira call is tried again at the next check. sweep(): an ended session, a start that never finished. On the test kit, with fake acts and clones of git's own; seconds."""
 import os
 import sys
 import unittest
@@ -282,18 +282,15 @@ class BuildIt(Setup):
             "Implementing", "tmux": "pr-watch+dev-api-ABC-8", "where": "/w"}, **more)})
         work.step(self.state, "ABC-8", step, kit.clock())
 
-    def test_build_it_tells_the_session_then_moves_the_ticket_to_in_progress(self):
-        posted = []
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: lambda body: posted.append(body) or (
-            TRANSITIONS if body is None else {})})
+    def test_build_it_tells_the_session_and_moves_nothing(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
         self.started(kit)
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True, "moved": "Moved to In Progress"}))
+        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True}))
         self.assertEqual([text[:24] for _, text in self.acts.messages], ["PR Watch: Build it. Your"])
-        self.assertEqual(posted, [None, {"transition": {"id": "21"}}], "to In Progress by its name, not Blocked")
+        self.assertNotIn("In Progress", self.acts.messages[0][1], "the session is not told PR Watch moves it")
         kept = starts.kept(self.state)["ABC-8"]
-        self.assertEqual((kept["build"], kept["moved"]), ("2026-10-06T10:00:00Z", "Moved to In Progress"))
-        self.assertEqual(kit.lines, ["ABC-8: moved to In Progress in Jira, its build started",
-                                     "ABC-8: Build it on My tickets: its session was told; Moved to In Progress"])
+        self.assertEqual((self.jira.calls, kept["build"], "moved" in kept), ([], "2026-10-06T10:00:00Z", False))
+        self.assertEqual(kit.lines, ["ABC-8: Build it on My tickets: its session was told"])
         self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8")[0], 409, "once")
 
     def test_a_second_press_while_the_first_tells_is_refused(self):
@@ -309,21 +306,17 @@ class BuildIt(Setup):
         self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8")[0], 200)
         self.assertEqual(len(self.acts.messages), 1, "told once")
 
-    def test_a_message_held_for_approval_moves_the_ticket_once_the_session_builds(self):
+    def test_a_message_held_for_approval_says_where_to_approve_it_and_moves_nothing(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
         self.started(kit)
         self.acts.told = ("held", "waiting for approval in the session")
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True, "moved": ""}))
-        self.assertEqual((self.jira.calls, starts.kept(self.state)["ABC-8"]["held"]),
-                         ([], "waiting for approval in the session"), "nothing moves while it waits")
+        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True}))
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["held"], "waiting for approval in the session")
         self.assertEqual([args[:2] for kind, args, _ in kit.reported if kind == "report"], [("My tickets", "info")],
                          "the Errors panel says where to approve it")
-        start.sweep(kit, self.state, self.acts)
-        self.assertEqual(self.jira.calls, [], "still planned: not approved yet")
         work.step(self.state, "ABC-8", "build", kit.clock())
         start.sweep(kit, self.state, self.acts)
-        kept = starts.kept(self.state)["ABC-8"]
-        self.assertEqual((kept["moved"], "held" in kept), ("Moved to In Progress", False))
+        self.assertEqual(self.jira.calls, [], "the session builds: still no move")
 
     def test_a_session_the_message_does_not_reach_moves_nothing(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
@@ -367,16 +360,84 @@ class BuildIt(Setup):
 
 class Move(unittest.TestCase):
 
-    def test_only_from_to_do_by_name_else_into_in_progress_and_a_failure_in_words(self):
+    def test_only_from_to_do_by_name_else_into_in_progress_and_a_failed_call_raises(self):
         for answers, said in (({ISSUE: IN_REVIEW}, "Left in In Review: not To Do"),
                               ({ISSUE: TO_DO, MOVES: {"transitions": TRANSITIONS["transitions"][2:]}},
                                "Not moved: Jira offers no move to In Progress"),
-                              ({ISSUE: TO_DO, MOVES: {"transitions": TRANSITIONS["transitions"][:1]}}, "Moved to Blocked"),
-                              ({ISSUE: jira.Failed(500, "HTTP 500")}, "Not moved: HTTP 500")):
+                              ({ISSUE: TO_DO, MOVES: {"transitions": TRANSITIONS["transitions"][:1]}}, "Moved to Blocked")):
             kit = Kit(jira=fakes.Jira(answers))
             self.addCleanup(kit.close)
             self.assertEqual(move.to_in_progress(kit, SITE, kit.state_dir, "ABC-8"), said)
             self.assertEqual(len(kit.lines), said.startswith("Moved"))
+        kit = Kit(jira=fakes.Jira({ISSUE: jira.Failed(500, "HTTP 500")}))
+        self.addCleanup(kit.close)
+        with self.assertRaises(jira.Failed):
+            move.to_in_progress(kit, SITE, kit.state_dir, "ABC-8")
+
+
+class AtStart(Setup):
+    """The one Jira move: once a start's session runs, the next check moves its ticket from To Do (move.at_start())."""
+
+    def record(self, state="started", key="ABC-8", **more):
+        files.write_json(starts.path(self.state), {"ABC-1": dict({
+            "key": key, "repo": "api", "why": pick.ONLY, "state": state, "session": "s1", "at": "2026-10-06T09:59:00Z"},
+            **more)})
+
+    def posted(self):
+        return [body for _, path, body in self.jira.calls if body is not None]
+
+    def test_a_started_session_moves_its_to_do_ticket_at_the_next_check_once(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        self.record()
+        move.at_start(kit, self.state)
+        self.assertEqual(self.posted(), [{"transition": {"id": "21"}}], "to In Progress by its name, not Blocked")
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["moved"], "Moved to In Progress")
+        self.assertEqual(kit.lines, ["ABC-8: moved to In Progress in Jira, its session started"])
+        asked = len(self.jira.calls)
+        move.at_start(kit, self.state)
+        self.assertEqual(len(self.jira.calls), asked, "a second check asks Jira nothing")
+
+    def test_a_plan_by_itself_start_and_a_subtask_that_waited_move_too(self):
+        for more in ({"auto": start.BY_PLAN}, {"after": "ABC-7"}):
+            kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+            self.record(**more)
+            move.at_start(kit, self.state)
+            self.assertEqual(starts.kept(self.state)["ABC-1"]["moved"], "Moved to In Progress", more)
+
+    def test_a_start_not_running_or_one_that_moved_before_moves_nothing(self):
+        for state, more in (("starting", {}), ("failed", {"error": "it broke"}), ("ended", {"error": "exited"}),
+                            ("started", {"moved": "Moved to In Progress"})):
+            kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+            self.record(state, **more)
+            move.at_start(kit, self.state)
+            self.assertEqual((self.jira.calls, starts.kept(self.state)["ABC-1"].get("moved")),
+                             ([], more.get("moved")), state)
+
+    def test_a_ticket_not_in_to_do_is_never_moved(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: IN_REVIEW, MOVES: TRANSITIONS})
+        self.record()
+        move.at_start(kit, self.state)
+        self.assertEqual((self.posted(), starts.kept(self.state)["ABC-1"]["moved"]), ([], "Left in In Review: not To Do"))
+
+    def test_a_failed_jira_call_shows_in_errors_and_the_next_check_tries_again(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: jira.Failed(502, "HTTP 502"), MOVES: TRANSITIONS})
+        self.record()
+        move.at_start(kit, self.state)
+        self.assertNotIn("moved", starts.kept(self.state)["ABC-1"], "nothing kept: tried again")
+        [(kind, args, _)] = kit.reported
+        self.assertEqual((kind, args[:3]), ("report", ("My tickets", "warning",
+                                                       "ABC-8: its move to In Progress in Jira failed: HTTP 502")))
+        self.jira.answers[ISSUE] = TO_DO
+        move.at_start(kit, self.state)
+        self.assertEqual((starts.kept(self.state)["ABC-1"]["moved"], kit.reported[-1][0]),
+                         ("Moved to In Progress", "recovered"))
+
+    def test_with_its_switch_off_nothing_moves(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        kit.settings_now["tickets"] = {"in_progress_at_start": False}
+        self.record()
+        move.at_start(kit, self.state)
+        self.assertEqual((self.jira.calls, "moved" in starts.kept(self.state)["ABC-1"]), ([], False))
 
 
 class Sweep(Setup):

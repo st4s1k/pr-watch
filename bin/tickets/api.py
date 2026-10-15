@@ -1,19 +1,21 @@
 """My tickets: your Jira tickets, done or not, read at a check and kept in the state folder, the tab's words, and
 Start and Build it: PR Watch's own session on a ticket, and its card's Send and Stop (README.md beside it: what it
-takes, what it gives, the files it owns). Its one Jira write: Build it moves the ticket from To Do to In Progress
-(move.py).
+takes, what it gives, the files it owns). Its one Jira write: once that session runs, the next check moves the
+ticket from To Do to In Progress (move.py).
 register(host) reads Jira after each check of the watcher, when due (read.py); routes(host, on, acts) are the tab's
 addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
 (`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
-hooks it): a story's next subtask (subtasks.py), then My tickets' flow, Plan, Build and Ready by themselves (flow.py:
-the switches; `facts`: flow.Facts); step(), ask() and work() are what PR Watch's own session on a ticket reports in
-its folder (work.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left
-you (left.py); move_repo() moves it to the repo your user named (repomove.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket
-(who.py). Your instructions, Settings › Tickets' list of your own rules and skills (instructions.py), have their own
-addresses; extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in
-my session, a row's menu item, opens your own session on the ticket with the skill picked there (mysession.py).
-folder(), start_record(), settle_start(), session_of() and subtasks_of() are what a start of PR Watch's session takes
-from it (bin/ticketstart.py: the ticket's folder, the story's kept start, starts.py, and its subtasks from Jira)."""
+hooks it): a story's next subtask (subtasks.py), the Jira move of each start whose session runs (move.at_start()),
+then My tickets' flow, Plan, Build and Ready by themselves (flow.py: the switches; `facts`: flow.Facts); step(),
+ask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), through
+pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left you (left.py); move_repo()
+moves it to the repo your user named (repomove.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py);
+taken() says who is on a ticket (who.py). Your instructions, Settings › Tickets' list of your own rules and skills
+(instructions.py), have their own addresses; extra() writes them for a start and gives the sentence its first prompt
+adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
+picked there (mysession.py). folder(), start_record(), settle_start(), session_of() and subtasks_of() are what a
+start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's kept start,
+starts.py, and its subtasks from Jira)."""
 from __future__ import annotations
 
 import sys
@@ -23,7 +25,7 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
-                     failures, family, fields, flow, instructions, keys, left, mysession, own, pick, plan, read,
+                     failures, family, fields, flow, instructions, keys, left, move, mysession, own, pick, plan, read,
                      repomove, search, start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
@@ -47,6 +49,7 @@ watched = pick.watched                                 # (config, name) -> the w
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
 BROKE = "My tickets' {step} by itself broke"           # a step of My tickets' flow that broke, there too
+MOVE = "My tickets' move to In Progress broke"         # the Jira move of the starts that run, there too
 Left = left.Left                                       # before_push() on a ticket that left you: its session stops
 Gone = extraprompt.Gone                                # extra() with an instruction's file, skill or text gone
 
@@ -100,7 +103,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/read    the same, Jira read first when its read is EVERY s old: the tab opened
         POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it, a story's subtasks
                                   one at a time (storystart.start())
-        POST /api/tickets/build   Build it on {"key"}: its session told, the ticket moved to In Progress
+        POST /api/tickets/build   Build it on {"key"}: its session told
         POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
         POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)
         POST /api/tickets/mine    Start in my session on {"key"}: your own session on it (mysession.py)
@@ -181,7 +184,8 @@ def extra(state_dir: str, repo: str, folder: str, skill: str) -> str:
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, facts: Facts) -> None:
     """After each check of the watcher, with a Jira login: the sessions of PR Watch's that ended (start.sweep()),
     then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits
-    for it (subtasks.py). Then My tickets' flow, each step while its switch is on and inside the working hours: Build
+    for it (subtasks.py), then each start whose session runs moves its ticket to In Progress (move.at_start(), also
+    outside the working hours). Then My tickets' flow, each step while its switch is on and inside the working hours: Build
     (autobuild.py), Ready (autoready.py), then Plan (autoplan.py). on, acts: as answer()'s; facts: Facts. Never
     raises: each step that breaks goes to the Errors panel on its own, and the others still run."""
     config = dict(host.config(), state_dir=state_dir)
@@ -193,6 +197,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
         failures.failed(host, state_dir, FOLLOW, failure)
         return
     for what, step in ((FOLLOW, lambda: subtasks.follow(host, state_dir, on, acts)),
+                       (MOVE, lambda: move.at_start(host, state_dir)),
                        (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
                        (BROKE.format(step="Ready"), lambda: autoready.ready(host, state_dir, on, facts, working)),
                        (BROKE.format(step="Plan"), lambda: autoplan.plan(host, state_dir, on, acts, working))):

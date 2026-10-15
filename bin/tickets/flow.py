@@ -4,9 +4,11 @@ is on and nothing blocks (autoplan.py). Build (`auto_build`): a plan that is rea
 a ticket of up to `build_max_points` points (autobuild.py). Ready (`auto_ready`): a draft PR is marked ready once it
 is into main with its checks passed and My PRs' private review leaves nothing open (autoready.py). `at_once`, 1 to
 4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
-only: it is automatic work.
+only: it is automatic work. In Progress when it starts (`in_progress_at_start`, on by default): once a start's
+session runs, the next check moves its ticket from To Do to In Progress (move.at_start(), moves()).
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them), the two
-numbers are in Settings › Tickets (RULES). What the plugin cannot read itself comes from the top (Facts)."""
+numbers and In Progress when it starts are in Settings › Tickets (RULES). What the plugin cannot read itself comes
+from the top (Facts)."""
 from __future__ import annotations
 
 import sys
@@ -15,7 +17,9 @@ from typing import Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
 BLOCK = "tickets"                                      # its block of config.json
-DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_ready": False, "build_max_points": 3, "at_once": 1}
+MOVE = "in_progress_at_start"                         # Settings › Tickets' In Progress when it starts
+DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_ready": False, "build_max_points": 3, "at_once": 1,
+            MOVE: True}
 PLAN, BUILD, READY = "auto_plan", "auto_build", "auto_ready"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
 NAMES = {"plan": PLAN, "build": BUILD, "ready": READY}   # the page's names of the switches, in the flow's order
@@ -45,6 +49,11 @@ def block(config: dict) -> dict:
 def on(config: dict, switch: str) -> bool:
     """One of PLAN, BUILD, READY: on only when config.json says so."""
     return block(config).get(switch) is True
+
+
+def moves(config: dict) -> bool:
+    """In Progress when it starts: on unless config.json says false."""
+    return block(config).get(MOVE) is not False
 
 
 def switches(config: dict) -> dict:

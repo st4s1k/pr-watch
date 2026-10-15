@@ -6,9 +6,9 @@ who.py; anyone on it, no start, and the row says who. Else it picks the repo (pi
 of PR Watch's own clone and starts Claude Code there, with the guard). One that could not start, or whose session
 ended, has Start or Resume: the same start, in the repo it had, its own branch and PR left out of who is on it. A
 move to the repo your user named that could not start is a Resume there too (moving()).
-Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger), then the ticket moves
-from To Do to In Progress (move.py), the one Jira write. Each act is one line in actions.log. My tickets' flow starts
-and builds by itself the same way (autoplan.py: auto "plan"; autobuild.py: its own Build it).
+Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger); the one Jira write came
+when its session started (move.at_start()). Each act is one line in actions.log. My tickets' flow starts and builds by
+itself the same way (autoplan.py: auto "plan"; autobuild.py: its own Build it).
 
 A story's other subtask, while its session holds the story (starts.holds()), waits: Start keeps it in the record's
 "waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR is
@@ -25,15 +25,14 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import branches, clonefiles, move, pick, read, search, starts, view, who, work  # noqa: E402
+from tickets import branches, clonefiles, pick, read, search, starts, view, who, work  # noqa: E402
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
 OWN = ("pr", "branch")                                 # what its own session left: no one else on the ticket
 TOLD, HELD = ("sent", "held"), "held"                 # the messenger's: a message that went; one held for approval
-BUILDING = ("build", "test", "pr")                     # the steps of a session that builds
 BUILD_NOW = ("Build it now by the pr-implement skill: your branch, the change, a test per criterion, the tests, the "
-             "draft PR. PR Watch moves the ticket to In Progress itself.")   # the flow's Build says it too
+             "draft PR.")                              # the flow's Build says it too
 BUILD_IT = "PR Watch: Build it. Your user said yes to your plan of {key}. " + BUILD_NOW
 BY_PLAN = "plan"                                       # a start's "auto" when My tickets' Plan made it (autoplan.py)
 STARTED = {"": "Start", BY_PLAN: "Plan by itself"}     # a start's "auto" (none: your Start), in actions.log
@@ -152,7 +151,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     except ValueError as failure:
         return 409, no(str(failure))
     told = {name: held[name] for name in ("build", "moved", "from") if again and name in held}   # Build it said
-                                                          # before; a move's old session, its start not done
+                                                          # before, the Jira move made (a Resume makes none again);
+                                                          # a move's old session, its start not done
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
     planned = [other for other in held.get("byPlan") or [] if other in waiting]   # those Plan put there
     failed_plan = held.get("key") == key and held.get("state") == "failed" and held.get("auto") == BY_PLAN
@@ -183,10 +183,10 @@ def wait(host: Host, state_dir: str, story: str, held: dict, key: str, auto: str
 
 
 def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT, by: str = "Build it") -> tuple:
-    """Build it on ticket `key`: kept first (a second press is refused), then its session told `text`, then the one
-    Jira move; (200, {"ok": True, "moved": its words}), else (4xx, {"ok": False, "message": why}). A message the
-    session holds for your approval moves nothing yet: the row says to approve it there, and sweep() moves the ticket
-    once the session says it builds. by: who said it, in actions.log (the flow's Build: autobuild.py)."""
+    """Build it on ticket `key`: kept first (a second press is refused), then its session told `text`; (200, {"ok":
+    True}), else (4xx, {"ok": False, "message": why}). A message the session holds for your approval: the row says to
+    approve it there. No Jira move: its start made it (move.at_start()). by: who said it, in actions.log (the flow's
+    Build: autobuild.py)."""
     config = config_of(host, state_dir)
     row, _ = row_of(state_dir, key)
     story, record = starts.of(state_dir, key, search.story(row) if row else None)
@@ -211,26 +211,16 @@ def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT
                     fix_hint=f"Approve it in its window, {record.get('tmux')}, on PR Watch's tmux server. Claude Code "
                     "holds a message between sessions in different permission modes.", state_dir=state_dir,
                     group=f"build {key}")
-        return 200, {"ok": True, "moved": ""}
-    moved = move.to_in_progress(host, read.site_of(config), state_dir, key)
-    starts.settle(state_dir, story, pressed, dict(pressed, moved=moved))
-    host.log(state_dir, f"{key}: {by} on My tickets: its session was told; {moved}")
-    return 200, {"ok": True, "moved": moved}
+        return 200, {"ok": True}
+    host.log(state_dir, f"{key}: {by} on My tickets: its session was told")
+    return 200, {"ok": True}
 
 
 def sweep(host: Host, state_dir: str, acts: Acts) -> None:
     """Each session that ended is kept "ended" with how; each start not done STARTING after Start, "failed". One line
-    in actions.log each. A Build it with no Jira move yet (held for your approval, or said before a Resume) makes its
-    move once the session builds."""
+    in actions.log each."""
     config, now = config_of(host, state_dir), host.clock()
     for story, record in starts.kept(state_dir).items():
-        if record.get("build") and not record.get("moved") and \
-                work.record(state_dir, record["key"]).get("step") in BUILDING:
-            approved = dict(record, moved=move.to_in_progress(host, read.site_of(config), state_dir, record["key"]))
-            approved.pop("held", None)
-            if not starts.settle(state_dir, story, record, approved):
-                continue                                  # changed meanwhile: the next sweep sees it
-            record = approved
         if record.get("state") == "started":
             how = acts.ended(config, record)
             change = {"state": "ended", "error": how} if how else None

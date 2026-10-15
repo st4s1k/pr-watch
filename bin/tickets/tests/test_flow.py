@@ -69,7 +69,12 @@ class Settings(unittest.TestCase):
         self.addCleanup(kit.close)
         api.register(kit)
         self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_ready": False,
-                                                     "build_max_points": 3, "at_once": 1})
+                                                     "build_max_points": 3, "at_once": 1, "in_progress_at_start": True})
+
+    def test_in_progress_when_it_starts_is_on_unless_it_says_false(self):
+        self.assertEqual([flow.moves({"tickets": block}) for block in ({}, {"in_progress_at_start": "no"},
+                                                                       {"in_progress_at_start": False})],
+                         [True, True, False])
 
     def test_the_stepper_reads_its_three_switches_and_settings_checks_its_two_numbers(self):
         self.assertEqual(flow.switches({}), {"plan": False, "build": False, "ready": False}, "all off by default")
@@ -103,8 +108,9 @@ class Build(Setup):
             key="ABC-8"))])
         self.assertIn("up to 3 pts, and ABC-8 has 2 pts. Build it now by the pr-implement skill", self.acts.messages[0][1])
         kept = starts.kept(self.state)["ABC-8"]
-        self.assertEqual((kept["build"], kept["moved"]), ("2026-10-06T10:00:00Z", "Moved to In Progress"))
-        self.assertEqual(kit.lines[-1], "ABC-8: Build by itself on My tickets: its session was told; Moved to In Progress")
+        self.assertEqual((kept["build"], "moved" in kept, self.jira.calls), ("2026-10-06T10:00:00Z", False, []))
+        self.assertEqual(kit.lines[-1], "ABC-8: Build by itself on My tickets: its session was told")
+        self.assertNotIn("In Progress", self.acts.messages[0][1], "the session is not told PR Watch moves it")
         self.build(kit)
         self.assertEqual(len(self.acts.messages), 1, "once")
 
@@ -153,7 +159,7 @@ class Build(Setup):
                                   "Build it: its socket refused the message")
         self.acts.told = ("sent", "")
         self.build(kit)
-        self.assertEqual(starts.kept(self.state)["ABC-8"]["moved"], "Moved to In Progress")
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["build"], "2026-10-06T10:00:00Z", "the next check builds")
         self.assertEqual(kit.reported[-1][0], "recovered")
 
 
@@ -271,10 +277,19 @@ class Follow(Setup):
         self.assertEqual([text[:24] for _, text in self.acts.messages], ["PR Watch: Build it. Your"])
         self.assertEqual(self.acts.launched, [], "ABC-8 builds: its session is still busy, so ABC-7 waits")
 
+    def test_after_a_check_a_started_session_moves_its_ticket_also_outside_the_hours(self):
+        kit = self.kit([inside("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS}, repos=REPOS[:1])
+        files.write_json(starts.path(self.state), running("ABC-8"))
+        work.step(self.state, "ABC-8", "plan", kit.clock())
+        api.answer(kit, self.state, lambda config: {}, self.acts)
+        self.assertEqual(self.jira.calls, [], "the tab drawn asks Jira nothing")
+        api.follow(kit, self.state, lambda config: {}, self.acts, FakeFacts(hours=False))
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["moved"], "Moved to In Progress")
+
     def test_a_step_that_breaks_stops_no_other(self):
         kit = self.kit([inside("ABC-7"), inside("ABC-8")], repos=REPOS[:1])
         kit.settings_now["tickets"] = {"auto_plan": True, "auto_ready": True}
-        files.write_json(starts.path(self.state), running("ABC-6"))
+        files.write_json(starts.path(self.state), running("ABC-6", moved="Moved to In Progress"))
         work.step(self.state, "ABC-6", "pr", kit.clock())
         asked = []
 

@@ -39,6 +39,15 @@ and work in your own checkout.
 On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
 Each change is a line in `settings.log`, shown in Activity.
 
+### In Progress when it starts
+
+Once PR Watch's session on a ticket starts, by your **Start** or by **Plan**, the next check moves the ticket from To
+Do to In Progress in Jira. Your team then sees it taken. It moves only a ticket in To Do, once per start: **Build
+it**, **Stop** and **Resume** move nothing. A subtask that waits moves when its own session starts. When Jira does
+not answer, the Errors panel says so and the next check tries again. Off: PR Watch never moves a ticket.
+
+Key `tickets.in_progress_at_start`, default `true`.
+
 ### Build by itself up to (points)
 
 **Build**, the second switch of My tickets' flow, builds a ready plan without your **Build it**, but only for a

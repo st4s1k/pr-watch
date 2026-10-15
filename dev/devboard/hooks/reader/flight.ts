@@ -3,10 +3,10 @@
 // that the item's scripts parse, and test_docs when it changed the docs; the full suite runs in the tests job, on each
 // release.
 import type { Building, Flight, Rerun, Releasing, Ship, Stage, Testing } from '../model.ts'
-import { hm, plusMinutes, round, secondsBetween, stamp } from './clock.ts'
+import { buildSpan } from './buildspan.ts'
+import { hm, plusMinutes, round, secondsBetween } from './clock.ts'
 import { stepsBy } from './hang.ts'
 import type { Io } from './io.ts'
-import { startItem } from './lanes.ts'
 import { partInFlight } from './parts.ts'
 import { CHECKED, medians, nextVersion, PUSHED, sizeKind } from './shipping.ts'
 import type { Note } from './sleep.ts'
@@ -78,14 +78,9 @@ async function shipped(io: Io, log: string[], d: FlightInput, push: number, rele
   let at = -1
   log.forEach((l, i) => { if (CHECKED.test(l) && l.includes(sha)) at = i })
   if (at < 0) at = log.length - 1
-  let ready: number | null = null
-  for (let i = 0; i <= Math.min(at, log.length - 1); i++) if (log[i]!.includes('build session: READY')) ready = i
-  for (let i = 0; i < log.length; i++) if (log[i]!.includes('build session: READY ' + sha)) ready = i   // its own, when said
-  let began: number | null = null
-  if (ready !== null) for (let i = 0; i < ready; i++) if (log[i]!.includes(' start: ')) began = i
-  const item = began !== null ? startItem(log[began]!) : (s || t)!.title
-  const from = began !== null ? stamp(log[began]!) : null
-  const to = ready !== null ? stamp(log[ready]!) : null
+  const span = await buildSpan(io, log, sha, at, (t || s)!.title)   // its own build's, never an older one's
+  const item = span.item ?? (s || t)!.title
+  const { from, to } = span
   const built = from && to ? round(secondsBetween(from, to) / 60) : null
   const stages: Stage[] = [{ name: 'Build', state: 'done', value: built !== null ? String(built) : '✓', unit: built !== null ? 'min' : '',
     detail: (from && to ? hm(from) + ' – ' + hm(to) + ' · ' : '') + BUILD.done, weight: built || d.build_minutes || BUILD.weight }]

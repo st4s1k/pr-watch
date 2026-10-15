@@ -13,6 +13,9 @@ const STOP = /stopping|left for the maintainer|stopped \(STOP|the queue is empty
 const SETTLED = /ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked /   // failures before it are past
 const NOT_APPLIED = /^(\[bugs\] )?  ((not (queued|dropped)|inbox not applied): .+)$/
 
+// A line of another lane than the one read: the tools runner's, the bug runner's or the errors loop's
+export const otherLane = (line: string) => [TOOLS, BUGS, ERRORS].some((tag) => line.slice(17).startsWith(tag))
+
 // What a "start: " line builds
 export const startItem = (line: string) => after(line, 'start: ').split(' (while')[0]!
 
@@ -43,7 +46,7 @@ async function said(io: Io, path: string) {
   return ''
 }
 
-const lastIndex = <T>(xs: T[], test: (x: T, i: number) => boolean, end = xs.length) => {
+export const lastIndex = <T>(xs: T[], test: (x: T, i: number) => boolean, end = xs.length) => {
   for (let i = Math.min(end, xs.length) - 1; i >= 0; i--) if (test(xs[i]!, i)) return i
   return -1
 }

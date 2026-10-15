@@ -55,13 +55,17 @@ The maintainer's own settings, not defaults for every install: a new install run
 | Dev runners: review of medium and larger items | Opus, high | follows the build's model |
 | Dev runners: a failed build's one retry | Opus, high | queued: the plan/build split |
 | Dev runners: doctor for a stuck runner | Opus, high | the runner's model |
-| Full review of others' PRs | Opus, high | Opus, xhigh (Claude Code's own) |
-| Recheck of others' PRs | Opus, medium | Opus, xhigh |
-| Your first private review | Opus, high | Opus, xhigh |
-| Your private recheck | Opus, medium | Opus, xhigh |
-| Description-only pass | Sonnet, medium | Opus, xhigh |
-| Conflict pass | Sonnet, high | Opus, xhigh |
-| Failing-check pass | Sonnet, high | Opus, xhigh |
-| Answering your session | Sonnet, medium | Opus, xhigh |
+| Full review of others' PRs | Opus, high | as the tree, since 2026-10-15 (Opus, xhigh before) |
+| Recheck of others' PRs | Opus, medium | as the tree, since 2026-10-15 |
+| Your first private review | Opus, high | as the tree, since 2026-10-15 |
+| Your private recheck | Opus, medium | as the tree, since 2026-10-15 |
+| Description-only pass | Sonnet, medium | as the tree, since 2026-10-15 |
+| Conflict pass | Sonnet, high | as the tree, since 2026-10-15 |
+| Failing-check pass | Sonnet, high | as the tree, since 2026-10-15 |
+| Answering your session | Sonnet, medium | as the tree, since 2026-10-15 |
+| Implementing a ticket (one row today) | Opus, high | as the tree, since 2026-10-15 |
 | Planning a ticket | Opus, high | queued: the two ticket rows |
 | Building a ticket | Sonnet, high | queued: the two ticket rows |
+
+Haiku has no session of its own here: no session kind only reads. Its one place is a helper that finds files for
+a plan session, at low.

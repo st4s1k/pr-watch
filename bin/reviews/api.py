@@ -1,16 +1,29 @@
 """Reviews, a plugin (README.md beside it: what it takes, what it gives, the files it owns): the review passes PR Watch
 runs in Claude Code sessions. Moved in parts: here are a pass's six steps, its status loop, its lock's body and what
-its card shows, a PR's mark, what the review did, a session's tool calls, the model per kind of session, the
-sessions' log and memory, the switches that take PRs off the queue, and the state folder's records. The queue, the
-starts, the tmux sessions and their turn stay at the top for the next part (bin/background.py).
+its card shows, a PR's mark, what the review did, a session's tool calls, the model per kind of session and Claude
+Code's own, the sessions' log and memory, the switches that take PRs off the queue, and the state folder's records.
+The queue, the starts, the tmux sessions and their turn stay at the top for the next parts (bin/background.py).
 
-It hooks no point yet: the top calls what it gives here. Each name is typed where it is defined; tests/typecheck.py
-checks the types."""
+It hooks Save's two points (register()); the top calls the rest of what it gives here. Each name is typed where it is
+defined; tests/typecheck.py checks the types."""
 import sys
+import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from reviews import (actions, calls, history, lockbody, memory, messages, models, passcard, passloop,  # noqa: E402
-                     passmark, records, steps, stepsfile, switchoff, workflows)
+from reviews import (actions, calls, claudedefaults, history, lockbody, memory, messages, models,  # noqa: E402
+                     passcard, passloop, passmark, records, steps, stepsfile, switchoff, workflows)
+
+if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
+    from core.host import Host
+
+
+def register(host: "Host", stops: switchoff.RowsOf) -> None:
+    """Save's two points: a kind of review compared by the model and effort it runs with (save.compare), and a
+    switch a save turned off takes the PRs it stops off the queue (save.done). stops: which PRs each switch stops, of
+    a config (bin/autotakes.py rows())."""
+    host.on("save.compare", models.as_read)
+    host.on("save.done", lambda config, changed: switchoff.saved(config, changed, stops(config)))
+
 
 # the state folder (<state_dir>/background/) and what its records say: a session's tmux name, a PR's latest pass
 home, load, session_name, reopened_name, REOPENED = (records.home, records.load, records.session_name,
@@ -49,6 +62,8 @@ kind_of, model_rules, model_defaults, clean_models, models_as_read = (models.kin
 OWN_MODEL, NAMED_MODELS, ANSWERING, IMPLEMENTING = (models.OWN, models.NAMED, models.ANSWERS,
                                                     models.IMPLEMENTING)
 SESSION_KINDS, KIND_LABELS, PRIVATE_KINDS = models.KINDS, models.LABELS, models.PRIVATE
+# Claude Code's own model in words and the effort each model runs at, for Settings' "Default" choices
+claude_defaults = claudedefaults.own
 # every session PR Watch starts, live or ended: sessions.log
 session_started, session_ended, pass_found = history.started, history.ended, history.found
 died_words, tidy_history, session_book, each_pass_once = history.died, history.tidy, history.book, history.each_once
@@ -56,7 +71,7 @@ history_lines, history_path, WINDOW_GONE, NO_LONGER_HELD = (history.lines, histo
                                                             history.NO_RECORD)
 # the memory each running pass takes; a queue's average, for the question before a worker past 4
 sample_memory, memory_per_review, MEMORY_LEAST = memory.sample, memory.per_review, memory.LEAST
-# a switch turned off: the PRs it stops leave the queue; since when settings.log says it is off
-drop_switched_off, off_since = switchoff.drop, switchoff.since
+# since when settings.log says a switch is off (what it stops leaves the queue at Save: register())
+off_since = switchoff.since
 # a message to one of your Claude sessions, at the answering model (core/messenger.py)
 send = messages.send

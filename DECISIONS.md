@@ -1644,7 +1644,7 @@ shipped is in `CHANGELOG.md`.
   (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, from settings.json's "env" or the process), then `model` and
   `effortLevel` in its settings.json; the model else from a background session's transcript: one run on Claude
   Code's own model, else one on Opus, never one on Sonnet (it says nothing of the default). None known:
-  "Default (Claude Code's)" (bin/claudedefaults.py; GET /api/config reads it, dashboard/settingsread.py).
+  "Default (Claude Code's)" (bin/reviews/claudedefaults.py; GET /api/config reads it, dashboard/settingsread.py).
   Why: the maintainer (2026-10-06): "I want to see next to default in parenthesis what is the default".
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**

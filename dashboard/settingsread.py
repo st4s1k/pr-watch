@@ -1,6 +1,6 @@
 """GET /api/config: what Settings draws as it opens. config.json as written (None while it does not read: Settings
 says why, with Undo last save), every key's default, the rules Save applies, with each "Default" choice of Model per
-review saying what it is (bin/claudedefaults.py), and what config.json breaks of them, marked red at once.
+review saying what it is (bin/reviews/claudedefaults.py), and what config.json breaks of them, marked red at once.
 """
 import os
 import sys
@@ -8,7 +8,6 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
-import claudedefaults  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import settings.api as settings_api  # noqa: E402
@@ -25,10 +24,10 @@ def problems(raw):
 
 
 def own(config):
-    """Claude Code's own model in words and the effort each model runs at (bin/claudedefaults.py); {} when its files
+    """Claude Code's own model in words and the effort each model runs at (bin/reviews/); {} when its files
     cannot be read: Settings still opens, its Default choices then say "Claude Code's"."""
     try:
-        return claudedefaults.own(config)
+        return reviews.claude_defaults(config)
     except Exception:
         return {}
 

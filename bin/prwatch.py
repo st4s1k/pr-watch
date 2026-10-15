@@ -1280,45 +1280,6 @@ def activity(text):
     return {"kind": kind, "name": name, "number": number, "short": f"{name} #{number} {short}", "link": link}
 
 
-def config_changes(old, new, values=False):
-    """The keys a save of config.json changes, compared as the watcher reads them (a default written out is no
-    change; a repo by its own keys; a kind of review by the model and effort it runs with): "check_interval",
-    "repos.web added". values: (key, old value, new value) each instead (None, None for a repo added or removed)."""
-    (before, after), changes = (reviews_api.models_as_read(expand(one)) for one in (old, new)), []
-
-    def walk(one, two, path):
-        for key in sorted(set(one) | set(two)):
-            if key == "repos" and not path:
-                continue
-            if isinstance(one.get(key), dict) and isinstance(two.get(key), dict):
-                walk(one[key], two[key], f"{path}{key}.")
-            elif one.get(key) != two.get(key):
-                changes.append((path + key, one.get(key), two.get(key)))
-    walk(before, after, "")
-    own = {"github_host": None, "me": None}             # a repo's own keys: a new top-level "me" is one change
-    olds = {repo["repo"]: repo for repo in (repo_entry(own, entry) for entry in old.get("repos") or [])}
-    news = {repo["repo"]: repo for repo in (repo_entry(own, entry) for entry in new.get("repos") or [])}
-    for full in sorted(set(olds) | set(news), key=lambda full: (news.get(full) or olds[full])["name"]):
-        one, two = olds.get(full), news.get(full)
-        if not one or not two:
-            changes.append((f"repos.{(two or one)['name']} {'added' if two else 'removed'}", None, None))
-            continue
-        changes += [(f"repos.{two['name']}.{field}", one.get(field), two.get(field)) for field in sorted(set(one) | set(two))
-                    if one.get(field) != two.get(field)]   # also a repo's own setting that goes
-    return changes if values else [key for key, *_ in changes]
-
-
-def change_text(key, old, new):
-    """One change for settings.log: "repos.auth.auto_review: true → false", "repos.web added"."""
-    if key.endswith((" added", " removed")):
-        return key
-
-    def shown(value):
-        text = json.dumps(value) if isinstance(value, (bool, list, dict)) or value is None else str(value)
-        return text if len(text) <= 40 else text[:39] + "…"
-    return f"{key}: {shown(old)} → {shown(new)}"
-
-
 def short_event(name, line):
     """("api", "PR 209 (291 lines): new replies or reviews from james") -> ("api #209: reply from james", 209)."""
     said = describe(f"{name} {line}")
@@ -1628,44 +1589,6 @@ def watch_owner(config, now=None):
     return dict(owner, live=fresh(owner, "heartbeat", OWNER_SILENCE, now))
 
 
-def save_config(raw, backup=False, by=None):
-    """Writes config.json atomically; with backup, the previous version goes to config.json.bak first (one that does
-    not parse to config.json.broken, so Undo last save never puts it back). What changed
-    goes to settings.log, each key with its old and new value and who wrote it ("config changed: check_interval:
-    60 → 300, repos.web.auto_review: true → false (dashboard: Settings)"; by, else PR_WATCH_BY, else the script's
-    name): the dashboard's Activity panel. Not to actions.log: a review session's Monitor wakes on each of its
-    lines, and Recent lists them. A review switch turned off (automatic review, a repo's or My PRs' Auto review) also
-    takes the PRs it stops off the review queue (bin/reviews/switchoff.py, bin/autotakes.py rows())."""
-    path = config_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    try:
-        old = read_raw()
-    except (OSError, ValueError):
-        old = None
-    if backup and os.path.exists(path) and old is None:  # does not parse: kept apart, .bak stays the last good one
-        shutil.copyfile(path, path + ".broken")
-    elif backup and os.path.exists(path):
-        with open(path) as current, open(path + ".bak.tmp", "w") as bak:
-            bak.write(current.read())
-        os.replace(path + ".bak.tmp", path + ".bak")
-    with open(path + ".tmp", "w") as out:
-        json.dump(raw, out, indent=2)
-        out.write("\n")
-    os.replace(path + ".tmp", path)
-    try:
-        changed = config_changes(old, raw, values=True) if isinstance(old, dict) else []
-    except Exception:                                   # a hand-edited old file: the save counts, the list does not
-        changed = []
-    if changed:
-        by = by or os.environ.get("PR_WATCH_BY") or os.path.basename(sys.argv[0] or "") or "a script"
-        config, said = expand(raw), ", ".join(change_text(*one) for one in changed)
-        said = said if len(said) <= 900 else said[:899] + "…"   # the line's end (who) stays: lines stop at 1000
-        log_action(config["state_dir"], f"config changed: {said} ({by})", SETTINGS_LOG)
-        import autotakes                                # here: it imports this module
-        reviews_api.drop_switched_off(config, {key for key, before, after in changed
-                                               if before is not False and after is False}, autotakes.rows(config))
-
-
 def gh_path():
     """The gh the watcher should run, found like install.sh finds it: the caller's PATH first, then Homebrew's
     usual places (a bare launchd environment lacks them)."""
@@ -1749,6 +1672,19 @@ FEATURES = (errors_api, merged_api, teamcomments_api, automerge_api, netpause_ap
             settings_api, waits_api, updates_api)      # the plugins
 for feature in FEATURES:
     feature.register(HOST)
+
+
+def switch_rows(config):
+    """Which PRs each review switch stops, for the reviews' drop at a save (bin/autotakes.py rows())."""
+    import autotakes                                    # here: it imports this module
+    return autotakes.rows(config)
+
+
+reviews_api.register(HOST, switch_rows)                 # Save's two points: the kinds compared, a switch turned off
+# Save (bin/settings/save.py): config.json written, its changes in settings.log, then the save.done point
+save_config, config_changes = (functools.partial(found, HOST) for found in (settings_api.save_config,
+                                                                            settings_api.config_changes))
+change_text = settings_api.change_text
 report, recovered = HOST.report, HOST.recovered         # every failure goes to the errors point
 acknowledge, announce_recovered, scripts_back, recovered_if = (functools.partial(found, HOST) for found in (
     errors_api.acknowledge, errors_api.announce_recovered, errors_api.scripts_back, errors_api.recovered_if))

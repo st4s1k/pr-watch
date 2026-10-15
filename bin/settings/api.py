@@ -1,18 +1,18 @@
 """Settings, a plugin (README.md beside it: what it takes, what it gives, the files it owns): config.json read and
-filled in with its defaults, Save's check of every field, the rules (a PR's settings resolved per repo and author)
-and their check, and the switches the pages flip, with their "?" words.
+filled in with its defaults, Save's check of every field and Save itself, the rules (a PR's settings resolved per repo
+and author) and their check, and the switches the pages flip, with their "?" words.
 
-It hooks the routes point (the rules' check as you edit them); the rest the top calls here, and it wires the host's
-config() to its loading (prwatch.HOST). The functions that need the host take it first. Each name is typed where it
-is defined; tests/typecheck.py checks the types."""
+It hooks the routes point (the rules' check as you edit them) and fires Save's two (save.compare, save.done); the
+rest the top calls here, and it wires the host's config() to its loading (prwatch.HOST). The functions that need the
+host take it first. Each name is typed where it is defined; tests/typecheck.py checks the types."""
 from __future__ import annotations
 
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from settings import (defaults, fields, hours, loading, rulecheck, rows, rules, rulesroute, savecheck,  # noqa: E402
-                      switches, switchhelp)
+from settings import (defaults, fields, hours, loading, rulecheck, rows, rules, rulesroute, save,  # noqa: E402
+                      savecheck, switches, switchhelp)
 
 
 def register(host: Host) -> None:
@@ -32,6 +32,8 @@ HOURS_RULE, hhmm, hours_of, hours_on, hours_moved = (hours.HOURS_RULE, hours.hhm
                                                      hours.hours_moved)
 # Save's check: each field's rule, and every field of a config checked (what other parts keep: SaveParts)
 FIELDS, broken, SaveParts, validate = fields.FIELDS, fields.broken, savecheck.SaveParts, savecheck.validate
+# Save: config.json written, each change in settings.log, then the save.done point; the keys a save changes, in words
+save_config, config_changes, change_text = save.save_config, save.config_changes, save.change_text
 # Settings' list rows: the rule each row keeps (the page checks them as you type), and the patterns a preset's take
 ROW_RULES, HOST_OK, NAME_OK, REPO_OK = rows.ROW_RULES, rows.HOST_OK, rows.NAME_OK, rows.REPO_OK
 one_of, review_rules = rows.one_of, rows.review_rules

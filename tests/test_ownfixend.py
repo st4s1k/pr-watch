@@ -16,6 +16,7 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
+from core import paneinput  # noqa: E402
 import test_devstart as devstart_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 import claims  # noqa: E402
 import devend  # noqa: E402
@@ -23,7 +24,6 @@ import devstart  # noqa: E402
 import devtell  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
-import paneinput  # noqa: E402
 import pullnote  # noqa: E402
 import pushfixes  # noqa: E402
 import pushseen  # noqa: E402

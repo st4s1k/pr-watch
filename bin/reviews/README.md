@@ -25,6 +25,8 @@ from the top in parts (the item "Move-out: reviews into a plugin"). Here now, on
 - `memory.py`: the memory each running pass takes, and a queue's average.
 - `switchoff.py`: a switch turned off takes the PRs it stops off the queue; since when it is off.
 - `records.py`: the state folder (`<state_dir>/background/`) and what its records say of a session.
+- `messages.py`: a message to one of your Claude sessions: core's messenger with Claude Code's session list and the
+  answering model.
 
 DECISIONS.md: "Reviews run in the background", "A review shows on the PR what it did", "A reviewing card lists the
 review's six steps and what it did, live, from the pass's own files", "A review's commands say why, and pr-watch's own
@@ -35,8 +37,9 @@ sessions are held to it", "Each kind of session has its own model and effort", "
 
 - From core: `core.files` (a file written whole, under its lock), `core.log` (one line in `actions.log`, one line of
   text, `settings.log`'s name), `core.clock` (stamps, the clock, "14:41"), `core.commands` (`ps` for the status loops
-  and the memory, `git rev-parse` for a checkout's top).
-- From the health feature's api: `TMUX_PREFIX` (a session's tmux name starts with it).
+  and the memory, `git rev-parse` for a checkout's top), `core.messenger` (one message to a session's socket).
+- From the health feature's api: `TMUX_PREFIX` (a session's tmux name starts with it); Claude Code's session list
+  (`send()`).
 - From the top, as arguments: `gh` (`prwatch.gh`: what is news since a PR's mark, `others_since()`); the windows'
   processes (`rogue.windows`: the memory of a running pass, `sample_memory()`); a queue's kinds of session
   (`reviewqueues.KINDS[queue]`: `memory_per_review()`); which queue entries each switch stops (`autotakes.rows()`:
@@ -67,13 +70,14 @@ It hooks no point yet: the top calls its api. Each name is typed.
 | `others_since`, `keep_silent`, `since_line`, `no_mark_refused`, `carried_findings`, `found_marks` | who wrote since a PR's mark; the silent approvals kept; start-pass's since line; why end-pass refuses `--no-mark`; what a new mark keeps; what a pass's end records it found (ready, held, clean, your approval dropped) | `bin/watch-prs.py` |
 | `why_refusal`, `call_changes`, `hook_settings` | why a session's call is refused; whether it changes something; the session's hook | `bin/background.py` (`why`, its starts), `bin/threadreview.py` |
 | `OWN_STEPS`, `EDITS`, `WHY_REFUSED` | pr-watch's own scripts (no why needed); the tools that edit a file; the hook's refusal | `bin/newerreview.py`, tests |
-| `model_of`, `model_flags`, `model_chosen`, `model_word`, `kind_of` | a kind's model and effort; claude's flags; what a start passes and keeps; a session's model in words; a pass's kind | `bin/background.py`, `bin/messenger.py`, `bin/threadreview.py`, `bin/ticketstart.py`, `dashboard/modelweek.py`, `dashboard/sessionsheet.py` |
+| `model_of`, `model_flags`, `model_chosen`, `model_word`, `kind_of` | a kind's model and effort; claude's flags; what a start passes and keeps; a session's model in words; a pass's kind | `bin/background.py`, `bin/threadreview.py`, `bin/ticketstart.py`, `dashboard/modelweek.py`, `dashboard/sessionsheet.py` |
 | `model_rules`, `model_defaults`, `clean_models`, `models_as_read` | Settings' rules and defaults of each kind; the keys Save keeps; the config as sessions read it | `bin/setup.py`, `dashboard/settingsread.py`, `bin/reviewsave.py`, `bin/prwatch.py` |
 | `OWN_MODEL`, `NAMED_MODELS`, `ANSWERING`, `IMPLEMENTING`, `SESSION_KINDS`, `KIND_LABELS`, `PRIVATE_KINDS` | Claude Code's own model; the models a row names (Opus, Sonnet); the kinds of the review answering your session and of a ticket's session; every kind and its row; your private passes' kinds | `bin/claudedefaults.py`, `bin/reviewqueues.py`, `bin/passfound.py`, … |
 | `session_started`, `session_ended`, `pass_found`, `died_words`, `tidy_history` | `sessions.log`'s start, end and "found" lines; a session that died, in words; each check's tidy | `bin/background.py`, `bin/ticketstart.py`, `bin/threadreview.py`, `bin/passfound.py`, `bin/rogue.py` |
 | `session_book`, `each_pass_once`, `history_lines`, `history_path`, `WINDOW_GONE`, `NO_LONGER_HELD` | every session the log knows; each pass once; the log's lines and path; the words of a gone window and of one no record holds | `dashboard/sessionsheet.py`, `dashboard/modelweek.py`, `bin/claudedefaults.py`, `bin/devhands.py`, … |
 | `sample_memory`, `memory_per_review`, `MEMORY_LEAST` | each running pass's peak memory; a queue's average; how many it needs | `bin/background.py`, `dashboard/workerask.py` |
 | `drop_switched_off`, `off_since` | what the switches turned off stop leaves the queue; since when a switch is off | `bin/prwatch.py`, `bin/background.py`, `bin/autotakes.py` |
+| `send` | a message to one of your Claude sessions, at the answering model: (status, notice) | `bin/threadcarry.py`, `bin/threadsender.py`, `bin/ticketstart.py`, `bin/skilltalk.py` |
 
 ## The files it owns
 
@@ -102,10 +106,9 @@ run), `tests/test_sessionhistory.py`, `tests/test_sessionmemory.py`, `tests/test
 
 - `bin/background.py`: the queue (`queue()`, its waits and order), the starts (`start()`, `start_next()`, the clone,
   the pass's own folder), the turn of the sessions (`settle()`, the time limit, a session that died), reopening a
-  closed session, `save_sessions()` (it writes `past.json`; it needs the short passes), the review timer, `listing()`
-  and the tmux calls (`tmux()`, `alive()`, `kill()` …): they lean on the queue, the private review's record
-  (`bin/selfreview.py`), the short passes and tmux, which tests stand in for by patching `background`'s own names.
-  The tmux calls go to core (an adapter with a stand-in) before the rest can move.
+  closed session, `save_sessions()` (it writes `past.json`; it needs the short passes), the review timer and
+  `listing()`: they lean on the queue, the private review's record (`bin/selfreview.py`) and the short passes.
+  The tmux calls are core's now (`core/tmux.py`, its stand-in `fakes.Tmux`).
 - `bin/review-status.py`'s loop itself (run by its path): it reads the config, posts on GitHub and reports to
   errors.log.
 - `bin/readsnow.py`, `bin/startsoon.py`, `bin/sessionend.py`, `bin/rogue.py`: each one calls back into

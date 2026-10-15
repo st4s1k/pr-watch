@@ -12,10 +12,11 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import messenger  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import devcheckouts  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
-import messenger  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 WHAT = "the review's answer to its reply"              # what it was told, in actions.log
@@ -44,7 +45,7 @@ def give(config, repo_name, number, groups, text_of, taken, send=None):
     takes the rest (split()'s target). Returns the answers whose send failed: they go as before."""
     failed = []
     for row, answers in groups:
-        status, notice = (send or messenger.send)(config, row, devcheckouts.with_folder(config, repo_name, number, row,
+        status, notice = (send or reviews.send)(config, row, devcheckouts.with_folder(config, repo_name, number, row,
                                                                                         text_of(answers, row)))
         devtell.report_told(config, repo_name, number, row["name"], WHAT, status, notice, FAILED[bool(taken)], "answer")
         if status in messenger.MISSED:

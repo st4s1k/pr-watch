@@ -17,6 +17,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import tmux, tools  # noqa: E402
 import devhands  # noqa: E402
 import firstprompt  # noqa: E402
 import prwatch  # noqa: E402
@@ -51,15 +52,15 @@ def open_session(config, key, repo_name, name, prompt):
             raise devhands.Refused(FOLDER_GONE.format(repo=repo_name, folder=repo["folder"]))
         guess = os.path.join("~", "Workspace", repo["repo"].split("/")[-1])
         raise devhands.Refused(NO_FOLDER.format(repo=repo_name, guess=guess))
-    claude, window = background.tool("claude"), window_name(key)
-    if not claude or not background.tool("tmux"):
+    claude, window = tools.find("claude"), window_name(key)
+    if not claude or not tools.find("tmux"):
         raise devhands.Refused("Claude Code or tmux is not installed")
-    if background.alive(window):
+    if tmux.alive(window):
         raise devhands.Refused("your session on it runs already: Open terminal is in its row's menu")
-    if background.server_of(window):                      # a window kept after its session ended
-        background.kill(window)
+    if tmux.server_of(window):                      # a window kept after its session ended
+        tmux.kill(window)
     session = str(uuid.uuid4())
-    done = background.tmux("new-session", "-d", "-s", window, "-c", where, "-e", f"PATH={background.pane_path(claude)}",
+    done = tmux.run("new-session", "-d", "-s", window, "-c", where, "-e", f"PATH={background.pane_path(claude)}",
                            *firstprompt.command(config, session, claude, prompt), "--session-id", session,
                            "--name", name,
                            ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
@@ -68,25 +69,23 @@ def open_session(config, key, repo_name, name, prompt):
         said = done.stderr or done.stdout or f"exit {done.returncode}"
         raise devhands.Refused("tmux: " + prwatch.one_line(said, 160))
     time.sleep(STARTUP)
-    how = background.dead(window) or ("" if background.server_of(window) else "its window is gone")
+    how = tmux.dead(window) or ("" if tmux.server_of(window) else "its window is gone")
     if how:
-        background.kill(window)
+        tmux.kill(window)
         raise devhands.Refused(f"it ended at once ({how})")
-    background.tmux("set-option", "-w", "-t", f"={window}:", "remain-on-exit", "off")   # its end closes it
+    tmux.run("set-option", "-w", "-t", f"={window}:", "remain-on-exit", "off")   # its end closes it
     return {"session": session, "name": name, "tmux": window, "where": where}
 
 
 def runs(record):
     """True while the window of a session Start in my session opened runs (record: tickets.opened()'s)."""
-    import background
-    return bool(record.get("tmux")) and background.alive(record["tmux"])
+    return bool(record.get("tmux")) and tmux.alive(record["tmux"])
 
 
 def window(config, key):
     """Open terminal's session for ticket `key` (its row's menu): {"name", "session", "attach"} of the one Start in my
     session opened while its window runs, else None."""
-    import background
     record = tickets.opened(config["state_dir"], key) or {}
     if not runs(record):
         return None
-    return {"name": record["tmux"], "session": record["session"], "attach": background.attach_command(record["tmux"])}
+    return {"name": record["tmux"], "session": record["session"], "attach": tmux.attach_command(record["tmux"])}

@@ -29,6 +29,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import paneinput, tmux  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
@@ -60,13 +61,12 @@ def due(config, now, found):
 def ended(config, now):
     """Each started session whose Claude Code ended or whose window is gone, as the module says. Returns what to
     log."""
-    import background                                     # here: its import is heavy, and the card needs none of it
     said = []
     for ticket, kept in devstart.read(config).items():
         if kept.get("state") != "started":
             continue
-        server = background.server_of(kept["tmux"])
-        how = background.dead(kept["tmux"], server) if server else "its window is gone"
+        server = tmux.server_of(kept["tmux"])
+        how = tmux.dead(kept["tmux"], server) if server else "its window is gone"
         if not how:
             continue
         if kept.get("done"):                              # its work was done: it ends as one closed then
@@ -92,8 +92,7 @@ def ended(config, now):
 
 def let_go(config, kept):
     """Its window closes and what it was given after its launch goes; its worktree too once its PR is gone."""
-    import background
-    background.kill(kept["tmux"])
+    tmux.kill(kept["tmux"])
     devhands.drop_grants(config, kept["session"])
     if kept.get("gone"):
         devhands.drop_worktree(config, *thread.pr_of(kept["pr"]))
@@ -139,7 +138,6 @@ def done(config, ticket, kept, now):
     mark = {"why": why, "at": devstart.stamp(now)}
     devstart.change(config, ticket, dict(kept, done=mark))
     if given:
-        import paneinput                                  # here: it imports background, which is heavy
         repo_name, number = thread.pr_of(kept["pr"])
         paneinput.type_into(kept["tmux"], takeover.refusal(config, repo_name, number, kept["session"]) or why)
     return mark

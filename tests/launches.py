@@ -6,6 +6,7 @@ import sys
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
+from core import tmux, tools  # noqa: E402
 import background  # noqa: E402
 import firstprompt  # noqa: E402
 
@@ -18,11 +19,11 @@ def new_session(config, repo, entry, where, now, session, here, raw=False):
     new-session as the session gets them (CLAUDE, then its prompt, then its flags: run_as()); raw: as tmux gets them."""
     calls = []
 
-    def tmux(*args, server=None):
+    def answer(*args, server=None):
         calls.append(args)
         return subprocess.CompletedProcess(args, 0, "", "")
-    with mock.patch.object(background, "tmux", side_effect=tmux), \
-            mock.patch.object(background, "tool", return_value=CLAUDE), \
+    with mock.patch.object(tmux, "run", side_effect=answer), \
+            mock.patch.object(tools, "find", return_value=CLAUDE), \
             mock.patch.object(background.health, "ready", return_value=(True, "")), \
             mock.patch.object(background.jobfiles, "link", return_value=here):
         background.start(config, repo, entry, where, now, session)

@@ -10,6 +10,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
+from core import tmux  # noqa: E402
 import background  # noqa: E402
 import devstart  # noqa: E402
 from reviews import api as reviews  # noqa: E402
@@ -59,8 +60,8 @@ def pick(config, repo_name, number, dev=False):
             raise background.Nothing(DEV_GONE)
         return found, False, found
     session = background.listing(config).get("sessions", {}).get(f"{repo_name}#{number}")
-    reopened = not session or not background.alive(session["name"])
+    reopened = not session or not tmux.alive(session["name"])
     if reopened:
         name = background.reopen(config, repo_name, number)
-        session = {"name": name, "attach": background.attach_command(name)}
+        session = {"name": name, "attach": tmux.attach_command(name)}
     return session, reopened, reviews.latest(config, repo_name, number) or {}

@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import tmux, tools  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
 import sessionend  # noqa: E402
@@ -45,7 +46,7 @@ def stamp(seconds):
 def windows():
     """{tmux name: {"since", "pid" (its pane's process)}} on PR Watch's own server ({} when it does not run), or
     None when tmux cannot tell."""
-    listed = background.tmux("list-panes", "-a", "-F", "#{session_name}|#{session_created}|#{pane_pid}")
+    listed = tmux.run("list-panes", "-a", "-F", "#{session_name}|#{session_created}|#{pane_pid}")
     if listed.returncode != 0:
         said = listed.stderr or ""
         return {} if "no server running" in said or "error connecting" in said else None
@@ -77,7 +78,7 @@ def processes(config, now):
         pid, age, command = (line.split(None, 2) + ["", ""])[:3]
         words = command.split()
         server = bool(words) and os.path.basename(words[0]) == "tmux" \
-            and f"-L {background.SERVER} new-session" in command
+            and f"-L {tmux.SERVER} new-session" in command
         claude = HOOK.search(command) and SESSION_ID.search(command) and os.path.join(jobs, "") in command
         if not pid.isdigit() or not (server or claude):
             continue
@@ -91,7 +92,7 @@ def processes(config, now):
 def scan(config, now):
     """What runs now and what PR Watch holds: {"windows", "processes", "sessions" (sessions.json), "reopened"
     (reopened.json)}; None when tmux is not there or cannot tell."""
-    if not background.tool("tmux"):
+    if not tools.find("tmux"):
         return None
     try:
         found = windows()
@@ -108,7 +109,7 @@ def scan(config, now):
 def ours(name):
     """True for a window this install started (its PR_WATCH_CONFIG is this config): another install's, or one of
     yours, on the same server is never this one's to end."""
-    said = background.tmux("show-environment", "-t", f"={name}", "PR_WATCH_CONFIG")
+    said = tmux.run("show-environment", "-t", f"={name}", "PR_WATCH_CONFIG")
     return said.returncode == 0 and said.stdout.strip() == f"PR_WATCH_CONFIG={prwatch.config_path()}"
 
 
@@ -128,8 +129,8 @@ def overdue(config, record, now):
         return False
     last = sessionend.replied(config, record)[0]
     late = max(late, last + timedelta(minutes=int(record["stay"]))) if last else late
-    return now > late + GRACE and not sessionend.busy(config, record, record.get("name"), background.SERVER,
-                                                      background.tmux) and not sessionend.owes(config, record)
+    return now > late + GRACE and not sessionend.busy(config, record, record.get("name"), tmux.SERVER) \
+        and not sessionend.owes(config, record)
 
 
 def rogues(config, found, now):
@@ -205,13 +206,13 @@ def count(config):
     return kept if isinstance(kept, int) else 0
 
 
-def end_it(config, tmux=None, pid=None, now=None):
+def end_it(config, window=None, pid=None, now=None):
     """End it on a red row: the rogue session is ended, only while it is still one (a record PR Watch holds again, or
     its own parts, are never touched). A window no record holds is closed, a process stopped; a record whose window
     is gone or that is past its time is ended as Stop or End session end one. Returns (ok, message)."""
     now = now or prwatch.clock()
     found = scan(config, now)
-    rogue = next((one for one in rogues(config, found, now) if (tmux and one.get("tmux") == tmux)
+    rogue = next((one for one in rogues(config, found, now) if (window and one.get("tmux") == window)
                   or (pid and one.get("pid") == pid)), None) if found else None
     if rogue is None:
         return False, "It is not a rogue session now: nothing was ended."
@@ -221,7 +222,7 @@ def end_it(config, tmux=None, pid=None, now=None):
         except OSError as failure:
             return False, f"Process {rogue['pid']} was not stopped: {failure}"
     elif rogue["why"] == NO_RECORD:
-        background.kill(rogue["tmux"])
+        tmux.kill(rogue["tmux"])
     elif rogue["tmux"] in found["sessions"]:
         background.end(config, rogue["repo"], rogue["pr"], by="Sessions")
     else:

@@ -21,6 +21,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import tmux  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
@@ -58,7 +59,7 @@ def start_lines(config, repo_name, number):
     messages = had(config, repo_name, number, thread.of(config["state_dir"], repo_name, number))
     name = reviews.reopened_name(repo_name, number)
     record = background.load(background.home(config, "reopened.json"), {}).get(name)
-    if messages and isinstance(record, dict) and record.get("thread") and background.alive(name):
+    if messages and isinstance(record, dict) and record.get("thread") and tmux.alive(name):
         messages = [message for message in messages if message["at"] > str(record.get("openedAt") or "")]
     return FIRST.format(text=threadreview.text_of(config, repo_name, number, messages)) if messages else ""
 

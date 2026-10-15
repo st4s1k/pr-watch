@@ -37,7 +37,7 @@ LOG = "sessions.log"
 KEPT_DAYS = 28
 GONE = "its window is gone"
 NO_RECORD = "PR Watch no longer held it"
-SIGNALS = {"exited with status ": "died: exit ", "was stopped by signal ": "died: signal "}   # background.dead()'s words
+SIGNALS = {"exited with status ": "died: exit ", "was stopped by signal ": "died: signal "}   # core/tmux.py dead()'s words
 
 
 def path_of(config: Mapping[str, Any]) -> str:
@@ -88,7 +88,7 @@ def found(config: Mapping[str, Any], session: Optional[str], head: Optional[str]
 
 
 def died(how: Optional[str], server: Optional[str]) -> str:
-    """A session that ended before its pass did, from background.dead()'s words: "died: exit 1", "died: signal kill";
+    """A session that ended before its pass did, from core/tmux.py dead()'s words: "died: exit 1", "died: signal kill";
     GONE when no tmux server had its window."""
     if not server:
         return GONE

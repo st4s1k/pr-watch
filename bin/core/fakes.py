@@ -1,12 +1,13 @@
 """Stand-ins for core's adapters, for a feature's tests (tests/kit.py plugs them into its host): a clock that moves
-only when told, and a GitHub and a Jira that answer from a table and keep every call. Nothing here starts a process,
-reads the time or reaches the network."""
+only when told, a GitHub and a Jira that answer from a table and keep every call, and a tmux server in a table.
+Nothing here starts a process, reads the time or reaches the network."""
 import json
+import subprocess
 import sys
 from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, jira  # noqa: E402
+from core import clock, jira, tmux  # noqa: E402
 
 
 class Clock:
@@ -78,3 +79,72 @@ class Jira:
         if found is None:
             raise jira.Failed(None, f"no answer from {site}: the fake Jira has none for {path}")
         return found
+
+
+class Tmux:
+    """core/tmux.py's run() for a test (`mock.patch.object(tmux, "run", fakes.Tmux(...))`): a tmux server in a table.
+    windows: {name: {"server": tmux.SERVER unless given, "dead": None while its command runs, else how it ended
+    (tmux.dead()'s words), "screen": what capture-pane shows, "clients": how many have its window open}}.
+    has-session, new-session, kill-session, display-message (how it ended), capture-pane, list-sessions and
+    list-clients answer from it; any other call that names a session (-t) answers 0 while it is up, else 1, as tmux
+    does; one that names none answers 0. One window per name: a name up on both servers is not there. Every call is
+    kept in `calls`: (server, its words)."""
+
+    def __init__(self, windows=None):
+        self.windows, self.calls = {}, []
+        for name, fields in (windows or {}).items():
+            self.up(name, **fields)
+
+    def up(self, name, **fields):
+        """A window `name` up on the server, its command running unless `fields` say otherwise."""
+        self.windows[name] = dict({"server": tmux.SERVER, "dead": None, "screen": "", "clients": 0}, **fields)
+
+    def __call__(self, *args, server=tmux.SERVER):
+        self.calls.append((server, tuple(args)))
+        name = self.target(args)
+        window = self.windows.get(name)
+        here = window is not None and window["server"] == server
+        verb = args[0]
+        if verb == "new-session":
+            if here:
+                return self.answer(args, 1, err=f"duplicate session: {name}")
+            self.up(name, server=server)
+            return self.answer(args)
+        if name is not None and not here:
+            return self.answer(args, 1, err=f"can't find session: {name}")
+        if verb == "kill-session":
+            del self.windows[name]
+        elif verb == "display-message":
+            return self.answer(args, out=self.ended(window["dead"]))
+        elif verb == "capture-pane":
+            return self.answer(args, out=window["screen"])
+        elif verb == "list-clients":
+            return self.answer(args, out="".join(f"client-{n}\n" for n in range(1, window["clients"] + 1)))
+        elif verb == "list-sessions":
+            return self.answer(args, out="".join(f"{found}\n" for found in self.names(server)))
+        return self.answer(args)
+
+    @staticmethod
+    def target(args):
+        """The session a call names: its -s (new-session), else its -t, without tmux's = and :window."""
+        for flag in ("-s", "-t"):
+            if flag in args[:-1]:
+                return args[args.index(flag) + 1].lstrip("=").split(":")[0]
+        return None
+
+    @staticmethod
+    def ended(how):
+        """display-message's #{pane_dead}|#{pane_dead_status}|#{pane_dead_signal} for tmux.dead()'s words."""
+        if how is None:
+            return "0||\n"
+        status = how[len("exited with status "):] if how.startswith("exited with status ") else ""
+        signal = how[len("was stopped by signal "):] if how.startswith("was stopped by signal ") else ""
+        return f"1|{status}|{signal}\n"
+
+    @staticmethod
+    def answer(args, code=0, out="", err=""):
+        return subprocess.CompletedProcess(args, code, out, err)
+
+    def names(self, server=None):
+        """The sessions up, on `server` or on any, sorted."""
+        return sorted(name for name, window in self.windows.items() if server in (None, window["server"]))

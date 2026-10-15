@@ -14,6 +14,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
+from core import fakes, tmux, tools  # noqa: E402
 import background  # noqa: E402
 from health import api as health  # noqa: E402
 import jobwait  # noqa: E402
@@ -40,12 +41,8 @@ class Finished(unittest.TestCase):
         self.config = {"state_dir": self.state, "notifications": False, "auto_review": {},
                        "repos": [{"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}]}
         os.makedirs(background.home(self.config))
-        self.windows, self.clients = {NAME}, set()
-        for patch in (mock.patch.object(background, "tmux", side_effect=self.tmux),
-                      mock.patch.object(background, "server_of",
-                                        side_effect=lambda name, *_: background.SERVER if name in self.windows else None),
-                      mock.patch.object(background, "dead", return_value=None),
-                      mock.patch.object(background, "kill", side_effect=self.windows.discard),
+        self.server = fakes.Tmux({NAME: {}})              # its window, Claude Code running in it
+        for patch in (mock.patch.object(tmux, "run", self.server),
                       mock.patch.object(health, "transcript", return_value=None),     # no Claude Code log to read
                       mock.patch.object(jobwait, "ended"),                               # no update waits
                       mock.patch.dict(os.environ, {"PR_WATCH_NOW": NEXT_TURN})):
@@ -55,10 +52,10 @@ class Finished(unittest.TestCase):
                               "passEndedAt": ENDED, "limit": 30, "stay": 30, "private": True, "head": "abc1234",
                               "where": self.state}})
 
-    def tmux(self, *args, server=None):
-        """tmux list-clients: a line per window someone has open; no other call reaches tmux here."""
-        self.assertEqual(args[:3], ("list-clients", "-t", f"={NAME}"))
-        return subprocess.CompletedProcess(args, 0, "client-1\n" if NAME in self.clients else "", "")
+    @property
+    def windows(self):
+        """The windows up on the stand-in tmux server."""
+        return set(self.server.names())
 
     def sessions(self, records=None):
         path = background.home(self.config, "sessions.json")
@@ -113,9 +110,9 @@ class Clean(Finished):
 
     def test_a_window_someone_has_open_ends_once_they_leave(self):
         self.review()
-        self.clients.add(NAME)                            # the dashboard's terminal, or tmux attach
+        self.server.windows[NAME]["clients"] = 1          # the dashboard's terminal, or tmux attach
         self.assertEqual(self.turn(), [STAYS])
-        self.clients.clear()
+        self.server.windows[NAME]["clients"] = 0
         self.assertEqual(self.turn(), [ENDED_CLEAN])
         self.assertEqual(self.windows, set())
 
@@ -129,9 +126,9 @@ class Clean(Finished):
         self.review()
         self.turn()
         failing = lambda *args, server=None: subprocess.CompletedProcess(args, 1, "", "no server")  # noqa: E731
-        with mock.patch.object(background, "tmux", side_effect=failing), \
+        with mock.patch.object(tmux, "run", side_effect=failing), \
                 mock.patch.object(background, "reopenable", return_value=""), \
-                mock.patch.object(background, "tool", return_value="/bin/false"):
+                mock.patch.object(tools, "find", return_value="/bin/false"):
             with self.assertRaises(background.Nothing):
                 background.reopen(self.config, "api", 215)
         self.assertEqual(self.card()["ended"], "session ended: nothing to answer")
@@ -206,7 +203,7 @@ class Kept(Finished):
     def test_a_window_gone_says_so(self):
         self.review("")
         self.turn()
-        self.windows.clear()
+        self.server.windows.clear()
         self.assertEqual(self.turn(), ["api PR 215: private review session ended: its window was closed "
                                        "(tmux pr-watch-api-215)"])
 

@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
-from core import files  # noqa: E402
+from core import files, tmux  # noqa: E402
 import termsession  # noqa: E402
 from tickets import mysession, starts  # noqa: E402
 
@@ -43,8 +43,8 @@ class TicketsSession(unittest.TestCase):
                                                               "session": "s1"}})
         files.write_json(os.path.join(self.state, "tickets", "read.json"), {"rows": [
             {"key": "ABC-7", "subtask": True, "parent": {"key": "ABC-1", "title": "The story"}}]})
-        with mock.patch.object(background, "alive", lambda name: name == window), \
-                mock.patch.object(background, "attach_command", lambda name: f"attach {name}"):
+        with mock.patch.object(tmux, "alive", lambda name: name == window), \
+                mock.patch.object(tmux, "attach_command", lambda name: f"attach {name}"):
             got = termsession.chosen(self.config, {"ticket": "ABC-7", "repo": "ABC-7", "pr": None}, None, None)
         self.assertEqual(got, ({"name": window, "session": "s1", "attach": f"attach {window}"}, False,
                                {"name": window, "session": "s1", "attach": f"attach {window}"}, ""),
@@ -63,17 +63,17 @@ class TicketsSession(unittest.TestCase):
         opened = {"session": "s2", "name": "API-7 · ticket-workflow", "tmux": window}
         files.write_json(mysession.opened_path(self.state), {"API-7": opened})
         request = {"ticket": "API-7", "repo": "API-7", "pr": None, "mine": True}
-        with mock.patch.object(background, "alive", lambda name: name == window), \
-                mock.patch.object(background, "attach_command", lambda name: f"attach {name}"):
+        with mock.patch.object(tmux, "alive", lambda name: name == window), \
+                mock.patch.object(tmux, "attach_command", lambda name: f"attach {name}"):
             got = termsession.chosen(self.config, request, None, None)
         self.assertEqual(got[0], {"name": window, "session": "s2", "attach": f"attach {window}"})
-        with mock.patch.object(background, "alive", lambda name: False), self.assertRaises(background.Nothing) as said:
+        with mock.patch.object(tmux, "alive", lambda name: False), self.assertRaises(background.Nothing) as said:
             termsession.chosen(self.config, request, None, None)
         self.assertEqual(str(said.exception), termsession.MINE_GONE, "it ended: never reopened, it is yours")
         files.write_json(mysession.opened_path(self.state), {})
         files.write_json(starts.path(self.state), {"API-7": {"key": "API-7", "state": "started", "session": "s1",
                                                               "tmux": "pr-watch+dev-api-API-7"}})
-        with mock.patch.object(background, "alive", lambda name: True), self.assertRaises(background.Nothing):
+        with mock.patch.object(tmux, "alive", lambda name: True), self.assertRaises(background.Nothing):
             termsession.chosen(self.config, request, None, None)   # PR Watch's own session is never yours
 
 

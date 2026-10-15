@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
+from core import tmux  # noqa: E402
 import answerclock  # noqa: E402
 import background  # noqa: E402
 import launches  # noqa: E402
@@ -73,8 +74,8 @@ class Owes(sessionend_tests.Finished):
     def test_a_reopened_window_that_owes_stays_past_its_time_and_closes_once_answered(self):
         self.review("")
         self.sessions({})                                 # its pass's window closed
-        self.windows.clear()
-        self.windows.add(REOPENED)
+        self.server.windows.clear()
+        self.server.up(REOPENED)
         prwatch.write_json(background.home(self.config, "reopened.json"), {REOPENED: {
             "session": "s-1", "name": NAME, "repo": "api", "pr": 215, "private": True, "tmux": REOPENED,
             "openedAt": "2026-10-04T10:00:00Z", "lastInput": "2026-10-04T10:00:00Z"}})
@@ -111,7 +112,7 @@ class Owes(sessionend_tests.Finished):
 
     def reopened(self, **more):
         """The PR's reopened window runs, opened at 09:46."""
-        self.windows.add(REOPENED)
+        self.server.up(REOPENED)
         prwatch.write_json(background.home(self.config, "reopened.json"), {REOPENED: dict({
             "session": "s-1", "name": NAME, "repo": "api", "pr": 215, "private": True, "tmux": REOPENED,
             "openedAt": "2026-10-04T09:46:00Z", "lastInput": "2026-10-04T09:46:00Z"}, **more)})
@@ -123,7 +124,7 @@ class Owes(sessionend_tests.Finished):
         self.assertNotIn(ASKED, self.start(**{myprs.TEXT_ONLY: True}), "it answers there: not twice")
         self.reopened()                                   # Open terminal at 09:46: nothing given to it
         self.assertIn(ASKED, self.start(**{myprs.TEXT_ONLY: True}), "a window only opened answers nothing")
-        self.windows.discard(REOPENED)
+        self.server.windows.pop(REOPENED)
         self.assertIn(ASKED, self.start(**{myprs.TEXT_ONLY: True}), "once it is gone, the pass answers it")
 
     def test_a_window_held_for_an_answer_is_no_rogue_and_ending_it_is_your_choice(self):
@@ -199,7 +200,7 @@ class Reopens(unittest.TestCase):
         self.record("")
         self.up, self.reopened = set(), []
         for patch in (mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": os.path.join(self.tmp, "claude")}),
-                      mock.patch.object(background, "alive", side_effect=lambda name: name in self.up),
+                      mock.patch.object(tmux, "alive", side_effect=lambda name: name in self.up),
                       mock.patch.object(background, "reopen", side_effect=self.reopen),
                       mock.patch.object(answerclock, "due", return_value=[])):   # no nudge: a message of its own
             patch.start()

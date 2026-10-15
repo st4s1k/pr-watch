@@ -55,7 +55,7 @@ import prwatch  # noqa: E402
 from core import jira as jira_core  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewsave  # noqa: E402
-from core import runlocks  # noqa: E402
+from core import runlocks, tools  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 from skillfiles import WHY as SKILL_WHY  # noqa: E402
 import skillsync  # noqa: E402
@@ -355,7 +355,7 @@ def optional_checks(raw, brew):
         items.append(item("optional", "optional", "Jira token (Claude reads the ticket behind a PR)",
                           extras if prwatch.APP else f"./install.sh --jira (or {extras})",
                           "setup" if prwatch.APP else None, key="jira"))
-    claude = background.tool("claude")                   # also ~/.local/bin, where Claude Code's installer puts it
+    claude = tools.find("claude")                   # also ~/.local/bin, where Claude Code's installer puts it
     if claude:
         _, version = run([claude, "--version"], timeout=15)
         version = version.strip().splitlines()[0] if version.strip() else ""
@@ -364,9 +364,9 @@ def optional_checks(raw, brew):
         items.append(item("optional", "optional", "Claude Code (automatic reviews)",
                           "brew install --cask claude-code" if brew else CLAUDE_DOWNLOAD,
                           "brew-claude" if brew else None, key="claude"))
-    tmux = background.tool("tmux")
-    if tmux:
-        _, version = run([tmux, "-V"], timeout=15)
+    tmux_path = tools.find("tmux")
+    if tmux_path:
+        _, version = run([tmux_path, "-V"], timeout=15)
         items.append(item("optional", "ok", f"{version.strip() or 'tmux'}: reviews run in the background", key="tmux"))
     else:
         items.append(item("optional", "optional", "tmux (automatic reviews run in the background, in a session "

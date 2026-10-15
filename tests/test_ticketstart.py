@@ -19,7 +19,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import files  # noqa: E402
+from core import files, tmux  # noqa: E402
 from guard import api as guard  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
@@ -182,12 +182,12 @@ class Run(unittest.TestCase):
         self.assertEqual(reviews.tidy_history(self.config, T0, books), 0, "no review record holds it: its ender ends")
         self.assertEqual(reviews.tidy_history(self.config, T0, books, how=lambda name: ""), 0, "its window runs")
         record, gone = self.kept(), set()
-        with mock.patch.object(background, "server_of", return_value=background.SERVER), \
-                mock.patch.object(background, "dead", return_value=""), \
-                mock.patch.object(background, "kill", side_effect=gone.add):
+        with mock.patch.object(tmux, "server_of", return_value=tmux.SERVER), \
+                mock.patch.object(tmux, "dead", return_value=""), \
+                mock.patch.object(tmux, "kill", side_effect=gone.add):
             self.assertEqual(ticketstart.ACTS.ended(self.config, record), "")
-        with mock.patch.object(background, "server_of", return_value=None), \
-                mock.patch.object(background, "kill", side_effect=gone.add):
+        with mock.patch.object(tmux, "server_of", return_value=None), \
+                mock.patch.object(tmux, "kill", side_effect=gone.add):
             self.assertEqual(ticketstart.ACTS.ended(self.config, record), "its window is gone")
         self.assertEqual((gone, self.log()[-1]["why"]), ({record["tmux"]}, "its window is gone"))
 
@@ -209,7 +209,7 @@ class Run(unittest.TestCase):
         old = {"repo": "web", "tmux": "pr-watch+dev-web-ABC-1", "where": "/w/web-ABC-1", "session": "s0"}
         self.hold(dict(HELD, why="you named api", **{"from": old}))
         hands, gone = FakeHands(), []
-        with mock.patch.object(background, "kill", side_effect=lambda name: gone.append((name, hands.launched[:]))):
+        with mock.patch.object(tmux, "kill", side_effect=lambda name: gone.append((name, hands.launched[:]))):
             self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (True, "started ABC-11's session"))
         self.assertEqual((gone, hands.left), ([(old["tmux"], [])], [old["where"]]), "the old one ends first")
         text = hands.launched[0]["text"]
@@ -222,7 +222,7 @@ class Run(unittest.TestCase):
         old = {"repo": "web", "tmux": "pr-watch+dev-web-ABC-1", "where": "/w/web-ABC-1", "session": "s0"}
         self.hold(dict(HELD, why="you named api", **{"from": old}))
         hands, gone = FakeHands(fail="worktree", why="no clone of api here"), []
-        with mock.patch.object(background, "kill", side_effect=gone.append):
+        with mock.patch.object(tmux, "kill", side_effect=gone.append):
             self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (False, "no clone of api here"))
         self.assertEqual((gone, hands.left, self.kept()["state"], self.kept()["from"]), ([], [], "failed", old),
                          "Start takes it up again from its from")
@@ -240,7 +240,7 @@ class Run(unittest.TestCase):
     def test_close_ends_its_window_and_writes_its_end(self):
         ticketstart.run(self.config, "ABC-1", T0, FakeHands())
         record, gone = self.kept(), set()
-        with mock.patch.object(background, "kill", side_effect=gone.add):
+        with mock.patch.object(tmux, "kill", side_effect=gone.add):
             ticketstart.ACTS.close(self.config, record, "ABC-11: its PR #201 merged; ABC-12 is next")
         self.assertEqual((gone, self.log()[-1]["why"]), ({record["tmux"]}, "ABC-11: its PR #201 merged; ABC-12 is next"))
 
@@ -256,7 +256,7 @@ class Run(unittest.TestCase):
 
     def test_build_it_goes_to_the_sessions_own_socket(self):
         record = dict(HELD, state="started", session="s1", name="ABC-1 · Implementing", where="/w")
-        with mock.patch.object(ticketstart.messenger, "send", return_value=("sent", "")) as send:
+        with mock.patch.object(ticketstart.reviews, "send", return_value=("sent", "")) as send:
             self.assertEqual(ticketstart.ACTS.tell(self.config, record, "PR Watch: Build it."), ("sent", ""))
         self.assertEqual(send.call_args.args[1:], ({"name": "ABC-1 · Implementing", "session": "s1", "cwd": "/w"},
                                                    "PR Watch: Build it."))

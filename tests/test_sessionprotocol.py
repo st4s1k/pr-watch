@@ -26,9 +26,9 @@ import claims  # noqa: E402
 import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
-from core import caller  # noqa: E402
+from core import caller, messenger  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
-import messenger  # noqa: E402
 import owners  # noqa: E402
 import selfreview  # noqa: E402
 import tellcard  # noqa: E402
@@ -185,10 +185,10 @@ class Protocol(Setup):
         rows = [session("API-12", pid=1, started=1, socket="/tmp/cc-socks/1.sock"),
                 session("API-12", pid=2, started=2, socket="/tmp/cc-socks/2.sock"),
                 dict(session("API-12-copy", pid=3, started=3, socket="/tmp/cc-socks/3.sock"), name="API-12")]
-        self.assertEqual(messenger.socket_of({"session": "id-API-12"}, rows), "/tmp/cc-socks/2.sock",
+        self.assertEqual(messenger.socket_of({"session": "id-API-12"}, health, rows), "/tmp/cc-socks/2.sock",
                          "the newest process of that id, never another session with the same name")
-        self.assertEqual(messenger.send(self.config, {"session": "id-gone", "name": "API-9", "cwd": "/w"}, "hi",
-                                        found=rows), ("not reached", messenger.GONE))
+        self.assertEqual(reviews.send(self.config, {"session": "id-gone", "name": "API-9", "cwd": "/w"}, "hi",
+                                      found=rows), ("not reached", messenger.GONE))
         self.assertNotIn("ListAgents", messenger.TOOLS)
 
     def test_every_message_says_how_to_claim_and_how_to_answer(self):

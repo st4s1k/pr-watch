@@ -32,6 +32,7 @@ import traceback
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import messenger  # noqa: E402
 import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
@@ -42,9 +43,9 @@ import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
-import messenger  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import pushfixes  # noqa: E402
 import reviewowes  # noqa: E402
 import selfreview  # noqa: E402
@@ -262,7 +263,7 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     if settles != "owed":                                 # not Stop telling's line: PR Watch's own gets its folder
         text = devcheckouts.with_folder(config, repo_name, number, target, text, now)
     log = devtell.size(target["session"])
-    status, notice = (send or messenger.send)(config, target, text)
+    status, notice = (send or reviews.send)(config, target, text)
     devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids, settles == "findings")
     return [], carries and status not in messenger.MISSED
 

@@ -20,7 +20,7 @@ import threading
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import background  # noqa: E402
+from core import tmux, tools  # noqa: E402
 
 MAX_OPEN = 8                                           # terminals open at once (tabs, windows)
 
@@ -47,7 +47,7 @@ def own_terminal():
 
 class Terminal:
     def __init__(self, name, cols, rows):
-        found = background.tool("tmux")
+        found = tools.find("tmux")
         if not found:
             raise RuntimeError("tmux is not installed")
         master, slave = pty.openpty()
@@ -58,7 +58,7 @@ class Terminal:
         env = dict(os.environ, TERM="xterm-256color", COLORTERM="truecolor")
         env.pop("TMUX", None)                            # a server started inside tmux: attach would refuse to nest
         try:
-            server = background.server_of(name) or background.SERVER   # the default one: a session of an older version
+            server = tmux.server_of(name) or tmux.SERVER   # the default one: a session of an older version
             self.proc = subprocess.Popen([found, "-L", server, "-u", "attach-session", "-t", f"={name}"], stdin=slave,
                                          stdout=slave, stderr=slave, env=env,
                                          start_new_session=True, preexec_fn=own_terminal, cwd=os.path.expanduser("~"))

@@ -47,7 +47,7 @@ class Acts(Protocol):
         ...
 
     def tell(self, config: dict, record: dict, text: str) -> tuple:
-        """(status, notice) of a message to the record's session (bin/messenger.py's)."""
+        """(status, notice) of a message to the record's session (core/messenger.py's)."""
         ...
 
     def ended(self, config: dict, record: dict) -> str:

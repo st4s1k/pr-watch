@@ -29,7 +29,7 @@ It hooks no point: the top calls its api. Each name is typed.
 | `sessions(folder)` | the Claude Code sessions that run now (none exiting or a zombie), one row per session id, with what each waits on in its window and what tells it from another of its name | `bin/devsession.py`, `bin/answers.py` and the other commands that give it to `core/caller.py`, `bin/promptwait.py`, the My PRs cards, … |
 | `once(found)` | a function that gives `sessions()`, read at its first call only (or `found`) | `bin/threadcarry.py`, `bin/answerclock.py`, `bin/needsyou.py`, the My PRs cards |
 | `label(one, unnamed)` | a session's name as every list and line says it: beside another live session of that name, its folder's last part too (and when it opened, in the same folder) | `bin/tellcard.py`, `bin/devsession.py`, `bin/promptwait.py`, `bin/ticketfacts.py`, the My PRs cards |
-| `files_of`, `newest`, `of_pid`, `messaging`, `named` | one session's files, its newest process, the session a process runs, whether it takes messages, its name | `bin/answers.py` and the other commands that give it to `core/caller.py`, `bin/messenger.py`, `bin/errorsctl.py`, … |
+| `files_of`, `newest`, `of_pid`, `messaging`, `named` | one session's files, its newest process, the session a process runs, whether it takes messages, its name | `bin/answers.py` and the other commands that give it to `core/caller.py`, `bin/reviews/messages.py` (for `core/messenger.py`), `bin/errorsctl.py`, … |
 | `transcript(session)`, `claude_dir()` | the log Claude Code keeps of a session, and its config folder | the cards' hover, the model list, refused steps, … |
 | `TMUX_PREFIX` | the start of every tmux session pr-watch starts | `bin/background.py` (`PREFIX`) |
 

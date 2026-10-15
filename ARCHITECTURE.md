@@ -1,7 +1,7 @@
 # Architecture
 
 PR Watch has a plugin architecture: a small core, its hook points, and features as plugins. The core holds the
-adapters to the outside world (GitHub, Jira, files, the clock, and Claude when its sessions move in), one module each,
+adapters to the outside world (GitHub, Jira, files, the clock, tmux and Claude Code), one module each,
 each with a stand-in for tests: ports and adapters. The host offers the hook points; a feature plugs into them and
 is tested alone on a test kit, in seconds. Three layers, calls go down only. The rule is in
 [DECISIONS.md](DECISIONS.md) ("PR Watch has a plugin architecture"); the guard test `tests/test_layers.py` holds it.
@@ -19,7 +19,8 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
-     · sidebyside · checkstate · reviewdecision · sessionfile · caller · host · fakes
+     · sidebyside · checkstate · reviewdecision · sessionfile · caller · tools · tmux · sessionenv · paneinput
+     · messenger · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -50,13 +51,17 @@ import that goes up, into a feature's insides, or round in a circle.
 | `checkstate.py` | a check's state in one word, red, running or green, for a check run or a commit status (`of`) | none: plain values |
 | `reviewdecision.py` | which of a reviewer's reviews GitHub counts (`decisive_of`), and the approval a lock took out of the count (`dropped_by`) | none: plain values |
 | `sessionfile.py` | what a Claude Code session's own log says: the steps it refused (`refused_steps`), its actions and usage (`tally`), the question its last words ask (`question`) | none: a test writes a log of its own in a temporary folder |
+| `tools.py` | where tmux and Claude Code are (`find`): `$PR_WATCH_TMUX` / `$PR_WATCH_CLAUDE`, PATH, Homebrew's places, `~/.local/bin` | none: a test sets `PR_WATCH_CLAUDE`, or patches `tools.find` |
+| `tmux.py` | tmux on pr-watch's own server (`-L pr-watch`), from your home folder: one call (`run`), the server a session runs on, how it ended, alive, kill (also on the default server an older version used), the attach command | `fakes.Tmux`, in place of `tmux.run` |
+| `sessionenv.py` | a background session's environment: tmux's `-e` pairs (its name, the config file the top gives, its PATH, no bytecode, gh opening no page), and a spawned process's without a session's marks | none: plain values |
+| `paneinput.py` | a message typed into a Claude Code window and seen sent: one bracketed paste, Enter once it shows, sent once the input line no longer holds it or the session's log got it | `fakes.Tmux`; a test patches `paneinput.screen` |
+| `messenger.py` | one message to one of your Claude sessions, to its own socket, by one short `claude -p` run; Claude Code's session list and the model's flags come in as arguments (`reviews.send` wires both) | a test sets `PR_WATCH_CLAUDE` to a script of its own, or patches `reviews.send` |
 | `caller.py` | the Claude session that runs a pr-watch command, found by its process (`who`); Claude Code's session list comes in as an argument (`Sessions`: `bin/health/`'s api) | none: a test gives its own process table and session list |
 | `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), the app's own folder (`APP_SUPPORT`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values; a test names its config with `PR_WATCH_CONFIG` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
 
-Not in core yet: the Claude sessions (tmux, claude; with the reviews' next part). The config's loading is the
-settings feature's (`bin/settings/loading.py`), not core's: it fills in config.json's own defaults and each repo's
+The config's loading is the settings feature's (`bin/settings/loading.py`), not core's: it fills in config.json's own defaults and each repo's
 rule keys, and fires the `settings` point. The host's `config()` is wired to it (`prwatch.HOST`).
 
 ## The host and its hook points
@@ -171,9 +176,11 @@ Wave 1 of the move-outs (four built side by side, then merged):
   fields other parts keep) and `bin/claudedefaults.py` (it reads the reviews' sessions).
 - `bin/reviews/`, part 1: a pass's steps, its status loop, the lock's body and the reviewing card, the PR's mark, the
   session's calls, the models, sessions.log, memory, switch-off and the record's reads. `bin/background.py` keeps
-  `home`, `load` and `session_name` under its names. Left at the top: the queue, the starts, the turn, reopen and the
-  tmux calls (`bin/background.py`), `bin/review-status.py`'s loop, `bin/readsnow.py`, `bin/startsoon.py`,
-  `bin/sessionend.py`, `bin/rogue.py`: they move in its next part, with tmux in core first.
+  `home`, `load` and `session_name` under its names. Its part 2 moves the sessions, in four builds; the first put the
+  tmux and claude calls in core (`core/tools.py`, `core/tmux.py` with its stand-in `fakes.Tmux`) with the messenger,
+  the window's input and a session's environment, and gives `send` (a message to one of your Claude sessions). Left at
+  the top: the queue, the starts, the turn and reopen (`bin/background.py`), `bin/review-status.py`'s loop,
+  `bin/readsnow.py`, `bin/startsoon.py`, `bin/sessionend.py`, `bin/rogue.py`: they move in its next builds.
 
 The short passes (`bin/shortpasses/`): the kinds' table, their commands as `watch-prs.py` runs them, a pass decided
 as an event and the looks, a step of the watcher's check. Each kind registers in the table, and its own pass stays
@@ -254,7 +261,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/localreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/locksleft.py` | `bin/reviews/` | reviews, the rest |
 | `bin/mergefacts.py` | `bin/automerge/` | Merge, the rest |
-| `bin/messenger.py` | `bin/core/` | reviews into a plugin, part 2 |
 | `bin/minechecks.py` | `bin/cards/` | cards, the rest |
 | `bin/minecommits.py` | `bin/cards/` | cards, the rest |
 | `bin/mineevent.py` | `bin/myprs/` | My PRs, the rest |
@@ -264,7 +270,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/netpasses.py` | `bin/netpause/` | the network pause, the rest |
 | `bin/newerreview.py` | `bin/reviews/` | reviews, the rest |
 | `bin/owners.py` | `bin/myprs/` | My PRs, the rest |
-| `bin/paneinput.py` | `bin/core/` | reviews into a plugin, part 2 |
 | `bin/passapproval.py` | `bin/reviews/` | reviews, the rest |
 | `bin/passfolder.py` | `bin/reviews/` | reviews, the rest |
 | `bin/passfound.py` | `bin/myprs/` | wave 2 (My PRs) |
@@ -307,7 +312,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/selfreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2 |
-| `bin/sessionenv.py` | `bin/core/` | reviews into a plugin, part 2 |
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
 | `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
@@ -382,7 +386,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 
 Each is a queue item: "Move-out: " and the name in the table. Its size, and what it waits for (its "Pinned: after"):
 
-- reviews into a plugin, part 2 (L), queued.
+- reviews into a plugin, part 2 (L), queued: built in 4 parts, part 1 built (Claude in core).
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
 - rebase, the rest (S).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
@@ -394,8 +398,8 @@ Each is a queue item: "Move-out: " and the name in the table. Its size, and what
 - After the dev session too: Auto-push, the rest (M); failing checks, the rest (M); waits, the rest (S).
 - After the dev session too: tickets, the rest (L); then the terminal (M).
 
-Core imports only core. Where a file bound for core reads a plugin today (`messenger.py` reads `bin/health/`'s
-session list), its move-out passes that in as an argument, as `core/caller.py` takes it.
+Core imports only core. Where a file bound for core read a plugin (`messenger.py` read `bin/health/`'s session
+list), its move-out passes that in as an argument, as `core/caller.py` and `core/messenger.py` take it.
 
 A knot to untie: My PRs' private review, the threads, the dev session and Auto-push import each other today
 (`selfreview.py` → `threadsays.py` → `pushfixes.py` → `takeover.py` → `selfreview.py`). Tickets and the dev session

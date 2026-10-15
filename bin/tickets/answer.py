@@ -1,5 +1,5 @@
 """Your answer to the question PR Watch's own session on a ticket asks (the card's Question: the answer box and Send),
-from the Mac or the phone. It goes to the session through the messenger (`acts.tell`, bin/messenger.py), as a
+from the Mac or the phone. It goes to the session through the messenger (`acts.tell`, core/messenger.py), as a
 finding's thread tells your PR's session; one longer than INLINE goes in the ticket's folder (FILE) and the message
 names it, as the messenger's model copies a message by hand within its time limit. Then it is kept in the question's
 place (work.answered()), so the row stops asking you. A message Claude Code holds for your approval is kept too, with

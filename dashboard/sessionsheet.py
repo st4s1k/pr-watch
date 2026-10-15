@@ -177,7 +177,8 @@ def end_it(config, request):
     tmux, pid = request.get("tmux"), request.get("pid")
     if not (isinstance(tmux, str) and tmux) and not (isinstance(pid, int) and pid > 0):
         return False, "Which session? tmux: its window's name, or pid: its process."
-    return rogue.end_it(config, tmux=tmux if isinstance(tmux, str) else None, pid=pid if isinstance(pid, int) else None)
+    return rogue.end_it(config, window=tmux if isinstance(tmux, str) else None,
+                        pid=pid if isinstance(pid, int) else None)
 
 
 def export(config, request, head_now):

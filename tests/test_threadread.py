@@ -16,6 +16,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import tmux  # noqa: E402
 import background  # noqa: E402
 import newerreview  # noqa: E402
 import prwatch  # noqa: E402
@@ -57,7 +58,7 @@ class Base(unittest.TestCase):
                    T0)
         self.alive = True                                 # its window runs
         for patch in (mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": WINDOW}),
-                      mock.patch.object(background, "alive", side_effect=lambda name: self.alive and name == WINDOW)):
+                      mock.patch.object(tmux, "alive", side_effect=lambda name: self.alive and name == WINDOW)):
             patch.start()
             self.addCleanup(patch.stop)
 

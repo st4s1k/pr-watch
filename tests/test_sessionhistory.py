@@ -24,7 +24,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import rogue  # noqa: E402
 import selfreview  # noqa: E402
-from core import sessionfile  # noqa: E402
+from core import sessionfile, tmux, tools  # noqa: E402
 import sessionjob  # noqa: E402
 import sessionsheet  # noqa: E402
 
@@ -111,8 +111,8 @@ class Rogue(Case):
         found = self.found(windows=[("pr-watch-api-999", at(-5)), (NAME, at())], sessions={NAME: record()})
         self.assertEqual(rogue.rogues(self.config, found, T0),
                          [{"tmux": "pr-watch-api-999", "why": rogue.NO_RECORD, "since": at(-5)}])
-        with mock.patch.object(rogue, "scan", return_value=found), mock.patch.object(background, "kill") as kill:
-            ok, said = rogue.end_it(self.config, tmux="pr-watch-api-999", now=T0)
+        with mock.patch.object(rogue, "scan", return_value=found), mock.patch.object(tmux, "kill") as kill:
+            ok, said = rogue.end_it(self.config, window="pr-watch-api-999", now=T0)
         self.assertEqual((ok, kill.call_args_list), (True, [mock.call("pr-watch-api-999")]))
         self.assertEqual(said, "Rogue session tmux pr-watch-api-999 (no record holds it) ended from Sessions")
         with open(os.path.join(self.state, "actions.log")) as log:
@@ -120,10 +120,10 @@ class Rogue(Case):
 
     def test_end_it_never_touches_a_session_a_record_holds_nor_the_timer(self):
         found = self.found(windows=[(NAME, at()), (background.TIMER, at())], sessions={NAME: record()})
-        with mock.patch.object(rogue, "scan", return_value=found), mock.patch.object(background, "kill") as kill, \
+        with mock.patch.object(rogue, "scan", return_value=found), mock.patch.object(tmux, "kill") as kill, \
                 mock.patch.object(rogue.sessionend, "busy", return_value=False):
             for name in (NAME, background.TIMER):
-                self.assertEqual(rogue.end_it(self.config, tmux=name, now=T0)[0], False)
+                self.assertEqual(rogue.end_it(self.config, window=name, now=T0)[0], False)
         kill.assert_not_called()
 
     def test_a_record_without_a_window_is_rogue_and_end_it_ends_it_as_stop_does(self):
@@ -131,7 +131,7 @@ class Rogue(Case):
         self.assertEqual([(one["tmux"], one["why"]) for one in rogue.rogues(self.config, found, T0)],
                          [(NAME, reviews.WINDOW_GONE)])
         with mock.patch.object(rogue, "scan", return_value=found), mock.patch.object(background, "end") as end:
-            self.assertTrue(rogue.end_it(self.config, tmux=NAME, now=T0)[0])
+            self.assertTrue(rogue.end_it(self.config, window=NAME, now=T0)[0])
         end.assert_called_once_with(self.config, "api", 215, by="Sessions")
 
     def test_a_window_past_its_time_limit_and_its_time_open_is_rogue_unless_held(self):
@@ -185,12 +185,12 @@ class Rogue(Case):
                                                                "pr-watch-web-7", "my-own")}
         asked = []
 
-        def tmux(*args, **_):
+        def answer(*args, **_):
             asked.append(args[2])
             config = prwatch.config_path() if args[2] == "=pr-watch-api-999" else "/elsewhere/config.json"
             return subprocess.CompletedProcess(args, 1 if args[2] == "=my-own" else 0, f"PR_WATCH_CONFIG={config}\n", "")
-        with mock.patch.object(background, "tool", return_value="/usr/bin/tmux"), \
-                mock.patch.object(rogue, "windows", return_value=listed), mock.patch.object(background, "tmux", tmux), \
+        with mock.patch.object(tools, "find", return_value="/usr/bin/tmux"), \
+                mock.patch.object(rogue, "windows", return_value=listed), mock.patch.object(tmux, "run", answer), \
                 mock.patch.object(rogue, "processes", return_value=[]):
             found = rogue.scan(self.config, T0)
         self.assertEqual(sorted(found["windows"]), sorted([NAME, background.TIMER, "pr-watch-api-999"]))
@@ -223,7 +223,7 @@ class Rogue(Case):
         self.assertEqual(rogue.count(self.config), 0)
 
     def test_without_tmux_nothing_is_looked_at(self):
-        with mock.patch.object(background, "tool", return_value=None):
+        with mock.patch.object(tools, "find", return_value=None):
             self.assertIsNone(rogue.scan(self.config, T0))
             rogue.check(self.config, T0)
         self.assertEqual(prwatch.read_errors(self.state), [])
@@ -298,6 +298,13 @@ class Sheet(Case):
     def test_end_it_asks_which_session(self):
         self.assertEqual(sessionsheet.end_it(self.config, {})[0], False)
         self.assertEqual(sessionsheet.end_it(self.config, {"pid": "12"})[0], False)
+
+    def test_end_it_hands_the_rows_window_or_process_to_the_rogue_look(self):
+        with mock.patch.object(rogue, "end_it", return_value=(True, "ended")) as ended:
+            self.assertEqual(sessionsheet.end_it(self.config, {"tmux": "pr-watch-api-999"}), (True, "ended"))
+            sessionsheet.end_it(self.config, {"pid": 4100})
+        self.assertEqual(ended.call_args_list, [mock.call(self.config, window="pr-watch-api-999", pid=None),
+                                                mock.call(self.config, window=None, pid=4100)])
 
 
 class SessionFile(Case):

@@ -49,7 +49,7 @@ class BugItems(Home):
         self.assertEqual(sorted(items), ["01-bug-test_x-A-test_a.item", "02-bug-test_y-C-setUpClass.item",
                                          "03-bug-check-syntax.item"], self.log())
         self.assertTrue(items["01-bug-test_x-A-test_a.item"].startswith(
-            "**test_x.A.test_a fails on v1.2.0.** *(S · bug)* Found by the tests job, the full suite on release v1.2.0 ("))
+            "**test_x.A.test_a fails on v1.2.0.** *(S · bug)* Found by the tests job on release v1.2.0 ("))
         self.assertIn("First error: AssertionError: 1 != 2. Alone: `tests/run.sh test_x.A.test_a`.", items["01-bug-test_x-A-test_a.item"])
         self.assertRegex(self.log(), SAID + r"  tests v1\.2\.0: test_x\.A\.test_a: bugs place 1 of 1: ")
         self.assertIn("  tests v1.2.0: check.syntax: bugs place", r.stdout)            # on the tmux pane too
@@ -70,7 +70,7 @@ class BugItems(Home):
         items = self.items()
         self.assertEqual(list(items), ["01-flaky-test_a.item"])
         self.assertTrue(items["01-flaky-test_a.item"].startswith("**test_a passes every time.** *(S · bug)* Flaky: it "
-                                                                 "failed in the full run of abc1234 on "))
+                                                                 "failed in the run of abc1234 on "))
         self.assertRegex(self.log(), SAID + r"  flaky test_a: bugs place 1 of 1: ")
         self.ok(self.part("queue-flakes", "abc1234def", self.suite))
         self.assertRegex(self.log(), r"  flaky test_a: already queued")

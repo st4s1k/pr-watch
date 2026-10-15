@@ -1,7 +1,8 @@
-"""The tests job: run-queue.sh tests runs the job by node (runner/ts/testsloop.ts, suite.ts, the real
-world in testsworld.mjs) with git and a fake tests/run.sh: a new release tag tested in ../pr-watch-work/test and passed, a
-failure that fails alone too queued as a bug item, a flake, the queue.log lines as the board reads them, tests-job.json
-and .tested-tag, the quick checks of a release that changes only text, a stale index.lock in ../pr-watch-work/test removed
+"""The tests job: run-queue.sh tests runs the job by node (runner/ts/testsloop.ts, suite.ts, testpick.ts, the real
+world in testsworld.mjs and pickworld.mjs) with git and a fake tests/run.sh: a first release tag tested in
+../pr-watch-work/test by the full suite (the night's run) and passed, a failure that fails in the rerun too queued as a
+bug item, a flake, the queue.log lines as the board reads them, tests-job.json, .tested-tag and .night-ran, a later
+release's changed files' tests as a fake tests/changed.py names them, a stale index.lock in ../pr-watch-work/test removed
 before the checkout, Stop pressed during a run, the runner's folders kept from tests/run.sh, a part that fails in node
 said once, no node said. The parts themselves, on a made-up world:
 runner/ts/tests/suite.test.mjs, checkout.test.mjs and testsloop.test.mjs; the lock read for real: gitlock.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the
@@ -31,6 +32,14 @@ FAILED = "\n".join(["== tests", E, "FAIL: test_a (tests.test_x.A)", D, "Tracebac
                     "AssertionError: 1 != 2", "", "== failed: test_x 1/2", "Ran 9 tests in 1s", "SOME CHECKS FAILED"]) + "\n"
 AGAIN = "\n".join(["== tests", E, "FAIL: test_a (tests.test_x.A)", D, "Traceback (most recent call last):",
                    "AssertionError: 1 != 3", "", "Ran 1 test in 1s", "SOME CHECKS FAILED"]) + "\n"
+# A fake tests/changed.py: its arguments in ~/changed.log; it names a module and test_pages
+CHANGED = """import os, sys
+with open(os.path.join(os.environ["HOME"], "changed.log"), "a") as f:
+    f.write(" ".join(sys.argv[1:]) + "\\n")
+print("test_x\\ntest_pages")
+"""
+PAGES = "import unittest\n\n\nclass Colours(unittest.TestCase):\n    pass\n\n\nclass Pages(unittest.TestCase):\n    pass\n\n\n" \
+        "class Pictures(unittest.TestCase):\n    pass\n"
 SAID = r"(?m)^\d{4}-\d\d-\d\d \d\d:\d\d "              # say's stamp, at a line's start
 GIT = ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
 
@@ -81,23 +90,25 @@ class TestsJob(Home):
     def test_a_new_release_is_tested_in_pr_watch_test_and_passes_then_stop_ends_the_job(self):
         r = self.run_job()
         log = self.log()
-        self.assertRegex(log, SAID + r"tests v1\.2\.0: the full suite, beside the builds\n")
+        self.assertRegex(log, SAID + r"tests v1\.2\.0: the full suite, the night's run, beside the builds\n")
         self.assertRegex(log, SAID + rf"  suite {self.sha[:7]}: ALL CHECKS PASSED \(Ran 3 tests\) · 0 min\n")
         self.assertRegex(log, SAID + r"tests v1\.2\.0: passed\n" + SAID[4:] + r"tests: stopped by you\n$")
         self.assertIn("tests v1.2.0: passed", r.stdout)                               # on the tmux pane too
         self.assertEqual(self.runs(), ["TEST_JOBS=4 T= LOG= TEST= args="])           # no runner folder passed on
         self.assertEqual(git(self.test, "rev-parse", "HEAD"), self.sha)
         self.assertEqual(read(os.path.join(self.t, "state", ".tested-tag")), "v1.2.0\n")
+        self.assertRegex(read(os.path.join(self.t, "state", ".night-ran")), r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\n$")
         job = self.job()
-        self.assertEqual([job["state"], job["tag"], job["lastDone"]["state"]], ["off", "v1.2.0", "passed"])
+        self.assertEqual([job["state"], job["tag"], job["lastDone"]["state"], job["lastDone"]["kind"]],
+                         ["off", "v1.2.0", "passed", "nightly"])
         self.assertEqual(read(self.suite_log()), "ALL CHECKS PASSED (Ran 3 tests)\n")
 
     def test_a_test_that_fails_alone_too_becomes_a_bug_item(self):
         self.outputs(FAILED, AGAIN)
         self.run_job()
-        self.assertEqual(self.runs(), ["TEST_JOBS=4 T= LOG= TEST= args=", "TEST_JOBS=1 T= LOG= TEST= args=test_x.A.test_a"])
+        self.assertEqual(self.runs(), ["TEST_JOBS=4 T= LOG= TEST= args=", "TEST_JOBS=4 T= LOG= TEST= args=test_x.A.test_a"])
         log = self.log()
-        self.assertRegex(log, SAID + rf"  suite {self.sha[:7]} \(0 min\): failed test_x - rerunning 1 alone\n"
+        self.assertRegex(log, SAID + rf"  suite {self.sha[:7]} \(0 min\): failed test_x - rerunning 1, 4 at a time\n"
                          + SAID[4:] + r"    FAIL test_x\.A\.test_a: AssertionError: 1 != 2\n")
         self.assertRegex(log, SAID + rf"  rerun failed too \(see {re.escape(self.suite_log())}\.rerun\)\n"
                          + SAID[4:] + r"    FAIL test_x\.A\.test_a: AssertionError: 1 != 3\n")
@@ -117,15 +128,27 @@ class TestsJob(Home):
         self.assertTrue(os.path.exists(os.path.join(self.t, "inbox", "bugs", "01-flaky-test_a.item")))
         self.assertEqual(self.job()["lastDone"]["state"], "passed")
 
-    def test_a_release_that_changes_only_text_runs_the_quick_checks(self):
-        write(os.path.join(self.repo, "README.md"), "Words.\n")
+    def test_a_later_release_runs_only_its_changed_files_tests_the_pictures_left_out(self):
+        write(os.path.join(self.t, "state", ".tested-tag"), "v1.2.0\n")
+        write(os.path.join(self.t, "state", ".night-ran"), time.strftime("%Y-%m-%dT%H:%M:%S") + "\n")   # the night's: done
+        write(os.path.join(self.repo, "tests", "changed.py"), CHANGED)
+        write(os.path.join(self.repo, "tests", "test_pages.py"), PAGES)
+        write(os.path.join(self.repo, "tests", "test_x.py"), "")
+        write(os.path.join(self.repo, "bin", "x.py"), "x = 1\n")
         git(self.repo, "add", "-A")
-        git(self.repo, *GIT, "commit", "-q", "-m", "README")
-        git(self.repo, "push", "-q", "origin", "main")                              # main is a text change past v1.2.0
-        self.outputs("ALL CHECKS PASSED (quick)\n")
+        git(self.repo, *GIT, "commit", "-q", "-m", "v1.2.1")
+        git(self.repo, "tag", "v1.2.1")
+        git(self.repo, "push", "-q", "--tags", "origin", "main")
         self.run_job()
-        self.assertEqual(self.runs(), ["TEST_JOBS=4 T= LOG= TEST= args=test_decisions test_install"])
-        self.assertRegex(self.log(), SAID + rf"  quick checks {self.sha[:7]} \(text only\): ALL CHECKS PASSED \(quick\)\n")
+        self.assertEqual(read(os.path.join(self.home, "changed.log")),
+                         "bin/x.py tests/changed.py tests/test_pages.py tests/test_x.py\n")
+        self.assertEqual(self.runs(), ["TEST_JOBS=4 T= LOG= TEST= args=test_x test_pages.Colours test_pages.Pages"])
+        log, sha = self.log(), git(self.repo, "rev-parse", "v1.2.1")
+        self.assertRegex(log, SAID + r"tests v1\.2\.1: the changed files' tests \(4 files since v1\.2\.0\), beside the builds\n"
+                         + SAID[4:] + rf"  changed tests {sha[:7]}: ALL CHECKS PASSED \(Ran 3 tests\) · 0 min\n")
+        state = os.path.join(self.t, "state")
+        self.assertEqual([self.job()["lastDone"]["kind"], read(os.path.join(state, ".tested-tag")),
+                          read(os.path.join(state, ".changed-since"))], ["changed", "v1.2.1\n", "v1.2.1\n"])
 
     def test_a_stale_index_lock_no_git_holds_is_removed_and_the_release_is_tested(self):
         lock = os.path.join(self.test, git(self.test, "rev-parse", "--git-path", "index.lock"))   # in pr-watch/.git
@@ -134,7 +157,7 @@ class TestsJob(Home):
         os.utime(lock, (old, old))
         self.run_job()
         self.assertRegex(self.log(), SAID + r"tests v1\.2\.0: removed an index\.lock of 34 min in \.\./pr-watch-work/test that no "
-                         r"git held\n" + SAID[4:] + r"tests v1\.2\.0: the full suite, beside the builds\n")
+                         r"git held\n" + SAID[4:] + r"tests v1\.2\.0: the full suite, the night's run, beside the builds\n")
         self.assertFalse(os.path.exists(lock))
         self.assertEqual(read(os.path.join(self.t, "state", ".tested-tag")), "v1.2.0\n")
         self.assertEqual(self.job()["lastDone"]["state"], "passed")

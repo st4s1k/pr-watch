@@ -60,7 +60,8 @@ const TEST_LATER = '\n\nTEST FIRST, overrides steps 3 and 5 on running tests (th
   'changed test first, run only it (`TEST_JOBS=4 tests/run.sh <module>.<Class>.<test>`), see it fail for the item\'s ' +
   'reason, make the change, run it again and see it pass; a test that cannot fail first says why in the commit. No ' +
   'full suite, no whole module, not the tour\'s page test: the runner checks that your scripts parse, then releases; ' +
-  'the tests job runs the full suite on each release beside the builds and queues what fails as bug items. Two ' +
+  'the tests job tests each release beside the builds (its changed files\' tests, the full suite once a night) and ' +
+  'queues what fails as bug items. Two ' +
   'exceptions: a move-out (its title starts "Move-out:") runs every test module that covers the code it moves, ' +
   'before and after, big ones too (the maintainer, 2026-10-13); the item "The full suite runs in under 15 min" runs ' +
   'tests, as its spec says.'

@@ -57,6 +57,13 @@ An hourly job of this session (CronCreate, at :23) runs the overnight watch: it 
    were refused at 11:07 (first line "- **"); fixed and back in inbox/tools, with an item so it fixes itself.
    Release copy: 94 lost to the outage, copying again. Hand branch still waits for a gap. Week 76 %.
 12. 12:35 (usage watch): the week reached 78.2 %, past the maintainer's 78 % line: every runner paused (`run-queue.sh pause`); Resume when they choose.
+13. 14:35, state for the next session: every runner paused since 12:35 (week 78.5 %); the tools item "The usage gate
+   keeps a share of the week" sits in build, paused. A background agent of this session waits for a tools gap to merge
+   the hand branch (worktree hand-board, now 16fe6ad9 on top); while paused no gap comes: if this session ends, do
+   step 1 by hand after Resume. Hourly cron (this session only): usage check, pause past 78 %. Waits for the
+   maintainer: Resume (their 20 % line). Queued today: inbox/31 a story of yours makes its subtasks yours (API-4664's
+   session plans API-4814 only, no build); inbox/tools/99-inbox-takes-a-dash. Amphetamine: Power Protect installed,
+   closed-lid works (SleepDisabled 1 in a session). Release copy to st4s1k done to v1.172.8, its script deleted.
 
 Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
 Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).

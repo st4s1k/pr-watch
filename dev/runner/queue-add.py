@@ -24,7 +24,7 @@ DEV = paths.work("dev")
 
 
 def title(text):
-    return re.match(r"\*\*(.+?)\*\*", " ".join(text.split())).group(1)      # one that runs onto its next lines too
+    return re.match(queuefile.BOLD, " ".join(text.split())).group(1)      # one that runs onto its next lines too
 
 
 def lane_paths(lane):

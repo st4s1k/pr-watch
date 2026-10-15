@@ -4,8 +4,9 @@
 import type { Parked } from '../model.ts'
 import { splitLines } from './io.ts'
 import { BULLETED } from './items.ts'
+import { BOLD } from './text.ts'
 
-const ENTRY = /^(?:- |\d+\. )\*\*(.+?)\*\*\s*(.*)$/
+const ENTRY = new RegExp(String.raw`^(?:- |\d+\. )${BOLD}\s*(.*)$`)
 
 // The question in an item's text, its *(size · kind)* tag left out
 function asks(text: string) {

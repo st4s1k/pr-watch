@@ -71,7 +71,7 @@ def pin(block):
 
 def bold(block):
     """An item's bold title, numbered, bulleted or neither."""
-    m = re.search(r"\*\*(.+?)\*\*", block[0] if block else "")
+    m = re.search(queuefile.BOLD, block[0] if block else "")
     return m.group(1) if m else ""
 
 

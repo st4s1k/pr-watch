@@ -16,7 +16,7 @@ import { itemsIn } from './parked.ts'
 import { listed } from './items.ts'
 import { section } from './queue.ts'
 import { specsFound, withSpec } from './spec.ts'
-import { plain } from './text.ts'
+import { BOLD, plain } from './text.ts'
 import { TOOLS_STAGES, waiting as before } from '../stages.ts'
 import { toolsDone } from './toolsdone.ts'
 
@@ -44,7 +44,8 @@ const titles = (parked: { title: string }[]) => parked.map((p) => plain(p.title)
 export const waiting = (text: string) => titles(parkedTools(text))
 
 // The titles a build's branch moved under Done: no queue item any more, though the live file lists them till it merges
-export const doneOn = (text: string) => [...section(text, 'Done').matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => plain(m[1]!))
+const DONE_LINE = new RegExp('^- ' + BOLD, 'gm')
+export const doneOn = (text: string) => [...section(text, 'Done').matchAll(DONE_LINE)].map((m) => plain(m[1]!))
 
 // The queue's items, in order, from the live file (the maintainer, 2026-10-10: "tools queue shows only one item": it
 // was read from the build's branch, cut before four items were queued): the item in flight first and marked while it

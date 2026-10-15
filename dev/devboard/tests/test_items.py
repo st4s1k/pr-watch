@@ -35,6 +35,7 @@ WORK = """# Tools queue
    *(S · polish)* Text.
 4. **No tag yet.** Text.
 5. **Its story first.** Then its tag. *(M · behaviour)*
+6. **A title holding "- **" after a space.** *(S · behaviour)* Its closing ** follows no space.
 
 ## Done
 """
@@ -58,6 +59,7 @@ class SameItems(unittest.TestCase):
         self.assertEqual([[i["size"], i["kind"]] for i in board], [list(m.groups()) if m else ["", ""] for m in tags])
         self.assertEqual(board[0]["title"], "The dev board drops a tools item whose title wraps onto a second line; "
                                             "the runner still builds it")
+        self.assertEqual(board[5]["title"], 'A title holding "- **" after a space')
 
 
 if __name__ == "__main__":

@@ -35,6 +35,9 @@ BULLET = re.compile(r"(?:- |\d+\. )\*\*")             # the waiting list's items
                                                      # reader/parked.ts takes both; two numbered ones held 15 inbox files, 2026-10-10)
 LOOSE = re.compile(r"[-*] \*\*")                     # a Queue or Bugs item written as a bullet: "- **title** ..."
 TAG = re.compile(r"\*\((S|M|L|XL) · (\w+)\)\*")
+BOLD = r"\*\*(.*?\S)\*\*"                         # a bold title: its closing ** never follows a space, as in Markdown
+                                                     # (2026-10-15: the title 'begins with "- **" is queued' was cut at
+                                                     # its own "- **", and the runner built it twice)
 
 
 def lane_of(text):
@@ -118,7 +121,7 @@ def numbered(text, lane):
 def title(block):
     """An item's bold title, one that runs onto its next lines too (2026-10-07: "**A push of locally read work … read
     again.**" wrapped, and queue-insert.py died on it at the restart, its item never queued)."""
-    return re.match(r"(?:\d+\.|-) \*\*(.+?)\*\*", " ".join(line.strip() for line in block)).group(1)
+    return re.match(r"(?:\d+\.|-) " + BOLD, " ".join(line.strip() for line in block)).group(1)
 
 
 def readable(block):

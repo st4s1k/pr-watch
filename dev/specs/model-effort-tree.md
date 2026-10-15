@@ -1,8 +1,10 @@
 # Choosing a model and an effort
 
-From the three articles the maintainer sent on 2026-10-15 (Haiku 5.5; Haiku 5.5 against Sonnet 5.5; Opus 5.5).
-Prices, default efforts and how thinking carries between models are checked against Anthropic's docs. The
-benchmarks and the community tests are the articles' own and unchecked.
+From the three articles the maintainer sent on 2026-10-15 (Haiku 5.5; Haiku 5.5 against Sonnet 5.5; Opus 5.5),
+then Anthropic's own pages they sent the same day: prompting Haiku 5.5, Sonnet 5.5 and Opus 5.5, prompting best
+practices, reducing hallucinations, consistent output. Prices, default efforts and how thinking carries between
+models are checked against Anthropic's docs. The benchmarks and the community tests are the articles' own and
+unchecked.
 
 ## The tree
 
@@ -12,10 +14,11 @@ Ask in order. The first yes decides.
    Haiku, low. Nothing else goes on Haiku: it skips rules in long prompts and calls correct things bugs.
 2. **Judging work, or a wrong answer costs a lot?** A review, an audit, a plan, an unclear ticket, why something
    fails, a design.
-   Opus, high. Medium when the task is small and its files are named. Xhigh only for a run of 30 minutes or more with
-   nobody watching.
+   Opus, high. Medium when the task is small and its files are named. No xhigh: Anthropic keeps it for work where a
+   test showed it helps.
 3. **Is there a written plan?** The files, the change in each, the tests.
-   Sonnet, high. Medium for a small item, scaffolding, or a fix whose cause is known.
+   Sonnet, high. Medium for a small item, scaffolding, or a fix whose cause is known. Anthropic starts a clear coding
+   task at medium, but at medium a long task stops to ask more often. A runner's build is long and nobody answers.
 4. **Clear and small, but no plan?** A bug with its stack trace, a plain change.
    Sonnet, high.
 5. **Anything else:** Opus, high, to write the plan. Then step 3.
@@ -27,16 +30,19 @@ Ask in order. The first yes decides.
 - No Opus at low. Sonnet at medium is faster, cheaper and better.
 - Moving a session from Opus to Sonnet drops Opus's hidden thinking. Write the plan down first, in a file or in the
   conversation. PR Watch's restart at Build it keeps the conversation, so the plan stays.
+- To make a session think less, lower its effort. A line in its prompt asking it to think less does not work
+  reliably.
 - `opusplan` runs Opus only in plan mode. A runner's session never enters plan mode, so there it is only Sonnet
   (tested 2026-10-15).
 
 ## Each effort
 
 - **low:** search and short answers. Not on Opus.
-- **medium:** Opus's default in the API (Claude Code here runs Opus at xhigh, the maintainer's setting). Small builds
-  on Sonnet.
+- **medium:** Opus's default in the API and Anthropic's start for it (Claude Code here runs Opus at xhigh, the
+  maintainer's setting). Small builds on Sonnet.
 - **high:** Sonnet's default. The default for real work: the model reproduces the bug and tests edge cases first.
-- **xhigh:** long unattended runs on Opus only.
+- **xhigh:** only where a test showed it helps. Opus 5.5 thinks more per turn there than Opus 5 did; Sonnet starts
+  its own review rounds.
 - **max:** the last try on one hard problem.
 
 ## Prices, per million tokens, input and output
@@ -63,6 +69,32 @@ count text alike; Haiku 5.5 counts about 30 % more than Haiku 4.5 did.
 - It does not read Opus 5.5's or Sonnet 5.5's hidden thinking; they read its. So a plan handed to Haiku must be
   written down, as the plan/build split does.
 - Its safety checks can refuse a request (cyber, bio and others), with no fallback to another model.
+
+## Sonnet 5.5 and Opus 5.5, from Anthropic's own pages (checked 2026-10-15)
+
+- **Sonnet:** high is its default. For coding with tools Anthropic starts at medium when the task is clear, high when
+  it is harder or longer. The hardest long work belongs on Opus.
+- **Sonnet at low or medium** may stop to ask before a long task is done; at low it may call a change done without a
+  check. At every effort it adds tests, docs and small files nobody asked for, more at higher effort. A build on
+  Sonnet at medium or low gets Haiku's two paragraphs above (Anthropic gives Sonnet the same text).
+- **Sonnet at xhigh or max** starts its own rounds of review, with reviewer agents when it can. Anthropic's line "When
+  the work the user asked for is done and its checks pass, stop and report. Don't start extra rounds of review or
+  hardening on your own, and don't launch reviewer sub-agents unless the user asked for a review." cut the cost by
+  about a third at max, with the same quality.
+- **Opus:** medium is its default. At medium it matches or beats Opus 5 at high on coding and knowledge work; at low
+  it comes close on several coding tests, for much less. At the same effort it thinks more per turn than Opus 5, most
+  at xhigh and max.
+- **Opus alone on a long task** may end a turn with a report while work is still owed: a summary that names the next
+  step but does not take it, an offer to go on, a list of decisions that block nothing. With nobody there, the work
+  stops. Anthropic's fix has two parts: a standing paragraph in the prompt from its first message, and the harness
+  naming the still-open items and saying go on, at most two or three times. It concerns every Opus session that runs
+  alone: PR Watch's reviews, implementing a ticket, and the runners' plans once the split ships.
+- **Changing the effort partway** through a session throws away the prompt cache for that turn. So does changing
+  the model, as PR Watch's restart at Build it does: the first Sonnet reply reads the whole conversation at full
+  price once.
+- The pages on hallucinations and consistent output change no model or effort. Their main advice for us, check
+  each claim against a source and drop it when none holds, pr-review already does: a finding is posted only after a
+  pass whose only job is to disprove it.
 
 ## In pr-watch
 

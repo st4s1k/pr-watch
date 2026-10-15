@@ -16,6 +16,7 @@
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
 #         session size reminder, and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
+# githooks core.hooksPath at dev/git-hooks, for every worktree: commit-msg drops Claude's Co-Authored-By and footer
 # check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
@@ -24,14 +25,14 @@ WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}
 FOLDERS="dev bugs fix bugfix park park-bugs queue queue-bugs release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
-PARTS="work state agent board hooks memory check"
+PARTS="work state agent board hooks memory githooks check"
 missing=""                               # what this Mac still needs: one command a line
 
 say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,22p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,23p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
 
 work() {
@@ -152,6 +153,13 @@ memory() {
   else
     mkdir -p "$(dirname "$folder")"
     ln -sfn "$T/memory" "$folder" && say "-> $T/memory"
+  fi
+}
+
+githooks() {
+  echo "Git hooks, core.hooksPath"
+  if [ "$(git -C "$REPO" config core.hooksPath)" = dev/git-hooks ]; then say "dev/git-hooks"
+  else git -C "$REPO" config core.hooksPath dev/git-hooks && say "dev/git-hooks (set)"
   fi
 }
 

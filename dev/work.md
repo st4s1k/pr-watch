@@ -964,3 +964,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   where before it was refused with "its first line does not begin with its bold title", as four approved tools items
   were on 2026-10-15 at 11:07. queue-add.py takes such an item too, and the dev board lists it at its place in the queue
   (board 1.46.1). Live at the runners' restart; the board reloads by itself.
+- **An inbox item whose first line begins with "-** 05a28f0: Built first in 31f8433, but the runner could not put it
+  under Done: it cut the item's title at its own "- **", so the item stayed first in the Queue and was started again. A
+  bold title now ends only at a ** that follows no space, as in Markdown, and the runners and the dev board read it the
+  same way (board 1.46.2), so a title may hold "- **". This build takes the item out of the Queue itself and gives its
+  Done line its whole title, since the runner closing it still reads the old way. Live at the runners' restart; the
+  board reloads by itself.

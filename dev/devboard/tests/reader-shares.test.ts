@@ -56,7 +56,7 @@ const tails = (io: Fake, sid: string) => io.ran.filter((a) => a[0] === '/usr/bin
 
 test('the lane of each kind of session: a build, fix or rebase its runner\'s; a doctor, triage or groom others', () => {
   const how = (lane: string) => 'opus · xhigh · workflows off\n' + lane + '\nqueue\n'
-  expect(['build', 'fix', 'rebase'].map((l) => laneOf('20261006-100000-' + l + '.txt', how('bugs')))).toEqual(['bugs', 'bugs', 'bugs'])
+  expect(['plan', 'build', 'fix', 'rebase'].map((l) => laneOf('20261006-100000-' + l + '.txt', how('bugs')))).toEqual(['bugs', 'bugs', 'bugs', 'bugs'])
   expect(laneOf('20261006-100000-build.txt', how('runner'))).toBe('runner')
   expect(laneOf('20261006-100000-fix.txt', how('tools'))).toBe('tools')
   expect(['doctor', 'triage', 'groom'].map((l) => laneOf('20261006-100000-' + l + '.txt', how('runner')))).toEqual(['others', 'others', 'others'])

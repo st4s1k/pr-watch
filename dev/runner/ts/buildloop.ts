@@ -9,20 +9,23 @@
 // took (the inbox, the list's order) is on main before its build starts, pushed alone once the item being shipped has
 // shipped or parked (2026-10-07: a build cut by the usage limit took five queue changes with it); its inbox files move
 // to done only then. Before each build, what its build folder has uncommitted goes on a branch (keep.ts), so a build
-// never meets an earlier one's leftovers. Pure: the runner's world comes in as a BuildWorld, the real one in
+// never meets an earlier one's leftovers. An item of size M or larger has a plan session first and its build follows
+// the plan, a failed build gets one more on Opus (plan.ts). Pure: the runner's world comes in as a BuildWorld, the real one in
 // buildworld.mjs.
+import { tagOf } from '../../devboard/hooks/reader/items.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
-import { nameOf, short, shown } from './names.ts'
+import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
-import type { SessionEnd } from './session.ts'
+import { planAndBuild, planNote, type PlanWorld } from './plan.ts'
 import { nap, ready } from './waits.ts'
 
 export const NET_WAIT = 300                         // before the same item again after the network dropped, doubled
 export const LONGEST_NET_WAIT = 3600                // each time up to an hour
 export const MOST_PARKS = 2                         // items parked in a row before the runner stops
 
-export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld & {
+export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld &
+  Pick<PlanWorld, 'read' | 'planFile' | 'session'> & {
   lane: string                                      // '' the feature runner, bugs the bug runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (../pr-watch-work/bugs)
   list: string                                      // its WORK.md list: Queue (Bugs)
@@ -34,8 +37,8 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   workAt(sha: string): string                       // WORK.md as of that commit
   pull(): void                                      // ../pr-watch pulled, a fast-forward only
   prompt(): string                                  // runner/prompt.md
+  planPrompt(): string                              // runner/prompt-plan.md
   testLater(): boolean                              // state/.test-later: builders write tests and run none
-  session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ../pr-watch
   ship(sha: string, title: string): Promise<string>   // shipped beside the next build: shipped, parked, unpushed
                                                     // or else; <title>: its item's as the build started ('': by
                                                     // its subject)
@@ -73,6 +76,16 @@ export const buildPrompt = (prompt: string, base: string, dev: string, bugs: boo
   'items before yours; one of them may still be tested and pushed meanwhile: do not wait for it and do not push. ' +
   'Read WORK.md and DECISIONS.md from ../pr-watch-work/dev after the checkout (this folder\'s may be one item behind).' +
   `${testLater ? TEST_LATER : ''}\n\nYour item: ${item}`
+
+// The plan session's task: runner/prompt-plan.md, then the runner's note (the base to read the code at, the plan's file,
+// the build's words when it found the last plan wrong)
+export const planPrompt = (prompt: string, base: string, dev: string, bugs: boolean, file: string, wrong: string,
+  item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: read the code at commit ${base}, not origin/main: ` +
+  `\`git -C ${shown(dev)} checkout --detach ${base}\` (a checkout to read in; edit and commit nothing there). ` +
+  `${bugs ? 'You are the BUG runner: your folder is ../pr-watch-work/bugs wherever the steps say ../pr-watch-work/dev, ' +
+    'and your item is the first of WORK.md\'s "## Bugs (in order)" list. ' : ''}Read WORK.md and DECISIONS.md from ` +
+  `${shown(dev)} after the checkout. Write the plan to ${file}.` +
+  `${wrong ? ` The build found your last plan wrong: ${wrong}. Correct the plan.` : ''}\n\nYour item: ${item}`
 
 // The loop until it ends; <first>: a built commit to ship first while the next item builds on it ('': none)
 export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> {
@@ -166,7 +179,18 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
-      const end = await w.session(buildPrompt(w.prompt(), used, w.dev, w.lane === 'bugs', w.testLater(), item), 'build')
+      const bugs = w.lane === 'bugs'
+      const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
+        slug: slugOf(item), size: tagOf(work, item)?.size ?? '',
+        planTask: (file, wrong) => planPrompt(w.planPrompt(), used, w.dev, bugs, file, wrong, item),
+        buildTask: (plan) => buildPrompt(w.prompt(), used, w.dev, bugs, w.testLater(), item) +
+          (plan ? planNote(plan, 'FAILED <your item\'s title> · ') : ''),
+        fresh: (first) => {                           // what an earlier session left uncommitted goes on a branch
+          if (!first) keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
+          return true
+        },
+        stage: () => {},                              // the plan and build sessions say it in queue.log themselves
+      }))!
       if (end.result.startsWith('READY')) {
         let sha = end.result.split(/\s+/)[1] ?? ''
         if (!(await finish())) return 'stopping'

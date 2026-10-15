@@ -72,13 +72,13 @@ test('a click outside (a card, the gate\'s box), another button, another dropdow
 test('the runners\' model opens over the lines under it, Claude Code\'s own list; a click on an option picks it', async ($, on) => {
   stubs(on, [RUNNING], { models: MODELS })
   const ui = await opened($, COLS)
-  const below = at(await tree(ui), 'set-bugs-line')
-  await ui.press({ key: 'set-runner-model' })
+  const below = at(await tree(ui), 'set-bugs-plan-line')
+  await ui.press({ key: 'set-runner-build-model' })
   const t = await tree(ui)
-  expect(at(t, 'set-bugs-line')).toEqual(below)
-  expect(findAll(must(t, 'dropdown'), 'Button').map((b) => String(b.props?.label).trim())).toEqual(['✓ default (not known yet)', 'opus', 'sonnet'])
-  await ui.press({ key: 'set-runner-model:sonnet' })
-  expect(face(must(await tree(ui), 'set-runner-model'))).toBe('model: sonnet ▾')
+  expect(at(t, 'set-bugs-plan-line')).toEqual(below)
+  expect(findAll(must(t, 'dropdown'), 'Button').map((b) => String(b.props?.label).trim())).toEqual(['default (not known yet)', 'opus', '✓ sonnet'])   // the build line's default: Sonnet
+  await ui.press({ key: 'set-runner-build-model:opus' })
+  expect(face(must(await tree(ui), 'set-runner-build-model'))).toBe('model: opus ▾')
   expect(await isOpen(ui)).toBe(false)
 })
 
@@ -98,9 +98,9 @@ test('a face opens its list and shuts the one open; the ring moved off it by the
   view.selected = 'bugs'
   openDropdown('rows-queue', '4')
   expect([view.open, view.selected]).toEqual([{ id: 'rows-queue', value: '4' }, null])  // a selected list lets go
-  openDropdown('set-runner-model', 'opus')
-  expect(view.open).toEqual({ id: 'set-runner-model', value: 'opus' })
-  expect([ringMoved('set-runner-model:sonnet', true), ringMoved('set-runner-model', true), ringMoved('pause', false)]).toEqual([false, false, false])
+  openDropdown('set-runner-build-model', 'opus')
+  expect(view.open).toEqual({ id: 'set-runner-build-model', value: 'opus' })
+  expect([ringMoved('set-runner-build-model:sonnet', true), ringMoved('set-runner-build-model', true), ringMoved('pause', false)]).toEqual([false, false, false])
   expect([ringMoved('pause', true), view.open]).toEqual([true, null])                // off it: shut
   openDropdown('rows-queue', '4')
   expect([ringMoved(undefined, true), view.open]).toEqual([true, null])              // one of the engine's own stops
@@ -119,7 +119,7 @@ test('near the window\'s bottom the list opens upward; never past the board\'s r
   expect(listAt(laid, WIDTH, 'rows-queue', { rows: 5, width: 100 }, { offset: 0, rows: 55, pad: 1 })?.left).toBe(WIDTH - 100)
   expect(listAt(laid, WIDTH, 'nothing', size, { offset: 0, rows: 55, pad: 1 })).toBe(null)
   for (const cols of [60, 80, 140]) {                                                  // every dropdown's list fits the board
-    for (const id of ['rows-queue', 'rows-bugs', 'set-runner-model', 'set-tools-effort']) {
+    for (const id of ['rows-queue', 'rows-bugs', 'set-runner-build-model', 'set-tools-build-effort']) {
       const { tree: t, list } = drawBoard({ ...TWENTY, default_model: { '': 'Opus 5.5 with a long name', bugs: '', tools: '' } }, cols,
         { open: id, models: MODELS })
       const p = listAt(t, cols, id, { rows: list!.options.length, width: list!.width }, { offset: 0, rows: 55, pad: 1 })!
@@ -132,6 +132,6 @@ test('no Select is left in the board: every dropdown is the board\'s own', () =>
   for (const cols of [60, 140]) {
     const t = board({ ...TWENTY, tools: RUNNING.tools }, cols, { tools: true, sessions: true, log: true, open: 'rows-queue' })
     expect(findAll(t, 'Select')).toEqual([])
-    expect(['rows-queue', 'rows-bugs', 'set-runner-model', 'set-runner-effort'].map((k) => must(t, k).type)).toEqual(['Button', 'Button', 'Button', 'Button'])
+    expect(['rows-queue', 'rows-bugs', 'set-runner-build-model', 'set-runner-build-effort'].map((k) => must(t, k).type)).toEqual(['Button', 'Button', 'Button', 'Button'])
   }
 })

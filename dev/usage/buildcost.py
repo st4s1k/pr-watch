@@ -27,9 +27,20 @@ for sidf in sorted(glob.glob(os.path.join(T, "sessions", "*-build.txt.sid"))):
     r = U.replies(main)
     subs = glob.glob(os.path.join(P, sid, "**", "*.jsonl"), recursive=True)
     sr = [x for f in subs for x in U.replies(f)]
+    how = open(base + ".how").read().splitlines() if os.path.exists(base + ".how") else ["?", "?"]
+    # a build after plan sessions or failed builds counts them too: its .how names them (4th line the plan sessions'
+    # answer files, 5th the failed builds'; runner/ts/session.ts)
+    for name in " ".join(how[3:5]).split():
+        other = os.path.join(T, "sessions", os.path.basename(name) + ".sid")
+        if not os.path.exists(other): continue
+        osid = [l.strip() for l in open(other) if l.strip()][-1]
+        om = os.path.join(P, osid + ".jsonl")
+        osubs = glob.glob(os.path.join(P, osid, "**", "*.jsonl"), recursive=True)
+        if os.path.exists(om): r = r + U.replies(om)
+        subs = subs + osubs
+        sr = sr + [x for f in osubs for x in U.replies(f)]
     times = sorted(t for t, _, _ in r + sr)
     t0 = datetime.datetime.fromisoformat(times[0].replace("Z", "+00:00")); t1 = datetime.datetime.fromisoformat(times[-1].replace("Z", "+00:00"))
-    how = open(base + ".how").read().splitlines() if os.path.exists(base + ".how") else ["?", "?"]
     try: ans = (open(base).read().strip().splitlines() or ["(no answer)"])[-1]
     except OSError: ans = "(running)"
     title = ans.split(" ", 2)[2][:60] if ans.startswith("READY") else ans[:60]

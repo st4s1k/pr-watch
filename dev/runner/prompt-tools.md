@@ -32,7 +32,7 @@ devboard/progress.mjs without --peek; never push, never add a remote, never merg
 3. Run `devboard/check.sh --no-update` (the board's tests, the type check, the plugin check, the Python tests) in the
    foreground, and fix what fails, until it passes.
 4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
-   want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool, default model: never Sonnet or Haiku) on your diff: behaviour, edge
+   want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool with `model: "opus"` and `effort: "high"` in the call, the maintainer, 2026-10-15: a build on a cheaper model must not review on it; never Sonnet or Haiku) on your diff: behaviour, edge
    cases, a missing test, the house rules. Start it with run_in_background false and wait for its answer: claude -p
    stops what still runs 10 min after your last turn. Fix what it finds that is real (at most two rounds), then run
    the check again. No Workflow tool.

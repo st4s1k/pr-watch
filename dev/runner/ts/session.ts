@@ -2,8 +2,9 @@
 // (waits.ts); one the network or a Pause cut off goes on in the same session when it is green again, and so does one
 // that ended while its background task still ran (claude -p stops it 10 min after the last turn; 2026-10-09: a
 // build's review agent so, no READY line, the runner stopped), told to run it again in the foreground (at most 6
-// times in all). Its model, effort and workflows: the dev board's for the runner's lane (state/sessions.json, read
-// once: a session keeps them to its end; "default": no --model, no --effort, Claude Code's own). Its answer, the last
+// times in all). Its model, effort and workflows: the dev board's for the runner's lane and the session's stage (plan
+// or build, below; state/sessions.json, read once: a session keeps them to its end; "default": no --model, no --effort,
+// Claude Code's own); the one retry of a failed build or fix always Opus, high. Its answer, the last
 // READY, WAITING, FAILED or PARKED line (PARKED: the tools runner's), and how it ended go back to its caller. Its
 // prompt opens with runner/charter.md, who does what (the maintainer, 2026-10-08: "maybe it shouldn't be a memory, but
 // something a watchdog knows"). Nothing it does shows on the maintainer's screen: its prompt says so and a guard
@@ -26,7 +27,8 @@ export type SessionWorld = WaitsWorld & {
   held: string                                      // the lock the runner holds (hold.ts): it starts while stopping now
   guard: string                                     // claude's --settings: screen.ts's guardSettings
   now(): Date
-  settings(): Settings                              // this lane's, from runner/settings.py <lane> --says-default
+  settings(stage: string, size: string): Settings   // this lane's for that stage and item size ('' unknown), from
+                                                    // runner/settings.py <lane> --stage <stage> --size <size>
   answerFile(label: string): string                 // a new answer file: sessions/<time>-<label>.txt
   started(answer: string): void                     // names the session in its caller's end file (the ship beside)
   write(path: string, text: string): void
@@ -38,7 +40,22 @@ export type SessionWorld = WaitsWorld & {
 
 // How a session ended: its result line ('' when none), its answer file, whether the account's usage limit or the
 // network stopped it, and how long to wait for that limit (limitwait.ts)
-export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; limitWait: LimitWait }
+// and the model it ran on (the lane's; for "default" the one Claude Code said it started on, runner/live.py's
+// <answer>.model, '' when none: the one more session is not asked when that was Opus already)
+export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; limitWait: LimitWait
+  model: string }
+
+// What a caller says of the session it starts: the item's size (S, M, L, XL; settings.py's "by size"), a retry (Opus,
+// high: the one more session after a failed build or fix), the plan sessions this build follows and the failed builds
+// it takes over from (their answer files' names, kept in its .how for what the item cost)
+export type SessionOpts = { size?: string; retry?: boolean; plans?: string[]; before?: string[] }
+
+// The settings of a retry: Opus, high (the maintainer, 2026-10-15: "choose apropriate efforts plz")
+export const RETRY: Settings = { model: 'opus', effort: 'high', flows: '' }
+
+// The stage a session's label is: the plan line's settings for the plan, doctor, triage and groom; the build line's for
+// the build, fix, rebase and docs sweep
+export const stageOf = (label: string) => ['plan', 'doctor', 'triage', 'groom'].includes(label) ? 'plan' : 'build'
 
 // The words a build prompt gets when the dev board turned workflows on for this lane
 export const WORKFLOWS_NOTE = 'WORKFLOWS ON, overrides step 4\'s "No Workflow tool" for the review only (the ' +
@@ -132,11 +149,16 @@ export const sinceOf = (at: Date) => at.toISOString().replace(/\.\d+Z$/, 'Z')
 export const endLines = (end: SessionEnd) => [end.answer, end.result,
   [end.limited ? 'limited' : '', end.offline ? 'offline' : ''].filter(Boolean).join(' ')].join('\n') + '\n'
 
-// One session of <task> named <label> (build, fix, rebase, doctor, triage, groom), until it answers or stops for good
-export async function session(w: SessionWorld, task: string, label: string): Promise<SessionEnd> {
+// One session of <task> named <label> (plan, build, fix, rebase, doctor, triage, groom), until it answers or stops for
+// good
+export async function session(w: SessionWorld, task: string, label: string, opts: SessionOpts = {}): Promise<SessionEnd> {
   const since = sinceOf(w.now())
-  const s = w.settings()
-  const how = `${s.model || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
+  const stage = opts.retry ? 'retry' : stageOf(label)
+  const s = opts.retry ? RETRY : w.settings(stage, opts.size ?? '')
+  const ran = `${s.model || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
+  const how = `${stage} · ${ran}`                   // the .how file; queue.log's line has the stage when label is not it
+  const costs = opts.plans?.length || opts.before?.length   // the dev board adds these sessions to this one's cost
+    ? `${(opts.plans ?? []).join(' ')}\n${(opts.before ?? []).join(' ')}\n` : ''
   let prompt = [w.charter.trim(), task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : [])]
     .filter(Boolean).join('\n\n')
   let sid = ''
@@ -145,7 +167,7 @@ export async function session(w: SessionWorld, task: string, label: string): Pro
   for (let cuts = 0; ; cuts++) {
     ready(w, '', w.held)
     answer = w.answerFile(label)
-    w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n`)   // the dev board's Watch names it; with
+    w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live.py saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
     await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard))
@@ -159,8 +181,8 @@ export async function session(w: SessionWorld, task: string, label: string): Pro
     prompt = on.prompt
     if (on.wait) w.sleep(on.wait)                   // the API dropped with the network up: not at once
   }
-  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(since)} · ${how}`)
+  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(since)} · ${stage === label ? ran : how}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err),
-    limitWait: limitWait(limitLine(text, err), w.now()) }
+    limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim() }
 }

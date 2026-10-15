@@ -3,7 +3,7 @@
 // 2026-10-07: "why isn't the effort showing default as well?"). Known, not guessed:
 //   1. what the latest session of that lane run on the default ran on: runner/live.py keeps it from Claude Code's
 //      init event in <answer>.model and <answer>.effort; the runner's session (runner/ts/session.ts) writes
-//      <answer>.how, "default · …" on its first line and the lane (runner, bugs, tools) on its second
+//      <answer>.how, "<stage> · default · …" on its first line and the lane (runner, bugs, tools) on its second
 //   2. before any such session: Claude Code's own setting: ANTHROPIC_MODEL in settings.json's "env", then in the
 //      environment, then settings.json's "model"; the effort: modelSettings.<model id>.effortLevel, then effortLevel
 //   3. neither: "" (the board says "not known yet")
@@ -39,7 +39,9 @@ function hows(io: Io, folder: string) {
     const known = kept.get(key)
     if (known) return known
     const lines = splitLines((await io.read(folder + '/' + e.name)) ?? '')
-    const how = { lane: (lines[1] ?? '').trim(), ran: lines.length ? lines[0]!.split(' · ').map((x) => x.trim()) : [], base }
+    const ran = lines.length ? lines[0]!.split(' · ').map((x) => x.trim()) : []
+    if (/^(plan|build|retry)$/.test(ran[0] ?? '')) ran.shift()   // the stage first, as session.ts writes it since 2026-10-15
+    const how = { lane: (lines[1] ?? '').trim(), ran, base }
     if (lines.length >= 2) kept.set(key, how)
     return how
   }
@@ -93,7 +95,7 @@ export async function defaults(io: Io, answers: string, set: Settings): Promise<
   const effort: Defaults = { '': '', bugs: '', tools: '' }
   for (const [key, lane] of LANES) {
     model[key] = name(await fromSessions(io, all, lane, 'model')) || name(own)
-    const chosen = set[key]?.model || 'default'
+    const chosen = set[key]?.build.model || 'default'    // one hint a lane, from its build line
     const seen = await fromSessions(io, all, lane, 'effort', chosen)
     const id = (await fromSessions(io, all, lane, 'model', chosen)) || (chosen === 'default' ? own : '')
     effort[key] = seen || (id ? ownEffort(settings, id) : '')

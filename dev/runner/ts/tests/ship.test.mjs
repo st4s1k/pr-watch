@@ -152,3 +152,34 @@ test("the docs fix session's task: test_docs's log, the README kept short, test_
   assert.match(task, /checked out in \.\.\/pr-watch-work\/fix: fix the README or the docs there \(the README stays short: /)
   assert.match(task, /run tests\/run\.sh test_docs there and no other test /)
 })
+
+test('a fix on a cheaper model that leaves the check failing, or does not finish: one more fix on Opus, high, then shipped', async () => {
+  const FIXED2 = 'fixed00ccc'
+  for (const first of [{ result: `READY ${FIXED} fix`, model: 'sonnet' }, { result: 'FAILED fix · red', model: 'sonnet' }]) {
+    const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'BROKEN\n' })
+    w.files[FIXED2] = { 'a.py': 'x = 1\n' }
+    w.sessions = [first, { result: `READY ${FIXED2} fix` }]
+    assert.equal(await ship(w, BUILT), 'shipped')
+    assert.deepEqual(w.opts, [{ retry: false }, { retry: true }])
+    assert.ok(w.steps.includes(`push ${FIXED2}`))
+  }
+})
+
+test('the Opus fix that leaves it failing too, or a fix that ran on Opus: parked, no third fix', async () => {
+  const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'BROKEN\n' })
+  w.files.fixed00ccc = { 'a.py': 'BROKEN\n' }
+  w.sessions = [{ result: `READY ${FIXED} fix`, model: 'sonnet' }, { result: 'READY fixed00ccc fix' }]
+  assert.equal(await ship(w, BUILT), 'parked')
+  assert.equal(w.opts.length, 2)
+  const opus = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'BROKEN\n' })
+  opus.sessions = [{ result: `READY ${FIXED} fix` }]               // the fix ran on Opus already
+  assert.equal(await ship(opus, BUILT), 'parked')
+  assert.equal(opus.opts.length, 1)
+})
+
+test('a fix cut off by the network gets no Opus retry (as the usage limit does not); it parks as before', async () => {
+  const w = world({ 'a.py': 'BROKEN\n' }, { 'a.py': 'x = 1\n' })
+  w.sessions = [{ offline: true, model: 'sonnet' }]
+  assert.equal(await ship(w, BUILT), 'parked')
+  assert.deepEqual(w.opts, [{ retry: false }])
+})

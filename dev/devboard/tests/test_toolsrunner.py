@@ -92,6 +92,12 @@ elif kind == "noop":
     result = "READY " + git("rev-parse", "HEAD") + " fix"
 elif kind == "park":
     result = "PARKED " + arg
+elif kind == "plan":                                   # a plan session: the plan to the path its prompt names
+    import re
+    path = re.search(r"Write the plan to (\S+\.md)", " ".join(sys.argv[1:])).group(1)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    open(path, "w").write(arg + "\n")
+    result = "READY " + path
 elif kind == "moves":
     mine, theirs = arg.split()
     other = os.path.join(os.environ["HOME"], "other-" + str(os.getpid()))
@@ -149,6 +155,8 @@ class Home(unittest.TestCase):
     """A temp HOME with the tools in a folder of their own beside ~/Workspace/pr-watch (a git repo on main, the clone
     named by PR_WATCH_REPO), and the fakes on PATH."""
 
+    work_text = WORK                                     # the tools' work.md
+
     def setUp(self):
         self.home = os.path.realpath(cleanup.temp_folder(self))                             # /private/var: as the scripts see it
         self.t = os.path.join(self.home, "Workspace", "pr-watch-tools")
@@ -159,7 +167,10 @@ class Home(unittest.TestCase):
         shutil.copy(os.path.join(TOOLS, "run-queue.sh"), self.t)
         shutil.copytree(os.path.join(TOOLS, "devboard", "hooks"), os.path.join(self.t, "devboard", "hooks"))   # the state
         # files' description, which the runner's parts in TypeScript share with the board (runner/ts/)
-        write(os.path.join(self.t, "work.md"), WORK)
+        write(os.path.join(self.t, "work.md"), self.work_text)
+        write(os.path.join(self.t, "state", "sessions.json"),            # every build on Opus: no retry on Opus after a
+              json.dumps({lane: {"plan": {"model": "opus"}, "build": {"model": "opus"}} for lane in ("", "bugs", "tools")}))   # failed
+        # build or fix, unless a test says so (the default is Sonnet: specs/plan-build-split.md)
         write(os.path.join(self.t, "devboard", "check.sh"), CHECK, 0o755)
         write(os.path.join(self.t, ".gitignore"), "state/\nsessions/\n")
         self.env = dict(os.environ, HOME=self.home, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@t", GIT_COMMITTER_NAME="t",
@@ -409,6 +420,54 @@ class Built(Loop):
         self.loop(GATE_RC="1", GATE_STOP=self.env["STOP_FILE"])                              # the next pass: taken
         self.assertEqual(git(self.repo, "rev-parse", "main"), git(self.origin, "rev-parse", "main"))
         self.assertEqual(self.flight()["stage"], "done")
+
+
+class Planned(Loop):
+    """Plan and build (specs/plan-build-split.md): an M item has a plan session first, a build on Sonnet that parks gets
+    one more on Opus, high."""
+
+    work_text = WORK.replace("First item.** *(S", "First item.** *(M")
+
+    def sessions(self, plan="opus", build="sonnet"):
+        write(os.path.join(self.t, "state", "sessions.json"), json.dumps({"tools": {
+            "plan": {"model": plan, "effort": "by-size"}, "build": {"model": build, "effort": "by-size"}}}))
+
+    def test_an_m_item_has_a_plan_session_first_on_the_plan_line_and_the_build_follows_the_plan_on_the_build_line(self):
+        self.sessions()
+        self.plan("plan 1. devboard/x.ts: add it. 2. its test.", "build devboard/x.ts")
+        self.loop()
+        plan, build = self.calls()
+        arg = lambda call, name: call["argv"][call["argv"].index(name) + 1]
+        self.assertEqual((arg(plan, "--model"), arg(plan, "--effort")), ("opus", "high"))     # by size: M is high
+        self.assertEqual((arg(build, "--model"), arg(build, "--effort")), ("sonnet", "high"))
+        self.assertIn("RUNNER NOTE: you plan for the tools runner", plan["argv"][1])
+        self.assertIn("PLAN NOTE", build["argv"][1])
+        self.assertIn("1. devboard/x.ts: add it. 2. its test.", build["argv"][1])             # the plan's text
+        how = lambda label: next(open(os.path.join(self.t, "sessions", f)).read().splitlines()
+                                 for f in os.listdir(os.path.join(self.t, "sessions")) if f.endswith(f"-{label}.txt.how"))
+        self.assertEqual(how("plan")[0], "plan · opus · high · workflows off")
+        self.assertEqual(how("build")[0], "build · sonnet · high · workflows off")
+        self.assertTrue(how("build")[3].endswith("-plan.txt"))                                # the build names its plan
+        self.assertIn("First item.", self.main_work().split("## Done")[1])                    # landed
+
+    def test_a_build_on_sonnet_that_parks_gets_one_more_on_opus_high_in_a_fresh_worktree(self):
+        self.sessions(build="sonnet")
+        self.plan("plan the steps", "park not sure", "build devboard/x.ts")
+        self.loop()
+        calls = self.calls()
+        self.assertEqual(len(calls), 3)                                                       # plan, build, retry
+        retry = calls[2]["argv"]
+        self.assertEqual((retry[retry.index("--model") + 1], retry[retry.index("--effort") + 1]), ("opus", "high"))
+        self.assertIn("one more, on Opus, high", self.log())
+        self.assertIn("First item.", self.main_work().split("## Done")[1])                    # the retry's work landed
+        self.assertEqual(git(self.repo, "branch", "--list", "tools/*"), "")
+
+    def test_a_build_already_on_opus_that_parks_is_parked_at_once(self):
+        self.sessions(build="opus")
+        self.plan("plan the steps", "park the look is open")
+        self.loop()
+        self.assertEqual(len(self.calls()), 2)                                                # plan, build: no retry
+        self.assertIn("the build session says: the look is open", " ".join(self.main_work().split("## Waiting for the maintainer")[1].split()))
 
 
 class Parked(Loop):

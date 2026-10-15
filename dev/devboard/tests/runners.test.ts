@@ -87,10 +87,10 @@ test('Start on the RUNNERS card starts the runners again', async ($, on) => {
 test('a SETTINGS dropdown still opens over the board and saves its pick', async ($, on) => {
   const { calls, clock } = stubs(on, [SHIPPING], { models: ['default', 'opus', 'sonnet'] })
   const ui = await opened($, 120)
-  await ui.press({ key: 'set-runner-model' })
-  expect(await ui.find({ key: 'set-runner-model:opus' })).toBeDefined()           // its list, open
-  await ui.press({ key: 'set-runner-model:opus' })
+  await ui.press({ key: 'set-runner-build-model' })
+  expect(await ui.find({ key: 'set-runner-build-model:opus' })).toBeDefined()           // its list, open
+  await ui.press({ key: 'set-runner-build-model:opus' })
   await clock.advance(5000)
   const saved = calls.writes.filter(([p]) => p === TOOLS + '/state/sessions.json.tmp').at(-1)?.[1] || 'null'
-  expect(JSON.parse(saved)?.['']?.model).toBe('opus')
+  expect(JSON.parse(saved)?.['']?.build?.model).toBe('opus')
 })

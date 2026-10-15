@@ -14,7 +14,8 @@ export function toolsKit() {
   }
   const w = {
     t: T, wt: WT, stop: STOP,
-    steps: [], said: [], flights: [], tasks: [], slept: 0,
+    steps: [], said: [], flights: [], tasks: [], opts: [], slept: 0,
+    plan: 'THE PLAN',                                // what a plan file holds when read
     items: [],                                       // the first item at each look, its title or { title, text } (a
                                                      // title alone: its text too); none left: STOP comes
     unread: [],                                      // the line it cannot read at each look; none left: none
@@ -61,16 +62,19 @@ export function toolsKit() {
     lock: () => w.locks.shift() ?? '',
     gateFile: () => w.gateFiles.shift() ?? '',
     flight: (args) => w.flights.push(args.join(' ')),
-    session: async (task, label) => {
+    session: async (task, label, opts = {}) => {
       step(`session ${label}`)
       w.tasks.push(task)
+      w.opts.push(opts)
       const end = { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, limitWait: NO_RESET,
-        ...w.sessions.shift() }
+        model: 'opus', ...w.sessions.shift() }       // opus: no retry unless a test says another model
       if (end.stop) w.stopping = true
       return end
     },
     prompt: () => 'PROMPT\n',
-    read: () => (w.passed ? 'ok    tests\nALL BOARD CHECKS PASSED (fake)\n' : 'FAIL  tests\nFAILED: tests types\n'),
+    planFile: (slug) => `/t/state/plans/tools-${slug}.md`,
+    planPrompt: () => 'PLANPROMPT\n',
+    read: (path) => path.endsWith('.md') ? w.plan : (w.passed ? 'ok    tests\nALL BOARD CHECKS PASSED (fake)\n' : 'FAIL  tests\nFAILED: tests types\n'),
     head: (dir) => (dir === WT ? (w.done ? 'done000000' : 'wthead0000') : 'main000000'),
     fetch: () => {},
     mainSha: () => 'main000000',
@@ -83,7 +87,7 @@ export function toolsKit() {
     firstItem: () => {
       const item = w.items.shift()
       if (item === undefined) w.stopping = true
-      return typeof item === 'object' ? item : { title: item ?? '', text: item ?? '' }
+      return typeof item === 'object' ? item : { title: item ?? '', text: item ? `1. **${item}** *(S · bug)*` : '' }
     },
     unreadLine: () => w.unread.shift() ?? '',
     queueTree: (commit) => (step(`queue tree ${commit}`), w.trees),
@@ -116,6 +120,7 @@ export function toolsKit() {
     freshTree: (branch) => (step(`fresh tree ${branch}`), w.fresh),
     dropTree: (branch) => step(`drop tree${branch ? ` ${branch}` : ''}`),
     deleteBranch: (branch) => step(`delete ${branch}`),
+    cleanTree: () => step('clean tree'),
     keepLeft: () => step('keep left'),
     branchNow: () => w.branch,
     checkoutBranch: (branch) => {

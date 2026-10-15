@@ -14,11 +14,24 @@ const ANSWER = TOOLS + '/sessions/20261007-0100-build.txt'
 
 test('what the board wrote, each part checked, the defaults otherwise', async () => {
   expect(await readSettings(fakeIo(), FILE)).toEqual({ '': DEFAULT, bugs: DEFAULT, tools: DEFAULT })
-  const written = JSON.stringify({ '': { model: 'opus[1m]', effort: 'max', workflows: true },
-    bugs: { model: 'x; rm -rf /', effort: 'huge', workflows: 'yes' }, tools: { model: 'sonnet', effort: 'high' } })
+  const written = JSON.stringify({ '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true },
+    bugs: { plan: { model: 'x; rm -rf /', effort: 'huge' }, build: { model: 5, effort: ['high'] }, workflows: 'yes' },
+    tools: { build: { model: 'sonnet', effort: 'high' } } })
   expect(await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)).toEqual({
-    '': { model: 'opus[1m]', effort: 'max', workflows: true }, bugs: DEFAULT, tools: { model: 'sonnet', effort: 'high', workflows: false } })
+    '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true }, bugs: DEFAULT,
+    tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false } })
   expect((await readSettings(fakeIo({ files: { [FILE]: 'not json' } }), FILE)).bugs).toEqual(DEFAULT)
+})
+
+test('a lane from before the split (one model, one effort) reads as a plan on Opus and a build on its model, both by size', async () => {
+  const written = JSON.stringify({ '': { model: 'opus', effort: 'max', workflows: true }, bugs: { model: 'default', effort: 'low' },
+    tools: { effort: 'high' } })
+  const got = await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)
+  expect(got['']).toEqual({ plan: { model: 'opus', effort: 'by-size' }, build: { model: 'opus', effort: 'by-size' }, workflows: true })
+  expect(got.bugs.build).toEqual({ model: 'sonnet', effort: 'by-size' })               // "default" there: Sonnet
+  expect(got.tools.build).toEqual({ model: 'sonnet', effort: 'by-size' })
+  const bad = JSON.stringify({ '': { model: 'x; rm -rf /', effort: 'huge', workflows: true } })    // as settings.py reads it
+  expect((await readSettings(fakeIo({ files: { [FILE]: bad } }), FILE))['']).toEqual({ ...DEFAULT, workflows: true })
 })
 
 test('a running session is found by its pid and says what it runs on', async () => {

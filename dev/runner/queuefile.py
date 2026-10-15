@@ -13,6 +13,7 @@ has a Queue the same.
     write(head, intro, items, tail, lane)   the text with the list renumbered (a waiting list keeps its "- ")
     numbered(text, lane)   (the text with each item of that list written as a bullet numbered, their titles)
     ensure_bugs(text)      the text with an empty Bugs list before the Queue when it has none
+    unbulleted(item_text)  an inbox item with the "- " before its bold title dropped, as a queue line begins
     unreadable(item_text)  why an inbox item cannot be queued (its bold title not first), or None
     unconfirmed(text)      a visible or behavioural item with no Confirmed: line (queue-add refuses it)
     insert(text, position, item_text) / remove(text, starts, exact)   the text with one item put in, or some
@@ -159,9 +160,15 @@ def without(intro, items, block):
     return intro, items
 
 
+def unbulleted(item_text):
+    """<item_text> with the "- " before its bold title dropped: on 2026-10-15 11:07 four approved tools items were refused
+    only because their first line began "- **", as a queue line does."""
+    return re.sub(r"^(\s*)- (?=\*\*)", r"\1", item_text)
+
+
 def block_of(item_text):
     """An inbox item's text as a block (numbered 0, lines after the first indented by 3)."""
-    lines = item_text.rstrip("\n").split("\n")
+    lines = unbulleted(item_text).rstrip("\n").split("\n")
     return ["0. " + lines[0]] + ["   " + line.strip() for line in lines[1:]]
 
 
@@ -171,7 +178,7 @@ def unconfirmed(text):
     carries no Confirmed: line (the maintainer, 2026-10-06: "yes" to queue-add refusing it, after four builds were
     stopped or redone in one evening on items queued before the look or behaviour was settled)."""
     m = TAG.search(text)
-    if not m or m.group(2) == "bug" or text.lstrip().startswith("**Move-out:"):
+    if not m or m.group(2) == "bug" or unbulleted(text).lstrip().startswith("**Move-out:"):
         return False
     return "Confirmed:" not in text
 
@@ -189,7 +196,7 @@ class NotApplied(Exception):
 def unreadable(item_text):
     """Why an inbox item cannot be queued, or None: it must begin with its bold title, no number (2026-10-07: two
     items whose first line began "1. **" passed queue-add.py and failed at the runner's apply)."""
-    first = item_text.lstrip().split("\n", 1)[0]
+    first = unbulleted(item_text).lstrip().split("\n", 1)[0]
     if re.match(r"\d+\. ", first):
         return "its first line starts with a number; begin it with its bold title (**...**): " + first[:60]
     if not first.startswith("**"):

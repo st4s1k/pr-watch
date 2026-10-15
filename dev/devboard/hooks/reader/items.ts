@@ -49,5 +49,6 @@ export function tagOf(text: string, title: string) {
   return found ? { size: found.size, kind: found.kind } : null
 }
 
-// An inbox item (its bold title first, no number) as the runner puts it in a list (queuefile.block_of), or null
-export const inboxItem = (text: string) => itemOf('0. ' + oneLine(splitLines(text)))
+// An inbox item (its bold title first, no number; a "- " before it dropped) as the runner puts it in a list
+// (queuefile.block_of), or null
+export const inboxItem = (text: string) => itemOf('0. ' + oneLine(splitLines(text)).replace(/^- (?=\*\*)/, ''))

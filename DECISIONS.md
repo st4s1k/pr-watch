@@ -2610,13 +2610,16 @@ shipped is in `CHANGELOG.md`.
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
 - **Move-outs come first in the queue, and their builders run the tests of the code they move.** A move-out changes
-  no visible thing, so its builder runs every test module that covers the moved code, before and after, big ones too
-  (runner/prompt.md step 3). runner/groom.py ranks a move-out before every visible item. First comes the map: each
+  no visible thing, so its builder runs every test module that covers the moved code after the move, big ones too,
+  and runs each test that fails alone on its base commit: one that fails there too was broken before (runner/prompt.md
+  step 3). runner/groom.py ranks a move-out before every visible item. First comes the map: each
   loose file in bin/ and dashboard/ named core or its plugin (ARCHITECTURE.md), which also says which parked move-outs
   (dev/parked/move-outs/) go back in. Features ship as plugins after that.
   Why: the maintainer (2026-10-13): "how about we finish with the plugin architecture, the moveouts, and then features
   will continue to be shipped as plugins", "we have A LOT of .py in bin without packages", then "yes" to the map, the
-  move-outs first and their tests. Before (2026-10-06): move-outs last ("to get the polished product to colleagues
+  move-outs first and their tests. Then (2026-10-15) no run before the move: part 4 of the reviews' move-out spent
+  18 of its 87 minutes on it, and the maintainer said "yes" to running only the failures again on the base. Before
+  (2026-10-06): move-outs last ("to get the polished product to colleagues
   fast") and parked while builders ran no tests.
 - **Nothing posted on GitHub names the app.** A comment, review or status that PR Watch posts reads as yours: no
   "pr-watch" or "PR Watch" line, no footer (the conflict comment's "_pr-watch, for head … on main …._" went). Hidden

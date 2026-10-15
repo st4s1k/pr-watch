@@ -12,7 +12,7 @@ import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
 import { under, type Proc } from '../../devboard/hooks/reader/procs.ts'
 import { noted, notes, noteText, SLEEP_FILE } from '../../devboard/hooks/reader/sleep.ts'
-import { RUNNERS, startLoop, startRunner, type ControlWorld } from './control.ts'
+import { RUNNERS, startLoop, startRunner, TESTS, type ControlWorld } from './control.ts'
 import { DARK_FILE, darkNext, darkOf, darkText } from './darkwake.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
@@ -21,6 +21,8 @@ import { procsOf, releaseIn } from './trouble.ts'
 
 export const LOOK = 60                              // seconds between two looks
 const SEEN_STUCK = '.watchdog-stuck'                // the stuck stages a doctor had: "<lane> <stage> <id>", a line each
+const ALWAYS = [TESTS]                              // loops that start again whenever their session is gone, seen
+// running before or not (2026-10-15: the tests job ended at 03:08 and nothing started it again)
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
@@ -87,7 +89,7 @@ async function down(w: WatchWorld, l: Lane, k: Look, wasUp: boolean): Promise<bo
     return true
   }
   const last = k.lines.at(-1) ?? ''
-  if (!wasUp || w.there(`.off-${l.tmux}`) || (l.runner && ended(k.lines))) {
+  if ((!wasUp && !ALWAYS.includes(l.tmux)) || w.there(`.off-${l.tmux}`) || (l.runner && ended(k.lines))) {
     return false                                    // never seen running, turned off by you, or it said why it ended
   }
   const what = `stopped with no word of its own${last ? ` (last: ${said(last).trim()})` : ''}`

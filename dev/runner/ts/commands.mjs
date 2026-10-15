@@ -9,7 +9,7 @@ import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { queueBugs } from './bugitems.ts'
 import { buildLoop } from './buildloop.ts'
 import { buildWorld } from './buildworld.mjs'
-import { pause, pauseAt, resume, RUNNERS, startAll, startTools, status, stopAfter, turnOff } from './control.ts'
+import { pause, pauseAt, resume, RUNNERS, startAll, startTests, startTools, status, stopAfter, turnOff } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { errorsLoop } from './errorsloop.ts'
 import { errorsWorld } from './errorsworld.mjs'
@@ -66,6 +66,7 @@ export const COMMANDS = {
   boot: by(() => (control().there('STOPPED') ? console.log('stopped by you: nothing started (Start starts it all)')
     : startAll(control(), ''))),
   'start-tools': by(() => startTools(control())),
+  'start-tests': by(() => startTests(control())),   // the board's Start on the Tests job card
   stop: by(() => stopAfter(control(), 'stop')),
   'stop-bugs': by(() => stopAfter(control(), 'stop-bugs')),
   'stop-tools': by(() => stopAfter(control(), 'stop-tools')),

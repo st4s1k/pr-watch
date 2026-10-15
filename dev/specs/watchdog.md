@@ -47,7 +47,8 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   `FIRST=<sha>`; nothing built is lost; a STOP file asked for stays). One hang gets one doctor, known by its ship's
   process or its line's time (`state/.watchdog-stuck`); the next ship of the same commit is another, and so is a
   session that went on after its doctor and stops again.
-- **Gone with no word**: a lane it saw running (`state/.watchdog-up`) whose tmux session ended while its newest line of
+- **Gone with no word**: a lane it saw running (`state/.watchdog-up`; the tests job whether seen or not, whatever
+  tests-job.json says: 2026-10-15, it ended at 03:08 and v1.172.9 and v1.172.10 had no full test run) whose tmux session ended while its newest line of
   its own is no stop (the steps under a stop, a doctor's push after it, do not count) starts again, no doctor. One
   turned off by `stop-tests`, `stop-errors` or `unwatch` (`state/.off-<tmux>`, gone at `start`) or in a planned restart
   is left; a runner is looked at again after a push, ship, fix or park run by hand.

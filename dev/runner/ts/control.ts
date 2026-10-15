@@ -101,6 +101,12 @@ export function startTools(w: ControlWorld) {
   w.print(`the tools runner runs: tmux attach -t ${TOOLS}`)
 }
 
+// run-queue.sh start-tests (the board's Start on the Tests job card): the tests job runs, whatever turned it off
+export function startTests(w: ControlWorld) {
+  startLoop(w, TESTS)
+  w.print(`the tests job runs: tmux attach -t ${TESTS}`)
+}
+
 // run-queue.sh stop, stop-bugs, stop-tools: the runners named stop after the item each runs now; one a restart waits
 // for loses its mark, so it stays stopped too
 export const STOPS: Record<string, { files: string[]; said: string }> = {

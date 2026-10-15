@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { pause, pauseAt, resume, startAll, status, stopAfter, turnOff } from '../control.ts'
+import { pause, pauseAt, resume, startAll, startTests, status, stopAfter, turnOff } from '../control.ts'
 import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
 import { folders } from '../world.mjs'
@@ -154,12 +154,13 @@ test("status: who holds the lock on origin, this Mac or another, or that the net
 test('restart marks each runner that runs, waits in its own session, and leaves the others', () => {
   const none = controlWorld()
   restart(none)
-  assert.deepEqual([none.printed, none.started], [['no runner runs: run-queue.sh start starts them'], []])
+  assert.deepEqual([none.printed, none.started], [['no runner runs: run-queue.sh start starts them'],
+    [`pr-watch-tests ${NICE} /t/run-queue.sh tests`]])   // the tests job is started again whenever it is gone
   const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner', 'pr-watch-watchdog'] })
   restart(w)
   assert.deepEqual(marks(w), ['.restart-pr-watch-bugs', '.restart-pr-watch-tools-runner', '.restarting', 'STOP-bugs', 'STOP-tools'])
   assert.deepEqual(w.killed, ['pr-watch-watchdog'])  // the watchdog on the new files at once: a lane may be stuck
-  assert.deepEqual(w.started, [`pr-watch-watchdog ${NICE} /t/run-queue.sh watch`,
+  assert.deepEqual(w.started, [`pr-watch-watchdog ${NICE} /t/run-queue.sh watch`, `pr-watch-tests ${NICE} /t/run-queue.sh tests`,
     'pr-watch-restart LANE= /t/run-queue.sh restart-wait'])
   assert.deepEqual(w.printed, ['restarts after its item: pr-watch-bugs pr-watch-tools-runner'])
 })
@@ -170,8 +171,31 @@ const endAll = (w) => {
   for (const stop of ['STOP', 'STOP-bugs', 'STOP-tools']) w.files.delete(stop)
 }
 
+test('restart and restart-wait start the tests job when it is gone, never one you turned off', () => {
+  const gone = controlWorld({ alive: ['pr-watch-bugs'] })
+  restart(gone)
+  assert.deepEqual(gone.started.map((s) => s.split(' ')[0]), ['pr-watch-tests', 'pr-watch-restart'])
+  const off = controlWorld({ alive: ['pr-watch-bugs'], files: { '.off-pr-watch-tests': '' } })
+  restart(off)
+  assert.deepEqual(off.started.map((s) => s.split(' ')[0]), ['pr-watch-restart'])
+  off.tmux.delete('pr-watch-bugs')
+  off.files.delete('STOP-bugs')
+  restartWait(off)
+  assert.ok(!off.has('pr-watch-tests'))
+  const later = controlWorld({ files: { '.restart-pr-watch-bugs': '' } })
+  restartWait(later)                                // the job went while the restart waited: it starts too
+  assert.ok(later.has('pr-watch-tests'))
+})
+
+test('start-tests starts the tests job, whatever turned it off', () => {
+  const w = controlWorld({ files: { '.off-pr-watch-tests': '' } })
+  startTests(w)
+  assert.ok(w.has('pr-watch-tests') && !w.there('.off-pr-watch-tests'))
+  assert.deepEqual(w.printed, ['the tests job runs: tmux attach -t pr-watch-tests'])
+})
+
 test('restart leaves a runner you stopped after its item: no mark, and restart-wait never starts it', () => {
-  const w = controlWorld({ alive: ['pr-watch-queue', 'pr-watch-bugs'], files: { 'STOP-bugs': '' } })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-queue', 'pr-watch-bugs'], files: { 'STOP-bugs': '' } })
   restart(w)
   assert.deepEqual(marks(w), ['.restart-pr-watch-queue', '.restarting', 'STOP', 'STOP-bugs'])
   assert.deepEqual(w.printed, ['restarts after its item: pr-watch-queue · stays stopped: pr-watch-bugs'])
@@ -181,14 +205,14 @@ test('restart leaves a runner you stopped after its item: no mark, and restart-w
 })
 
 test('the tools runner restarting itself while you stopped it stays stopped; all stopped: no wait at all', () => {
-  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'], files: { 'STOP-bugs': '', 'STOP-tools': '' } })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-bugs', 'pr-watch-tools-runner'], files: { 'STOP-bugs': '', 'STOP-tools': '' } })
   restart(w)
   assert.deepEqual(marks(w), ['STOP-bugs', 'STOP-tools'])
   assert.deepEqual([w.started, w.printed], [[], ['stays stopped: pr-watch-bugs pr-watch-tools-runner']])
 })
 
 test('a second restart keeps the runners the first one marked: their STOP files are the restart\'s', () => {
-  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'] })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-bugs', 'pr-watch-tools-runner'] })
   restart(w)
   restart(w)                                        // the next tools ship, while both are still on their items
   assert.deepEqual(marks(w), ['.restart-pr-watch-bugs', '.restart-pr-watch-tools-runner', '.restarting', 'STOP-bugs', 'STOP-tools'])
@@ -196,7 +220,7 @@ test('a second restart keeps the runners the first one marked: their STOP files 
 })
 
 test('stop-bugs while a restart waits: the bug runner loses its mark and stays stopped', () => {
-  const w = controlWorld({ alive: ['pr-watch-bugs', 'pr-watch-tools-runner'] })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-bugs', 'pr-watch-tools-runner'] })
   restart(w)
   stopAfter(w, 'stop-bugs')
   assert.deepEqual(marks(w), ['.restart-pr-watch-tools-runner', '.restarting', 'STOP-bugs', 'STOP-tools'])
@@ -206,7 +230,7 @@ test('stop-bugs while a restart waits: the bug runner loses its mark and stays s
 })
 
 test('restart-wait leaves a mark a stop took away after it listed the marks: never written again, never started', () => {
-  const w = controlWorld({ alive: ['pr-watch-bugs'], files: { 'STOP-bugs': '' } })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-bugs'], files: { 'STOP-bugs': '' } })
   const listed = ['.restart-pr-watch-bugs', '.restart-pr-watch-queue']   // listed before stop and stop-bugs took them
   w.named = () => listed.splice(0)
   restartWait(w)
@@ -214,7 +238,7 @@ test('restart-wait leaves a mark a stop took away after it listed the marks: nev
 })
 
 test('unwatch forgets what the watchdog saw; a restart leaves a watchdog you turned off', () => {
-  const w = controlWorld({ alive: ['pr-watch-watchdog', 'pr-watch-bugs'], files: { '.watchdog-seen-runner': '12\n', '.watchdog-up': '' } })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-watchdog', 'pr-watch-bugs'], files: { '.watchdog-seen-runner': '12\n', '.watchdog-up': '' } })
   turnOff(w, 'unwatch')
   assert.deepEqual([w.there('.watchdog-seen-runner'), w.there('.off-pr-watch-watchdog')], [false, true])
   restart(w)
@@ -232,7 +256,7 @@ test('restart does nothing while stopped by the dev board', () => {
 })
 
 test('restart-wait starts each runner again once it ended, then the watchdog on the new files', () => {
-  const w = controlWorld({ alive: ['pr-watch-queue', 'pr-watch-watchdog'],
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-queue', 'pr-watch-watchdog'],
     files: { '.restart-pr-watch-queue': '', '.restart-pr-watch-tools-runner': '', '.restarting': '', STOP: '', 'STOP-tools': '' } })
   const kill = w.kill
   w.sleep = (s) => {                                // the feature runner ends at the first wait
@@ -247,7 +271,7 @@ test('restart-wait starts each runner again once it ended, then the watchdog on 
 })
 
 test('restart-wait lets be a runner that runs on without its STOP file, after two looks; a doctor at work keeps the watchdog', () => {
-  const w = controlWorld({ alive: ['pr-watch-tools-runner', 'pr-watch-watchdog'], files: { '.restart-pr-watch-tools-runner': '' } })
+  const w = controlWorld({ alive: ['pr-watch-tests', 'pr-watch-tools-runner', 'pr-watch-watchdog'], files: { '.restart-pr-watch-tools-runner': '' } })
   w.running = () => true                            // a doctor session works
   restartWait(w)
   assert.deepEqual([w.slept, w.started, w.killed], [[3], [], []])

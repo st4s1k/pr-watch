@@ -157,7 +157,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
 import clonetidy  # noqa: E402
-from core import git  # noqa: E402
+from core import git, sessionenv, tmux, tools  # noqa: E402
 from core.files import locked  # noqa: E402
 import firstprompt  # noqa: E402
 import fullreview  # noqa: E402
@@ -187,7 +187,6 @@ from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
-import sessionenv  # noqa: E402
 import sessionjob  # noqa: E402
 import shortpass  # noqa: E402
 import startfail  # noqa: E402
@@ -199,10 +198,7 @@ home, load, session_name = reviews.home, reviews.load, reviews.session_name
 SOURCE = refusals.SOURCE                               # in the Errors panel
 PREFIX = health.TMUX_PREFIX                            # Claude Code's session list tells pr-watch's sessions by it
 TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
-SERVER = "pr-watch"                                    # tmux -L: pr-watch's own tmux server, never the one you use
-OLD_SERVER = "default"                                 # where a version before SERVER started its sessions
 ASK_MINUTES = 3                                        # no claim this long after the start: it may wait for an answer
-TOOL_DIRS = ("/opt/homebrew/bin", "/usr/local/bin", os.path.join(os.path.expanduser("~"), ".local", "bin"))
 WATCH = os.path.join(HERE, "watch-prs.py")
 PROMPT = """Review PR {pr} of {full} ({url}) with the pr-review skill: one pass, then stop. pr-watch started this \
 session in the background (tmux session {name}); its session id is {session}. It runs in don't-ask mode: a Bash \
@@ -252,19 +248,6 @@ MISSING = {                                            # why active() is off -> 
 }
 
 
-def tool(name):
-    """tmux or claude: $PR_WATCH_TMUX / $PR_WATCH_CLAUDE when set, else the one on PATH, else Homebrew's places and
-    ~/.local/bin (a launchd PATH lacks them). None when not installed."""
-    given = os.environ.get(f"PR_WATCH_{name.upper()}")
-    if given:
-        return given if os.access(given, os.X_OK) else None
-    found = shutil.which(name)
-    if found:
-        return found
-    return next((os.path.join(folder, name) for folder in TOOL_DIRS if os.access(os.path.join(folder, name), os.X_OK)),
-                None)
-
-
 def skill_file(name="pr-review"):
     """The skill a session PR Watch starts follows (pr-review; Auto-fix's own: pr-fix): install.sh --skills."""
     return os.path.join(os.path.expanduser("~"), ".claude", "skills", name, "SKILL.md")
@@ -277,7 +260,7 @@ def active(config, asked=False):
     if not config["auto_review"].get("background", True):
         return False, "background sessions are off"
     for name, what in (("tmux", "tmux"), ("claude", "Claude Code")):
-        if not tool(name):
+        if not tools.find(name):
             return False, f"{what} is not installed"
     if not os.path.isfile(skill_file()):                 # without it the pass would have no rules to follow
         return False, "the pr-review skill is not installed"
@@ -297,47 +280,12 @@ def stamp(moment):
 
 # ---------- tmux ----------
 
-def tmux(*args, server=SERVER):
-    """One tmux call on pr-watch's own server (-L), run from your home folder. Never the default server: a server
-    pr-watch starts is the app's in macOS's eyes, so what your own tmux sessions on it changed in an app was said
-    to be PR Watch's ("prevented from modifying apps"); and its folder is never the app's."""
-    found = tool("tmux")
-    if not found:
-        return subprocess.CompletedProcess(args, 127, "", "tmux is not installed")
-    return subprocess.run([found, "-L", server, *args], capture_output=True, text=True, timeout=30,
-                          cwd=os.path.expanduser("~"))     # -L always: in a pane, a bare call goes to the pane's $TMUX
-
-
-def server_of(name):
-    """The server a session runs on: SERVER, OLD_SERVER (a version before SERVER started it there), else None."""
-    for server in (SERVER, OLD_SERVER):
-        if tmux("has-session", "-t", f"={name}", server=server).returncode == 0:
-            return server
-    return None
-
-
-def dead(name, server=SERVER):
-    """How the command of a session ended ("exited with status 1", "was stopped by signal kill"; its window stays:
-    start() turns remain-on-exit on), or None while it runs."""
-    found = tmux("display-message", "-p", "-t", f"={name}:", "#{pane_dead}|#{pane_dead_status}|#{pane_dead_signal}",
-                 server=server)
-    flag, status, signal = (found.stdout.strip().split("|") + ["", "", ""])[:3]
-    if found.returncode != 0 or flag != "1":
-        return None
-    return f"exited with status {status}" if status else f"was stopped by signal {signal}" if signal else "ended"
-
-
-def alive(name):
-    server = server_of(name)
-    return server is not None and dead(name, server) is None
-
-
 def last_screen(config, name, server, how):
-    """Why a session ended, as far as tmux tells it: how (dead()) and the last SCREEN_LINES lines of its screen (its
-    window kept them; a run of empty lines as one), else what each server listed when the session was gone. Kept in
+    """Why a session ended, as far as tmux tells it: how (tmux.dead()) and the last SCREEN_LINES lines of its screen
+    (its window kept them; a run of empty lines as one), else what each server listed when the session was gone. Kept in
     <state_dir>/background/<name>/last-screen.txt for the error's details."""
     if server:
-        shown = tmux("capture-pane", "-p", "-t", f"={name}:", "-S", f"-{SCREEN_LINES}", server=server).stdout
+        shown = tmux.run("capture-pane", "-p", "-t", f"={name}:", "-S", f"-{SCREEN_LINES}", server=server).stdout
         lines = []
         for line in shown.strip("\n").split("\n") if shown.strip() else []:
             if line.strip() or (lines and lines[-1]):
@@ -347,8 +295,8 @@ def last_screen(config, name, server, how):
             "The last lines of its screen:\n" + "\n".join(lines) if lines else "Its screen was empty.")
     else:
         listed = []
-        for where in (SERVER, OLD_SERVER):
-            found = tmux("list-sessions", "-F", "#{session_name}", server=where)
+        for where in (tmux.SERVER, tmux.OLD_SERVER):
+            found = tmux.run("list-sessions", "-F", "#{session_name}", server=where)
             names = found.stdout.split() if found.returncode == 0 else []
             listed.append(f"tmux -L {where} list-sessions: " + (", ".join(names) or "none"))
         text = (f"The session was gone: no tmux server had {name} (it was closed, or its server ended). "
@@ -361,16 +309,6 @@ def last_screen(config, name, server, how):
     except OSError:
         pass
     return text
-
-
-def kill(name):
-    tmux("kill-session", "-t", f"={name}")
-    if tmux("has-session", "-t", f"={name}", server=OLD_SERVER).returncode == 0:   # an older version started it
-        tmux("kill-session", "-t", f"={name}", server=OLD_SERVER)
-
-
-def attach_command(name, server=SERVER):
-    return f"tmux -L {server} attach -t {name}"
 
 
 # ---------- the queue: PRs waiting for a background pass ----------
@@ -697,6 +635,11 @@ def pane_path(claude):
     return ":".join(dict.fromkeys(folder for folder in folders if folder))
 
 
+def session_env(name, claude):
+    """tmux new-session's -e pairs of a review session `name` run by `claude` (core/sessionenv.py)."""
+    return sessionenv.pairs(name, pane_path(claude), prwatch.config_path())
+
+
 def start(config, repo, entry, where, now, session=None):
     """Starts the tmux session for one queued PR in `where` (checkout()), as Claude Code session `session` (a new id
     when None). Returns its record; raises RuntimeError saying why it could not."""
@@ -705,13 +648,13 @@ def start(config, repo, entry, where, now, session=None):
     os.makedirs(own, exist_ok=True)
     for left in glob.glob(os.path.join(own, "status*")):   # a new pass: the last pass's status and step counts go
         os.remove(left)
-    session, claude = session or str(uuid.uuid4()), tool("claude")
+    session, claude = session or str(uuid.uuid4()), tools.find("claude")
     logged_in, why = health.ready(prwatch.HOST, config, claude, now)
     if not logged_in:                                     # else it would wait at its login screen; never one PR's
         raise startfail.EveryPr(why)
     limit, stay = minutes(config, "session_minutes"), minutes(config, "stay_open_minutes")
-    if server_of(name):                                   # an older window of this PR, still open for questions
-        kill(name)
+    if tmux.server_of(name):                                   # an older window of this PR, still open for questions
+        tmux.kill(name)
     private = bool(entry.get("private"))                  # your own PR: nothing goes to GitHub
     pass_kind = shortpass.module(entry)                   # a short pass (bin/shortpass.py): its own prompt and list
     here = jobfiles.link(config, session)                 # its scripts: the version installed now, through an update
@@ -721,17 +664,18 @@ def start(config, repo, entry, where, now, session=None):
         else selfreview.prompt(config, repo, number, session, name, limit, stay, here, kind) \
         + reviewowes.start_lines(config, repo["name"], number) if private \
         else prompt_of(config, repo, number, session, own, here, fullreview.flag(entry))
-    tools = pass_kind.allowed_tools(own, spelled, here) if pass_kind else selfreview.allowed_tools(
+    allowed = pass_kind.allowed_tools(own, spelled, here) if pass_kind else selfreview.allowed_tools(
         config, repo["name"], spelled, here, number) if private \
         else reviewtools.allowed_tools(config, own, here, spelled)
-    done = tmux("new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, pane_path(claude)),
-                *firstprompt.command(config, session, claude, prompt), "--session-id", session,
-                "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
-                "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
-                "--allowedTools", *tools,
-                *(shortpass.launch_flags(pass_kind, spelled) if pass_kind
-                  else selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()),
-                ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
+    done = tmux.run(
+        "new-session", "-d", "-s", name, "-c", where, *session_env(name, claude),
+        *firstprompt.command(config, session, claude, prompt), "--session-id", session,
+        "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
+        "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
+        "--allowedTools", *allowed,
+        *(shortpass.launch_flags(pass_kind, spelled) if pass_kind
+          else selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()),
+        ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for settle() (last_screen())
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
@@ -764,13 +708,13 @@ def keep_timer():
     """Starts the time keeper when it does not run (without it the watcher's cycles still keep the time). Called
     under the sessions lock: the keeper ends under it too, so it is never found running just before it ends. One an
     older version started on the default server would not see the sessions on pr-watch's own: it is replaced."""
-    where = server_of(TIMER)
-    if where == OLD_SERVER:
-        tmux("kill-session", "-t", f"={TIMER}", server=OLD_SERVER)
-    if where != SERVER:
-        tmux("new-session", "-d", "-s", TIMER, "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}",
-             "-e", f"PATH={pane_path(tool('claude') or '')}", "-e", sessionenv.NO_BYTECODE,
-             sys.executable, os.path.abspath(__file__), "timer")
+    where = tmux.server_of(TIMER)
+    if where == tmux.OLD_SERVER:
+        tmux.run("kill-session", "-t", f"={TIMER}", server=tmux.OLD_SERVER)
+    if where != tmux.SERVER:
+        tmux.run("new-session", "-d", "-s", TIMER, "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}",
+                 "-e", f"PATH={pane_path(tools.find('claude') or '')}", "-e", sessionenv.NO_BYTECODE,
+                 sys.executable, os.path.abspath(__file__), "timer")
 
 
 def claims_of(config, session):
@@ -922,13 +866,14 @@ def tick(config, needs, now=None, fresh=None, skip=()):
     with locked(path):
         sessions = load(path, {})
         before = json.dumps(sessions, sort_keys=True)
-        said += settle(config, sessions, now) if tool("tmux") else []  # without tmux nothing can be told about them
+        # without tmux nothing can be told about them
+        said += settle(config, sessions, now) if tools.find("tmux") else []
         if json.dumps(sessions, sort_keys=True) != before:
             save_sessions(config, sessions)
-        said += settle_reopened(config, now) if tool("tmux") else []
+        said += settle_reopened(config, now) if tools.find("tmux") else []
         reopened = load(home(config, "reopened.json"), {})    # the links of the sessions gone, the versions kept
         jobfiles.prune(config, [*sessions.values(), *reopened.values()], now)
-        if (sessions or reopened) and tool("tmux"):
+        if (sessions or reopened) and tools.find("tmux"):
             keep_timer()
     if fresh is not None and (sessions or reopened or active(config)[0]):
         import rogue                                      # here, not at the top: it imports this module
@@ -1225,11 +1170,11 @@ def settle_one(config, sessions, name, now):
     record = sessions[name]
     tag, short = f"{record['repo']} PR {record['pr']}", f"{record['repo']} #{record['pr']}"
     what, private = noun(record), bool(record.get("private"))
-    server = server_of(name)
-    how = dead(name, server) if server else None         # its command ended; its window kept its screen
+    server = tmux.server_of(name)
+    how = tmux.dead(name, server) if server else None         # its command ended; its window kept its screen
     up = server is not None and how is None
     if record.get("passEndedAt"):
-        said, why = [], sessionend.close_why(config, record, name, server, up, now, tmux)   # "": it stays open
+        said, why = [], sessionend.close_why(config, record, name, server, up, now)   # "": it stays open
         if not record.get("told"):
             said.append((sessionend.finished(tag, noun(record), name, record, why), None))
             record["told"] = True
@@ -1239,7 +1184,7 @@ def settle_one(config, sessions, name, now):
                     mended(config, message.format(tag=tag, what=kind, limit=record["limit"]), record["repo"])
         if why:
             if server:                                    # also a window whose Claude Code has ended
-                kill(name)
+                tmux.kill(name)
             refused(config, record)                       # also what it was asked while open for questions
             reviews.session_ended(config, record, sessionjob.finished(config, record), now, why)
             said += sessionend.ended(config, name, record, why, now, tag, noun(record), recheck_ended(config, record))
@@ -1249,7 +1194,7 @@ def settle_one(config, sessions, name, now):
     if not up:
         screen = last_screen(config, name, server, how)
         if server:
-            kill(name)
+            tmux.kill(name)
         running = readsnow.of_pass(config, record)   # before its claim goes
         note = end_pass(config, record, "ended")
         refused(config, record)
@@ -1353,7 +1298,7 @@ def keep_time():
                     tell(config, closed)
                     step = "ending itself"
                     prwatch.recovered(SOURCE, TIMER_FAILED, state_dir=config["state_dir"], prefix=True)
-                    kill(TIMER)                           # this process ends with it
+                    tmux.kill(TIMER)                           # this process ends with it
                     return
                 before = json.dumps(sessions, sort_keys=True)
                 step = "keeping the sessions' time"
@@ -1384,19 +1329,19 @@ def revive_timer(config):
     """The dashboard's health check: a time keeper missing (or ended in its window) while sessions are left is
     started again, and that is said in actions.log and errors.log. Returns the line said, or None."""
     left = lambda: load(home(config, "sessions.json"), {}) or load(home(config, "reopened.json"), {})   # noqa: E731
-    if not os.path.isdir(home(config)) or not tool("tmux") or not left():
+    if not os.path.isdir(home(config)) or not tools.find("tmux") or not left():
         return None
-    if server_of(TIMER) == SERVER and dead(TIMER) is None:  # the usual answer, without waiting for a turn's lock
+    if tmux.server_of(TIMER) == tmux.SERVER and tmux.dead(TIMER) is None:  # the usual answer, before a turn's lock
         return None
     path = home(config, "sessions.json")
     with locked(path):                                    # the keeper ends under it: never seen just before it ends
         if not left():
             return None
-        where = server_of(TIMER)
-        if where == SERVER and dead(TIMER) is None:
+        where = tmux.server_of(TIMER)
+        if where == tmux.SERVER and tmux.dead(TIMER) is None:
             return None
-        if where == SERVER:
-            kill(TIMER)                                   # its window outlived it
+        if where == tmux.SERVER:
+            tmux.kill(TIMER)                                   # its window outlived it
         keep_timer()
     line = "background review timer was not running while sessions were open: the health check started it again"
     prwatch.log_action(config["state_dir"], line)
@@ -1481,12 +1426,12 @@ def reopen(config, repo_name, number, now=None, first=None):
     path = home(config, "reopened.json")
     record = reviews.latest(config, repo_name, number)
     live = load(home(config, "sessions.json"), {}).get(session_name(repo_name, number))
-    if isinstance(live, dict) and alive(session_name(repo_name, number)):
+    if isinstance(live, dict) and tmux.alive(session_name(repo_name, number)):
         raise Nothing("its review session runs now: Open terminal opens it")
     with locked(path):
         records = load(path, {})
         older = records.get(name) if isinstance(records.get(name), dict) else None
-        if older and not older.get("pending") and alive(name) and record \
+        if older and not older.get("pending") and tmux.alive(name) and record \
                 and older.get("session") == record.get("session"):
             records[name]["lastInput"] = stamp(now)
             prwatch.write_json(path, records)
@@ -1498,10 +1443,10 @@ def reopen(config, repo_name, number, now=None, first=None):
         older = None
     why = reopenable(config, record)
     repo = repo_of(config, record) if record else None
-    claude = tool("claude")
+    claude = tools.find("claude")
     if not why and repo is None:
         why = "its repo is no longer watched"
-    if not why and not (claude and tool("tmux")):
+    if not why and not (claude and tools.find("tmux")):
         why = "tmux or Claude Code is not installed"
     if why:
         raise Nothing(why)
@@ -1516,18 +1461,20 @@ def reopen(config, repo_name, number, now=None, first=None):
             raise Nothing("its folder cannot be made again (git worktree add failed)")
         if older:                                         # an older session: closed once the latest can start
             close_reopened(config, name, "replaced by a newer session")
-        if server_of(name):
-            kill(name)
+        if tmux.server_of(name):
+            tmux.kill(name)
         own = home(config, record.get("name") or session_name(repo_name, number))
         os.makedirs(own, exist_ok=True)
         private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
         flags, choice = reviews.model_chosen(config, reviews.ANSWERING if first else record.get("kind") or "full")
-        tools = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
+        allowed = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled)
-        done = tmux("new-session", "-d", "-s", name, "-c", record["where"], *sessionenv.pairs(name, pane_path(claude)),
-                    *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
-                    "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags, "--allowedTools", *tools,
-                    *(selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()))
+        done = tmux.run(
+            "new-session", "-d", "-s", name, "-c", record["where"], *session_env(name, claude),
+            *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
+            "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
+            "--allowedTools", *allowed,
+            *(selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     except BaseException:
@@ -1564,7 +1511,7 @@ def close_reopened(config, name, why="End session"):
             reviews.session_ended(config, dict(record, tmux=name), why)   # under the lock: no check sees it halfway
     if record is None:
         return False
-    kill(name)
+    tmux.kill(name)
     drop_copy(config, record, reopened=True)
     return True
 
@@ -1602,11 +1549,11 @@ def settle_reopened(config, now):
                 del records[name]                         # one whose reopen died halfway
                 prwatch.write_json(path, records)
                 continue
-            if not (why := sessionend.reopened_why(config, record, alive(name), stay, now)):
+            if not (why := sessionend.reopened_why(config, record, tmux.alive(name), stay, now)):
                 continue                                  # it stays
             reviews.session_ended(config, dict(record, tmux=name), why, now)
-            if server_of(name):
-                kill(name)
+            if tmux.server_of(name):
+                tmux.kill(name)
             del records[name]
             prwatch.write_json(path, records)
             drop_copy(config, record, reopened=True)
@@ -1626,7 +1573,7 @@ def end_reopened(config, by):
         for name, record in sorted(records.items()):
             reviews.session_ended(config, dict(record, tmux=name), f"End session from {by}")
     for name, record in sorted(records.items()):
-        kill(name)
+        tmux.kill(name)
         drop_copy(config, record, reopened=True)
     return [f"{record.get('repo')} #{record.get('pr')}: reopened session closed" for record in records.values()]
 
@@ -1657,7 +1604,7 @@ def end(config, repo_name, number, by="the dashboard"):
                 reviewowes.left(config, repo_name, number, by)   # what it owed your session then: not asked again
                 return True, f"{repo_name} #{number}: reopened session closed"
             return False, f"{repo_name} #{number}: no background session"
-        kill(name)
+        tmux.kill(name)
         save_sessions(config, sessions)
         reviews.session_ended(config, record, f"{'End session' if record.get('passEndedAt') else 'Stop'} from {by}")
     reviewowes.left(config, repo_name, number, by)        # what it owed your session then: not asked again
@@ -1967,7 +1914,7 @@ def listing(config):
                 "name": name, "phase": "open" if done else "reviewing", "startedAt": record["startedAt"], "endedAt": done,
                 "endsAt": None if done else pausepass.ends_stamp(record, config), **pausepass.listed(record),
                 **(sessionend.pass_closing(config, record) if done else {"closesAt": None}),   # owes: no time
-                "asking": None if done else record.get("asking"), "attach": attach_command(name),
+                "asking": None if done else record.get("asking"), "attach": tmux.attach_command(name),
                 "session": record.get("session"), "queuedAt": record.get("queuedAt"), **({"model": reviews.model_word(record)} if "model" in record else {}),
                 "progress": None if done else progress(config, name),
                 **({"reviewed": finished} if done and (finished := reviews.pass_reviewed(home(config, name, "status"), record)) else {}),
@@ -2092,7 +2039,7 @@ def main():
             print(end(config, record["repo"], record["pr"], by=by)[1])
         for line in end_reopened(config, by):
             print(line)
-        kill(TIMER)
+        tmux.kill(TIMER)
         return
     if len(args) != 3 or not re.fullmatch(r"\d+", args[2]):
         sys.exit(f"usage: background.py {args[0]} <repo> <pr>")

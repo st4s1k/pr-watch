@@ -4,7 +4,7 @@
 when it is first found or when you turn it on, then each new review's result, a mark you set on the card and each answer
 of the review (bin/threadcarry.py); off, only what you send from the card (Send to my session). Every message says how
 to answer: one pr-watch command (bin/threadreply.py), which pr-watch types into the review's window. The message is
-built here from fixed templates; the messenger sends it (bin/messenger.py: one short `claude -p` run).
+built here from fixed templates; the messenger sends it (core/messenger.py: one short `claude -p` run).
 
 Which session is told is the PR's ticket's own (bin/ticketsession.py). Each PR's telling, <state_dir>/tell.json:
 {"<repo>#<PR>": {stopped: the one you stopped telling (stopped_for(): nothing about the PR goes to it, by itself or by
@@ -29,9 +29,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
-import messenger  # noqa: E402
 import prwatch  # noqa: E402
-from core import files  # noqa: E402
+from core import files, messenger  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402

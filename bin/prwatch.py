@@ -94,7 +94,7 @@ from datetime import date, timedelta, timezone
 sys.dont_write_bytecode = True                         # `prwatch.py health` imports setup: no __pycache__ in an app
 # Core and the features (ARCHITECTURE.md): what moved out of this module, under its old names, so every caller and
 # test that reads prwatch.<name> goes on as before. The host they plug into is built at the end of this module.
-from core import ghreads, github, jira, pagelink, runlocks  # noqa: E402
+from core import ghreads, github, jira, pagelink, runlocks, tmux  # noqa: E402
 from core.checkstate import STALE_MAIN  # noqa: E402,F401
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
 from core.commands import outside  # noqa: E402,F401
@@ -357,7 +357,7 @@ def still_running(config, but=None, leave_app=False):
     names = sorted({record.get("name") for record in records.values() if record.get("name")})   # not the timer: one
     # name for every install on this Mac (end-all closes this one's)
     for name in names:
-        server = background.server_of(name)
+        server = tmux.server_of(name)
         if server:
             left.append(f"The review session {name}: tmux did not close it (tmux -L {server} kill-session -t {name})")
     for pid in dashboard_pids(config["state_dir"], running):

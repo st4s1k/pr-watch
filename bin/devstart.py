@@ -58,7 +58,7 @@ import takeover  # noqa: E402
 import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
 import tiekey  # noqa: E402
-from core import files  # noqa: E402
+from core import files, tmux  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -354,11 +354,10 @@ def call(config, repo_name, number):
 def window(config, repo_name, number):
     """Open terminal's session for the PR: {"name", "session", "attach"} of the one Auto-fix started for its ticket
     while its window runs, else None."""
-    import background
     kept = of_ticket(config, repo_name, number, selfreview.read(config, repo_name, number))
-    if kept.get("state") != "started" or not background.alive(kept["tmux"]):
+    if kept.get("state") != "started" or not tmux.alive(kept["tmux"]):
         return None
-    return {"name": kept["tmux"], "session": kept["session"], "attach": background.attach_command(kept["tmux"])}
+    return {"name": kept["tmux"], "session": kept["session"], "attach": tmux.attach_command(kept["tmux"])}
 
 
 # ---------- merged or closed ----------

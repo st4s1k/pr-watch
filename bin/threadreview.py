@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """The review answers your session: what your session says about a finding (bin/threadreply.py) reaches the session of
 the PR's private review that found it. Typed into its window while one of its sessions runs there (its pass's,
-finished and open for questions, or a reopened one: bin/paneinput.py), else its latest session reopened with its
+finished and open for questions, or a reopened one: core/paneinput.py), else its latest session reopened with its
 memory and the message as its first (background.reopen()), else a new session with the review's record and the
 PR's diff (fresh_session()). While a pass of the PR runs, the message waits: that pass answers once it ends.
 The review answers with the same command, which pr-watch brings to your session (bin/threadcarry.py); asks(): what a
@@ -19,13 +19,11 @@ import devtell  # noqa: E402
 import firstprompt  # noqa: E402
 from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
-import paneinput  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
-import sessionenv  # noqa: E402
-from core import sessionfile  # noqa: E402
+from core import paneinput, sessionfile, tmux, tools  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -93,7 +91,7 @@ def window(config, repo_name, number):
                   (reopened, background.load(background.home(config, "reopened.json"), {}).get(reopened)))
     for name, record in candidates:
         if isinstance(record, dict) and not record.get("pending") and (name != own or record.get("passEndedAt")) \
-                and background.alive(name):
+                and tmux.alive(name):
             return name, record
     return None
 
@@ -154,18 +152,18 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     RuntimeError saying why not."""
     now, name = now or prwatch.clock(), reviews.reopened_name(repo_name, number)
     repo = next((entry for entry in config["repos"] if entry["name"] == repo_name), None)
-    claude = background.tool("claude")
+    claude = tools.find("claude")
     if repo is None:
         raise RuntimeError("its repo is no longer watched")
-    if not (claude and background.tool("tmux")):
+    if not (claude and tools.find("tmux")):
         raise RuntimeError("tmux or Claude Code is not installed")
     where = background.checkout(config, repo)
-    if background.server_of(name):
-        background.close_reopened(config, name, "replaced by a newer review session") or background.kill(name)
+    if tmux.server_of(name):
+        background.close_reopened(config, name, "replaced by a newer review session") or tmux.kill(name)
     session, (flags, choice) = str(uuid.uuid4()), reviews.model_chosen(config, reviews.ANSWERING)
     here = jobfiles.link(config, session)
-    done = background.tmux(
-        "new-session", "-d", "-s", name, "-c", where, *sessionenv.pairs(name, background.pane_path(claude)),
+    done = tmux.run(
+        "new-session", "-d", "-s", name, "-c", where, *background.session_env(name, claude),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
         "--settings", reviews.hook_settings(here), *flags,

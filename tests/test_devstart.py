@@ -21,6 +21,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
+from core import tmux, tools  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
@@ -90,11 +91,11 @@ class Setup(unittest.TestCase):
         for target, name, value in ((ticketroot, "spawn", mock.Mock(side_effect=AssertionError("Jira asked"))),
                                     (needsyou, "announce", mock.Mock()),
                                     (devstart.prwatch, "report", mock.Mock(side_effect=AssertionError("reported"))),
-                                    (background, "server_of", lambda name: background.SERVER if name in self.alive
+                                    (tmux, "server_of", lambda name: tmux.SERVER if name in self.alive
                                      else None),
-                                    (background, "dead", lambda name, server=None: None),
-                                    (background, "alive", lambda name: name in self.alive),
-                                    (background, "kill", lambda name: self.alive.discard(name)),
+                                    (tmux, "dead", lambda name, server=None: None),
+                                    (tmux, "alive", lambda name: name in self.alive),
+                                    (tmux, "kill", lambda name: self.alive.discard(name)),
                                     (claimwait, "WAIT", timedelta(0))):   # the 10 min wait: its own tests
             patcher = mock.patch.object(target, name, value)
             patcher.start()
@@ -181,7 +182,7 @@ class DevStart(Setup):
     def test_a_start_needs_the_pr_fix_skill_installed_and_says_where_to_install_it(self):
         home = os.path.join(self.tmp, "home")
         with mock.patch.dict(os.environ, {"HOME": home}), \
-                mock.patch.object(background, "tool", return_value=sys.executable), \
+                mock.patch.object(tools, "find", return_value=sys.executable), \
                 mock.patch.object(devhands.health, "ready", return_value=(True, None)):
             with self.assertRaises(devhands.Refused) as refused:
                 devhands.Hands().ready(self.config, T0)
@@ -334,7 +335,7 @@ class DevStart(Setup):
         devstart.run(self.config, "api", 199, T0, hands)
         sid = hands.launched[0]["session"]
         ticketsession.change(self.config, TIE, {"session": sid, "name": "ABC-120 · Auto-fix"})   # seen once
-        with mock.patch.object(background, "dead", return_value="exited with status 1"):
+        with mock.patch.object(tmux, "dead", return_value="exited with status 1"):
             said = devstart.due(self.config, T0 + timedelta(minutes=1), lambda: None)
         self.assertEqual(self.alive, set(), "its window, kept for its last screen, closes")
         self.assertEqual(said, ["api#199: the session Auto-fix started for ABC-120 ended (exited with status 1)"])
@@ -400,15 +401,15 @@ class Guard(unittest.TestCase):
         own (bin/firstprompt.py). `rules`: its permission flags, as a session you open without."""
         started, state = subprocess.CompletedProcess([], 0, "", ""), tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, state, True)
-        with mock.patch.object(background, "server_of", return_value=None), \
-                mock.patch.object(background, "tool", return_value="/bin/claude"), \
+        with mock.patch.object(tmux, "server_of", return_value=None), \
+                mock.patch.object(tools, "find", return_value="/bin/claude"), \
                 mock.patch.object(background, "pane_path", return_value="/bin"), \
                 mock.patch.object(devhands, "auth", return_value={}), \
-                mock.patch.object(background, "tmux", return_value=started) as tmux:
+                mock.patch.object(tmux, "run", return_value=started) as run:
             devhands.Hands().launch(dict(self.CONFIG, state_dir=state), {"name": "api"}, "pr-watch+dev-api-199",
                                     self.WHERE, "s1", "ABC-120 · Auto-fix", text,
                                     devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags, rules)
-        return list(tmux.call_args.args)
+        return list(run.call_args.args)
 
     def test_its_launch_carries_the_guard_with_its_worktree_and_the_prs_branch(self):
         limits = devhands.pr_limits(self.CONFIG, self.WHERE, RETRY)

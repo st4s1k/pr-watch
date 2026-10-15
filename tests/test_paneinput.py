@@ -1,4 +1,4 @@
-"""What a Claude Code window's input line holds (bin/paneinput.py), read from its screen as tmux captures it: what
+"""What a Claude Code window's input line holds (core/paneinput.py), read from its screen as tmux captures it: what
 pr-watch pastes (your session's message to the review) is sent only once that line no longer holds it. Seen
 2026-10-05: `❯ [Pasted text #1][Pasted text #2 +1 lines]` half an hour after the card said the review joined. Plain
 functions: no sandbox, no tmux."""
@@ -11,7 +11,7 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import paneinput  # noqa: E402
+from core import paneinput  # noqa: E402
 
 MESSAGE = "pr-watch brings 1 message from API-12, the Claude session on the branch of api #199: f1 fixed locally"
 RULE = "─" * 40

@@ -7,6 +7,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import tmux  # noqa: E402
 import fullreview  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from pausepass import bg  # noqa: E402
@@ -24,7 +25,7 @@ def stop(config, sessions, name, record, now, lock_why, why, detail):
     to sessions.log. Returns (end_pass()'s note, what the pass read, as readsnow.of_pass() said before its claim
     went)."""
     background = bg()
-    background.kill(name)
+    tmux.kill(name)
     running = readsnow.of_pass(config, record)            # before its claim goes
     note = background.end_pass(config, record, lock_why)
     background.refused(config, record)

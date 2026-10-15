@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Move-out: tmux and Claude Code in core
+
+- **Changed** Nothing changes for you. PR Watch's tmux calls, and where it finds tmux and Claude Code, now live in
+  `bin/core/`: `tmux.py` and `tools.py`. Tests use a stand-in tmux, `fakes.Tmux`.
+- **Changed** The messenger, the typing into a session's window and a session's environment moved into `bin/core/`
+  too. The session list and the model they need now come in from outside, and `reviews.send` sends a message.
+
 ## v1.172.7 · 2026-10-15
 
 ### Fixed three failing tests of the finished review lock

@@ -19,6 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import sessionenv, tmux, tools  # noqa: E402
 import buildcommands  # noqa: E402
 from core.git import clone_folder, credentials  # noqa: E402
 import firstprompt  # noqa: E402
@@ -28,7 +29,6 @@ from health import api as health  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import sessionenv  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR> or <repo>-<KEY>
 GRANTS = "devgrants"                                   # <state_dir>/devgrants/<session>.json: bin/devcheckouts.py
@@ -106,9 +106,8 @@ def same_state(config, given):
 def how_ended(name):
     """How the session in PR Watch's window `name` ended ("exited with status 1", "its window is gone"); "" while it
     runs. The window stays after its session ends (remain-on-exit), for this."""
-    import background
-    server = background.server_of(name)
-    return (background.dead(name, server) or "") if server else reviews.WINDOW_GONE
+    server = tmux.server_of(name)
+    return (tmux.dead(name, server) or "") if server else reviews.WINDOW_GONE
 
 
 def pr_limits(config, where, branch, session=""):
@@ -157,8 +156,8 @@ class Hands:
         """Claude Code, tmux and the session's skill are there (without the skill the session would have no rules of
         PR Watch's to follow), and Claude Code is logged in (else it would wait at its login screen)."""
         import background
-        claude = background.tool("claude")
-        if not claude or not background.tool("tmux"):
+        claude = tools.find("claude")
+        if not claude or not tools.find("tmux"):
             raise Refused("Claude Code or tmux is not installed")
         if not os.path.isfile(background.skill_file(skill)):
             raise Refused(f"the {skill} skill is not installed (⚙ Settings → Re-run setup → Extras, Install the review "
@@ -223,10 +222,10 @@ class Hands:
         flags, Auto-fix's fixed list (pr_rules()), else the session on a ticket's (ticket_rules()). The window stays
         after it ends, for how it ended (the starters' ended())."""
         import background
-        if background.server_of(window):
-            background.kill(window)
-        claude, env = background.tool("claude"), auth(where, repo)
-        done = background.tmux("new-session", "-d", "-s", window, "-c", where, "-e",
+        if tmux.server_of(window):
+            tmux.kill(window)
+        claude, env = tools.find("claude"), auth(where, repo)
+        done = tmux.run("new-session", "-d", "-s", window, "-c", where, "-e",
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                *firstprompt.command(config, session, claude, text), "--session-id", session,

@@ -730,7 +730,7 @@ shipped is in `CHANGELOG.md`.
   the repo its record names, once.
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
-  process of the session id (bin/messenger.py), never to a name ListAgents may not show; PR Watch never writes to
+  process of the session id (core/messenger.py), never to a name ListAgents may not show; PR Watch never writes to
   the socket itself. Of two processes of one id (a resumed session, its old window still open), the one updated last
   is the session: its name is the one kept and shown, its socket the one told (the maintainer's #74, 2026-10-08: the
   old window's name hid the renamed session, and nothing reached it). A session with no process left is not sent to:

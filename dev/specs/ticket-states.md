@@ -66,8 +66,9 @@ record keeps it. Then code acts:
 - "for someone else": no assign. It shows as Left, "For devops".
 - "unsure": it asks you on My tickets.
 - A subtask assigned to someone else already is theirs: no AI turn, no write.
-- A subtask tagged [INFRA] (the maintainer, 2026-10-15): one that changes files in the repo is "for you"; one that
-  changes the environment, not the repo, is left as it is: no assign, no move, no session.
+- Your team's own rules for this (such as an [INFRA] subtask) come from Your instructions, never PR Watch's code:
+  the triage turn reads them (the maintainer, 2026-10-15: "these are too specific jira rules that should be covered
+  in my custom ticket-workflow").
 
 Start then takes your subtasks one at a time, blockers first, then Jira's rank. Only the one whose session runs moves
 to In Progress (T1). A subtask someone unassigns or takes later is left alone.
@@ -173,10 +174,9 @@ nobody works on it. Fix: T11 and T12, all in code. The guard keeps "no Jira writ
 **4. The team's statuses are names in code.** `move.py` looks for "In Progress" by name, item 55 for "Ready to Test"
 and "Closed", inbox 04 for "test" or "QA". A team whose end is "Done", or that needs "In Review" first, gets a
 question per ticket. Fix: Settings › Tickets holds four slots, Started, In review, Testing and Done. Code fills them
-from the project's statuses by Jira's category, and you confirm once. api today, read from Jira on 2026-10-15:
-Started is In Progress, In review is Pending, Testing is Testing, Done is Closed. Its path, from the last 60 days'
-moves: Open, In Progress, Pending, Deployed on DEV, Ready to Test, Testing, Verified on Dev, Closed; Blocked,
-Reopened and Won't Do on the side. Code walks Jira's transitions to a slot, one
+from the project's statuses by Jira's category, and you confirm once. Which move a moment calls for is your team's
+rule, from Your instructions (ticket-workflow: "A ticket with an open PR is Pending; a subtask whose PRs all merged
+is Closed"): the session names the move, and PR Watch's code makes it, as the guard keeps Jira writes in code. Code walks Jira's transitions to a slot, one
 step at a time.
 
 **5. An hourly Claude turn checks one number.** Today's usage watch is a session cron: each hour a Claude turn reads
@@ -220,6 +220,7 @@ Suggested order: new item 1 goes in the bugs. Then come the pinned inbox 03, 04 
 Settled 2026-10-15: the statuses come from Jira itself (section 4), never a question; a reassigned subtask's session
 finishes (T5); the limits come from measured times (section 1's clock), and a wait on you or a teammate makes no
 Errors record; no draft PRs (the maintainer: "merging is author's responsibility and I am the author, so draft is
-redundant"): the PR opens ready, Draft PR and In review become one state, and Ready by itself goes; an [INFRA] subtask is yours when it changes the repo's files, else left alone (T2).
+redundant"): the PR opens ready, Draft PR and In review become one state, and Ready by itself goes; your team's Jira rules (which status when, which subtask is yours) live in Your instructions, not in PR Watch (T2,
+section 4).
 
 1. Item 55: the session writes the words, and PR Watch posts them and moves the ticket. Yes?

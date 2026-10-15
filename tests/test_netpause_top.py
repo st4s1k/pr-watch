@@ -18,10 +18,10 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
+from core import paneinput  # noqa: E402
 import background  # noqa: E402
 from health import login, probe  # noqa: E402
 import netpasses  # noqa: E402
-import paneinput  # noqa: E402
 import pausedstart  # noqa: E402
 import pausepass  # noqa: E402
 import prwatch  # noqa: E402

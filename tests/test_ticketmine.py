@@ -17,6 +17,7 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
+from core import tmux, tools  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
 from health import sessionlist  # noqa: E402
@@ -38,18 +39,20 @@ class Open(unittest.TestCase):
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [],
                        "repos": [{"name": "api", "repo": "acme/api", "host": "github.com", "folder": self.folder}]}
         self.calls, self.running, self.how, self.killed = [], set(), None, []
-        fakes = {"tmux": self.tmux, "tool": lambda name: f"/bin/{name}", "alive": lambda name: name in self.running,
-                 "server_of": lambda name: "pr-watch" if self.calls else None,   # its window, once made
-                 "pane_path": lambda claude: "/bin", "dead": lambda name: self.how, "kill": self.killed.append}
-        for name, fake in fakes.items():
-            patched = mock.patch.object(background, name, fake)
+        stands = ((tmux, "run", self.answer), (tools, "find", lambda name: f"/bin/{name}"),
+                  (tmux, "alive", lambda name: name in self.running),
+                  (tmux, "server_of", lambda name: "pr-watch" if self.calls else None),   # its window, once made
+                  (background, "pane_path", lambda claude: "/bin"), (tmux, "dead", lambda name: self.how),
+                  (tmux, "kill", self.killed.append))
+        for module, name, fake in stands:
+            patched = mock.patch.object(module, name, fake)
             patched.start()
             self.addCleanup(patched.stop)
         patched = mock.patch.object(ticketmine, "STARTUP", 0)
         patched.start()
         self.addCleanup(patched.stop)
 
-    def tmux(self, *args, server=background.SERVER):
+    def answer(self, *args, server=tmux.SERVER):
         self.calls.append(args)
         return subprocess.CompletedProcess(args, 0, "", "")
 
@@ -84,7 +87,7 @@ class Open(unittest.TestCase):
     def test_one_tmux_refuses_leaves_no_prompt_file(self):
         """No prune() takes a session on code's job folder: its prompt file goes at once (firstprompt.drop())."""
         refused = lambda *args, server=None: subprocess.CompletedProcess(args, 1, "", "command too long")   # noqa: E731
-        with mock.patch.object(background, "tmux", refused), \
+        with mock.patch.object(tmux, "run", refused), \
                 self.assertRaisesRegex(devhands.Refused, "^tmux: command too long$"):
             self.open()
         self.assertEqual(os.listdir(os.path.join(self.config["state_dir"], "jobs")), [], "no file, no folder left")
@@ -105,7 +108,7 @@ class Open(unittest.TestCase):
                 self.assertRaisesRegex(devhands.Refused, "^no folder of yours for api: none at ~/Workspace/api, "):
             self.open()                                   # a home with no ~/Workspace/api
         self.config["repos"][0]["folder"] = self.folder
-        with mock.patch.object(background, "tool", lambda name: None), \
+        with mock.patch.object(tools, "find", lambda name: None), \
                 self.assertRaisesRegex(devhands.Refused, "not installed"):
             self.open()
         self.running.add("pr-watch+mine-ABC-8")

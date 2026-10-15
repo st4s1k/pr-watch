@@ -4,7 +4,7 @@ each one step on at each start (follow()).
 
 The Claude session that made the edit (bin/skillauthor.py), when it runs and takes messages, gets a channel: a file in
 <state_dir>/channels/ with a first message that stands on its own (both sides' lines and the question), sent to it by
-the messenger (bin/messenger.py). It answers in that file, its last line SETTLED, or ASK-MAINTAINER and why. The
+the messenger (core/messenger.py). It answers in that file, its last line SETTLED, or ASK-MAINTAINER and why. The
 clash is settled once it is gone. No such session, a message that fails, no answer in WAIT s, ASK-MAINTAINER, or
 SETTLED with the clash still there: it waits for you, with one notification (in the working hours) and the Errors
 line saying what waits and where. One channel per clash, never a second: a clash is asked before its message goes, so
@@ -20,11 +20,11 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import devsession  # noqa: E402
 from health import api as health  # noqa: E402
-import messenger  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import skillauthor  # noqa: E402
 import skillclash  # noqa: E402
-from core import files  # noqa: E402
+from core import files, messenger  # noqa: E402
 from skillclash import ASKED, FOUND, SETTLED, WAITS, stamp, words  # noqa: E402
 from skillfiles import copy_dir, link_path  # noqa: E402
 
@@ -44,14 +44,14 @@ BODY = ("{what}\n\nWhere the update's copy and yours differ (\"-\" the update's 
 
 
 def follow(config, now=None, sessions=None, send=None):
-    """Each clash not settled, one step on (sessions: health.sessions(), send: messenger.send, both for the tests).
+    """Each clash not settled, one step on (sessions: health.sessions(), send: reviews.send, both for the tests).
     Never raises: a clash that fails is one actions.log line, the others go on, and the next start tries it again."""
     now = now or prwatch.clock()
     for key, clash in sorted(skillclash.read(config).items()):
         try:
             if clash.get("status") != SETTLED:
                 keep = functools.partial(skillclash.change, config, key)   # the clash's fields, written
-                fields = step(config, clash, now, sessions, send or messenger.send, keep)
+                fields = step(config, clash, now, sessions, send or reviews.send, keep)
                 if fields:
                     keep(fields)
         except Exception as failure:

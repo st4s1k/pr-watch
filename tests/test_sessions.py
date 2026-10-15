@@ -54,14 +54,15 @@ FLAKY_KEEPER = """
 import subprocess, sys
 sys.path.insert(0, sys.argv[1])
 import background, prwatch
-owner = background if sys.argv[2] == "tmux" else prwatch
-real, calls = getattr(owner, sys.argv[2]), []
+from core import tmux
+owner, name = (tmux, "run") if sys.argv[2] == "tmux" else (prwatch, sys.argv[2])
+real, calls = getattr(owner, name), []
 def flaky(*args, **kw):
     calls.append(args)
     if len(calls) == 1:
-        raise subprocess.TimeoutExpired(["tmux", *args], 30) if owner is background else RuntimeError("disk busy")
+        raise subprocess.TimeoutExpired(["tmux", *args], 30) if owner is tmux else RuntimeError("disk busy")
     return real(*args, **kw)
-setattr(owner, sys.argv[2], flaky)
+setattr(owner, name, flaky)
 background.keep_time()
 """
 

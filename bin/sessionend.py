@@ -25,6 +25,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import tmux  # noqa: E402
 from core.files import locked  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
@@ -67,9 +68,9 @@ def nothing_left(config, record):
     return nothing_open(review) if its_own else ""
 
 
-def busy(config, record, name, server, tmux):
+def busy(config, record, name, server):
     """True while its window is still wanted with nothing left to answer: someone has it open (a tmux client)."""
-    clients = tmux("list-clients", "-t", f"={name}", "-F", "#{client_name}", server=server)
+    clients = tmux.run("list-clients", "-t", f"={name}", "-F", "#{client_name}", server=server)
     return clients.returncode == 0 and bool(clients.stdout.strip())
 
 
@@ -113,16 +114,16 @@ def pass_closing(config, record):
     return closing(config, record, open_until(record, replied(config, record)[0]).strftime(prwatch.STAMP))
 
 
-def close_why(config, record, name, server, up, now, tmux):
+def close_why(config, record, name, server, up, now):
     """Why a finished pass's window (tmux `name`, on `server`; up: its Claude Code runs) closes in this turn, said in
     actions.log; "" while it stays open. Its time open for questions counts from its pass's end, or from your session's
     last message to it (replied()); a question waiting for its answer keeps it from ending for nothing left, and one it
-    owes (owes()) from ending for its time. tmux: background's one way to tmux."""
+    owes (owes()) from ending for its time."""
     if not up:
         return "its Claude Code ended" if server else "its window was closed"
     left = nothing_left(config, record)
     last, waits = replied(config, record)
-    if left and not waits and not busy(config, record, name, server, tmux):
+    if left and not waits and not busy(config, record, name, server):
         return f"{NOTHING} ({left})"
     if now >= open_until(record, last) and not owes(config, record):
         return over(record["stay"])

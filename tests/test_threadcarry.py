@@ -18,13 +18,13 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
+from core import messenger, paneinput, tmux  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
-import messenger  # noqa: E402
-import paneinput  # noqa: E402
 import selfreview  # noqa: E402
 import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
@@ -449,7 +449,7 @@ class Carry(unittest.TestCase):
         os.makedirs(os.path.dirname(path))
         with open(path, "w") as out:
             json.dump({WINDOW: {"repo": "api", "pr": 199, "session": "s-conflict", "conflict": {"files": ["a.py"]}}}, out)
-        with mock.patch.object(background, "alive", return_value=True):
+        with mock.patch.object(tmux, "alive", return_value=True):
             self.assertIsNone(threadreview.window(self.config, "api", 199))
         self.assertFalse(threadreview.busy(self.config, "api", 199),
                          "a running conflict pass does not hold your message")
@@ -724,7 +724,7 @@ class Carry(unittest.TestCase):
                       "echo 'Sending it now.'\necho 'HELD: the message waits for an approval in API-12'\n")
         os.chmod(fake, os.stat(fake).st_mode | stat.S_IEXEC)
         with mock.patch.dict(os.environ, {"PR_WATCH_CLAUDE": fake}):
-            status = messenger.send(self.config, session("API-12"), "the message", found=running)
+            status = reviews.send(self.config, session("API-12"), "the message", found=running)
         self.assertEqual(status, ("held", "the message waits for an approval in API-12"))
         with open(calls) as source:
             lines = source.read().split("\n")

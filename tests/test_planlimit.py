@@ -16,6 +16,7 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import tmux  # noqa: E402
 import background  # noqa: E402
 import limitsaid  # noqa: E402
 import netpasses  # noqa: E402
@@ -56,9 +57,9 @@ class Turn(unittest.TestCase):
         self.logs = {}                                    # a session's id: its log's path
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(limitsaid.health, "transcript", side_effect=lambda session: self.logs.get(session)).start()
-        mock.patch.object(background, "server_of", return_value=background.SERVER).start()   # its window is up
-        mock.patch.object(background, "dead", return_value=None).start()                     # and Claude Code in it
-        mock.patch.object(background, "kill").start()
+        mock.patch.object(tmux, "server_of", return_value=tmux.SERVER).start()   # its window is up
+        mock.patch.object(tmux, "dead", return_value=None).start()                     # and Claude Code in it
+        mock.patch.object(tmux, "kill").start()
         self.take_off = mock.patch.object(background.stoppedlock, "take_off", return_value=("", "")).start()
         mock.patch.object(background.prwatch, "fold_finished", return_value=(None, "")).start()
 
@@ -85,7 +86,7 @@ class Turn(unittest.TestCase):
         said = background.settle_one(self.config, sessions, record["name"], at(4))
         goes_on = prwatch.when(NINE_PM, at(4))
         self.assertEqual(sessions, {}, "the session ended at once, not at its time limit")
-        background.kill.assert_called_with(record["name"])
+        tmux.kill.assert_called_with(record["name"])
         shared = planlimit.shared(prwatch.parse_stamp(NINE_PM), at(4))
         self.assertRegex(shared, r"^18:00 UTC( \(\d\d:\d\d GMT[+-][\d:]+\))?$", "the time every reader shares")
         self.take_off.assert_called_once_with(

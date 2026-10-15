@@ -14,6 +14,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import tmux  # noqa: E402
 import background  # noqa: E402
 import jobfiles  # noqa: E402
 
@@ -34,7 +35,7 @@ class Running(unittest.TestCase):
         step = {"step": 4, "of": 6, "name": "Find"}
         with mock.patch.object(jobfiles.prwatch, "outside", return_value=SimpleNamespace(stdout=ps)), \
                 mock.patch.object(background, "progress", side_effect=lambda config, name: step if name.endswith("212") else None), \
-                mock.patch.object(background, "alive", return_value=alive), \
+                mock.patch.object(tmux, "alive", return_value=alive), \
                 mock.patch.dict(os.environ, {"PR_WATCH_REVIEW_PATTERN": ""}):
             return jobfiles.running(self.config)
 

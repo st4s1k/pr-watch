@@ -31,9 +31,9 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import tmux  # noqa: E402
 from guard import api as guard  # noqa: E402
 import devhands  # noqa: E402
-import messenger  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketfacts  # noqa: E402
@@ -121,8 +121,7 @@ def run(config, story, now=None, hands=None):
         prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch could not start its session: {why}")
         return False, why
     if not tickets.settle_start(config["state_dir"], story, held, record):   # its start was given up meanwhile
-        import background
-        background.kill(record["tmux"])
+        tmux.kill(record["tmux"])
         return False, "given up"
     reviews.session_started(config, {"tmux": record["tmux"], "session": record["session"], "repo": record["repo"],
                                      "kind": record["kind"], "model": record["model"], "effort": record["effort"]},
@@ -166,11 +165,10 @@ def begin(config, story, held, now, hands):
 def window(config, key):
     """Open terminal's session for ticket `key` (My tickets' card, dashboard/termsession.py): {"name", "session",
     "attach"} of PR Watch's session on it while its window runs, else None."""
-    import background                                     # here: its import is heavy, and the tab needs none of it
     record = tickets.session_of(config["state_dir"], key)
-    if not record or record.get("state") != "started" or not background.alive(record["tmux"]):
+    if not record or record.get("state") != "started" or not tmux.alive(record["tmux"]):
         return None
-    return {"name": record["tmux"], "session": record["session"], "attach": background.attach_command(record["tmux"])}
+    return {"name": record["tmux"], "session": record["session"], "attach": tmux.attach_command(record["tmux"])}
 
 
 class Acts:
@@ -180,24 +178,22 @@ class Acts:
         spawn(config, story)
 
     def tell(self, config, record, text):
-        """Build it, through the messenger (bin/messenger.py), to the session's own socket."""
-        return messenger.send(config, {"name": record.get("name"), "session": record.get("session"),
-                                       "cwd": record.get("where")}, text)
+        """Build it, through the messenger (core/messenger.py), to the session's own socket."""
+        return reviews.send(config, {"name": record.get("name"), "session": record.get("session"),
+                                     "cwd": record.get("where")}, text)
 
     def ended(self, config, record):
         """How its session ended, "" while it runs. Once said, its window closes and sessions.log has its end; its
         worktree stays, for Resume."""
         how = devhands.how_ended(record["tmux"])
         if how:
-            import background                             # here: its import is heavy, and the tab needs none of it
-            background.kill(record["tmux"])
+            tmux.kill(record["tmux"])
             reviews.session_ended(config, {"tmux": record["tmux"]}, how)
         return how
 
     def close(self, config, record, why):
         """Its session ends, `why` its end in sessions.log: the story's next subtask takes its worktree, which stays."""
-        import background
-        background.kill(record["tmux"])
+        tmux.kill(record["tmux"])
         reviews.session_ended(config, {"tmux": record["tmux"]}, why)
 
     def mine(self, config, key, repo, name, prompt):

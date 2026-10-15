@@ -9,8 +9,8 @@ checks the types."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from reviews import (actions, calls, history, lockbody, memory, models, passcard, passloop, passmark,  # noqa: E402
-                     records, steps, stepsfile, switchoff, workflows)
+from reviews import (actions, calls, history, lockbody, memory, messages, models, passcard, passloop,  # noqa: E402
+                     passmark, records, steps, stepsfile, switchoff, workflows)
 
 # the state folder (<state_dir>/background/) and what its records say: a session's tmux name, a PR's latest pass
 home, load, session_name, reopened_name, REOPENED = (records.home, records.load, records.session_name,
@@ -58,3 +58,5 @@ history_lines, history_path, WINDOW_GONE, NO_LONGER_HELD = (history.lines, histo
 sample_memory, memory_per_review, MEMORY_LEAST = memory.sample, memory.per_review, memory.LEAST
 # a switch turned off: the PRs it stops leave the queue; since when settings.log says it is off
 drop_switched_off, off_since = switchoff.drop, switchoff.since
+# a message to one of your Claude sessions, at the answering model (core/messenger.py)
+send = messages.send

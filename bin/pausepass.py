@@ -18,7 +18,7 @@ Usage:
   (the lock's "Waiting for:": "paused: another review went first", or "paused: its worker was freed by hand"), so
   nothing merges half-reviewed; each turn touches that file, so the status loop never takes it for a session gone
   quiet.
-- go_on_next(): it goes on first in its queue, in its own session (pr-watch types "continue": bin/paneinput.py), its
+- go_on_next(): it goes on first in its queue, in its own session (pr-watch types "continue": core/paneinput.py), its
   work kept, once its turn came (due()): what it made way for has started (or needed no review any more), a worker
   of its queue came free after its pause (startsoon.freed(): a pass ends, its time limit, a Stop), or you pressed
   Resume. Never in the worker its own pause freed; a PR you sent to the front after its pause goes first (yields()). Paused by hand with nothing waiting, its worker stays free: it
@@ -36,6 +36,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+from core import paneinput  # noqa: E402
 from core.files import locked  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
@@ -148,7 +149,6 @@ def land(config, name, record, now):
     """The pause asked for (record["pausing"]) made now, unless the pass runs its own step or tmux takes no Esc: Esc
     in its window, its status line says why, its worker is free. Returns what to log ([] while it waits)."""
     asked = record.get("pausing")
-    import paneinput                                      # here: it imports background, which imports this module
     if not asked or in_step(record["session"]) or not paneinput.key(name, "Escape"):
         return []
     background = bg()
@@ -291,7 +291,6 @@ def go_on_next(config, full, now):
             record.pop(key, None)
         status_line(config, name, record, None)
         background.save_sessions(config, sessions)
-    import paneinput                                      # here: it imports background, which imports this module
     log = health.transcript(record["session"])
     sent = paneinput.type_into(name, GO_ON, log, paneinput.size(log))
     return [(f"{record['repo']} PR {record['pr']}: {background.noun(record)} goes on after its pause (tmux {name})"

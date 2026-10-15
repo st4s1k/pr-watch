@@ -13,6 +13,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import tmux  # noqa: E402
 import background  # noqa: E402
 import jobfiles  # noqa: E402
 import jobwait  # noqa: E402
@@ -35,7 +36,7 @@ class State(unittest.TestCase):
         self.passes([self.record("billing", 74), self.record("orders", 149)])
         self.waits(jobs=[BILLING, ORDERS], why=f"it changes the review machinery while {BILLING} and {ORDERS} run")
         for patch in (mock.patch.object(jobfiles.prwatch, "outside", return_value=SimpleNamespace(stdout="")),   # ps
-                      mock.patch.object(background, "alive", return_value=True),                         # tmux
+                      mock.patch.object(tmux, "alive", return_value=True),                         # tmux
                       mock.patch.object(jobwait.prwatch, "agent_loaded", return_value=True),              # launchctl
                       mock.patch.object(jobwait, "start", return_value=False),     # never a real try from a test
                       mock.patch.object(background, "progress", return_value=None),      # a review's step: none yet

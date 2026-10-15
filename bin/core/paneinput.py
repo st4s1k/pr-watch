@@ -9,16 +9,17 @@ holds it or the session's log got it. Not sent: Enter once more.
 
 SENT_WAIT (PR_WATCH_SENT_WAIT: other seconds) is how long each wait looks: for the paste to show, then for it to go.
 """
+from __future__ import annotations
+
 import os
 import re
 import sys
 import tempfile
 import time
+from typing import Callable, Optional
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, HERE)
-import background  # noqa: E402
+from core import tmux  # noqa: E402
 
 SENT_WAIT = float(os.environ.get("PR_WATCH_SENT_WAIT") or 10)
 LOOK_EVERY = 0.2
@@ -27,7 +28,7 @@ PROMPT = re.compile(r"^[\s│]*[❯>](?:\s(.*?))?[\s│]*$")  # its input line: 
 SENT, NOT_SENT, REFUSED = "sent", "not sent", "refused"
 
 
-def input_line(screen):
+def input_line(screen: Optional[str]) -> Optional[str]:
     """The text of the last input line on a Claude Code screen ("" when empty), or None when none shows."""
     for line in reversed((screen or "").splitlines()):
         found = PROMPT.match(line)
@@ -36,29 +37,30 @@ def input_line(screen):
     return None
 
 
-def holds(line, text):
+def holds(line: Optional[str], text: str) -> bool:
     """True when an input line shows this text: as Claude Code's paste mark, or as its first words."""
     start = " ".join(text.split())[:24]
     return bool(line) and (PASTED in line or line.startswith(start))
 
 
-def screen(name):
-    return background.tmux("capture-pane", "-p", "-t", f"={name}:").stdout
+def screen(name: str) -> str:
+    """What tmux `name`'s window shows now."""
+    return tmux.run("capture-pane", "-p", "-t", f"={name}:").stdout
 
 
-def size(path):
+def size(path: Optional[str]) -> Optional[int]:
     try:
         return os.path.getsize(path) if path else None
     except OSError:
         return None
 
 
-def logged(log, before, text):
+def logged(log: Optional[str], before: Optional[int], text: str) -> bool:
     """True when the session's log (log: its path) got the message after its first `before` bytes: a few of its words
     after the first (a slash command is logged as its name, then its arguments), never other lines its session wrote
     meanwhile (the end of a pass)."""
     words = " ".join(text.split()[1:4])
-    if before is None or not words or (size(log) or 0) <= before:
+    if log is None or before is None or not words or (size(log) or 0) <= before:
         return False
     try:
         with open(log, errors="replace") as source:
@@ -68,7 +70,8 @@ def logged(log, before, text):
         return False
 
 
-def sent(name, text, log=None, before=None, look=True):
+def sent(name: str, text: str, log: Optional[str] = None, before: Optional[int] = None,
+         look: bool = True) -> bool:
     """True once the message left the window's input: the session's log got it (logged()), or (look: the screen
     counts) its input line shows something else."""
     if logged(log, before, text):
@@ -77,7 +80,8 @@ def sent(name, text, log=None, before=None, look=True):
     return line is not None and not holds(line, text)
 
 
-def wait_for(done):
+def wait_for(done: Callable[[], bool]) -> bool:
+    """True once `done()` is, within SENT_WAIT."""
     end = time.monotonic() + SENT_WAIT
     while not done():
         if time.monotonic() >= end:
@@ -86,29 +90,29 @@ def wait_for(done):
     return True
 
 
-def paste(name, text):
+def paste(name: str, text: str) -> bool:
     """The text into the window's input as one bracketed paste. True when tmux took it."""
     handle, path = tempfile.mkstemp(prefix="pr-watch-paste-", suffix=".txt")
     buffer = os.path.basename(path)                    # one per paste: two joins at once never swap their texts
     try:
         with os.fdopen(handle, "w") as out:
             out.write(text)
-        return background.tmux("load-buffer", "-b", buffer, path, ";",
-                               "paste-buffer", "-p", "-d", "-b", buffer, "-t", f"={name}:").returncode == 0
+        return tmux.run("load-buffer", "-b", buffer, path, ";",
+                        "paste-buffer", "-p", "-d", "-b", buffer, "-t", f"={name}:").returncode == 0
     finally:
         os.remove(path)
 
 
-def key(name, pressed):
+def key(name: str, pressed: str) -> bool:
     """One key ("Enter", "Escape") pressed in tmux `name`'s window. True when tmux took it."""
-    return background.tmux("send-keys", "-t", f"={name}:", pressed).returncode == 0
+    return tmux.run("send-keys", "-t", f"={name}:", pressed).returncode == 0
 
 
-def enter(name):
+def enter(name: str) -> bool:
     return key(name, "Enter")
 
 
-def type_into(name, text, log=None, before=None):
+def type_into(name: str, text: str, log: Optional[str] = None, before: Optional[int] = None) -> str:
     """Pastes `text` into tmux `name`'s Claude Code input and sends it (log: the session's own log, `before` its size
     before the paste: the message in it after that says sent). SENT, NOT_SENT (still in its input after Enter twice) or REFUSED (tmux
     did not take it). A paste the screen never showed counts as sent only by the log: an empty input says nothing."""

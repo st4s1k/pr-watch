@@ -80,17 +80,36 @@ def waiting(config, info):
 
 def run_auto_update(config, dry_run):
     """update.py auto in its own session: reloading this LaunchAgent (a changed plist) stops this process,
-    not the update. It says how it went itself (a notification, update.json, errors.log)."""
+    not the update. It says how it went itself (a notification, update.json, errors.log). One at a time: while
+    another update installs (a waiting one whose job ended, bin/jobwait.py), this one leaves it to that one. A child
+    that met the code swapped under it ends this check quietly (bin/codeswap.py); any other break reports the
+    child's own last line."""
     if dry_run:
         print("UPDATE auto: would run update.py auto (same safe path as the Update button)")
         return
-    err = ""
+    if updates.installing_now(config):
+        return
+    out = err = ""
+    child = None
     try:
         child = subprocess.Popen([sys.executable, os.path.join(HERE, "update.py"), "auto"], stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True, start_new_session=True)
         out, err = child.communicate(timeout=300)
         json.loads(out.strip().splitlines()[-1])        # its answer; none when it broke
     except Exception as failure:                       # never break the PR checks
-        prwatch.report("updates", "error", f"Automatic update failed: {failure}", detail=err or traceback.format_exc(),
+        codeswap.end_if_swapped()
+        prwatch.report("updates", "error", f"Automatic update failed: {why_it_broke(failure, out, err, child)}",
+                       detail=err or traceback.format_exc(),
                        fix_hint="Use Update on the dashboard: it says what stands in the way.",
                        state_dir=config["state_dir"])
+
+
+def why_it_broke(failure, out, err, child):
+    """The child's own words: its last stderr line; with none, its exit code when it printed no answer; else the
+    failure that this step met (a timeout, an answer that is not JSON)."""
+    lines = err.strip().splitlines()
+    if lines:
+        return lines[-1]
+    if not out.strip() and child is not None and child.returncode is not None:
+        return f"update.py auto printed no answer (exit code {child.returncode})"
+    return str(failure)

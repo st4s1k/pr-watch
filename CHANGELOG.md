@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Two automatic updates no longer run at once
+
+- **Fixed** Nothing changes for you but a false error in Errors. While one update installed, the watcher started a second `update.py auto`. It met half-copied files and Errors said "Automatic update failed: list index out of range".
+- **Fixed** The watcher's update step now leaves the update to the one that installs, whoever started it. A step that meets the app swapped under it ends quietly, like a watcher check.
+- **Fixed** A step whose update breaks for another reason now reports the update's own last error line, or its exit code when it printed nothing.
+
 ## v1.173.0 · 2026-10-15
 
 ### A ticket moves to In Progress when PR Watch's session starts on it

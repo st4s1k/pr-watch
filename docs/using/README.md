@@ -57,7 +57,8 @@ step still needs your yes, its row says *"Approve in its session"* in amber: pre
 A story's subtasks go one at a time, in its one session. Start and Resume sit on the story's line, never on a subtask's.
 The first subtask of yours starts, the one that blocks others first, then in Jira's order. The others wait: *"Waits for
 ABC-11's PR"*. Once that PR is merged or closed, the next one starts by itself. Subtasks someone else has are skipped. A
-story with no subtask of yours open is built as itself. Before it pushes the draft PR, PR Watch asks Jira whether the
+story with no subtask of yours open is built as itself, and its session may push a branch of any of its subtasks.
+Before it pushes the draft PR, PR Watch asks Jira whether the
 ticket is still yours. Reassigned, Done or out of its sprint: the session stops, keeps its work, and its row says
 *"Stopped before the push: …"*.
 

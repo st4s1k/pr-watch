@@ -31,7 +31,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 
 DEV = ".dev"                                           # <state_dir>/checkouts/.dev/<repo>-<PR> or <repo>-<KEY>
-GRANTS = "devgrants"                                   # <state_dir>/devgrants/<session>.json: bin/devcheckouts.py
+GRANTS = "devgrants"                                   # <state_dir>/devgrants/<session>.json: grants_path()
 PREFIX = "pr-watch+dev-"                               # its window: not a review's "pr-watch-" (health.TMUX_PREFIX)
 SKILL = "pr-fix"                                       # PR Watch's own fix skill, the one Auto-fix's session follows
 # the skills the session on a ticket follows and leans on: it implements, then answers its PR's findings
@@ -59,8 +59,9 @@ def drop_worktree(config, repo_name, number):
 
 
 def grants_path(config, session):
-    """The file of the worktrees PR Watch gave its session `session` after its launch (bin/devcheckouts.py), read by
-    its guard at each call (guard.grown())."""
+    """The file of what PR Watch gives its session `session` after its launch, read by its guard at each call
+    (guard.grown()): Auto-fix's gets other PRs' worktrees there (bin/devcheckouts.py); every session on a ticket names
+    it from its launch (bin/ticketstart.py)."""
     return os.path.join(config["state_dir"], GRANTS, f"{session}.json")
 
 

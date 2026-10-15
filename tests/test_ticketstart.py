@@ -19,7 +19,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import files, tmux  # noqa: E402
+from core import files, jira, tmux  # noqa: E402
 from guard import api as guard  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
@@ -35,8 +35,9 @@ HELD = {"key": "ABC-11", "title": "Void the bets", "repo": "api", "why": "from t
 class FakeHands:
     """devhands.Hands' steps, as said: `fail` names the step that is refused."""
 
-    def __init__(self, fail=None, why="no clone of api here: gh: repository not found"):
+    def __init__(self, fail=None, why="no clone of api here: gh: repository not found", children=()):
         self.fail, self.why, self.launched, self.skills, self.left = fail, why, [], [], []
+        self.children, self.asked = children, []          # the story's subtasks Jira gives (or its failure); asked
 
     def refuse(self, step):
         if self.fail == step:
@@ -49,6 +50,12 @@ class FakeHands:
     def at_main(self, config, repo, where):
         self.refuse("worktree")
         return where
+
+    def subtasks(self, config, key):
+        self.asked.append(key)
+        if isinstance(self.children, Exception):
+            raise self.children
+        return list(self.children)
 
     def leave(self, where):
         self.left.append(where)
@@ -99,6 +106,7 @@ class Run(unittest.TestCase):
         self.assertTrue(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
             "command": "curl -s -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-11/comment -d @c.json"}},
             limits), "no Jira write, in auto mode too")
+        self.assertEqual(hands.asked, [], "a subtask's session holds its own key only: no Jira read")
         self.assertTrue(os.path.isdir(folder))
         kept = self.kept()
         self.assertEqual((kept["state"], kept["session"], kept["tmux"], kept["where"], kept["kind"], kept["model"],
@@ -108,6 +116,42 @@ class Run(unittest.TestCase):
         self.assertEqual((row["tmux"], row["session"], row["kind"], row["model"], row["job"], row["ender"], row["endedAt"]),
                          (launched["window"], launched["session"], "implementing", "sonnet", "implementing ABC-11",
                           ticketstart.ENDER, None))
+
+    def test_a_story_s_session_may_push_the_branch_of_a_subtask_of_that_story_and_no_other(self):
+        self.hold(dict(HELD, key="ABC-1"))
+        hands = FakeHands(children=["ABC-11", "ABC-12"])
+        self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (True, "started ABC-1's session"))
+        limits, where = hands.launched[0]["limits"], hands.launched[0]["where"]
+        self.assertEqual((hands.asked, limits["keys"]), (["ABC-1"], ["ABC-1", "ABC-11", "ABC-12"]),
+                         "its subtasks, read from Jira at its launch")
+        push = lambda branch: guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
+            "command": f"git push -u origin HEAD:{branch}"}}, guard.grown(limits))
+        self.assertEqual((push("ABC-1-archive"), push("ABC-11"), push("feature/ABC-12-detach")), ("", "", ""))
+        self.assertIn("not to ABC-13", push("ABC-13"), "a key outside the story stays refused")
+        self.assertIn("not to XYZ-11", push("XYZ-11"))
+
+    def test_jira_that_cannot_list_a_story_s_subtasks_leaves_its_own_key_and_says_why(self):
+        self.hold(dict(HELD, key="ABC-1"))
+        hands = FakeHands(children=jira.Failed(None, "no answer from https://acme.atlassian.net: timed out"))
+        self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (True, "started ABC-1's session"))
+        self.assertEqual(hands.launched[0]["limits"]["keys"], ["ABC-1"])
+        with open(os.path.join(self.config["state_dir"], "actions.log"), encoding="utf-8") as source:
+            self.assertIn("ABC-1: its session's guard holds ABC-1 only: Jira did not list its subtasks (no answer "
+                          "from https://acme.atlassian.net: timed out)", source.read())
+
+    def test_every_ticket_session_gets_a_grants_file_at_launch_and_its_end_drops_it(self):
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        limits, where = hands.launched[0]["limits"], hands.launched[0]["where"]
+        grants = devhands.grants_path(self.config, hands.launched[0]["session"])
+        self.assertEqual(limits["more"], grants, "outside its folders: PR Watch's, so it widens a running guard")
+        push = {"tool_name": "Bash", "cwd": where, "tool_input": {"command": "git push origin HEAD:teammate/detach"}}
+        self.assertTrue(guard.check(push, guard.grown(limits)))
+        files.write_json(grants, {"api#95": {"folder": "/w/api-95", "branch": "teammate/detach"}})
+        self.assertEqual(guard.check(push, guard.grown(limits)), "", "given after its launch")
+        with mock.patch.object(tmux, "kill"):
+            ticketstart.ACTS.close(self.config, self.kept(), "you pressed Stop on My tickets")
+        self.assertFalse(os.path.exists(grants), "it ended: what it was given goes")
 
     def test_its_first_prompt_names_the_ticket_the_repo_its_folders_and_the_skill(self):
         hands = FakeHands()
@@ -186,10 +230,13 @@ class Run(unittest.TestCase):
                 mock.patch.object(tmux, "dead", return_value=""), \
                 mock.patch.object(tmux, "kill", side_effect=gone.add):
             self.assertEqual(ticketstart.ACTS.ended(self.config, record), "")
+        grants = devhands.grants_path(self.config, record["session"])
+        files.write_json(grants, {"api#95": {"folder": "/w/api-95", "branch": "teammate/detach"}})
         with mock.patch.object(tmux, "server_of", return_value=None), \
                 mock.patch.object(tmux, "kill", side_effect=gone.add):
             self.assertEqual(ticketstart.ACTS.ended(self.config, record), "its window is gone")
         self.assertEqual((gone, self.log()[-1]["why"]), ({record["tmux"]}, "its window is gone"))
+        self.assertFalse(os.path.exists(grants), "it ended: what it was given goes")
 
     def test_a_check_ends_it_when_its_window_is_gone_before_its_ender_looks(self):
         ticketstart.run(self.config, "ABC-1", T0, FakeHands())

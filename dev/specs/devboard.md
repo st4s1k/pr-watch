@@ -179,7 +179,12 @@ could choose which runners to leave going overnight"). One block each:
    minutes, never before that item's start; each queue its own time; the calendar exact from the pace line (where it starts and ends), as usage.py's gate looks, not the
    whole % it prints; the week used with its tenths when usage.py says them ("37.4 % with this Mac's use since it
    reached 37 %", as the gate counts it; 2026-10-13). "· no pause from Sun 20:00" instead when the week's last 12 h
-   come first, or with no calibration (the maintainer, 2026-10-12: "really 10 items for the whole week?"). The week's
+   come first, or with no calibration (the maintainer, 2026-10-12: "really 10 items for the whole week?"). It also
+   says when builds start to wait: "── builds pause here from ≈ 02:15 · go on ≈ Tue 03:40 ──", where the zig-zag
+   (this week's usual pace) first meets the pause line, the same figure as the Day view's (its day when not today; the
+   maintainer, 2026-10-13: "y" to both times); "── builds wait now · go on ≈ … ──" while builds wait now; left out when
+   the zig-zag does not meet the line, meets it only after builds go on, or with no week series read. A narrow card
+   drops that time before the go-on time. Budget mode keeps its words. The week's
    line stays, only over the first item 100 % of the week does not reach. A line is left out when a later one
    (window, pause, the week's end) falls on the same item or before it. No line when everything fits; never amber
    (amber is waiting or blocked). The

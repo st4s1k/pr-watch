@@ -10,17 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The In flight card's Build row shows its own build's times, never an older build's.** *(S · bug)* On 2026-10-15
-   the move-out was shipped by hand (`run-queue.sh ship c91d5a0`, its session picked up by hand after the login
-   dropped). The card said "Build 216 min · 03:19 – 06:55 · ready": the times of a build from the night before. With no
-   "build session: READY c91d5a0" line in queue.log, the reader takes the last READY line of any lane before the check
-   line, and the last " start: " before it. Expected: only its own READY line (by sha) and the start before it in the
-   same lane count ([tools] and [bugs] lines are other lanes); with none, the row says "✓ ready" with no span and no
-   minutes. Where: devboard/hooks/reader/flight.ts, the `ready` and `began` loops (lines 81-85). Tests: a hand ship
-   with an older READY in the log shows no span; a [tools] READY line is never taken; a runner's own READY still gives
-   its span. Board version: patch.
-
-2. **The usage gate keeps a share of the week for the maintainer, whatever else is set.** *(S · behaviour)* The
+1. **The usage gate keeps a share of the week for the maintainer, whatever else is set.** *(S · behaviour)* The
    maintainer, 2026-10-15 03:20: "keep an eye on the usage, I want at least 20% left for my work". gate.json gets
    "keep" (20 on this Mac): `usage.py --gate` exits 2 (the build waits) while the week used plus R (what the running
    builds still spend) and C (this build's expected cost) is over 100 − keep, before every other rule: with the Gate
@@ -31,12 +21,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    keep 20, goes at 77 % + 1.5; waits with "on": false and with budget mode; no keep: as today. Board version: minor.
    Then gate.json on this Mac: {"keep": 20} added to what the maintainer had before tonight
    ({"points":30,"resume":false,"on":false,"budget":80}; tonight a stopgap: {"points":37,"resume":false,"on":true}).
-3. **An inbox item whose first line begins with "- **" is queued, its "- " dropped, instead of refused.** *(S · behaviour)*
+2. **An inbox item whose first line begins with "- **" is queued, its "- " dropped, instead of refused.** *(S · behaviour)*
    On 2026-10-15 11:07 four approved tools items were refused ("its first line does not begin with its bold title")
    only because their first line began "- **", as a queue line does; they were fixed by hand. runner/queuefile.py:
    drop a leading "- " before the check; a test with such an item.
 
-4. **The tests job gets a Pause button, as each runner has.** *(S · feature)* The maintainer, 2026-10-15 03:18: "I want to
+3. **The tests job gets a Pause button, as each runner has.** *(S · feature)* The maintainer, 2026-10-15 03:18: "I want to
    be able to pause the test job, full suite on each release, I assume it may load the mac, build the pause button and
    pause it for tonight". Tonight it was turned off by hand (`run-queue.sh stop-tests`). Pause on the dev board's Tests
    card (beside its title, as an In flight card's Pause): `run-queue.sh pause tests` writes state/PAUSED-tests; the
@@ -46,10 +36,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    (PAUSE_LANES in devboard/hooks/reader/watchlanes.ts), the tests job's loop (runner/ts/suite*.ts), the Tests card
    (devboard/hooks/components/TestsJob.tsx, switches.ts). Tests: pause ends the suite and starts none; resume tests the
    newest tag; the watchdog does not restart it while paused. Board version: minor.
-5. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
+4. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
    The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about 02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds start to wait), each queue's when its item under the line can start again (the line has climbed to the use after the items above it), later in the Queue because more build cost runs before its item. Today devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests): a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the go-on time alone; the from time equals the Day view's for the same usage. Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
    Rebuilt from main (2026-10-15): its first build (branch tools/the-queues-pause-line-says-when-builds-s, board 1.30.5) clashes with today's dayview.ts, forecast.ts and model.ts.
-6. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+5. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -62,7 +52,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-7. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -94,7 +84,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-8. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
+7. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
    normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0), "I wanna be able to hover and open on these
    as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up", then
    "Yes, build it" to this: (1) each row of "Your pr-watch sessions" lights under the pointer and a click opens it live
@@ -970,3 +960,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   pr-watch-dev; the installed PR Watch's own sessions are not on the board, and the sessions it lists come from the
   clone and the work folders; the local marketplace is in the clone's dev/ folder. The page's other words stay. Nothing
   waits: it is a docs page.
+- **The In flight card's Build row shows its own build's times, never an older build's.** *(S · bug)* f6fbf7d: The Build
+  row of an item handed to its check now takes only its own build's READY line and the start before it, both in its own
+  lane: the READY that names its commit, or the last one before its check whose commit has the same subject (about 4 in
+  10 checks are on a commit moved onto main after the READY, and a fix keeps the subject). The tools runner's and the
+  bug runner's lines are never taken. With none, as on today's hand ship of c91d5a0, the row says "✓ ready" with no
+  times and the card names the item shipped, not the build before it. Board 1.45.1; the board reloads by itself.

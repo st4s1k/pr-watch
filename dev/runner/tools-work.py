@@ -87,7 +87,7 @@ def tag(block):
 def own_text(block):
     """An item's words after its title and tag, on one line."""
     words = " ".join(line.strip() for line in block if line.strip())
-    words = re.sub(r"^\d+\. \*\*.+?\*\*", "", words, count=1).strip()
+    words = re.sub(r"^\d+\. " + queuefile.BOLD, "", words, count=1).strip()
     return queuefile.TAG.sub("", words, count=1).strip()
 
 

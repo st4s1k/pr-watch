@@ -3,6 +3,10 @@
 // A title without its closing dots
 export const plain = (t: string) => t.replace(/\.+$/, '')
 
+// A bold title inside a regular expression: its closing ** never follows a space, as in Markdown (queuefile.BOLD;
+// 2026-10-15: the title 'begins with "- **" is queued' was cut at its own "- **")
+export const BOLD = String.raw`\*\*(.*?\S)\*\*`
+
 // A text to match as it is inside a regular expression
 export const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 

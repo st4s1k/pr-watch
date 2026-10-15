@@ -6,6 +6,7 @@
 // its builds are counted by; and Stop's save of a base that is one WORK.md-only commit on main. Pure: the runner's
 // world comes in as an InboxWorld and a SaveWorld, the real ones from cli.mjs (buildworld.mjs).
 import { section } from '../../devboard/hooks/reader/queue.ts'
+import { BOLD } from '../../devboard/hooks/reader/text.ts'
 
 export type InboxWorld = {
   queueTree(commit: string): boolean                // the queue's own folder (../pr-watch-work/queue, the bug runner's
@@ -79,8 +80,8 @@ const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ')
 // item, its first line as it is; '' when there is none
 export function firstItem(text: string, list: string): string {
   const item = firstBlock(text, list)
-  const title = /^1\. \*\*([\s\S]+?)\*\*/.exec(item)
-  return title ? words(title[1]!) : item.split('\n')[0]!
+  const title = new RegExp(String.raw`^1\. ` + BOLD).exec(words(item))
+  return title ? title[1]! : item.split('\n')[0]!
 }
 
 // Each runner's own line of "## In progress", by its list (runner/nextline.py)

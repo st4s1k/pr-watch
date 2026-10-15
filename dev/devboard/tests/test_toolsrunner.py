@@ -591,6 +591,17 @@ class Work(unittest.TestCase):
         self.assertEqual(self.run_tool("done", "One.", "abc1234", "Built.", text=first)[1].split("## Done")[0],
                          "## Queue (in order)\n\n- **Glued y\n1. **Two.** *(S · bug)* z\n\n")
 
+    def test_a_title_holding_a_bold_mark_after_a_space_is_read_whole_and_done(self):
+        """2026-10-15: the title 'begins with "- **" is queued' was cut at its own "- **"; the runner could not find it
+        to put it under Done, and built it again."""
+        name = 'An inbox item whose first line begins with "- **" is queued, its "- " dropped, instead of refused.'
+        text = f"## Queue (in order)\n\n1. **{name}** *(S · behaviour)* x\n2. **Next.** *(S · bug)* y\n\n## Done\n"
+        self.assertEqual(self.said("first", text), name + "\n")
+        rc, done = self.run_tool("done", name, "abc1234", "Built.", text=text)
+        self.assertEqual(rc, 0)
+        self.assertIn("## Queue (in order)\n\n1. **Next.** *(S · bug)* y\n\n## Done\n\n", done)
+        self.assertIn(f"- **{name}** *(S · behaviour)* abc1234: Built.", " ".join(done.split()))   # wrapped at 120
+
     def test_park_of_an_item_not_in_the_queue_changes_nothing(self):
         self.assertEqual(self.run_tool("park", "Not there", "x", "none"), (1, WORK))
 

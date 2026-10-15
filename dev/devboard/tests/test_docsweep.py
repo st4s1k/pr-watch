@@ -119,7 +119,7 @@ class Sweep(unittest.TestCase):
         self.sweep("drift", CARDS_PAGE, "Press Check", "Check now", "v1.3.1")
         self.assertEqual(self.sweep("queue"), f"1 queued: {CARDS_PAGE}")
         [(name, text)] = self.items().items()
-        self.assertEqual(name, "01-docs-docs-using-cards-readme-md.item")             # before the S polish, by the rule
+        self.assertEqual(name, "03-docs-docs-using-cards-readme-md.item")             # after the polish and the feature, by the rule
         self.assertTrue(text.startswith(f"**{CARDS_PAGE} still says Press Check; it is Check now since v1.3.1.** "
                                         "*(S · docs)*\n"), text)
         self.assertIn('Confirmed: the maintainer, 2026-10-13: "dont forget a docs sweep periodically', text)

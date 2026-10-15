@@ -49,6 +49,10 @@ An hourly job of this session (CronCreate, at :23) runs the overnight watch: it 
    waits by itself. Week 75 %.
 9. 05:34 (watch): the tools item's check failed on readers at 04:53, then the runner paused for GitHub (still
    unreachable). The hand branch's readers failures were load flakes; this may be the same. Week 75 %. Notes unpushed.
+10. 11:02: GitHub back 10:50. My notes push moved main under the build lane's waiting push: it stopped 10:57;
+   started again 10:59 (tests job kept off), building Move-out part 2. Its fix is tools item 1 (a waiting push
+   replays). Killed an 8-day-old orphan tests-job loop (pid 9132). Release copy to st4s1k: ends about 11:15, then
+   its script folder and log go (one-off).
 
 Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
 Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).

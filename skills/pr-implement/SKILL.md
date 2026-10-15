@@ -96,7 +96,9 @@ it: the desktop app's folder has a space).
    branch only:
    `git push -u origin HEAD:<your branch>`. Then `gh pr create --draft --base main --head <your branch> --title
    "[$KEY] <summary>" --body-file <file>`, or the title shape the repo's merged PRs use. The description: what, why,
-   how it was tested, the ticket's link.
+   how it was tested, the ticket's link. No Claude or AI line, footer or trailer in the commit message or the
+   description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
+   Check the last line of both before you push and create. The same in each reply and push note.
 6. **Then the private review.** PR Watch reviews your draft on My PRs as any PR of your user's. Its findings, a
    teammate's comment or a failing check come to you as PR Watch's messages: answer and push them by the pr-fix
    skill.

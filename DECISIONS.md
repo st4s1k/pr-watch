@@ -1671,6 +1671,13 @@ shipped is in `CHANGELOG.md`.
   Why: on 2026-10-13, as a session you open (`acceptEdits`), one ticket's sessions stopped on a prompt at nearly
   every step: its skill, PR Watch's command, the ticket's fetch, a loop. Asked auto mode or a fixed list, the
   maintainer: "yes, auto mode".
+- **A hook of your own that rewrites Bash commands stays on in a background session; its lists hold the rewritten
+  spelling too.** At each launch PR Watch asks each Bash hook in your settings what it does to a few sample commands
+  and adds every Bash rule of the allowed and of the denied list once more behind what the hook puts in front
+  (`rtk `): `Bash(git *)` and `Bash(rtk git *)`, `gh pr view*--web*` and its twin (`bin/reviews/hookrewrites.py`).
+  Why: 2026-10-15, rtk's hook turned `git log` into `rtk git log`, which no rule matched, so don't-ask mode refused
+  every git command and the ticket read of a pass. `--setting-sources` without your settings was tried and drops your
+  skills (55 with them, 20 without: pr-review gone). A hook that does more than put words in front is not covered.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

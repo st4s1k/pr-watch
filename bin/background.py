@@ -419,12 +419,12 @@ def reopen(config, repo_name, number, now=None, first=None):
         flags, choice = reviews.model_chosen(config, reviews.ANSWERING if first else record.get("kind") or "full")
         allowed = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled)
+        never = selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()
         done = tmux.run(
             "new-session", "-d", "-s", name, "-c", record["where"], *session_env(name, claude, repo["host"]),
             *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
             "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
-            "--allowedTools", *allowed,
-            *(selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags()))
+            *reviews.twinned(["--allowedTools", *allowed, *never], pane_path(claude)))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     except BaseException:

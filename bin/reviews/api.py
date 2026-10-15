@@ -13,8 +13,8 @@ import sys
 import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, jobfiles, jobwait,  # noqa: E402
-                     launch, lockbody, memory, messages, models, passcard, passend, passloop, passmark, queue,
+from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
+                     jobwait, launch, lockbody, memory, messages, models, passcard, passend, passloop, passmark, queue,
                      queueorder, readsnow, ready, records, rogue, sessionend, startpick, startsoon, startstep, steps,
                      stepsfile, switchoff, turn, workflows)
 
@@ -60,6 +60,7 @@ others_since, keep_silent, since_line = passmark.others_since, passmark.keep_sil
 no_mark_refused, carried_findings, found_marks = passmark.no_mark_refused, passmark.carried, passmark.found
 # a session's tool calls: the why its descriptions give, the hook that refuses one without, a call that changes
 why_refusal, call_changes, hook_settings = calls.why_refusal, calls.changes, calls.hook_settings
+twinned = hookrewrites.twinned                        # a list's Bash rules, spelled as the person's hooks rewrite them
 OWN_STEPS, EDITS, WHY_REFUSED = calls.OWN_STEPS, calls.EDITS, calls.WHY_REFUSED
 # the model and effort per kind of session (Settings → Reviews, "Model per review")
 model_of, model_flags, model_chosen, model_word = models.of, models.flags, models.chosen, models.word

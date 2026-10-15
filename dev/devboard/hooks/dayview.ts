@@ -5,11 +5,12 @@
 // pace, waiting at each pause; the maintainer, 2026-10-14, "B": one estimate in both views) and where it first meets
 // the pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
-// week's time, y in % of the week used, as the week's chart (weekchart.ts). Pure, no $.
+// week's time, y in % of the week used, as the week's chart (weekchart.ts); where builds stop for the share you keep
+// (gate.ts keepLine), drawn when it is within the day's height. Pure, no $.
 import { weekPath } from './budget.ts'
 import type { At } from './chart.ts'
 import type { Room } from './dayroom.ts'
-import { STEP_MS } from './gate.ts'
+import { keepLine, STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { pauseLine, resumeLine } from './weekchart.ts'
@@ -51,6 +52,7 @@ export type Day = {
   turn: Turn | null                                    // the zig-zag's next pause and go-on, any day; null with none
   back: At | null                                      // where builds go on after that wait, within the day
   ring: At | null                                      // where builds go on for it, at its top, within the day; null when it fits
+  keep: number | null                                  // where builds stop for the share you keep, % of the week used; null with none
 }
 
 // The week used at `x`, from the points around it (the first or the last one outside them)
@@ -134,5 +136,5 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
     resume: resumes && a < rb ? [[a, on(resumes, a)], [rb, on(resumes, rb)]] : null, over, held: over && now[1] < 100 && !!u.gate_held, cross,
     at: cross ? Math.round((start + (cross[0] / 100) * WEEK_MS) / STEP_MS) * STEP_MS : null,
     zig: upTo(z?.path ?? [now], to), room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
-    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null }
+    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u) }
 }

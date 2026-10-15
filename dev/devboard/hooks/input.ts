@@ -155,7 +155,7 @@ export function registerInput(on: On) {
       await hit($, e.element.slice(4), d)
       return {}
     }
-    if (e.element !== 'gate-box' && e.element !== 'resume-box') return next(e)
+    if (e.element !== 'gate-box' && e.element !== 'resume-box' && e.element !== 'keep-box') return next(e)
     if (clicked(null, 0)) $.ui.invalidate('ui.render')
     const u = board.data?.usage
     const was: GateValue = gateNow(u)
@@ -163,7 +163,12 @@ export function registerInput(on: On) {
     const n = Math.round(Number(d.points))
     if (!Number.isFinite(n) || n < MIN || n > (budget ? TOP : MAX)) return next(e)
     // the gate's box sets the points and the gate's switch, the gap kept; the resume line's box sets the gap under
-    // them and its own switch
+    // them and its own switch; the keep box the share kept for your own work and its switch, in both modes
+    if (e.element === 'keep-box') {
+      const kept = { ...was, keep: n, keepOn: d.on !== false }
+      if (!u || JSON.stringify(kept) !== JSON.stringify(was)) setGate($, kept)
+      return { props: { points: kept.keep, on: kept.keepOn } }
+    }
     const want = budget ? { ...was, budget: n, on: d.on !== false } : e.element === 'gate-box' ? { ...was, points: n, on: d.on !== false }
       : { ...was, gap: Math.min(n, was.points), resume: d.on !== false }
     if (!u || JSON.stringify(want) !== JSON.stringify(was)) setGate($, want)

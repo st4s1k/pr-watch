@@ -115,7 +115,8 @@ Layout:
   under it grey lines, each led by its mark: the calendar and when the week resets, then the gate's rows, their
   controls in a column that never moves (the mark, a switch [on]/[off], the points' box with room for three digits,
   ▲ ▼, the arrow keys, or a click on the number to type it; then a dropdown for its mode, "Pause line ▾" or "Builds'
-  budget ▾", the builds' own budget, after Rules below; the resume line's row "resume gap"), and beside them their
+  budget ▾", the builds' own budget, after Rules below; the resume line's row "resume gap"; the keep's row "keep", the
+  share of the week kept for your own work), and beside them their
   words, wrapped (under them in a narrow card): where builds pause and, while they wait, "builds go on about Thu 14:20,
   in about 18 h" (the time from the zig-zag where the week's hours were read, else usage.py's, with no how long); a
   press shows at once and is written to state/gate.json after a run of presses, the latest last, the chart following
@@ -287,6 +288,12 @@ Nothing waits in the last 12 h. The runners' sessions are those whose ids the ru
 their agents too (`usage/builds.py`, the same rule as the board's `hooks/reader/shares.ts`). The gate itself is
 `usage/budget.py`. The maintainer's own sessions and PR Watch's are never held. Without "budget", the pause line as
 above.
+
+Before both modes, whatever else is set, the share of the week kept for the maintainer's own work (the maintainer,
+2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"): `"keep": 20` in `state/gate.json`, set
+on the board by the keep row's box and switch. A build waits while the week, the running builds and its cost are over
+100 % less it, with the Gate switch off, in budget mode and with today's override too. Both charts draw that line in
+red (`specs/board-ghostty.md`, "The share you keep").
 
 ## The queue runner
 

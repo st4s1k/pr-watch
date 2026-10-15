@@ -187,6 +187,19 @@ only the week's total: the runners used about 30 % of the week in their first 16
   only "runs out Fri 18:40", and with no run-out no row (and no blank row before it). The Day view draws the week's
   forecast; its room line says "under the builds' line". The queues' "builds pause here · go on ≈ …" lines go by the builds' line (`forecast.ts`).
 
+## The share you keep
+The maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work".
+- gate.json `"keep": 20`: a build waits while the week used, the builds running and its own cost are over 100 % less
+  the keep. usage.py --gate looks at it before every other rule: with the Gate switch off, in budget mode, with
+  today's override and in the week's last 12 h too. Its words: "Build waits for room: 79 % of the week is used; 20 %
+  is kept for your own work." No keep: as before.
+- The keep's row under the gate's rows, in both modes and with the gate off: "┇ [on]   20 % ▲▼  keep   builds stop at
+  80 % of the week", its mark red; past the line "· they wait now" in red. Its box (0 to 50) and its own switch (off:
+  gate.json `"keep_on": false`, the share kept; "builds may use the whole week"). Before gate.json has a keep, the
+  box shows 20, off.
+- Both charts draw the line at 100 % less the keep as a thin red dashed line across: the whole week on the week's
+  chart, the day on the Day view when it is within the day's height.
+
 ## The day as a chart (Ghostty)
 The maintainer, 2026-10-12, on the week chart: "can this chart have another view for the week - day, this way I could
 estimate visually when my usage runs out and the segments would be more granular with hours"; then "yes queue it" to

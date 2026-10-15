@@ -391,5 +391,43 @@ class Budget(UsageCase):
         self.assertFalse(os.path.exists(held))
 
 
+class Keep(UsageCase):
+    """gate.json's "keep": a share of the week kept for the maintainer's own work (the maintainer, 2026-10-15: "keep an
+    eye on the usage, I want at least 20% left for my work"), before every other rule."""
+
+    def test_a_build_waits_while_the_week_and_the_builds_pass_100_less_the_keep(self):
+        reset = self.now + 3.5 * DAY                                      # the calendar at 50 %: the pause line at 90 %
+        self.rule(points=40, resume=False, keep=20)
+        self.reading(79, reset)                                           # 79 + 1.5 over 80
+        rc, said = self.gate("--cost", "1", "--running", "0.5")
+        self.assertEqual(rc, 2)
+        self.assertIn("Build waits for room: 79 % of the week is used; 20 % is kept for your own work. The builds "
+                      "running still need about 0.5 % and this one about 1.0 %.", said)
+        self.reading(77, reset)                                           # 77 + 1.5 under it
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
+
+    def test_the_keep_holds_whatever_else_is_set(self):
+        reset = self.now + 3.5 * DAY
+        self.reading(79, reset)
+        self.rule(points=40, on=False, keep=20)                           # the Gate switch off
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)
+        self.rule(points=0, budget=80, keep=20)                           # budget mode: the builds' own use is 0
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)
+        write(os.path.join(self.state, "gate-override"), self.now.astimezone().strftime("%Y-%m-%d"))
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)   # today's override too
+        self.reading(79, self.now + timedelta(hours=6))                   # the week's last 12 h too
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)
+
+    def test_no_keep_or_its_switch_off_the_gate_as_before(self):
+        reset = self.now + 3.5 * DAY
+        self.reading(79, reset)
+        self.rule(points=40, on=False)
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
+        self.rule(points=40, on=False, keep=20, keep_on=False)            # the keep box's switch off
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
+        self.rule(points=40, on=False, keep="x")                          # not a number: none
+        self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from health import api as health  # noqa: E402
 
 REOPENED = "-reopened"                                 # the end of a reopened session's tmux name
+TIMER = f"{health.TMUX_PREFIX}timer"                   # the review timer's window: a review's name ends in -<pr>
 Kept = TypeVar("Kept")
 
 

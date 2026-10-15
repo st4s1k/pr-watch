@@ -1,4 +1,4 @@
-"""A new session's first prompt goes through a file, never on tmux's command line (bin/firstprompt.py): tmux refuses a
+"""A new session's first prompt goes through a file, never on tmux's command line (bin/reviews/firstprompt.py): tmux refuses a
 command over about 16 KB ("command too long"). On 2026-10-09 your session's long message to the review, and then
 a PR's long review prompt, started no session so. The shell the command runs hands Claude Code the whole text as
 its first argument, as before. No sandbox: a temporary folder and a stand-in claude that writes down its arguments;
@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
 import firstprompt  # noqa: E402
-import jobfiles  # noqa: E402
+from reviews import jobfiles  # noqa: E402
 import launches  # noqa: E402
 
 LONG = ("Say $(echo run) `echo run` $HOME \"quoted\" 'single' \\ ; & | * ~ é ✓\n" * 700)[:40 * 1024] + "end"

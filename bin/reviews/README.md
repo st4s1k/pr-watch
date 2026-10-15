@@ -2,8 +2,9 @@
 
 The review passes PR Watch runs in Claude Code sessions: a pass's six steps and its status loop, the lock's body and
 what the reviewing card shows, a PR's mark, what the review did, a session's tool calls, the model per kind of session,
-the sessions' log and memory, the switches that take PRs off the queue, and the state folder's records. It moves in
-from the top in parts (the item "Move-out: reviews into a plugin"). Here now, one job per module:
+the sessions' log and memory, the switches that take PRs off the queue, the state folder's records, and the sessions'
+files: the running jobs, a first prompt, what a running review reads, a start between two checks, a finished window's
+end and the rogue sessions. It moves in from the top in parts (the item "Move-out: reviews into a plugin"). Here now, one job per module:
 
 - `steps.py`: the six steps of a pass, its status file (the step it is on, the steps it skips from its start) and what
   the lock and the card say of them.
@@ -30,6 +31,16 @@ from the top in parts (the item "Move-out: reviews into a plugin"). Here now, on
 - `records.py`: the state folder (`<state_dir>/background/`) and what its records say of a session.
 - `messages.py`: a message to one of your Claude sessions: core's messenger with Claude Code's session list and the
   answering model.
+- `top.py`: the `Top`, what the sessions' files need of the top until it moves (the queue, the starts, the turn, a
+  window's end, the watcher's marks, your private review's record, what a review owes your session).
+- `jobfiles.py`: the jobs that run now, Update's stop, and the sessions' links to pr-watch's scripts, with the versions
+  kept for them.
+- `jobwait.py`: a job's end tries the automatic update that waits for it, at once.
+- `firstprompt.py`: a new session's first prompt, kept off tmux's command line in the session's job folder.
+- `readsnow.py`: what the review of a PR that runs now reads, so the queue never starts a second pass for that head.
+- `startsoon.py`: a queued review starts while its queue has a free worker: after a repo's look, and between checks.
+- `sessionend.py`: a finished review's window: when it closes, what `actions.log` says then, what its card says.
+- `rogue.py`: the rogue sessions, looked for at every check and on the Sessions sheet, and End it on a red row.
 
 DECISIONS.md: "Reviews run in the background", "A review shows on the PR what it did", "A reviewing card lists the
 review's six steps and what it did, live, from the pass's own files", "A review's commands say why, and pr-watch's own
@@ -44,6 +55,17 @@ sessions are held to it", "Each kind of session has its own model and effort", "
 - From the health feature's api: `TMUX_PREFIX` (a session's tmux name starts with it); Claude Code's session list
   (`send()`); Claude Code's folder and a session's transcript (`claude_defaults()`).
 - From the host: Save's two points, `save.compare` and `save.done` (`register()`).
+- From core, for the sessions' files: `core.tmux` and `core.tools` (the windows, a window's clients, tmux's place),
+  `core.commands` (`ps` for the jobs and the rogue processes), `core.installed` (the copy a session's link points at).
+- From the short passes' api: a record's kind and noun (a short pass ends and counts as its own kind of job). From the
+  threads' api: your session's messages to the review and what waits for its answer. From the updates' api: a job in
+  words, as the automatic update's wait names it (`job_ended()`).
+- From the top, as a `Top` (`top.py`; the app's is `bin/reviewstop.py`): a pass's Stop and a reopened window's close,
+  whether a session reopens, the turn of one session and `sessions.json`'s save, what a turn said, the queue and the
+  start step, the busy workers and how many may run, a pass's minutes, the shut-down state, the quiet wait, the
+  watcher's marks and the live claims, the LaunchAgent, this install's config, the Errors panel, your private
+  review's record and a finding fixed locally, its start and seen files, what a review owes your session, a dev
+  session's end, the automatic update's wait and its next try.
 - From the top, as arguments: `gh` (`prwatch.gh`: what is news since a PR's mark, `others_since()`); the windows'
   processes (`rogue.windows`: the memory of a running pass, `sample_memory()`); a queue's kinds of session
   (`reviewqueues.KINDS[queue]`: `memory_per_review()`); which queue entries each switch stops (`autotakes.rows()`:
@@ -87,6 +109,18 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | `send` | a message to one of your Claude sessions, at the answering model: (status, notice) | `bin/threadcarry.py`, `bin/threadsender.py`, `bin/ticketstart.py`, `bin/skilltalk.py` |
 | `claude_defaults` | Claude Code's own model in words and the effort each model runs at, for Settings' "Default (…)" choices | `dashboard/settingsread.py` |
 | `register` | Save's two points hooked: the kinds compared as sessions read them, the drop of what a switch turned off stops | `bin/prwatch.py` (the app's host) |
+| `TIMER` | the review timer's window | `bin/background.py`, `rogue.py` |
+| `running_jobs`, `stop_jobs`, `job_ended`, `keep_for_jobs`, `KEPT_VERSIONS` | the jobs that run now; Update's stop; a job's end tries a waiting update; the version kept for running jobs and its folder | `bin/updatetop.py`, `bin/jobwait.py`, `bin/background.py` (through the old names) |
+| `link_scripts`, `prune_links`, `job_scripts`, `jar_script`, `ctl_script`, `ctl_tools`, `script_tools` | a session's link to the scripts and the gone ones pruned; the scripts it runs; the allowed-list rules for them | `bin/background.py`, `bin/reviewtools.py`, `bin/selfreview.py`, `bin/fixtools.py`, `bin/devhands.py`, `bin/threadreview.py` |
+| `first_prompt_command`, `drop_first_prompt` | what tmux runs to start a session with its first prompt; the file of a start that failed | `bin/background.py`, `bin/devhands.py`, `bin/threadreview.py`, `bin/ticketmine.py` |
+| `reads_now`, `pass_reads`, `already_read`, `entry_reads`, `thread_reads`, `thread_busy`, `private_pass`, `sessions_of`, `THREAD_FILES` | what the running review of a PR reads; what a pass read before its end; a queue entry's head; the review answering your session | `bin/background.py`, `bin/mineevent.py`, `bin/newerreview.py`, `bin/passstop.py`, `bin/threadread.py`, `bin/selfreview.py` |
+| `queue_events`, `worker_free`, `after_look`, `start_due`, `worker_freed`, `start_stepped`, `needs_of`, `FREED` | the check's events queued; a free worker; the start after a repo's look; the tick's start between checks; the marks of a freed worker and of a start step | `bin/pr-watchd.py`, `bin/prwatch.py`, `bin/background.py`, `bin/passstop.py`, `bin/pausepass.py` |
+| `closing`, `pass_closing`, `close_why`, `reopened_why`, `finished_line`, `window_ended`, `forget_ended`, `past_session`, `end_when_clean` | what a finished window's card says of its end; why it closes now; the lines of its end; a PR's latest closed session; a clean review's end at its last mark | `bin/background.py`, `dashboard/server.py`, `dashboard/sessionsheet.py`, `dashboard/mine.py` |
+| `rogue_windows`, `rogue_scan`, `rogue_rows`, `rogue_check`, `rogue_count`, `own_parts`, `held_sessions`, `end_rogue` | the windows on PR Watch's server; what runs and what is held; the rogue sessions and each check's warning; PR Watch's own parts; End it | `bin/background.py`, `dashboard/sessionsheet.py` |
+
+The top's old names (`bin/jobfiles.py`, `bin/firstprompt.py`, `bin/readsnow.py`, `bin/startsoon.py`,
+`bin/sessionend.py`, `bin/rogue.py`, and `bin/jobwait.py`'s `ended`) are these names bound to the app's `Top`, for
+their callers until they move.
 
 ## The files it owns
 
@@ -95,7 +129,10 @@ happening>", line 2 what it waits for), `status.skipped.json` (the steps it skip
 loop's step starts, what the lock shows, the finished steps), `status.pass.json` (what its start kept: marker, head,
 the loop's pid, the session's folder, when it began; and its end's open comments), `status.log` (the loop's output),
 and the session's `status.workflows`, `status.agents.json`, `status.interval`. `<state_dir>/sessions.log`: one JSON
-line per start, end, move and "found".
+line per start, end, move and "found". Also in `background/`: `ended.json` (a window that closed with nothing to
+answer, for its card), `rogue.json` (the last check's rogue sessions), and the marks `freed`, `freed.<queue>` and
+`start-step`. `<state_dir>/jobs/<session>/`: a session's link to the scripts and its first prompt;
+`<state_dir>/app-old/<version>/`: a version kept for the jobs that run on it.
 
 It reads, and the top still writes: `background/queue.json` (it drops entries when a switch goes off, under its lock),
 `background/sessions.json`, `reopened.json` and `past.json` (the session records), `settings.log` (since when a switch
@@ -110,7 +147,10 @@ typed, no import of the top, and pyright finds no fault in the modules (`tests/t
 top's parts that use it keep their tests: `tests/test_cardsteps.py`, `tests/test_decisions.py` (the loop run in a dry
 run), `tests/test_sessionhistory.py`, `tests/test_sessionmemory.py`, `tests/test_reviewmodels.py`,
 `tests/test_minereview.py`, `tests/test_rules.py`, `tests/test_sessions.py`, `tests/test_claudedefaults.py` (with
-Settings' read of it), `tests/test_kit.py` (the app's host hooks Save's points), … .
+Settings' read of it), `tests/test_kit.py` (the app's host hooks Save's points), … . `test_sessionfiles.py` gives the
+sessions' files a `Top` of its own; with the app's (`tests/test_reviewstop.py`) they keep their tests:
+`tests/test_jobfiles.py`, `tests/test_jobwait.py`, `tests/test_firstprompt.py`, `tests/test_threadread.py`,
+`tests/test_startsoon.py`, `tests/test_sessionend.py`, `tests/test_sessionhistory.py`.
 
 ## Still at the top, for the next part
 
@@ -121,7 +161,5 @@ Settings' read of it), `tests/test_kit.py` (the app's host hooks Save's points),
   The tmux calls are core's now (`core/tmux.py`, its stand-in `fakes.Tmux`).
 - `bin/review-status.py`'s loop itself (run by its path): it reads the config, posts on GitHub and reports to
   errors.log.
-- `bin/readsnow.py`, `bin/startsoon.py`, `bin/sessionend.py`, `bin/rogue.py`: each one calls back into
-  `bin/background.py` (its tmux, its queue, its turn) or reads the private review's record.
 - `bin/sessionjob.py`: what a pass's session does, in words, and how it finished; it reads the short passes, your
   private review's record and Review now.

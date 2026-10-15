@@ -25,7 +25,8 @@ from reviews import api as reviews  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
-import sessionend  # noqa: E402
+import reviewstop  # noqa: E402
+from reviews import sessionend  # noqa: E402
 import settlefinding  # noqa: E402
 import threadhint  # noqa: E402
 import threadreply  # noqa: E402
@@ -243,9 +244,9 @@ class ReadsTheLocalWork(Base):
         self.name_the_fix()
         localreview.read(self.config, "api", 199)
         selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
-        self.assertEqual(sessionend.nothing_open(self.record()), "", "f2 is still open")
+        self.assertEqual(sessionend.nothing_open(reviewstop, self.record()), "", "f2 is still open")
         selfmark.mark(self.config, "api", 199, "f2", "fixed locally", "closed with a with")
-        self.assertEqual(sessionend.nothing_open(self.record()),
+        self.assertEqual(sessionend.nothing_open(reviewstop, self.record()),
                          f"ready to push: f1, f2 fixed locally against {self.head[:7]}, nothing left open; a push of "
                          "exactly that change needs no new review")
 

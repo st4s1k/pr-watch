@@ -170,8 +170,8 @@ Wave 1 of the move-outs (four built side by side, then merged):
 - `bin/updates/`: the look for a release, Update, the automatic update, the app's download and swap, the release
   cut, and What's new (its sections and the release it last showed; it hooks `routes`, `GET /api/whatsnew`).
   `bin/update.py` is only its command line. What the feature needs of the top comes in as a `Top`
-  (`bin/updates/top.py`), which the app gives as `bin/updatetop.py`. Left at the top: `bin/jobfiles.py`,
-  `bin/jobwait.py` (the running jobs, which the review sessions use), `bin/skillsync.py` (shared with Install) and
+  (`bin/updates/top.py`), which the app gives as `bin/updatetop.py`. The running jobs, which the review sessions use,
+  went to `bin/reviews/` (`jobfiles.py`, `jobwait.py`). Left at the top: `bin/skillsync.py` (shared with Install) and
   `bin/updatestep.py` (the watcher's step).
 - `bin/settings/`: the config's loading and defaults, the working hours, the rules and their check, Save's check, the
   lists' rows, the switches and their help; it hooks `routes` (`POST /api/rules/check`). Save itself followed in the
@@ -184,9 +184,14 @@ Wave 1 of the move-outs (four built side by side, then merged):
   tmux and claude calls in core (`core/tools.py`, `core/tmux.py` with its stand-in `fakes.Tmux`) with the messenger,
   the window's input and a session's environment, and gives `send` (a message to one of your Claude sessions). The
   second moved Save into `bin/settings/` and hooks its two points (`register()`), and took in Claude Code's own model
-  and effort (`claudedefaults.py`, `claude_defaults`). Left at the top: the queue, the starts, the turn and reopen
-  (`bin/background.py`), `bin/review-status.py`'s loop, `bin/jobfiles.py`, `bin/jobwait.py`, `bin/firstprompt.py`,
-  `bin/readsnow.py`, `bin/startsoon.py`, `bin/sessionend.py`, `bin/rogue.py`: they move in its next builds.
+  and effort (`claudedefaults.py`, `claude_defaults`). The third took in the sessions' files: the running jobs and
+  their links (`jobfiles.py`), a job's end for a waiting update (`jobwait.py`), a first prompt (`firstprompt.py`),
+  what a running review reads (`readsnow.py`), a start between two checks (`startsoon.py`), a finished window's end
+  (`sessionend.py`) and the rogue sessions (`rogue.py`). What they need of the top comes in as a `Top`
+  (`bin/reviews/top.py`), which the app gives as `bin/reviewstop.py`; their old names at the top are bound to it for
+  their callers, and `bin/jobwait.py` keeps its command line, whose path an older install runs. Left at the top: the
+  queue, the starts, the turn and reopen (`bin/background.py`) and `bin/review-status.py`'s loop: they move in its
+  next builds.
 
 The short passes (`bin/shortpasses/`): the kinds' table, their commands as `watch-prs.py` runs them, a pass decided
 as an event and the looks, a step of the watcher's check. Each kind registers in the table, and its own pass stays
@@ -250,7 +255,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/errorsctl.py` | the host | none: it stays |
 | `bin/eventnews.py` | the host | wave 3 (the watcher) |
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
-| `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/fixhold.py` | `bin/devsession/` | the dev session |
 | `bin/fixplace.py` | `bin/thread/` | the threads, the rest |
 | `bin/fixtools.py` | `bin/guard/` | the guard, the rest |
@@ -260,8 +265,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/gitreads.py` | `bin/guard/` | the guard, the rest |
 | `bin/interdiff.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/jarentry.py` | `bin/guard/` | the guard, the rest |
-| `bin/jobfiles.py` | `bin/reviews/` | reviews into a plugin, part 2 |
-| `bin/jobwait.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/jobfiles.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
+| `bin/jobwait.py` | the host | none: its command line stays, an older install runs it by its path |
 | `bin/limitsaid.py` | `bin/reviews/` | reviews, the rest |
 | `bin/localreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/locksleft.py` | `bin/reviews/` | reviews, the rest |
@@ -295,7 +300,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/pushready.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pushseen.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/queueplace.py` | `bin/reviews/` | reviews, the rest |
-| `bin/readsnow.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/readsnow.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/reapply.py` | the host | none: it stays |
 | `bin/rebasenow.py` | the host | none: it stays |
 | `bin/rebasetell.py` | `bin/devsession/` | the dev session |
@@ -306,9 +311,10 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/reviewowes.py` | `bin/thread/` | the threads, the rest |
 | `bin/reviewqueues.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewsave.py` | `bin/reviews/` | reviews, the rest |
+| `bin/reviewstop.py` | the host | none: it stays |
 | `bin/reviewthreads.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewtools.py` | `bin/guard/` | the guard, the rest |
-| `bin/rogue.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/rogue.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/scanreport.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/selfcarry.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfmark.py` | `bin/myprs/` | My PRs, the rest |
@@ -316,7 +322,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/selfrecheck.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
-| `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
 | `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
@@ -331,7 +337,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/skilltaken.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltalk.py` | `bin/skills/` | skills, the rest |
 | `bin/startfail.py` | `bin/reviews/` | reviews, the rest |
-| `bin/startsoon.py` | `bin/reviews/` | reviews into a plugin, part 2 |
+| `bin/startsoon.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/stoppedlock.py` | `bin/reviews/` | reviews, the rest |
 | `bin/takeover.py` | `bin/devsession/` | the dev session |
 | `bin/teamcarry.py` | `bin/teamcomments/` | team comments, the rest |

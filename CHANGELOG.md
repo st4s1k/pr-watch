@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a reply on an Enterprise PR failing with 404 in a background pass
+
+- **Fixed** A review pass on an Enterprise repo now replies to comments and reads the PR's branch on the PR's own host.
+  Before, its `gh api repos/…` commands went to github.com and failed with 404.
+- **Changed** A session PR Watch starts for a repo with a `host` now has `GH_HOST` set to it. A github.com repo gets
+  none. This holds for passes, reopened sessions and the sessions that answer your thread.
+
 ## v1.174.2 · 2026-10-15
 
 ### One PR waiting has no Next, and the round's end says All seen while one waits

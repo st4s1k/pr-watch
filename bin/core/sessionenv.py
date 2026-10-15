@@ -6,11 +6,12 @@ a session spawns (`pr-watch-ctl.sh repo` starts a ticket's session), without tha
 from __future__ import annotations
 
 import sys
-from typing import Dict, List, Mapping
+from typing import Dict, List, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
 NO_BYTECODE = "PYTHONDONTWRITEBYTECODE=1"              # the scripts a session runs write no __pycache__ into the app
+DEFAULT_HOST = "github.com"                           # gh goes there with no GH_HOST
 NO_PAGE = "GH_BROWSER=true"                            # gh opens a page with GH_BROWSER: `true` opens none
 # what marks a process as run by a Claude Code session or in a tmux pane (Claude Code 2.1's names): never passed on
 MARKS = ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_ENTRYPOINT",
@@ -19,11 +20,14 @@ MARKS = ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT", "CLAUDE_CODE_C
          "PR_WATCH_BACKGROUND")
 
 
-def pairs(name: str, path: str, config_file: str) -> List[str]:
+def pairs(name: str, path: str, config_file: str, host: Optional[str] = None) -> List[str]:
     """The -e pairs of the session `name` with the PATH `path` (bin/background.py's pane_path()) and the config
-    `config_file` (the settings' config_path())."""
-    return [part for value in (f"PR_WATCH_BACKGROUND={name}", f"PR_WATCH_CONFIG={config_file}", f"PATH={path}",
-                               NO_BYTECODE, NO_PAGE) for part in ("-e", value)]
+    `config_file` (the settings' config_path()). `host`: its repo's GitHub host; an Enterprise one is GH_HOST, so
+    every bare `gh api repos/…` of the session goes there, not to github.com (gh's default)."""
+    values = [f"PR_WATCH_BACKGROUND={name}", f"PR_WATCH_CONFIG={config_file}", f"PATH={path}", NO_BYTECODE, NO_PAGE]
+    if host and host != DEFAULT_HOST:
+        values.append(f"GH_HOST={host}")
+    return [part for value in values for part in ("-e", value)]
 
 
 def outside(environ: Mapping[str, str]) -> Dict[str, str]:

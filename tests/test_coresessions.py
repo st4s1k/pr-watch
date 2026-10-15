@@ -100,6 +100,14 @@ class SessionEnv(unittest.TestCase):
                                   "PATH=/bin:/usr/bin", sessionenv.NO_BYTECODE, sessionenv.NO_PAGE])
         self.assertEqual(sessionenv.NO_PAGE, "GH_BROWSER=true")
 
+    def test_a_repo_on_an_enterprise_host_gives_its_session_that_host_for_every_gh_call(self):
+        """A pass's bare `gh api repos/…` went to github.com and a reply on an Enterprise PR failed with 404."""
+        enterprise = sessionenv.pairs("pr-watch-api-7", "/bin", "/c/config.json", "github.example.com")[1::2]
+        self.assertIn("GH_HOST=github.example.com", enterprise)
+        for own in ("github.com", None, ""):
+            self.assertFalse([value for value in sessionenv.pairs("pr-watch-api-7", "/bin", "/c/config.json", own)[1::2]
+                              if value.startswith("GH_HOST")], f"host {own!r}: gh's own default is right")
+
 
 class Messenger(unittest.TestCase):
     """What core's messenger reads of the top comes in as arguments: the session list, the model's flags."""

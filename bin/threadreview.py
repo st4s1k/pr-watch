@@ -163,7 +163,7 @@ def fresh_session(config, repo_name, number, prompt, now=None):
     session, (flags, choice) = str(uuid.uuid4()), reviews.model_chosen(config, reviews.ANSWERING)
     here = jobfiles.link(config, session)
     done = tmux.run(
-        "new-session", "-d", "-s", name, "-c", where, *background.session_env(name, claude),
+        "new-session", "-d", "-s", name, "-c", where, *background.session_env(name, claude, repo["host"]),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
         "--settings", reviews.hook_settings(here), *flags,

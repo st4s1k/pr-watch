@@ -106,9 +106,11 @@ reports. Order: size ascending; a new item goes after the ones of its size.
 ## Queue (in order)
 
 One feature per commit, pushed to `main` as soon as its tests pass.
-Order: size ascending (S, M, L, XL), then importance descending: bug (wrong things done on GitHub or to PRs) >
-behaviour (what runs by itself) > feature > docs > polish (and what the maintainer called not important). Each
-item says its size and kind after its title; a new item goes in by the same rule.
+Order (the maintainer, 2026-10-15: "behavior feature and polish first, ordered by size S first, then everything
+else"): behaviour, feature and polish first, then every other kind (bug, docs), then the move-outs; in each, size
+ascending (S, M, L, XL), then importance descending: bug (wrong things done on GitHub or to PRs) > behaviour (what
+runs by itself) > feature > docs > polish. Each item says its size and kind after its title; a new item goes in by
+the same rule (runner/groom.py).
 
 
 

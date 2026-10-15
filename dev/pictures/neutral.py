@@ -145,8 +145,8 @@ def same_case(found, neutral):
 
 def named(words):
     """One regular expression for the words, in any case, each whole or one part of a CamelCase name (found
-    2026-10-14: "BillingGradingConfig.java" passed). A word starts at the name's start, or at a capital after a
-    small letter or a digit; it ends at the name's end, or before a capital or a digit. So "nxtBilling" is caught,
+    2026-10-14: "InvoiceGradingConfig.java" passed). A word starts at the name's start, or at a capital after a
+    small letter or a digit; it ends at the name's end, or before a capital or a digit. So "nxtInvoice" is caught,
     and "borders" keeps its "orders". Read alike by Python and by readwords.swift (ICU)."""
     alternatives = "|".join(re.escape(word) for word in words)
     return (r"(?i:(?:(?<![A-Za-z0-9])|(?-i:(?<=[a-z0-9])(?=[A-Z])))(" + alternatives

@@ -46,11 +46,11 @@ class Words(unittest.TestCase):
                          "Lena: why? LENA lena Brunella")
 
     def test_a_word_that_is_one_part_of_a_camelcase_name_is_swapped(self):    # found 2026-10-14
-        pairs = [("Billing", "Ledger"), ("orders", "jobs")]
-        self.assertEqual(neutral.swap("BillingGradingConfig.java · nxtBilling · borders", pairs),
+        pairs = [("Invoice", "Ledger"), ("orders", "jobs")]
+        self.assertEqual(neutral.swap("InvoiceGradingConfig.java · nxtInvoice · borders", pairs),
                          "LedgerGradingConfig.java · nxtLedger · borders")
-        self.assertEqual(neutral.swap("v2Billing · Billing2 · ORDERSService · Billings · nxtsettlement",
-                                      pairs), "v2Ledger · Ledger2 · JOBSService · Billings · nxtsettlement")
+        self.assertEqual(neutral.swap("v2Invoice · Invoice2 · ORDERSService · Invoices · nxtinvoice",
+                                      pairs), "v2Ledger · Ledger2 · JOBSService · Invoices · nxtinvoice")
 
     def test_the_longest_name_wins(self):
         pairs = [("comet", "api"), ("Corp-Org/corp-svc-comet", "acme/api")]

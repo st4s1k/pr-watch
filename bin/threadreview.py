@@ -167,8 +167,9 @@ def fresh_session(config, repo_name, number, prompt, now=None):
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
         "--settings", reviews.hook_settings(here), *flags,
-        "--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
-        *selfreview.launch_flags(config, repo_name, background.spelled))
+        *reviews.twinned(["--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
+                         *selfreview.launch_flags(config, repo_name, background.spelled)],
+                         background.pane_path(claude)))
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     path = background.home(config, "reopened.json")

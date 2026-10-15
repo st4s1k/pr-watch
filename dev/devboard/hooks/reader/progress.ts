@@ -100,7 +100,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const { costs: spent, save } = await costsOf(io, f)
   const trees = { bugs: tree, tools: await treeOf(io, table, 'pr-watch-tools-runner') }
   const queueTree = await treeOf(io, table, 'pr-watch-queue')
-  const people = opts.json ? await sessions(io, f, table, trees, spent, true) : { own: [], other: [], elsewhere: 0 }
+  const people = opts.json ? await sessions(io, f, table, trees, spent, true) : { own: [], other: [], elsewhere: 0, away: [] }
   const test = await testing(io, mine, durations)
   const build = await building(io, items, table, people.own, tree, false, trees.tools)
   const tested = test ? (await out(io, 'git', '-C', f.test, 'rev-parse', 'HEAD')).slice(0, 7) : ''
@@ -127,7 +127,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   bugs.queue = { next: bugList, count: bugList.length }
   data.bugs = bugs
   if (opts.json) {
-    data.sessions = { runner: people.own, other: people.other, elsewhere: people.elsewhere }
+    data.sessions = { runner: people.own, other: people.other, elsewhere: people.elsewhere, away: people.away }
     const app = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
     data.releases = [...app, ...(await boardReleases(io))].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 10)   // newest first
     data.web = webOf(await out(io, 'git', '-C', f.repo, 'remote', 'get-url', 'origin'))   // where its links go (../links.ts)

@@ -134,7 +134,22 @@ could choose which runners to leave going overnight"). One block each:
    --json` is off where Claude Code's disableAgentView setting is on); the title counts the runners as busy too, the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
    "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's own sessions (its reviews
    and channels) are not on the board (the maintainer, 2026-10-06: "why do we track PR Watch (the app) sessions? it is
-   not related to the development pipeline"). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
+   not related to the development pipeline"). An End button on the runner's own sessions, which asks first (`$.ui.ask`).
+   The maintainer, 2026-10-15: "I want normal, descriptive names/suffixes", "I wanna be able to hover and open on
+   these as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end them,
+   clean-up", then "Yes, build it": (1) each of your sessions lights under the pointer and a click opens it live in a
+   Ghostty window, as a runner's does (`runner/follow.py` by pid); (2) "N other Claude sessions on this Mac" is a blue
+   › line that opens them, listed the same way: name, folder, state, age (folded at first, kept with the cards' folds);
+   (3) End on each asks first and ends that pid only while it is still that session, the agreed live rule: its process
+   runs, its record names that session id, it started no later than the record (`runner/endsession.py`; the reader
+   lists a record only by the same rule); (4) Clean up on the card's title, shown while there is one, ends every idle
+   session of yours whose name was not given by hand, after one question that lists them: never a busy one, one named
+   by hand, the board's own or one outside the development folders (`hooks/cleanup.ts`); (5) the runners start their
+   sessions named by job with `claude --name` (`runner/ts/session.ts` sessionName): pr-watch-build (the feature
+   runner's build, fix, rebase and groom), pr-watch-bugfix, pr-watch-tools, pr-watch-docs, pr-watch-triage,
+   pr-watch-doctor; (6) a session whose name Claude Code made up (nameSource "derived", like pr-watch-e0) shows the
+   first words of its first request in place of that name, from the start of its transcript
+   (`~/.claude/projects/<folder>/<sessionId>.jsonl`; `hooks/reader/firstask.ts`).
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
    "building"), the rest numbered from 1; **Bugs** the same for the bug runner. How many items each shows

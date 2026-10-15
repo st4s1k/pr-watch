@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Move-out: the review queue and the starts
+
+- **Changed** Nothing changes for you. The review queue, the start step and the sessions' turn moved into the
+  reviews plugin. So did one session's start in tmux, a pass's folder and a pass's end.
+- **Changed** What they need of the rest of PR Watch comes in through the same adapter as before. Its new parts are
+  in `bin/queuetop.py`.
+- **Changed** `bin/background.py` keeps the old names for the code that calls them. It went from 2062 lines to 906.
+
 ## v1.172.11 · 2026-10-15
 
 ### A story's session may push the branch of a subtask of that story

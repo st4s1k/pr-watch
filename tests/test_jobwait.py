@@ -15,7 +15,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import commands, tmux  # noqa: E402
 import background  # noqa: E402
-from reviews import jobfiles, passcard  # noqa: E402
+from reviews import jobfiles, passcard, startsoon  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
 import updatetop  # noqa: E402
@@ -40,7 +40,7 @@ class State(unittest.TestCase):
                       mock.patch.object(jobwait.prwatch, "agent_loaded", return_value=True),              # launchctl
                       mock.patch.object(jobwait, "start", return_value=False),     # never a real try from a test
                       mock.patch.object(passcard, "progress", return_value=None),      # a review's step: none yet
-                      mock.patch.object(background.startsoon, "freed"),                  # its worker: nothing next
+                      mock.patch.object(startsoon, "freed"),                             # its worker: nothing next
                       mock.patch.dict(os.environ, {"PR_WATCH_REVIEW_PATTERN": ""})):
             patch.start()
             self.addCleanup(patch.stop)

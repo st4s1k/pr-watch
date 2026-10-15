@@ -20,7 +20,7 @@ import background  # noqa: E402
 import modelweek  # noqa: E402
 import passfound  # noqa: E402
 import prwatch  # noqa: E402
-from reviews import api as reviews  # noqa: E402
+from reviews import api as reviews, jobwait, startsoon  # noqa: E402
 import selfreview  # noqa: E402
 import sessionsheet  # noqa: E402
 import setup  # noqa: E402
@@ -185,8 +185,8 @@ class Found(Case):
                                 ({"private": True, "conflict": {"files": ["a.py"]}}, False)):
             sessions = {"pr-watch-api-215": dict(record, session="s-1", repo="api", pr=215, startedAt="x")}
             prwatch.write_json(background.home(self.config, "sessions.json"), sessions)
-            with mock.patch.object(background.passfound, "record") as noted, \
-                    mock.patch.object(background.startsoon, "freed"), mock.patch.object(background.jobwait, "ended"):
+            with mock.patch.object(passfound, "record") as noted, \
+                    mock.patch.object(startsoon, "freed"), mock.patch.object(jobwait, "ended"):
                 background.ended(self.config, "s-1", now=T0)
             self.assertEqual(noted.called, counted, record)
 

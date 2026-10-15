@@ -12,6 +12,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
+from reviews import memory, turn  # noqa: E402
 import rogue  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
@@ -20,10 +21,10 @@ T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
 class Turn(unittest.TestCase):
 
     def test_the_turn_of_the_sessions_samples_them(self):
-        """background.settle(): a cycle's end and the review timer's minute both read it, under the sessions' lock."""
+        """The turn (bin/reviews/turn.py settle()): a cycle's end and the review timer's minute both read it, under the
+        sessions' lock."""
         sessions = {"pr-watch-api-215": {"repo": "api", "pr": 215}}
-        with mock.patch.object(background, "settle_one", return_value=[]), \
-                mock.patch.object(background.reviews, "sample_memory") as sample:
+        with mock.patch.object(turn, "settle_one", return_value=[]), mock.patch.object(memory, "sample") as sample:
             background.settle({"state_dir": "/nowhere"}, sessions, T0)
         sample.assert_called_once_with(sessions, rogue.windows)
 

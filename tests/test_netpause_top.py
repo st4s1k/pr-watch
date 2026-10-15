@@ -28,6 +28,7 @@ import prwatch  # noqa: E402
 import server  # noqa: E402
 from kit import clocks  # noqa: E402
 from netpause import api as netpause, pause  # noqa: E402
+from reviews import jobfiles, queue, ready, startsoon, startstep  # noqa: E402
 
 AT = "2026-10-06T10:00:00Z"
 NAME = "pr-watch-api-215"
@@ -202,11 +203,11 @@ class Top(unittest.TestCase):
     # ---------- the starts and the chip ----------
 
     def test_no_review_starts_while_paused(self):
-        with mock.patch.object(background, "lacking"), mock.patch.object(background, "settle_waits", return_value=[]), \
+        with mock.patch.object(ready, "lacking"), mock.patch.object(queue, "settle_waits", return_value=[]), \
                 mock.patch.object(background, "settle_reopened", return_value=[]), \
-                mock.patch.object(background.jobfiles, "prune"), mock.patch.object(background.startsoon, "stepped"), \
+                mock.patch.object(jobfiles, "prune"), mock.patch.object(startsoon, "stepped"), \
                 mock.patch.object(background.prwatch, "reread", side_effect=lambda config, *repo: config), \
-                mock.patch.object(background, "start_next", return_value=[("api PR 215: started", None)]) as start:
+                mock.patch.object(startstep, "start_next", return_value=[("api PR 215: started", None)]) as start:
             self.paused()
             self.assertEqual(background.tick(self.config, {}, now=at()), [])
             start.assert_not_called()

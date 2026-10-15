@@ -12,26 +12,32 @@ from reviews import api  # noqa: E402
 import layers  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "begin_pass", "begin_status", "call_changes",
-         "carried_findings", "claude_defaults", "clean_models", "close_why", "closing", "ctl_script", "ctl_tools",
-         "died_words", "drop_first_prompt", "drop_status", "each_pass_once", "end_private", "end_rogue",
-         "end_when_clean", "entry_reads", "final_body", "final_steps", "finish_pass", "finished_line", "finished_steps",
-         "first_prompt_command", "forget_ended", "found_marks", "held_copies", "held_sessions", "history_lines",
-         "history_path", "home", "hook_settings", "jar_script", "job_ended", "job_scripts", "keep_for_jobs",
-         "keep_silent", "keep_steps", "kind_of", "latest", "link_scripts", "load", "load_starts", "lock_shows",
-         "memory_per_review", "model_chosen", "model_defaults", "model_flags", "model_of", "model_rules", "model_word",
-         "models_as_read", "needs_of", "no_mark_refused", "off_since", "others_since", "own_parts", "pass_closing",
-         "pass_found", "pass_minutes", "pass_progress", "pass_reads", "pass_record", "pass_reviewed", "past_session",
-         "private_pass", "prune_links", "queue_events", "read_status", "reads_now", "register", "reopened_name",
-         "reopened_why", "rogue_check", "rogue_count", "rogue_rows", "rogue_scan", "rogue_windows", "running_body",
-         "running_jobs", "sample_memory", "save_starts", "script_tools", "send", "session_at", "session_book",
-         "session_ended", "session_folder", "session_name", "session_started", "sessions_of", "since_line",
-         "skipped_steps", "start_due", "start_stepped", "status_line", "status_path", "stop_jobs", "stop_pass",
-         "stop_status_loops", "thread_busy", "thread_reads", "tidy_history", "utc_time", "why_refusal", "window_ended",
-         "worker_free", "worker_freed", "workflow_tables"]
-CONSTANTS = ["ANSWERING", "EDITS", "FREED", "IMPLEMENTING", "KEPT_VERSIONS", "KIND_LABELS", "MEMORY_LEAST",
-             "NAMED_MODELS", "NO_LOCK", "NO_LONGER_HELD", "OWN_MODEL", "OWN_STEPS", "PRIVATE_KINDS", "PRIVATE_SKIPS",
-             "REOPENED", "REVIEW_STEPS", "SESSION_KINDS", "THREAD_FILES", "TIMER", "WHY_REFUSED", "WINDOW_GONE"]
+GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_ahead", "begin_pass", "begin_status",
+         "by_author", "call_changes", "carried_findings", "checkout", "claims_of", "claude_defaults", "clean_models",
+         "close_why", "closing", "ctl_script", "ctl_tools", "died_words", "drop_copy", "drop_first_prompt",
+         "drop_hidden", "drop_status", "each_pass_once", "end_pass", "end_private", "end_rogue", "end_when_clean",
+         "entry_reads", "exclude_claude", "final_body", "final_steps", "finish_pass", "finished_line", "finished_steps",
+         "first_prompt_command", "folder_of", "forget_ended", "found_marks", "held_copies", "held_sessions",
+         "history_lines", "history_path", "home", "hook_settings", "hurry", "in_line", "in_order", "jar_script",
+         "job_ended", "job_scripts", "keep_for_jobs", "keep_silent", "keep_steps", "kind_of", "latest", "link_scripts",
+         "load", "load_starts", "lock_shows", "memory_per_review", "minutes_of", "model_chosen", "model_defaults",
+         "model_flags", "model_of", "model_rules", "model_word", "models_as_read", "needs_of", "no_mark_refused",
+         "nothing_new", "off_since", "others_since", "own_copy", "own_parts", "pane_path", "pass_begun", "pass_closing",
+         "pass_ended", "pass_found", "pass_minutes", "pass_noun", "pass_progress", "pass_reads", "pass_record",
+         "pass_reviewed", "past_session", "placed", "private_pass", "prompt_of", "prune_links", "put_in_line",
+         "queue_events", "read_status", "reads_now", "recheck_ended", "record_stamp", "refused", "register",
+         "reopened_name", "reopened_why", "reorder", "repo_of", "rogue_check", "rogue_count", "rogue_rows",
+         "rogue_scan", "rogue_windows", "running_body", "running_jobs", "sample_memory", "save_starts", "say_mended",
+         "script_tools", "send", "session_at", "session_book", "session_ended", "session_env", "session_folder",
+         "session_name", "session_started", "sessions_of", "sessions_on", "settle", "settle_one", "shown_in_line",
+         "since_line", "skill_path", "skipped_steps", "slots", "spelled", "start_decision", "start_due", "start_next",
+         "start_session", "start_stepped", "status_line", "status_path", "stop_jobs", "stop_pass", "stop_status_loops",
+         "switched_off", "take_next", "thread_busy", "thread_reads", "tick", "tidy_history", "trust_folder", "utc_time",
+         "why_refusal", "window_ended", "worker_free", "worker_freed", "workflow_tables"]
+CONSTANTS = ["ANSWERING", "ASK_MINUTES", "EDITS", "FREED", "IMPLEMENTING", "KEPT_VERSIONS", "KIND_LABELS",
+             "MEMORY_LEAST", "MISSING_TOOLS", "NAMED_MODELS", "NO_LOCK", "NO_LONGER_HELD", "OWN_MODEL", "OWN_STEPS",
+             "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_PROMPT", "REVIEW_STEPS", "SESSION_KINDS",
+             "THREAD_FILES", "TIMER", "WHY_REFUSED", "WINDOW_GONE"]
 
 
 class Contract(unittest.TestCase):

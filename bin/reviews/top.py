@@ -1,17 +1,20 @@
 """What the sessions' files need of the rest of PR Watch that the host does not give (ARCHITECTURE.md: a feature gets
 what it needs of the top as an argument). The app's is bin/reviewstop.py, a module with these names; a test gives its
-own (tests/test_sessionfiles.py here). Each part goes once its owner moves out: the queue, the starts, the turn and a
-window's end with bin/background.py (parts 4 and 5 of the move-out); the watcher's marks and state, your private
-review's record, what a review owes your session and a dev session's end with their features."""
+own (tests/test_sessionfiles.py and test_queuestarts.py here). Its parts for the queue, the starts and the turn are
+QueueTop's (topqueue.py). Each part goes once its owner moves out: a window's end and reopening with bin/background.py
+(part 5 of the move-out); the watcher's marks and state, your private review's record, what a review owes your
+session and a dev session's end with their features."""
 from __future__ import annotations
 
+import sys
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Protocol, Set, Tuple
 
-Said = Tuple[str, Optional[str]]                       # (a line for actions.log, a notification or None)
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from reviews.topqueue import QueueTop, Reads, Said, Spelled, StartRound  # noqa: F401  E402  (the contract's types)
 
 
-class Top(Protocol):
+class Top(QueueTop, Protocol):
     SOURCE: str                                        # the Errors panel's source of the review sessions' records
     DONE_FILE: str                                     # the watcher's mark: when its last check ended
     QUIET_FILE: str                                    # its mark: when a pass last started alone, between two checks
@@ -74,8 +77,9 @@ class Top(Protocol):
         """The stamp in the mark <folder>/<name>, or None."""
         ...
 
-    def live_claims(self, config: Dict[str, Any]) -> Dict[Tuple[Any, int], Dict[str, Any]]:
-        """{(repo, PR): its live claim}: the passes on someone else's PRs that hold them now."""
+    def live_claims(self, config: Dict[str, Any],
+                    now: Optional[datetime] = None) -> Dict[Tuple[Any, int], Dict[str, Any]]:
+        """{(repo, PR): its live claim}: the passes on someone else's PRs that hold them now (at `now`)."""
         ...
 
     def agent_loaded(self, label: str) -> bool:

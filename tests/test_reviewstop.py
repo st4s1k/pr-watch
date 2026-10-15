@@ -19,14 +19,18 @@ import reviewstop  # noqa: E402
 class AppTop(unittest.TestCase):
 
     def test_it_gives_each_part_of_the_contract_with_its_arguments(self):
-        for name, part in vars(top.Top).items():
-            if name.startswith("_") or not callable(part):
-                continue
-            with self.subTest(name=name):
-                wanted = [one for one in inspect.signature(part).parameters if one != "self"]
-                self.assertEqual(list(inspect.signature(getattr(reviewstop, name)).parameters), wanted)
-        for name in top.Top.__annotations__:
-            self.assertIsInstance(getattr(reviewstop, name), str, name)
+        """Its own parts and QueueTop's (reviews/topqueue.py: the queue's, the starts' and the turn's)."""
+        contracts = [found for found in top.Top.__mro__ if found.__module__.startswith("reviews.")]
+        self.assertEqual([found.__name__ for found in contracts], ["Top", "QueueTop"])
+        for contract in contracts:
+            for name, part in vars(contract).items():
+                if name.startswith("_") or not callable(part):
+                    continue
+                with self.subTest(name=name):
+                    wanted = [one for one in inspect.signature(part).parameters if one != "self"]
+                    self.assertEqual(list(inspect.signature(getattr(reviewstop, name)).parameters), wanted)
+            for name in contract.__annotations__:
+                self.assertIsInstance(getattr(reviewstop, name), str, name)
 
     def test_its_parts_reach_their_modules_when_called(self):
         with mock.patch.object(background, "minutes", return_value=7) as minutes, \

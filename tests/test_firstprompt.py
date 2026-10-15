@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
 import firstprompt  # noqa: E402
-from reviews import jobfiles  # noqa: E402
+from reviews import jobfiles, launch  # noqa: E402
 import launches  # noqa: E402
 
 LONG = ("Say $(echo run) `echo run` $HOME \"quoted\" 'single' \\ ; & | * ~ é ✓\n" * 700)[:40 * 1024] + "end"
@@ -78,12 +78,12 @@ class TheCommand(Base):
 
 
 class AReviewStart(Base):
-    """background.start() of a review whose prompt is 40 KB (bin/background.py): a PR's review failed so at
+    """A review's start (bin/reviews/launch.py) whose prompt is 40 KB: a PR's review failed so at
     every check from 2026-10-09 22:47Z, and no review started all night."""
 
     def test_its_tmux_command_stays_short_and_its_first_message_is_the_whole_prompt(self):
         repo = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
-        with mock.patch.object(background, "prompt_of", return_value=LONG):
+        with mock.patch.object(launch, "prompt_of", return_value=LONG):
             args = launches.new_session(self.config, repo, {"pr": 215}, self.tmp,
                                         datetime(2026, 10, 9, 22, 47, tzinfo=timezone.utc), "s-1",
                                         os.path.join(self.tmp, "bin"), raw=True)

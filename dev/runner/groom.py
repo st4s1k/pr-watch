@@ -4,9 +4,11 @@ the one place that says what that order is: the runner sorts with it, queue-add.
 
 The order: an item Pinned first (its "Pinned: first …" line) at the top, in the order they came; one Pinned (right)
 after "<title>" right after the item of that title (where it is, when that item is not in the list); another Pinned
-item, and one with no *(size · kind)* tag, where it is; the rest by the queue rule (DECISIONS): size ascending (S, M, L,
-XL), then kind (bug, behaviour, feature, docs, polish), move-outs before every visible item (the maintainer,
-2026-10-13: "finish with the plugin architecture, the moveouts, and then features"; move-outs last from 2026-10-06), the tests job's "<test> fails on vX.Y.Z." bugs after every other
+item, and one with no *(size · kind)* tag, where it is; the rest by the queue rule (DECISIONS): behaviour, feature and polish first, then
+every other kind (bug, docs), then the move-outs (the maintainer, 2026-10-15: "move the moveouts to the bottom they
+eat too much usage, I want actual useful features", then "behavior feature and polish first, ordered by size S
+first, then everything else"; move-outs first from 2026-10-13, last from 2026-10-06); in each, size ascending (S, M,
+L, XL), then kind (bug, behaviour, feature, docs, polish); the tests job's "<test> fails on vX.Y.Z." bugs after every other
 bug (the maintainer, 2026-10-09: "move test bugs to the bottom plz"); equal ones keep the order they came in, so a new
 item goes after the ones of its own size and kind.
 
@@ -41,6 +43,8 @@ WORK_MD = os.path.join(paths.ROOT, "work.md")
 REPO = paths.REPO
 LISTS = ("queue", "bugs", "waiting", "tools")
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
+FIRST = ("behaviour", "feature", "polish")              # the kinds that go first in PR Watch's own lists (the
+                                                        # maintainer, 2026-10-15); the tools' work.md: size, then kind
 FAILED_TEST = re.compile(r"\*\*\S+ fails on v\d")      # a tests job bug item (runner/ts/bugitems.ts)
 PIN = re.compile(r"Pinned:\s*(\w*)")
 AFTER = re.compile(r'Pinned:\s*(?:right\s+)?after\s+["“]([^"”]+)["”]', re.I)
@@ -48,14 +52,14 @@ INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(pat
          "bugs": os.path.join(paths.ROOT, "inbox", "bugs"), "tools": os.path.join(paths.ROOT, "inbox", "tools")}
 
 
-def rank(text):
-    """(not a move-out, a failed test, size, kind) of an item's text (its number or not), smaller first; None when it has no
+def rank(text, kinds_first=True):
+    """(a move-out, not behaviour, feature or polish (kinds_first only), a failed test, size, kind) of an item's text (its number or not), smaller first; None when it has no
     tag, or a kind the rule does not know."""
     m = queuefile.TAG.search(text)
     if not m or m.group(2) not in KINDS:
         return None
     head = re.sub(r"^\d+\. ", "", text.lstrip())
-    return (not head.startswith("**Move-out:"), bool(FAILED_TEST.match(head)), SIZES.index(m.group(1)),
+    return (head.startswith("**Move-out:"), kinds_first and m.group(2) not in FIRST, bool(FAILED_TEST.match(head)), SIZES.index(m.group(1)),
             KINDS.index(m.group(2)))
 
 
@@ -75,8 +79,8 @@ def bold(block):
     return m.group(1) if m else ""
 
 
-def order(blocks):
-    """The indexes of <blocks> (each an item's lines) in the list's order."""
+def order(blocks, kinds_first=True):
+    """The indexes of <blocks> (each an item's lines) in the list's order; kinds_first: PR Watch's own lists (FIRST)."""
     pins = [pin(b) for b in blocks]
     anchor = {}                                       # an item Pinned after another: that one's index, when it is here
     for i, (kind, title) in enumerate(pins):
@@ -85,8 +89,8 @@ def order(blocks):
     follows = [i for i, j in anchor.items() if j is not None]
     first = [i for i, (kind, _) in enumerate(pins) if kind == "first"]
     rest = [i for i in range(len(blocks)) if i not in first and i not in follows]
-    fixed = [pins[i][0] in ("here", "after") or rank("\n".join(blocks[i])) is None for i in rest]
-    ranked = iter(sorted([i for i, f in zip(rest, fixed) if not f], key=lambda i: rank("\n".join(blocks[i]))))
+    fixed = [pins[i][0] in ("here", "after") or rank("\n".join(blocks[i]), kinds_first) is None for i in rest]
+    ranked = iter(sorted([i for i, f in zip(rest, fixed) if not f], key=lambda i: rank("\n".join(blocks[i]), kinds_first)))
     out = first + [i if f else next(ranked) for i, f in zip(rest, fixed)]
     waiting = list(follows)
     while waiting:                                    # each right after its item (and after the ones put there before it)
@@ -110,10 +114,10 @@ def place(items, text):
     return new.index(len(items)) + 1, [items[i] for i in new if i < len(items)]
 
 
-def groomed(items):
+def groomed(items, kinds_first=True):
     """(the blocks in the list's order, [(title, from, to)] of those that moved): the fewest items that, taken out and
     put back, make the new order; the others keep theirs, relative to each other."""
-    new = order(items)
+    new = order(items, kinds_first)
     runs = []                                         # runs[k]: the longest kept order ending at new[k]
     for k, i in enumerate(new):
         before = [r for r in runs if r[-1] < i]
@@ -127,6 +131,7 @@ def groomed(items):
 def sort(path, lanes):
     """Each list numbered and in the rule's order; what it did, a line each: each item numbered, each move."""
     text, said = open(path).read(), []
+    kinds_first = os.path.basename(path) == "WORK.md"     # the tools' work.md keeps bugs first: a broken runner stops all
     for lane in lanes:
         if queuefile.MARK[lane] not in text:
             continue
@@ -134,7 +139,7 @@ def sort(path, lanes):
         said += [f"numbered (it was a bullet): {t}" for t in loose]
         head, intro, items, tail = queuefile.read(text, lane)
         trail = queuefile.closing(items)                # the blank lines that end the list stay at its end
-        items, moves = groomed(items)
+        items, moves = groomed(items, kinds_first)
         if items:
             items[-1] += trail
         text = queuefile.write(head, intro, items, tail, lane)

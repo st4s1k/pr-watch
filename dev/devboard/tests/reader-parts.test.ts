@@ -145,3 +145,10 @@ test('how many parts, in words or digits; the title before its colon', () => {
   expect(partsIn(work('x'), 'Another item')).toBeNull()                          // there, not in parts
   expect([headOf(TITLE), headOf('No colon here.')]).toEqual([HEAD, 'No colon here'])
 })
+
+test('the item that ships is never also "built, next to ship": a waiting READY of the same commit is no next', async () => {
+  const log = SHIPPED.slice(0, 3)                                                   // built, still shipping
+  const w = io({ 'abc1234:WORK.md': work('x') }, PART_1)
+  const f = await flight(w, log, input({ ship: await shipping(w, log, '', null), waiting: TITLE }))
+  expect(f?.next).toBeNull()
+})

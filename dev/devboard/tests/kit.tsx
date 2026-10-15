@@ -34,8 +34,8 @@ export const pane = (columns: number) => ({
   plugin: 'devboard',
   component: 'Pane',
   requestId: 'devboard',
-  viewport: { columns: columns + 4, rows: 60 },
-  props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 55 }, view: {} },
+  viewport: { columns: columns + 4, rows: 66 },
+  props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 61 }, view: {} },
 }) as const
 
 type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; models?: string[]

@@ -1,15 +1,27 @@
 // The runners' session settings as the board set them (state/sessions.json; runner/settings.py reads the same as each
-// session starts): each lane's model, effort and workflows, each part checked; what is not right is the default.
-import type { SessionSetting, Settings } from '../model.ts'
-import { DEFAULT, EFFORTS, LANES } from '../settings.ts'
+// session starts): each lane's plan and build line (model and effort) and workflows, each part checked; what is not
+// right is its stage's default. A lane from before the split (one model and effort for all) reads as a plan on Opus
+// and a build on its model (Sonnet for "default"), both by size.
+import type { SessionSetting, Settings, RunStage, StageSetting } from '../model.ts'
+import { DEFAULT_STAGE, EFFORTS, LANES } from '../settings.ts'
 import { asRecord, readJson, type Io } from './io.ts'
 
 const MODEL = /^[A-Za-z0-9._[\]-]{1,40}$/            // a /config name: no space, nothing a shell would read
 
+function stage(got: unknown, name: RunStage): StageSetting {
+  const one = asRecord(got)
+  return { model: typeof one.model === 'string' && MODEL.test(one.model) ? one.model : DEFAULT_STAGE[name].model,
+    effort: typeof one.effort === 'string' && EFFORTS.includes(one.effort) ? one.effort : DEFAULT_STAGE[name].effort }
+}
+
 function lane(settings: unknown, name: string): SessionSetting {
   const got = asRecord(asRecord(settings)[name])
-  return { model: typeof got.model === 'string' && MODEL.test(got.model) ? got.model : DEFAULT.model,
-    effort: typeof got.effort === 'string' && EFFORTS.includes(got.effort) ? got.effort : DEFAULT.effort, workflows: got.workflows === true }
+  if (!('plan' in got) && !('build' in got) && ('model' in got || 'effort' in got)) {
+    const model = got.model
+    return { plan: DEFAULT_STAGE.plan, build: stage({ model: model === 'default' ? undefined : model, effort: 'by-size' }, 'build'),
+      workflows: got.workflows === true }
+  }
+  return { plan: stage(got.plan, 'plan'), build: stage(got.build, 'build'), workflows: got.workflows === true }
 }
 
 export async function readSettings(io: Io, path: string): Promise<Settings> {

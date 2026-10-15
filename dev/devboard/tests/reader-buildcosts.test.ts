@@ -82,3 +82,20 @@ test('how long a build took: its name to its READY, to the second; one kept befo
   expect((await builds(io, filesOf(io))).map((b) => b.minutes)).toEqual([null, 9, 29.5])
   expect(JSON.parse(io.files[KEPT]!)['20261007-0800-build.txt']).toEqual({ units: 2, size: 'S', kind: 'bug', minutes: 9 })
 })
+
+test("a build that follows a plan session, or took over from a failed build, costs them too: its .how names them", async () => {
+  const how = 'retry · opus · high · workflows off\nrunner\nqueue\n20261007-0800-plan.txt 20261007-0805-plan.txt\n20261007-0810-build.txt\n'
+  const files = {
+    ...build('20261007-0800-plan.txt', 'READY /plans/x.md', 'runner', 'p1', [100000]),
+    ...build('20261007-0805-plan.txt', 'READY /plans/x.md', 'runner', 'p2', [100000]),
+    ...build('20261007-0810-build.txt', 'FAILED x · plan wrong: no file', 'runner', 'f1', [100000]),
+    ...build('20261007-0820-build.txt', 'READY bbb2222 A bug fix.', 'runner', 'b1', [100000]),
+  }
+  files[ANSWERS + '/20261007-0820-build.txt.how'] = how
+  const io = world(files)
+  const got = await builds(io, filesOf(io))
+  expect(got.at(-1)).toMatchObject({ units: 2 })                                       // its own, two plans, the failed build: 0.5 M each
+  io.files[ANSWERS + '/20261007-0820-build.txt.how'] = 'build · opus · high · workflows off\nrunner\nqueue\n'
+  delete io.files[KEPT]
+  expect((await builds(io, filesOf(io))).at(-1)).toMatchObject({ units: 0.5 })         // nothing named: its own alone
+})

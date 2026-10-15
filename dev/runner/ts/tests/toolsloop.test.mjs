@@ -9,11 +9,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
-import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, groomTools, slugOf, toolsLoop, unreadSaid }
+import { planNote } from '../plan.ts'
+import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, groomTools, planPrompt, slugOf, toolsLoop, unreadSaid }
   from '../toolsloop.ts'
 import { toolsKit, WT } from './toolskit.mjs'
 
 const ITEM = 'First item.'
+const SMALL = `1. **${ITEM}** *(S · bug)*`        // an S item: no plan session
 
 test('STOP-tools ends the loop at its top, the file gone, a live item settled first', async () => {
   const w = toolsKit()
@@ -51,7 +53,7 @@ test('a session that asks parks its item with its words; one with no answer park
     ['', 'the build session did not finish (no result line)']]) {
     const w = toolsKit()
     w.sessions = [{ result }]
-    assert.equal(await buildItem(w, ITEM), 'built')
+    assert.equal(await buildItem(w, ITEM, SMALL), 'built')
     assert.ok(w.steps.includes(`tools-work park · ${ITEM} · ${why} · tools/first-item`), why)
     assert.ok(!w.steps.includes('check'))
   }
@@ -179,4 +181,31 @@ test('paused before its item: a STOP-tools meanwhile ends the loop, no session s
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.tasks, [])
   assert.ok(w.said.includes('paused by you: no Claude session starts until Resume'))
+})
+
+test('an M item: a plan session first, the build with its plan; the board\'s In flight says planning, then building', async () => {
+  const w = toolsKit()
+  const file = '/t/state/plans/tools-first-item.md'
+  w.sessions = [{ result: `READY ${file}` }, { result: 'READY abc First item.' }]
+  assert.equal(await buildItem(w, ITEM, `1. **${ITEM}** *(M · feature)* Text.`), 'built')
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('session')), ['session plan', 'session build'])
+  assert.equal(w.tasks[0], planPrompt('PLANPROMPT\n', WT, 'tools/first-item', 'wthead0000', file, '', ITEM))
+  assert.equal(w.tasks[1], buildPrompt('PROMPT\n', WT, 'tools/first-item', 'wthead0000', ITEM) +
+    planNote('THE PLAN', 'PARKED '))
+  assert.deepEqual(w.flights.slice(0, 3), [`build --item ${ITEM} --branch tools/first-item --by runner`,
+    'build --note planning', 'build --note building'])
+})
+
+test('a build that parks on a cheaper model gets one more in a fresh worktree, on Opus; on Opus it parks at once', async () => {
+  const w = toolsKit()
+  w.sessions = [{ result: 'PARKED the look is open', model: 'sonnet' }, { result: 'READY abc First item.' }]
+  assert.equal(await buildItem(w, ITEM, SMALL), 'built')
+  assert.deepEqual(w.opts.map((o) => o.retry ?? false), [false, true])
+  assert.deepEqual(w.steps.filter((s) => /^(drop tree|fresh tree|session)/.test(s)), ['fresh tree tools/first-item',
+    'session build', 'drop tree tools/first-item', 'fresh tree tools/first-item', 'session build',
+    'drop tree tools/first-item'])                                // the last: after the landing
+  const opus = toolsKit()
+  opus.sessions = [{ result: 'PARKED the look is open' }]
+  await buildItem(opus, ITEM, SMALL)
+  assert.equal(opus.opts.length, 1)
 })

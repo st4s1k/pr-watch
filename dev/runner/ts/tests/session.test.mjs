@@ -15,7 +15,7 @@ import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
 import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS,
-  offline, resultOf, session, settingsOf, sinceOf, WORKFLOWS_NOTE } from '../session.ts'
+  offline, resultOf, session, settingsOf, sinceOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
 import { tempDir } from './tempdir.mjs'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
@@ -41,6 +41,7 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
       files.set(answer, run.answer ?? '')
       files.set(answer + '.err', run.err ?? '')
       files.set(answer + '.sid', run.sid ?? '')
+      if (run.model) files.set(answer + '.model', run.model + '\n')     // live.py: the model Claude Code started on
     },
     usage: (since) => `$0.42 since ${since}`,
     stopped: () => '',
@@ -59,11 +60,11 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   const end = await session(w, 'Do the task.', 'build')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--model', 'opus', '--permission-mode', 'auto',
     '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
-  assert.equal(w.files.get(ANSWER + '.how'), 'opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
+  assert.equal(w.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
   assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false,
-    limitWait: NO_RESET })
+    limitWait: NO_RESET, model: 'opus' })
 })
 
 test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how, its Pause "queue"', async () => {
@@ -71,7 +72,7 @@ test('"default" passes no --model and no --effort; the feature runner is "runner
   await session(w, 'Do it.', 'fix')
   assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--permission-mode', 'auto', '--output-format', 'stream-json',
     '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
-  assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'default · default · workflows off\nrunner\nqueue\n')
+  assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'build · default · default · workflows off\nrunner\nqueue\n')
   assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
   assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }, GUARD).slice(0, 4), ['-p', 'x', '--resume', 's1'])
 })
@@ -164,7 +165,7 @@ test('at most 6 times on; no session id, or not cut off by the network or a Paus
   const w = world({ runs: Array(9).fill(cut) })
   const end = await session(w, 'x', 'build')
   assert.equal(w.calls.length, 7)
-  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, limitWait: NO_RESET })
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, limitWait: NO_RESET, model: 'opus' })
   assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
   const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
   await session(noSid, 'x', 'build')
@@ -275,5 +276,49 @@ test("both build prompts' step 4 start the review agent in the foreground", () =
     const step4 = text.slice(text.indexOf('\n4. Review:'), text.indexOf('\n5. '))
     assert.match(step4.replace(/\s+/g, ' '), /Start it with run_in_background false and wait for its answer/, name)
     assert.match(step4.replace(/\s+/g, ' '), /^\s*4\. Review: an S item skips this step/, name)   // 2026-10-13
+    assert.match(step4.replace(/\s+/g, ' '), /Agent tool with `model: "opus"` and `effort: "high"` in the call/, name)   // 2026-10-15
   }
+})
+
+test('the stage of a label picks the settings: plan, doctor, triage and groom the plan line, the rest the build line; the size goes with it', async () => {
+  assert.deepEqual(['plan', 'doctor', 'triage', 'groom', 'build', 'fix', 'rebase', 'docsweep'].map(stageOf),
+    ['plan', 'plan', 'plan', 'plan', 'build', 'build', 'build', 'build'])
+  const w = world()
+  const asked = []
+  w.settings = (stage, size) => (asked.push([stage, size]), settingsOf('sonnet high off'))
+  await session(w, 'Plan it.', 'plan', { size: 'M' })
+  await session(w, 'Fix it.', 'fix')
+  assert.deepEqual(asked, [['plan', 'M'], ['build', '']])
+  assert.equal(w.files.get(ANSWER.replace('build', 'plan') + '.how'), 'plan · sonnet · high · workflows off\nrunner\nqueue\n')
+  assert.match(w.said[0], /^  plan session: READY abc1234 build · .* · sonnet · high · workflows off$/)   // its label is its stage
+})
+
+test('a retry always runs on Opus, high, whatever the lane says; its stage is in its .how and its queue.log line', async () => {
+  const w = world({ said: 'sonnet medium on' })
+  w.settings = () => assert.fail('a retry does not ask for the lane\'s settings')
+  const end = await session(w, 'Build it again.', 'build', { retry: true, size: 'M' })
+  assert.deepEqual(w.calls[0].args.slice(2, 4), ['--model', 'opus'])
+  assert.equal(w.calls[0].args[w.calls[0].args.indexOf('--effort') + 1], 'high')
+  assert.equal(w.files.get(ANSWER + '.how'), 'retry · opus · high · workflows off\nrunner\nqueue\n')
+  assert.match(w.said[0], /^  build session: READY abc1234 build · .* · retry · opus · high · workflows off$/)
+  assert.equal(w.calls[0].args[1].includes('WORKFLOWS ON'), false)         // a retry reviews as the prompt says
+  assert.equal(end.model, 'opus')
+})
+
+test('the sessions an item took on besides this one are named in the .how, for what the item cost: plans on the fourth line, failed builds on the fifth', async () => {
+  const w = world()
+  await session(w, 'Build it.', 'build', { plans: ['a-plan.txt', 'c-plan.txt'], before: ['b-build.txt'] })
+  assert.equal(w.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\nrunner\nqueue\na-plan.txt c-plan.txt\nb-build.txt\n')
+  const none = world()
+  await session(none, 'Build it.', 'build', { plans: [], before: [] })
+  assert.equal(none.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\nrunner\nqueue\n')
+})
+
+test('the model a session ran on: the lane\'s; on "default" the one Claude Code said it started on, else none', async () => {
+  const lane = world({ said: 'sonnet high off', runs: [{ model: 'claude-opus-5-5' }] })
+  assert.equal((await session(lane, 'x', 'build')).model, 'sonnet')                 // the lane's wins
+  const default_ = world({ said: 'default high off', runs: [{ model: 'claude-opus-5-5' }] })
+  assert.equal((await session(default_, 'x', 'build')).model, 'claude-opus-5-5')    // an Opus default: no retry on Opus
+  const unknown = world({ said: 'default high off' })
+  assert.equal((await session(unknown, 'x', 'build')).model, '')
 })

@@ -6,6 +6,9 @@ guessed", then on the parallel review: "yes and it should be a part of the dashb
 model, effort, and workflows toggle". To build after the night's merges (the new layout and the runner's error
 triage).
 
+> Since 2026-10-15 each runner has a plan line and a build line (specs/plan-build-split.md); the text below is the
+> one-line version it grew from.
+
 ## What you see
 
 One line in the RUNNERS card's SETTINGS card (since 2026-10-13; under the board's top before), per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾

@@ -1,88 +1,97 @@
-// The SETTINGS card, second in the RUNNERS card (Runners.tsx): the runners' session settings, a line each (the
-// maintainer, 2026-10-06: "I want to configure the claude model and effort from the devboard, for the sessions"): what
-// the runner's sessions (builds, fixes, rebases, the watchdog's doctors, the errors loop's triage), the bug runner's
-// and the tools runner's run on. The model and the effort are dropdowns ("I hoped the pickers for the model and effor
-// would be dropdowns"), the board's own (ui/Dropdown.tsx: a click opens the list over the board, nothing moves; a
-// click on an option picks it): the model from Claude Code's own list, the effort default to max; workflows a button,
-// on and off. "default" says which, known, not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's
-// default_model and default_effort). Narrow: the labels go, then the dropdowns take a line of their own. Beside the
-// dropdowns, what each runner's sessions are shows whole or not at all, the same on the three lines (the maintainer,
-// 2026-10-14, of three lines each cut to "builds, fixes…"). A session already running keeps its own; Watch says what
-// it runs on
-import type { BoardData } from '../model.ts'
+// The SETTINGS card, second in the RUNNERS card (Runners.tsx): the runners' session settings, a block each (the
+// maintainer, 2026-10-06: "I want to configure the claude model and effort from the devboard, for the sessions"; and
+// 2026-10-15, "those lower models can be good with a good plan": a plan line and a build line). A block is the runner's
+// name and what its sessions are, then its plan line (the plan sessions, the doctors, the triage: Opus) and its build
+// line (builds, fixes, rebases: Sonnet), each with its model and its effort, the build line with workflows too. The
+// model and the effort are dropdowns ("I hoped the pickers for the model and effor would be dropdowns"), the board's
+// own (ui/Dropdown.tsx: a click opens the list over the board, nothing moves; a click on an option picks it): the model
+// from Claude Code's own list, the effort default, by size (S medium, else high) to max; workflows a button, on and
+// off. "default" says which, known, not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's default_model
+// and default_effort). Narrow: the labels go, then the dropdowns take a line of their own. A session already running
+// keeps its own; Watch says what it runs on
+import type { BoardData, RunStage } from '../model.ts'
 import { pad, width as textWidth } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Dropdown, face } from '../ui/Dropdown.tsx'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { EdgeCard, EdgeHead } from '../ui/layers.tsx'
-import { LANES, options, shown, type Lane, type Part } from '../settings.ts'
+import { LANES, options, shown, STAGES, type Lane, type Part } from '../settings.ts'
 
 type OnSet = (lane: Lane, part: Part, value?: string) => void
 type SessionSettingsProps = { data: BoardData; width: number; models: string[]; onSet: OnSet }
 
 const NAME: Record<Lane, [string, string]> = { '': ['runner', 'builds, fixes, rebases, doctors, triage'], bugs: ['bug runner', 'builds, fixes, rebases'],
   tools: ['tools runner', 'builds, fixes'] }
-const NAMED = 14                                       // the runner's name, padded
+const NAMED = 14                                       // the runner's name and a line's name, padded
+
+// A stage line's dropdowns and button: what it holds, before it is laid out
+type Pick = { part: Part; label: 'model' | 'effort'; value: string; options: ReturnType<typeof options> }
+type Stageline = { stage: RunStage; picks: Pick[]; flows: string | null }
 
 // "builds, fixes run on": what that runner's sessions are
 const what = (lane: Lane) => NAME[lane][1] + ' run on'
 
-// A line's parts and how it lays out `width` wide: its dropdowns, its button's words, whether it is one line (inLine),
-// with the dropdowns' labels, its controls in a row under the words when not, and the room left for its words
-function layoutOf(lane: Lane, d: BoardData, width: number, models: string[]) {
+// A runner's two lines: the plan line's dropdowns, the build line's dropdowns and its workflows button
+function linesOf(lane: Lane, d: BoardData, models: string[]): Stageline[] {
   const s = shown(d)[lane]
-  const picks = [
-    { part: 'model' as const, value: s.model, options: options('model', models, s.model, d.default_model?.[lane] || '') },
-    { part: 'effort' as const, value: s.effort, options: options('effort', models, s.effort, d.default_effort?.[lane] || '') },
-  ]
-  const flows = 'workflows ' + (s.workflows ? 'on' : 'off')
-  // The dropdowns and the button, their gaps before each: with the labels ("model: …") or without
-  const room = (labelled: boolean) => picks.reduce((w, p) =>
-    w + 1 + textWidth(face({ ...p, label: labelled ? p.part : undefined })), 1 + textWidth(flows) + 4)
+  return STAGES.map((stage) => ({ stage, flows: stage === 'build' ? 'workflows ' + (s.workflows ? 'on' : 'off') : null,
+    picks: (['model', 'effort'] as const).map((label) => ({ part: `${stage}.${label}` as Part, label, value: s[stage][label],
+      options: options(label, models, s[stage][label], (label === 'model' ? d.default_model : d.default_effort)?.[lane] || '') })) }))
+}
+
+// How a line lays out `width` wide: whether it is one line (inLine), with the dropdowns' labels, or its controls in a
+// row under its name, or a line each
+function layoutOf(line: Stageline, width: number) {
+  const flows = line.flows ? 1 + textWidth(line.flows) + 4 : 0
+  const room = (labelled: boolean) => line.picks.reduce((w, p) =>
+    w + 1 + textWidth(face({ ...p, label: labelled ? p.label : undefined })), 1 + flows)
   const inLine = NAMED + room(false) <= width
   const labelled = inLine ? NAMED + room(true) <= width : room(true) <= width
-  const row = inLine || room(false) <= width             // else a line each, under the words
-  return { picks, flows, inLine, labelled, row, text: width - room(labelled) }
+  return { inLine, labelled, row: inLine || room(false) <= width }
 }
 
-// Its words fit whole beside the dropdowns, or it has a line of its own for them
-const fitsWhole = (lane: Lane, d: BoardData, width: number, models: string[]) => {
-  const l = layoutOf(lane, d, width, models)
-  return !l.inLine || NAMED + textWidth(what(lane)) <= l.text
-}
+type LineProps = { id: string; line: Stageline; width: number; onPick: (part: Part, value?: string) => void }
 
-type LineProps = { lane: Lane; d: BoardData; width: number; models: string[]; onSet: OnSet; whole: boolean }
-
-function Settings({ lane, d, width, models, onSet, whole }: LineProps) {
+// One line: its name, then its dropdowns and button beside it, or under it when the width is short
+function Stageline({ id, line, width, onPick }: LineProps) {
   const { Box, Button } = drawing().el
-  const id = 'set-' + (lane || 'runner') + '-'
-  const { picks, flows, inLine, labelled, row, text } = layoutOf(lane, d, width, models)
+  const { inLine, labelled, row } = layoutOf(line, width)
   const controls = [
-    ...picks.map((p) => <Dropdown key={id + p.part} label={labelled ? p.part : undefined} options={p.options} value={p.value}
-      onPick={(v: string) => onSet(lane, p.part, v)} />),
-    <Button key={id + 'workflows'} label={flows} onPress={() => onSet(lane, 'workflows')} />,
+    ...line.picks.map((p) => <Dropdown key={id + p.label} label={labelled ? p.label : undefined} options={p.options} value={p.value}
+      onPick={(v: string) => onPick(p.part, v)} />),
+    ...(line.flows ? [<Button key={id.replace(/-(plan|build)-$/, '-') + 'workflows'} label={line.flows}
+      onPress={() => onPick('workflows')} />] : []),
   ]
-  const words = (w: number) => <Line key={id + 'words'} width={w}
-    segs={[{ t: pad(NAME[lane][0], NAMED), b: true, c: 'inactive' }, ...(whole || !inLine ? [{ t: what(lane), d: true }] : [])]} />
+  const name = <Line key={id + 'name'} width={inLine ? NAMED : width} segs={[{ t: pad('  ' + line.stage, NAMED), d: true }]} />
   if (!inLine) {
     return <Box key={id + 'line'} flexDirection="column" width={width}>
-      {words(width)}
+      {name}
       {row ? <Box key={id + 'controls'} flexDirection="row" columnGap={1}><Box key={id + 'indent'} width={0} />{controls}</Box>
         : <Box key={id + 'controls'} flexDirection="column">{controls}</Box>}
     </Box>
   }
   return <Box key={id + 'line'} flexDirection="row" columnGap={1} width={width}>
-    <Box key={id + 'text'} width={text}>{words(text)}</Box>
+    <Box key={id + 'text'} width={NAMED}>{name}</Box>
     {controls}
   </Box>
 }
 
-// The card, `width` wide: its title line, then a line each. An EdgeCard, as the list cards: its dropdowns and buttons
+// A runner's block: its name and what its sessions are, then its plan line and its build line
+function Settings({ lane, d, width, models, onSet }: { lane: Lane; d: BoardData; width: number; models: string[]; onSet: OnSet }) {
+  const { Box } = drawing().el
+  const id = 'set-' + (lane || 'runner') + '-'
+  return <Box key={id + 'block'} flexDirection="column" width={width}>
+    <Line key={id + 'words'} width={width} segs={[{ t: pad(NAME[lane][0], NAMED), b: true, c: 'inactive' }, { t: what(lane), d: true }]} />
+    {linesOf(lane, d, models).map((line) => <Stageline id={id + line.stage + '-'} line={line} width={width}
+      onPick={(part, value) => onSet(lane, part, value)} />)}
+  </Box>
+}
+
+// The card, `width` wide: its title line, then a block each. An EdgeCard, as the list cards: its dropdowns and buttons
 // lie over no hit layer and take their own clicks where they are
 export function SessionSettings({ data: d, width, models, onSet }: SessionSettingsProps) {
   const iw = inside(width)
-  const whole = LANES.every((lane) => fitsWhole(lane, d, iw, models))   // all three lines say theirs, or none
   return <EdgeCard key="settings" width={width} head={<EdgeHead card="settings" title="settings" width={iw} />}>
-    {LANES.map((lane) => <Settings lane={lane} d={d} width={iw} models={models} onSet={onSet} whole={whole} />)}</EdgeCard>
+    {LANES.map((lane) => <Settings lane={lane} d={d} width={iw} models={models} onSet={onSet} />)}</EdgeCard>
 }

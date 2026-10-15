@@ -4,18 +4,20 @@
 // main when it can (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the tools' inbox (inbox/tools/: items and
 // removals, a groom's drop, a doctor's item) put in work.md and work.md put in order (runner/groom.py), pushed to main
 // alone; then its first item: a fresh worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
-// one build session there (runner/prompt-tools.md, the lane's settings), then toolsland.ts's check, landing or park.
+// a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
+// settings; plan.ts), then toolsland.ts's check, landing or park.
 // An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
 // ToolsWorld, the real one in toolsworld.mjs.
 import { applyInbox, type InboxWorld } from './inbox.ts'
-import { short } from './names.ts'
+import { short, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
+import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
 import { land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
 
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
-export type ToolsWorld = LandWorld & PassWorld & InboxWorld & {
+export type ToolsWorld = LandWorld & PassWorld & InboxWorld & Pick<PlanWorld, 'planFile'> & {
   firstItem(): { title: string; text: string }      // the first item of work.md's Queue on main (fetched first): its
                                                     // title and its whole text (tools-work.py first, text); both ''
                                                     // when none
@@ -25,14 +27,13 @@ export type ToolsWorld = LandWorld & PassWorld & InboxWorld & {
   freshTree(branch: string): boolean                // a new worktree of the repo at main on <branch>, the board's types
                                                     // copied in (Claude Code writes them where it loads the board)
   prompt(): string                                  // runner/prompt-tools.md
+  planPrompt(): string                              // runner/prompt-plan.md
 }
 
 // What a build came to: built (merged or parked), again later (nothing kept), or stopping (no worktree)
 export type Built = 'built' | 'again' | 'stopping'
 
-// A branch name's part from an item's title: "the-runner-in-typescript-step-7-the-buil"
-export const slugOf = (title: string) =>
-  title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '')
+export { slugOf }
 
 // tools/<slug>, or tools/<slug>-2, -3 … when a parked item keeps that branch
 export function freeBranch(w: Pick<ToolsWorld, 'branchExists'>, title: string) {
@@ -46,6 +47,16 @@ export function freeBranch(w: Pick<ToolsWorld, 'branchExists'>, title: string) {
 export const buildPrompt = (prompt: string, wt: string, branch: string, head: string, item: string) =>
   `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: your folder is ${wt}, on branch ${branch}, made from main ` +
   `at ${short(head)}. Your item: ${item}`
+
+// The plan session's task: runner/prompt-plan.md, then the runner's note (its folder, the plan's file, the build's words
+// when it found the last plan wrong)
+export const planPrompt = (prompt: string, wt: string, branch: string, head: string, file: string, wrong: string,
+  item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the ` +
+  `pr-watch repo's dev/ folder; your folder is ${wt}, on branch ${branch}, made from main at ${short(head)} (read in ` +
+  'it; edit and commit nothing). In place of WORK.md and DECISIONS.md read README.md, work.md (its intro and your item\'s ' +
+  'own text) and specs/ for your item. Never touch the live folder, its state/ or sessions/ (the plan file below ' +
+  'is the one thing you write there). Write the plan to ' +
+  `${file}.${wrong ? ` The build found your last plan wrong: ${wrong}. Correct the plan.` : ''} Your item: ${item}`
 
 // The tools' inbox put in work.md and work.md kept in the queue rule's order, in a worktree at main, as the feature
 // runner does its WORK.md (inbox.ts); the change pushed to main alone, its inbox files moved to done once it is there.
@@ -73,7 +84,7 @@ export function unreadSaid(w: ToolsWorld, heard: string) {
 }
 
 // One item, from a fresh worktree to merged or parked
-export async function buildItem(w: ToolsWorld, item: string): Promise<Built> {
+export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise<Built> {
   const branch = freeBranch(w, item)
   if (!w.freshTree(branch)) {
     w.say(`stopping: no worktree at ${w.wt} for ${branch} (see queue.log)`)
@@ -81,7 +92,21 @@ export async function buildItem(w: ToolsWorld, item: string): Promise<Built> {
   }
   w.flight(['build', '--item', item, '--branch', branch, '--by', 'runner'])
   w.say(`start: ${item}`)
-  const end = await w.session(buildPrompt(w.prompt(), w.wt, branch, w.head(w.wt), item), 'build')
+  const end = await planAndBuild(w, {
+    slug: slugOf(item), size: sizeOf(text),
+    planTask: (file, wrong) => planPrompt(w.planPrompt(), w.wt, branch, w.head(w.wt), file, wrong, item),
+    buildTask: (plan) => buildPrompt(w.prompt(), w.wt, branch, w.head(w.wt), item) + (plan ? planNote(plan, 'PARKED ') : ''),
+    fresh: (first) => {                              // a retry or a second build starts in a worktree of its own
+      if (first) return true
+      w.dropTree(branch)
+      return w.freshTree(branch)
+    },
+    stage: (note) => w.flight(['build', '--note', note]),   // the board's In flight says planning, then building
+  })
+  if (!end) {
+    w.say(`stopping: no worktree at ${w.wt} for ${branch} (see queue.log)`)
+    return 'stopping'
+  }
   if (end.result.startsWith('READY')) await land(w, item, branch)
   else if (end.result) parkItem(w, item, branch, `the build session says: ${end.result.slice(end.result.indexOf(' ') + 1)}`)
   else if (end.limited || end.offline) {            // nothing kept: built afresh
@@ -126,7 +151,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       return 'stopping'
     }
     if (w.pauseHere(item) || !ready(w, w.stop, '')) continue   // its "pause here", paused, or the health check red
-    const done = await buildItem(w, item)
+    const done = await buildItem(w, item, text)
     if (done === 'stopping') return 'stopping'
     if (done === 'again') built.again()
     nap(w, BETWEEN, w.stop)

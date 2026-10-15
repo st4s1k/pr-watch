@@ -49,7 +49,7 @@ Layout:
   update-skill itself is the maintainer's: `test_promptskills.py`) and `paths.py` (where every Python part finds the folders and the files they
   share; `ts/world.mjs`'s `folders` has the same); the tools runner: `tools-runner.sh` (a few lines: its loop runs in
   node, `ts/toolsloop.ts`), `prompt-tools.md` (its
-  build sessions' prompt) and `tools-work.py` (work.md's first item, a Queue line it cannot read, an item under Done
+  build sessions' prompt), `prompt-plan.md` (the plan sessions' prompt, every lane) and `tools-work.py` (work.md's first item, a Queue line it cannot read, an item under Done
   or parked);
   `tools-flight.py <stage>` (whoever builds a tools item says each stage: build, check, merge, live, done; `--by hand`);
   `groom.py` (the one order of every list, and the grooming: below); `docsweep.py` (the daily docs sweep's record and
@@ -66,7 +66,7 @@ Layout:
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `docsweep.json`, `sessions.json`, the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
@@ -86,11 +86,12 @@ Layout:
   its title line (stopped by you, Start); in it the NOW card, each runner's state a line, in columns: the names
   padded, the states at one x, its own use of the week right-aligned in the last column, the others' use, then the
   watchdog's line (`hooks/runnerrows.ts`, `hooks/components/Now.tsx`); under it the SETTINGS card, the runners'
-  session settings, a line each (the runner's sessions, the bug runner's, the tools runner's: model, effort, workflows, each
+  session settings, a block each (the runner's sessions, the bug runner's, the tools runner's), with a plan line and a
+  build line: model and effort, the build line's workflows too, each
   a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
-  setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort low to max; workflows on and off; written to
-  `state/sessions.json`); then the runner's
+  setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort default, by size (S medium, else high) to
+  max; workflows on and off; written to `state/sessions.json`); then the runner's
   banner, Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
   doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
@@ -406,9 +407,22 @@ starts and keeps them to its end: `--model` and `--effort` (none for default: Cl
 allows one workflow, for its review step only. No session may set a wakeup or a timer (`--disallowedTools`
 ScheduleWakeup, CronCreate, CronDelete): `claude -p` stays up until a wakeup fires, so the runner waits for nothing
 (found 2026-10-10: a build said READY at 23:57 and was still up at 00:14). What it runs on is in
-`sessions/<answer>.how` (Watch's header; its lane on a second line, the runner whose own Pause holds it on a third) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
+`sessions/<answer>.how` (Watch's header; its first line starts with its stage, "build · opus · high · workflows off";
+its lane on a second line, the runner whose own Pause holds it on a third; a build that follows plan sessions or failed
+builds names their answer files on a fourth and a fifth, for what the item cost: `usage/buildcost.py`, the board's
+`reader/buildcosts.ts`) and at the end of its queue.log line ("· opus · xhigh · workflows off"); the model and effort Claude
 Code started it on, from its init event, in `sessions/<answer>.model` and `.effort` (`runner/live.py`), for the dev
 board's "default (Opus 5.5)" and "default (xhigh)".
+Plan and build (2026-10-15, the maintainer: "those lower models can be good with a good plan, and faster and cheaper";
+specs/plan-build-split.md): each lane has a plan line (default Opus) and a build line (default Sonnet), the effort "by
+size" (S medium, else high). For an item of size M or larger a plan session (`runner/prompt-plan.md`, label `plan`, the
+plan line; the doctors, triage and groom use that line too) writes the plan to `state/plans/<lane>-<slug>.md` and the
+build session (the build line, also fixes, rebases, docs sweeps) follows it, test first (`ts/plan.ts`, used by
+`ts/buildloop.ts` and `ts/toolsloop.ts`); an S item has no plan session. A build that finds the plan wrong ends
+"plan wrong: <why>" and gets one more plan and one more build. A build or fix that fails (FAILED, PARKED or no result;
+`ship.ts`'s and `toolsland.ts`'s fix that leaves its check failing too) gets one more session on Opus, high, in a clean
+folder, then today's path (stop, park); none when it ran on Opus already. The review subagent of an M, L or XL item runs
+on Opus, high. The tools runner's In flight row says "planning", then "building" in its note.
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does

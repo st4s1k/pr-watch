@@ -40,7 +40,8 @@ export function sessionWorld(given, dir, got) {
     held: f.held,
     guard: guardSettings(f.t),
     now: () => new Date(),
-    settings: () => settingsOf(python(join(f.t, 'runner', 'settings.py'), f.lane, '--says-default').out),
+    settings: (stage, size) => settingsOf(python(join(f.t, 'runner', 'settings.py'), f.lane, '--stage', stage,
+      ...(size ? ['--size', size] : []), '--says-default').out),
     answerFile: (label) => {
       mkdirSync(join(f.t, 'sessions'), { recursive: true })
       return join(f.t, 'sessions', `${fileStamp(new Date())}-${label}.txt`)
@@ -55,6 +56,7 @@ export function sessionWorld(given, dir, got) {
   }
 }
 
-// A Claude session in <dir> for a part that runs in node (the errors loop, the groom): session(<task>, <label>), the
-// paths in its task this clone's (world.mjs's fillPrompt)
-export const sessionIn = (f, dir) => (task, label) => session(sessionWorld(f, dir, ''), fillPrompt(task, f), label)
+// A Claude session in <dir> for a part that runs in node (the errors loop, the groom): session(<task>, <label>, <opts>),
+// the paths in its task this clone's (world.mjs's fillPrompt)
+export const sessionIn = (f, dir) => (task, label, opts) =>
+  session(sessionWorld(f, dir, ''), fillPrompt(task, f), label, opts)

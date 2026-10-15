@@ -44,7 +44,8 @@ export function shipWorld(f, end = '') {
     park,
     say: sayer(f),
     sleep,
-    session: (task, label) => session(sessionWorld({ ...f, held }, f.repo, end), fillPrompt(task, f), label),
+    session: (task, label, opts) =>
+      session(sessionWorld({ ...f, held }, f.repo, end), fillPrompt(task, f), label, opts),
     hold: (step) => {                                // its holder: this node, so a node that died lets go
       hold(lockWorld(f), lock, String(process.pid), { who: f.who, ...step })
       held = lock

@@ -2,7 +2,8 @@
 // session for each check that fails, then the push and the release under the ship lock (push.ts); shipping never
 // waits for the full suite (the tests job tests each release). A check that timed out twice on a file, or a fix folder
 // that could not be checked out, stops the ship with no fix session: the runner stops, the watchdog's doctor looks.
-// Still failing after its fix session, or a fix session that did not finish: the item is parked (park.ts, found by
+// A fix session that does not finish or leaves the check failing gets one more, on Opus, high (none when it ran on
+// Opus). Still failing after those, or a fix session that did not finish: the item is parked (park.ts, found by
 // the title its build started with) and the queue goes on. A fix session stopped by the account's usage limit is
 // tried again once the limit resets (limitwait.ts), never parked. Pure: the runner's world comes in as a ShipWorld,
 // the real one in shipworld.mjs.
@@ -10,11 +11,13 @@ import { docsCheck, type DocsWorld } from './docs.ts'
 import { shown } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
+import type { SessionEnd, SessionOpts } from './session.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
 
 export const NAMED = 3                              // the files a park names, at most
 
 export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & {
+  session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in ../pr-watch
   dev: string                                       // the build folder: the next item is being built in it
 }
 
@@ -49,7 +52,8 @@ export const fixPrompt = (wrong: Wrong, fix: string, dev: string) => `${wrong.sa
 // <sha> checked, fixed once for each check that fails, pushed and released; <title>: its item's title as its build
 // started ('': by its subject)
 export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipped> {
-  const fixed: Wrong['check'][] = []               // the checks a fix session was started for
+  const fixed = new Map<Wrong['check'], boolean>() // the checks a fix session was started for: true when none is left
+                                                    // to try (it ran on Opus, or it was the Opus retry)
   for (;;) {
     const check = syntaxCheck(w, sha)
     if (check.timedOut) {                           // no syntax error: no fix session
@@ -60,14 +64,24 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     if (docs === null) return 'stopping'
     const wrong = check.bad.length ? notParsing(sha, check.bad, check.log) : docs ? docsFailing(sha, docs) : null
     if (!wrong) break
-    if (fixed.includes(wrong.check)) {
+    const tried = fixed.get(wrong.check)
+    if (tried) {
       if (park(w, sha, wrong.still, title)) return 'parked'
       w.say('  still failing after a fix session: stopping')
       return 'stopping'
     }
-    fixed.push(wrong.check)
-    w.fixTree(sha)
-    const end = await w.session(fixPrompt(wrong, shown(w.fix), shown(w.dev)), 'fix')
+    const mend = (retry: boolean) => {
+      w.fixTree(sha)
+      return w.session(fixPrompt(wrong, shown(w.fix), shown(w.dev)), 'fix', { retry })
+    }
+    let end = await mend(tried === false)           // false: the first fix did not make it pass
+    let last = tried === false || /opus/i.test(end.model)
+    if (!last && !end.limited && !end.offline && !end.result.startsWith('READY')) {
+      w.say('  the fix session did not finish: one more, on Opus, high')
+      end = await mend(true)
+      last = true
+    }
+    fixed.set(wrong.check, last)
     if (end.result.startsWith('READY')) {
       sha = end.result.split(/\s+/)[1] || sha
       continue
@@ -75,7 +89,7 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     if (end.limited) {
       w.say(`  the usage limit stopped the fix session: the check ${end.limitWait.again}`)
       w.sleep(end.limitWait.seconds)
-      fixed.pop()                                   // it gets a fix session of its own again
+      fixed.delete(wrong.check)                     // it gets a fix session of its own again
       continue
     }
     const why = `the fix session did not finish (${end.result || 'no result line'}); log ${wrong.log}`

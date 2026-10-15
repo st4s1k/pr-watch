@@ -278,3 +278,31 @@ test("the runner's own TypeScript in the board (its reader, the state files) res
     assert.equal(w.steps.includes('restart'), restarts, file)
   }
 })
+
+test('a fix on a cheaper model that leaves the check failing, or does not finish: one more fix on Opus, high, then landed', async () => {
+  for (const first of [{ result: 'READY abc fix', model: 'sonnet' }, { result: 'PARKED not sure', model: 'sonnet' },
+    { result: '', model: 'sonnet' }]) {
+    const w = toolsKit()
+    w.checks = [false, ...(first.result.startsWith('READY') ? [false] : []), true]
+    w.sessions = [first, { result: 'READY abd fix' }]
+    await land(w, ITEM, BRANCH)
+    assert.deepEqual(w.opts, [{ retry: false }, { retry: true }], first.result)
+    assert.ok(w.steps.includes('push'), first.result)
+    assert.ok(w.flights.some((f) => f.includes('one more fix session, on Opus')), first.result)
+    assert.equal(w.steps.filter((s) => s === 'clean tree').length, 1, first.result)    // the Opus fix starts from the commit
+  }
+})
+
+test('the Opus fix that leaves it failing too, or a fix that ran on Opus: parked, no third fix', async () => {
+  const w = toolsKit()
+  w.checks = [false, false, false]
+  w.sessions = [{ result: 'READY abc fix', model: 'sonnet' }, { result: 'READY abd fix' }]
+  await land(w, ITEM, BRANCH)
+  assert.equal(w.opts.length, 2)
+  assert.ok(w.said.some((l) => l.includes('after a fix session')))
+  const opus = toolsKit()
+  opus.checks = [false, false]
+  opus.sessions = [{ result: 'READY abc fix' }]
+  await land(opus, ITEM, BRANCH)
+  assert.equal(opus.opts.length, 1)
+})

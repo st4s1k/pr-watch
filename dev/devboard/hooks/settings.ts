@@ -1,16 +1,24 @@
-// The runners' session settings (specs/session-settings.md): per runner (the runner, the bug runner, the tools
-// runner) its sessions' model (Claude Code's own list, /config's model row, never typed in), effort (default, low to
-// max) and workflows (on or off). A pick from the board's model or effort dropdown, or a press on workflows, shows at
+// The runners' session settings (specs/session-settings.md, specs/plan-build-split.md): per runner (the runner, the bug
+// runner, the tools runner) two lines, plan and build, each with its sessions' model (Claude Code's own list, /config's
+// model row, never typed in) and effort (default, by size, low to max), and workflows (on or off, the build line's).
+// A pick from the board's model or effort dropdown of either line, or a press on workflows, shows at
 // once; settingsio.ts writes state/sessions.json SETTINGS_MS after the last of a run of presses, whole, the latest
 // last; runner/settings.py reads it as each session starts. Pure, no $.
-import type { BoardData, SessionSetting, Settings } from './model.ts'
+import type { BoardData, SessionSetting, Settings, RunStage, StageSetting } from './model.ts'
 
 export type Lane = '' | 'bugs' | 'tools'
 export const LANES: Lane[] = ['', 'bugs', 'tools']
-export type Part = 'model' | 'effort' | 'workflows'
+export const STAGES: RunStage[] = ['plan', 'build']
+export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows'
 
-export const EFFORTS = ['default', 'low', 'medium', 'high', 'xhigh', 'max']
-export const DEFAULT: SessionSetting = { model: 'default', effort: 'default', workflows: false }
+// "by-size" is stored; the board says "by size (S medium, else high)"
+export const EFFORTS = ['default', 'by-size', 'low', 'medium', 'high', 'xhigh', 'max']
+export const BY_SIZE = 'by size (S medium, else high)'
+// The plan line on Opus and the build line on Sonnet, each by size (the maintainer, 2026-10-15: "those lower models
+// can be good with a good plan, and faster and cheaper", "choose apropriate efforts")
+export const DEFAULT_STAGE: Record<RunStage, StageSetting> = { plan: { model: 'opus', effort: 'by-size' },
+  build: { model: 'sonnet', effort: 'by-size' } }
+export const DEFAULT: SessionSetting = { plan: DEFAULT_STAGE.plan, build: DEFAULT_STAGE.build, workflows: false }
 export const SETTINGS_MS = 300
 
 // What the board shows: the read's settings, else the defaults
@@ -21,15 +29,17 @@ export const shown = (d: BoardData | null): Settings =>
 // first when the list lacks it (not read yet, or gone from it); "default" says which ("default (Opus 5.5)", "default
 // (xhigh)": the maintainer, "devboard default should mention which default", "why isn't the effort showing default")
 export function options(part: 'model' | 'effort', models: string[], now: string, which: string) {
-  const values = part === 'effort' ? EFFORTS : models.length ? models : [DEFAULT.model]
-  return (values.includes(now) ? values : [now, ...values])
-    .map((value) => (value === 'default' ? { value, label: 'default (' + (which || 'not known yet') + ')' } : { value }))
+  const values = part === 'effort' ? EFFORTS : models.length ? models : ['default']
+  return (values.includes(now) ? values : [now, ...values]).map((value) =>
+    value === 'default' ? { value, label: 'default (' + (which || 'not known yet') + ')' }
+      : value === 'by-size' ? { value, label: BY_SIZE } : { value })
 }
 
-// One part set: the model or the effort to the value picked, workflows on and off
+// One part set: a line's model or effort to the value picked, workflows on and off
 export function changed(s: SessionSetting, part: Part, value?: string): SessionSetting {
   if (part === 'workflows') return { ...s, workflows: !s.workflows }
-  return value ? { ...s, [part]: value } : s
+  const [stage, key] = part.split('.') as [RunStage, 'model' | 'effort']
+  return value ? { ...s, [stage]: { ...s[stage], [key]: value } } : s
 }
 
 // The settings the board's presses set, and their writes: `seq` counts the presses, `written` the last one on disk

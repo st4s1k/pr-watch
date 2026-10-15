@@ -13,6 +13,7 @@ import { clashWorld } from './clashworld.mjs'
 import { hold } from './hold.ts'
 import { nowNamed } from './inbox.ts'
 import { lockWorld } from './lockworld.mjs'
+import { planWorld } from './planworld.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
 import { passWorld } from './waitsworld.mjs'
@@ -61,12 +62,13 @@ export function toolsWorld(f) {
   }
   return {
     ...pass,
+    ...planWorld(f),
     t,
     wt,
     flight: (args) => {
       runner('tools-flight.py', ...args)
     },
-    session: (task, label) => sessionIn(f, inTree())(task, label),   // in the worktree's tools: its paths as here
+    session: (task, label, opts) => sessionIn(f, inTree())(task, label, opts),   // in the worktree's tools: its paths as here
     prompt: () => readText(join(t, 'runner', 'prompt-tools.md')),
     read: readText,
     head: (dir) => gitOut(dir, 'rev-parse', 'HEAD'),
@@ -119,6 +121,12 @@ export function toolsWorld(f) {
     dropTree,
     deleteBranch: (branch) => {
       git(repo, 'branch', '-q', '-D', branch)
+    },
+    cleanTree: () => {                               // a fix cut short left it half done
+      if (!isDir(wt)) return
+      git(wt, 'rebase', '--abort')
+      git(wt, 'reset', '-q', '--hard')
+      git(wt, 'clean', '-fdq')
     },
     keepLeft: () => {
       if (!isDir(wt)) return

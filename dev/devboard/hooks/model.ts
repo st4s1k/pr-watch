@@ -200,13 +200,13 @@ export type RunnerSession = {
   how?: string                  // what it runs on: "opus · xhigh · workflows off"
 }
 
-// A runner's session settings (runner/settings.py, state/sessions.json): the model (Claude Code's own name; "default"),
-// the effort (low to max), workflows (on: the build's review as one workflow). "" the runner's, bugs the bug runner's,
-// tools the tools runner's (a read from before it may lack them: the defaults)
-export type SessionSetting = { model: string; effort: string; workflows: boolean }
+// A runner's session settings (runner/settings.py, state/sessions.json): a plan and a build line (model, effort: "by-size"
+// is S medium, else high), workflows. "" the runner's, bugs the bug runner's, tools the tools runner's
+export type StageSetting = { model: string; effort: string }
+export type RunStage = 'plan' | 'build'
+export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean }
 export type Settings = { '': SessionSetting; bugs: SessionSetting; tools: SessionSetting }
-// Which model or effort "default" is, a lane each, in words; "" not known yet
-export type Defaults = { '': string; bugs: string; tools?: string }
+export type Defaults = { '': string; bugs: string; tools?: string }   // which model or effort "default" is, a lane each
 
 export type OtherSession = {
   name: string

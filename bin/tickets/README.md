@@ -3,8 +3,8 @@
 My tickets: the Jira tickets assigned to you, done or not, for the dashboard's My tickets tab
 (`dashboard/ui/mytickets/`). It reads Jira after a check of the watcher, at most once every 5 minutes, and at once
 when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Start on a
-To Do ticket starts PR Watch's own Claude session on it (`start.py`), and Build it moves the ticket from To Do to In
-Progress (`move.py`): its one write to Jira. A click on the row of a ticket that session holds opens its card
+To Do ticket starts PR Watch's own Claude session on it (`start.py`); once it runs, the next check moves the ticket
+from To Do to In Progress (`move.py`): its one write to Jira. A click on the row of a ticket that session holds opens its card
 (`card.py`): you answer its question there (`answer.py`) and stop it (`stop.py`). My tickets' flow does Start, Build
 it and the draft PR's Ready by itself, each while its switch is on (`flow.py`; all off by default). Your instructions,
 Settings › Tickets' list of your own files, skills and texts (`instructions.py`), come on top of its skill at each
@@ -19,10 +19,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 - From core: `core.jira` through the host (`login`, `call`; the fake in tests), `core.files` (files written whole),
   `core.clock` (stamps, "14:41", "Tue 14 Oct"), `core.log` (`one_line`).
-- From the host: `check` (after each check of the watcher), `jira` (the reads, Build it's move, and the look before
-  the push), `github` (`gh`: the branches on origin, and whether a subtask's PR is over), `log` (actions.log: Start,
-  Build it, the move, a session that ended, a stop before the push, the next subtask), `report` / `recovered` (the
-  Errors panel, sources "Jira" and "My tickets").
+- From the host: `check` (after each check of the watcher), `jira` (the reads, the move once a session starts, and the
+  look before the push), `github` (`gh`: the branches on origin, and whether a subtask's PR is over), `log`
+  (actions.log: Start, Build it, the move, a session that ended, a stop before the push, the next subtask), `report` /
+  `recovered` (the Errors panel, sources "Jira" and "My tickets").
 - From the dashboard, for the tab: `on(config)`, who is on each ticket from its side, `{key: {kind: what}}`: `"pr":
   {repo, number}` for your PR that names the key, `"session": its name` for a Claude session of yours on it,
   `"work": the folder's key` for your WORK.md in the tickets folder, `"teammate": {repo, number, author}` for a
@@ -108,8 +108,9 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/starts.json`: PR Watch's own sessions on your tickets, one per story, written whole under its
   lock (`starts.py`): `{STORY: {key, title, repo, why, state, at}}`. A ticket that is no subtask is its own story.
   `state` is `starting` (Start was pressed), `started` (with `session`, `name`, `tmux`, `where`, `kind`, `model`,
-  `effort`), `failed` or `ended` (with `error`; `byYou` after Stop on the card). Build it adds `build` (when, kept before the message goes), `moved`
-  (the move in words) and, while Claude Code holds the message for your approval, `held` (its notice). `sprint`: the
+  `effort`), `failed` or `ended` (with `error`; `byYou` after Stop on the card). `moved`: the move in words, once its
+  session ran. Build it adds `build` (when, kept before the message goes) and, while Claude Code holds the message
+  for your approval, `held` (its notice). `sprint`: the
   active sprint the ticket was in at its start. `waiting`: the story's other subtasks you pressed Start on while
   this one holds the story; `after`: the subtask this one came after. `auto`: `plan` when the flow's Plan started it,
   not your Start (your Start on a failed one keeps it, so Plan still waits); `byPlan`: the waiting ones Plan put
@@ -205,11 +206,15 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   and question go. A repo not watched, the same repo, or a ticket whose draft PR is open is refused, with why. The
   old session ends only just before the new one launches; a start that fails keeps it, and Start then starts it
   there again (`start.moving()`). Stop, or a start that never finishes, ends the old session too (`end_moved()`).
-- **Build it** shows on a plan that is ready (`planned`). It tells the session first; when that went, it moves the
-  ticket to In Progress, only from To Do (`move.py`: the transition to In Progress by name, else the first into "in
-  progress"). A message that did not reach the session moves nothing and the row says why. One Claude Code holds
-  for your approval: the row says "Approve Build it in its session", and the move waits until the session says it
-  builds (`sweep()`). A second press while the first tells is refused.
+- **The move** (`move.at_start()`, after each check, also outside the working hours): once a start's session runs
+  (`started`), by Start or by Plan, the ticket moves to In Progress, only from To Do (`move.py`: the transition to In
+  Progress by name, else the first into "in progress"). The start keeps the words in `moved`, so it moves once: Build
+  it, Stop, an ended session and a Resume move nothing. A Jira call that failed keeps nothing: it shows in the
+  Errors panel, and the next check tries again. A subtask that waits moves when its own session starts.
+  Settings › Tickets' In Progress when it starts (`tickets.in_progress_at_start`, on by default) turns it off.
+- **Build it** shows on a plan that is ready (`planned`). It tells the session. A message that did not reach the
+  session says why on the row. One Claude Code holds for your approval: the row says "Approve Build it in its
+  session". A second press while the first tells is refused.
 - The row (`own.py`): "Starting its session", "Planning · reading the ticket", "Asks you: …", "Plan ready · 4
   criteria" with Build it, "Building · tests, 3 of 4 criteria", "Draft PR #201 · private review" (a link to its card).
   One that could not start says why, with Start; one whose session ended, with Resume (`sweep()` finds it as the tab
@@ -224,8 +229,8 @@ working hours only (automatic work), with a Jira login: Build, Ready, then Plan,
 to the Errors panel, and the others still run).
 The switches are the stepper at the top of the tab (`dashboard/ui/mineflow/`, the tab's answer's `"flow"`:
 `flow.switches()`); the page turns one as My PRs' are turned (`pr-watch-ctl.sh ticket-plan-on`, …: `prwatch.py
-set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. The two numbers are in Settings ›
-Tickets; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
+set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. The two numbers and In Progress
+when it starts (`flow.moves()`) are in Settings › Tickets; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
 
 - **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each story, and
   each ticket of its own, with a To Do ticket of your active sprints that nobody is on and that no open "is blocked
@@ -244,7 +249,7 @@ Tickets; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as
   rows say so on hover. Plan tries that ticket again an hour later, or at once when you press Start on it, and goes
   on once it starts, leaves your open tickets, or someone else is on it.
 - **Build** (`auto_build`, `autobuild.py`): a plan that waits for Build it is built as if you had pressed it, for a
-  ticket of up to `build_max_points` points (default 3). The session is told first, then the one Jira move. A ticket
+  ticket of up to `build_max_points` points (default 3). The session is told, as by Build it. A ticket
   with more points, or with none, waits for your Build it; so does one you claimed. One its session did not get goes
   to the Errors panel, and the next check tries again.
 - **Ready** (`auto_ready`, `autoready.py`): the draft PR is marked ready for review (`gh pr ready`) once My PRs'

@@ -50,8 +50,9 @@ and the session asks. Your answer steers it. A PR comment your answer asks for, 
 the ticket's folder for you to post: PR Watch writes nothing to Jira but the one move below. Name another repo PR
 Watch watches in your answer, and the session moves there. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
-**Build it**. Build it tells the session to build, and moves the ticket from To Do to In Progress: PR Watch's one write
-to Jira. The session then opens a draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could
+**Build it**. Once the session starts, the next check moves the ticket from To Do to In Progress: PR Watch's one
+write to Jira (Settings › Tickets › **In Progress when it starts**). Build it tells the session to build. The session
+then opens a draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
 review, **Implementing a ticket**. It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
 step still needs your yes, its row says *"Approve in its session"* in amber: press **Open terminal** on its card.

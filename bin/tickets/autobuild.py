@@ -1,6 +1,6 @@
 """Build by itself, the second step of My tickets' flow (flow.BUILD): after each check, inside the working hours, a
 plan that waits for Build it (situation.py's "plan ready") is built as if you had pressed Build it (start.build(): its
-session told first, then the one Jira move), for a ticket of up to Settings' points (flow.max_points(), 3 by default).
+session told), for a ticket of up to Settings' points (flow.max_points(), 3 by default).
 A ticket with more points, or with none, waits for your Build it, as with Build off; so does one you claimed. A Build
 its session did not get goes to the Errors panel, and the next check tries again."""
 from __future__ import annotations

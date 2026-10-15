@@ -1,8 +1,14 @@
 // Sessions, folded to its title line at first (a click on it opens it: folds.ts): the runners' own Claude sessions
-// (a click on one's name, lit under the pointer, follows it in a window of its own: register.tsx openSession; End on
-// each, after a question) and your pr-watch sessions, busy first; the installed PR Watch's own sessions are no
-// development and are not here. Its title line holds Log, which opens and closes the runner's log under it
-import type { BoardData, OtherSession, RunnerSession } from '../model.ts'
+// and your pr-watch sessions, busy first, then a blue › line that opens the other Claude sessions on this Mac (the
+// installed PR Watch's reviews among them: no development, so apart). A click on any session's name, lit under the
+// pointer, follows it in a window of its own (register.tsx openSession); End on each asks first (a runner's:
+// register.tsx endSession; yours and the others: sessionsio.ts). A name Claude Code made up shows the first words of
+// the session's first request (reader/firstask.ts). Its title line holds Clean up, while one of your sessions is
+// idle and was not named by hand (cleanup.ts), and Log, which opens and closes the runner's log under it
+import { cleanable } from '../cleanup.ts'
+import { AWAY } from '../folds.ts'
+import type { BoardData, Followed, OtherSession, RunnerSession } from '../model.ts'
+import { hex } from '../palette.ts'
 import { span, type Seg } from '../text.ts'
 import { Eyebrow, inside, shut } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
@@ -11,7 +17,7 @@ import { BoardCard } from '../ui/layers.tsx'
 import { busyDot } from '../ui/segs.ts'
 
 type SessionsProps = { data: BoardData; width: number; wide: boolean; onLog: () => void; onEnd: (s: RunnerSession) => void
-  onOpen: (s: RunnerSession) => void }
+  onOpen: (s: Followed) => void; onPress: () => void }
 type Row = { name: string; state: string; minutes?: number; detail?: string; folder?: string }
 
 // One session: its dot (a busy one pulses), its name (`link`: a plain Button that opens it), its state and age; under
@@ -45,18 +51,39 @@ function runnerRows(s: RunnerSession, w: number, onEnd: SessionsProps['onEnd'], 
   { key: 'open-' + s.pid, label: '', onPress: () => onOpen(s) })
 }
 
-export function Sessions({ data: d, width, wide, onLog, onEnd, onOpen }: SessionsProps) {
+// One of your sessions or one elsewhere: its name opens it, End ends it (sessionsio.ts asks first)
+function otherRows(o: OtherSession, w: number, onOpen: SessionsProps['onOpen'], onPress: () => void) {
+  if (!o.pid) return session('s-' + o.name, w, o)
+  return session('s-' + o.pid, w, o, false, o.sid ? [{ key: 'end-o-' + o.pid, label: 'End', onPress }] : undefined,
+    { key: 'open-o-' + o.pid, label: '', onPress: () => onOpen({ pid: o.pid, label: o.name }) })
+}
+
+// The blue › line: the other Claude sessions on this Mac, listed under it once it is pressed
+function awayRows(s: { away?: OtherSession[]; elsewhere?: number }, w: number, onOpen: SessionsProps['onOpen'], onPress: () => void) {
+  const n = s.away?.length ?? s.elsewhere ?? 0
+  if (!n) return []
+  const { palette } = drawing()
+  const words = n + ' other Claude session' + (n > 1 ? 's' : '') + ' on this Mac'
+  const line = <Line key="away" width={w} segs={[{ t: shut(AWAY) ? '›' : '▾', c: hex(palette.blue) }, { t: ' ' }]}
+    link={{ key: 'away', label: words, onPress }} />
+  return [line, ...(shut(AWAY) ? [] : sorted(s.away || []).flatMap((o) => otherRows(o, w, onOpen, onPress)))]
+}
+
+const sorted = (list: OtherSession[]) => [...list].sort((a, b) => (ORDER[a.state] ?? 1) - (ORDER[b.state] ?? 1) || a.minutes - b.minutes)
+
+export function Sessions({ data: d, width, wide, onLog, onEnd, onOpen, onPress }: SessionsProps) {
   const iw = inside(width)
   const s = d.sessions || { runner: [], other: [] }
   const count = (state: string) => s.other.filter((o) => o.state === state).length   // the runners are busy too ("also 0 busy" beside two)
   const rest = s.other.length - count('busy') - count('idle')
   const head = <Eyebrow key="ses-h" width={iw} title="Sessions"
     extra={s.runner.length + count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') + ' · runner ' + s.runner.length}
-    buttons={[{ key: 'log', label: 'Log', onPress: onLog }]} fold="sessions" />
+    buttons={[...(cleanable(s).length ? [{ key: 'cleanup', label: 'Clean up', onPress }] : []), { key: 'log', label: 'Log', onPress: onLog }]}
+    fold="sessions" />
   if (shut('sessions')) return <BoardCard key="sessions" width={width} head={head} />
   const { Box } = drawing().el
   const gw = wide ? Math.floor((iw - 2) / 2) : iw
-  const others = [...s.other].sort((a: OtherSession, b: OtherSession) => (ORDER[a.state] ?? 1) - (ORDER[b.state] ?? 1) || a.minutes - b.minutes)
+  const others = sorted(s.other)
   const shown = others.slice(0, SHOWN)
   const idle = d.testing ? 'The suite runs without a Claude session.' : d.tests_job && d.tests_job.state === 'running'
     ? 'The tests job runs without a Claude session.' : 'No runner session now.'
@@ -65,10 +92,9 @@ export function Sessions({ data: d, width, wide, onLog, onEnd, onOpen }: Session
       <Box key="groups" flexDirection={wide ? 'row' : 'column'} columnGap={wide ? 2 : undefined}>
         <Group key="g-runner" width={gw} title="Runners" count={s.runner.length} empty={idle} rows={s.runner.flatMap((r) => runnerRows(r, gw, onEnd, onOpen))} />
         <Group key="g-yours" width={gw} title="Your pr-watch sessions" count={s.other.length} empty="None open." rows={[
-          ...shown.flatMap((o) => session('s-' + (o.pid || o.name), gw, o)),
+          ...shown.flatMap((o) => otherRows(o, gw, onOpen, onPress)),
           ...(others.length > shown.length ? [<Line key="more" width={gw} segs={[{ t: (others.length - shown.length) + ' more', d: true }]} />] : []),
-          ...(s.elsewhere ? [<Line key="elsewhere" width={gw}
-            segs={[{ t: '+ ' + s.elsewhere + ' other Claude session' + (s.elsewhere > 1 ? 's' : '') + ' on this Mac', d: true }]} />] : []),
+          ...awayRows(s, gw, onOpen, onPress),
         ]} />
       </Box>
     </BoardCard>

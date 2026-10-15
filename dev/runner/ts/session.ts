@@ -128,10 +128,19 @@ export const resultOf = (answer: string) =>
 // nothing (2026-10-10: a build said READY at 23:57, its 20 min wakeup kept it up to 00:14, a doctor ended it)
 export const NO_WAKEUPS = 'ScheduleWakeup,CronCreate,CronDelete'
 
-// claude's arguments: the prompt, the session to go on in, the lane's model and effort, no wakeups, the screen
-// guard's settings
-export const claudeArgs = (prompt: string, sid: string, s: Settings, guard: string) => ['-p', prompt,
-  ...(sid ? ['--resume', sid] : []), ...(s.model ? ['--model', s.model] : []), '--permission-mode', 'auto',
+// The session's name by its job, so the dev board's Sessions card and /resume say what each one is (the maintainer,
+// 2026-10-15: "I want normal, descriptive names/suffixes", over pr-watch-ef and pr-watch-e0): the label picks it, then
+// the lane
+export function sessionName(lane: string, label: string) {
+  if (label === 'doctor' || label === 'triage') return 'pr-watch-' + label
+  if (label === 'docsweep') return 'pr-watch-docs'
+  return lane === 'tools' ? 'pr-watch-tools' : lane === 'bugs' ? 'pr-watch-bugfix' : 'pr-watch-build'
+}
+
+// claude's arguments: the prompt, the session to go on in, its name, the lane's model and effort, no wakeups, the
+// screen guard's settings
+export const claudeArgs = (prompt: string, sid: string, s: Settings, guard: string, name = '') => ['-p', prompt,
+  ...(sid ? ['--resume', sid] : []), ...(name ? ['--name', name] : []), ...(s.model ? ['--model', s.model] : []), '--permission-mode', 'auto',
   ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose',
   '--disallowedTools', NO_WAKEUPS, '--settings', guard]
 
@@ -170,7 +179,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live.py saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
-    await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard))
+    await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label)))
     result = resultOf(w.read(answer))
     if (result) break
     const on = goesOn(w, answer)

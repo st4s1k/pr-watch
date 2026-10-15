@@ -20,6 +20,7 @@ export const paths = {
   queue: '/run-queue.sh',
   errorwatch: '/runner/errorwatch.py',
   follow: '/runner/follow.py',
+  endsession: '/runner/endsession.py',
   sessions: '/state/sessions.json',
   gate: '/state/gate.json',
 }

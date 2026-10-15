@@ -11,7 +11,7 @@
 // sessions) it does nothing.
 import { atom, read as readState, update } from 'claude-code'
 import type { Elements, EngineInterface, On } from 'claude-code'
-import type { RunnerSession } from './model.ts'
+import type { Followed, RunnerSession } from './model.ts'
 import { Board, type BoardActions } from './components/Board.tsx'
 import { TakeOver } from './components/TakeOver.tsx'
 import { PAD, Pane } from './components/Pane.tsx'
@@ -34,6 +34,7 @@ import { registerSuitePane } from './suitepane.tsx'
 import { forgetLaid, laidFor } from './laid.ts'
 import { paletteFor } from './palette.ts'
 import { endQuestion } from './prompts.ts'
+import { END, KEEP, registerSessions } from './sessionsio.ts'
 import { board, changedByPress, letGo, look, moveList, openDropdown, PANE, paths, pickChart, pickRows, select, shown, statusText, SUITE,
   toggle, view } from './state.ts'
 import { fresh, type Note } from './toasts.ts'
@@ -46,8 +47,6 @@ const COMMANDS = [
   { name: 'devboard', description: 'Open the dev board: the item in flight, usage, queue, releases, sessions' },
   { name: 'progress', description: 'How the runners do: released, running now, what needs your answer, usage', argumentHint: '[--peek] [--all] [--since ISO]' },
 ]
-const KEEP = 'Keep it running'
-const END = 'End it'
 
 // What a toast has already said in this session (a stop, a failed test, a release, a failed tests job run, a Stuck
 // row): each once. It lives in $.state, so a reload of the module does not say it again; the releases that shipped
@@ -146,14 +145,14 @@ async function endSession($: EngineInterface, s: RunnerSession) {
   await refresh($, true)
 }
 
-// A runner session followed live in a Ghostty window of its own (runner/follow.py: its words, each tool, each result);
+// A session followed live in a Ghostty window of its own (runner/follow.py: its words, each tool, each result);
 // the window says when the session ends and stays until Enter. One window in the Ghostty that runs, by its AppleScript:
 // `open -na Ghostty --args -e …` started a second Ghostty that opened each word as a file, a tab and an "Allow Ghostty
 // to execute" each (the maintainer, 2026-10-13: "why do 3 tabs open when I click on a session")
-export const sessionScript = (tools: string, s: RunnerSession) => 'tell application "Ghostty" to new window with configuration ' +
+export const sessionScript = (tools: string, s: Followed) => 'tell application "Ghostty" to new window with configuration ' +
   '{command:"/usr/bin/python3 ' + tools + paths.follow + ' ' + s.pid.replace(/\D/g, '') + " '" + s.label.replace(/[^\w .-]/g, '') + "'\"}"
 
-async function openSession($: EngineInterface, s: RunnerSession) {
+async function openSession($: EngineInterface, s: Followed) {
   try {
     const r = await $.process.run(['/usr/bin/osascript', '-e', sessionScript(board.tools, s)], { timeoutMs: 20000 })
     if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
@@ -247,6 +246,7 @@ function actions($: EngineInterface): BoardActions {
       if (letGo()) $.ui.invalidate('ui.render')
       return openSession($, s)
     },
+    sessions: () => { if (letGo()) $.ui.invalidate('ui.render') },   // sessionsio.ts asks, then ends or folds
     setting: (lane, part, value) => {        // shown at once; settingsio.ts writes it
       letGo()
       board.data = press(board.data, lane, part, value)
@@ -323,6 +323,7 @@ export function register(on: On) {
   registerFolds(on)
   registerVersion(on)
   registerSessionName(on)
+  registerSessions(on)
   registerSwitches(on)
   registerMotion(on)
   registerTerminal(on)

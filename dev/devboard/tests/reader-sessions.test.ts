@@ -12,7 +12,7 @@ import { fakeIo, HOME, REPO, WORK } from './world.ts'
 const NOW = new Date(2026, 9, 15, 2, 0)
 const record = (pid: number, cwd: string, status: string, minutes: number, name = 'pr-watch-' + pid) =>
   JSON.stringify({ pid, sessionId: 's' + pid, cwd, name, kind: 'interactive', status, startedAt: NOW.getTime() - minutes * 60000 })
-const proc = (pid: number, command = 'claude'): Proc => ({ pid: String(pid), ppid: '1', secs: 60, command })
+const proc = (pid: number, command = 'claude', secs = 86400): Proc => ({ pid: String(pid), ppid: '1', secs, command })
 const NONE = { bugs: new Set<string>(), tools: new Set<string>() }
 
 const files = (dir: string) => ({
@@ -35,6 +35,8 @@ test('the sessions in the development folders, from the session records whose pr
     ['pr-watch-502', 'waiting', 5, '~/code/pr-watch-work/bugs'],
   ])
   expect(got.elsewhere).toBe(1)
+  expect(got.away?.map((s) => [s.name, s.state, s.minutes, s.folder, s.pid, s.sid])).toEqual([   // listed under its fold
+    ['pr-watch-600', 'busy', 10, '~/code/service-orders', '600', 's600']])
   expect(io.ran.filter((argv) => argv.includes('agents'))).toEqual([])
 })
 
@@ -45,5 +47,31 @@ test('CLAUDE_CONFIG_DIR holds the records when set', async () => {
 
 test('no records folder: none listed', async () => {
   const io = fakeIo({ now: NOW })
-  expect(await sessions(io, filesOf(io), TABLE, NONE, { store: {}, read: new Set() }, true)).toEqual({ own: [], other: [], elsewhere: 0 })
+  expect(await sessions(io, filesOf(io), TABLE, NONE, { store: {}, read: new Set() }, true)).toEqual({ own: [], other: [], elsewhere: 0, away: [] })
+})
+
+test('a pid whose claude started after its record is another session: neither listed nor counted', async () => {
+  const io = fakeIo({ files: files(HOME + '/.claude/sessions'), now: NOW })
+  const later = [proc(500, 'claude', 28 * 60), proc(503, 'claude', 91 * 60), proc(502, 'claude', 5 * 60 + 50), proc(600, 'claude', 60)]
+  const got = await sessions(io, filesOf(io), later, NONE, { store: {}, read: new Set() }, true)
+  expect([got.other.map((s) => s.pid), got.elsewhere]).toEqual([['503', '502'], 0])   // 500: 2 min after its record; 600: 9
+})
+
+test('a name Claude Code made up shows its first request\'s words; any other name stays', async () => {
+  // the maintainer, 2026-10-15: "I want normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0)
+  const dir = HOME + '/.claude/sessions'
+  const rec = (pid: number, name: string, nameSource: string) => JSON.stringify({ pid, sessionId: 's' + pid, cwd: REPO, name, nameSource,
+    status: 'idle', startedAt: NOW.getTime() - 60000 })
+  const said = (content: unknown, extra = {}) => JSON.stringify({ type: 'user', message: { role: 'user', content }, ...extra })
+  const transcript = [JSON.stringify({ type: 'summary' }), said('<command-name>/clear</command-name>'), said('Caveat: the messages below'),
+    said('ignored, meta', { isMeta: true }), said([{ type: 'text', text: 'Fix the  flaky\n tests in the gate' }]), said('later words'), '{"cut']
+  const io = fakeIo({ files: { [dir + '/41.json']: rec(41, 'pr-watch-e0', 'derived'), [dir + '/42.json']: rec(42, 'release-notes', 'user'),
+    [dir + '/43.json']: rec(43, 'pr-watch-ef', 'derived'), [dir + '/44.json']: rec(44, 'pr-watch-44', ''),
+    [dir + '/45.json']: JSON.stringify({ pid: 45, sessionId: 's45', cwd: REPO, name: 'no start', status: 'idle' }) }, now: NOW,
+  runs: (argv) => (argv[0] === '/usr/bin/head' && argv.at(-1)!.endsWith('/s41.jsonl') ? transcript.join('\n') : undefined) })
+  const got = await sessions(io, filesOf(io), [41, 42, 43, 44, 45].map((pid) => proc(pid)), NONE, { store: {}, read: new Set() }, true)
+  expect(got.other.map((s) => [s.name, s.byHand])).toEqual([['Fix the flaky tests in the gate', false], ['release-notes', true], ['pr-watch-ef', false],
+    ['pr-watch-44', false]])                                       // 44: no nameSource, its name stays; 45: no start, not live
+  expect(io.ran.filter((argv) => argv[0] === '/usr/bin/head').map((argv) => argv.at(-1)))
+    .toEqual([HOME + '/.claude/projects/' + REPO.replace(/[^a-zA-Z0-9]/g, '-') + '/s41.jsonl', HOME + '/.claude/projects/-Users-dev-code-pr-watch/s43.jsonl'])
 })

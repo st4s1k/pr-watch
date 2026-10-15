@@ -14,7 +14,7 @@ import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
-import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS,
+import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
   offline, resultOf, session, settingsOf, sinceOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
 import { tempDir } from './tempdir.mjs'
 
@@ -58,7 +58,7 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
 test("a session runs on its lane's settings and says its result, its cost and what it ran on", async () => {
   const w = world({ lane: 'tools', pauses: 'tools' })
   const end = await session(w, 'Do the task.', 'build')
-  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--model', 'opus', '--permission-mode', 'auto',
+  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do the task.'), '--name', 'pr-watch-tools', '--model', 'opus', '--permission-mode', 'auto',
     '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
   assert.equal(w.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
@@ -70,11 +70,23 @@ test("a session runs on its lane's settings and says its result, its cost and wh
 test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how, its Pause "queue"', async () => {
   const w = world({ said: 'default default off' })
   await session(w, 'Do it.', 'fix')
-  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--permission-mode', 'auto', '--output-format', 'stream-json',
+  assert.deepEqual(w.calls[0].args, ['-p', ruled('Do it.'), '--name', 'pr-watch-build', '--permission-mode', 'auto', '--output-format', 'stream-json',
     '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
   assert.equal(w.files.get(ANSWER.replace('build', 'fix') + '.how'), 'build · default · default · workflows off\nrunner\nqueue\n')
   assert.deepEqual(settingsOf(''), { model: '', effort: '', flows: '' })
   assert.deepEqual(claudeArgs('x', 's1', { model: '', effort: 'low', flows: '' }, GUARD).slice(0, 4), ['-p', 'x', '--resume', 's1'])
+})
+
+test('each session is named by its job: build, bugfix, tools, docs, triage, doctor; one cut off keeps its name', async () => {
+  // the maintainer, 2026-10-15: "I want normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0)
+  const named = [['', 'build'], ['', 'fix'], ['', 'rebase'], ['', 'groom'], ['bugs', 'build'], ['bugs', 'fix'], ['tools', 'build'],
+    ['tools', 'fix'], ['', 'docsweep'], ['', 'triage'], ['', 'doctor'], ['bugs', 'doctor']].map(([lane, label]) => sessionName(lane, label))
+  assert.deepEqual(named, ['pr-watch-build', 'pr-watch-build', 'pr-watch-build', 'pr-watch-build', 'pr-watch-bugfix', 'pr-watch-bugfix',
+    'pr-watch-tools', 'pr-watch-tools', 'pr-watch-docs', 'pr-watch-triage', 'pr-watch-doctor', 'pr-watch-doctor'])
+  const cut = world({ lane: 'bugs', runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc bug\n' }] })
+  await session(cut, 'Fix it.', 'fix')
+  assert.deepEqual(cut.calls.map((c) => c.args.slice(c.args.indexOf('--name'), c.args.indexOf('--name') + 2)),
+    [['--name', 'pr-watch-bugfix'], ['--name', 'pr-watch-bugfix']])
 })
 
 test('workflows on: a build gets the note after its prompt, no other session does', async () => {
@@ -104,7 +116,7 @@ test('every session gets the screen rule after its task and the screen guard; on
 test('no session may schedule a wakeup or a timer: not its first run, not one that goes on with --resume', async () => {
   const w = world({ runs: [{ err: 'API Error: ECONNRESET\n', sid: 's1' }, { answer: 'READY abc build\n' }] })
   await session(w, 'Do it.', 'build')
-  assert.deepEqual(w.calls.map((run) => run.args.slice(2, 4)), [['--model', 'opus'], ['--resume', 's1']])
+  assert.deepEqual(w.calls.map((run) => run.args.slice(2, 4)), [['--name', 'pr-watch-build'], ['--resume', 's1']])
   for (const run of w.calls) {
     assert.equal(run.args[run.args.indexOf('--disallowedTools') + 1], 'ScheduleWakeup,CronCreate,CronDelete')
   }
@@ -297,7 +309,7 @@ test('a retry always runs on Opus, high, whatever the lane says; its stage is in
   const w = world({ said: 'sonnet medium on' })
   w.settings = () => assert.fail('a retry does not ask for the lane\'s settings')
   const end = await session(w, 'Build it again.', 'build', { retry: true, size: 'M' })
-  assert.deepEqual(w.calls[0].args.slice(2, 4), ['--model', 'opus'])
+  assert.deepEqual(w.calls[0].args.slice(4, 6), ['--model', 'opus'])
   assert.equal(w.calls[0].args[w.calls[0].args.indexOf('--effort') + 1], 'high')
   assert.equal(w.files.get(ANSWER + '.how'), 'retry · opus · high · workflows off\nrunner\nqueue\n')
   assert.match(w.said[0], /^  build session: READY abc1234 build · .* · retry · opus · high · workflows off$/)

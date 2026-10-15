@@ -1,5 +1,5 @@
-// What the board asks you: the End question. Pure, no $.
-import type { RunnerSession } from './model.ts'
+// What the board asks you: the End questions and Clean up's. Pure, no $.
+import type { OtherSession, RunnerSession } from './model.ts'
 import { span } from './text.ts'
 
 // What the runner does when one of its sessions ends with no answer (run-queue.sh: loop, ship, watch, errors)
@@ -28,3 +28,16 @@ export function endQuestion(s: RunnerSession) {
   return 'End the ' + (WHOSE[s.lane || ''] || 'runner') + '\'s ' + s.label + ' session (pid ' + s.pid + ', ' + span(s.minutes) + ' in)? ' +
     ((AFTER[s.lane || ''] || AFTER_END)[s.label] || 'The runner treats it as a session that did not finish.')
 }
+
+// What ending a session of yours leaves: its transcript, so it can be opened again
+const LEFT = 'Its transcript stays: claude --resume opens it again.'
+
+// End on one of your sessions, or one elsewhere on this Mac: which, where and how long
+export const endOtherQuestion = (o: OtherSession) =>
+  'End the session ' + o.name + ' (pid ' + o.pid + ', ' + o.folder + ', ' + o.state + ', ' + span(o.minutes) + ' in)? ' + LEFT
+
+// Clean up: the sessions it ends, one a line
+export const cleanQuestion = (list: OtherSession[]) =>
+  'End ' + list.length + ' idle session' + (list.length > 1 ? 's' : '') + ' whose name Claude Code made up? ' +
+  (list.length > 1 ? 'Their transcripts stay.' : 'Its transcript stays.') + '\n' +
+  list.map((o) => '  ' + o.name + ' · ' + o.folder + ' · idle ' + span(o.minutes)).join('\n')

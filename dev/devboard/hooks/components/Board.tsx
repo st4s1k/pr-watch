@@ -12,7 +12,7 @@
 // Every line fits its width (cut with …, never wrapped). A click on a card's title line folds the card to that line
 // (folds.ts; the drawing's folds, ui/context.ts).
 import type { Chart } from '../dayview.ts'
-import type { BoardData, RunnerSession } from '../model.ts'
+import type { BoardData, Followed, RunnerSession } from '../model.ts'
 import type { ListKey, Picks, Previews } from '../lists.ts'
 import type { Toggle } from '../state.ts'
 import type { Lane, Part } from '../settings.ts'
@@ -56,7 +56,8 @@ export type BoardActions = {
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
-  session: (s: RunnerSession) => void    // a runner session followed in a window of its own (register.tsx openSession)
+  session: (s: Followed) => void          // a session followed in a window of its own (register.tsx openSession)
+  sessions: () => void                    // Sessions' End on your sessions, Clean up and its › line (sessionsio.ts acts)
   scroll: (list: ListKey, dir: -1 | 1) => void
   rows: (list: ListKey, pick: string) => void    // a list card's dropdown: how many items it shows
   chart: (pick: Chart) => void            // the Usage card's dropdown: the week or the day
@@ -142,7 +143,7 @@ export function Board(p: BoardProps) {
       <Notifications notes={view.notes} width={cols} onDismiss={on.dismiss} />
       <Errors rows={d.errors || []} counts={d.errors_counts} width={cols} onClear={on.clearError} />
       {wide ? wideRows(parts) : narrowColumn(parts)}
-      <Sessions data={d} width={cols} wide={wide} onLog={() => on.toggle('log')} onEnd={on.end} onOpen={on.session} />
+      <Sessions data={d} width={cols} wide={wide} onLog={() => on.toggle('log')} onEnd={on.end} onOpen={on.session} onPress={on.sessions} />
       {view.toggles.log ? <Log data={d} width={cols} /> : null}
       <ToolsFold data={d} width={cols} updated={view.updated} lane={(l, width) => placed(l, parts, width, wide)} done={list('done', parts)} />
     </Stack>

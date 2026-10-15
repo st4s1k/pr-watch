@@ -13,7 +13,7 @@ copied ([[one-offs-cleaned-up]]).
 
 **Why:** it becomes public later, made from a filtered export (WORK.md, Later, "Public copy"), never this history.
 2026-10-15 the maintainer opened a second way: "consider the posibility to rewrite git history, in the future, when we
-migrate to public personal repo fully, no co-authored by claude, no alex-kim-acme, only st4s1k (Alex)".
+migrate to public personal repo fully, no co-authored by claude, no [the work account], only st4s1k ([the first name])".
 Then: git filter-repo with a mailmap (every author and committer to the personal name and address; 2166 of 2167 commits
 carry the work address) and a message callback that drops Co-Authored-By lines (460 commits), plus the name check
 over every file in every commit, since old commits still hold company words the export would have left out.

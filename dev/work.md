@@ -941,7 +941,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **The name check finds a company word inside a longer name, such as a class name, in text and in pictures.** *(S ·
   bug)* 317fae2: A real word now counts whole or as one part of a CamelCase name: it starts at the name's start or at a
   capital after a small letter or a digit, and ends at the name's end or before a capital or a digit. So
-  "BillingGradingConfig.java" and "nxtBilling" are made neutral in a mockup's text and refused in a picture, and
+  "InvoiceGradingConfig.java" and "nxtInvoice" are made neutral in a mockup's text and refused in a picture, and
   "borders" keeps its "orders". One shared pattern in neutral.py serves both the text swap and the picture check, and
   the Mac's own text reading finds the same words as Python. Live at once: the picture tools read it on their next run.
 - **The watchdog and the tests job count lid-closed time as awake, so a slow suite looks stuck.** *(S · bug)* 8a61f2b:

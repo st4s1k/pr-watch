@@ -45,7 +45,7 @@ An hourly job of this session (CronCreate, at :23) runs the overnight watch: it 
    merge as in 1.
 8. 03:58 (watch): step 7 fixed. The type error was the new test reading .t of a Seg; the fix is folded into its
    commit (now 6aa4bbeb, b7da38f2, 65af3c0d). Types and tests pass; the three readers failures pass alone (load).
-   The merge still waits: the tools item builds since 02:48. GitHub (acme) unreachable since 03:22: the runner
+   The merge still waits: the tools item builds since 02:48. GitHub unreachable since 03:22: the runner
    waits by itself. Week 75 %.
 9. 05:34 (watch): the tools item's check failed on readers at 04:53, then the runner paused for GitHub (still
    unreachable). The hand branch's readers failures were load flakes; this may be the same. Week 75 %. Notes unpushed.

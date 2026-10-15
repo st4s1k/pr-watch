@@ -54,3 +54,4 @@
 - [rtk proxy required](rtk-proxy-required.md) — all sessions go through 127.0.0.1:8080; proxy down = ECONNREFUSED everywhere; launchd service app.rtk-ai.rtk-proxy
 - [Suggest improvements](suggest-improvements.md) — say unasked when usage, runners, tools or workflow could be better; three sharpest, suggest not build
 - [Personal GitHub copy](personal-github-copy.md) — st4s1k/pr-watch private full history; origin pushes to both; Actions off; the maintainer runs pushes to it; public later: export, or history rewritten to st4s1k only
+- [One-offs cleaned up](one-offs-cleaned-up.md) — a one-off script/job (folder, log, launchd/cron, process) is deleted when done, no asking

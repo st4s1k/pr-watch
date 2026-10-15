@@ -70,9 +70,10 @@ def pane_path(top: Top, claude: str) -> str:
     return ":".join(dict.fromkeys(folder for folder in folders if folder))
 
 
-def session_env(top: Top, name: str, claude: str) -> List[str]:
-    """tmux new-session's -e pairs of a review session `name` run by `claude` (core/sessionenv.py)."""
-    return sessionenv.pairs(name, pane_path(top, claude), top.config_path())
+def session_env(top: Top, name: str, claude: str, host: Optional[str] = None) -> List[str]:
+    """tmux new-session's -e pairs of a review session `name` run by `claude`, on a repo of GitHub host `host`
+    (core/sessionenv.py)."""
+    return sessionenv.pairs(name, pane_path(top, claude), top.config_path(), host)
 
 
 def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[str, Any], where: str, now: datetime,
@@ -104,7 +105,7 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
         config, repo["name"], spelled, here, number) if private \
         else top.review_tools(config, own, here, spelled)
     done = tmux.run(
-        "new-session", "-d", "-s", name, "-c", where, *session_env(top, name, claude),
+        "new-session", "-d", "-s", name, "-c", where, *session_env(top, name, claude, repo["host"]),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
         "--permission-mode", "dontAsk", "--settings", calls.hook_settings(here), *flags,

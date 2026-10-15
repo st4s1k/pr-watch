@@ -1,0 +1,87 @@
+# Each runner plans on Opus and builds on Sonnet
+
+The maintainer, 2026-10-15, after asking "how about opusplan for tests?" and "and tools": "I want you to optimize cause
+those lower models can be good with a good plan, and faster and cheaper", then "yes queue what you wrote higher" (the
+proposal below), then "choose apropriate efforts plz".
+
+Why not opusplan itself: tested 2026-10-15, a headless `claude -p --permission-mode auto --model opusplan` session ran
+only on Sonnet 5.5. opusplan uses Opus only in plan mode, and the runners' sessions never enter it. So the split is
+the runner's: two sessions per item.
+
+## What you see
+
+- The RUNNERS card's SETTINGS card: each runner (runner, bug runner, tools runner) has two lines instead of one:
+  `plan   model: Opus 5.5 ▾  effort: by size ▾` and `build  model: Sonnet 5.5 ▾  effort: by size ▾  [ workflows off ]`.
+  The effort list gains "by size" (shown "by size (S medium, else high)"), the default. Every other value stays.
+- Each item's row in In flight says its stage: "planning", then "building". Watch's header names the stage, its model
+  and effort ("plan · Opus 5.5 · high").
+- queue.log: one line per session as today, the stage in it (`plan session: READY … · opus · high`).
+
+## What happens by itself
+
+1. **Plan.** Before each build, the runner starts a plan session (label `plan`, the lane's plan settings): Opus, high
+   (medium for an S item, whose queue text already names its files and tests). Its prompt is `runner/prompt-plan.md`.
+   It writes the plan to `state/plans/<lane>-<slug>.md` (tools: `state/plans/tools-<slug>.md`) and ends
+   `READY <path>`, `WAITING <title> · <why>` (a decision only the maintainer can make, as the build's step 8), or
+   `FAILED <title> · <why>`. It edits nothing in the repo and commits nothing.
+2. **Build.** The build session (label `build`, the lane's build settings): Sonnet, high (medium for an S item). Its
+   prompt is today's, plus the PLAN NOTE and the plan's text. It builds the plan, test first, and reads only what the
+   plan names.
+3. **A wrong plan goes back once.** A build that finds the plan wrong (a file or function not there, a test that cannot
+   fail first, the change breaking another test) ends `FAILED <title> · plan wrong: <why>`. The runner starts one more
+   plan session with that line added ("The build found your plan wrong: <why>. Correct the plan."), then one more
+   build. A second "plan wrong" goes on as below.
+4. **One retry on Opus.** A build or fix that fails (feature and bug runner: FAILED or no result line, which stops the
+   runner today; tools runner: PARKED or no result line, which parks today; ship.ts's and toolsland.ts's fix that
+   still fails, which parks today) gets one more session on Opus, high, fresh (tools: a fresh worktree). Only then does
+   today's path run (stop, park). No retry when the lane's build model is already Opus.
+5. **Review on Opus.** Step 4 of `runner/prompt.md` and `runner/prompt-tools.md`: an M, L or XL item's ONE review
+   subagent is spawned with `model: "opus"` and `effort: "high"` in its Agent call. Today "default model" inherits
+   the session's, so in a Sonnet lane the review ran on Sonnet. S items still skip the review.
+6. **Which stage each session is.** Plan settings: plan, doctor, triage, groom, and the one retry (always Opus high
+   unless the plan line says otherwise). Build settings: build, fix, rebase, docs sweep.
+
+## Defaults (each changeable on the board)
+
+| Stage | Model | Effort |
+|---|---|---|
+| plan | opus | by size: S medium, M and larger high |
+| build | sonnet | by size: S medium, M and larger high |
+| review (M and larger) | opus | high |
+| retry after a failed build or fix | opus | high |
+
+No xhigh or max by default: xhigh is for long unattended runs, and max costs several times high for little gain.
+
+A first version may skip the plan session for S items (their queue text already names their files and tests): an S
+item then builds on the build line at medium, and the plan prompt and the "plan wrong" loop apply to M and larger only.
+
+Queued pinned first in the tools queue: the maintainer paused every other runner, "pause all runners except
+optimizations, I want to start conserving tokens as soon as possible".
+
+## What stays
+
+S items skip the review. Shipping, the tests job, the usage gate, Pause, STOP, the doctors' limits. Workflows on a lane
+still run step 4's review as one workflow (its agents on Opus when the workflow API takes a model per agent).
+
+## sessions.json
+
+New shape, per lane: `{"plan": {"model", "effort"}, "build": {"model", "effort"}, "workflows": bool}`.
+Effort values: default, by-size, low, medium, high, xhigh, max ("by-size" stored, "by size" shown).
+An old one-model lane (`{"model", "effort", "workflows"}`, every file before this) reads as: plan
+`{opus, by-size}`; build `{its model, or sonnet when it said "default"; by-size}`; workflows kept. Its effort goes to
+by-size because the maintainer's "choose apropriate efforts" replaces the one effort set before. The board writes the
+new shape at its next save. A bad or missing value is its stage's default.
+
+`runner/settings.py <lane> --stage plan|build --size S|M|L|XL [--says-default]` prints `<model> <effort> <workflows>`
+as today, "by-size" resolved (S medium, else high), so session.ts's settingsOf is unchanged.
+
+## Cost and the check after a week
+
+A build's cost counts its plan session (and a second plan or a retry): `usage/buildcost.py` and the board's
+`reader/buildcosts.ts` add the sessions named in the build's `.how` (a fourth line: the plan's answer file; a fifth:
+a retry's). One week after it ships, compare against the week before: cost per item (buildcost.py), time per item,
+parks, and items stopped. Report to the maintainer in %.
+
+## Built
+
+(to fill in by the build)

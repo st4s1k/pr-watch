@@ -10,10 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 · go on ≈ 03:40".** *(S · polish)*
-   The maintainer, 2026-10-13, three board screenshots: the Queue "builds pause here · go on ≈ Tue 03:40", the tools' Queue "… go on ≈ Tue 03:30", Usage's chart ring at 02:15 ("At the last 3 h's pace, builds pause at about 02:15"): "different numbers". They are different moments: the chart's is when use meets the pause line (builds start to wait), each queue's when its item under the line can start again (the line has climbed to the use after the items above it), later in the Queue because more build cost runs before its item. Today devboard/hooks/forecast.ts paused() says only the go-on time. Expected: the line's words are "builds pause here from ≈ <the chart's time> · go on ≈ <its own time>", the from time the same figure as the Day view's meeting point (dayview.ts, one function for both, its day prefixed as the go-on time is when it is not today); when the pause has already begun (use is over the line now) "builds wait now · go on ≈ …"; when the chart has no meeting point (the pace never reaches the line) only "go on ≈ …" as now. Usage's sentence stays. Tests (devboard/tests): a queue's line with the chart's 02:15 and its 03:40; over the line now: "builds wait now"; no meeting point: the go-on time alone; the from time equals the Day view's for the same usage. Confirmed: the maintainer, 2026-10-13: "y" (both times on the queue's pause line).
-   Rebuilt from main (2026-10-15): its first build (branch tools/the-queues-pause-line-says-when-builds-s, board 1.30.5) clashes with today's dayview.ts, forecast.ts and model.ts.
-2. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
+1. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
    The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
    full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
    Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
@@ -26,7 +23,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
    is the full suite once; the rerun's jobs are 4.
    Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-3. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+2. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -58,7 +55,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-4. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
+3. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
    normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0), "I wanna be able to hover and open on these
    as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up", then
    "Yes, build it" to this: (1) each row of "Your pr-watch sessions" lights under the pointer and a click opens it live
@@ -76,7 +73,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the six; End never kills a pid whose record no longer matches; Clean up never lists a session named by hand or a
    busy one. Docs: README's devboard part and specs/devboard.md's Sessions part. Board version: minor.
 
-5. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+4. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -98,7 +95,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-6. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+5. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1005,3 +1002,10 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   a release"), so they fit beside the button. The watchdog leaves the paused job alone and does not start it again. The
   top line's Pause works as before: a running suite finishes. Start clears this Pause too. The board shows it at once;
   the runner side is live at the runners' restart.
+- **The queues' pause line says when builds start to wait as well as when they go on: "builds pause here from ≈ 02:15 ·
+  go on ≈ 03:40".** *(S · polish)* 3b0fa84: Each queue's yellow pause line on the dev board now reads "builds pause here
+  from ≈ 02:10 · go on ≈ Tue 03:20". The from time is when the zig-zag first meets the pause line, worked out by the
+  same function as the Day view's time, so the two always agree; it says its day when it is not today. While builds wait
+  now it reads "builds wait now · go on ≈ …". The from time is left out when the zig-zag never meets the line or meets
+  it only after builds go on, and in budget mode. On a narrow card the from time goes first, so the go-on time stays.
+  Usage's sentence is unchanged. The board reloads by itself.

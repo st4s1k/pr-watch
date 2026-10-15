@@ -71,8 +71,8 @@ function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, 
 }
 
 // "── window resets 03:50 · ≈ 6 % left ─────", "── the week runs out here · resets Mon 08:00 ─────": dim, the card's width;
-// "── builds pause here · go on ≈ Tue 09:00 ─────" yellow (the warning colour, as Usage's ┇); too narrow, it drops its
-// last parts
+// "── builds pause here from ≈ 02:15 · go on ≈ Tue 09:00 ─────" yellow (the warning colour, as Usage's ┇); too narrow,
+// it drops when builds start to wait first, then its last parts
 function cutLine(list: QueueKey, line: Cut, k: number, iw: number, n: number) {
   if (line.pause && line.undo) return <Line key={list + k} width={iw} segs={[chip('✕', 'warning'), { t: ' Remove pause', c: 'warning', b: true }]} />
   if (line.pause) {                                                  // as an In flight card's own Pause (Flight.tsx OwnPause)
@@ -83,8 +83,9 @@ function cutLine(list: QueueKey, line: Cut, k: number, iw: number, n: number) {
     return <Line key={list + k} width={iw} segs={[chip('‖', 'warning'), { t: ' Pause here', c: 'warning' },
       { t: ' · ' + RUNNER[list] + ' stops before ' + n, c: fadedAmber() }]} />
   }
-  const parts = line.words.split(' · ')
-  while (parts.length > 1 && textWidth('── ' + parts.join(' · ') + ' ─') > iw) parts.pop()
+  const wide = (words: string) => textWidth('── ' + words + ' ─') > iw
+  const parts = (line.short && wide(line.words) ? line.short : line.words).split(' · ')   // the go-on time kept first
+  while (parts.length > 1 && wide(parts.join(' · '))) parts.pop()
   const text = '── ' + parts.join(' · ') + ' '
   const look: Partial<TextSeg> = line.gate ? { c: 'warning' } : { d: true }
   return <Line key={list + k} width={iw} segs={[{ t: cut(text + '─'.repeat(Math.max(0, iw - textWidth(text))), iw), ...look }]} />

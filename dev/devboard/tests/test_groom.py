@@ -67,12 +67,19 @@ def repo(folder, files):
 
 
 class Order(unittest.TestCase):
-    def test_move_outs_first_then_size_then_kind_equal_ones_as_they_came(self):
+    def test_equal_ones_keep_the_order_they_came_in(self):
         blocks = [item(1, "Move-out", "S · bug"), item(2, "L feature", "L · feature"), item(3, "S polish", "S · polish"),
                   item(4, "S bug", "S · bug"), item(5, "S polish two", "S · polish"), item(6, "M bug", "M · bug")]
         blocks[0][0] = "1. **Move-out: a part.** *(S · bug)* Text."
         self.assertEqual(titles(G.groomed(blocks)[0]),
-                         ["Move-out: a part", "S bug", "S polish", "S polish two", "M bug", "L feature"])
+                         ["S polish", "S polish two", "L feature", "S bug", "M bug", "Move-out: a part"])
+
+    def test_behaviour_feature_and_polish_first_by_size_then_the_rest_then_move_outs(self):
+        blocks = [item(1, "S docs", "S · docs"), item(2, "L feature", "L · feature"), item(3, "S bug", "S · bug"),
+                  item(4, "M polish", "M · polish"), item(5, "S behaviour", "S · behaviour"), item(6, "Move-out", "S · feature")]
+        blocks[5][0] = "6. **Move-out: a part.** *(S · feature)* Text."
+        self.assertEqual(titles(G.groomed(blocks)[0]),
+                         ["S behaviour", "M polish", "L feature", "S bug", "S docs", "Move-out: a part"])
 
     def test_the_tests_jobs_bugs_go_after_every_other_bug_whatever_its_size(self):
         blocks = [item(1, "test_a.A.test_b fails on v1.2.3", "S · bug"), item(2, "S bug", "S · bug"),
@@ -83,27 +90,27 @@ class Order(unittest.TestCase):
 
     def test_pinned_first_on_top_other_pins_and_untagged_items_stay_where_they_are(self):
         blocks = [item(1, "S polish", "S · polish"), item(2, "Pinned L", "L · behaviour", "Pinned: first, until it is built."),
-                  item(3, "Here", "XL · feature", "Pinned: after the foundation."), item(4, "S bug", "S · bug"),
+                  item(3, "Here", "XL · feature", "Pinned: after the foundation."), item(4, "S behaviour", "S · behaviour"),
                   ["5. **No tag.** Text."], item(6, "M feature", "M · feature")]
-        self.assertEqual(titles(G.groomed(blocks)[0]), ["Pinned L", "S bug", "Here", "S polish", "No tag", "M feature"])
+        self.assertEqual(titles(G.groomed(blocks)[0]), ["Pinned L", "S behaviour", "Here", "S polish", "No tag", "M feature"])
 
     def test_an_item_pinned_after_another_goes_right_after_it_and_keeps_its_place_when_that_one_is_gone(self):
         blocks = [item(1, "M feature", "M · feature"), item(2, "Follower", "L · behaviour", 'Pinned: right after "M feature".'),
-                  item(3, "S bug", "S · bug"), item(4, "Second", "XL · docs", 'Pinned: after "M feature"'),
+                  item(3, "S behaviour", "S · behaviour"), item(4, "Second", "XL · docs", 'Pinned: after "M feature"'),
                   item(5, "Orphan", "XL · feature", 'Pinned: right after "Not in the list"'), item(6, "S polish", "S · polish")]
-        self.assertEqual(titles(G.groomed(blocks)[0]), ["S bug", "S polish", "Orphan", "M feature", "Follower", "Second"])
-        items = ["**M feature.** *(M · feature)* x", "**S bug.** *(S · bug)* x", "**L feature.** *(L · feature)* x"]
+        self.assertEqual(titles(G.groomed(blocks)[0]), ["S behaviour", "S polish", "Orphan", "M feature", "Follower", "Second"])
+        items = ["**M feature.** *(M · feature)* x", "**S polish.** *(S · polish)* x", "**L feature.** *(L · feature)* x"]
         self.assertEqual(G.place(items, '**New.** *(XL · polish)* x\nPinned: right after "M feature."')[0], 3)   # not at the end
 
     def test_each_move_is_the_fewest_items_that_moved_and_a_sorted_list_moves_nothing(self):
-        blocks = [item(1, "A", "M · feature"), item(2, "B", "M · feature"), item(3, "C", "M · feature"), item(4, "D", "S · bug")]
+        blocks = [item(1, "A", "M · feature"), item(2, "B", "M · feature"), item(3, "C", "M · feature"), item(4, "D", "S · behaviour")]
         ordered, moves = G.groomed(blocks)
         self.assertEqual(moves, [("D.", 4, 1)])
         self.assertEqual(G.groomed(ordered)[1], [])
 
     def test_a_new_item_goes_after_the_pinned_ones_and_after_its_own_size_and_kind(self):
         items = ["**Pinned L.** *(L · behaviour)* Pinned: first.", "**Pinned S.** *(S · polish)* Pinned: first.",
-                 "**M feature.** *(M · feature)* x", "**S polish.** *(S · polish)* x", "**S bug.** *(S · bug)* x"]
+                 "**M feature.** *(M · feature)* x", "**S polish.** *(S · polish)* x", "**S behaviour.** *(S · behaviour)* x"]
         place, ordered = G.place(items, "**New.** *(M · behaviour)* x")
         self.assertEqual(place, 5)                                    # not before the S items (2026-10-07's wrong place)
         self.assertEqual([o.split("**")[1] for o in ordered][3:], ["S polish.", "M feature."])
@@ -126,8 +133,8 @@ class Sort(unittest.TestCase):
 
     def test_an_item_written_as_a_bullet_is_numbered_said_and_sorted_and_a_second_sort_changes_nothing(self):
         work = ("## Waiting for the maintainer\n\n- **A question.** Should it?\n  More words.\n\n## Queue (in order)\n\n"
-                "1. **A feature.** *(M · feature)* Text.\n- **A bullet that runs\n  on.** *(S · bug)* Text.\n  More.\n"
-                "* **A star.** *(L · bug)* Text.\n- **No end. Text.\n\n## Done\n")
+                "1. **A feature.** *(M · feature)* Text.\n- **A bullet that runs\n  on.** *(S · behaviour)* Text.\n  More.\n"
+                "* **A star.** *(L · behaviour)* Text.\n- **No end. Text.\n\n## Done\n")
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "work.md")
             open(path, "w").write(work)
@@ -135,8 +142,8 @@ class Sort(unittest.TestCase):
             self.assertEqual(said, ["numbered (it was a bullet): A bullet that runs on.",
                                     "numbered (it was a bullet): A star.", "1 → 2 A feature."])
             text = open(path).read()
-            self.assertIn("## Queue (in order)\n\n1. **A bullet that runs\n   on.** *(S · bug)* Text.\n   More.\n"
-                          "2. **A feature.** *(M · feature)* Text.\n3. **A star.** *(L · bug)* Text.\n- **No end. Text.\n", text)
+            self.assertIn("## Queue (in order)\n\n1. **A bullet that runs\n   on.** *(S · behaviour)* Text.\n   More.\n"
+                          "2. **A feature.** *(M · feature)* Text.\n3. **A star.** *(L · behaviour)* Text.\n- **No end. Text.\n", text)
             self.assertIn("- **A question.** Should it?\n  More words.\n", text)   # the waiting list's own; no end: left
             self.assertEqual(G.sort(path, ["queue"]), [])
             self.assertEqual(open(path).read(), text)

@@ -2632,17 +2632,18 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
-- **Move-outs come first in the queue, and their builders run the tests of the code they move.** A move-out changes
+- **Move-outs come last in the queue, and their builders run the tests of the code they move.** A move-out changes
   no visible thing, so its builder runs every test module that covers the moved code after the move, big ones too,
   and runs each test that fails alone on its base commit: one that fails there too was broken before (runner/prompt.md
-  step 3). runner/groom.py ranks a move-out before every visible item. First comes the map: each
+  step 3). runner/groom.py ranks a move-out after every other item. First came the map: each
   loose file in bin/ and dashboard/ named core or its plugin (ARCHITECTURE.md), which also says which parked move-outs
-  (dev/parked/move-outs/) go back in. Features ship as plugins after that.
+  (dev/parked/move-outs/) go back in. New features ship as plugins.
   Why: the maintainer (2026-10-13): "how about we finish with the plugin architecture, the moveouts, and then features
   will continue to be shipped as plugins", "we have A LOT of .py in bin without packages", then "yes" to the map, the
   move-outs first and their tests. Then (2026-10-15) no run before the move: part 4 of the reviews' move-out spent
-  18 of its 87 minutes on it, and the maintainer said "yes" to running only the failures again on the base. Before
-  (2026-10-06): move-outs last ("to get the polished product to colleagues
+  18 of its 87 minutes on it, and the maintainer said "yes" to running only the failures again on the base. Then (2026-10-15)
+  last again: "move the moveouts to the bottom they eat too much usage, I want actual useful features and stuuf".
+  Before (2026-10-06): move-outs last ("to get the polished product to colleagues
   fast") and parked while builders ran no tests.
 - **Nothing posted on GitHub names the app.** A comment, review or status that PR Watch posts reads as yours: no
   "pr-watch" or "PR Watch" line, no footer (the conflict comment's "_pr-watch, for head … on main …._" went). Hidden
@@ -2711,10 +2712,13 @@ shipped is in `CHANGELOG.md`.
   asked "Send it to <the session> and mark f1?" in windows nobody reads: "how do I avoid session insecurity?", then "ok"
   to: sessions bring the content, PR Watch owns how it travels.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
-- **The queue is ordered by size, then importance: S before M before L before XL; within a size, bug > behaviour >
+- **The queue is ordered by kind group, then size, then importance: behaviour, feature and polish first, then every
+  other kind (bug, docs), then the move-outs; in each, S before M before L before XL; within a size, bug > behaviour >
   feature > docs > polish.** Each item carries its size and kind after its title; a new item goes in by the rule,
-  not on top. The maintainer's "not important" makes it polish.
-  Why: the maintainer: "ORDER (queue) BY size, importance", then "size asc, importance desc".
+  not on top (runner/groom.py). The maintainer's "not important" makes it polish. The Bugs list keeps its own order.
+  Why: the maintainer: "ORDER (queue) BY size, importance", then "size asc, importance desc"; then (2026-10-15)
+  "behavior feature and polish first, ordered by size S first, then everything else", with the move-outs at the
+  bottom because "they eat too much usage, I want actual useful features".
 - **A foundation item may go ahead of its size**, when the items after it would otherwise be built the old way and
   moved again.
   Why: the components foundation (2026-10-03), an L ahead of S and M items: "just do your best to keep a neat

@@ -20,3 +20,5 @@ and not taken.
 
 **How to apply:** don't propose cloud builds again unless the plan or the git host changes; if asked, say these three
 blockers.
+
+2026-10-15: the git host changed for pr-watch itself: the private github.com copy (st4s1k/pr-watch, [[personal-github-copy]]) now exists, so a cloud session can clone it and push a branch there. Team repos (GHES) still can't. The maintainer asked again ("can we use it for the queues?"); offered: cloud builds push a branch to the copy, the local runner checks, merges and releases.

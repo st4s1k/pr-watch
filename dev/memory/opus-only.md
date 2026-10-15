@@ -14,4 +14,6 @@ Use Opus (the account default) for every pr-watch session, build, review and hel
 
 One exception, the maintainer's own choice (2026-10-04, "yes and I want it configurable in settings"): PR Watch's background review sessions get a model per kind of review in Settings, and the private rechecks of the maintainer's own PRs run on Sonnet as a measured one-week trial. Builds, the runner and every helper agent of pr-watch development stay Opus.
 
+2026-10-15 21:23: the bug runner and the tools runner were set to Sonnet, effort high, on the dev board (dev/state/sessions.json; the bug runner with workflows on); the main runner stays default (Opus 5.5, xhigh). The maintainer then asked about opusplan for them: tested, a headless `--permission-mode auto` session with `--model opusplan` runs only Sonnet 5.5 (Opus only in plan mode, which the runners never enter). Read sessions.json for the current models, not this note.
+
 **How to apply:** save usage by other means: short sessions, lean builds, the pipelined runner ([[usage-conservative]]), not by a cheaper model. The runner prompt and the build workflow in ~/Workspace/pr-watch-tools already say so.

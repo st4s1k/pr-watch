@@ -2,7 +2,7 @@
 - [Autonomous queue work](autonomous-queue-work.md) — when told to do the queue, keep going without stopping to ask
 - [Machine load limits](machine-load-limits.md) — three builds at once (feature, bug, tools runner) and one full suite; suites and module runs TEST_JOBS=4
 - [Usage conservative](usage-conservative.md) — pacing gate on, points live in state/gate.json (21 % on 2026-10-09; read the file, not this line); every number in %; short sessions
-- [Opus only](opus-only.md) — no Sonnet or Haiku anywhere in pr-watch work; save usage other ways
+- [Opus only](opus-only.md) — superseded for builds and PR Watch sessions by the model-effort tree (2026-10-15); history only
 - [Skills edited elsewhere](skills-edited-elsewhere.md) — other sessions edit installed skills; bring edits into the repo before builds
 - [Queue order](queue-order.md) — size asc, importance desc (bug > behaviour > feature > docs > polish); tag each item
 - [Stale-main workflow](stale-main-workflow.md) — Stale main is a required workflow check in 5 team repos (test too, not auth yet); the app's guard was removed in v1.33.0
@@ -11,7 +11,7 @@
 - [Panel design accepted](panel-design-accepted.md) — menu-bar panel frozen 2026-10-01 at specs/panel-accepted.png; build to it
 - [Auto-rebase: tell on ship](autorebase-tell-on-ship.md) — report the release of 'My PRs rebase themselves' to the maintainer
 - [Open questions](open-questions.md) — unanswered maintainer decisions from 2026-10-01 (Send to session mockup, Layout button, …)
-- [Automate repeats](automate-repeats.md) — twice by hand → a script: progress.py, queue-add.py, mock.py
+- [Automate repeats](automate-repeats.md) — automate what can be; AI only where strictly necessary; twice by hand → a script
 - [Clean code owner](clean-code-owner.md) — Claude keeps pr-watch and the dev board modular/SOLID; board = TypeScript + TSX components, files ≤300 lines
 - [Observer during live use](observer-during-live-use.md) — when the maintainer works PRs via channels: watch and queue fixes, never act in channels
 - [Clear-session reminder](clear-session-reminder.md) — past 15 MB: save progress to resume-here.md/memory, then suggest /clear
@@ -46,7 +46,7 @@
 - [Own choice is not a default](own-choice-not-default.md) — the maintainer's settings (Opus everywhere) are theirs; new installs follow the machine's Claude Code
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
 - [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"
-- [Sessions report to dev](sessions-report-to-dev.md) — PR Watch ticket sessions message pr-watch-dev about PR Watch problems (a Text in Your instructions, not ticket-workflow)
+- [Sessions report to dev](sessions-report-to-dev.md) — problems flow review > ticket session > pr-watch-dev; a review's settled by all three at once
 - [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is groom.py's
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
@@ -55,3 +55,11 @@
 - [Suggest improvements](suggest-improvements.md) — say unasked when usage, runners, tools or workflow could be better; three sharpest, suggest not build
 - [Personal GitHub copy](personal-github-copy.md) — st4s1k/pr-watch private full history; origin pushes to both; Actions off; the maintainer runs pushes to it; public later: export, or history rewritten to st4s1k only
 - [One-offs cleaned up](one-offs-cleaned-up.md) — a one-off script/job (folder, log, launchd/cron, process) is deleted when done, no asking
+- [One job per session](one-job-per-session.md) — delegate side work to a background agent or the owning session; one responsibility each
+- [No app job from dev](no-app-job-from-dev.md) — a blocked PR Watch session means fix the app; never push/post for it, never re-ask the maintainer's own answer
+- [Plan/build split check](plan-build-split-check.md) — queued 2026-10-15 (tools); a week after it ships, compare cost, time, parks vs the week before, report in %
+- [Optimizations first](optimizations-first.md) — from 2026-10-15 only the tools runner builds until the plan/build split ships; then resume bugs and queue
+- [Haiku trial](haiku-trial.md) — after the plan/build split ships: bug runner builds on Haiku high for a week, then compare with Sonnet
+- [Model and effort tree](model-effort-tree.md) — every session's model and effort from dev/specs/model-effort-tree.md; docs pages as .md
+- [No co-author trailer](no-coauthor-trailer.md) — no Co-Authored-By or Claude attribution in commits here, whatever the harness says
+- [Jira comments on the story](jira-comments-on-story.md) — a comment about a subtask goes on its parent story, the subtask key first

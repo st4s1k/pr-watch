@@ -1,3 +1,50 @@
+# Now (2026-10-16 01:20, pr-watch-dev, before /clear)
+
+Done tonight:
+- Cloud trial: tools Sessions card built in the cloud (49 min, $6 of the $250 credit, plan week unmoved), brought to
+  main by hand (two clashes), all five board checks passed, on main a847bd83, pushed; branch deleted. Linux: type
+  check can't run, 24 reader + 4 runner tests fail on main too, full check 8.5 min.
+- Queued in inbox/tools (applies when he resumes the tools runner, paused 00:12): cloud builds (Pinned first, the
+  credit expires Nov 5), board check passes on Linux (Pinned after it), removal of the built Sessions card item.
+- Queued for the app: bugs 3 (guard learns a bare `LOG=...;`), queue 12 (sessions may write their memory folder),
+  13 (a review's `report` reaches the ticket session and pr-watch-dev by PR Watch's messenger, no AI relay),
+  14 (a review of a ticket's PR reads the ticket's instructions.md first).
+
+In flight:
+- API-4664 session (PR Watch's, "API-4664 · Implementing") leads the ticket tonight (his word). API-4815 is PR #108 on
+  feature/API-4814 (#107); next 4816, 4817, 4818, 4820; skip 4819 (NicuDadu, gitops). Problems flow review > it >
+  here (memory sessions-report-to-dev); reviews file `pr-watch-ctl.sh report`, it forwards record id + one line.
+  A review's problem: settle at once with both sessions; the rest goes in the list below. Tell it when 3/12/13/14 ship.
+- API-4664 Jira: comment jira-comment-API-4814.md still waits for him to post, on the story.
+
+Waiting for the maintainer:
+- Assign API-4815..4818 and 4820 to him? (PR Watch's step pr checks the ticket is his).
+- Feature runner: paused by him 22:36; tools runner paused 00:12. Week at 90 % (3 %/day left): ask before resuming.
+
+Auto-flow problems, to go through with him (his ask, 2026-10-16):
+1. Guard refuses a bare `LOG=...;` path. Queued (bugs 3).
+2. Guard refuses the session's own memory folder. Queued (queue 12), allowed on his word.
+3. The #107 review flagged a title that follows his rule; one round lost. Queued 14 (review reads his rules first).
+4. pr-implement opens drafts; his rule is ready for review; the session follows his (his skill wins, as designed).
+   To discuss: PR Watch's default to ready? Draft exists so PR Watch marks it ready once into main with checks passed.
+5. Stacked subtasks in one session: each overwrites plan.md (copies kept as plan-API-48xx.md). Already queued: app 02
+   "next subtask starts once the PR before is open, stacked"; check it gives each subtask its own plan.
+6. #107 review's git/gh refusals at 23:19: its first pass ran v1.174.4; fixed in v1.174.5 (00:02); it confirmed. Closed.
+7. rtk's short `gh run view` shows "[FAIL]" for a skipped job: rtk's, not PR Watch's; reviews now use `gh pr checks`.
+   To discuss: report to rtk, or drop?
+
+Due after the split shipped (647a17d):
+- Haiku trial (memory haiku-trial): starts once tools inbox 99-low-effort-build-paragraphs (pinned first; Haiku at any
+  effort, Sonnet at medium/low get Anthropic's two paragraphs) ships; then set the bug runner's build line to Haiku high
+  in dev/state/sessions.json (new per-stage shape) and note the start date.
+- One-week check (memory plan-build-split-check): 2026-10-22, cost/time/parks vs the week before, in %.
+- PR Watch's own config: planning Opus high, building Sonnet high, once "ticket plan/build" ships (memory optimizations-first).
+
+Queued today: app 01 subtasks listed, only yours built (replaces "subtasks made yours", removal in inbox); 02 next
+subtask starts once the PR before is open, stacked; Opus sessions that run alone keep going (place 12); story
+comments (12); bugs 05 merged ticket's session ends. Done today: model-effort tree from Anthropic's pages; commit-msg
+hook (no Co-Authored-By); board "next to ship" fix 27d0aa60; all pushed.
+
 1. Work from a Claude session opened in this folder (`cd the pr-watch clone && claude`), never from a session in a
    service repo.
 2. `git fetch && git log --oneline -5 origin/main` and `git worktree list`: a build in progress lives in the worktree
@@ -15,6 +62,39 @@
    than 15 points ahead of the calendar. Each shipped build says what it cost. Start a new session every 2 or 3 queue
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
+
+## Evening of 2026-10-15, 21:00 (pr-watch-dev): where things are
+
+In flight:
+- Move-out part 4 (reviews part 2: the queue and the starts) was shipping at 20:15 (a18b80f9). From part 5 on, a
+  move-out runs its tests once, after the move, and reruns each failure alone on its base (713b268d, DECISIONS.md).
+- Inbox, waiting for the runners: bugs/03-skills-read (skills load at a session's start; your own skills win over
+  pr-implement; an app switch that is on wins over a skill's "ask first"), bugs/05-privatereview-race,
+  tools/01-tests-job-gone (no pr-watch-tests session since 03:08: v1.172.9 on untested), 47-refs-move (Settings:
+  Reference repos into Repos & rules), 54-no-draft (PRs open ready; Ready switch goes), 58-jira-moves (Settings ›
+  Tickets › Jira moves, mockup dev/mockups/jira-moves, the app's own dropdown).
+- dev/specs/ticket-states.md: the maintainer's answers in (a6e7b424, 12fba13e). Team Jira rules live in their
+  ticket-workflow, not PR Watch; item 55 keeps the words, its moves become the Jira moves rows. ticket-workflow got
+  the [INFRA] rule in step 5 (that folder has no git).
+- API-4664's session (uds 58827): told to take A (drop the lock timeout: not in API-4814, scope rule), fold it into
+  its one commit, then say "ready for restart". Its limits predate the guard fix (v1.172.11), so it cannot push yet.
+- Hourly usage cron of this session: pause every runner at 87 % of the week (85 % at 20:44); ends Mon 19 08:00.
+
+Later the same evening (21:15):
+- Queue order changed (cffacfa5, DECISIONS.md, WORK.md, groom.py): behaviour, feature and polish first by size, then
+  bugs and docs, then the move-outs at the bottom (the maintainer: "they eat too much usage"). The tools' work.md keeps
+  bugs first.
+- Queued: 26-model-list-app (Settings' model lists as /model shows them), tools/02-board-model-list (the board's),
+  tools/03-moveout-test-note (buildloop.ts's TEST FIRST note still says "before and after"; held back from a hand
+  commit because the tools build in progress edits the line beside it). tools/01-tests-job-gone now also asks for a
+  Start button on the board's tests card.
+- The tests job was gone since 03:08 (no stop logged): started again 21:11 with run-queue.sh start.
+- API-4664 said "ready for restart" (commit 10d0cb6 on feature/API-4814, A folded in, mvn verify green). Told it to
+  write in plan.md: open the PR ready, not draft.
+
+Waiting for the maintainer:
+- API-4664: press Stop, then Resume, on My tickets (the new session gets the subtask keys and may push). Its A/B
+  question is still on My tickets; A is built, B from them overrides it.
 
 ## Night of 2026-10-15, 03:15 (pr-watch-dev): the maintainer sleeps, Claude is in charge
 
@@ -930,3 +1010,55 @@ the three pause-heres now, only the runner builds and stays under the gate, so n
 Lesson: two check.sh runs at once break the one-suite rule (load hit 160); edits under dev/devboard reload the live
 board on each save, and a $ passed across an import breaks it for every session until fixed.
 Waiting for the maintainer: nothing.
+14. 16:17, usage line moved on the maintainer's "20 % for work days ... decide and apply": week 79 %, their use about
+   10 % a work day, only the evening and Friday left before Mon 07:59, so 12 % kept and the runners resumed up to 88 %.
+   Hourly cron b00f310e (this session only) pauses every runner at 87 % and ends Mon. The bug runner stays paused
+   on the maintainer's own pause line (PAUSED-bugs, 01:06); the queue runner pauses by itself at item 22 (PAUSE-AT-queue).
+15. 16:40, queued this session (all confirmed): inbox/bugs/01 one PR waiting shows no Next, "All seen" unless both
+   lists are empty; inbox/49 Review now on Not reviewed cards (Comments only; changes DECISIONS); inbox/31 a GitHub
+   drop under a minute shows nothing. The 16:30 drop was 37 s at lid open (GlobalProtect on unlock), not the backpack.
+   Waiting for the maintainer: nothing.
+16. 20:30, this session since the /clear (week 82 %, hourly 87 % cron b00f310e still on):
+   - Usage analysis (6 weeks of logs): job work 37-46 % a full week, 7.6 % a work day, 15 % at most; PR Watch dev
+     65-165 % (memory usage-conservative). The maintainer pays the plan themselves.
+   - Queued, tools: "Builds may use" one dropdown (mockups/usage-onemode, C) and its "auto" choice pinned after it.
+     App: plugins offer hook points + NEEDS (place 8), reviews split into reviews/reviewlock/reviewcard + sessions
+     (pinned after it); spec section "Add-ons" in dev/specs/plugin-architecture.md (6b2350fc, pushed).
+     App inbox, pinned first: 03 "In Progress when the session starts" (replaces item 26) and 04 "a story of yours
+     makes its open subtasks yours: PR Watch assigns them in Jira, left open" (replaces 33; someone else's story is
+     theirs unless its subtask is already in progress; in testing it stays yours; their subtasks shown marked; all by
+     code, never a prompt).
+   - In flight: a background agent hand-builds two fixes (inbox 01/02, moved to done): a ticket session posts what
+     the maintainer's answer asks (skill + guard's Jira check), and a story's session may push its subtask's branch
+     (subtask keys + a `more` grants file at launch). On its report: tell API-4664's session (SendMessage to
+     uds:/tmp/cc-socks/58827.sock, pid 58827) that it shipped and how it gets the new guard (it was launched with
+     keys ["API-4664"] and no `more`, so it needs a relaunch). Its work waits: local API-4814, one commit 8f86dcb on
+     origin/main, pr-body.md for a draft into main, Jira comment draft rewritten for #95's merge (Jira part of the
+     fix). #95 merged 15:54Z; the wrong remote branch API-4664-API-4814 was deleted by the maintainer.
+   - Lesson (memory no-app-job-from-dev): a blocked PR Watch session means fix the app; never push or post for it,
+     never re-ask the maintainer what they already told it.
+   Settled at 20:45 ("yes write everything"): inbox/05 queued (no Build it with Build by itself on; amber and an
+   Errors record past 10 min). A second background agent writes dev/specs/ticket-states.md (one ticket state machine:
+   states, what moves each, Jira writes by code, a time limit per state, AI only for judgement on text, at most five
+   "what you may have missed" points, open questions); it commits and pushes the spec only, queues nothing. On its
+   report: show the maintainer the five points and the open questions, then queue what they confirm.
+   Waiting for the maintainer: their review of dev/specs/ticket-states.md once it lands.
+- 2026-10-15 21:44: week at 87 %; every runner paused (dev/run-queue.sh pause) at the maintainer's 88 % line (set 2026-10-15: 12 % kept for their Friday work).
+- 2026-10-15 21:5x: only the tools runner runs (PAUSED-queue, -bugs, -tests set) until the plan/build split ships, then resume them. Local commit 07c651fb (board: emoji in a built title) waits to be pushed until the tools build in flight ships (a push now would park it).
+- 2026-10-15 22:2x: agreed Haiku trial: once the plan/build split ships, bug runner build = Haiku high for one week (memory haiku-trial).
+
+## 2026-10-15 22:3x, dev session state (before /clear)
+- In flight: tools runner builds the plan/build split (Sonnet high, started 22:03; a shell watcher in the old session
+  only). Feature runner builds "Settings › Model per review: Planning a ticket / Building a ticket" (Sonnet high,
+  restarted 22:06); next in its queue is the subtasks item, set aside (its half-done work: branch
+  stopped/dev-20261015-220625). The maintainer took away the pause-here and turned the pause line off: the feature
+  runner goes on through the queue. Asked them (no answer yet): pause the feature runner after the subtasks item?
+- Paused by lane: bug runner (its build of the pinned footer bug resumes at Resume), tests job.
+- Unpushed local commits on main: 07c651fb (board: emoji in a built title drew a blank board), a182b360, f68934b7,
+  0b5179e6, 715ce5d1 (dev/specs/model-effort-tree.md). Push once the split ships (a push now could park it; the clone
+  takes no tools release while it has commits of its own): commit, fetch, rebase origin/main, push.
+- When the split ships: bug runner build = Haiku high for a week (memory haiku-trial; add Anthropic's two paragraphs
+  to its build prompt), resume the bug runner, check the 1-week comparison (memory plan-build-split-check).
+- When the ticket rows ship: the maintainer's config planning Opus high, building Sonnet high (config.json
+  auto_review.models; set today per the tree for every other kind).
+- 22:4x: the maintainer placed a pause-here of their own in the feature queue; the question of pausing after the subtasks item is answered.

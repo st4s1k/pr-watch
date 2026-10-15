@@ -19,8 +19,14 @@ Keep usage conservative on pr-watch work:
   state/usage-refill.json) to the weekly reset; no pause in the last 12 h before the reset. The old "off from 100 −
   points % used" release is gone (it let the runners burn the week by Wednesday). Why the numbers: a week is about
   900 M units; the maintainer uses 8-9 % a working day (15-25 % heavy), PR Watch's reviews 1-4 %, the runners flat out
-  23-26 % a day, so the runners can have about 40 % of a week. The one-time Full reset was used 2026-10-07 17:36.
+  23-26 % a day, so the runners can have about 40 % of a week. Measured 2026-10-15 from 6 weeks of logs: the maintainer's job work
+  (implement, review, PR Watch's sessions) 37-46 % a full week, 7.6 % a work day on average, 15 % at most; they pay
+  the plan themselves, so the numbers are for their own budgeting. The one-time Full reset was used 2026-10-07 17:36.
   Report each shipped build's cost with `usage/buildcost.py <stamp>`.
+- The maintainer's reserve: about 20 % of a week for their own work, counted per work day left before the weekly
+  reset (Mon 07:59), from their real daily use (8-9 %), not per calendar day: weekends need none. The maintainer
+  2026-10-15: "depends on daily usage, 20 % for work days ... decide and apply". That Thursday 16:17 at 79 %: 12 %
+  kept (the evening and Friday), the runners resumed to an 88 % line, an hourly session cron pausing them at 87 %.
 - Builds: the queue runner (`dev/run-queue.sh`), one fresh session per item; workflows off since
   2026-10-07 ([[workflows-trial]]); everything on Opus ([[opus-only]]).
 - A new session every 2–3 queue items: WORK.md carries the state; long sessions reread a big context every reply.

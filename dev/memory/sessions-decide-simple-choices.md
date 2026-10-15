@@ -21,3 +21,9 @@ such questions as "your call". See [[settle-before-queue]] for what does need a 
 Same day, the other side: I wrote "stack on #197, do not ask again" into API-4900's notes on a session's claim I
 never checked (main already had the test), and #199 opened on the wrong base. Check the fact before handing a
 decision down, write its reason with it, and never write "do not ask" over a fact the session can check itself.
+
+Same rule for my own questions (2026-10-15, on the ticket-states spec): "Does your Jira have an In Review status?" got
+"that is a stupid question, it should be ... checked in jira", and guessed time limits got "it is the first time I
+hear about them". A fact Jira, GitHub or the logs hold is read there (jira-ticket's credentials, the project's
+statuses and its changelog), and a number nobody measured is never offered as a question: measure it or leave it out.
+Check a spec or a subagent's questions before relaying them.

@@ -22,7 +22,7 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     gate: given.gate || state + '/gate.json',       // the usage gate's numbers (the board's gate box writes it)
     live: state + '/live.log',                      // each step of the running sessions (runner/live.py)
     health: state + '/health.json',                 // the health check (runner/health.py)
-    flaky: state + '/flaky.log',                    // tests that failed in a full run and passed alone
+    flaky: state + '/flaky.log',                    // tests that failed in a run and passed in its rerun
     errors: state + '/errors.json',                 // PR Watch's error records the runner triaged
     sessions: state + '/sessions.json',             // the runners' session settings
     paused: state + '/PAUSED',                      // the board's Pause

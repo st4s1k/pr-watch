@@ -96,3 +96,15 @@ test('what the runner writes, the board reads: a failed run with its queued test
   const idle = block(asRead(testsJobNext(f, 'idle', '', '', AT(10, 45))), [], now, true)
   assert.deepEqual([idle.state, idle.result, idle.tag, idle.at], ['idle', 'failed', 'v1.0.1', '10:41'])
 })
+
+test("running says the run's kind; the last one done keeps it, so idle shows the kind of the run it names", () => {
+  let f = testsJobNext({ kind: 'nightly' }, 'running', 'v1.0.1', 'changed', AT(10, 0))
+  assert.equal(f.kind, 'changed')
+  f = testsJobNext(f, 'passed', 'v1.0.1', '', AT(10, 3))
+  assert.deepEqual(f.lastDone, { tag: 'v1.0.1', state: 'passed', at: '2026-10-07T10:03:00', kind: 'changed' })
+  const cut = testsJobNext(f, 'running', 'v1.0.2', 'nightly', AT(10, 5))   // cut off by Pause, then idle
+  const idle = testsJobNext(cut, 'idle', '', '', AT(10, 6))
+  assert.deepEqual([idle.kind, testsJobFile(asRead(idle)).lastDone.kind], ['nightly', 'changed'])
+  assert.equal(block(asRead(idle), [], AT(10, 7), true).kind, 'changed')
+  assert.equal(testsJobNext({ kind: 'changed' }, 'running', 'v1.0.1', '', AT(10, 0)).kind, undefined)   // none said
+})

@@ -74,12 +74,12 @@ test('each failure becomes a bug item with the text the bash wrote; tests-job.js
   const w = world()
   queueBugs(w, 'v1.2.0', '/s/suite.log.rerun', PRINTED.slice(0, 1).concat(PRINTED.slice(4)))
   assert.deepEqual(w.added.map((i) => i.name), ['bug-test_x-A-test_a', 'bug-check-syntax'])
-  assert.equal(w.added[0].text, '**test_x.A.test_a fails on v1.2.0.** *(S · bug)* Found by the tests job, the full suite' +
-    ' on release v1.2.0 (2026-10-07 14:41), and it fails alone too. First error: AssertionError: 1 != 2 : the two. Alone:' +
+  assert.equal(w.added[0].text, '**test_x.A.test_a fails on v1.2.0.** *(S · bug)* Found by the tests job' +
+    ' on release v1.2.0 (2026-10-07 14:41), and it fails in the rerun too. First error: AssertionError: 1 != 2 : the two. Alone:' +
     ' `tests/run.sh test_x.A.test_a`. Find why: the item that brought it (its release notes), a test written but never' +
     ' run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the' +
     ' feature changed them on purpose.\n')
-  assert.equal(w.added[1].text, '**check.syntax fails on v1.2.0.** *(S · bug)* Found by the tests job, the full suite on' +
+  assert.equal(w.added[1].text, '**check.syntax fails on v1.2.0.** *(S · bug)* Found by the tests job on' +
     ' release v1.2.0 (2026-10-07 14:41): the check "syntax" of tests/run.sh failed, no test: a file does not parse. Every' +
     ' tests/run.sh run makes its checks first (`tests/run.sh test_decisions`). Fix what it names (the item that brought' +
     ' it: its release notes); the check stays as it is.\n')
@@ -163,8 +163,8 @@ test('failures in one test file become one item, each test with its error; one a
     'FAIL pkg.test_w.D.test_d: AssertionError: four', 'FAIL pkg.test_w.D.test_e: AssertionError: five'])
   assert.deepEqual(w.added.map((i) => i.name), ['bug-test_x', 'bug-check-syntax', 'bug-test_z-C-test_c', 'bug-pkg-test_w'])
   assert.equal(w.added[0].title, 'test_x fails on v1.2.0: 2 tests.')
-  assert.equal(w.added[0].text, '**test_x fails on v1.2.0: 2 tests.** *(S · bug)* Found by the tests job, the full suite on' +
-    ' release v1.2.0 (2026-10-07 14:41), and each fails alone too. One build for the file (the maintainer, 2026-10-13:' +
+  assert.equal(w.added[0].text, '**test_x fails on v1.2.0: 2 tests.** *(S · bug)* Found by the tests job on' +
+    ' release v1.2.0 (2026-10-07 14:41), and each fails in the rerun too. One build for the file (the maintainer, 2026-10-13:' +
     ' "yes I want fast development"): run each test alone, find why (the item that brought it: its release notes, a' +
     ' test written but never run, or a real break), and fix the code or the test so it passes for the right reason;' +
     ' its assertions stay unless the feature changed them on purpose. The tests: `tests/run.sh test_x.A.test_a`' +
@@ -193,8 +193,8 @@ test('a flake: a line in flaky.log and an item; a class, a setUpClass and a chec
     '2026-10-05 10:00 3333333 test_x.A.test_a\n2026-10-06 10:00 4444444 other.O.test_a\n' })
   queueFlakes(w, 'abc1234def', PRINTED)
   assert.deepEqual(w.added.map((i) => i.name), ['flaky-test_a', 'flaky-test_b'])
-  assert.equal(w.added[0].text, '**test_a passes every time.** *(S · bug)* Flaky: it failed in the full run of abc1234' +
-    ' on 2026-10-07 14:41 and passed alone. First error: AssertionError: 1 != 2 : the two. DECISIONS "A flaky test is a' +
+  assert.equal(w.added[0].text, '**test_a passes every time.** *(S · bug)* Flaky: it failed in the run of abc1234' +
+    ' on 2026-10-07 14:41 and passed in the rerun. First error: AssertionError: 1 != 2 : the two. DECISIONS "A flaky test is a' +
     ' bug": find why it fails under load (state shared with another test, a wait on time, a read the test does not' +
     ' wait for) and fix the test or the code; its assertions stay. Alone: `tests/run.sh test_x.A.test_a`. Flaky before' +
     ' (2026-10-01 2026-10-05): rewrite it or delete it, never retry around it.\n')

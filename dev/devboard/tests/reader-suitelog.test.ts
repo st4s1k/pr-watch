@@ -35,7 +35,7 @@ test('a rerun that ran tests and failed names what still fails, and follows the 
   const d = await read({ [PATH]: FAILED, [PATH + '.rerun']: rerun })
   expect(d.failed.map((f) => f.name)).toEqual(['test_x.A.test_a'])
   const full = FAILED.split('\n').length - 1                                    // the full run's lines, then an empty one
-  expect(d.log[full + 1]).toContain('── the rerun of the failed tests alone')
+  expect(d.log[full + 1]).toContain('── the rerun of the failed tests ──')
 })
 
 test("a rerun that ran nothing leaves the full run's failures", async () => {

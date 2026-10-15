@@ -11,7 +11,7 @@ import { filesOf } from './paths.ts'
 import { inFolder, labels, procs, shipRun, underJob, type Found, type Proc } from './procs.ts'
 import { bugBuildMinutes, builtWaiting, latestTag, shipping, sizeKind } from './shipping.ts'
 import { after, title } from './text.ts'
-import { block } from './testsjob.ts'
+import { block, parse } from './testsjob.ts'
 import { noteOf, tailOf } from './transcript.ts'
 
 // That runner is in a planned restart (run-queue.sh restart: its mark .restart-<tmux session>, younger than 3 h)
@@ -61,13 +61,15 @@ export function releasing(table: Proc[], tree: Set<string>, bugs = false): Relea
   return { version: m ? m[1]! : '', minutes: Math.floor(found[0]!.secs / 60), seconds: found[0]!.secs }
 }
 
-// The tests job: its state file, its lines in the log, its process and the suite it runs now
+// The tests job: its state file, its lines in the log, its process and the suite it runs now: the run itself until
+// its suite line is said (a changed run names its tests too), then the rerun
 export async function testsJob(io: Io, log: string[], table: Proc[], jobs: Found[], testsJobFile: string): Promise<TestsJob> {
   const f = filesOf(io)
   const state = await readJson(io, testsJobFile)
   const live: { failed?: number; rerunning?: number } = {}
+  const open = parse(log).runs.at(-1)
   if (jobs.length) {
-    if (jobs.some((p) => /tests\/run\.sh\s*$/.test(p.command))) {
+    if (!(open?.open && open.suite)) {
       live.failed = (await suiteFailures(io, await out(io, 'git', '-C', f.test, 'rev-parse', '--short', 'HEAD'))).length
     } else live.rerunning = after(jobs[0]!.command, 'run.sh ').split(/\s+/).filter(Boolean).length
   }

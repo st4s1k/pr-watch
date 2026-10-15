@@ -168,6 +168,7 @@ export type FailedTest = { test: string; error: string; queued?: boolean; alread
 export type TestsJob = {
   state: string                 // running, idle, passed, failed, paused, off
   tag: string
+  kind?: string                 // the shown run's: changed (its files' tests), nightly (the full suite); '' before kinds
   minutes: number | null
   expected: number | null
   fraction: number | null

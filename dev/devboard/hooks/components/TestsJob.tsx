@@ -1,9 +1,12 @@
-// The tests job: the full suite on each release tag, beside the builds (run-queue.sh tests). Running: the tag, its
-// minutes against the last full suite's, a bar; done: passed, or failed with the tests it queued as bug items.
-// Idle, its last result; not running, amber. A run that failed has Log: its suite log in a pane of its own. Pause
-// beside its title (the maintainer, 2026-10-15: "build the pause button and pause it for tonight"; switches.ts runs
-// it): the suite running now ends and none starts until Resume, which tests the newest release
+// The tests job: on each release tag, beside the builds, the tests of its changed files; once a night the full suite
+// (run-queue.sh tests). Its title line says which kind ran ("changed: 212 tests", "nightly: full suite"). Running: the
+// tag, its minutes (a full suite's against the last full suite's, with a bar); done: passed, or failed with the tests
+// it queued as bug items. Idle, its last result; not running, amber. A run that failed has Log: its suite log in a
+// pane of its own. Pause beside its title (the maintainer, 2026-10-15: "build the pause button and pause it for
+// tonight"; switches.ts runs it): the suite running now ends and none starts until Resume, which tests the newest
+// release
 import type { BoardData, TestsJob as Job, Tone } from '../model.ts'
+import { kindWords } from '../reader/testsjob.ts'
 import { plural, segsWidth, shortTest, type TextSeg } from '../text.ts'
 import { Eyebrow, inside } from '../ui/Card.tsx'
 import { Line, type Press } from '../ui/Line.tsx'
@@ -21,7 +24,7 @@ const buttons = ({ data: d, onLog, onPause }: TestsJobProps, j?: Job | null): Pr
 // 140 columns; a click on it folds the card (folds.ts)
 const head = (iw: number, extra: string, more: { tone?: Tone; buttons?: Press[] } = {}) =>
   <Eyebrow key="t-h" width={iw} title="Tests job" extra={extra} fold="tests" {...more} />
-const WHAT = 'the full suite'                       // of each release
+const WHAT = 'each release'                         // what it tests, before it ran once
 
 // Paused by you: "‖ Paused by you since 03:18 · tests the newest release at Resume"; on two lines on a card too narrow
 function ownPause(d: BoardData, iw: number) {
@@ -38,7 +41,7 @@ function result(j: Job, iw: number) {
   const took = [j.minutes != null ? j.minutes + ' min' : '', j.at].filter(Boolean).join(' · ')
   const right: TextSeg[] | undefined = took ? [{ t: took, c: 'inactive' }] : undefined
   if (j.result === 'passed') {
-    const more = [j.tests ? j.tests + ' tests' : '', j.flaky ? plural(j.flaky, 'flaky test') + ', in flaky.log' : ''].filter(Boolean)
+    const more = [j.tests && j.kind !== 'changed' ? j.tests + ' tests' : '', j.flaky ? plural(j.flaky, 'flaky test') + ', in flaky.log' : ''].filter(Boolean)
     return [<Line key="t-r" width={iw} right={right} segs={[{ t: '✓', c: 'success', b: true }, { t: ' ' + j.tag + ' passed', c: 'success', b: true }]} />,
       ...(more.length ? [<Line key="t-r2" width={iw} segs={[{ t: more.join(' · '), ...(j.flaky ? { c: 'warning' as const } : { d: true }) }]} />] : [])]
   }
@@ -57,15 +60,15 @@ function result(j: Job, iw: number) {
 function Running(p: TestsJobProps & { job: Job }) {
   const { job: j, width } = p
   const iw = inside(width)
-  const status: TextSeg[] = j.rerunning ? [{ t: 'rerunning ' + plural(j.rerunning, 'failed test') + ' alone', c: 'warning' }]
+  const status: TextSeg[] = j.rerunning ? [{ t: 'rerunning ' + plural(j.rerunning, 'failed test') + ', 4 at a time', c: 'warning' }]
     : j.failing_now ? [{ t: j.failing_now + ' failed so far, rerun later', c: 'error' }]
       : [{ t: [j.ends ? 'ends ~' + j.ends : '', j.tests ? '~' + j.tests + ' tests' : ''].filter(Boolean).join(' · '), d: true }]
   return (
-    <BoardCard key="tests" width={width} head={head(iw, WHAT, { buttons: buttons(p, j) })}>
+    <BoardCard key="tests" width={width} head={head(iw, kindWords(j), { buttons: buttons(p, j) })}>
       {ownPause(p.data, iw)}
       <Line key="t-run" width={iw} segs={[spinner('spin-job'), { t: ' ' + j.tag, b: true }, { t: '  running', c: 'inactive' }]}
         right={j.minutes != null ? [{ t: String(j.minutes), b: true }, { t: j.expected ? ' of ~' + j.expected + ' min' : ' min', c: 'inactive' }] : undefined} />
-      <Journey key="job-bar" stages={[{ state: 'running', fraction: j.fraction || 0, weight: 1 }]} width={iw} />
+      {j.kind === 'changed' ? null : <Journey key="job-bar" stages={[{ state: 'running', fraction: j.fraction || 0, weight: 1 }]} width={iw} />}
       <Line key="t-x" width={iw} segs={status} right={j.next ? [{ t: j.next + ' waits', c: 'inactive' }] : undefined} />
     </BoardCard>
   )
@@ -99,7 +102,7 @@ export function TestsJob(p: TestsJobProps) {
   const paused = j.state === 'paused'
   const own = !!d.lane_pauses?.tests
   const extra = paused ? 'paused: ' + j.tag + ' waits for Resume' : own ? 'paused'
-    : j.state === 'idle' ? 'waits for a release' : WHAT
+    : j.state === 'idle' ? 'waits for a release' : j.result ? kindWords(j) : WHAT
   return (
     <BoardCard key="tests" width={width} head={head(iw, extra, { tone: paused || own ? 'warning' : 'inactive', buttons: buttons(p, j) })}>
       {ownPause(d, iw)}

@@ -37,6 +37,11 @@ export const JOB_RUNNING: TestsJob = { ...JOB, state: 'running', tag: 'v1.72.3',
 export const JOB_FAILED: TestsJob = { ...JOB, state: 'failed', tag: 'v1.72.3', minutes: 41, at: '11:46', result: 'failed',
   failed: [{ test: 'test_native.Page.test_a_hidden_page_runs_nothing', error: 'AssertionError: never true', queued: true, already: false }] }
 export const JOB_OFF: TestsJob = { ...JOB, state: 'off' }
+// A release's changed files' tests (running: no full suite's estimate, no count yet), and the night's full suite
+export const JOB_CHANGED: TestsJob = { ...JOB, state: 'passed', kind: 'changed', minutes: 4, tests: 212 }
+export const JOB_CHANGED_RUNNING: TestsJob = { ...JOB_RUNNING, kind: 'changed', minutes: 2, expected: null, fraction: null, ends: '',
+  tests: null }
+export const JOB_NIGHTLY: TestsJob = { ...JOB, state: 'passed', kind: 'nightly' }
 
 // The bug runner (progress.py's bugs): waiting for a bug; building one with the one before it being released; stopped
 export const BUGS_IDLE: Bugs = {
@@ -232,7 +237,9 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...RUNNING, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE } }, { ...SHIPPING, tools: { ...TOOLS_STOPPED, done: TOOLS_DONE } },
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
-  FILLED, WITH_SHARES, LOCK_WAITS, BUDGET, { ...BUDGET, usage: { ...BUDGET.usage!, gate_on: false } }]
+  FILLED, WITH_SHARES, LOCK_WAITS, BUDGET, { ...BUDGET, usage: { ...BUDGET.usage!, gate_on: false } },
+  { ...SHIPPING, tests_job: JOB_CHANGED_RUNNING }, { ...RUNNING, tests_job: JOB_CHANGED }, { ...RUNNING, tests_job: JOB_NIGHTLY },
+  { ...FAILING, tests_job: { ...JOB_FAILED, kind: 'changed', tests: 212 } }]
 
 // PR Watch's error records the runner's triage took (progress.py's errors), newest first: one being looked at, a
 // bug it queued being built, a network drop, a bug fixed

@@ -4,8 +4,8 @@ import { test } from './test.ts'
 import { journeyCells, journeyShape, nowAt } from '../hooks/journey.ts'
 import { PALETTES } from '../hooks/palette.ts'
 import { statusLine } from '../hooks/status.ts'
-import { BUGS_BUILDING, BUGS_OFF, BUGS_STOPPED, BUILDING_FLIGHT, FAILING, JOB, JOB_FAILED, JOB_OFF, JOB_RUNNING, JOURNEY, RUNNING,
-  SHIPPING, STOPPED } from './fixtures.ts'
+import { BUGS_BUILDING, BUGS_OFF, BUGS_STOPPED, BUILDING_FLIGHT, FAILING, JOB, JOB_CHANGED, JOB_CHANGED_RUNNING, JOB_FAILED, JOB_NIGHTLY,
+  JOB_OFF, JOB_RUNNING, JOURNEY, RUNNING, SHIPPING, STOPPED } from './fixtures.ts'
 import { board, drawBoard, edgeOf, find, findAll, has, labels, must, nowSaid, opened, rgb, runs, said, stubs, texts } from './kit.tsx'
 
 test('the journey: one segment per stage by its weight, done full, the running one to its fraction, now its fill\'s end', () => {
@@ -72,9 +72,23 @@ test('the tests job: running with its minutes of the last full suite and a bar, 
   expect(moving.find((m) => m.key === 'spin-job')?.draw).toEqual({ kind: 'spin' })
   expect(moving.find((m) => m.key === 'job-bar')?.draw).toMatchObject({ kind: 'journey', live: true })
   const rerun = must(board({ ...SHIPPING, tests_job: { ...JOB_RUNNING, rerunning: 2 } }, 95), 't-x')
-  expect(runs(rerun)).toEqual([['rerunning 2 failed tests alone', 'warning']])
+  expect(runs(rerun)).toEqual([['rerunning 2 failed tests, 4 at a time', 'warning']])
   const failing = must(board({ ...SHIPPING, tests_job: { ...JOB_RUNNING, failing_now: 1 } }, 95), 't-x')
   expect(runs(failing)).toEqual([['1 failed so far, rerun later', 'error']])
+})
+
+test("the tests job's title says which kind ran: the changed files' tests (no bar, no estimate) or the night's full suite", () => {
+  const { tree, moving } = drawBoard({ ...SHIPPING, tests_job: JOB_CHANGED_RUNNING }, 140)
+  expect(texts(must(tree, 'tests')).filter((t) => t.trim()).join('|'))
+    .toBe("▾ |TESTS JOB|  changed files' tests| v1.72.3|  running|2| min")
+  expect(moving.find((m) => m.key === 'job-bar')).toBeUndefined()
+  expect(texts(must(board({ ...RUNNING, tests_job: JOB_CHANGED }, 95), 'tests')).filter((t) => t.trim()).join('|'))
+    .toBe('▾ |TESTS JOB|  changed: 212 tests|✓| v1.72.2 passed|4 min · yesterday 23:59')
+  expect(texts(must(board({ ...RUNNING, tests_job: JOB_NIGHTLY }, 95), 'tests')).filter((t) => t.trim()).join('|'))
+    .toBe('▾ |TESTS JOB|  nightly: full suite|✓| v1.72.2 passed|38 min · yesterday 23:59|1094 tests')
+  for (const j of [JOB_CHANGED_RUNNING, JOB_CHANGED, JOB_NIGHTLY]) {
+    expect(said(must(board({ ...SHIPPING, tests_job: j }, 140), 't-h'))).not.toContain('…')   // whole beside Pause
+  }
 })
 
 test('the tests job: passed with how long and when; idle waits for a release; not running in amber', () => {

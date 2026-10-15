@@ -38,8 +38,8 @@ Ask in order. The first yes decides.
 ## Each effort
 
 - **low:** search and short answers. Not on Opus.
-- **medium:** Opus's default in the API and Anthropic's start for it (Claude Code here runs Opus at xhigh, the
-  maintainer's setting). Small builds on Sonnet.
+- **medium:** Opus's default in the API and Anthropic's start for it (Claude Code here runs Opus at high, the
+  maintainer's setting since 2026-10-15; xhigh before). Small builds on Sonnet.
 - **high:** Sonnet's default. The default for real work: the model reproduces the bug and tests edge cases first.
 - **xhigh:** only where a test showed it helps. Opus 5.5 thinks more per turn there than Opus 5 did; Sonnet starts
   its own review rounds.

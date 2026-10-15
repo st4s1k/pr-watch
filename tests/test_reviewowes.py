@@ -22,7 +22,8 @@ import background  # noqa: E402
 import launches  # noqa: E402
 import prwatch  # noqa: E402
 import reviewowes  # noqa: E402
-import rogue  # noqa: E402
+from reviews import rogue  # noqa: E402
+import reviewstop  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfreview  # noqa: E402
 from reviews import api as reviews  # noqa: E402
@@ -131,7 +132,7 @@ class Owes(sessionend_tests.Finished):
         self.review("")
         self.ask()
         self.turn()
-        self.assertFalse(rogue.overdue(self.config, self.sessions()[NAME], stamp("2026-10-04T12:00:00Z")),
+        self.assertFalse(rogue.overdue(reviewstop, self.config, self.sessions()[NAME], stamp("2026-10-04T12:00:00Z")),
                          "held: it owes an answer")
         self.assertEqual(background.end(self.config, "api", 215), (True, "api #215: session closed"))
         self.assertEqual(reviewowes.unheard(self.config, "api", 215, thread.of(self.state, "api", 215),

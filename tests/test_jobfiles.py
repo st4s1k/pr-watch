@@ -1,4 +1,4 @@
-"""The review sessions' side of an update (bin/jobfiles.py): the jobs that run, Update's stop, and the sessions' links
+"""The review sessions' side of an update (bin/reviews/jobfiles.py): the jobs that run, Update's stop, and the sessions' links
 that keep a version through an update. No sandbox: temporary folders, the ps listing and the sessions' state given.
 What a release changes and the jobs in words: bin/updates/tests/ (test_releasefiles, test_jobwords, test_hold)."""
 import json
@@ -14,9 +14,10 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import tmux  # noqa: E402
+from core import commands, installed, tmux  # noqa: E402
 import background  # noqa: E402
-import jobfiles  # noqa: E402
+from reviews import jobfiles, passcard  # noqa: E402
+import reviewstop  # noqa: E402
 
 
 class Running(unittest.TestCase):
@@ -33,11 +34,11 @@ class Running(unittest.TestCase):
 
     def running(self, ps="", alive=True):
         step = {"step": 4, "of": 6, "name": "Find"}
-        with mock.patch.object(jobfiles.prwatch, "outside", return_value=SimpleNamespace(stdout=ps)), \
-                mock.patch.object(background, "progress", side_effect=lambda config, name: step if name.endswith("212") else None), \
+        with mock.patch.object(commands, "outside", return_value=SimpleNamespace(stdout=ps)), \
+                mock.patch.object(passcard, "progress", side_effect=lambda status: step if status.endswith("212/status") else None), \
                 mock.patch.object(tmux, "alive", return_value=alive), \
                 mock.patch.dict(os.environ, {"PR_WATCH_REVIEW_PATTERN": ""}):
-            return jobfiles.running(self.config)
+            return jobfiles.running(reviewstop, self.config)
 
     def test_the_passes_that_run_and_a_review_by_hand(self):
         self.sessions({"pr-watch-api-212": {"name": "pr-watch-api-212", "repo": "api", "pr": 212, "session": "s1"},
@@ -90,7 +91,7 @@ class Links(unittest.TestCase):
         self.app = os.path.join(self.root, "Applications", "PR Watch.app")
         os.makedirs(os.path.join(self.app, "Contents", "Resources", "pr-watch", "bin"))
         self.write("v1")
-        patch = mock.patch.multiple(jobfiles.prwatch, APP=self.app,
+        patch = mock.patch.multiple(installed, APP=self.app,
                                     REPO_DIR=os.path.join(self.app, "Contents", "Resources", "pr-watch"))
         patch.start()
         self.addCleanup(patch.stop)
@@ -106,7 +107,7 @@ class Links(unittest.TestCase):
     def test_a_running_session_keeps_its_version_and_a_new_one_gets_the_new_one(self):
         here = jobfiles.link(self.config, "s1")
         self.assertEqual(here, os.path.join(self.state, "jobs", "s1", "PR Watch.app", "Contents", "Resources", "pr-watch", "bin"))
-        self.assertEqual(jobfiles.prwatch.app_of(os.path.dirname(here)), os.path.dirname(os.path.dirname(os.path.dirname(
+        self.assertEqual(installed.app_of(os.path.dirname(here)), os.path.dirname(os.path.dirname(os.path.dirname(
             os.path.dirname(here)))), "through its link it is still an app: its state folder is the app's")
         self.assertEqual(jobfiles.scripts(here)[0], os.path.join(here, "watch-prs.py"))
         kept = jobfiles.keep(self.config, "v1.0.0")
@@ -142,7 +143,7 @@ class Stop(unittest.TestCase):
         jobs = [{"pr": "api #212", "kind": "review", "step": None, "stop": ["api", 212], "kept": True},
                 {"pr": None, "kind": "review run by hand", "step": None, "stop": None, "kept": False}]
         with mock.patch.object(background, "end") as end:
-            self.assertEqual(jobfiles.stop({"state_dir": "/nowhere"}, jobs), jobs[1:])
+            self.assertEqual(jobfiles.stop(reviewstop, {"state_dir": "/nowhere"}, jobs), jobs[1:])
         self.assertEqual(end.call_args_list, [mock.call({"state_dir": "/nowhere"}, "api", 212, by="Update")])
 
 

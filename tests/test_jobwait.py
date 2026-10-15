@@ -1,4 +1,4 @@
-"""An automatic update that waits for running jobs (bin/jobwait.py): a job's end tries it again at once. No sandbox: a
+"""An automatic update that waits for running jobs (bin/reviews/jobwait.py, its command line bin/jobwait.py): a job's end tries it again at once. No sandbox: a
 temporary state folder, the ps listing and the tmux answers given, the next try's start caught. The wait itself, the
 jobs it names now and the try: bin/updates/tests (test_jobwords.py, test_hold.py, test_auto.py)."""
 import json
@@ -13,9 +13,9 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import tmux  # noqa: E402
+from core import commands, tmux  # noqa: E402
 import background  # noqa: E402
-import jobfiles  # noqa: E402
+from reviews import jobfiles, passcard  # noqa: E402
 import jobwait  # noqa: E402
 import prwatch  # noqa: E402
 import updatetop  # noqa: E402
@@ -35,11 +35,11 @@ class State(unittest.TestCase):
         self.config = {"state_dir": self.state, "auto_update": True, "label": "local.pr-watch"}
         self.passes([self.record("billing", 74), self.record("orders", 149)])
         self.waits(jobs=[BILLING, ORDERS], why=f"it changes the review machinery while {BILLING} and {ORDERS} run")
-        for patch in (mock.patch.object(jobfiles.prwatch, "outside", return_value=SimpleNamespace(stdout="")),   # ps
+        for patch in (mock.patch.object(commands, "outside", return_value=SimpleNamespace(stdout="")),   # ps
                       mock.patch.object(tmux, "alive", return_value=True),                         # tmux
                       mock.patch.object(jobwait.prwatch, "agent_loaded", return_value=True),              # launchctl
                       mock.patch.object(jobwait, "start", return_value=False),     # never a real try from a test
-                      mock.patch.object(background, "progress", return_value=None),      # a review's step: none yet
+                      mock.patch.object(passcard, "progress", return_value=None),      # a review's step: none yet
                       mock.patch.object(background.startsoon, "freed"),                  # its worker: nothing next
                       mock.patch.dict(os.environ, {"PR_WATCH_REVIEW_PATTERN": ""})):
             patch.start()

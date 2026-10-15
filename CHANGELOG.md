@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Move-out: the sessions' files
+
+- **Changed** Nothing changes for you. The code behind the review sessions moved into the reviews plugin. That is
+  the running jobs, a first prompt, what a running review reads and a start between two checks. A finished window's
+  end and the rogue sessions moved too.
+- **Changed** What these files need of the rest of PR Watch now comes in through one adapter, `bin/reviewstop.py`.
+  Their old names stay at the top for the code that calls them.
+- **Changed** `bin/jobwait.py retry` keeps its path, because an older install starts it by that path.
+
 ## v1.172.9 · 2026-10-15
 
 ### Move-out: Save and Claude Code's defaults

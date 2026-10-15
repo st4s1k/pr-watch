@@ -8,7 +8,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 from core import tmux, tools  # noqa: E402
 import background  # noqa: E402
-import firstprompt  # noqa: E402
+from reviews import firstprompt  # noqa: E402
 
 CLAUDE = "/usr/local/bin/claude"
 TMUX_MAX = 16 * 1024                                   # what tmux sends its server at once, at most: "command too long"
@@ -37,7 +37,7 @@ def tmux_bytes(args):
 
 
 def run_as(args):
-    """tmux new-session's arguments with bin/firstprompt.py's shell read back as it runs them: claude, then the prompt
+    """tmux new-session's arguments with bin/reviews/firstprompt.py's shell read back as it runs them: claude, then the prompt
     its file holds (a mocked tmux runs nothing: the file stays), then claude's flags."""
     args = list(args)
     if firstprompt.READ not in args:

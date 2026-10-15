@@ -129,7 +129,7 @@ class ReviewLoops(unittest.TestCase):
     """What counts as a review running, for the automatic update: only a status loop, never a process that names it."""
 
     def test_only_python_running_the_status_script_counts(self):
-        import jobfiles
+        from reviews import jobfiles
         app = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
         prompt = f"Review PR 7 ... keep the lock current with {app}/review-status.py ... --name review web #7"
         listing = "\n".join([
@@ -146,7 +146,7 @@ class ReviewLoops(unittest.TestCase):
         self.assertEqual(jobfiles.review_loops(listing.replace("review-status.py acme", "watch-prs.py acme")), [])
 
     def test_a_pattern_matches_the_start_of_a_command(self):
-        import jobfiles
+        from reviews import jobfiles
         listing = "/bin/sleep 97531\n/bin/zsh -c sleep 97531\n/usr/bin/sleep 1"
         self.assertEqual(jobfiles.review_loops(listing, "sleep 97531"), ["/bin/sleep 97531"])
 
@@ -961,7 +961,7 @@ class JobsUpdate(Copies):
                                 " import prwatch; print(prwatch.REPO_DIR, prwatch.APP)"]).stdout.split()
         self.assertEqual(through, [link, "None"], "a script run through the link is that copy")
         sys.path.insert(0, os.path.join(REPO, "bin"))
-        import jobfiles
+        from reviews import jobfiles
         later = datetime.now(timezone.utc) + timedelta(seconds=jobfiles.SETTLE + 60)
         jobfiles.prune({"state_dir": self.box.state}, [{"session": "s1"}], later)
         self.assertEqual(os.readlink(link), kept, "its session runs: kept")

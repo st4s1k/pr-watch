@@ -184,6 +184,7 @@ import reviewtools  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+import rogue  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
@@ -197,7 +198,7 @@ import stoppedlock  # noqa: E402
 home, load, session_name = reviews.home, reviews.load, reviews.session_name
 SOURCE = refusals.SOURCE                               # in the Errors panel
 PREFIX = health.TMUX_PREFIX                            # Claude Code's session list tells pr-watch's sessions by it
-TIMER = PREFIX + "timer"                               # a review session's name always ends in -<pr>
+TIMER = reviews.TIMER                                  # the review timer's window (bin/reviews/records.py)
 ASK_MINUTES = 3                                        # no claim this long after the start: it may wait for an answer
 WATCH = os.path.join(HERE, "watch-prs.py")
 PROMPT = """Review PR {pr} of {full} ({url}) with the pr-review skill: one pass, then stop. pr-watch started this \
@@ -876,7 +877,6 @@ def tick(config, needs, now=None, fresh=None, skip=()):
         if (sessions or reopened) and tools.find("tmux"):
             keep_timer()
     if fresh is not None and (sessions or reopened or active(config)[0]):
-        import rogue                                      # here, not at the top: it imports this module
         rogue.check(config, now)                          # a check's: sessions.log kept true, rogue sessions said
     if netpause.on(config["state_dir"]) or planlimit.holds(config, now):   # no network, or Claude's plan limit:
         return said                                       # nothing starts until the pause ends, or the reset
@@ -1157,7 +1157,6 @@ def settle(config, sessions, now):
                            detail=f"{prwatch.one_line(failure, 200)}\n{traceback.format_exc()}",
                            fix_hint="Nothing to do when it passes; when it stays, send the support bundle.",
                            state_dir=config["state_dir"])
-    import rogue                                          # here, not at the top: it imports this module
     reviews.sample_memory(sessions, rogue.windows)        # each running pass's peak memory, for its end line
     return said
 

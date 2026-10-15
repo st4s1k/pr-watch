@@ -128,6 +128,8 @@ export type Usage = {
   gate_held?: boolean                              // a wait holds: builds go on only under the resume line (state/gate-held.json)
   gate_budget?: number                             // the builds' own budget, % of the week (gate.json "budget"; none: the pause line)
   gate_builds?: number                             // the builds' own use so far, % of the week (usage.py, with a budget)
+  gate_keep?: number                               // the share of the week kept for your own work, % (gate.json "keep"; none: no keep)
+  gate_keep_on?: boolean                           // the keep box's switch (gate.json "keep_on", on unless false)
   gate_next?: { at: number; free: boolean }        // the board's, with a budget: when the next build's room comes, ms (dayroom.ts
   // nextOn; free: only as the week's last 12 h start), the one go-on every view says
   estimated?: boolean

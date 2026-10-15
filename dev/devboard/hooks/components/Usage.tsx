@@ -14,7 +14,8 @@
 // builds go on about Thu 06:20, in about 18 h", the mode's dropdown after the box (the builds' own budget, budget.ts:
 // then the rows under the week are Budget.tsx's, mockups/usage-builds-budget "A"); with the gate on, under it the
 // resume line's, "┇ [on]    5 % ▲▼  resume gap         resume 60 %" in green, its own box and switch (gate.ts: after a
-// wait, builds go on only under it); off, "… resume gap         builds go on at the pause line"
+// wait, builds go on only under it); off, "… resume gap         builds go on at the pause line". Then, in both modes,
+// the keep's row (Keep.tsx): the share of the week kept for your own work, where builds stop whatever else is set
 import { withNext, type Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
@@ -31,6 +32,7 @@ import { Painted } from '../ui/Painted.tsx'
 import { goesOn, marksOf, type Mark } from '../weekmarks.ts'
 import { aboutHours, climbRate, turnOf } from '../zigzag.ts'
 import { budgetRows, type GoOn } from './Budget.tsx'
+import { keepRows } from './Keep.tsx'
 import { gateRow, MODES } from './GateRows.tsx'
 import { shownChart, weekRows } from './WeekChart.tsx'
 
@@ -210,8 +212,9 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}
       {gateRows(u, iw, onGateMode)}
       {resume.length ? [<Gap key="u-gap-resume" />, ...resume] : []}
+      {[<Gap key="u-gap-keep" />, ...keepRows(u, iw)]}
       {marks.flatMap((m) => [<Gap key={'u-gap-' + m.kind} />, ...line('u-' + m.kind, markParts(m, u))])}
-      {(marks.length || resume.length) && free.length ? [<Gap key="u-gap-free" />] : []}
+      {free.length ? [<Gap key="u-gap-free" />] : []}
       {line('u-free', free)}
     </BoardCard>
   )

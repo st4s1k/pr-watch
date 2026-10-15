@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket session does what your answer on My tickets asks, a GitHub or Jira comment included
+
+- **Changed** Your answer now steers PR Watch's session on a ticket. A PR comment your answer asks for, it posts:
+  exactly that, nothing more. It notes each one in its plan.
+- **Changed** A Jira comment your answer asks for waits in a file in the ticket's folder, for you to post. PR Watch
+  still writes nothing to Jira but the move to In Progress.
+
 ## v1.172.12 · 2026-10-15
 
 ### Move-out: the review queue and the starts

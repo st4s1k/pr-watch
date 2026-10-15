@@ -6,7 +6,7 @@
 // maintainer, 2026-10-08: "I want to be out of the loop if possible ... fixing is your responsibility, or rather
 // orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
-// Stop nothing starts again; a runner paused by you gets no doctor until Resume.
+// Stop nothing starts again; a runner or the tests job paused by you gets no doctor until Resume.
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
@@ -16,7 +16,7 @@ import { RUNNERS, startLoop, startRunner, type ControlWorld } from './control.ts
 import { DARK_FILE, darkNext, darkOf, darkText } from './darkwake.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
-import { HAND, laneLines, LANES, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
+import { HAND, laneLines, LANES, leftToYou, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { procsOf, releaseIn } from './trouble.ts'
 
 export const LOOK = 60                              // seconds between two looks
@@ -151,8 +151,8 @@ function seeNow(w: WatchWorld) {
     lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w) }
 }
 
-// A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>)
-const pausedByYou = (w: WatchWorld, l: Lane) => !!l.pause && (w.there('PAUSED') || w.there(pauseFile(l.pause)))
+// A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>); the tests job by its own
+const pausedByYou = (w: WatchWorld, l: Lane) => leftToYou(l, w.there('PAUSED'), (lane) => w.there(pauseFile(lane)))
 
 // What it sees of one lane (lanehang.ts): its lines, its processes, its sessions' steps, the ship lock
 const lookAt = (w: WatchWorld, l: Lane, s = seeNow(w)): Look =>

@@ -15,7 +15,7 @@ export function testsWorld(given) {
   const testedTag = join(f.s, '.tested-tag')
   return {
     ...bugWorld(f),
-    ...loopWorld(f),                                // Stop, Pause, the nap that Stop ends early
+    ...loopWorld({ ...f, pauses: 'tests' }),        // Stop, Pause (the top line's or its own), the nap Stop ends early
     newestTag: () => {
       quietGit(f.repo, 'fetch', '-q', '--tags', 'origin')
       return newestRelease(git(f.repo, 'tag', '--sort=-v:refname').stdout ?? '')

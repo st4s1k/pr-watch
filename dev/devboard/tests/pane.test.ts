@@ -224,6 +224,18 @@ test("a card's Resume runs run-queue.sh resume <its runner>; another card's Paus
     .toEqual(['Resume', 'Resume', 'Pause', 'Pause'])               // shown at once; the top line's for every runner
 })
 
+test("the Tests job card's Pause runs run-queue.sh pause tests, its Resume resume tests; the card says it at once", async ($, on) => {
+  const { calls } = stubs(on, [RUNNING])
+  const ui = await opened($)
+  await ui.press({ key: 'pause-tests' })
+  await has(ui, /^ Paused by you since \d\d:\d\d$/)
+  expect((await ui.find({ type: 'Button', key: 'pause-tests' }))?.props.label).toBe('Resume')
+  expect((await ui.find({ type: 'Button', key: 'pause' }))?.props.label).toBe('Pause')   // the runners go on
+  await ui.press({ key: 'pause-tests' })
+  expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause', 'tests'],
+    ['/bin/bash', TOOLS + '/run-queue.sh', 'resume', 'tests']])
+})
+
 test('Stop asks how; Stop now runs run-queue.sh stop-all now and the amber banner shows at once', async ($, on) => {
   const { calls } = stubs(on, [SHIPPING], { ask: 'Stop now' })
   const ui = await opened($)

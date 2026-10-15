@@ -106,9 +106,10 @@ test('the pause: by you, by the health check while it is red, and nothing from a
   expect(await held(stale, filesOf(stale))).toBeNull()
 })
 
-test('each runner paused on its own: state/PAUSED-<lane> and since when; one not there is not paused', async () => {
-  const io = fakeIo({ now: NOW, files: { [STATE + '/PAUSED-bugs']: '2026-10-07T11:04:00\n', [STATE + '/PAUSED-tools']: '' } })
-  expect(await lanePauses(io, filesOf(io))).toEqual({ bugs: '11:04', tools: '12:00' })   // no time in it: now
+test('each runner and the tests job paused on its own: state/PAUSED-<lane> and since when; one not there is not paused', async () => {
+  const io = fakeIo({ now: NOW, files: { [STATE + '/PAUSED-bugs']: '2026-10-07T11:04:00\n', [STATE + '/PAUSED-tools']: '',
+    [STATE + '/PAUSED-tests']: '2026-10-07T03:18:00\n' } })
+  expect(await lanePauses(io, filesOf(io))).toEqual({ bugs: '11:04', tools: '12:00', tests: '03:18' })   // no time in it: now
   expect(await lanePauses(fakeIo({ now: NOW }), filesOf(fakeIo({ now: NOW })))).toEqual({})
 })
 

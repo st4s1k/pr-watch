@@ -40,7 +40,9 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   runner's, a cut or a push by hand, may be stuck itself: its doctor is told who holds it), a Claude session (a build, a
   fix, a rebase, a triage) while the sessions are held (a Pause, the health check red), the tests job after "tests vX:
   no checkout, trying again" (no suite runs: that line ends the run; 2026-10-09 a doctor was sent for one). A runner
-  paused by you (the top line's Pause or its own, `state/PAUSED-<runner>`) gets no doctor at all until Resume. One doctor session gets the
+  paused by you (the top line's Pause or its own, `state/PAUSED-<runner>`) gets no doctor at all until Resume; so does
+  the tests job paused on its own (`state/PAUSED-tests`: it is not started again either), not under the top line's
+  Pause (its suite still runs to its end). One doctor session gets the
   lane's processes and ends the hung one; still stuck after it, the lane restarts (a ship that hung ships first:
   `FIRST=<sha>`; nothing built is lost; a STOP file asked for stays). One hang gets one doctor, known by its ship's
   process or its line's time (`state/.watchdog-stuck`); the next ship of the same commit is another, and so is a

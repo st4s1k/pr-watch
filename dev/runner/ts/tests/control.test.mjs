@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { pause, resume, startAll, status, stopAfter, turnOff } from '../control.ts'
+import { pause, pauseAt, resume, startAll, status, stopAfter, turnOff } from '../control.ts'
 import { controlWorld as realControl } from '../controlworld.mjs'
 import { restart, restartWait } from '../restart.ts'
 import { folders } from '../world.mjs'
@@ -87,8 +87,32 @@ test('pause bugs ends only the bug runner\'s session, in its own lines; resume b
   resume(w)
   assert.deepEqual(marks(w), ['PAUSED-tools'])
   assert.equal(w.said.at(-1), 'resume pressed')
-  assert.equal(pause(w, 'tests'), 2)                // no such runner: said, nothing paused
-  assert.deepEqual([w.printed.at(-1), marks(w)], ['no runner tests: queue, bugs or tools', ['PAUSED-tools']])
+  assert.equal(pause(w, 'errors'), 2)               // nothing pauses so: said, nothing paused
+  assert.deepEqual([w.printed.at(-1), marks(w)], ['nothing called errors pauses: queue, bugs, tools or tests', ['PAUSED-tools']])
+})
+
+test('pause tests: the suite running now ends, the job started again to wait for Resume; resume tests takes it away', () => {
+  const running = '{"state": "running", "tag": "v1.2.0"}\n'
+  const w = controlWorld({ alive: ['pr-watch-tests'], files: { 'tests-job.json': running } })
+  w.pidsOf = ['701']
+  w.laneOf = { 701: 'queue' }
+  assert.equal(pause(w, 'tests'), 0)
+  assert.equal(w.read('PAUSED-tests'), '2026-10-07T18:02:00\n')
+  assert.deepEqual([w.ended, w.killed], [[], ['pr-watch-tests']])   // no runner's session; the suite ends
+  assert.deepEqual(w.started, [`pr-watch-tests ${NICE} /t/run-queue.sh tests`])
+  assert.deepEqual(w.said, ['tests: paused by you: the suite running now ends; at Resume the newest release is tested'])
+  assert.deepEqual(w.printed, ['the tests job paused'])
+  assert.equal(resume(w, 'tests'), 0)
+  assert.deepEqual(marks(w), [])
+  assert.equal(w.said.at(-1), 'tests: resume pressed')
+  assert.equal(w.printed.at(-1), 'the tests job resumed: it tests the newest release within 2 min')
+  const idle = controlWorld({ alive: ['pr-watch-tests'], files: { 'tests-job.json': '{"state": "idle"}\n' } })
+  pause(idle, 'tests')                              // no suite runs: the job naps on, held at its next look
+  const off = controlWorld({ files: { 'tests-job.json': running } })
+  pause(off, 'tests')                               // turned off, or killed mid-suite: it stays off
+  assert.deepEqual([idle.killed, idle.started, off.killed, off.started], [[], [], [], []])
+  assert.equal(pauseAt(off, 'tests', 'An item.'), 2)   // no queue of its own: no pause here
+  assert.equal(off.printed.at(-1), 'no runner tests: queue, bugs or tools')
 })
 
 test("a runner's own Pause finds its sessions by their .how; each runner's lane names its Pause", (it) => {

@@ -9,7 +9,7 @@ import type { LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
-import { PAUSE_LANES, pauseFile } from './watchlanes.ts'
+import { PAUSE_LANES, pauseFile, RUNNER_PAUSES } from './watchlanes.ts'
 import { calibrationOf, paceLine } from './weekstart.ts'
 
 const KEEP_MS = 60000
@@ -41,7 +41,7 @@ export async function lanePauses(io: Io, f: Files): Promise<LanePauses> {
 // Each runner's "pause here" (state/PAUSE-AT-<lane>, the board's ‖ on a queue's row): the title it pauses before
 export async function pauseAts(io: Io, f: Files): Promise<PauseAts> {
   const at: PauseAts = {}
-  for (const lane of PAUSE_LANES) {
+  for (const lane of RUNNER_PAUSES) {
     const title = ((await io.read(f.at('PAUSE-AT-' + lane))) ?? '').trim()
     if (title) at[lane] = title
   }

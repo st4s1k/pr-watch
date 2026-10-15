@@ -3591,6 +3591,13 @@ class PrivateReview(unittest.TestCase):
     def claude_args(self):
         return [entry["args"] for entry in self.box.lines("claude.log") if "args" in entry]
 
+    def logged(self, *lines):
+        """actions.log once it holds every line: self-end writes the record first and its line last, so a test that
+        saw the record can still read the log before the line is there (a busy Mac: 1 run in 3)."""
+        text = lambda: self.box.state_file("actions.log")
+        self.box.wait_for(lambda: all(line in text() for line in lines), step=0.1)
+        return text()
+
     def test_review_mine_runs_a_private_pass_that_posts_nothing(self):
         """The maintainer: "won't display comments or status in the GitHub PR, all will happen in that separate
         view". The pass's findings land in the record the page reads; GitHub gets no write at all."""
@@ -3615,10 +3622,11 @@ class PrivateReview(unittest.TestCase):
         self.assertIn(f"Edit(/{self.box.state}/self-review/api/**)", tools)
         self.assertIn("background.py why", args[args.index("--settings") + 1], "a private review gets the hook too")
         self.assertIn('Every Bash description is "<what it does> — to <why>"', args[0])
-        said = self.box.state_file("actions.log")
-        for line in ("api PR 199: private review asked for from the terminal",
-                     "api PR 199: private review started (tmux pr-watch-api-199)",
-                     "api PR 199: private review at 1990000: 1 finding"):
+        lines = ("api PR 199: private review asked for from the terminal",
+                 "api PR 199: private review started (tmux pr-watch-api-199)",
+                 "api PR 199: private review at 1990000: 1 finding")
+        said = self.logged(*lines)
+        for line in lines:
             self.assertIn(line, said)
         self.cycle()
         self.assertIn("api PR 199: private review finished; tmux pr-watch-api-199 stays open", self.box.state_file("actions.log"))
@@ -3724,8 +3732,10 @@ class PrivateReview(unittest.TestCase):
                       "(it prints", second)
         self.assertEqual((record.get("recheck"), record.get("fullHead")), (True, MINE),
                          "the card says recheck since 1990000; the full review stays the one at MINE")
-        self.assertIn("api PR 199: pushed 1991000: private review queued", self.box.state_file("actions.log"))
-        self.assertIn("api PR 199: private review at 1991000: 2 findings (1 new, 1 fixed)", self.box.state_file("actions.log"))
+        said = self.logged("api PR 199: pushed 1991000: private review queued",
+                           "api PR 199: private review at 1991000: 2 findings (1 new, 1 fixed)")
+        self.assertIn("api PR 199: pushed 1991000: private review queued", said)
+        self.assertIn("api PR 199: private review at 1991000: 2 findings (1 new, 1 fixed)", said)
         self.assertEqual(self.box.mutations(), [])
         self.set_clock(minutes=80)
         self.cycle()                                                        # the same head: not in line again
@@ -3964,7 +3974,8 @@ class PrivateReview(unittest.TestCase):
         self.assertEqual([(f["id"], f.get("where"), f["since"]) for f in record["findings"][1:]],
                          [("f2", "description", "new")])
         self.assertEqual((record["head"], record["fixed"]), (MINE, []))
-        said = self.box.state_file("actions.log")
+        said = self.logged("api PR 199: title or description edited: short pass on the title and description queued",
+                           "api PR 199: private review of the title and description at 1990000: 2 findings (1 new, 0 fixed)")
         self.assertIn("api PR 199: title or description edited: short pass on the title and description queued", said)
         self.assertIn("api PR 199: private review of the title and description at 1990000: 2 findings (1 new, 0 fixed)",
                       said)

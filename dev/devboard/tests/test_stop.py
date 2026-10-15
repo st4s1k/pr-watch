@@ -21,6 +21,7 @@ from test_toolsrunner import Home, git, write
 
 LOOPS = ["pr-watch-queue", "pr-watch-bugs", "pr-watch-tools-runner", "pr-watch-tests", "pr-watch-errors", "pr-watch-watchdog",
          "pr-watch-health"]
+SLOW = 60   # seconds a wait gets on a busy Mac: on 2026-10-15, at a load of 30, node took over 2 s to start
 
 
 class Stop(Home):
@@ -30,6 +31,14 @@ class Stop(Home):
     def stopped(self):
         with open(self.state("STOPPED")) as f:
             return f.read().splitlines()
+
+    def soon(self, check, what):
+        """Waits until check() is true, up to SLOW seconds: a look every 0.1 s, never a fixed sleep."""
+        for _ in range(SLOW * 10):
+            if check():
+                return
+            time.sleep(0.1)
+        self.fail(f"not within {SLOW} s: {what}")
 
     def killed(self):
         return [l.split(" -t ", 1)[1] for l in self.tmux().splitlines() if l.startswith("kill-session")]
@@ -69,7 +78,7 @@ class Stop(Home):
         self.assertFalse(os.path.exists(self.state("STOPPED")))
 
     def test_stop_now_lets_a_push_under_way_finish_then_ends_everything_and_only_the_runners_sessions(self):
-        pusher = self.process("push", 2)                              # holds the ship lock: a push under way
+        pusher = self.process("push")                                 # holds the ship lock: a push under way
         write(self.state(".ship.lock/pid"), f"{pusher.pid}\n")
         write(self.state(".restart-pr-watch-bugs"), "")
         write(self.state(".queue-base"), "abc1234\n")                   # pushed when it can be (stop.test.mjs), then gone
@@ -79,10 +88,12 @@ class Stop(Home):
         stale = os.path.join(self.t, "sessions", "4-stale.txt.pid")   # written an hour before its pid ran this: a pid
         os.utime(stale, (time.time() - 3600, time.time() - 3600))     # used again, someone else's "claude -p"
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")
-        began = time.time()
-        self.ok(self.run_queue("stop-wait"))
-        pusher.wait()
-        self.assertGreater(time.time() - began, 1.5)                   # waited for the push
+        end = self.spawn("stop-wait")
+        self.soon(lambda: "waits: a push or release under way" in self.stopped(), "the wait for the push")
+        self.assertIsNone(end.poll())                                  # waits for the push
+        self.assertNotIn("ending", self.stopped())
+        pusher.kill()                                                  # the push ends
+        self.assertEqual(end.wait(timeout=SLOW), 0, self.log())
         lines = self.stopped()
         self.assertEqual(lines[1:3], ["waits: a push or release under way", "ending"])
         self.assertRegex(lines[3], r"^ended \d{4}-")
@@ -101,10 +112,10 @@ class Stop(Home):
         write(self.env["TMUX_ALIVE"], "pr-watch-tests\npr-watch-errors\n")
         write(self.state("STOPPED"), "2026-10-07T18:02:00 after\n")
         end = self.spawn("stop-wait")
-        time.sleep(1.5)
+        self.soon(lambda: self.stopped()[1:], "the wait for the loops")
         self.assertEqual(self.stopped()[1:], ["waits: the tests job, the errors loop, on their items"])
         write(self.env["TMUX_ALIVE"], "")
-        end.wait(timeout=15)
+        self.assertEqual(end.wait(timeout=SLOW), 0, self.log())
         self.assertRegex(self.stopped()[-1], r"^ended ")
 
     def test_a_tools_merge_under_way_finishes_first(self):
@@ -112,10 +123,10 @@ class Stop(Home):
         write(self.state(".tools-land.lock/pid"), f"{merging.pid}\n")
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")
         end = self.spawn("stop-wait")
-        time.sleep(1.5)
+        self.soon(lambda: self.stopped()[1:], "the wait for the merge")
         self.assertEqual(self.stopped()[1:], ["waits: a tools merge under way"])
         merging.kill()
-        end.wait(timeout=15)
+        self.assertEqual(end.wait(timeout=SLOW), 0, self.log())
         self.assertRegex(self.stopped()[-1], r"^ended ")
 
     def test_what_a_build_left_uncommitted_is_kept_on_a_branch_and_its_folder_left_clean(self):
@@ -167,10 +178,9 @@ class Stop(Home):
     def test_while_stopping_now_no_session_and_no_push_starts(self):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 now\n")
         waits = [self.spawn("ready", part=True), self.spawn("push", "abc1234")]   # the push in node (push.ts)
-        time.sleep(1.5)
+        self.soon(lambda: "Stop now pressed: no Claude session starts" in self.log(), "the session's wait")
         self.assertEqual([p.poll() for p in waits], [None, None])        # both still wait
         self.assertFalse(os.path.exists(self.state(".ship.lock")))
-        self.assertIn("Stop now pressed: no Claude session starts", self.log())
         self.assertNotIn("stopping", self.log())                         # the watchdog's word for a runner's own stop
 
     def test_while_stopping_now_a_lock_held_before_may_start_the_session_it_needs(self):   # the push's own:
@@ -198,7 +208,7 @@ class Stop(Home):
         write(self.state("STOPPED"), "2026-10-07T18:02:00 after\n")
         began = time.time()
         self.ok(self.part("nap", "600", self.state("STOPPED")))
-        self.assertLess(time.time() - began, 5)
+        self.assertLess(time.time() - began, SLOW)
 
 
 if __name__ == "__main__":

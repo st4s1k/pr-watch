@@ -214,6 +214,15 @@ class Inbox(unittest.TestCase):
         self.assertIn("does not begin with its bold title", queuefile.unreadable("A title. *(S · bug)* x"))
         self.assertIn("no closing **", queuefile.unreadable("**A title. *(S · bug)* x"))
 
+    def test_an_item_whose_first_line_begins_as_a_queue_line_is_queued_its_dash_dropped(self):
+        self.assertIsNone(queuefile.unreadable("- **A title.** *(S · bug)* x"))   # 2026-10-15 11:07: four refused so
+        self.assertIn("does not begin with its bold title", queuefile.unreadable("- A title. *(S · bug)* x"))
+        self.put("01-dash.item", "- **A dashed one.** *(S · bug)* Text.\n  Its next line.\n")
+        self.assertEqual(self.apply(), ["A dashed one.\t01-dash.item"])
+        text = open(self.work).read()
+        self.assertIn("## Bugs (in order)\n\n1. **A dashed one.** *(S · bug)* Text.\n   Its next line.\n2. **A big bug.**", text)
+        self.assertNotIn("- **A dashed one.", text)
+
     def test_queue_add_refuses_a_numbered_item_with_why_and_writes_nothing(self):
         tools = os.path.join(self.d, "tools")
         shutil.copytree(os.path.join(TOOLS, "runner"), os.path.join(tools, "runner"), ignore=shutil.ignore_patterns("__pycache__"))

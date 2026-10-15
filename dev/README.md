@@ -108,7 +108,8 @@ Layout:
   line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it, Bugs in flight under Queue (the bug
   runner's item, its stages as In flight's, its state; red stopped, amber not running), Tests job beside them (the full
   suite on each release: running with its minutes of the last full suite's, passed, or failed with the tests it
-  queued as bug items; idle with its last result; amber when not running; Log on a failed run opens a pane of its own,
+  queued as bug items; idle with its last result; amber when not running; Pause beside its title (Resume while you
+  paused it: "Paused by you since 03:18 · tests the newest release at Resume"); Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
   the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
@@ -550,6 +551,11 @@ most 3 in 12 h). Spec: `specs/tools-runner.md`.
   under way finishes first, a rebase session in it too (it holds the ship lock the other runner pushes with). The RUNNERS card's Resume leaves a runner paused on its own as it is; Start clears every
   Pause. The watchdog sends no doctor to a runner paused by you, nor do the tests job, the errors loop and the
   watchdog's doctors wait for a runner's own Pause.
+- The tests job pauses on its own too (2026-10-15, the maintainer: "I want to be able to pause the test job, full suite
+  on each release, I assume it may load the mac"): the Tests job card's Pause (`run-queue.sh pause tests`, `resume
+  tests`) writes `state/PAUSED-tests`; the suite running now ends (its tmux session started again), no suite starts
+  until Resume, and at Resume it tests the newest release (the ones in between are covered by it). The card says
+  "Paused by you since 03:18 · tests the newest release at Resume". The watchdog leaves it alone while it is paused.
 - Pushes wait for GitHub (VPN off, outage) instead of stopping; a release commit on main is replayed over
   (CHANGELOG.md merged by `runner/changelog-merge.py`), and again each time main moves while the push waits. Only a
   replay that cannot stops the runner: "stopping: the push could not land".

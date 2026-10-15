@@ -12,11 +12,11 @@ const LOG = ['== tests', 'test_a_hidden_page_runs_nothing (tests.test_native.Pag
   'AssertionError: never true', '', '-'.repeat(70), 'Ran 1094 tests in 612.0s', '', 'FAILED (failures=1)', '== syntax',
   'FAIL bin/x.py does not parse', 'SOME CHECKS FAILED (Ran 1094 tests)'].join('\n') + '\n'
 
-test('Log only on a Tests job card whose last run failed', () => {
-  expect(labels(board(FAILING, 140), 't-h')).toEqual(['Log'])
-  expect(labels(board(JOB_IDLE_FAILED, 95), 't-h')).toEqual(['Log'])
-  expect(labels(board(RUNNING, 140), 't-h')).toEqual([])                       // passed
-  expect(labels(board({ ...STOPPED, tests_job: { ...STOPPED.tests_job!, result: 'failed' } }, 95), 't-h')).toEqual(['Log'])   // off
+test('Log only on a Tests job card whose last run failed, after its Pause', () => {
+  expect(labels(board(FAILING, 140), 't-h')).toEqual(['Pause', 'Log'])
+  expect(labels(board(JOB_IDLE_FAILED, 95), 't-h')).toEqual(['Pause', 'Log'])
+  expect(labels(board(RUNNING, 140), 't-h')).toEqual(['Pause'])                // passed
+  expect(labels(board({ ...STOPPED, tests_job: { ...STOPPED.tests_job!, result: 'failed' } }, 95), 't-h')).toEqual(['Pause', 'Log'])   // off
 })
 
 test('Log opens "Suite log · <tag>", focused, closing on Escape: what failed first, then the whole log', async ($, on) => {

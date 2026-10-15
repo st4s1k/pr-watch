@@ -87,7 +87,7 @@ class RunnerTs(Home):
                                      r"run\n$")
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", "PAUSED")))
 
-    def test_pause_bugs_ends_only_the_bug_runners_session_and_resume_bugs_takes_its_pause_away(self):
+    def test_pause_bugs_ends_only_the_bug_runners_session_and_resume_bugs_takes_its_pause_away_pause_tests_none(self):
         sessions = os.path.join(self.t, "sessions")
         os.makedirs(sessions, exist_ok=True)
         runs = {}
@@ -105,8 +105,11 @@ class RunnerTs(Home):
             self.assertIn("[bugs] paused by you: the bug runner's Claude session stops now", self.log())
             self.ok(self.run_queue("resume", "bugs"))
             self.assertFalse(os.path.exists(paused))
-            r = self.run_queue("pause", "tests")
-            self.assertEqual((r.returncode, r.stdout), (2, "no runner tests: queue, bugs or tools\n"))   # nothing paused
+            self.assertTrue(self.ok(self.run_queue("pause", "tests")).stdout.endswith("\nthe tests job paused\n"))
+            self.assertRegex(read(os.path.join(self.t, "state", "PAUSED-tests")), STAMP[:-1] + r"\n$")
+            self.assertIsNone(runs["queue"].poll())                                  # no runner's session ends
+            r = self.run_queue("pause", "errors")
+            self.assertEqual((r.returncode, r.stdout), (2, "nothing called errors pauses: queue, bugs, tools or tests\n"))
         finally:
             for run in runs.values():
                 run.kill()

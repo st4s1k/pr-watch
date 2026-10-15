@@ -20,6 +20,7 @@
 #   run-queue.sh stop-tests   end the tests job (start starts it; the watchdog leaves it off); state/tests-job.json
 #   run-queue.sh pause|resume [queue|bugs|tools]  Pause and Resume: the Claude sessions stop now, go on at Resume
 #                             (that runner's only, its In flight card's Pause; none named: all of them)
+#   run-queue.sh pause|resume tests   the tests job's own: the suite running now ends, the newest release at Resume
 #   run-queue.sh health       the health loop (start starts it): state/health.json every 30 s
 #   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
 # The runner runs in node: this file hands its arguments to runner/ts/cli.mjs (runner/ts.sh's run_node: the first

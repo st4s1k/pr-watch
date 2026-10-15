@@ -60,6 +60,15 @@ test('"no checkout" ends a run left open, "failed; vY is out" its own: neither r
   expect(two.job.size).toBe(newer.length)
 })
 
+test("the tests job's own Pause ends a run left open; its lines and Resume's are the job's, not an item's", () => {
+  const paused = ['2026-10-15 03:10 tests v1.172.10: the full suite, beside the builds',
+    '2026-10-15 03:18 tests: paused by you: the suite running now ends; at Resume the newest release is tested',
+    '2026-10-15 07:30 tests: resume pressed', '2026-10-15 07:31 tests: stopped by you']
+  const { runs, job } = parse([...ITEMS, ...paused])
+  expect(runs.map((r) => [r.tag, r.state, r.open, r.end?.getHours()])).toEqual([['v1.172.10', 'idle', false, 3]])
+  expect([...job].map((i) => [...ITEMS, ...paused][i])).toEqual(paused)
+})
+
 test('a failed run has its tests, their errors, what it queued and what was queued already', () => {
   const { runs, job } = parse([...ITEMS, ...FAILED])
   const r = runs[runs.length - 1]!

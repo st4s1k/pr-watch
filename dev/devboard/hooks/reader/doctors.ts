@@ -11,7 +11,7 @@ import type { Files } from './paths.ts'
 import { procs, sessionsIn, treeOf, type Proc } from './procs.ts'
 import type { Note } from './sleep.ts'
 import { freeAt, MOST, recent } from './tries.ts'
-import { HAND, heldByYou, laneLines, LANES, triesFile } from './watchlanes.ts'
+import { HAND, laneLines, LANES, leftToYou, triesFile } from './watchlanes.ts'
 
 const TRIES = /^\.watchdog-tries-(\w+)$/            // a lane's that is not in LANES (yet): named by its key
 
@@ -48,7 +48,7 @@ export async function down(io: Io, f: Files, d: BoardData, table: Proc[], log: s
   for (const x of full) {
     const l = LANES.find((o) => o.key === x.lane)
     if (!l || (await planned(io, l.tmux))) continue
-    if (l.pause && heldByYou(d, l.pause)) continue   // paused by you: no doctor comes
+    if (leftToYou(l, d.pause?.by === 'you', (lane) => !!d.lane_pauses?.[lane])) continue   // paused by you: no doctor comes
     const tree = trees.get(l.key)!
     if (!tree.size) {
       const own = seen.own[l.key] ?? []

@@ -68,4 +68,6 @@ The maintainer's own settings, not defaults for every install: a new install run
 | Building a ticket | Sonnet, high | queued: the two ticket rows |
 
 Haiku has no session of its own here: no session kind only reads. Its one place is a helper that finds files for
-a plan session, at low.
+a plan session, at low. A trial, agreed 2026-10-15: once the plan/build split ships, the bug runner builds on
+Haiku, high, for one week, its plans on Opus and its checks unchanged; then its parks, test failures and cost per
+item are compared with Sonnet's.

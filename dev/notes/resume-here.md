@@ -16,6 +16,28 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
+## Night of 2026-10-15, 03:05 (pr-watch-dev): in flight, read first
+
+1. Move-out part 2 (the build queue's item 1, L): cut off at 02:35 when Claude's login expired; the maintainer chose
+   "pick it up". The build lane is paused (`dev/run-queue.sh pause queue`, 02:57). Its session 2cdf40ae was resumed by
+   hand from the clone folder (named pr-watch-ef); answer in
+   /private/tmp/claude-501/-Users-skim-Workspace-pr-watch/91a69b57-2b77-4eca-84cb-908e29018f06/scratchpad/moveout-resume.txt
+   (and .err). Ends READY <sha>: `dev/run-queue.sh ship <sha>`, then `dev/run-queue.sh resume queue`. Fails: resume
+   anyway (the runner keeps the folder's work on a branch stopped/dev-<time> and builds afresh).
+2. Worktree ../pr-watch-work/hand-board, branch hand/bug-lane-paused: 6aa4bbeb, the bug lane's title says paused while
+   paused (board 1.45.1, every board check passes). Merge once the tools item in flight lands (state/tools-flight.json),
+   then its work.md Done line, then remove the worktree.
+3. Next there, test first: runner/ts/session.ts OFFLINE lacks claude's words for a lost login, "Failed to authenticate:
+   OAuth session expired and could not be refreshed"; so the tools build parked and the build lane stopped instead of
+   going on. Add them; test in runner/ts/tests/session.test.mjs by line 200.
+4. Waits for the maintainer's yes: descriptive session names (over pr-watch-ef and pr-watch-e0: "I want normal,
+   descriptive names/suffixes"). `claude --name` exists: the runners can name theirs.
+
+Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
+Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).
+The tools item cut off by the login is back in its queue (16da3cf6). Personal repo: releases still copying
+(copy-releases.sh); its description is the maintainer's to set; the history rewrite idea is in memory.
+
 ## Afternoon of 2026-10-14 (pr-watch-dev-2; the maintainer: "use agents with clear context and check results")
 
 Live since noon: board 1.39.0 C (the Bar view's waiting row), 1.39.1 (a blank row under the bar), 1.39.2 (no zig-zag along

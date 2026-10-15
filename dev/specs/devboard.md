@@ -320,6 +320,12 @@ commit: the tools runner's newest READY); a tools item built by hand has none. S
 usually costs on its own (the middle of the last 10, as the queues' fade): "this build ≈ 2.1 %, usual ≈ 0.8 %",
 amber at twice the usual or more. While the week is not calibrated, in M units as before.
 
+The Build stage of an item handed to its check shows its own build's times, "40 min · 11:00 – 11:40 · ready": its
+start to its build session's READY, both in its own lane (`hooks/reader/buildspan.ts`). Its READY names its commit,
+or is the last READY before its check whose commit has the same subject (the runner moves the commit onto main before
+the check; a fix keeps the subject). With none (shipped by hand, its session cut off) it says "✓ ready", no times:
+never an older build's (2026-10-15: "Build 216 min · 03:19 – 06:55" on a hand ship, a build from the night before).
+
 The runners' session settings (specs/session-settings.md), a line each in the RUNNERS card's SETTINGS card: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (drawn shut as "effort: default (xhigh)
 ▾"; the model from Claude Code's own list, /config's model row, never typed in; the effort default, low, medium,

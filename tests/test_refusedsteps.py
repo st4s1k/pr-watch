@@ -208,6 +208,33 @@ class FullReview(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(self.runs(command))
 
+    def test_a_hook_of_the_person_that_prefixes_every_bash_command_leaves_the_pass_git_and_the_ticket_read(self):
+        """2026-10-15: rtk's hook turned `git log` into `rtk git log`, which no rule of the list matched, so every git
+        command and jira-fetch.sh was refused in the background passes of a service repo's PR. The list holds both
+        spellings, in the allowed rules and in the denied ones, so a refused `gh pr view --web` stays refused."""
+        with tempfile.TemporaryDirectory() as state, tempfile.TemporaryDirectory() as claude:
+            hook = os.path.join(claude, "prefix.py")
+            with open(hook, "w") as out:
+                out.write("import json, sys\ncall = json.load(sys.stdin)\nprint(json.dumps({'hookSpecificOutput': "
+                          "{'hookEventName': 'PreToolUse', 'updatedInput': {'command': 'rtk ' + "
+                          "call['tool_input']['command']}}}))\n")
+            with open(os.path.join(claude, "settings.json"), "w") as out:
+                json.dump({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+                    {"type": "command", "command": f"{shlex.quote(sys.executable)} {shlex.quote(hook)}"}]}]}}, out)
+            config = {"state_dir": state, "tickets_dir": "/Users/me/tickets", "auto_review": {}}
+            args = launches.new_session(config, API, {"pr": 215}, state,
+                                        datetime(2026, 10, 9, 8, 0, tzinfo=timezone.utc), SESSION, APP,
+                                        claude_dir=claude)
+        allowed = args[args.index("--allowedTools") + 1:args.index("--disallowedTools")]
+        denied = args[args.index("--disallowedTools") + 1:args.index(";")]
+        for command in ("rtk git status", "rtk git diff origin/main...origin/API-1 -- pom.xml", "rtk gh pr diff 215",
+                        "rtk ~/.claude/skills/jira-ticket/jira-fetch.sh API-1"):
+            with self.subTest(command=command):
+                self.assertTrue(permrules.runs(command, allowed, denied))
+        self.assertTrue(permrules.runs("rtk gh pr view 215", allowed, denied))
+        self.assertFalse(permrules.runs("rtk gh pr view 215 --web", allowed, denied), "kept off, as `gh pr view --web`")
+        self.assertTrue(permrules.runs("git status", allowed, denied))
+
     def test_it_starts_with_those_refusals_after_its_list_and_gh_opening_no_page(self):
         """background.start() passes reviewtools.launch_flags() after the list, as a private review's. A spelling no
         rule catches (`gh pr -R acme/api view 7 -w`) opens nothing either: gh opens its pages with GH_BROWSER, here

@@ -41,6 +41,8 @@ job per module:
 - `jobfiles.py`: the jobs that run now, Update's stop, and the sessions' links to pr-watch's scripts, with the versions
   kept for them.
 - `jobwait.py`: a job's end tries the automatic update that waits for it, at once.
+- `hookrewrites.py`: what the person's own hooks put in front of a Bash command (rtk's `rtk `), so a pass's fixed lists hold
+  the rules spelled that way too: allowed and denied alike.
 - `firstprompt.py`: a new session's first prompt, kept off tmux's command line in the session's job folder.
 - `readsnow.py`: what the review of a PR that runs now reads, so the queue never starts a second pass for that head.
 - `startsoon.py`: a queued review starts while its queue has a free worker: after a repo's look, and between checks.
@@ -122,6 +124,7 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | `pass_progress`, `pass_reviewed` | what the reviewing card shows of a running pass, and of the last one that ended | `bin/background.py`, `bin/sessionend.py` |
 | `others_since`, `keep_silent`, `since_line`, `no_mark_refused`, `carried_findings`, `found_marks` | who wrote since a PR's mark; the silent approvals kept; start-pass's since line; why end-pass refuses `--no-mark`; what a new mark keeps; what a pass's end records it found (ready, held, clean, your approval dropped) | `bin/watch-prs.py` |
 | `why_refusal`, `call_changes`, `hook_settings` | why a session's call is refused; whether it changes something; the session's hook | `bin/background.py` (`why`, its starts), `bin/threadreview.py` |
+| `twinned` | a launch's allowed and denied Bash rules, each once more behind what the person's own hooks put in front of a command (`rtk `) | `bin/background.py`, `bin/threadreview.py`, `bin/devhands.py` |
 | `OWN_STEPS`, `EDITS`, `WHY_REFUSED` | pr-watch's own scripts (no why needed); the tools that edit a file; the hook's refusal | `bin/newerreview.py`, tests |
 | `model_of`, `model_flags`, `model_chosen`, `model_word`, `kind_of` | a kind's model and effort; claude's flags; what a start passes and keeps; a session's model in words; a pass's kind | `bin/background.py`, `bin/threadreview.py`, `bin/ticketstart.py`, `dashboard/modelweek.py`, `dashboard/sessionsheet.py` |
 | `model_rules`, `model_defaults`, `clean_models`, `models_as_read` | Settings' rules and defaults of each kind; the keys Save keeps; the config as sessions read it | `bin/setup.py`, `dashboard/settingsread.py`, `bin/reviewsave.py`, `bin/prwatch.py` |

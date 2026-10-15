@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A hook of yours that rewrites Bash commands no longer stops a background pass from using git
+
+- **Fixed** A background pass runs `git` and the ticket read again when your settings hold a Bash hook that rewrites commands, such as rtk's `rtk hook claude`. The hook turned `git log` into `rtk git log`, and Claude Code refused it.
+- **Changed** At each start, PR Watch asks each Bash hook in your settings what it puts in front of a command. It adds every Bash rule of the pass's lists once more with that prefix, so `Bash(git *)` and `Bash(rtk git *)` both hold.
+- **Changed** A refused step stays refused behind the prefix: the denied list gets the same twins, so `rtk gh pr view 7 --web` is refused as `gh pr view 7 --web` is.
+
 ## v1.174.4 · 2026-10-15
 
 ### Two tests that read the action log too early now wait for its line

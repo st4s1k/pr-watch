@@ -129,7 +129,8 @@ def pr_rules(config, where, limits):
     temps = [folder for folder in limits["folders"] if folder != where]
     clones = [clone_folder(config["state_dir"], repo["name"]) for repo in config.get("repos") or []]
     folders = [os.path.join(config["state_dir"], "checkouts", DEV), *temps]
-    return fixtools.launch_flags(HERE, background.spelled, folders, buildcommands.of(where, *clones))
+    return reviews.twinned(fixtools.launch_flags(HERE, background.spelled, folders, buildcommands.of(where, *clones)),
+                           background.pane_path(tools.find("claude") or ""))
 
 
 def ticket_rules():

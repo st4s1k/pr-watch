@@ -21,7 +21,7 @@ from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-from reviews import calls, firstprompt, jobfiles, models, records  # noqa: E402
+from reviews import calls, firstprompt, hookrewrites, jobfiles, models, records  # noqa: E402
 from reviews.ready import minutes, stamp  # noqa: E402
 from reviews.top import Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -104,14 +104,14 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
     allowed = pass_kind.allowed_tools(own, spelled, here) if pass_kind else top.private_tools(
         config, repo["name"], spelled, here, number) if private \
         else top.review_tools(config, own, here, spelled)
+    never = shortpasses.launch_flags(pass_kind, spelled) if pass_kind \
+        else top.private_flags(config, repo["name"], spelled) if private else top.review_flags()
     done = tmux.run(
         "new-session", "-d", "-s", name, "-c", where, *session_env(top, name, claude, repo["host"]),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
         "--permission-mode", "dontAsk", "--settings", calls.hook_settings(here), *flags,
-        "--allowedTools", *allowed,
-        *(shortpasses.launch_flags(pass_kind, spelled) if pass_kind
-          else top.private_flags(config, repo["name"], spelled) if private else top.review_flags()),
+        *hookrewrites.twinned(["--allowedTools", *allowed, *never], pane_path(top, claude)),
         ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for the turn (turn.last_screen())
     if done.returncode != 0:

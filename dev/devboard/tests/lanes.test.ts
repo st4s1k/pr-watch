@@ -122,3 +122,13 @@ test('the bug runner paused by you: its title says paused, not running', () => {
   const stopped = { ...idle, runner: { ...idle.runner, state: 'stopped' } }
   expect(BUGS_LANE.read({ ...RUNNING, bugs: stopped, lane_pauses: { bugs: '01:06' } })?.word).toBe('stopped')   // a stop says more
 })
+
+test("the build lane's last release is PR Watch's own, never a board's or the tools' commit", () => {
+  // the board said "Last release Tools · 02:31" under a paused In flight (2026-10-15): the tools item that went live
+  const tools = { tag: 'Tools', kind: 'tools' as const, time: '02:31', when: '02:31', titles: ['The watchdog counts lid-closed time'], at: 2, minutes: 1 }
+  const board = { tag: 'Dev board 1.45.1', kind: 'devboard' as const, time: '02:30', when: '02:30', titles: ['x'], at: 1, minutes: 2 }
+  const idle = BUILD_LANE.read({ ...RUNNING, flight: null, releases: [tools, board, ...(RUNNING.releases || [])] })?.idle || []
+  const last = idle.find((s) => s.key === 'last')
+  const seg = last?.segs[1]
+  expect(seg && 't' in seg ? seg.t : undefined).toBe(RUNNING.releases![0]!.tag)
+})

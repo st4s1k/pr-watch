@@ -16,26 +16,23 @@
    items (a long session rereads a big context at every reply); before ending one, **In progress** says exactly
    where things are.
 
-## Night of 2026-10-15, 03:05 (pr-watch-dev): in flight, read first
+## Night of 2026-10-15, 03:15 (pr-watch-dev): the maintainer sleeps, Claude is in charge
 
-1. Move-out part 2 (the build queue's item 1, L): cut off at 02:35 when Claude's login expired; the maintainer chose
-   "pick it up". The build lane is paused (`dev/run-queue.sh pause queue`, 02:57). Its session 2cdf40ae was resumed by
-   hand from the clone folder (named pr-watch-ef); answer in
-   /private/tmp/claude-501/-Users-skim-Workspace-pr-watch/91a69b57-2b77-4eca-84cb-908e29018f06/scratchpad/moveout-resume.txt
-   (and .err). Ends READY <sha>: `dev/run-queue.sh ship <sha>`, then `dev/run-queue.sh resume queue`. Fails: resume
-   anyway (the runner keeps the folder's work on a branch stopped/dev-<time> and builds afresh).
-2. Worktree ../pr-watch-work/hand-board, branch hand/bug-lane-paused, three commits, tested first: 6aa4bbeb the bug
+An hourly job of this session (CronCreate, at :23) runs the overnight watch: it reads this section first.
+
+1. Worktree ../pr-watch-work/hand-board, branch hand/bug-lane-paused, three commits, each tested first: 6aa4bbeb the bug
    lane's title says paused while paused (board 1.45.1); 310941ae the build lane's "Last release" is PR Watch's own,
-   not "Tools" (1.45.2); then runner/ts/session.ts counts "Failed to authenticate" (an expired login) as the login
-   down, so a cut-off session goes on when green. Full check started 03:15. Merge once the tools item in flight lands
-   (state/tools-flight.json), a work.md Done line each, push, remove the worktree.
-3. Waits for the maintainer's yes, one Sessions card item (dev/work.md, then build): rows of your sessions and the
-   other sessions light and open live like the runners' (runner/follow.py by pid, register.tsx sessionScript);
-   "+ N other Claude sessions on this Mac" becomes a fold listing them; End on each (asks first) and Clean up on the
-   title (ends the idle ones not named by hand, one question); runner sessions named by job with `claude --name`
-   (pr-watch-build, -bugfix, -tools, -docs, -triage, -doctor); a made-up name shown as its first request. The
-   maintainer: "I want normal, descriptive names/suffixes", "I wanna be able to hover and open on these as well",
-   "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up".
+   not "Tools" (1.45.2); b6b5685c runner/ts/session.ts counts "Failed to authenticate" (an expired login) as the login
+   down, so a cut-off session goes on when green. Merge once no tools item is in build, check or merge
+   (dev/state/tools-flight.json): rebase on origin/main (a plugin.json version clash: main's version, patch bump),
+   `devboard/check.sh --no-update`, push HEAD:main, a dev/work.md Done line per commit, `git merge --ff-only` in the
+   clone, remove the worktree and branch.
+2. Shipped by hand 03:05: the move-out's part 1 (c91d5a0 → eb5aa7c, v1.172.8), its session picked up after the login
+   dropped (the maintainer: "Pick it up"). The build lane resumed 03:09.
+3. The bug runner stays paused (the maintainer, 03:12: "Keep it paused").
+4. Queued in dev/inbox/tools/ at 03:14 (the maintainer: "Yes, build it"): the Sessions card opens, lists, ends and names
+   every session (M); and the Build row's own times, never an older build's (S: a hand ship has no READY line of its
+   own, so flight.ts took last night's 03:19 – 06:55).
 
 Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
 Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).

@@ -15,6 +15,7 @@ import { pauseLine, weekPixels } from '../hooks/weekchart.ts'
 import { catchesUp, columnOf, daysOf, goesOn, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
 import { zigzag } from '../hooks/zigzag.ts'
 import { BUDGET, SHIPPING } from './fixtures.ts'
+import { count } from './pixelcount.ts'
 import { board, find, must, runs, said, shownAll } from './kit.tsx'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -61,14 +62,6 @@ test('the times on top of their lines: the later one a row up when they would to
   expect(timeRows([{ kind: 'meet', x: 100, time: 'Mon 07:50' }], 40, CHART_ROWS)[0]![0]!.end).toBe(39)   // kept within the chart
 })
 
-// How many pixels of a picture are `c`, at any strength (`thin`: only the softened ones, as the dashed drops draw)
-function count(src: { rgba: string }, c: Rgb, thin = false) {
-  const bytes = Uint8Array.from(atob(src.rgba), (ch) => ch.charCodeAt(0))
-  let n = 0
-  for (let i = 0; i < bytes.length; i += 4) if (bytes[i] === c.r && bytes[i + 1] === c.g && bytes[i + 2] === c.b && bytes[i + 3]! > 0 && (!thin || bytes[i + 3]! < 255)) n += 1
-  return n
-}
-
 test('the chart draws the red upright where the week runs out and the dotted lines to the calendar; neither when not there', () => {
   const P = PALETTES.dark
   const src = weekPixels(TODAY, FIRST, P, 96, CHART_ROWS)
@@ -91,8 +84,8 @@ test('the card: the times above the chart, a line for each mark with a blank lin
     '', 'no pause from Sun 19:59'])
   expect(runs(must(b, 'u-out'))[0]).toEqual(['┇ ', 'error'])
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
-  expect(plain.slice(-5)).toEqual([expect.stringMatching(/^┇ +pause 65 %$/), '', expect.stringMatching(/^┇ +resume gap +resume 60 %$/), '',
-    'no pause from Sun 19:59'])
+  expect(plain.slice(-7)).toEqual([expect.stringMatching(/^┇ +pause 65 %$/), '', expect.stringMatching(/^┇ +resume gap +resume 60 %$/), '',
+    expect.stringMatching(/^┇ +keep +builds may use the whole week$/), '', 'no pause from Sun 19:59'])
 })
 
 test('a catch-up after the run-out shows nowhere: no mark, white line, time, legend row or words; before it, all of them', () => {

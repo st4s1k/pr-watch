@@ -95,12 +95,14 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const tenths = /(\d+\.\d) % with this Mac's use since it reached/.exec(line)   // the shown % stays whole
   const builds = /builds (\d+(?:\.\d+)?) % of their/.exec(line)
   const budget = typeof rule.budget === 'number' && rule.budget >= 0 ? Math.min(100, rule.budget) : null
+  const keep = typeof rule.keep === 'number' && rule.keep >= 0 ? Math.min(100, rule.keep) : null
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
     calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_on: on,
     gate_gap: gap, gate_resume: rule.resume !== false, gate_held: !!holds && holds.getTime() > io.now.getTime(),
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
     estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...(budget != null ? { gate_budget: budget } : {}),
-    ...(builds ? { gate_builds: Number(builds[1]) } : {}), ...await unitsOf(io, f),
+    ...(builds ? { gate_builds: Number(builds[1]) } : {}), ...(keep != null ? { gate_keep: keep, gate_keep_on: rule.keep_on !== false } : {}),
+    ...await unitsOf(io, f),
     ...await lineOf(io, f), ...(series ? await seriesOf(io, f) : {}) }
 }
 

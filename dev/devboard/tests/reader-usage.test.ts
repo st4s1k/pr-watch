@@ -40,6 +40,15 @@ test("the resume line's gap from gate.json (5 when it says none), and a wait of 
   expect(await read(at('{"points": 22}', week(-4)))).toEqual([5, false])               // last week's wait holds nothing
 })
 
+test("the share kept for your own work from gate.json, its switch on unless false; none when it says none", async () => {
+  const at = (gate: string) => fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: gate } })
+  const read = async (io: ReturnType<typeof at>) => { const u = await usage(io, filesOf(io)); return [u?.gate_keep, u?.gate_keep_on] }
+  expect(await read(at('{"points": 22, "keep": 20}'))).toEqual([20, true])
+  expect(await read(at('{"points": 22, "keep": 25, "keep_on": false}'))).toEqual([25, false])
+  expect(await read(at('{"points": 22}'))).toEqual([undefined, undefined])
+  expect(await read(at('{"points": 22, "keep": "x"}'))).toEqual([undefined, undefined])
+})
+
 test("the live week's tenths as the gate reads them, when usage.py says them; the week shown stays whole", async () => {
   const tenths = LINE.replace(' (live', ", 76.4 % with this Mac's use since it reached 76 % (live")
   const io = fakeIo({ now: NOW, runs: usagePy(tenths) })

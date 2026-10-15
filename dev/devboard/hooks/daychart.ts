@@ -6,7 +6,8 @@
 // on, as the week's. The gate's room at now (dayroom.ts) as a bar on the
 // dot at true size: what the builds running still spend in the week's tone, the next build's cost on top, green when
 // it fits under the pause line, red when it waits, then a dotted line from its top to an amber ring where builds go on
-// and a dotted drop under it. No words in it: the hours are a text row under it. Pure, no $.
+// and a dotted drop under it; where builds stop for the share you keep as a thin red dashed line across, as the
+// week's, when it is within the day's height. No words in it: the hours are a text row under it. Pure, no $.
 import type { ImageSource } from 'claude-code'
 import { clip, keeper, scale, sizeOf, type At } from './chart.ts'
 import { HOUR, type Day } from './dayview.ts'
@@ -32,6 +33,7 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   const used = day.used.map(at)
   area(cv, used, foot, tone, 0.25)
   draw(day.calendar, mix(p.track, p.tick, 0.45), 0)
+  if (day.keep != null && day.keep >= day.low && day.keep <= day.high) across(cv, at([day.from, day.keep])[1], 0, width, p.error, 0.6, 3)
   if (day.line) draw(day.line, p.warning, 8)
   if (day.resume) draw(day.resume, p.success, 8)
   const now = used[used.length - 1]!

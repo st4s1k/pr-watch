@@ -8,8 +8,8 @@
 // Watch 8 % · together 14 % a day · the gate never stops these" ("I also don't understand this" to "you … never held";
 // PR Watch: its checkouts' sessions; together a day at this week's pace), under the week's chart "┇ runs out about Fri
 // 18:40 · at this week's pace" in red (you and PR Watch at this week's pace, the builds along their line), the
-// calendar and "no pause from …" last, a blank line between. The gate's words wrap in their column; each row under
-// them gives by width, the most needed part kept longest, and never wraps.
+// calendar and "no pause from …" last, a blank line between; under the gate's rows the keep's (Keep.tsx). The gate's
+// words wrap in their column; each row under them gives by width, the most needed part kept longest, and never wraps.
 import { budgetPlan } from '../budget.ts'
 import { allowedOf, buildsOf, gateOf, paceMs, usedOf } from '../gate.ts'
 import type { Usage } from '../model.ts'
@@ -18,6 +18,7 @@ import { Gap, Line } from '../ui/Line.tsx'
 import { marksOf } from '../weekmarks.ts'
 import { aboutHours } from '../zigzag.ts'
 import { gateRow } from './GateRows.tsx'
+import { keepRows } from './Keep.tsx'
 
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 const bold = (t: string): TextSeg => ({ t, b: true })
@@ -91,6 +92,7 @@ export function budgetRows(u: Usage, w: number, p: BudgetParts) {
     { key: 'u-state', segs: stateSegs(u) }, ...(p.goOn ? [{ key: 'u-back', segs: goOnSegs(p.goOn) }] : [])]
   return [
     ...gateRow('u-gate', w, { t: '┇ ', c: on ? 'permission' : 'inactive' }, p.box, p.mode, texts),
+    <Gap key="u-gap-keep" />, ...keepRows(u, w),
     ...line('share', shareParts(u)),
     ...(p.charted ? line('out', outParts(u)) : []),
     ...line('cal', p.calendar),

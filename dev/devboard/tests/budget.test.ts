@@ -57,7 +57,7 @@ test('the gate in budget mode: no pause mark; the builds wait over their line, t
   expect(gateOf({ ...B60, gate_free: true }).waits).toBe(false)
   expect([weekTone(B60), weekTone({ ...B60, gate_held: false, gate_builds: 10, series: undefined })]).toEqual(['error', 'warning'])
   expect(gateParts(B60, 'builds go on about Fri 13:20')).toEqual(['builds 36 % of their 60 %', 'builds go on about Fri 13:20', 'no pause from Sun 19:59'])
-  expect(gateJson({ points: 35, on: true, gap: 5, resume: true, budget: 40 })).toBe('{"points":35,"budget":40}')
+  expect(gateJson({ points: 35, on: true, gap: 5, resume: true, budget: 40, keep: null, keepOn: true })).toBe('{"points":35,"budget":40}')
 })
 
 test("the card: the gate's controls, its words beside them (the setting, the state, the time, wrapped), you and PR Watch, the run-out, the calendar", () => {
@@ -69,6 +69,7 @@ test("the card: the gate's controls, its words beside them (the setting, the sta
     UNDER + 'builds used 36 % · their share by now: 19 % · 17 % over it',
     UNDER + 'builds go on about Fri 13:20, in about 48 h, when their',                // 59 columns: the rest under it
     UNDER + 'share reaches 36 %', '',
+    ('┇ ' + BOX + ' keep').padEnd(BESIDE.length) + 'builds may use the whole week', '',      // the keep's row (Keep.tsx)
     '  your sessions 23 % · PR Watch 8 % · together 14 % a day · the gate never stops these', '',
     "┇ runs out about Fri 18:40 · at this week's pace", '',
     '┃ calendar 32 % · resets Mon 07:59', '',

@@ -17,6 +17,8 @@ const BOX = ' '.repeat(WIDTH)                         // the gate's box, a Clien
 const RBOX = BOX                                      // the resume line's box: the gate's
 const GATE_ROW = '┇ ' + BOX + ' Pause line ▾'          // the gate's controls, the words under them in a narrow card
 const RESUME_ROW = '┇ ' + RBOX + ' resume gap'
+const KEEP_ROW = '┇ ' + BOX + ' keep'                // the keep's controls (Keep.tsx), none set: its words under them
+const NO_KEEP = ['', KEEP_ROW, 'builds may use the whole week']
 // The gate mode's dropdown as it reads shut, lifted over its line
 const modeFace = (b: Node) => face(findAll(must(b, 'tb-u-gate-mode'), 'Button')[0]!)
 
@@ -143,7 +145,7 @@ test('the gate switch: off lets every build go, its mark gone, the number kept a
   const u = { ...RUNNING.usage!, week: 20, calendar: 40, gate_points: 15, gate_on: false }
   expect(usageShape(u, 100).map((c) => c.role).filter((r) => /mark/.test(r))).toEqual([])        // no pause mark
   const card = cardRows(board({ ...SHIPPING, usage: u }, 140), 'usage')
-  expect(card.slice(-2)).toEqual([GATE_ROW, 'builds never pause'])                // under the controls: a narrow card
+  expect(card.slice(-5)).toEqual([GATE_ROW, 'builds never pause', ...NO_KEEP])    // under the controls: a narrow card
   expect(card.join('\n')).not.toMatch(/pause \d+ %|no pause from/)
 })
 
@@ -247,6 +249,7 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
     '',
     RESUME_ROW,
     'resume 48 %',
+    ...NO_KEEP,
     '',
     'no pause from Sun 19:59',
   ])
@@ -264,10 +267,11 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
 test('the card with the gate off: "builds never pause" by the controls, no pause mark, no "no pause" line', () => {
   const off = { ...DRAWN, gate_on: false }
   expect(lines(off, 117).slice(6)).toEqual([WEEK_BAR.replace(/┇/g, '─'), '', '┃ calendar 28 % · resets Mon 07:59', '', GATE_ROW,
-    'builds never pause'])
-  expect(lines(off, 140).slice(-2)).toEqual([GATE_ROW, 'builds never pause'])
-  expect(lines(off, 110).slice(-2)).toEqual(['┇ ' + BOX + 'Pause line ▾', 'builds never pause'])   // narrowest: no space after the box
-  expect(lines(off, 100).at(-1)).toBe(GATE_ROW + ' '.repeat(7) + 'builds never pause')          // one column: beside them
+    'builds never pause', ...NO_KEEP])
+  expect(lines(off, 140).slice(-5)).toEqual([GATE_ROW, 'builds never pause', ...NO_KEEP])
+  expect(lines(off, 110).slice(-5)).toEqual(['┇ ' + BOX + 'Pause line ▾', 'builds never pause', '', '┇ ' + BOX + 'keep',
+    'builds may use the whole week'])                                               // narrowest: no space after the box
+  expect(lines(off, 100).at(-3)).toBe(GATE_ROW + ' '.repeat(7) + 'builds never pause')          // one column: beside them
   expect(find(must(board({ ...SHIPPING, usage: off }, 117), 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 25, on: false })
   expect(lines({ ...DRAWN, gate_free: true, gate_opens: '' }, 117).at(-1)).toBe("no pause in the week's last 12 h")
 })
@@ -275,7 +279,7 @@ test('the card with the gate off: "builds never pause" by the controls, no pause
 test('a narrow card drops each line\'s last parts, its gate\'s words under the controls; the box stays', () => {
   expect(lines(DRAWN, 110)).toEqual(['▾ USAGE', '', '5-hour window   44 %', '─'.repeat(33), '', 'Week            44 % · 16 % ahead',
     expect.any(String), '', '┃ calendar 28 %', '', '┇ ' + BOX + 'Pause line ▾', 'pause 53 %', '', '┇ ' + RBOX + 'resume gap', 'resume 48 %', '',
-    'no pause from Sun 19:59'])
+    '┇ ' + BOX + 'keep', 'builds may use the whole week', '', 'no pause from Sun 19:59'])
   expect(lines({ ...DRAWN, estimated: true }, 110).slice(2, 6)).toEqual(['5-hour window ≈ 44 %', '─'.repeat(33),
     '',
     'Week          ≈ 44 % · 16 % ahead'])                                             // the names' column gives before the pace

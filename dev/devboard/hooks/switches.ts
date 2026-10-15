@@ -71,6 +71,12 @@ async function stop($: EngineInterface) {
   show($, board.data && { ...board.data, stop: stopped })
 }
 
+// The Tests job card's Start: run-queue.sh start-tests; the next read shows it running
+async function startTests($: EngineInterface) {
+  const failed = await runQueue($, ['start-tests'])
+  if (failed) $.ui.toast('Could not start the tests job: ' + failed)
+}
+
 async function start($: EngineInterface) {
   const failed = await runQueue($, ['start'])
   if (failed) return $.ui.toast('Could not start: ' + failed)
@@ -88,6 +94,11 @@ export function registerSwitches(on: On) {
   on('ui.press', { plugin: 'devboard', element: 'stop' }, async ($, e, next) => {
     const done = await next(e)
     if (e.requestId === PANE) await stop($)
+    return done
+  })
+  on('ui.press', { plugin: 'devboard', element: 'start-tests' }, async ($, e, next) => {
+    const done = await next(e)
+    if (e.requestId === PANE) await startTests($)
     return done
   })
   on('ui.press', { plugin: 'devboard', element: 'start' }, async ($, e, next) => {

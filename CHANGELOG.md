@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings › Model per review: Planning a ticket and Building a ticket
+
+- **Changed** In Settings › Reviews › Model per review, the row "Implementing a ticket" is now two rows, "Planning a ticket" and "Building a ticket". Each has its own model and effort. A new install has both on Default. A config saved with `implementing` reads as both rows holding that choice. Save writes the two rows out.
+- **Added** The session PR Watch starts on a ticket now plans on the planning row's model. Say Build it by hand or by itself, and the building row may name another model or effort. Then the session's window starts again in the same conversation (`claude --resume`) on that model, with Build it as its first message. The plan, your answers and what it read stay. Rows that match send only the word, as before.
+- **Fixed** A Resume after Build it now starts on the building row's model, not the planning row's.
+
 ## v1.173.3 · 2026-10-15
 
 ### Fixed Claude Code's own line in PRs and commits of PR Watch's sessions

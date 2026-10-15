@@ -54,7 +54,8 @@ it and starts a new one in that repo, with its notes; the card's repo says *"you
 write to Jira (Settings › Tickets › **In Progress when it starts**). Build it tells the session to build. The session
 then opens a draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
-review, **Implementing a ticket**. It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
+review, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
+(its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
 step still needs your yes, its row says *"Approve in its session"* in amber: press **Open terminal** on its card.
 
 A story's subtasks go one at a time, in its one session. Start and Resume sit on the story's line, never on a subtask's.

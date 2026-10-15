@@ -4340,7 +4340,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(lists, sorted(["review_level"] + [
             f"auto_review.models.{kind}.{field}" for kind in ("full", "recheck", "mine_first", "mine_recheck",
                                                               "description", "conflict", "checks", "channel",
-                                                              "implementing")
+                                                              "planning", "building")
             for field in ("model", "effort")]))
         rules = {key: rule for key, rule in rules.items() if key not in lists}
         both = """(async values => {
@@ -4415,7 +4415,7 @@ class Pages(unittest.TestCase):
                                 ["Your first private review", "default", "default"], ["Your private recheck", "default", "default"],
                                 ["Description-only pass", "default", "default"], ["Conflict pass", "gpt", "default"],
                                 ["Failing-check pass", "default", "default"], ["Answering your session", "default", "default"],
-                                ["Implementing a ticket", "default", "default"]])
+                                ["Planning a ticket", "default", "default"], ["Building a ticket", "default", "default"]])
         self.assertEqual(page.js("$('f_auto_review_models_full_model').textContent"), "Default (Opus 5.5)",
                          "the row says what Claude Code runs here")
         self.assertEqual(page.js("document.querySelectorAll('#modelField .mtrial').length"), 0, "no row says trial")

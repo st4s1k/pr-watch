@@ -65,8 +65,8 @@ OWN_STEPS, EDITS, WHY_REFUSED = calls.OWN_STEPS, calls.EDITS, calls.WHY_REFUSED
 model_of, model_flags, model_chosen, model_word = models.of, models.flags, models.chosen, models.word
 kind_of, model_rules, model_defaults, clean_models, models_as_read = (models.kind_of, models.rules, models.defaults,
                                                                       models.clean, models.as_read)
-OWN_MODEL, NAMED_MODELS, ANSWERING, IMPLEMENTING = (models.OWN, models.NAMED, models.ANSWERS,
-                                                    models.IMPLEMENTING)
+OWN_MODEL, NAMED_MODELS, ANSWERING, PLANNING, BUILDING = (models.OWN, models.NAMED, models.ANSWERS, models.PLANNING,
+                                                          models.BUILDING)
 SESSION_KINDS, KIND_LABELS, PRIVATE_KINDS = models.KINDS, models.LABELS, models.PRIVATE
 # Claude Code's own model in words and the effort each model runs at, for Settings' "Default" choices
 claude_defaults = claudedefaults.own

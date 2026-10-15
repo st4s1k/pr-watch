@@ -208,6 +208,9 @@ export type SessionSetting = { plan: StageSetting; build: StageSetting; workflow
 export type Settings = { '': SessionSetting; bugs: SessionSetting; tools: SessionSetting }
 export type Defaults = { '': string; bugs: string; tools?: string }   // which model or effort "default" is, a lane each
 
+// A session followed in a window of its own (register.tsx openSession): its pid and the name the window shows
+export type Followed = { pid: string; label: string }
+
 export type OtherSession = {
   name: string
   folder: string
@@ -216,9 +219,12 @@ export type OtherSession = {
   pid: string
   minutes: number
   detail?: string
+  sid?: string                  // its session id: End and Clean up end it only while its record still names it
+  byHand?: boolean              // its name was given by hand (/rename, --name): Clean up never ends it
 }
 
-export type Sessions = { runner: RunnerSession[]; other: OtherSession[]; elsewhere?: number }
+// `elsewhere` counts the Claude sessions outside pr-watch's development folders, `away` lists them
+export type Sessions = { runner: RunnerSession[]; other: OtherSession[]; elsewhere?: number; away?: OtherSession[] }
 
 // A release: PR Watch's (no kind: its tag), or a board's or the tools' own (reader/boardreleases.ts: its name and
 // version as its tag, its commit); `at` when it landed, `minutes` how long ago at the read

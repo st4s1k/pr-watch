@@ -38,7 +38,7 @@ export const pane = (columns: number) => ({
   props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 61 }, view: {} },
 }) as const
 
-type Options = { ask?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; models?: string[]
+type Options = { ask?: string; ends?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; models?: string[]
   suite?: string | null // the release's suite log as written (null: its commit known, its log gone; unset: no commit)
   world?: { files: Record<string, string>; runs?: (argv: string[]) => string }   // no read given: the reader reads these
   version?: string      // plugin.json's version on disk (no fs.read answered without it or sessions)
@@ -114,6 +114,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
       return ok(live.map((p) => '  ' + p + '\n').join(''), live.length ? 0 : 1)
     }
     if (String(argv[1]).endsWith('/errorwatch.py')) return ok(opts.clear ? '' : '1', opts.clear ? 1 : 0, opts.clear || '')   // --clear, --clear-done
+    if (String(argv[1]).endsWith('/endsession.py')) return ok(opts.ends ?? '')   // what it printed: ended <pid>, gone <pid>
     if (argv[0] === '/bin/mv') return opts.slowMv ? clock.sleep(opts.slowMv).then(() => ok('')) : ok('', opts.mv ? 1 : 0, opts.mv || '')
     if (argv.includes('rev-list')) return opts.suite === undefined ? ok('', 128, 'unknown revision') : ok(SUITE_SHA + '\n')
     return ok(opts.world?.runs?.(argv) ?? '')       // any other command: it ran and printed what the world says
@@ -214,11 +215,11 @@ const make = (type: string) => (props: Record<string, unknown>) => {
 const TABLE = Object.fromEntries(['Box', 'Text', 'Button', 'Input', 'Select', 'Link', 'Code', 'Markdown', 'Client', 'Raster', 'Image']
   .map((type) => [type, make(type)])) as unknown as Elements['terminal']
 const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, toggle: () => {}, dismiss: () => {}, clearError: () => {},
-  end: () => {}, session: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, gateMode: () => {}, suiteLog: () => {}, setting: () => {} }
+  end: () => {}, session: () => {}, sessions: () => {}, scroll: () => {}, rows: () => {}, chart: () => {}, gateMode: () => {}, suiteLog: () => {}, setting: () => {} }
 
-// What a test opens: Sessions, Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
+// What a test opens: Sessions (`away`: its other sessions on this Mac), Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
 // (their buttons'); `folded`: the cards it folds
-type Opens = 'sessions' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs'
+type Opens = 'sessions' | 'away' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs'
 export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
   & { picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen']; folded?: string[] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 // `list`: the open dropdown's, as its face drew it
@@ -232,7 +233,7 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
     chart: ui.chart || 'week', models: ui.models || [], updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null }
-  const folds: Folded = { sessions: !ui.sessions, notify: !ui.notify, errors: !ui.errors, devtools: !ui.tools,
+  const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, devtools: !ui.tools,
     ...Object.fromEntries((ui.folded || []).map((card) => [card, true])) }
   const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, blocks: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds }
   const tree = asNode(drawWith(context, () => <Board data={d} width={cols} view={view} on={NONE} problem={problem} />))

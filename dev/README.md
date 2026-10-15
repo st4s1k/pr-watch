@@ -34,7 +34,9 @@ Layout:
 - `memory/`: Claude's memory notes for this project; Claude Code's own folder for them is a link here (`setup.sh`).
 - `runner/`: the runner itself, in TypeScript, in `ts/` (below), and the helpers it calls (queue-*, park,
   rebase-resolve, changelog-merge, live, health, errorwatch, errorstore, requeued and cameback; `follow.py`, a runner
-  session followed live in a Ghostty window: the board's Session and a click on a runner's name in Sessions), `ship.py` (build sessions run it by its
+  session followed live in a Ghostty window: the board's Session and a click on a session's name in Sessions;
+  `endsession.py`, Sessions' End and Clean up, which end a pid only while it is still that session: its process runs,
+  its record names it, it started no later than the record), `ship.py` (build sessions run it by its
   path, so it is executable in git, as is every script with a #! line: `test_bypath.py`; it refuses release notes
   with an untagged line or, by the build's own writing-std `check.py`, a sentence over 25 words: `writingcheck.py`;
   and an item that names a mockup when the build has no side-by-side picture in `tests/looks/`, unless the item
@@ -174,7 +176,12 @@ Layout:
   in the last 7 days; open, newest first, each "HH:MM  severity  message" and under it what the
   triage decided and where it is now, "→ bug queued: <title> · building", "→ network drop, nothing queued · done",
   "… · fixed in v1.88.1 · done", in red "→ came back after v1.156.3: <title> · queued"; × on each finished one, `errorwatch.py --clear <id>`, and Clear done,
-  `--clear-done`), and Sessions (the runners' and your pr-watch sessions; the installed PR Watch's own reviews and channels are no development and stay off) and the log, opened by Sessions' Log. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
+  `--clear-done`), and Sessions (the runners' and your pr-watch sessions, then a blue › line that opens the other Claude sessions on
+  this Mac, the installed PR Watch's reviews and channels among them; a click on any name, lit under the pointer, opens
+  it live in a Ghostty window; End on each asks first; Clean up on the title ends, after one question that lists them,
+  your idle sessions whose name was not given by hand; a name Claude Code made up, like pr-watch-e0, shows the first
+  words of the session's first request; the runners name their sessions by job with `claude --name`: pr-watch-build,
+  pr-watch-bugfix, pr-watch-tools, pr-watch-docs, pr-watch-triage, pr-watch-doctor) and the log, opened by Sessions' Log. Two columns from 110 columns, each ending at its own height (no card stretches to the other's); narrower,
   a stage per line and a calm week in one line. In Ghostty (`TERM_PROGRAM`; `hooks/terminal.ts`; where Claude Code's daemon runs the session, `GHOSTTY_RESOURCES_DIR`, the block bars alone) the bars are block
   glyphs and the Usage card's week a chart from `usage.py --series` (run while the pane is open, kept a minute in
   `state/.progress-series`; `specs/board-ghostty.md`), each day from midnight, a red line where the week runs

@@ -205,6 +205,12 @@ test('the network: the last 3 lines of its answer or its stderr, any case', () =
   assert.equal(offline('READY abc build', ''), false)
 })
 
+test("a login that expired is the login down too: claude -p's own words (2026-10-15 02:35)", () => {
+  // the build lane stopped and a tools build parked on this line, though the login came back at 02:47
+  assert.equal(offline('Failed to authenticate: OAuth session expired and could not be refreshed\n', ''), true)
+  assert.equal(offline('', 'Failed to authenticate: API Error: 401\n'), true)
+})
+
 test('its result is the last READY, WAITING, FAILED or PARKED line; its end, line by line, for its caller', () => {
   assert.equal(resultOf('READY a build\nnotes\nFAILED build · tests fail\nREADYish\n'), 'FAILED build · tests fail')
   assert.equal(resultOf('PARKED the look is not settled'), 'PARKED the look is not settled')

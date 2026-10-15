@@ -62,7 +62,9 @@ export const BACKGROUND_PROMPT = 'Your session ended while something you started
 
 const LIMITED = /usage limit|hit your .*limit|limit reached|rate limit/i
 // No network, VPN off, an outage; "Not logged in" after the VPN dropped (2026-10-06: the maintainer "retry on it too")
-const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in/i
+// "Failed to authenticate": claude -p's words for a login that expired (2026-10-15 02:35: the build lane stopped and a
+// tools build parked on it, though the login came back at 02:47)
+const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in|failed to authenticate/i
 
 const lastLines = (texts: string[], n: number) => texts.flatMap((t) => splitLines(t).slice(-n))   // as tail -n, each
 const anyLine = (texts: string[], n: number, said: RegExp) => lastLines(texts, n).some((l) => said.test(l))

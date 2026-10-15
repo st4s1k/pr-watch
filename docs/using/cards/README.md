@@ -158,11 +158,12 @@ under the switches.
   amber line says so: "Your approval of 2150000 was dropped by this review: its findings stand". It posts your
   approval at that commit, only when you press it. A new push takes it away, and so does an approval of yours there.
 - **Next ›**, on the first card of Ready for your approval (or of Your turn), and on a card a notification opened:
-  takes you through the PRs that wait for you, one at a time. The order is Ready for your approval, then Your turn,
+  takes you through the PRs that wait for you, one at a time. With one PR waiting there is no round: no Next and no
+  "1 of 1". The order is Ready for your approval, then Your turn,
   each oldest first, counted when you start. The card you are on is lit and says where you are: **2 of 5 · then Your
   turn**. A PR that leaves the list on the way is passed over, and a new one joins the end. After the last comes
-  **Nothing left**, with how many you approved, reviewed and skipped, and **Back to the list**. Choosing another tab
-  ends the round.
+  **All seen**, with how many you approved, reviewed and skipped, and **Back to the list**; it says **Nothing left**
+  only when Ready for your approval and Your turn are both empty. Choosing another tab ends the round.
 - **Skip**, on Next's card: goes to the next PR and leaves this one as it is. Nothing changes on GitHub.
 - **Open on GitHub**, on Next's card: opens the PR on GitHub.
 - **Open terminal**, while its review runs in the background (on the Mac only): shows that Claude session in the page.

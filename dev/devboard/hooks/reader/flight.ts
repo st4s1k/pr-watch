@@ -126,6 +126,9 @@ function building(b: Building, now: Date, push: number, release: number) {
 const readySha = (log: string[], item: string) =>
   [...log].reverse().find((l) => l.includes('build session: READY ') && l.includes(item))?.split('READY ')[1]!.split(' ')[0]
 
+// Two shas of one commit, one maybe short (abc1234 and abc1234def)
+const sameCommit = (a?: string | null, b?: string | null) => !!a && !!b && (a.startsWith(b) || b.startsWith(a))
+
 // The item furthest along and the build after it; null when nothing is in flight. <log>: the items' lines only
 export async function flight(io: Io, log: string[], d: FlightInput): Promise<Flight | null> {
   const { testing: t, building: b, ship: s, rerunning: rerun } = d
@@ -144,7 +147,7 @@ export async function flight(io: Io, log: string[], d: FlightInput): Promise<Fli
   let next: Flight['next'] = null
   if (isShipping && b) {
     next = { state: 'building', item: await partInFlight(io, plain(b.item), { folder }), minutes: b.minutes, expected: b.expected ?? null }
-  } else if (isShipping && d.waiting) {
+  } else if (isShipping && d.waiting && !sameCommit(readySha(log, d.waiting), subject.commit)) {   // not the one shipping
     const sha = readySha(log, d.waiting)
     next = { state: 'built', item: sha ? await partInFlight(io, plain(d.waiting), { folder, sha }) : plain(d.waiting) }
   } else if (d.runner.stopping || !d.runner.running) {

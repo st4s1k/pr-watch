@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Move-out, part 2: the sessions' files and settings
+Next: Move-out, part 3: the sessions' files
 Next bug: test_devstart.DevStart.test_three_running_or_starting_are_the_limit_and_a_reason fails on v1.167.8.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -116,16 +116,21 @@ item says its size and kind after its title; a new item goes in by the same rule
    Confirmed: "yes to all" (2026-10-06), the four items wave 1 built; the rest of their text.
    The map: it moves the files ARCHITECTURE.md's "Where each file goes" gives it, and takes their rows out. Core imports only core: what `messenger.py`, `paneinput.py` and `sessionenv.py` read of the top or a plugin comes
    in as an argument.
-   Built in 4 parts, one per build. Part 1, Claude in core: the tmux and claude calls (`core/tmux.py`, `core/tools.py`,
-   the stand-in `fakes.Tmux`), messenger.py, paneinput.py and sessionenv.py. Part 2, the sessions' files and settings:
-   jobfiles.py, jobwait.py, firstprompt.py, readsnow.py, startsoon.py, sessionend.py and rogue.py into `bin/reviews/`;
-   claudedefaults.py and prwatch.save_config into `bin/settings/` through a "save done" hook point; skillfiles.py and
-   skillsync.py into `bin/skills/`. Part 3, the queue and the starts: background.py's queue, starts and turn. Part 4,
-   the rest: background.py's reopen, save_sessions, the timer and its command line, review-status.py's loop, and
-   shortpass.py's old names.
+   Built in 5 parts, one per build. Part 1, Claude in core: the tmux and claude calls (`core/tmux.py`, `core/tools.py`,
+   the stand-in `fakes.Tmux`), messenger.py, paneinput.py and sessionenv.py. Part 2, Save and Claude Code's defaults:
+   prwatch.save_config into `bin/settings/` through Save's hook points that reviews hooks; claudedefaults.py into
+   `bin/reviews/`. Part 3, the sessions' files: jobfiles.py, jobwait.py, firstprompt.py, readsnow.py, startsoon.py,
+   sessionend.py and rogue.py into `bin/reviews/`; what they read of background.py comes in as a Top until part 4.
+   Part 4, the queue and the starts: background.py's queue, starts and turn. Part 5, the rest: background.py's reopen,
+   save_sessions, the timer and its command line, review-status.py's loop, and shortpass.py's old names.
+   skillfiles.py and skillsync.py go with "skills, the rest": skillsync needs skillclash.py, skilltaken.py and
+   channelsgone.py, which move there.
    Part 1 built 2026-10-15: Claude in core (the tmux and claude calls with their stand-in, the messenger, the window's
    input, a session's environment, and `reviews.send`). Its tests, every module, in four groups at `TEST_JOBS=4`: 25 min
    before, 28 min after.
+   Part 2 built 2026-10-15: Save and Claude Code's defaults (`settings/save.py`, the points `save.compare` and
+   `save.done`, `reviews.register`, `reviews/claudedefaults.py`). Its tests, every module, in four groups at
+   `TEST_JOBS=4`: 24 min before, 30 min after.
 
 
 

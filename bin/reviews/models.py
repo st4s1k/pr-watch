@@ -4,7 +4,7 @@ the old single auto_review.model and auto_review.effort when set (for every kind
 Code's own model and effort for every kind (OWN), so a new install spends what its user's Claude Code would, not Opus
 on a plan whose Claude Code runs Sonnet. OWN is Claude Code's own: no --model or --effort, so the session runs with
 what Claude Code uses when you open it; Settings says what that is, "Default (Opus 5.5)", "Default (Extra high)"
-(own_name(), bin/claudedefaults.py); the effort is what the row's model gets, as Claude Code keeps an effort per model
+(own_name(), claudedefaults.py); the effort is what the row's model gets, as Claude Code keeps an effort per model
 (rules()' byModel). Save keeps each kind's value, as every field of Settings keeps its default once saved: from then
 on the old keys and DEFAULTS no longer reach it. No field shows the old keys any more: Save keeps one only while it is
 one of OLD's choices, and drops one written by hand that is not (nothing in Settings could fix it).
@@ -86,7 +86,7 @@ def owned(choices: Choices, own: Optional[str]) -> List[List[str]]:
 def rules(match: Callable[[Choices], str], own: Optional[Mapping[str, Any]] = None) -> Dict[str, Dict[str, Any]]:
     """Settings' rules (bin/setup.py RULES) of each kind's two lists; a kind's model rule also carries its row's
     label. match(choices): the pattern a list's value matches (Settings' own, bin/settings/ one_of()). own: what
-    Claude Code's own is (bin/claudedefaults.py own()): {"model": in words, "effort": {a model list's value: the
+    Claude Code's own is (claudedefaults.py own()): {"model": in words, "effort": {a model list's value: the
     effort level it runs at}}, shown in OWN's choice: "Default (Opus 5.5)", "Default (Extra high)". The effort rule's
     byModel: its choices for each model the row can pick, the list the page shows while the row is on it; its choices
     are Claude Code's own model's."""

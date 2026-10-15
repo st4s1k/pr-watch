@@ -1,5 +1,5 @@
 """A switch turned off takes the PRs it stops off the review queue at once (<state_dir>/background/queue.json,
-bin/background.py), called by prwatch.save_config with the config keys a save turned off. Which PRs each switch stops
+bin/background.py), told by Save's save.done point (saved(): bin/settings/save.py). Which PRs each switch stops
 is its caller's to say (bin/autotakes.py rows(): automatic review, a repo's Auto review, My PRs' Auto review). A
 running pass is left alone. One actions.log line per PR. since(): since when settings.log says a switch is off, for
 the line of a PR that does not start (bin/background.py, bin/autotakes.py)."""
@@ -9,7 +9,7 @@ import json
 import os
 import sys
 from datetime import datetime, timezone
-from typing import Any, Callable, Collection, Iterable, Mapping, Tuple
+from typing import Any, Callable, Collection, Iterable, List, Mapping, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files  # noqa: E402
@@ -17,6 +17,13 @@ from core.log import SETTINGS_LOG, log_action  # noqa: E402
 
 Stops = Callable[[Mapping[str, Any]], bool]            # which queue entries a switch stops
 Row = Tuple[str, Stops, str]                           # (the config key that went off, which entries, why they leave)
+RowsOf = Callable[[Mapping[str, Any]], Iterable[Row]]  # a config's rows, one per switch (bin/autotakes.py rows())
+
+
+def saved(config: Mapping[str, Any], changed: List[Tuple[str, Any, Any]], rows: Iterable[Row]) -> None:
+    """A save's changes, (key, old value, new value) each: a switch that went off now (on before, or left out: on
+    by default) drops what it stops (drop())."""
+    drop(config, {key for key, before, after in changed if before is not False and after is False}, rows)
 
 
 def drop(config: Mapping[str, Any], off: Collection[str], rows: Iterable[Row]) -> None:

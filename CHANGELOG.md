@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Move-out: Save and Claude Code's defaults
+
+- **Changed** Nothing changes for you. Save now lives in the settings plugin, `bin/settings/save.py`. It writes
+  `config.json`, puts each change in `settings.log`, then tells the other plugins.
+- **Changed** Two new hook points carry that news: `save.compare` and `save.done`. The reviews plugin hooks both. It
+  compares each kind of review by its model and effort, and it drops what a switch turned off stops.
+- **Changed** Claude Code's own model and effort, which Settings shows as "Default (…)", moved into the reviews plugin
+  as `claudedefaults.py`.
+
 ## v1.172.8 · 2026-10-15
 
 ### Move-out: tmux and Claude Code in core

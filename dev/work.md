@@ -964,3 +964,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   it. Both charts draw that line in thin red. The board keeps "keep" when another box writes gate.json; board 1.46.0,
   live as it reloads. Waits: gate.json on this Mac has no "keep" yet, since a build may not touch the live state; the
   keep row's switch turns it on at 20.
+- **An inbox item whose first line begins with "-** 31f8433: An inbox item written as a queue line ("- **title** ...")
+  is now queued with its "- " dropped, where before it was refused with "its first line does not begin with its bold
+  title", as four approved tools items were on 2026-10-15 at 11:07. queue-add.py takes such an item too, and the dev
+  board lists it at its place in the queue (board 1.46.1). Live at the runners' restart; the board reloads by itself.

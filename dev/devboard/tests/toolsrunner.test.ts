@@ -107,7 +107,7 @@ test('the Sessions title counts the runners as busy', () => {
   // the maintainer, 2026-10-15: "also 0 busy", over two busy runners
   const runner = [{ label: 'build', pid: '4321', minutes: 3, lane: '' }, { label: 'build', pid: '4322', minutes: 120, lane: 'tools' }]
   const other = [{ name: 'pr-watch-dev', folder: '~/code/pr-watch', state: 'busy', pid: '500', minutes: 30 },
-    { name: 'pr-watch-e0', folder: '~/code/pr-watch', state: 'idle', pid: '501', minutes: 90 }]
+    { name: 'pr-watch-e0', folder: '~/code/pr-watch', state: 'idle', pid: '503', minutes: 90 }]
   expect(said(must(board({ ...RUNNING, sessions: { runner, other } }, 140), 'ses-h'))).toMatch(/ 3 busy · 1 idle · runner 2/)
   expect(said(must(board({ ...RUNNING, sessions: { runner, other: [] } }, 140), 'ses-h'))).toMatch(/ 2 busy · 0 idle · runner 2/)
 })

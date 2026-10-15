@@ -37,7 +37,7 @@ import { bugWorld, folders, logLines, sayer } from './world.mjs'
 
 const f = folders()
 const control = () => controlWorld(f)
-const EXIT = { shipped: 0, parked: 2, stopping: 1 }   // ship's answer as its exit status
+const EXIT = { shipped: 0, parked: 2, unpushed: 1, stopping: 1 }   // ship's answer as its exit status
 
 // The runner's loop (LANE): the feature or the bug runner's (FIRST: a built commit shipped first while the next item
 // builds on it), or the tools runner's; 0 when it stopped or its queue is done, 1 when stopping

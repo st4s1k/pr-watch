@@ -2,8 +2,8 @@
 // pushed alone before the next build (buildloop.ts): under the ship lock, so the two runners and a doctor's push take
 // turns; replayed over main first when main got a release or the other runner's item since the item's base
 // (../pr-watch-work/ship, never ../pr-watch-work/test, where the tests job runs). No network, VPN off or GitHub down: the push
-// waits for it (1, 2, 4, 8, then every 10 min). Pure: the runner's world comes in as a PushWorld, the real one in
-// shipworld.mjs.
+// waits for it (1, 2, 4, 8, then every 10 min), replayed again over main each time main moved meanwhile. Pure: the
+// runner's world comes in as a PushWorld, the real one in shipworld.mjs.
 import type { Doing } from './hold.ts'
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
@@ -24,31 +24,36 @@ export type PushWorld = RebaseWorld & ReleaseWorld & {
 // Seconds before the next push after <tries> failed: 1, 2, 4, 8 min, then every 10 min
 export const pushWait = (tries: number) => Math.min(60 * 2 ** Math.min(tries - 1, 4), 600)
 
-// <sha> pushed to main, replayed over it first when main moved (its commits after <from>; '': all those not on main):
-// the sha pushed, '' when it could not (said in queue.log)
+// <sha> replayed over main in ../pr-watch-work/ship when main moved (its commits after <from>; '': all those not on
+// main): the sha on top of main, '' when it could not (said in queue.log)
+async function overMain(w: PushWorld, sha: string, from: string): Promise<string> {
+  if (w.isAncestor(MAIN, sha)) return sha
+  w.shipTree()
+  const moved = await replay(w, w.ship, sha, MAIN, from)
+  if (!moved) {
+    w.say(`  main moved under ${short(sha)}: stopping (rebase by hand)`)
+    return ''
+  }
+  w.say(`  ${short(sha)} replayed over main: ${short(moved)}`)
+  return moved
+}
+
+// <sha> pushed to main, replayed over it first when main moved, and again each time main moved while the push waited
+// (2026-10-14: main moved during 5 h without the network, and the lane stopped once it came back): the sha pushed, ''
+// when it could not
 async function toMain(w: PushWorld, sha: string, from: string): Promise<string> {
   w.fetch()
-  if (!w.isAncestor(MAIN, sha)) {
-    w.shipTree()
-    const moved = await replay(w, w.ship, sha, MAIN, from)
-    if (!moved) {
-      w.say(`  main moved under ${short(sha)}: stopping (rebase by hand)`)
-      return ''
-    }
-    w.say(`  ${short(sha)} replayed over main: ${short(moved)}`)
-    sha = moved
-  }
-  for (let tries = 1; !w.push(sha); tries++) {
+  for (let tries = 1; ; tries++) {
+    const over = await overMain(w, sha, from)
+    if (!over) return ''
+    if (over !== sha) from = ''                     // replayed: only its own commits are off main now
+    sha = over
+    if (w.push(sha)) return sha
     const wait = pushWait(tries)
     if (tries === 1 || tries % 6 === 0) w.say(`  push failed (GitHub not reachable?): trying again every ${wait / 60} min`)
     w.sleep(wait)
     w.fetch()
-    if (!w.isAncestor(MAIN, sha)) {
-      w.say(`  main moved under ${short(sha)} while waiting: stopping`)
-      return ''
-    }
   }
-  return sha
 }
 
 // <sha> pushed to main, replayed over it first when main moved; false when it could not (said in queue.log)
@@ -73,7 +78,7 @@ export async function pushQueueChange(w: PushWorld, sha: string, from: string): 
   }
 }
 
-// Under the ship lock: <sha> pushed, then main released; false when the push could not
+// Under the ship lock: <sha> pushed, then main released; false when the push could not land
 export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean> {
   w.hold({ what: `push and release of ${short(sha)}`, then: `pushes ${short(sha)} and releases` })
   try {

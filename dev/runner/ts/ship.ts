@@ -18,8 +18,9 @@ export type ShipWorld = PushWorld & ParkWorld & CheckWorld & DocsWorld & {
   dev: string                                       // the build folder: the next item is being built in it
 }
 
-// How a ship ended: on main and released, parked (the queue goes on), or stopping (the runner stops)
-export type Shipped = 'shipped' | 'parked' | 'stopping'
+// How a ship ended: on main and released, parked (the queue goes on), or the runner stops: unpushed (main moved and
+// the item does not replay over it) or stopping (anything else)
+export type Shipped = 'shipped' | 'parked' | 'unpushed' | 'stopping'
 
 // What a check found wrong: which check, what the fix session is told and asked to do, the park's words after it, and
 // the log
@@ -80,5 +81,5 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     const why = `the fix session did not finish (${end.result || 'no result line'}); log ${wrong.log}`
     return park(w, sha, why, title) ? 'parked' : 'stopping'
   }
-  return (await pushAndRelease(w, sha)) ? 'shipped' : 'stopping'
+  return (await pushAndRelease(w, sha)) ? 'shipped' : 'unpushed'
 }

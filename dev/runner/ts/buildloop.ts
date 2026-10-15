@@ -36,8 +36,9 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   prompt(): string                                  // runner/prompt.md
   testLater(): boolean                              // state/.test-later: builders write tests and run none
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ../pr-watch
-  ship(sha: string, title: string): Promise<string>   // shipped beside the next build: shipped, parked, or else;
-                                                    // <title>: its item's as the build started ('': by its subject)
+  ship(sha: string, title: string): Promise<string>   // shipped beside the next build: shipped, parked, unpushed
+                                                    // or else; <title>: its item's as the build started ('': by
+                                                    // its subject)
   lastShipped(): string                             // state/.shipped (.shipped-bugs): the sha this runner put on main
   replay(dir: string, sha: string, onto: string, from: string): Promise<string>   // rebase.ts's: the new sha or ''
   park(sha: string, why: string, title: string): boolean   // park.ts's: under Waiting for the maintainer, the queue
@@ -93,8 +94,8 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     shipping = null
     if (shipped === 'shipped') parks = 0
     else if (shipped === 'parked') return parked()
-    else {
-      w.say('stopping: the item being tested failed')
+    else {                                          // the push named when it was the push (2026-10-14)
+      w.say(`stopping: ${shipped === 'unpushed' ? 'the push could not land' : 'the item being tested failed'}`)
       return false
     }
     return true

@@ -23,11 +23,14 @@ export type Draw =
 const DEFAULT = 0x01000000                             // the terminal's own colour
 const packed = (c: Rgb) => (c.r << 16) | (c.g << 8) | c.b
 
+const WIDE = 0x25a1                                    // □ for a code point a Raster refuses: one past U+FFFF (an emoji)
+
 // A row of cells as a Raster's base64: [code point, colour, background] per cell
 export function encode(cells: Cell[]) {
   const words = new Uint32Array(cells.length * 3)
   cells.forEach(([ch, color], i) => {
-    words[i * 3] = ch.codePointAt(0) || 32
+    const code = ch.codePointAt(0) || 32
+    words[i * 3] = code > 0xffff ? WIDE : code
     words[i * 3 + 1] = color == null ? DEFAULT : packed(color)
     words[i * 3 + 2] = DEFAULT
   })

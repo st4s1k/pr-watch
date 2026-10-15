@@ -133,6 +133,15 @@ test('reduced motion: nothing on the board moves', async ($, on) => {
   expect((await ui.find({ key: 'shine-bugs' }))?.type).toBe('Raster')
 })
 
+// 2026-10-15: a bug titled with "🤖" blanked the board once the bug runner built it: a Raster refuses a code point past
+// U+FFFF, and the shining title is one. It showed while the item only waited, a list's line being Text.
+test('a title with an emoji still draws while it is built: in a Raster its cell holds □', async ($, on) => {
+  const bugs = JSON.parse(JSON.stringify(BUGS_BUILDING).replaceAll('Bug number', '🤖 Bug number'))
+  stubs(on, [{ ...SHIPPING, bugs }])
+  const ui = await opened($, 140)
+  expect((await ui.find({ key: 'shine-bugs' }))?.type).toBe('Raster')
+})
+
 test('a read that fails says why, in the pane and the status line', async ($, on) => {
   const { calls } = stubs(on, [RUNNING], { fail: 'gone' })
   const ui = await opened($)

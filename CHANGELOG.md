@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.174.1 · 2026-10-15
 
 ### Your own skills load at a session's start and win over PR Watch's
 - **Changed** The skills you add under Settings › Tickets › Your instructions are now in the ticket session's

@@ -44,7 +44,7 @@ export type LaneDef = {
 export const BUILD_LANE: LaneDef = {
   title: 'In flight', keys: { card: 'flight', short: 'f', stage: '', journey: 'journey' }, stages: BUILD_STAGES, noun: 'build',
   read: (d) => {
-    const last = (d.releases || [])[0]
+    const last = (d.releases || []).find((r) => !r.kind)   // PR Watch's own: the card's list has the boards' and tools' too
     const idle = [...buildWait(d), ...(last ? [{ key: 'last', segs: [{ t: 'Last release ', d: true }, { t: last.tag, b: true, href: releaseLink(d.web, last.tag) },
       { t: ' · ' + last.when, d: true }] }] : [])]
     return { flight: d.flight || null, idle, unstuck: d.runner.unstuck, web: d.web }

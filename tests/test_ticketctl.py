@@ -174,6 +174,12 @@ class Skill(unittest.TestCase):
         self.assertNotIn("jira-transition", self.text, "PR Watch makes the one move, never the session")
         self.assertIn("Never write to Jira", self.text)
 
+    def test_your_answer_is_steering_a_comment_it_asks_for_included(self):
+        self.assertIn("**Your user's answer is steering.**", self.text)
+        self.assertIn("unless your user's answer asks for it", self.text, "rule 2 points at it")
+        self.assertIn("`## Posted` in `plan.md`", self.text, "what it posted, noted")
+        self.assertIn("`jira-comment.py` too", self.text, "the guard refuses a Jira comment: the text waits in $WORK")
+
     def test_neutral(self):
         for personal in ("/Users/", "~/Workspace", "tickets_dir"):
             self.assertNotIn(personal, self.text, "paths come from the config and the first prompt")

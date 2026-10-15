@@ -46,7 +46,9 @@ on it. There is one per story, in PR Watch's own clone, never your checkout. It 
 it reads the ticket and the reference repos, checks the repo and plans one test per acceptance criterion. PR Watch
 picks the repo where the parent's other PRs are. Without those, it takes the repo the title's `[Tag]` or the Jira
 component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. Else your first repo,
-and the session asks. Name another repo PR Watch watches in your answer, and the session moves there. PR Watch ends
+and the session asks. Your answer steers it. A PR comment your answer asks for, it posts. A Jira comment, it writes to
+the ticket's folder for you to post: PR Watch writes nothing to Jira but the one move below. Name another repo PR
+Watch watches in your answer, and the session moves there. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
 **Build it**. Build it tells the session to build, and moves the ticket from To Do to In Progress: PR Watch's one write
 to Jira. The session then opens a draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could

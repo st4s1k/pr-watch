@@ -204,6 +204,8 @@ class DevStart(Setup):
             self.assertIn(part, text)
         for personal in ("/Users/", "~/Workspace"):
             self.assertNotIn(personal, text, "neutral: paths and names come from the config")
+        self.assertIn("**Your user's answer is steering.**", text, "a comment it asks for is posted, as pr-implement")
+        self.assertIn("`jira-comment.py` too", text, "the guard refuses a Jira comment: the text waits in a file")
 
     def test_the_session_it_started_becomes_the_tickets_and_is_not_told_the_findings_twice(self):
         hands = FakeHands(alive=self.alive)

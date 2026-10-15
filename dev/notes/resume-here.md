@@ -43,6 +43,10 @@ An hourly job of this session (CronCreate, at :23) runs the overnight watch: it 
 7. The hand branch's last full check said "FAILED: types readers" (its details cut off); a rerun of those two parts
    was going at 03:22 (../pr-watch-work/hand-board/dev/devboard: `./check.sh --no-update types readers`). Fix, then
    merge as in 1.
+8. 03:58 (watch): step 7 fixed. The type error was the new test reading .t of a Seg; the fix is folded into its
+   commit (now 6aa4bbeb, b7da38f2, 65af3c0d). Types and tests pass; the three readers failures pass alone (load).
+   The merge still waits: the tools item builds since 02:48. GitHub (acme) unreachable since 03:22: the runner
+   waits by itself. Week 75 %.
 
 Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
 Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).

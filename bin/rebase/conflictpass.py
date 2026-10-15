@@ -5,10 +5,11 @@ here as an event (Decided): automatic review, the working hours, its repo's Auto
 in the conflicting files only) and the daily limit (counted), after the full reviews in its queue (bin/background.py:
 PR reviews, or My PRs for yours). The setting suggest_conflicts (global, per repo, per author: the settings' rules)
 off, or a Not reviewed PR: no pass (Not reviewed: no event either).
-The pass (a session with only the two commands below, Read, Grep and Glob): `watch-prs.py conflict-start` prints, per
-file, the PR's change, main's change since the PR's base and the merge's conflict hunks; the session writes its
-suggestions into one file; `watch-prs.py conflict-end` posts them as ONE PR comment (replacing its earlier one), or,
-on your own PR, keeps them for the My PRs card (nothing on GitHub). No lock, approval, change request or triage note.
+The pass (a session with only the two commands below, Read, Grep, Glob and git's reads in its folder, bin/gitreads.py):
+`watch-prs.py conflict-start` prints, per file, the PR's change, main's change since the PR's base and the merge's
+conflict hunks; the session writes its suggestions into one file; `watch-prs.py conflict-end` posts them as ONE PR
+comment (replacing its earlier one), or, on your own PR, keeps them for the My PRs card (nothing on GitHub). No lock,
+approval, change request or triage note.
 Both steps: conflictsteps.py; the record: conflictrecord.py.
 The kind is built with the host and the top's Top (kind(); the top registers it: bin/shortpass.py), and the frame
 reads it as it reads a kind's module (bin/shortpasses/shortpass.py)."""
@@ -20,6 +21,7 @@ import sys
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import gitreads  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.log import one_line  # noqa: E402
@@ -113,11 +115,17 @@ class ConflictPass:
 
     @staticmethod
     def allowed_tools(own: str, spelled: Callable[[str], List[str]], here: str) -> List[str]:
-        """The session's whole list: the two commands (in `here`), reading, and writing only in its own folder."""
+        """The session's whole list: the two commands (in `here`), reading, git's reads in its folder, and writing only
+        in its own folder."""
         watch = os.path.join(here, "watch-prs.py")
         return (["Read", "Grep", "Glob"]
                 + [f"Bash({start} {step} *)" for start in spelled(watch) for step in ("conflict-start", "conflict-end")]
-                + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
+                + gitreads.allowed() + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
+
+    @staticmethod
+    def denied_tools(spelled: Callable[[str], List[str]]) -> List[str]:
+        """What it may never run, also after an allowed start: git's options that run a command or write a file."""
+        return gitreads.denied()
 
 
 def kind(host: Host, top: shortpasses.Top) -> ConflictPass:
@@ -129,7 +137,8 @@ PROMPT = """Suggest how to resolve the conflicts of PR {pr} of {full} ({url}) wi
 pr-watch started this session in the background (tmux session {name}); its session id is {session}. {whose}
 It runs in don't-ask mode: each Bash call is one plain command with its values written in (no ;, &&, $(...)).
 1. Run {watch} conflict-start {repo} {pr} {session}: per conflicting file it prints the PR's change, main's change \
-since the PR's base, and the conflict hunks of the merge. Read more of the repo with Read, Grep and Glob when needed.
+since the PR's base, and the conflict hunks of the merge. Read more of the repo with Read, Grep and Glob, and git's \
+reading commands (log, show, diff, blame) when needed: git runs in this folder, no git -C.
 2. Write {file} with the Write tool: for each conflicting file a line "## <path>", then one line "PR:" (what the PR \
 changes there), one line "main:" (what main changed), then "Suggested resolution:" and a short code block of the \
 resolved lines. Plain words; suggestions only, the author decides. No other text.

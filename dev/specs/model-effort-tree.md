@@ -41,8 +41,28 @@ Ask in order. The first yes decides.
 
 ## Prices, per million tokens, input and output
 
-Haiku 5.5: $0.10 and $0.50 up to 100K tokens in a prompt, five times that above. Sonnet 5.5: $2 and $10. Opus 5.5:
-$4 and $20. Haiku 5.5 counts the same text as about 30 % more tokens.
+Haiku 5.5: $0.10 and $0.50 up to 100K tokens in a prompt, five times that above ($0.50 and $2.50; cache reads $0.05).
+Sonnet 5.5: $2 and $10 (cache reads $0.10). Opus 5.5: $4 and $20 (cache reads $0.20). A Claude Code session passes
+100K tokens of context soon, so there Haiku costs about a quarter to a half of Sonnet, not a twentieth. All three
+count text alike; Haiku 5.5 counts about 30 % more than Haiku 4.5 did.
+
+## Haiku 5.5, from Anthropic's own pages (checked 2026-10-15)
+
+- Made for classification, routing, extraction and subagent tasks. Medium is its default, "including agentic
+  coding"; high "suits knowledge work, longer agent tasks, and strict instruction following". Xhigh in long chats
+  sometimes puts the whole answer in its thinking and ends with nothing shown.
+- In a long coding-agent prompt it can stop early and hand the task back, and at low or medium it can call a change
+  done without running a check. Anthropic gives a paragraph for each; a build on Haiku gets both in its prompt:
+  "Keep working until everything the user asked for is done, and only stop to ask when you can't go on without the
+  user or before a risky step. When the work the user asked for is done and checked, stop and report. Don't add new
+  features, docs, or refactors that weren't asked for. If you think one would help, mention it at the end instead of
+  doing it." and "When you change code that can be run, built, or type-checked, run a real check that exercises the
+  change before reporting it done: the project's tests, type-checker, or build, or the changed command itself. A
+  syntax-only check, or a check command that failed to start, does not count. Only if no real check can run here,
+  say which one you did not run and why instead of reporting the change as done."
+- It does not read Opus 5.5's or Sonnet 5.5's hidden thinking; they read its. So a plan handed to Haiku must be
+  written down, as the plan/build split does.
+- Its safety checks can refuse a request (cyber, bio and others), with no fallback to another model.
 
 ## In pr-watch
 

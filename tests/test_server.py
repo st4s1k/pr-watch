@@ -69,7 +69,7 @@ class Client:
 
 STAMP = "%Y-%m-%dT%H:%M:%SZ"
 KINDS = ("full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel",
-         "implementing")                       # Model per review
+         "planning", "building")                       # Model per review
 MODELS_BY_DEFAULT = {kind: {"model": "default", "effort": "default"} for kind in KINDS}   # Claude Code's own
 
 

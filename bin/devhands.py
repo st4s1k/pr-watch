@@ -217,21 +217,24 @@ class Hands:
             return False
         return git(where, "worktree", "remove", where).returncode == 0
 
-    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None):
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None, resume=False):
         """Claude Code in its window, `text` its first prompt, with the guard on top, its `limits` (guard.limits());
         flags: its --model and --effort (bin/reviews/models.py), none for Claude Code's own; rules: its permission
-        flags, Auto-fix's fixed list (pr_rules()), else the session on a ticket's (ticket_rules()). The window stays
-        after it ends, for how it ended (the starters' ended())."""
+        flags, Auto-fix's fixed list (pr_rules()), else the session on a ticket's (ticket_rules()). resume: the session
+        `session` already exists, so it goes on in the same conversation (`--resume`, its name kept) with `text` its
+        next message, on the new flags: the window it ran in is replaced. The window stays after it ends, for how it
+        ended (the starters' ended())."""
         import background
-        if tmux.server_of(window):
-            tmux.kill(window)
         claude, env = tools.find("claude"), auth(where, repo)
+        who = ["--resume", session] if resume else ["--session-id", session, "--name", name]
+        command, settings = firstprompt.command(config, session, claude, text), guard.settings(limits)
+        if tmux.server_of(window):                        # last: the window a check looks at is gone for no longer
+            tmux.kill(window)
         done = tmux.run("new-session", "-d", "-s", window, "-c", where, "-e",
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
-                               *firstprompt.command(config, session, claude, text), "--session-id", session,
-                               "--name", name, *(ticket_rules() if rules is None else rules), *flags,
-                               "--settings", guard.settings(limits),
+                               *command, *who, *(ticket_rules() if rules is None else rules), *flags,
+                               "--settings", settings,
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:
             firstprompt.drop(config, session)

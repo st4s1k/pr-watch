@@ -1,6 +1,6 @@
 """PR Watch's own session on a ticket (bin/ticketstart.py, bin/devhands.py): a start Start kept is launched in a
 worktree of PR Watch's clone at origin's main, keyed by the story, named for it, with the pr-implement skill, the
-"Implementing a ticket" model and the guard (its worktree and the ticket's folder, a branch with the key, no Jira
+"Planning a ticket" model and the guard (its worktree and the ticket's folder, a branch with the key, no Jira
 write); its first prompt says Start or Resume and whether Build it was said; a start that cannot be made is kept with
 why; its start and end are lines in sessions.log that its own check ends, never the review records'; a story's next
 subtask closes the one before and says so in its first prompt; a move to the repo your user named ends the old session
@@ -61,10 +61,10 @@ class FakeHands:
         self.left.append(where)
         return True
 
-    def launch(self, config, repo, window, where, session, name, text, limits, flags=()):
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), resume=False):
         self.refuse("launch")
         self.launched.append({"window": window, "where": where, "session": session, "name": name, "text": text,
-                              "limits": limits, "flags": list(flags)})
+                              "limits": limits, "flags": list(flags), "resume": resume})
 
 
 class Run(unittest.TestCase):
@@ -73,7 +73,8 @@ class Run(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "jira_site": "https://acme.atlassian.net",
-                       "auto_review": {"models": {"implementing": {"model": "sonnet", "effort": "high"}}},
+                       "auto_review": {"models": {"planning": {"model": "opus", "effort": "high"},
+                                                  "building": {"model": "sonnet", "effort": "medium"}}},
                        "repos": [{"name": "api", "repo": "acme/api", "host": "github.com"}]}
         os.makedirs(self.config["state_dir"])
         self.hold(HELD)
@@ -94,7 +95,8 @@ class Run(unittest.TestCase):
         folder = work.folder(self.config["state_dir"], "ABC-11")
         self.assertEqual((launched["window"], launched["where"], launched["name"], hands.skills),
                          ("pr-watch+dev-api-ABC-1", where, "ABC-1 · Implementing", ["pr-implement"]))
-        self.assertEqual(launched["flags"], ["--model", "sonnet", "--effort", "high"], "Settings' Implementing a ticket")
+        self.assertEqual((launched["flags"], launched["resume"]), (["--model", "opus", "--effort", "high"], False),
+                         "Settings' Planning a ticket")
         limits = launched["limits"]
         self.assertEqual((limits["folders"][:2], limits["branches"], limits["keys"], limits["jira"]),
                          ([where, folder], [], ["ABC-11"], "acme.atlassian.net"))
@@ -111,10 +113,10 @@ class Run(unittest.TestCase):
         kept = self.kept()
         self.assertEqual((kept["state"], kept["session"], kept["tmux"], kept["where"], kept["kind"], kept["model"],
                           kept["effort"]), ("started", launched["session"], launched["window"], where,
-                                            reviews.IMPLEMENTING, "sonnet", "high"))
+                                            reviews.PLANNING, "opus", "high"))
         row = self.log()[-1]
         self.assertEqual((row["tmux"], row["session"], row["kind"], row["model"], row["job"], row["ender"], row["endedAt"]),
-                         (launched["window"], launched["session"], "implementing", "sonnet", "implementing ABC-11",
+                         (launched["window"], launched["session"], "planning", "opus", "planning ABC-11",
                           ticketstart.ENDER, None))
 
     def test_a_story_s_session_may_push_the_branch_of_a_subtask_of_that_story_and_no_other(self):
@@ -307,6 +309,54 @@ class Run(unittest.TestCase):
             self.assertEqual(ticketstart.ACTS.tell(self.config, record, "PR Watch: Build it."), ("sent", ""))
         self.assertEqual(send.call_args.args[1:], ({"name": "ABC-1 · Implementing", "session": "s1", "cwd": "/w"},
                                                    "PR Watch: Build it."))
+
+    def started(self, **fields):
+        return dict(HELD, state="started", session="s1", name="ABC-1 · Implementing", where="/w",
+                    tmux="pr-watch+dev-api-ABC-1", **dict({"kind": "planning", "model": "opus", "effort": "high"},
+                                                          **fields))
+
+    def test_build_it_with_another_building_row_starts_its_window_again_on_that_model_in_the_same_conversation(self):
+        hands, record = FakeHands(), self.started()
+        moved = ticketstart.ACTS.switch(self.config, record, "PR Watch: Build it.", "ABC-1", hands, T0)
+        self.assertEqual(moved, {"kind": "building", "model": "sonnet", "effort": "medium"})
+        launched = hands.launched[0]
+        self.assertEqual((launched["window"], launched["where"], launched["session"], launched["resume"],
+                          launched["flags"], launched["text"]),
+                         ("pr-watch+dev-api-ABC-1", "/w", "s1", True, ["--model", "sonnet", "--effort", "medium"],
+                          "PR Watch: Build it."), "--resume <its id>, the building flags, the word its first message")
+        self.assertEqual((launched["limits"]["keys"], hands.asked), (["ABC-11"], []),
+                         "the same guard, no Jira read for a subtask")
+        self.assertEqual(launched["limits"]["folders"][:2], ["/w", work.folder(self.config["state_dir"], "ABC-11")])
+        row = self.log()[-1]
+        self.assertEqual((row["tmux"], row["session"], row["kind"], row["model"], row["effort"], row["job"]),
+                         ("pr-watch+dev-api-ABC-1", "s1", "building", "sonnet", "medium", "building ABC-11"))
+
+    def test_a_story_s_restart_keeps_the_guard_that_holds_its_subtasks_keys(self):
+        hands = FakeHands(children=["ABC-1", "ABC-12"])
+        ticketstart.ACTS.switch(self.config, self.started(key="ABC-1"), "PR Watch: Build it.", "ABC-1", hands, T0)
+        self.assertEqual(hands.launched[0]["limits"]["keys"], ["ABC-1", "ABC-12"])
+
+    def test_a_resume_after_build_it_starts_on_the_building_row(self):
+        """Build it was said, the session ended, Resume: the prompt says go on with the build, so it runs on the
+        building row's model, not the planning row's."""
+        hands = FakeHands()
+        self.hold(dict(HELD, build="2026-10-09T08:50:00Z"))
+        os.makedirs(work.folder(self.config["state_dir"], "ABC-11"))
+        open(os.path.join(work.folder(self.config["state_dir"], "ABC-11"), "plan.md"), "w").close()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        self.assertEqual((hands.launched[0]["flags"], self.kept()["kind"], self.log()[-1]["job"]),
+                         (["--model", "sonnet", "--effort", "medium"], "building", "building ABC-11"))
+
+    def test_build_it_with_matching_rows_restarts_nothing(self):
+        hands = FakeHands()
+        self.assertIsNone(ticketstart.ACTS.switch(self.config, self.started(model="sonnet", effort="medium"),
+                                                  "PR Watch: Build it.", "ABC-1", hands, T0))
+        self.assertEqual(hands.launched, [])
+
+    def test_a_restart_that_cannot_be_made_raises_why(self):
+        with self.assertRaises(devhands.Refused):
+            ticketstart.ACTS.switch(self.config, self.started(), "PR Watch: Build it.", "ABC-1", FakeHands(fail="launch"),
+                                    T0)
 
 
 class AtMain(unittest.TestCase):

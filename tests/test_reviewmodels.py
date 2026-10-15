@@ -26,7 +26,8 @@ import sessionsheet  # noqa: E402
 import setup  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
-KINDS = ["full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel", "implementing"]
+KINDS = ["full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel", "planning",
+         "building"]
 
 
 def at(minutes=0):

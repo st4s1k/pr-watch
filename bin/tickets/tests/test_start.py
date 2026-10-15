@@ -60,6 +60,7 @@ class FakeActs:
 
     def __init__(self, told=("sent", "")):
         self.launched, self.messages, self.told, self.gone, self.closed, self.prompts = [], [], told, {}, [], set()
+        self.moves, self.moved = [], None                 # Build it's switch: its texts; the new fields (None: none)
 
     def launch(self, config, story):
         self.launched.append((config["state_dir"], story))
@@ -67,6 +68,10 @@ class FakeActs:
     def tell(self, config, record, text):
         self.messages.append((record["session"], text))
         return self.told
+
+    def switch(self, config, record, text, story):
+        self.moves.append((record["session"], text))
+        return self.moved
 
     def ended(self, config, record):
         return self.gone.get(record.get("session"), "")
@@ -292,6 +297,30 @@ class BuildIt(Setup):
         self.assertEqual((self.jira.calls, kept["build"], "moved" in kept), ([], "2026-10-06T10:00:00Z", False))
         self.assertEqual(kit.lines, ["ABC-8: Build it on My tickets: its session was told"])
         self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8")[0], 409, "once")
+
+    def test_build_it_that_starts_the_window_on_the_building_model_is_not_told_again(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        self.started(kit, kind="planning", model="opus", effort="high")
+        self.acts.moved = {"kind": "building", "model": "sonnet", "effort": "high"}
+        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True}))
+        self.assertEqual(([text[:24] for _, text in self.acts.moves], self.acts.messages),
+                         (["PR Watch: Build it. Your"], []), "the word is the window's first message")
+        kept = starts.kept(self.state)["ABC-8"]
+        self.assertEqual((kept["kind"], kept["model"], kept["effort"], kept["build"]),
+                         ("building", "sonnet", "high", "2026-10-06T10:00:00Z"), "its row says what it runs on now")
+        self.assertEqual(kit.lines, ["ABC-8: Build it on My tickets: its session was told"])
+
+    def test_a_window_that_cannot_start_again_gives_build_it_back(self):
+        kit = self.kit([row("ABC-8")])
+        self.started(kit, kind="planning", model="opus", effort="high")
+
+        def refused(config, record, text, story):
+            raise RuntimeError("tmux: no server")
+        self.acts.switch = refused
+        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (409, {"ok": False, "message": (
+            "Its session did not get Build it: tmux: no server")}))
+        kept = starts.kept(self.state)["ABC-8"]
+        self.assertEqual(("build" in kept, kept["model"]), (False, "opus"), "Build it again once it can start")
 
     def test_a_second_press_while_the_first_tells_is_refused(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})

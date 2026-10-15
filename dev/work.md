@@ -10,7 +10,32 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+1. **Each runner plans on Opus and builds on Sonnet: a plan session writes the plan, the build follows it, a failed build gets one retry on Opus.** *(L · behaviour)*
+   Pinned: first (the maintainer, 2026-10-15, pausing every runner but the tools one: "pause all runners except optimizations, I want to start conserving tokens as soon as possible").
+   The maintainer, 2026-10-15: "I want you to optimize cause those lower models can be good with a good plan, and faster and cheaper", then "yes queue what you wrote higher", then "choose apropriate efforts plz". opusplan itself does not work here: tested, a headless `--permission-mode auto --model opusplan` session runs only Sonnet 5.5 (Opus only in plan mode, which runner sessions never enter). Spec: specs/plan-build-split.md (the design, the defaults table, the sessions.json shape). Both lines' model dropdowns use today's list; "The board's model lists show what /model shows" (queued after this) then fills both.
+   Defaults, each changeable on the board: plan Opus, effort "by size" (S medium, M and larger high); build Sonnet, "by size"; the review of M and larger items Opus high; the one retry of a failed build or fix Opus high. No xhigh or max by default. A first version may skip the plan session for S items, whose queue text already names their files and tests: an S item builds on the build line at medium, and the plan prompt and the "plan wrong" loop apply to M and larger only. Do so if it keeps the build smaller.
+   Where, in order: (1) runner/settings.py: the new per-lane shape `{"plan": {model, effort}, "build": {model, effort}, "workflows"}`, "by-size" in EFFORTS, an old one-model lane read as plan {opus, by-size} and build {its model, sonnet for "default"; by-size}; `settings.py <lane> --stage plan|build --size S|M|L|XL` prints "<model> <effort> <workflows>" with by-size resolved. (2) runner/ts/session.ts: `settings(stage, size)` in SessionWorld, the stage by label (plan, doctor, triage, groom, retry: plan; build, fix, rebase, docsweep: build), an optional settings override for the retry; the stage first in the `.how` file's first line; runner/ts/sessionworld.mjs passes --stage and --size. (3) New runner/prompt-plan.md: read WORK.md's Rules for building, the item, its spec, the DECISIONS entries it touches, then only the code it names; for a failing test, run that one test alone and find the cause with file:line; write the plan (goal in one line; each file and the change in it, by function; each test by file and name, what it asserts, its command alone; the docs, tour and changelog parts; risks; out of scope; at most about 60 lines, exact names, no prose) to the path the runner gives; edit and commit nothing; end READY <path>, WAITING or FAILED. (4) runner/ts/buildloop.ts and runner/ts/toolsloop.ts: keep() (feature, bug) or freshTree() (tools) first, then the plan session, its file read and added to the build prompt under a PLAN NOTE ("build exactly this plan, test first, read only what it names; a wrong plan: end FAILED <title> · plan wrong: <why>"); a "plan wrong" end: one more plan with the build's words, then one more build; a build that fails (FAILED or no result; tools: PARKED or no result): one more on Opus high (tools: fresh worktree), then today's path; none when the build model is already Opus. The item's size from its `*(size · kind)*` (devboard/hooks/reader/shipping.ts's sizeKind). The flight and In flight row say planning, then building. (5) runner/ts/ship.ts and runner/ts/toolsland.ts: a fix that still fails gets one more fix on Opus high before it parks. (6) runner/prompt.md and runner/prompt-tools.md step 4: the review subagent's Agent call carries `model: "opus"` and `effort: "high"` (today "default model" inherits the session's, so a Sonnet lane reviews on Sonnet). (7) The board: hooks/settings.ts (Part per stage: plan.model, plan.effort, build.model, build.effort, workflows; DEFAULT; shown; changed; press), hooks/reader/sessionsettings.ts (both shapes, as settings.py), hooks/settingsio.ts (writes the new shape), hooks/components/SessionSettings.tsx (two lines a runner: "plan" with model and effort, "build" with model, effort and workflows; "by size (S medium, else high)" in the effort list; narrow as today), Watch's header and In flight say the stage. (8) usage/buildcost.py and hooks/reader/buildcosts.ts: a build's cost adds the sessions its `.how` names (4th line the plan's answer, 5th a retry's). (9) specs/session-settings.md and README's session settings paragraph; devboard/.claude-plugin/plugin.json's version (minor).
+   Test: settings.py (devboard/tests/test_settings.py): both shapes; by-size resolves to medium for S and high for M; a bad value is its stage's default. runner/ts/tests/session.test.mjs: a plan label reads plan settings, a build label build settings, the override wins, .how names the stage. buildloop.test.mjs and toolsloop.test.mjs: the plan session runs before the build and its text is in the build prompt; "plan wrong" gives one more plan and build; a failed build gets one retry with --model opus --effort high, then today's path; no retry on an Opus build lane; S items plan and build at medium. The ship and toolsland tests: a failing fix gets one Opus fix before the park. A prompt check: both prompts' step 4 hold `model: "opus"`. Board: settings.test.ts and reader-settings.test.ts (two lines a runner, the by-size option, an old file read and written back in the new shape). buildcost: a plan session's cost counts in its build's.
+   After a week shipped: cost per item, time per item, parks and stops against the week before, told to the maintainer in %.
+   Confirmed: the maintainer, 2026-10-15: "yes queue what you wrote higher", then "choose apropriate efforts plz".
+2. **The tests job stopped at 03:08 and nothing started it again: v1.172.9 and v1.172.10 have no full test run.** *(S · bug)* Seen 2026-10-15 20:20. queue.log's last tests line is "03:08 tests v1.172.8: the full suite, beside the builds", with no passed or failed after it. state/tests-job.json still says running v1.172.8 since 03:08. There is no tmux session pr-watch-tests and no tests/run.sh process. Lead: the restarts at 18:45 and 19:30 named only pr-watch-queue, pr-watch-bugs and pr-watch-tools-runner ("restart on the new files"), and the watchdog's hang rule did not catch a job whose session is gone. Fix: a restart starts the tests job again too, and the watchdog starts it when its session is gone, whatever its file says. While it does not run, its card on the board has a Start button, never a command to type (it said "Start it with run-queue.sh start"; the maintainer, 2026-10-15: "why didn't you just pause it, instead of stopping it, this way I could restart it with a button"). Started by hand 21:11 the same day. Test: with tests-job.json at running and no pr-watch-tests session, one watchdog look starts the tests job and says so in queue.log.
+3. **The TEST FIRST note tells a move-out to test once, after the move, as runner/prompt.md already does.** *(S · bug)* runner/ts/buildloop.ts's TEST_LATER note overrides prompt.md step 3 and still says a move-out runs its covering tests "before and after". The maintainer said "yes" on 2026-10-15 to dropping the run before the move (18 of part 4's 87 minutes): prompt.md and DECISIONS.md changed (713b268d), the note did not. Fix: the note says "after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15)". Test: buildloop.test.mjs's TEST FIRST check matches the new words and no "before and after".
+4. **Commits to dev/ get the personal and company strings check that PR Watch's tests run.** *(S · bug)*
+   2026-10-15: nine dev/ files gained strings that tests/run.sh refuses: a test process id of the user id, a company
+   word in the name-check tests and their docs, a login in a memory note, a host name in the notes. No tools check
+   runs that check, so it showed only when an app item's test_docs ran: item a18b80f waited for a fix session, which
+   made them neutral.
+   Expected: the check's pattern and exemptions live in one script that tests/run.sh calls; the tools' check runs it
+   before a tools item merges, and a pre-commit hook that dev/setup.sh installs runs it on every commit, so the
+   dev/notes and dev/memory commits get it too. A refused commit names the file and the line.
+   Tests: a tools item that adds the user id as a test process id fails the tools' check; a notes commit with the host
+   name is refused by the hook; a clean commit passes both.
+5. **A push of only design documents (dev/specs/) is no Tools release on the Released card.** *(S · polish)* The maintainer, 2026-10-15, seeing "Tools 21:42 · Spec: each runner plans on Opus and builds on Sonnet" under Released, asked "where is it visible, configurable?": it read as shipped, but only the spec had been pushed. To "leave design-only pushes out of Released, as queue and notes pushes are": "ok".
+   Where: dev/devboard/hooks/reader/boardreleases.ts. Beside SKIP (which reads the subject), a commit whose files all sit under dev/specs/ is none; its files are already read per commit (`const [head = '', ...files] = block.split('\n')`). A commit that changes a spec and code still counts as "Tools". The comment at the file's top names specs beside queue, memory and notes.
+   Test: in the reader's test, a commit touching only dev/specs/x.md gives no release; one touching dev/specs/x.md and dev/runner/ts/a.ts gives "Tools".
+6. **The board's model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku, each with its version and its line.** *(M · feature)* The maintainer, 2026-10-15, showing /model beside the board's list (default (Opus 5.5), sonnet, opus, haiku, fable, best, sonnet[1m], opus[1m], fable[1m], opusplan): "why are not these models used in dropdowns for board and app? as in /model command", then "queue both". Today the list is Claude Code's config options (hooks/register.tsx: `$.config.list()`'s `model` row), short names with no versions; only default gets one (hooks/reader/defaultmodel.ts). What you'll see in each runner's model dropdown: five rows in /model's order, "Default (recommended)", "Opus", "Fable", "Sonnet", "Haiku", each with "Opus 5.5 · Best for everyday, complex tasks" and so on after it, dim; the box shows the name and its version ("Opus · Opus 5.5"); best, opusplan and the [1m] ones are gone. Each version, known not guessed: what the latest session on that alias ran with (defaultmodel.ts's way, for every alias), then ~/.claude.json's `additionalModelOptionsCache` (Fable's label and line), then a small table in the board's code. A runner set by hand to a value not on the list keeps it, shown as it is. Where: hooks/register.tsx, hooks/reader/defaultmodel.ts, the runners' settings component (hooks/components/SessionSettings.tsx), devboard/.claude-plugin/plugin.json's version (minor). Test: the list holds the five in order with versions; a session's model id wins over the table; the cache's Fable line is used; a hand-set value outside the list still shows.
+   Confirmed: the maintainer, 2026-10-15: "queue both".
+7. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -42,7 +67,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-2. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
+8. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
    normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0), "I wanna be able to hover and open on these
    as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up", then
    "Yes, build it" to this: (1) each row of "Your pr-watch sessions" lights under the pointer and a click opens it live
@@ -60,7 +85,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the six; End never kills a pid whose record no longer matches; Clean up never lists a session named by hand or a
    busy one. Docs: README's devboard part and specs/devboard.md's Sessions part. Board version: minor.
 
-3. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+9. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -82,19 +107,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-4. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
-   The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
-   then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
-   mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
-   Auto has no number box. It learns the maintainer's average work day from the last 4 weeks of logs: their own
-   sessions and PR Watch's, never the runners' (usage/builds.py tells those), in % of the week (7.6 % on 2026-10-15),
-   worked out again once a day. It keeps that × the work days left (the work days rule of "Builds may use"); the
-   rest is the builds' even line from now to the reset, as the budget's line; builds wait above it. The menu row:
-   "auto · keeps your 7.6 % a work day, the rest evenly"; the card's line: "you use about 7.6 % a work day · Thu, Fri
-   left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly". gate.json "mode": "auto".
-   Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;
-   the even line; a week with nothing left for builds says "builds wait until Mon 08:00".
-   Pinned: after "Builds may use: one dropdown holds every usage control"
+10. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
+    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
+    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
+    Auto has no number box. It learns the maintainer's average work day from the last 4 weeks of logs: their own
+    sessions and PR Watch's, never the runners' (usage/builds.py tells those), in % of the week (7.6 % on 2026-10-15),
+    worked out again once a day. It keeps that × the work days left (the work days rule of "Builds may use"); the
+    rest is the builds' even line from now to the reset, as the budget's line; builds wait above it. The menu row:
+    "auto · keeps your 7.6 % a work day, the rest evenly"; the card's line: "you use about 7.6 % a work day · Thu, Fri
+    left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly". gate.json "mode": "auto".
+    Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;
+    the even line; a week with nothing left for builds says "builds wait until Mon 08:00".
+    Pinned: after "Builds may use: one dropdown holds every usage control"
+
 
 
 ## Waiting for the maintainer

@@ -15,8 +15,12 @@ copied ([[one-offs-cleaned-up]]).
 2026-10-15 the maintainer opened a second way: "consider the posibility to rewrite git history, in the future, when we
 migrate to public personal repo fully, no co-authored by claude, no [the work account], only st4s1k ([the first name])".
 Then: git filter-repo with a mailmap (every author and committer to the personal name and address; 2166 of 2167 commits
-carry the work address) and a message callback that drops Co-Authored-By lines (460 commits), plus the name check
+carry the work address) and a message callback that drops Co-Authored-By lines (486 commits on 2026-10-15, from 2026-10-05 on) and the one
+"Generated with Claude Code" footer, plus the name check
 over every file in every commit, since old commits still hold company words the export would have left out.
+
+The maintainer, 2026-10-15, asked whether to strip them sooner: "with the rewrite". New commits get none since
+d6afe21f (dev/git-hooks/commit-msg, [[no-coauthor-trailer]]), so the count stops growing.
 
 **How to apply:** a push that fails only on github.com is that copy (login, outage), not the company's. Claude Code's
 auto mode blocks Claude from pushing company code to the personal account as such: the maintainer runs those steps.

@@ -32,5 +32,9 @@ Tests (2026-10-13, "we can't put a limit on e2e tests, ask uncle bob if 99% cove
 share target for any kind of test, never fewer checks; move-outs move a check of plain logic down a level (Humble
 Object: a thin screen), screen checks stay end-to-end; coverage aims at 100%.
 
+Add-ons (2026-10-15, "yes"): a plugin may offer its own hook points; an add-on is a flat plugin with `NEEDS`, off
+with what it needs, two levels at most; reviews splits into reviews + reviewlock + reviewcard, sessions its own plugin
+(spec section "Add-ons", queued after "Move-out: reviews, the rest").
+
 **How to apply:** new specs build features as plugins; dev-side work follows the long-run order. Related:
 [[clean-code-owner]], [[queue-order]], [[board-depends-one-way]].

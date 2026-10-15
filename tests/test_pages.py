@@ -356,7 +356,7 @@ class Pages(unittest.TestCase):
         page = self.page(self.url + "#settings/tickets", ready="!!document.querySelector('#instrField[data-loaded]')")
         field = "#instrField"
         self.assertEqual(page.js(f"[...document.querySelectorAll('{field} > .help')].map(h => h.textContent)"), [
-            "PR Watch's own skill (pr-implement) always runs. These come on top, the repo's own after every repo's, so the repo's win.",
+            "PR Watch's own skill (pr-implement) always runs. These come on top and win over it, the repo's own after every repo's, so the repo's win.",
             "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands."])
         self.assertEqual(page.js(f"[...document.querySelectorAll('{field} [data-iadd]')].map(b => b.textContent)"),
                          ["Add a file", "Add a skill", "Add text"])

@@ -217,10 +217,12 @@ class Hands:
             return False
         return git(where, "worktree", "remove", where).returncode == 0
 
-    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None, resume=False):
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None, system="",
+               resume=False):
         """Claude Code in its window, `text` its first prompt, with the guard on top, its `limits` (guard.limits());
         flags: its --model and --effort (bin/reviews/models.py), none for Claude Code's own; rules: its permission
-        flags, Auto-fix's fixed list (pr_rules()), else the session on a ticket's (ticket_rules()). resume: the session
+        flags, Auto-fix's fixed list (pr_rules()), else the session on a ticket's (ticket_rules()); system: a file
+        added to its system prompt (bin/tickets/skillload.py: its skills), "" for none. resume: the session
         `session` already exists, so it goes on in the same conversation (`--resume`, its name kept) with `text` its
         next message, on the new flags: the window it ran in is replaced. The window stays after it ends, for how it
         ended (the starters' ended())."""
@@ -234,6 +236,7 @@ class Hands:
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                *command, *who, *(ticket_rules() if rules is None else rules), *flags,
+                               *(["--append-system-prompt-file", system] if system else []),
                                "--settings", settings,
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:

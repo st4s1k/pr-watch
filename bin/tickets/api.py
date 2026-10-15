@@ -26,7 +26,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
                      failures, family, fields, flow, instructions, keys, left, move, mysession, own, pick, plan, read,
-                     repomove, search, start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
+                     repomove, search, skillload, start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -179,6 +179,13 @@ def extra(state_dir: str, repo: str, folder: str, skill: str) -> str:
     """At a start of PR Watch's session on a ticket in `repo`: your instructions for it written to <folder>/
     instructions.md; the sentence its first prompt adds, "" with none. Raises Gone: no start."""
     return extraprompt.write(state_dir, repo, folder, skill)
+
+
+def skills(state_dir: str, repo: str, folder: str, skill: str) -> str:
+    """At a start in `repo`: the skills the session has from its first message, written to <folder>/skills.md
+    (skillload.py): `skill`, each your instructions name and the code and test skills those point to. The file's path,
+    "" when `skill` is not installed."""
+    return skillload.write(state_dir, repo, folder, skill)
 
 
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, facts: Facts) -> None:

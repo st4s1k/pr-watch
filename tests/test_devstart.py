@@ -398,7 +398,7 @@ class Guard(unittest.TestCase):
 
     CONFIG, WHERE = {"state_dir": "/state", "jira_site": "https://acme.atlassian.net/"}, "/state/checkouts/.dev/api-199"
 
-    def launched(self, flags=(), text="Fix the findings.", rules=None, resume=False):
+    def launched(self, flags=(), text="Fix the findings.", rules=None, system="", resume=False):
         """The arguments tmux starts the session with, nothing started; its prompt in a file in a state folder of its
         own (bin/firstprompt.py). `rules`: its permission flags, as a session you open without."""
         started, state = subprocess.CompletedProcess([], 0, "", ""), tempfile.mkdtemp()
@@ -410,7 +410,7 @@ class Guard(unittest.TestCase):
                 mock.patch.object(tmux, "run", return_value=started) as run:
             devhands.Hands().launch(dict(self.CONFIG, state_dir=state), {"name": "api"}, "pr-watch+dev-api-199",
                                     self.WHERE, "s1", "ABC-120 · Auto-fix", text,
-                                    devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags, rules, resume)
+                                    devhands.pr_limits(self.CONFIG, self.WHERE, RETRY), flags, rules, system, resume)
         return list(run.call_args.args)
 
     def test_a_launch_that_resumes_goes_on_in_the_same_conversation_on_the_new_flags(self):
@@ -421,6 +421,11 @@ class Guard(unittest.TestCase):
                          ("s1", False, False))
         self.assertEqual(args[args.index("--model") + 1:args.index("--model") + 4], ["sonnet", "--effort", "high"])
         self.assertIn("--session-id", self.launched(("--model", "opus")), "a new session names its id")
+
+    def test_a_system_prompt_file_goes_to_claude_code_and_none_adds_no_flag(self):
+        args = self.launched(system="/state/tickets/ABC-1/skills.md")
+        self.assertEqual(args[args.index("--append-system-prompt-file") + 1], "/state/tickets/ABC-1/skills.md")
+        self.assertNotIn("--append-system-prompt-file", self.launched())
 
     def test_its_launch_carries_the_guard_with_its_worktree_and_the_prs_branch(self):
         limits = devhands.pr_limits(self.CONFIG, self.WHERE, RETRY)

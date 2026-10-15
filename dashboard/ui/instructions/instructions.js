@@ -13,7 +13,7 @@
 const instructionsList = (() => {
   const PATH = "/api/tickets/instructions";
   const KINDS = {file: "File", skill: "Skill", text: "Text"}, ADD = {file: "Add a file", skill: "Add a skill", text: "Add text"};
-  const HELP = "PR Watch's own skill (pr-implement) always runs. These come on top, the repo's own after every repo's, so the repo's win.";
+  const HELP = "PR Watch's own skill (pr-implement) always runs. These come on top and win over it, the repo's own after every repo's, so the repo's win.";
   const GUARD = "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.";
   const MAC = "Change them on the Mac itself.", OFF = "No longer watched: it applies to no start.";
   const EVERY = "Every repo", FILE_HINT = "~/Notes/coding-rules.md";
@@ -22,7 +22,7 @@ const instructionsList = (() => {
   // editing: {id (null: a new one), kind, where, value}
 
   const firstLine = text => (String(text || "").split("\n").find(line => line.trim()) || "").trim();
-  const shown = item => item.kind === "skill" ? `${item.value}, as rules` : item.kind === "text" ? firstLine(item.text) : item.value;
+  const shown = item => item.kind === "skill" ? `${item.value}, loaded at the start` : item.kind === "text" ? firstLine(item.text) : item.value;
   const mark = edit => edit.id === null ? "new " + edit.kind : String(edit.id);   // which editor is drawn
 
   function line(item) {

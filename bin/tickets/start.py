@@ -6,9 +6,11 @@ who.py; anyone on it, no start, and the row says who. Else it picks the repo (pi
 of PR Watch's own clone and starts Claude Code there, with the guard). One that could not start, or whose session
 ended, has Start or Resume: the same start, in the repo it had, its own branch and PR left out of who is on it. A
 move to the repo your user named that could not start is a Resume there too (moving()).
-Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger); the one Jira write came
-when its session started (move.at_start()). Each act is one line in actions.log. My tickets' flow starts and builds by
-itself the same way (autoplan.py: auto "plan"; autobuild.py: its own Build it).
+Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger), or, when Settings'
+building row names another model than it runs on, its window starts again in the same conversation with the word as
+its first message (`acts.switch`); the one Jira write came when its session started (move.at_start()). Each act is
+one line in actions.log. My tickets' flow starts and builds by itself the same way (autoplan.py: auto "plan";
+autobuild.py: its own Build it).
 
 A story's other subtask, while its session holds the story (starts.holds()), waits: Start keeps it in the record's
 "waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR is
@@ -47,6 +49,13 @@ class Acts(Protocol):
 
     def tell(self, config: dict, record: dict, text: str) -> tuple:
         """(status, notice) of a message to the record's session (core/messenger.py's)."""
+        ...
+
+    def switch(self, config: dict, record: dict, text: str, story: str) -> dict | None:
+        """Where Settings' building row names another model or effort than the record's session runs on: its window
+        starts again in the same conversation on that row's, `text` its first message; the record's new {kind, model,
+        effort}. None when it runs on that row's already (nothing restarts; tell() it). Raises with why when it
+        cannot start again."""
         ...
 
     def ended(self, config: dict, record: dict) -> str:
@@ -182,6 +191,15 @@ def wait(host: Host, state_dir: str, story: str, held: dict, key: str, auto: str
     return 200, {"ok": True}
 
 
+def say(config: dict, acts: Acts, story: str, record: dict, text: str) -> tuple:
+    """Build it's word to the session: (status, notice, the record's new model fields). A building row that names
+    another model starts its window again with the word as its first message (acts.switch()); else it is told."""
+    moved = acts.switch(config, record, text, story)
+    if moved is None:
+        return (*acts.tell(config, record, text), {})
+    return TOLD[0], "", moved
+
+
 def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT, by: str = "Build it") -> tuple:
     """Build it on ticket `key`: kept first (a second press is refused), then its session told `text`; (200, {"ok":
     True}), else (4xx, {"ok": False, "message": why}). A message the session holds for your approval: the row says to
@@ -198,9 +216,11 @@ def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT
     if not starts.settle(state_dir, story, record, pressed):
         return 409, no("Build it was pressed already")
     try:
-        status, notice = acts.tell(config, record, text.format(key=key))
-    except Exception as failure:                          # the messenger broke: nothing was told
-        status, notice = "failed", log.one_line(failure, 160)
+        status, notice, moved = say(config, acts, story, record, text.format(key=key))
+    except Exception as failure:                          # the window or the messenger broke: nothing was told
+        status, notice, moved = "failed", log.one_line(failure, 160), {}
+    if moved and starts.settle(state_dir, story, pressed, dict(pressed, **moved)):
+        pressed = dict(pressed, **moved)                  # its row says what it runs on now
     if status not in TOLD:
         starts.settle(state_dir, story, pressed, record)   # Build it again, once the session can hear it
         return 409, no(f"Its session did not get Build it: {notice}")

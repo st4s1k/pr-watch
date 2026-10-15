@@ -12,7 +12,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from reviews import api  # noqa: E402
 
-KINDS = ["full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel", "implementing"]
+KINDS = ["full", "recheck", "mine_first", "mine_recheck", "description", "conflict", "checks", "channel", "planning",
+         "building"]
 
 
 def config(**review):
@@ -146,6 +147,22 @@ class Rules(unittest.TestCase):
         fresh = api.clean_models({}, lambda key, value: None)
         self.assertEqual(fresh["models"], {kind: {"model": "default", "effort": "default"} for kind in KINDS},
                          "a new install's first Save writes Default for every kind")
+
+    def test_a_saved_implementing_a_ticket_fills_planning_and_building(self):
+        """The row "Implementing a ticket" became two (the maintainer, 2026-10-15: "I wanna try this plan and
+        implement thing on PR Watch as well"): a config saved with it reads as both rows holding its choice, and Save
+        writes the two rows out, without the old one. A row of its own wins."""
+        saved = config(models={"implementing": {"model": "opus", "effort": "high"}})
+        self.assertEqual((api.model_of(saved, "planning"), api.model_of(saved, "building")),
+                         ({"model": "opus", "effort": "high"}, {"model": "opus", "effort": "high"}))
+        kept = api.clean_models(saved["auto_review"], lambda key, value: None)["models"]
+        self.assertEqual((kept["planning"], kept["building"], "implementing" in kept),
+                         ({"model": "opus", "effort": "high"}, {"model": "opus", "effort": "high"}, False))
+        both = config(models={"implementing": {"model": "opus"}, "building": {"model": "sonnet"}})
+        self.assertEqual((api.model_of(both, "planning")["model"], api.model_of(both, "building")["model"]),
+                         ("opus", "sonnet"))
+        self.assertEqual((api.KIND_LABELS["planning"], api.KIND_LABELS["building"]),
+                         ("Planning a ticket", "Building a ticket"))
 
 
 if __name__ == "__main__":

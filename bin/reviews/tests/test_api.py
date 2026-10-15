@@ -34,9 +34,9 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "start_session", "start_stepped", "status_line", "status_path", "stop_jobs", "stop_pass", "stop_status_loops",
          "switched_off", "take_next", "thread_busy", "thread_reads", "tick", "tidy_history", "trust_folder", "utc_time",
          "why_refusal", "window_ended", "worker_free", "worker_freed", "workflow_tables"]
-CONSTANTS = ["ANSWERING", "ASK_MINUTES", "EDITS", "FREED", "IMPLEMENTING", "KEPT_VERSIONS", "KIND_LABELS",
+CONSTANTS = ["ANSWERING", "ASK_MINUTES", "BUILDING", "EDITS", "FREED", "KEPT_VERSIONS", "KIND_LABELS",
              "MEMORY_LEAST", "MISSING_TOOLS", "NAMED_MODELS", "NO_LOCK", "NO_LONGER_HELD", "OWN_MODEL", "OWN_STEPS",
-             "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_PROMPT", "REVIEW_STEPS", "SESSION_KINDS",
+             "PLANNING", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_PROMPT", "REVIEW_STEPS", "SESSION_KINDS",
              "THREAD_FILES", "TIMER", "WHY_REFUSED", "WINDOW_GONE"]
 
 

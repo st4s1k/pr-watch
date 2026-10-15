@@ -196,7 +196,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   ("the title names trading", "trading holds OrderServiceTest.java").
 - The session (`bin/ticketstart.py`): a worktree of PR Watch's clone at origin's main,
   `<state_dir>/checkouts/.dev/<repo>-<STORY>`, its window `pr-watch+dev-<repo>-<STORY>`, its name `<STORY> ·
-  Implementing`, the skill `pr-implement`, the model of Settings' "Implementing a ticket", and the guard: its worktree
+  Implementing`, the skill `pr-implement`, the model of Settings' "Planning a ticket" (at Build it, "Building a ticket"'s: Acts.switch()), and the guard: its worktree
   and the ticket's folder, a branch with the key, no merge, no Jira write. It runs in Claude Code's auto mode, with
   its skills and PR Watch's command allowed (`bin/devhands.py`'s `ticket_rules()`).
 - **The repo your user named** (`repomove.py`): the session asks when the ticket points to another repo. Once your

@@ -8,8 +8,10 @@ The session runs in a worktree of PR Watch's own clone at origin's main (<state_
 never your checkout; a Resume takes up the one there), in a window on PR Watch's tmux server
 (pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its draft PR opens, the PR's card finds it as the
 ticket's dev session (bin/ticketsession.py), so no second one starts there. It follows PR Watch's skill pr-implement
-(reads, plans, asks you, waits for Build it), with the model of Settings › Reviews › Model per review's "Implementing
-a ticket" (bin/reviews/models.py), and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
+(reads, plans, asks you, waits for Build it), with the model of Settings › Reviews › Model per review's "Planning a
+ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names another model or effort, its window
+starts again in the same conversation (`--resume`) on that row's, Build it its first message (Acts.switch()); and
+PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
 folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name (a story
 built as itself: also a key of its subtasks, read from Jira at the launch, story_keys()), never merges and never writes
 to Jira. Its guard reads the file of what PR Watch gives it after its launch (devhands.grants_path()), which its end
@@ -136,7 +138,7 @@ def run(config, story, now=None, hands=None):
         return False, "given up"
     reviews.session_started(config, {"tmux": record["tmux"], "session": record["session"], "repo": record["repo"],
                                      "kind": record["kind"], "model": record["model"], "effort": record["effort"]},
-                            now, job=f"implementing {held['key']}", ender=ENDER)
+                            now, job=f"{record['kind']} {held['key']}", ender=ENDER)
     prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch started its session in {record['where']} "
                                             f"(tmux {record['tmux']}, {reviews.model_word(record) or 'its model'})")
     return True, f"started {held['key']}'s session"
@@ -166,6 +168,14 @@ def story_keys(config, story, held, hands):
         return [key]
 
 
+def limits_of(config, story, held, hands, where, session):
+    """The guard's limits of the session on ticket held["key"] in worktree `where`: that folder and the ticket's, the
+    keys of story_keys(), the grants file of `session`."""
+    return guard.limits([where, tickets.folder(config["state_dir"], held["key"])],
+                        keys=story_keys(config, story, held, hands), jira_site=config.get("jira_site") or "",
+                        more=devhands.grants_path(config, session))
+
+
 def begin(config, story, held, now, hands):
     """The steps of a start, cheapest first: the started record. Raises Refused with why. A move's old session ends
     only after every step that can refuse, just before the launch."""
@@ -179,9 +189,8 @@ def begin(config, story, held, now, hands):
         raise devhands.Refused(str(gone)) from None
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
-    limits = guard.limits([where, folder], keys=story_keys(config, story, held, hands),
-                          jira_site=config.get("jira_site") or "", more=devhands.grants_path(config, session))
-    flags, model = reviews.model_chosen(config, reviews.IMPLEMENTING)
+    limits = limits_of(config, story, held, hands, where, session)
+    flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
     hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where, extra), limits,
                  flags)
@@ -214,6 +223,28 @@ class Acts:
         """Build it, through the messenger (core/messenger.py), to the session's own socket."""
         return reviews.send(config, {"name": record.get("name"), "session": record.get("session"),
                                      "cwd": record.get("where")}, text)
+
+    def switch(self, config, record, text, story, hands=None, now=None):
+        """Build it where Settings' "Building a ticket" names another model or effort than the session runs on: its
+        window starts again, in the same conversation (`--resume` its id), on that row's flags and the same guard,
+        `text` its first message. Returns the record's new {kind, model, effort}, or None when it runs on that row's
+        already: nothing restarts and the caller tells it the word. Raises when the window cannot start again (the
+        session is then gone, its next check says how it ended)."""
+        row = reviews.model_of(config, reviews.BUILDING)
+        if (record.get("model"), record.get("effort")) == (row["model"], row["effort"]):
+            return None
+        hands, now = hands or Hands(), now or prwatch.clock()
+        flags, model = reviews.model_chosen(config, reviews.BUILDING)
+        repo = devhands.watched(config, record.get("repo"))
+        key, session = record["key"], record["session"]
+        limits = limits_of(config, story, record, hands, record["where"], session)
+        hands.launch(config, repo, record["tmux"], record["where"], session, record.get("name"), text, limits, flags,
+                     resume=True)
+        reviews.session_started(config, {"tmux": record["tmux"], "session": session, "repo": record["repo"], **model},
+                                now, job=f"building {key}", ender=ENDER)
+        prwatch.log_action(config["state_dir"], f"{key}: PR Watch's session went on as building "
+                                                f"({reviews.model_word(model) or 'its model'})")
+        return model
 
     def ended(self, config, record):
         """How its session ended, "" while it runs. Once said, its window closes and sessions.log has its end; its

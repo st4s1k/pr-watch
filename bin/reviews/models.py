@@ -14,7 +14,9 @@ a full review (bin/selfrecheck.py decide()) keeps the recheck's model. The kind,
 session's record and its line in sessions.log (history.py), for its card, the Sessions sheet and Activity.
 
 The short passes (bin/shortpass.py) have a row each: the conflict pass and the failing-check pass. So does PR Watch's
-own session on a ticket (Start on My tickets, bin/ticketstart.py: IMPLEMENTING).
+own session on a ticket, two: PLANNING while it reads and plans (Start on My tickets, bin/ticketstart.py), BUILDING
+from Build it on (the same conversation goes on, in its window started again when the rows differ). A config saved
+before the two (one row "implementing") reads as both rows holding its choice (LEGACY); a row of its own wins.
 """
 from __future__ import annotations
 
@@ -25,7 +27,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 OWN = "default"                                        # Claude Code's own: no flag
 ANSWERS = "channel"                                    # the review answering your session: its key from channels
-IMPLEMENTING = "implementing"                          # PR Watch's own session on a ticket (bin/ticketstart.py)
+PLANNING = "planning"                                  # PR Watch's own session on a ticket, until Build it
+BUILDING = "building"                                  # ... and from Build it on (bin/ticketstart.py)
+LEGACY = {PLANNING: "implementing", BUILDING: "implementing"}   # the one row both took before they had their own
 KINDS = (                                              # (key, its row in Settings), in Settings' order
     ("full", "Full review of others' PRs"),
     ("recheck", "Recheck of others' PRs"),
@@ -35,7 +39,8 @@ KINDS = (                                              # (key, its row in Settin
     ("conflict", "Conflict pass"),
     ("checks", "Failing-check pass"),
     (ANSWERS, "Answering your session"),
-    (IMPLEMENTING, "Implementing a ticket"),
+    (PLANNING, "Planning a ticket"),
+    (BUILDING, "Building a ticket"),
 )
 LABELS = dict(KINDS)
 EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]]
@@ -105,11 +110,12 @@ def rules(match: Callable[[Choices], str], own: Optional[Mapping[str, Any]] = No
 
 
 def given(review: Any, kind: str) -> Dict[str, str]:
-    """What auto_review (`review`) holds for `kind`: {model, effort} as text, "" for one left out."""
+    """What auto_review (`review`) holds for `kind`: {model, effort} as text, "" for one left out; a value the kind's
+    own row leaves out is its LEGACY row's."""
     models: Dict[str, Any] = review["models"] if isinstance(review, dict) and isinstance(review.get("models"), dict) \
         else {}
-    chosen: Dict[str, Any] = models[kind] if isinstance(models.get(kind), dict) else {}
-    return {field: str(chosen.get(field) or "").strip() for field in CHOICES}
+    rows = [models[key] for key in (kind, LEGACY.get(kind, kind)) if isinstance(models.get(key), dict)]
+    return {field: next((str(row[field]).strip() for row in rows if row.get(field)), "") for field in CHOICES}
 
 
 def defaults(review: Any) -> Dict[str, Dict[str, str]]:

@@ -171,7 +171,7 @@ Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minut
 
 Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
 your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict
-pass, the failing-check pass, the session that answers yours (the review's session, reopened for a question your session asks), and PR Watch's own session on a ticket you start on My tickets ("Implementing a ticket"). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
+pass, the failing-check pass, the session that answers yours (the review's session, reopened for a question your session asks), and PR Watch's own session on a ticket you start on My tickets, two rows ("Planning a ticket" until you press Build it, "Building a ticket" from then on, in the same conversation). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
 or Low to Max. Each Default says what it is, as Claude Code picks it: "Default (Opus 5.5)" (the env `ANTHROPIC_MODEL`,
 else `model` in Claude Code's settings.json, else the model a background session of PR Watch ran on), "Default
 (Extra high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else the row's model's own `modelSettings.<its id>.effortLevel`,
@@ -187,7 +187,7 @@ uses less of your plan.
 
 Key `auto_review.models.<kind>` = `{"model", "effort"}`, kinds `full`, `recheck`, `mine_first`, `mine_recheck`,
 `description`, `conflict`, `checks` (the failing-check pass), `channel` (the session that answers yours; its key kept from when it answered on a
-channel), `implementing` (PR Watch's own session on a ticket); default Claude Code's own model and effort (`default`). Rules: model
+channel), `planning` and `building` (PR Watch's own session on a ticket, before and after Build it; an older `implementing` is read as both until a Save writes the two); default Claude Code's own model and effort (`default`). Rules: model
 opus, sonnet or default; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
 each kind's value, as every setting keeps its default once saved.
 

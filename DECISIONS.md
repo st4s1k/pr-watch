@@ -1634,11 +1634,17 @@ shipped is in `CHANGELOG.md`.
   with their share (a session resumed later, by Open terminal or your session's message, adds its use to its pass's line): PR
   Watch cannot read the plan's 5-hour window (only an unpublished address with Claude Code's keychain login could),
   and units weigh tokens as the plan does, so the shares compare. The failing-check pass has its row in the
-  table (`checks`).
+  table (`checks`). PR Watch's own session on a ticket has two: `planning` ("Planning a ticket": the session starts on
+  it) and `building` ("Building a ticket"). At Build it, when the building row names another model or effort than the
+  session runs on, its window starts again in the same conversation (`claude --resume <id>`, the building flags, the
+  same guard) with Build it as its first message; rows that match send only the word. A config saved with the older
+  `implementing` row reads as both rows holding its choice; a row of its own wins; Save writes the two.
   Why: the maintainer, worried about usage: "I am worried about using Sonnet 5.5 does it use less tokens? what are the
   risks?", then "yes and I want it configurable in settings". Claude Code's own by default (2026-10-13, which ended
   Opus by default and the Sonnet trial of the private recheck): "we settled on that for ME, doesn't mean it should be
-  for everyone": a plan whose Claude Code runs Sonnet would spend its limit on Opus.
+  for everyone": a plan whose Claude Code runs Sonnet would spend its limit on Opus. Planning and building apart
+  (2026-10-15, after the dev runners' plan/build split): "I wanna try this plan and implement thing on PR Watch as
+  well, where we choose models in settings"; to two rows and a restart at Build it in the same conversation: "yes".
 - **A Default choice in Settings says what it is: "Default (Opus 5.5)", "Default (high)", "Default (Full review)".**
   Claude Code's own model and effort are read, never written, as Claude Code picks them: the env first
   (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, from settings.json's "env" or the process), then `model` and
@@ -3049,5 +3055,5 @@ shipped is in `CHANGELOG.md`.
   and the guard's), so no commit gets a Claude trailer and no PR a "Generated with Claude Code" line. pr-implement and
   pr-fix say it too, at their commit and PR steps, since a skill's words win over Claude Code's default. The session
   you open yourself (Start in my session) is not PR Watch's: your own settings apply.
-  Why: 2026-10-15, billing #107 was opened with "🤖 Generated with Claude Code" as its last line. The maintainer:
+  Why: 2026-10-15, a service repo's PR #107 was opened with "🤖 Generated with Claude Code" as its last line. The maintainer:
   "this is unacceptable".

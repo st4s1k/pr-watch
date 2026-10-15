@@ -51,8 +51,9 @@ ENDER = "tickets"                                      # sessions.log: this modu
 INTRO = ("pr-watch started this session to implement {key}: {title}{story}. {pressed} "
          "The repo pr-watch picked: {repo} ({why}). You work in a worktree of {repo} at origin's main made for you "
          "({where}), never the person's own checkout; they may watch here. The ticket's folder, $WORK in the skill: "
-         "{folder}. Follow the {skill} skill, pr-watch's own rules: never the person's own skills or workflow, which "
-         "are tied to their folders. pr-watch's folder, $PRW in that skill: {prw}. {now}")
+         "{folder}. Follow the {skill} skill, pr-watch's own rules, except where your user's instructions (instructions.md, "
+         "when it is named below) win over it. Their other skills and workflow are tied to their folders: use none "
+         "they did not add there. pr-watch's folder, $PRW in that skill: {prw}. {now}")
 STARTED_BY = {"Start": "Your user pressed Start on My tickets.", "Resume": "Your user pressed Resume on My tickets.",
               "plan": "Your user's Plan switch on My tickets started it by itself."}   # a start's "auto" names one
 PLAN_NOW = "Plan now: read, plan, then stop and wait for pr-watch's word Build it."
@@ -176,6 +177,16 @@ def limits_of(config, story, held, hands, where, session):
                         more=devhands.grants_path(config, session))
 
 
+def system_of(config, record):
+    """The skills file of the session in `record`, for a window that starts again on the same conversation (see
+    tickets.skills()); "" when the folder or the skill is gone."""
+    try:
+        return tickets.skills(config["state_dir"], record.get("repo"), tickets.folder(config["state_dir"], record["key"]),
+                              SKILL)
+    except (OSError, tickets.Gone):
+        return ""
+
+
 def begin(config, story, held, now, hands):
     """The steps of a start, cheapest first: the started record. Raises Refused with why. A move's old session ends
     only after every step that can refuse, just before the launch."""
@@ -187,13 +198,14 @@ def begin(config, story, held, now, hands):
         extra = tickets.extra(config["state_dir"], repo["name"], folder, SKILL)
     except tickets.Gone as gone:                          # read fresh at each start: no start without it
         raise devhands.Refused(str(gone)) from None
+    system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
     limits = limits_of(config, story, held, hands, where, session)
     flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
     hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where, extra), limits,
-                 flags)
+                 flags, system=system)
     return dict({field: value for field, value in held.items() if field != "from"}, state="started", session=session,
                 name=name, tmux=window, where=where, at=now.strftime(prwatch.STAMP), **model)
 
@@ -239,7 +251,7 @@ class Acts:
         key, session = record["key"], record["session"]
         limits = limits_of(config, story, record, hands, record["where"], session)
         hands.launch(config, repo, record["tmux"], record["where"], session, record.get("name"), text, limits, flags,
-                     resume=True)
+                     system=system_of(config, record), resume=True)
         reviews.session_started(config, {"tmux": record["tmux"], "session": session, "repo": record["repo"], **model},
                                 now, job=f"building {key}", ender=ENDER)
         prwatch.log_action(config["state_dir"], f"{key}: PR Watch's session went on as building "

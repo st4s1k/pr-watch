@@ -2474,9 +2474,9 @@ shipped is in `CHANGELOG.md`.
   `<state_dir>/instructions/list.json`, each text as its own `<name>.md` beside it, never in config.json. Each change
   acts at once, as Phone's switch does, so it is never a change for Save; it is a settings.log line. At each start of
   PR Watch's session on a ticket, `bin/tickets/extraprompt.py` writes every repo's, then the repo's own, to
-  `instructions.md` in the ticket's folder. A file and a text are read fresh; a skill counts as rules, "for what to
-  look for and check; its steps, folders and other sessions do not apply here". The first prompt names that file and
-  never carries the text. A file, skill or text that is gone stops the start, and the row says which ("Could not
+  `instructions.md` in the ticket's folder. A file and a text are read fresh; a skill is
+  loaded at the start and wins over pr-implement (see below). The first prompt names that file and never carries the
+  text. A file, skill or text that is gone stops the start, and the row says which ("Could not
   start: your rules file is gone: ~/Notes/coding-rules.md", with Start). The guard's limits stay above them all. On
   the phone the list only shows; its changes answer on the Mac only, as the setup does: a path is the Mac's, and a
   text is what PR Watch's own session follows. The page grows about 12 KB (`dashboard_bytes` raised): Settings draws
@@ -2501,14 +2501,27 @@ shipped is in `CHANGELOG.md`.
   to it, or select a MD file on my mac with rules and stuff", then "I'll leave it up to you to improve and brainstorm
   about it" (specs/mytickets.md, part 4). The order is the rules model's: most specific wins. The file: the first
   prompt goes on tmux's command line, which refuses a long one.
-  Then (2026-10-12) a skill taken as rules only adds checks: what to look for, such as code and test style, scope
-  and one commit. Where it says otherwise, pr-implement's step holds: the plan, the stop at planned and the
-  questions. A decision record that differs from the ticket is still asked. So do the branch, the push, the draft PR,
-  the step and ask commands, and Jira (PR Watch's own move). instructions.md says so in the skill's part and its top;
-  the first prompt's line says it too. A file and a text keep the order (the later one wins), within the guard. Why:
-  ticket-workflow, taken for every repo, clashed with pr-implement three times. Its "never commit or push" stops the
-  draft PR, its "the ticket wins over the architecture" drops the question, and its Jira moves meet the guard. The
-  maintainer: "add extra checks only ok".
+  Then (2026-10-12) a skill taken as rules only added checks; replaced 2026-10-15 (the maintainer: "we added the
+  ability to add custom skills into the app for a reason, they should take priority over defaults"). Yours win: where
+  a file, a text or a skill of Your instructions differs from pr-implement (the branch's name, commits, the PR's title
+  and description, scope, the order of the work, what to check), yours wins. Only PR Watch's limits stand above them:
+  the guard's (its folder, its own branch, no merge, Jira written by PR Watch only); a step the guard refuses is left
+  out, not tried. One exception, the maintainer: "some stuff in ticket workflow is relevant only for direct terminal
+  work without PR watch, like asking to wait, app wins if auto": where a skill says to ask or wait for the user's
+  word, and a switch of PR Watch's is on for that step (Build by itself, Merge, a Jira move set to by itself), the
+  switch wins; with it off, the session asks on the ticket's row. The skills are in the session's context from its
+  first message, so none depends on being remembered: at each start `bin/tickets/skillload.py` writes pr-implement,
+  each skill Your instructions name for the repo and the code and test skills those point to (writing-std,
+  code-style-rules, verify-changes) to `skills.md` in the ticket's folder, and the launch gives it to Claude Code's
+  `--append-system-prompt-file`. Not a hook (Claude Code keeps only 10,000 characters of a hook's output), and not a
+  mod (the rule "pr-watch never depends on a Claude Code mod"). Cost: with ticket-workflow named, `skills.md` is about 145 KB, some 36k tokens in the
+  session's context on every turn; the maintainer's call to reduce (a smaller skill, or fewer pointed-to). Reviews and
+  Auto-fix already open with their skill named in the first prompt: unchanged. Why: a session read instructions.md but never loaded ticket-workflow, and
+  named its branch as the repo's mix does; its PR's description took pr-implement's shape over ticket-workflow's
+  rules. The maintainer: "why are you not reading the skills beforehand?". Earlier cause: ticket-workflow, taken for
+  every repo, clashed with pr-implement three times (its "never commit or push" stops the draft PR, its "the ticket
+  wins over the architecture" drops the question, its Jira moves meet the guard): the guard and the switch rule now
+  settle those.
 
 ## How we build
 

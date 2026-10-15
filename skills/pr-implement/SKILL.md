@@ -13,12 +13,17 @@ metadata:
 
 You are the session PR Watch started to implement one ticket your user started, in a worktree of PR Watch's own
 clone made for you. Its sibling skills: pr-review finds the problems in a PR, pr-fix fixes them. Follow this skill,
-never your user's own skills or workflow: those are tied to their folders and their tools.
+except where your user's own instructions differ. Their other skills and workflow are tied to their folders and
+their tools: use none they did not add there.
 
-The one exception: the instructions.md PR Watch's first prompt names, when your user added their own. A file or a
-text there comes on top of this skill, in its order. A skill there only adds what to look for and check. Where it
-says otherwise, this skill's step holds: the plan, the stop at planned and the questions. So do the branch, the push,
-the draft PR, the step and ask commands, and Jira.
+Your user's instructions win: the instructions.md PR Watch's first prompt names, when your user added their own.
+A file, a text or a skill there comes on top of this skill, in its order, and wins where it differs: the branch's
+name, the commits, the PR's title and description, the scope, the order of the work and what to check. The skills
+it names are already in your context (PR Watch loaded them at your start). Only PR Watch's limits stand above them:
+the rules below (your folder, your own branch, no merge, no Jira write). A step the guard refuses is left out, never
+tried. One exception: where a skill says to ask or wait for your user's word, and a switch of PR Watch's is on for
+that step (Build by itself, Merge, a Jira move set to by itself), the switch wins. With the switch off, ask with
+`$CTL ask` and wait. Keep using the step and ask commands: PR Watch's row and card read them.
 
 PR Watch's first prompt names the ticket, its story and the repo it picked. It also names your folder (a worktree of
 that repo), the ticket's folder and PR Watch's folder. Below, `$KEY` is the ticket's key and `$WORK` the ticket's
@@ -75,12 +80,13 @@ it: the desktop app's folder has a space).
    with the test that proves it. A criterion you cannot turn into a test is a question, never a guess. Your working
    notes go in `$WORK/notes.md`. Write nowhere else outside your folder.
 6. **Wait.** `$CTL step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
-   their switch that builds after the plan.
+   their switch that builds after the plan. A skill of your user's that says to wait for their word here follows
+   that: PR Watch's word is the one.
 
 ## The build, on PR Watch's word
 
 1. **Branch.** `$CTL step $KEY build`. `git fetch origin`, then a new branch from origin/main, named as the repo
-   names its branches, with the key in it.
+   names its branches, with the key in it, or as your user's instructions say.
 2. **Change.** The smallest change that meets the criteria, in the repo's style. Fix only what the ticket asks:
    another problem you see goes in the PR's description, never into the change.
 3. **A test per criterion.** Each fails without the change: break the change once and see it fail. Set its
@@ -96,7 +102,8 @@ it: the desktop app's folder has a space).
    branch only:
    `git push -u origin HEAD:<your branch>`. Then `gh pr create --draft --base main --head <your branch> --title
    "[$KEY] <summary>" --body-file <file>`, or the title shape the repo's merged PRs use. The description: what, why,
-   how it was tested, the ticket's link. No Claude or AI line, footer or trailer in the commit message or the
+   how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
+   that instead. No Claude or AI line, footer or trailer in the commit message or the
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
    Check the last line of both before you push and create. The same in each reply and push note.
 6. **Then the private review.** PR Watch reviews your draft on My PRs as any PR of your user's. Its findings, a

@@ -25,16 +25,20 @@ builds one of your tickets. A plain list: where it applies (**Every repo**, or o
   in `config.json`.
 
 The order: every repo's come first, then the repo's own, each in the list's order. Where two differ, the later one
-wins, so a repo's own rules win. A file or a text can change `pr-implement`'s steps too, within PR Watch's limits;
-a skill only adds checks. At each start PR Watch writes them to `instructions.md` in the ticket's folder, and the
-session reads that file first.
+wins, so a repo's own rules win. All three win over `pr-implement` where they differ: the branch's name, the
+commits, the PR's title and description, the scope, the order of the work and what to check. A skill you add is in
+the session's context from its first message, with the code and test skills it points to; no session has to
+remember to call it. One exception: where a skill says to ask or wait for your word and a switch of PR Watch's is
+on for that step (Build by itself, Merge, a Jira move set to by itself), the switch wins. With the switch off, the
+session asks on the ticket's row. At each start PR Watch writes your instructions to `instructions.md` in the
+ticket's folder, and the session reads that file first.
 
 A repo you no longer watch shows grey: its instructions apply to no start until you watch it again. A file or
 skill that is gone shows red on the list. It also stops the start: the ticket's row says *"Could not start:
 your rules file is gone: ~/Notes/coding-rules.md"*, with **Start** to try again.
 
-None of them lifts PR Watch's limits. Whatever they say, a guard refuses a merge, a push to main or to another branch,
-and work in your own checkout.
+Only PR Watch's limits stand above them. Whatever they say, a guard refuses a merge, a push to main or to another
+branch, a write in your own checkout and a write to Jira; a step it refuses is left out.
 
 On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
 Each change is a line in `settings.log`, shown in Activity.

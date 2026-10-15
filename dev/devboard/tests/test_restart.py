@@ -49,9 +49,10 @@ class Runners(Home):
         self.assertEqual(sorted(n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith("STOP")), ["STOP", "STOP-bugs", "STOP-tools"])
 
     def test_restart_stops_each_runner_that_runs_and_leaves_one_that_does_not(self):
+        write(self.env["TMUX_ALIVE"], "pr-watch-tests\n")
         self.assertIn("no runner runs", self.run_queue("restart").stdout)
         self.assertEqual(self.started(), [])
-        write(self.env["TMUX_ALIVE"], "pr-watch-bugs\npr-watch-tools-runner\n")
+        write(self.env["TMUX_ALIVE"], "pr-watch-bugs\npr-watch-tools-runner\npr-watch-tests\n")
         self.assertIn("restarts after its item: pr-watch-bugs pr-watch-tools-runner", self.run_queue("restart").stdout)
         for name in ("STOP-bugs", "STOP-tools", ".restart-pr-watch-bugs", ".restart-pr-watch-tools-runner", ".restarting"):
             self.assertTrue(os.path.exists(self.state(name)), name)
@@ -61,10 +62,26 @@ class Runners(Home):
     def test_restart_wait_starts_each_runner_again_once_it_ended_then_the_watchdog(self):
         for name in (".restart-pr-watch-queue", ".restart-pr-watch-tools-runner", ".restarting", "STOP-tools"):
             write(self.state(name), "")
+        write(self.env["TMUX_ALIVE"], "pr-watch-tests\n")
         self.ok(self.run_queue("restart-wait"))
         self.assertEqual([s.split()[0] for s in self.started()], ["pr-watch-queue", "pr-watch-tools-runner", "pr-watch-watchdog"])
         self.assertEqual([n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith((".restart", "STOP"))], [])
         self.assertIn("kill-session -t pr-watch-watchdog", self.tmux())                       # the watchdog on the new script too
+
+    def test_restart_starts_the_tests_job_when_it_is_gone_but_not_one_you_turned_off(self):
+        self.assertIn("no runner runs", self.run_queue("restart").stdout)                      # nothing runs at all
+        self.assertEqual([s.split()[0] for s in self.started()], ["pr-watch-tests"])
+        write(self.env["TMUX_ALIVE"], "")
+        write(self.state(".off-pr-watch-tests"), "")
+        self.assertEqual(len(self.started()), 1)                                               # still the first one's line
+        self.run_queue("restart")
+        self.assertEqual(len(self.started()), 1)
+
+    def test_start_tests_starts_the_tests_job_whatever_turned_it_off(self):
+        write(self.state(".off-pr-watch-tests"), "")
+        self.assertIn("the tests job runs", self.run_queue("start-tests").stdout)
+        self.assertEqual([s.split()[0] for s in self.started()], ["pr-watch-tests"])
+        self.assertFalse(os.path.exists(self.state(".off-pr-watch-tests")))
 
     def test_a_watchdog_whose_doctor_works_is_left_to_it(self):
         doctor = subprocess.Popen(["/bin/bash", "-c", f'exec -a "{self.t}/runner/live.py x/1-doctor.txt doctor" sleep 30'])
@@ -77,7 +94,7 @@ class Runners(Home):
         self.assertNotIn("kill-session", self.tmux())
 
     def test_restart_wait_lets_be_a_runner_that_runs_on_without_its_stop_file(self):
-        write(self.env["TMUX_ALIVE"], "pr-watch-tools-runner\n")
+        write(self.env["TMUX_ALIVE"], "pr-watch-tools-runner\npr-watch-tests\n")
         write(self.state(".restart-pr-watch-tools-runner"), "")                               # started meanwhile, by hand
         began = time.time()
         self.ok(self.run_queue("restart-wait"))

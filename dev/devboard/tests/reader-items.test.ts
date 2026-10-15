@@ -62,6 +62,7 @@ test("the Queue and the Bugs list a wrapped item too, an inbox item's as well", 
 test("an inbox item is read as the runner puts it in a list: its bold title first, no number", () => {
   expect(inboxItem('**Its title.** *(S · bug)* Text.\n')).toEqual({ title: 'Its title', size: 'S', kind: 'bug' })
   expect(inboxItem('1. **Numbered.** *(S · bug)*\n')).toBeNull()
+  expect(inboxItem('- **As a queue line.** *(S · bug)*\n')).toEqual({ title: 'As a queue line', size: 'S', kind: 'bug' })
 })
 
 test('a parked item whose title wraps keeps its whole title and its question', () => {

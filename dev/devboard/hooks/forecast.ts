@@ -12,24 +12,30 @@
 // before it (what the items that start before it cost, in any runner) and its own build's cost no longer fit under the
 // line at its start, as the runners' gate (gateroom.ts; the maintainer, 2026-10-13: "ok" to each item's expected
 // start, its time when that item really starts, then "yes" to room for the next build). A second line where the week
-// really runs out, as with the gate off. In budget mode (budget.ts) the pause line is the builds' own: an item is under
+// really runs out, as with the gate off. The pause line also says when builds start to wait, the Day view's time
+// (dayview.ts waitOf; the maintainer, 2026-10-13: "y" to both times on it). In budget mode (budget.ts) the pause line is the builds' own: an item is under
 // it when the builds' own use, what starts before it and its cost no longer fit under their line at its start. Pure, no $.
 import { allowedAt, budgetGoOn } from './budget.ts'
+import { waitOf, type Wait } from './dayview.ts'
 import { budgetOf, buildsOf, calendarOf, gateOf, goOn, pauseAt, usedOf } from './gate.ts'
 import { fits, stillSpends } from './gateroom.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
-import { dayHm } from './reader/clock.ts'
+import { dayHm, hm, midnight } from './reader/clock.ts'
 
 // A line over the first item a limit does not reach (its place in its list), its words, what the items under it
 // wait for: the window (dim) or the week (fainter), and whether it is where builds pause (gate: drawn yellow)
-export type Cut = { at: number; words: string; faint: 'window' | 'week'; gate?: true; pause?: true; preview?: true; undo?: true }
-// pause: your "pause here"; preview: the one under the pointer; undo: the pointer on a pause here's ‖ (a click takes it away)
+export type Cut = { at: number; words: string; faint: 'window' | 'week'; gate?: true; short?: string; pause?: true; preview?: true
+  undo?: true }
+// short: its words without when builds start to wait, for a card too narrow for both times; pause: your "pause here";
+// preview: the one under the pointer; undo: the pointer on a pause here's ‖ (a click takes it away)
 export type Cuts = Record<QueueKey, Cut[]>
 // room: what is left, M units, for an item that starts <start> minutes from now (the pause line climbs, the window's
 // and the week's end stay); gate: what it stops is a build's start (the gate), not a build midway (the window, the
-// week's end); words: the line's over an item that starts then with <before> M units used before it
-type Limit = { room: (start: number) => number; words: (before: number, start?: number) => string; faint: Cut['faint']; gate?: boolean }
+// week's end); words: the line's over an item that starts then with <before> M units used before it; short: those
+// without when builds start to wait
+type Words = (before: number, start?: number) => string
+type Limit = { room: (start: number) => number; words: Words; short?: Words; faint: Cut['faint']; gate?: boolean }
 // An item's turn: its runner and place, the M units used before it and after it in turn, when it starts (minutes from
 // now), what its next build costs, and what the items that start before it cost, in any runner (`begun`, the use the
 // gate sees then)
@@ -92,8 +98,10 @@ export function limits(u: Usage | null | undefined): Limit[] {
         const pause = pauseAt(u, start)
         return pause === null ? Infinity : (pause - used) * unit     // the week's last 12 h: no pause
       }
-      const words = (before: number, start = 0) => paused(u, used + before / unit, start)
-      found.push({ room, faint: 'week', gate: true, words })
+      const wait = u.series ? waitOf(u.series, u) : null
+      const words = (before: number, start = 0) => paused(u, used + before / unit, start, wait)
+      const short = wait?.at != null ? (before: number, start = 0) => paused(u, used + before / unit, start, null) : undefined
+      found.push({ room, faint: 'week', gate: true, words, ...(short ? { short } : {}) })
     }
     const resets = u.week_resets ? ' · resets ' + day(u.week_resets) : ''
     found.push(steady((100 - used) * unit, 'week', () => 'the week runs out here' + resets))
@@ -120,12 +128,20 @@ function budgetLimit(u: Usage, unit: number): Limit {
 const steady = (left: number, faint: Cut['faint'], words: () => string): Limit => ({ room: () => left, faint, words })
 
 // The pause line's words over an item that starts <start> minutes from now with <used> % of the week used: when builds
-// go on, never before that start, or "no pause from Sun 20:00" when the week's last 12 h come first (or no pace line
-// was read)
-function paused(u: Usage, used: number, start: number) {
+// start to wait (`wait`, the Day view's time: "builds pause here from ≈ 02:15", its day when not today; "builds wait
+// now" while they wait; left out when the zig-zag does not meet the line, or meets it only after they go on), then
+// when they go on, never before that start, or "no pause from Sun 20:00" when the week's last 12 h come first (or no
+// pace line was read)
+function paused(u: Usage, used: number, start: number, wait: Wait | null) {
   const at = goOn(u, used, start)
-  return 'builds pause here' + (at ? ' · go on ≈ ' + dayHm(at) : u.gate_opens ? ' · no pause from ' + u.gate_opens : '')
+  const from = wait?.at != null && (!at || wait.at < at.getTime()) ? ' from ≈ ' + today(wait.at, wait.now) : ''
+  return (wait?.over ? 'builds wait now' : 'builds pause here' + from) +
+    (at ? ' · go on ≈ ' + dayHm(at) : u.gate_opens ? ' · no pause from ' + u.gate_opens : '')
 }
+
+// A time to come: "02:15" today, "Wed 02:15" another day
+const today = (at: number, now: number) =>
+  (midnight(new Date(at)).getTime() === midnight(new Date(now)).getTime() ? hm : dayHm)(new Date(at))
 
 // Each queue's lines: the window's over the first item it does not reach, the pause's over the first whose build
 // does not fit under it (the line where it is at that item's start), the week's over the first the week does not
@@ -157,7 +173,8 @@ export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | und
       if (!first) continue
       const before = limit.gate ? first.begun + first.cost : first.before
       const line: Cut = { at: first.at, words: limit.words(before, first.start), faint: limit.faint }
-      found[lane].push(limit.gate ? { ...line, gate: true } : line)
+      const short = limit.short?.(before, first.start)
+      found[lane].push(limit.gate ? { ...line, gate: true, ...(short && short !== line.words ? { short } : {}) } : line)
     }
   }
   for (const lane of TURNS) found[lane] = found[lane].filter((c, n, all) => !all.slice(n + 1).some((later) => later.at <= c.at))

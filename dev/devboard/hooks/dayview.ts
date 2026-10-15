@@ -6,7 +6,8 @@
 // the pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
 // week's time, y in % of the week used, as the week's chart (weekchart.ts); where builds stop for the share you keep
-// (gate.ts keepLine), drawn when it is within the day's height. Pure, no $.
+// (gate.ts keepLine), drawn when it is within the day's height. Where the zig-zag first meets the pause line is also the
+// queues' pause line's "from" time (forecast.ts). Pure, no $.
 import { weekPath } from './budget.ts'
 import type { At } from './chart.ts'
 import type { Room } from './dayroom.ts'
@@ -14,7 +15,7 @@ import { keepLine, STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { pauseLine, resumeLine } from './weekchart.ts'
-import { turnOf } from './zigzag.ts'
+import { turnOf, type Zig } from './zigzag.ts'
 
 // The chart the card draws, its dropdown's pick: the week or the day; kept across reloads (listsio.ts)
 // (the maintainer, 2026-10-14: "I want to be able to switch between ghostty and regular view": Bar, the one-row bar)
@@ -96,23 +97,39 @@ function upTo(path: At[], to: number): At[] {
   return cut
 }
 
-// The day as the chart draws it, with the gate's room at now when there is one; null without the week's start (a
-// series read before usage.py said it). The zig-zag meets where builds pause while that line runs, then 100 %: the
-// gate off, the week's last 12 h, a pause point past 100 %
-export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | null {
+// `x` % into the week that started at `start` (ms), in ms to the nearest 10 minutes (gate.ts)
+const msAt = (start: number, x: number) => Math.round((start + (x / 100) * WEEK_MS) / STEP_MS) * STEP_MS
+
+// When builds start to wait: the zig-zag (budget mode: the budget's forecast, budget.ts), whether they wait now (past
+// the pause line, or for the resume line) or the week ran out, and when it first meets where builds pause, in ms to the
+// nearest 10 minutes, any day (null when it does not, or while they wait now); the week's start and now, in ms. The Day
+// view's pause time and the queues' pause line's "from" (forecast.ts; the maintainer, 2026-10-13: "y" to both times on
+// it), one figure. Null without the week's start (a series read before usage.py said it) or a point
+export type Wait = { z: Zig | null; over: boolean; at: number | null; start: number; now: number }
+export function waitOf(s: WeekSeries, u: Usage): Wait | null {
   const start = iso(s.start)?.getTime()
+  const last = s.points[s.points.length - 1]
+  if (start == null || !last) return null
+  const z = weekPath(s, u)
+  const over = last[1] >= 100 || !!z?.waits
+  return { z, over, at: z && !over && z.meets != null ? msAt(start, z.meets) : null, start, now: start + (last[0] / 100) * WEEK_MS }
+}
+
+// The day as the chart draws it, with the gate's room at now when there is one; null as waitOf. The zig-zag meets
+// where builds pause while that line runs, then 100 %: the gate off, the week's last 12 h, a pause point past 100 %
+export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | null {
+  const wait = waitOf(s, u)
+  if (!wait) return null
+  const { z, over, start } = wait
   const points = s.points as At[]
-  if (start == null || !points.length) return null
   const now = points[points.length - 1]!
   const { from, to, start: first } = dayWindow(start, now[0])
   const used: At[] = [...(points[0]![0] < from ? [[from, usedAt(points, from)] as At] : []), ...points.filter(([x]) => x >= from)]
   const pauses = pauseLine(s, u)
   const full = pauses ? pauses[1][0] : s.from                           // where 100 % is the line
-  const z = weekPath(s, u)                                             // budget mode: the budget's forecast (budget.ts)
-  const over = now[1] >= 100 || !!z?.waits
   const met = z && !over ? z.meets ?? z.out : null                    // its first pause, else where it runs out
   const cross = met != null && met <= to ? z!.path.find(([x]) => x === met) ?? null : null
-  const ms = (x: number) => Math.round((start + (x / 100) * WEEK_MS) / STEP_MS) * STEP_MS
+  const ms = (x: number) => msAt(start, x)
   const flat = (i: number) => {                                         // where the wait that starts at path[i] ends
     const [p, q] = [z?.path[i], z?.path[i + 1]]
     return p && q && q[0] > p[0] && q[1] === p[1] ? q : null
@@ -120,7 +137,7 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const at0 = z && !over && z.meets != null ? z.path.findIndex(([x]) => x === z.meets) : z?.waits ? 0 : -1
   const onAt = at0 >= 0 ? flat(at0) : null
   const turn: Turn | null = at0 < 0 || !z ? null
-    : { pause: over ? null : ms(z.meets!), wait: turnOf(s, u)?.wait ?? null, on: onAt ? ms(onAt[0]) : null }
+    : { pause: wait.at, wait: turnOf(s, u)?.wait ?? null, on: onAt ? ms(onAt[0]) : null }
   const [a, b] = [Math.max(from, s.from), Math.min(to, full)]           // the day, from where the pace line starts
   const resumes = resumeLine(s, u)
   const rb = resumes ? Math.min(to, resumes[1][0]) : a
@@ -134,7 +151,7 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
     pause: over ? now[1] < 100 : cross ? met === z!.meets : !!pauses && now[0] <= full,
     line: pauses && a < b ? [[a, on(pauses, a)], [b, on(pauses, b)]] : null,
     resume: resumes && a < rb ? [[a, on(resumes, a)], [rb, on(resumes, rb)]] : null, over, held: over && now[1] < 100 && !!u.gate_held, cross,
-    at: cross ? Math.round((start + (cross[0] / 100) * WEEK_MS) / STEP_MS) * STEP_MS : null,
+    at: cross ? ms(cross[0]) : null,
     zig: upTo(z?.path ?? [now], to), room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
     rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u) }
 }

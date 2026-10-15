@@ -23,17 +23,17 @@ Nothing here is queued. The maintainer reviews it first.
 | 6 | Plan ready | "Plan ready · 4 criteria" | the session says `planned` | nothing | Build by itself on: 10 min. Off: your move |
 | 7 | Building | "Building · tests, 3 of 4" | Build it, or Build by itself | nothing | 2 h |
 | 8 | Draft PR | "Draft PR #201 · private review" | the session opens its draft PR | nothing | 2 h after its last push, with what Ready waits for |
-| 9 | In review | "PR #201 · waits for Ana" | Ready by itself, or you, marks the PR ready | the team's review status, if it has one (Q1) | 1 working day with no review |
+| 9 | In review | "PR #201 · waits for Ana" | Ready by itself, or you, marks the PR ready | Pending: the team's step after In Progress (Jira has no In Review) | 1 working day with no review |
 | 10 | Merged | "Merged · finishing in Jira" | Merge, or anyone, merges its last PR | a subtask to Closed; a story or lone ticket to Ready to Test or Closed (T11) | 30 min |
 | 11 | In testing | "In Testing · Ola" | Jira shows a testing status (T4) | nothing, because the tester moves it | none: the tester's time |
-| 12 | Done | "Done" | Jira shows a done status | nothing | none |
+| 12 | Done | "Closed" | Jira shows a status of the Done category (api: Closed, Won't Do) | nothing | none |
 | 13 | Left | "Story is Ana's", "For devops", "Reassigned to Ana", "Out of Sprint 42", "You took it" | T3, T5, T6, triage, or your claim | nothing, ever | none |
 
 Four side states can happen in states 4 to 10:
 
 | Side state | The row says | It comes in when | Longest, then amber |
 |---|---|---|---|
-| Asks you | "Asks you: …" | the session asks a question | your move: amber at once, one record after 4 working hours |
+| Asks you | "Asks you: …" | the session asks a question | your move: amber at once, no Errors record |
 | Stopped | "You stopped it" | your Stop | none, because Resume is yours |
 | Ended | "Its session ended" | the session ends without your Stop | Plan on: started again once (item 50). A second end: amber and one record at once |
 | Could not start | "Could not start: …" | the start fails | Plan tries again in 1 h. A second failure: amber and one record |
@@ -41,8 +41,14 @@ Four side states can happen in states 4 to 10:
 The clock, for every state:
 
 - It counts inside the working hours only. Each state keeps its "since" in the start's record.
+- The limits are not set yet. The numbers in the tables were first guesses: PR Watch has run two tickets so far
+  (API-4900, API-4664). Each row records how long each state took, and the limits come from those times once ten
+  tickets have run. Until then only Ended and Could not start turn a row amber, as today (the maintainer,
+  2026-10-15, had never heard of the guessed limits).
 - Past its limit, the row turns amber and says how long it waited and why, if known ("a build is running", "the
-  usage gate"). One Errors record names the ticket. The record clears when the state moves on.
+  usage gate"). One Errors record names the ticket only when PR Watch is the one stuck: a wait on you (Asks you,
+  Plan ready) or on a teammate (In review) turns the row amber and makes no record. Errors holds what PR Watch got
+  wrong. The record clears when the state moves on.
 - A story's row shows the state of the subtask in work. Its own Jira status follows T12.
 
 ## 2. The moves, with the rules settled today
@@ -60,6 +66,8 @@ record keeps it. Then code acts:
 - "for someone else": no assign. It shows as Left, "For devops".
 - "unsure": it asks you on My tickets.
 - A subtask assigned to someone else already is theirs: no AI turn, no write.
+- A subtask tagged [INFRA] (the maintainer, 2026-10-15): one that changes files in the repo is "for you"; one that
+  changes the environment, not the repo, is left as it is: no assign, no move, no session.
 
 Start then takes your subtasks one at a time, blockers first, then Jira's rank. Only the one whose session runs moves
 to In Progress (T1). A subtask someone unassigns or takes later is left alone.
@@ -74,7 +82,8 @@ currentUser() OR (assignee was currentUser() AND status in (<the testing statuse
 
 **T5. Reassigned mid-work goes to Left.** When the story moves to someone else, the running subtask finishes, to its
 draft PR and what follows. Nothing new is assigned, started or moved. When the ticket in work moves to someone else,
-its session stops before the push, as today (Q2).
+its session finishes too, as for a reassigned story (the maintainer, 2026-10-15: "finish, cause it's almost
+never possible to happen").
 
 **T6. Out of the sprint goes to Left.** A ticket out of the active sprint it was in at its start stops before the
 push, as today.
@@ -115,7 +124,7 @@ from the record and never writes twice.
 | 2 | A story is someone else's, a ticket left you | CODE | the assignee, status and sprint fields |
 | 3 | Someone is already on it | CODE | claims, PRs and branches that name the key |
 | 4 | Which ticket or subtask starts next | CODE | sprint end, blockers, Jira's rank |
-| 5 | An open subtask is yours, devops's or another team's | AI | it judges the subtask's words, once per subtask (Q5) |
+| 5 | An open subtask is yours, devops's or another team's | AI | it judges the subtask's words, once per subtask (T2) |
 | 6 | Assign your subtasks | CODE | one Jira write each, kept |
 | 7 | The repo | CODE | its PRs, the title's tag, the component, a file the title names |
 | 8 | The plan, its tests, and the open PR it needs | AI | it reads the ticket against the code |
@@ -164,7 +173,10 @@ nobody works on it. Fix: T11 and T12, all in code. The guard keeps "no Jira writ
 **4. The team's statuses are names in code.** `move.py` looks for "In Progress" by name, item 55 for "Ready to Test"
 and "Closed", inbox 04 for "test" or "QA". A team whose end is "Done", or that needs "In Review" first, gets a
 question per ticket. Fix: Settings › Tickets holds four slots, Started, In review, Testing and Done. Code fills them
-from the project's statuses by Jira's category, and you confirm once. Code walks Jira's transitions to a slot, one
+from the project's statuses by Jira's category, and you confirm once. api today, read from Jira on 2026-10-15:
+Started is In Progress, In review is Pending, Testing is Testing, Done is Closed. Its path, from the last 60 days'
+moves: Open, In Progress, Pending, Deployed on DEV, Ready to Test, Testing, Verified on Dev, Closed; Blocked,
+Reopened and Won't Do on the side. Code walks Jira's transitions to a slot, one
 step at a time.
 
 **5. An hourly Claude turn checks one number.** Today's usage watch is a session cron: each hour a Claude turn reads
@@ -190,7 +202,7 @@ New items, none queued until you say yes:
 
 1. "A Jira move that fails is tried again at the next check, and Errors shows it until it works." *(S · bug)* Point
    2 and T13.
-2. "PR Watch's guard holds the push: a pass from PR Watch, one commit, a draft, no `gh pr ready`." *(M · behaviour)*
+2. "PR Watch's guard holds the push: a pass from PR Watch, one commit." *(M · behaviour)*
    Point 1. It goes before items 29, 30 and 50, because they let more run by itself.
 3. "Every ticket row shows its state and its time; past the state's limit it turns amber and Errors records it."
    *(M · behaviour)* It widens inbox 05 to every state of section 1.
@@ -205,10 +217,9 @@ Suggested order: new item 1 goes in the bugs. Then come the pinned inbox 03, 04 
 
 ## Open questions for the maintainer
 
-1. Your team's statuses. Is there an In Review status for a ready PR? Is the end Closed or Done?
-2. Your own subtask reassigned while its session builds. Should it stop before the push, as today, or finish, as for
-   a reassigned story?
-3. The limits in section 1: Build wait 10 min, planning 60 min, building 2 h, review 1 working day. Keep or change?
-   For a wait on a teammate, should Errors hold a record, or the row only turn amber?
-4. Item 55: the session writes the words, and PR Watch posts them and moves the ticket. Yes?
-5. A subtask tagged [INFRA]: should a Settings rule say "for devops" with no AI turn, and the AI answer only the rest?
+Settled 2026-10-15: the statuses come from Jira itself (section 4), never a question; a reassigned subtask's session
+finishes (T5); the limits come from measured times (section 1's clock), and a wait on you or a teammate makes no
+Errors record; no draft PRs (the maintainer: "merging is author's responsibility and I am the author, so draft is
+redundant"): the PR opens ready, Draft PR and In review become one state, and Ready by itself goes; an [INFRA] subtask is yours when it changes the repo's files, else left alone (T2).
+
+1. Item 55: the session writes the words, and PR Watch posts them and moves the ticket. Yes?

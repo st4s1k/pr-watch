@@ -17,6 +17,7 @@ import autotakes  # noqa: E402
 import background  # noqa: E402
 import mine  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import ready, switchoff  # noqa: E402
 from settings import api as settings_api  # noqa: E402
 
 GROUPS = {"java": ["dora", "ana"], "dotnet": ["dora", "dan"], "mobile": ["bo", "bea"]}
@@ -153,8 +154,8 @@ class Gates(unittest.TestCase):
         auth, dan, zed = repo(cfg, "auth"), {"repo": "auth", "pr": 1, "author": "dan"}, {"repo": "auth", "pr": 2, "author": "zed"}
         with mock.patch.object(background.prwatch, "working_hours", return_value={"active": True}), \
                 mock.patch.object(background.prwatch, "off_state", return_value=False), \
-                mock.patch.object(background, "active", return_value=(True, None)), \
-                mock.patch.object(background.reviews, "off_since", return_value=""):
+                mock.patch.object(ready, "active", return_value=(True, None)), \
+                mock.patch.object(switchoff, "since", return_value=""):
             self.assertEqual(background.start_decision(cfg, auth, dict(dan, why="auto"), self.NOW), "start")
             self.assertEqual(background.start_decision(cfg, auth, dict(zed, why="auto"), self.NOW), "drop")
             self.assertEqual(background.switched_off(cfg, auth, dan, self.NOW), "")

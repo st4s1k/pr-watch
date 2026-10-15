@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Move-out, part 4: the queue and the starts
+Next: Move-out, part 5: the rest
 Next bug: test_devstart.DevStart.test_three_running_or_starting_are_the_limit_and_a_reason fails on v1.167.8.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -128,8 +128,9 @@ item says its size and kind after its title; a new item goes in by the same rule
    prwatch.save_config into `bin/settings/` through Save's hook points that reviews hooks; claudedefaults.py into
    `bin/reviews/`. Part 3, the sessions' files: jobfiles.py, jobwait.py, firstprompt.py, readsnow.py, startsoon.py,
    sessionend.py and rogue.py into `bin/reviews/`; what they read of background.py comes in as a Top until part 4.
-   Part 4, the queue and the starts: background.py's queue, starts and turn. Part 5, the rest: background.py's reopen,
-   save_sessions, the timer and its command line, review-status.py's loop, and shortpass.py's old names.
+   Part 4, the queue and the starts: background.py's queue, starts and turn. Part 5, the rest: background.py's Stop
+   and Close, Review now, reopen, save_sessions, the timer, the listing and its command line, review-status.py's loop,
+   and shortpass.py's old names.
    skillfiles.py and skillsync.py go with "skills, the rest": skillsync needs skillclash.py, skilltaken.py and
    channelsgone.py, which move there.
    Part 1 built 2026-10-15: Claude in core (the tmux and claude calls with their stand-in, the messenger, the window's
@@ -142,6 +143,11 @@ item says its size and kind after its title; a new item goes in by the same rule
    `readsnow.py`, `startsoon.py`, `sessionend.py`, `rogue.py`), what they need of the top as a `Top` (`top.py`, the
    app's `bin/reviewstop.py`), their old names bound to it. Its tests, the 18 modules that cover the moved files, at
    `TEST_JOBS=4`: 4 + 17 min before, 15 + 11 min after (a load average near 150 during the first).
+   Part 4 built 2026-10-15: the queue and the starts (`bin/reviews/`: `queue.py`, `queueorder.py`, `startstep.py`,
+   `startpick.py`, `launch.py`, `folders.py`, `passend.py`, `turn.py`, `ready.py`), what they need of the top as the
+   Top's `QueueTop` (`topqueue.py`; the app's `bin/queuetop.py`), their old names in background.py bound to it. Its
+   tests, the 45 modules that cover background.py and the plugin's own, in four groups at `TEST_JOBS=4`: 17 min
+   before, 17 min after.
 
 
 

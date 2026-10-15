@@ -24,6 +24,7 @@ from core import files  # noqa: E402
 from core import git as coregit  # noqa: E402
 from core import runlocks  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from reviews import folders, startpick, startstep  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 LIMIT = 50                                             # git's own limit of packs (gc.autoPackLimit)
@@ -94,7 +95,7 @@ class OwnClone(Folder):
         self.assertEqual((self.setting("gc.auto"), self.setting("maintenance.auto")), ("0", "false"))
 
     def test_a_pass_s_checkout_turns_it_off(self):
-        """bin/background.py's checkout(): the folder a pass runs in, made and fetched."""
+        """bin/reviews/folders.py's checkout(): the folder a pass runs in, made and fetched."""
         with mock.patch.object(background.prwatch, "gh_text", side_effect=self.gh_text):
             self.assertEqual(background.checkout({"state_dir": self.state}, API), self.where)
         self.assertEqual((self.setting("gc.auto"), self.setting("maintenance.auto")), ("0", "false"))
@@ -257,17 +258,17 @@ class AtAPassStart(InCheck):
     def start(self):
         entry = {"repo": "api", "pr": 7, "why": "auto"}
         with contextlib.ExitStack() as stack:
-            for target, name, value in ((background, "slots", ({}, {}, set())),
+            for target, name, value in ((startstep, "slots", ({}, {}, set())),
                                         (background.pausepass, "go_on_next", []),
-                                        (background, "take_next", (API, entry)),
+                                        (startpick, "take_next", (API, entry)),
                                         (background.preparing, "mark", None),
-                                        (background, "checkout", self.where),
+                                        (folders, "checkout", self.where),
                                         (background.prwatch, "off_state", False),
-                                        (background, "waiting_line", "its line"),
+                                        (startpick, "waiting_line", "its line"),
                                         (background.prwatch, "reread", (self.config, API)),
-                                        (background, "switched_off", "")):
+                                        (startpick, "switched_off", "")):
                 stack.enter_context(mock.patch.object(target, name, return_value=value))
-            stack.enter_context(mock.patch.object(background, "own_copy", side_effect=Stop))
+            stack.enter_context(mock.patch.object(folders, "own_copy", side_effect=Stop))
             with self.assertRaises(Stop):
                 background.start_next(self.config, {}, background.prwatch.clock())
 

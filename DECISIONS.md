@@ -2318,13 +2318,19 @@ shipped is in `CHANGELOG.md`.
   PR Watch writes them in a file of the session's own (`<state_dir>/devgrants/<session>.json`), outside its folders,
   and the guard reads that file at each call (bin/devcheckouts.py). The session that implements a ticket has it
   from its launch too. Its folders are its worktree and its ticket's folder; its own branch has the ticket's key (the
-  claim keeps others off it). The guard reads plain commands as Bash does; it is no sandbox. A path it cannot tell
+  claim keeps others off it). A story built as itself also holds the keys of its subtasks, whoever's: PR Watch reads
+  them from Jira at the launch (never from the ticket's folder, which the session writes), so it may push a
+  subtask's branch; a key outside the story stays refused. A subtask's session holds its own key only. Every ticket
+  session's limits name its file in `devgrants/` from its launch, so PR Watch can widen a running guard; its end drops
+  the file. The guard reads plain commands as Bash does; it is no sandbox. A path it cannot tell
   is refused for a write, and what a script does inside is not seen. A call it cannot read, or fails on, is refused.
   The session never writes to Jira. Not even the move to In Progress: PR Watch makes that move itself, so the guard
   allows no Jira write at all.
   Why: a critic and a rival designer argued over the first draft of "Start on a ticket" (specs/mytickets-design.png).
   They put a guard hook in place of words for the limits. The maintainer, 2026-10-09: "I'll leave it up to you to
-  improve and brainstorm about it".
+  improve and brainstorm about it". The subtasks' keys and the file at launch: on 2026-10-15 a story's session built
+  its subtask on the subtask's branch, the guard refused the push, and nothing could widen its limits while it ran.
+  The maintainer: "why are you doing my PR Watch app's job?" (the fix belongs in the app).
 
 - **Nobody else on the ticket: PR Watch starts only on a ticket nobody is on, and your claim stops its session.**
   Someone is on a ticket when your PR or a teammate's open PR names its key, or a Claude session of yours is on it.

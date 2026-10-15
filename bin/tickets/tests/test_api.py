@@ -16,8 +16,8 @@ from tickets.tests.test_start import SITE, FakeActs, row  # noqa: E402
 import typecheck  # noqa: E402
 
 GIVES = ["answer", "ask", "before_push", "checked", "claim", "extra", "folder", "follow", "move_repo", "opened",
-         "register", "routes", "session_of", "settle_start", "start_record", "step", "taken", "unclaim", "work",
-         "working_in"]
+         "register", "routes", "session_of", "settle_start", "start_record", "step", "subtasks_of", "taken",
+         "unclaim", "work", "working_in"]
 
 
 class Contract(unittest.TestCase):
@@ -86,6 +86,19 @@ class Starts(unittest.TestCase):
         self.assertEqual(api.start_record(state, "ABC-1")["state"], "started")
         self.assertEqual((api.folder(state, "ABC-11"), api.PLAN), (os.path.join(state, "tickets", "ABC-11"), "plan.md"))
         self.assertRaises(ValueError, api.folder, state, "../x")
+
+    def test_a_story_s_subtasks_are_read_from_jira_whoever_s_they_are(self):
+        found = {"issues": [{"key": "ABC-11", "fields": {}}, {"key": "ABC-12", "fields": {}}], "isLast": True}
+        config = {"jira_site": SITE}
+        kit = Kit(jira=fakes.Jira({search.SEARCH: found}))
+        self.addCleanup(kit.close)
+        self.assertEqual(api.subtasks_of(kit, config, "ABC-1"), ["ABC-11", "ABC-12"])
+        self.assertEqual(kit.jira.calls[0][2]["jql"], "parent = ABC-1 ORDER BY Rank ASC")
+        self.assertRaises(ValueError, api.subtasks_of, kit, config, "ABC-1 OR project = X")
+        unsigned = Kit(jira=fakes.Jira({search.SEARCH: found}, signed=None))
+        self.addCleanup(unsigned.close)
+        self.assertEqual((api.subtasks_of(unsigned, config, "ABC-1"), unsigned.jira.calls), ([], []),
+                         "no Jira login: none, nothing asked")
 
 
 if __name__ == "__main__":

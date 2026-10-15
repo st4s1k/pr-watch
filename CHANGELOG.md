@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's session may push the branch of a subtask of that story
+
+- **Fixed** PR Watch's session on a story built as itself may now push a branch named for one of the story's
+  subtasks. PR Watch reads them from Jira when the session starts. A branch of any other ticket is still refused.
+- **Changed** Every session on a ticket now starts with a file of what PR Watch gives it later. So PR Watch can widen
+  its limits while it runs. A session started before this release keeps its old limits: press Stop, then Resume.
+
 ## v1.172.10 · 2026-10-15
 
 ### Move-out: the sessions' files

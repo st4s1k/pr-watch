@@ -57,8 +57,9 @@ Its modules have one job each:
 ## The files it owns
 
 None. Its limits travel in the hook's command line, out of the session's reach. Their `more` file is PR Watch's
-(`<state_dir>/devgrants/<session>.json`, `bin/devcheckouts.py`): outside the session's folders, so the guard refuses
-its writes there.
+(`<state_dir>/devgrants/<session>.json`: Auto-fix's session is given other PRs' worktrees there, `bin/devcheckouts.py`;
+every session on a ticket names one from its launch, `bin/ticketstart.py`): outside the session's folders, so the
+guard refuses its writes there. A story's session holds its subtasks' keys too, read from Jira at its launch.
 
 ## Its tests
 

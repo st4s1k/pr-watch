@@ -10,12 +10,14 @@ never your checkout; a Resume takes up the one there), in a window on PR Watch's
 ticket's dev session (bin/ticketsession.py), so no second one starts there. It follows PR Watch's skill pr-implement
 (reads, plans, asks you, waits for Build it), with the model of Settings › Reviews › Model per review's "Implementing
 a ticket" (bin/reviews/models.py), and PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
-folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name, never
-merges and never writes to Jira. Your instructions (Settings › Tickets) come on top of the skill: written to the
+folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name (a story
+built as itself: also a key of its subtasks, read from Jira at the launch, story_keys()), never merges and never writes
+to Jira. Its guard reads the file of what PR Watch gives it after its launch (devhands.grants_path()), which its end
+drops. Your instructions (Settings › Tickets) come on top of the skill: written to the
 ticket's folder as instructions.md at each start, the first prompt names that file; one whose file is gone stops the
 start, and the row says which (bin/tickets/extraprompt.py). Its start and end are lines in sessions.log (Activity's models of the week), its
 end written here (ended(), close()), as no review record holds it. A story's next subtask, once the one before is
-over, gets a new session in the same worktree (bin/tickets/subtasks.py): the guard's limits name one ticket.
+over, gets a new session in the same worktree (bin/tickets/subtasks.py): the guard's limits name one subtask.
 A session your user named another repo for (`pr-watch-ctl.sh repo`, bin/tickets/repomove.py) moves: its start ends
 the old session, removes its worktree when it holds no work of its own, and starts in the named repo, its first prompt
 a Resume that says why and to read the notes first. register(host) gives the watcher's check that turn
@@ -63,6 +65,15 @@ MOVED = "Resume: your user named {repo} as the repo for it, so pr-watch moved it
 NOTES_FIRST = ("A session of pr-watch's began it in {old}: read its notes, $WORK/notes.md, first. Its plan was for {old} "
                "and is gone. ")
 MOVED_OFF = "your user named {repo}: pr-watch moved its session there"   # the old session's end in sessions.log
+UNLISTED = "{key}: its session's guard holds {key} only: Jira did not list its subtasks ({why})"
+
+
+class Hands(devhands.Hands):
+    """devhands.Hands with the one Jira read a start on a ticket makes; run() takes another for the tests."""
+
+    def subtasks(self, config, key):
+        """The keys of `key`'s subtasks, whoever's, from Jira now (tickets.subtasks_of())."""
+        return tickets.subtasks_of(prwatch.HOST, config, key)
 
 
 def window_name(repo_name, story):
@@ -103,7 +114,7 @@ def spawn(config, story):
 def run(config, story, now=None, hands=None):
     """The story's start, claimed by Start ("starting"): (True, what it did) or (False, why). A why is kept as the
     start's failure, which the row says with Start again; what broke unforeseen is also a warning in Errors."""
-    hands, now = hands or devhands.Hands(), now or prwatch.clock()
+    hands, now = hands or Hands(), now or prwatch.clock()
     held = tickets.start_record(config["state_dir"], story)
     if held.get("state") != "starting":
         return False, "not claimed"
@@ -140,6 +151,21 @@ def leave(config, held, hands):
         hands.leave(old["where"])
 
 
+def story_keys(config, story, held, hands):
+    """The keys the session's guard takes as its own: the ticket's; for a story built as itself, its subtasks' too,
+    read from Jira at the launch, so it may push a subtask's branch (on 2026-10-15 a story's session built its subtask
+    on the subtask's branch, and the guard refused the push). A subtask's session holds its own key: the story's other
+    subtasks get sessions of their own. Jira that cannot say leaves the ticket's key, with why in actions.log."""
+    key = held["key"]
+    if key != story:
+        return [key]
+    try:
+        return list(dict.fromkeys([key, *hands.subtasks(config, key)]))
+    except Exception as failure:                          # Jira down or its login refused: the start goes on
+        prwatch.log_action(config["state_dir"], UNLISTED.format(key=key, why=prwatch.one_line(failure, 160)))
+        return [key]
+
+
 def begin(config, story, held, now, hands):
     """The steps of a start, cheapest first: the started record. Raises Refused with why. A move's old session ends
     only after every step that can refuse, just before the launch."""
@@ -152,9 +178,10 @@ def begin(config, story, held, now, hands):
     except tickets.Gone as gone:                          # read fresh at each start: no start without it
         raise devhands.Refused(str(gone)) from None
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
-    limits = guard.limits([where, folder], keys=[held["key"]], jira_site=config.get("jira_site") or "")
-    flags, model = reviews.model_chosen(config, reviews.IMPLEMENTING)
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
+    limits = guard.limits([where, folder], keys=story_keys(config, story, held, hands),
+                          jira_site=config.get("jira_site") or "", more=devhands.grants_path(config, session))
+    flags, model = reviews.model_chosen(config, reviews.IMPLEMENTING)
     leave(config, held, hands)
     hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where, extra), limits,
                  flags)
@@ -169,6 +196,12 @@ def window(config, key):
     if not record or record.get("state") != "started" or not tmux.alive(record["tmux"]):
         return None
     return {"name": record["tmux"], "session": record["session"], "attach": tmux.attach_command(record["tmux"])}
+
+
+def drop_grants(config, record):
+    """What its session was given after its launch goes, with it (devhands.drop_grants())."""
+    if record.get("session"):
+        devhands.drop_grants(config, record["session"])
 
 
 class Acts:
@@ -189,12 +222,14 @@ class Acts:
         if how:
             tmux.kill(record["tmux"])
             reviews.session_ended(config, {"tmux": record["tmux"]}, how)
+            drop_grants(config, record)
         return how
 
     def close(self, config, record, why):
         """Its session ends, `why` its end in sessions.log: the story's next subtask takes its worktree, which stays."""
         tmux.kill(record["tmux"])
         reviews.session_ended(config, {"tmux": record["tmux"]}, why)
+        drop_grants(config, record)
 
     def mine(self, config, key, repo, name, prompt):
         """Start in my session: your own session on the ticket, in your folder (bin/ticketmine.py)."""

@@ -12,8 +12,8 @@ you (left.py); move_repo() moves it to the repo your user named (repomove.py); c
 (who.py). Your instructions, Settings › Tickets' list of your own rules and skills (instructions.py), have their own
 addresses; extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in
 my session, a row's menu item, opens your own session on the ticket with the skill picked there (mysession.py).
-folder(), start_record(), settle_start() and session_of() are what a start of PR Watch's session takes from it
-(bin/ticketstart.py: the ticket's folder and the story's kept start, starts.py)."""
+folder(), start_record(), settle_start(), session_of() and subtasks_of() are what a start of PR Watch's session takes
+from it (bin/ticketstart.py: the ticket's folder, the story's kept start, starts.py, and its subtasks from Jira)."""
 from __future__ import annotations
 
 import sys
@@ -24,7 +24,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, extraprompt,  # noqa: E402
                      failures, family, fields, flow, instructions, keys, left, mysession, own, pick, plan, read,
-                     repomove, start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
+                     repomove, search, start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -163,6 +163,13 @@ def settle_start(state_dir: str, story: str, was: dict, value: dict | None) -> b
 def session_of(state_dir: str, key: str) -> dict | None:
     """The start of PR Watch's session on ticket `key`, its story's for a subtask, or None when none works on it."""
     return starts.of(state_dir, key, read.story_of(state_dir, key))[1]
+
+
+def subtasks_of(host: Host, config: dict, story: str) -> list:
+    """The keys of `story`'s subtasks, whoever's, read from Jira now (search.subtasks()): the guard of PR Watch's
+    session on the story lets it push their branches too. [] with no Jira login. ValueError for a key that is no Jira
+    key; raises core/jira.py's Failed."""
+    return search.subtasks(host, read.site_of(config), story) if read.signed(host, config) else []
 
 
 def extra(state_dir: str, repo: str, folder: str, skill: str) -> str:

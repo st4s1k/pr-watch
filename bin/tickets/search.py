@@ -2,7 +2,8 @@
 old /search is retired) page by page with its nextPageToken: every one, cut only at a hard limit of PAGES pages. Each
 issue becomes one row of facts (row()); the tab's words are view.py's. What acts on a ticket (Plan, Build, Start)
 takes the ones not done (not_done()). One more search reads the stories of your open subtasks and all their subtasks,
-with whose each one is (family()): the tab draws a story's subtasks under it, for the grouping only."""
+with whose each one is (family()): the tab draws a story's subtasks under it, for the grouping only. subtasks() reads
+one story's subtasks, whoever's, for the guard of PR Watch's session on it (bin/ticketstart.py)."""
 from __future__ import annotations
 
 import sys
@@ -10,9 +11,11 @@ from datetime import datetime, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
+from tickets import keys  # noqa: E402
 
 JQL = "assignee = currentUser() ORDER BY Rank ASC"
 FAMILY = "key in ({keys}) OR parent in ({keys}) ORDER BY Rank ASC"   # stories and their subtasks
+SUBTASKS = "parent = {key} ORDER BY Rank ASC"          # one story's subtasks
 SEARCH = "/rest/api/3/search/jql"
 PAGE = 100                                             # issues per page: Jira's most
 PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
@@ -136,6 +139,12 @@ def family(host: Host, site: str, ids: dict, rows: list) -> list:
     found = issues(host, site, ids, FAMILY.format(keys=", ".join(keys)), ("assignee",))
     return [dict(row(issue, site, ids), assignee=((issue.get("fields") or {}).get("assignee") or {}).get("displayName")
                  or "") for issue in found if issue["key"] not in yours]
+
+
+def subtasks(host: Host, site: str, key: str) -> list:
+    """The keys of story `key`'s subtasks, whoever's, done or not, in rank order: one search, every page. ValueError
+    for a key that is no Jira key (it would change the search); raises core/jira.py's Failed."""
+    return [issue["key"] for issue in issues(host, site, {}, SUBTASKS.format(key=keys.checked(key)))]
 
 
 def story(row: dict) -> str | None:

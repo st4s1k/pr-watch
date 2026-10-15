@@ -60,6 +60,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `start_record(state_dir, story)` | the story's start as kept: its `state` (`starting` once Start claimed it, `started`, `failed`, `ended`) and the ticket it works on, `key`; `{}` with none (`starts.py`) |
 | `settle_start(state_dir, story, was, value)` | the story's start set to `value` (None: none) while it is still `was`; `False` when it was given up or changed meanwhile (`starts.py`; `bin/ticketstart.py`) |
 | `session_of(state_dir, key)` | the start of PR Watch's own session on the ticket, its story's for a subtask, or None: Open terminal's (`starts.py`; `bin/ticketstart.py`) |
+| `subtasks_of(host, config, story)` | the keys of the story's subtasks, whoever's, read from Jira now; `[]` with no Jira login: the guard of PR Watch's session on the story lets it push their branches too (`search.py`; `bin/ticketstart.py`) |
 | `opened(state_dir, key)` | the session Start in my session opened last on the ticket, `{session, name, tmux, where, repo, skill, at}`, or None: Open terminal's (`mysession.py`, `bin/ticketmine.py`) |
 | `checked(key)` | the key, or `ValueError` for one that is no Jira key |
 | `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`). Its branches are the last look's; Start looks again first (`branches.one()`), and Resume leaves out its own session's branch and PR |

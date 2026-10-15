@@ -10,9 +10,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The tests job stopped at 03:08 and nothing started it again: v1.172.9 and v1.172.10 have no full test run.** *(S · bug)* Seen 2026-10-15 20:20. queue.log's last tests line is "03:08 tests v1.172.8: the full suite, beside the builds", with no passed or failed after it. state/tests-job.json still says running v1.172.8 since 03:08. There is no tmux session pr-watch-tests and no tests/run.sh process. Lead: the restarts at 18:45 and 19:30 named only pr-watch-queue, pr-watch-bugs and pr-watch-tools-runner ("restart on the new files"), and the watchdog's hang rule did not catch a job whose session is gone. Fix: a restart starts the tests job again too, and the watchdog starts it when its session is gone, whatever its file says. While it does not run, its card on the board has a Start button, never a command to type (it said "Start it with run-queue.sh start"; the maintainer, 2026-10-15: "why didn't you just pause it, instead of stopping it, this way I could restart it with a button"). Started by hand 21:11 the same day. Test: with tests-job.json at running and no pr-watch-tests session, one watchdog look starts the tests job and says so in queue.log.
-2. **The TEST FIRST note tells a move-out to test once, after the move, as runner/prompt.md already does.** *(S · bug)* runner/ts/buildloop.ts's TEST_LATER note overrides prompt.md step 3 and still says a move-out runs its covering tests "before and after". The maintainer said "yes" on 2026-10-15 to dropping the run before the move (18 of part 4's 87 minutes): prompt.md and DECISIONS.md changed (713b268d), the note did not. Fix: the note says "after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15)". Test: buildloop.test.mjs's TEST FIRST check matches the new words and no "before and after".
-3. **Commits to dev/ get the personal and company strings check that PR Watch's tests run.** *(S · bug)*
+1. **The TEST FIRST note tells a move-out to test once, after the move, as runner/prompt.md already does.** *(S · bug)* runner/ts/buildloop.ts's TEST_LATER note overrides prompt.md step 3 and still says a move-out runs its covering tests "before and after". The maintainer said "yes" on 2026-10-15 to dropping the run before the move (18 of part 4's 87 minutes): prompt.md and DECISIONS.md changed (713b268d), the note did not. Fix: the note says "after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15)". Test: buildloop.test.mjs's TEST FIRST check matches the new words and no "before and after".
+2. **Commits to dev/ get the personal and company strings check that PR Watch's tests run.** *(S · bug)*
    2026-10-15: nine dev/ files gained strings that tests/run.sh refuses: a test process id of the user id, a company
    word in the name-check tests and their docs, a login in a memory note, a host name in the notes. No tools check
    runs that check, so it showed only when an app item's test_docs ran: item a18b80f waited for a fix session, which
@@ -22,12 +21,12 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    dev/notes and dev/memory commits get it too. A refused commit names the file and the line.
    Tests: a tools item that adds the user id as a test process id fails the tools' check; a notes commit with the host
    name is refused by the hook; a clean commit passes both.
-4. **A push of only design documents (dev/specs/) is no Tools release on the Released card.** *(S · polish)* The maintainer, 2026-10-15, seeing "Tools 21:42 · Spec: each runner plans on Opus and builds on Sonnet" under Released, asked "where is it visible, configurable?": it read as shipped, but only the spec had been pushed. To "leave design-only pushes out of Released, as queue and notes pushes are": "ok".
+3. **A push of only design documents (dev/specs/) is no Tools release on the Released card.** *(S · polish)* The maintainer, 2026-10-15, seeing "Tools 21:42 · Spec: each runner plans on Opus and builds on Sonnet" under Released, asked "where is it visible, configurable?": it read as shipped, but only the spec had been pushed. To "leave design-only pushes out of Released, as queue and notes pushes are": "ok".
    Where: dev/devboard/hooks/reader/boardreleases.ts. Beside SKIP (which reads the subject), a commit whose files all sit under dev/specs/ is none; its files are already read per commit (`const [head = '', ...files] = block.split('\n')`). A commit that changes a spec and code still counts as "Tools". The comment at the file's top names specs beside queue, memory and notes.
    Test: in the reader's test, a commit touching only dev/specs/x.md gives no release; one touching dev/specs/x.md and dev/runner/ts/a.ts gives "Tools".
-5. **The board's model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku, each with its version and its line.** *(M · feature)* The maintainer, 2026-10-15, showing /model beside the board's list (default (Opus 5.5), sonnet, opus, haiku, fable, best, sonnet[1m], opus[1m], fable[1m], opusplan): "why are not these models used in dropdowns for board and app? as in /model command", then "queue both". Today the list is Claude Code's config options (hooks/register.tsx: `$.config.list()`'s `model` row), short names with no versions; only default gets one (hooks/reader/defaultmodel.ts). What you'll see in each runner's model dropdown: five rows in /model's order, "Default (recommended)", "Opus", "Fable", "Sonnet", "Haiku", each with "Opus 5.5 · Best for everyday, complex tasks" and so on after it, dim; the box shows the name and its version ("Opus · Opus 5.5"); best, opusplan and the [1m] ones are gone. Each version, known not guessed: what the latest session on that alias ran with (defaultmodel.ts's way, for every alias), then ~/.claude.json's `additionalModelOptionsCache` (Fable's label and line), then a small table in the board's code. A runner set by hand to a value not on the list keeps it, shown as it is. Where: hooks/register.tsx, hooks/reader/defaultmodel.ts, the runners' settings component (hooks/components/SessionSettings.tsx), devboard/.claude-plugin/plugin.json's version (minor). Test: the list holds the five in order with versions; a session's model id wins over the table; the cache's Fable line is used; a hand-set value outside the list still shows.
+4. **The board's model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku, each with its version and its line.** *(M · feature)* The maintainer, 2026-10-15, showing /model beside the board's list (default (Opus 5.5), sonnet, opus, haiku, fable, best, sonnet[1m], opus[1m], fable[1m], opusplan): "why are not these models used in dropdowns for board and app? as in /model command", then "queue both". Today the list is Claude Code's config options (hooks/register.tsx: `$.config.list()`'s `model` row), short names with no versions; only default gets one (hooks/reader/defaultmodel.ts). What you'll see in each runner's model dropdown: five rows in /model's order, "Default (recommended)", "Opus", "Fable", "Sonnet", "Haiku", each with "Opus 5.5 · Best for everyday, complex tasks" and so on after it, dim; the box shows the name and its version ("Opus · Opus 5.5"); best, opusplan and the [1m] ones are gone. Each version, known not guessed: what the latest session on that alias ran with (defaultmodel.ts's way, for every alias), then ~/.claude.json's `additionalModelOptionsCache` (Fable's label and line), then a small table in the board's code. A runner set by hand to a value not on the list keeps it, shown as it is. Where: hooks/register.tsx, hooks/reader/defaultmodel.ts, the runners' settings component (hooks/components/SessionSettings.tsx), devboard/.claude-plugin/plugin.json's version (minor). Test: the list holds the five in order with versions; a session's model id wins over the table; the cache's Fable line is used; a hand-set value outside the list still shows.
    Confirmed: the maintainer, 2026-10-15: "queue both".
-6. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -59,7 +58,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-7. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
+6. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
    normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0), "I wanna be able to hover and open on these
    as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up", then
    "Yes, build it" to this: (1) each row of "Your pr-watch sessions" lights under the pointer and a click opens it live
@@ -77,7 +76,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the six; End never kills a pid whose record no longer matches; Clean up never lists a session named by hand or a
    busy one. Docs: README's devboard part and specs/devboard.md's Sessions part. Board version: minor.
 
-8. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+7. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -99,7 +98,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-9. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+8. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1034,3 +1033,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   (an old settings file reads in the new shape), Watch names the stage, and an item's cost adds its plan and failed
   builds. The runners take it at their restart; the board reloads by itself. After a week: cost, time, parks and stops
   against the week before, told in %.
+- **The tests job stopped at 03:08 and nothing started it again: v1.172.9 and v1.172.10 have no full test run.** *(S ·
+  bug)* ae5973e: The watchdog now starts the tests job whenever its session is gone, whether it saw it running or not
+  and whatever tests-job.json says, and says so in queue.log; a restart (and its wait) starts it too, unless you turned
+  it off with stop-tests. New run-queue.sh start-tests. On the board, a Tests job card that does not run has a Start
+  button in place of Pause, no command to type (board 1.49.1, live at the board's reload; the runner side at the
+  runners' restart).

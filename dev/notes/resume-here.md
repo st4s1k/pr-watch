@@ -24,14 +24,18 @@
    /private/tmp/claude-501/-Users-skim-Workspace-pr-watch/91a69b57-2b77-4eca-84cb-908e29018f06/scratchpad/moveout-resume.txt
    (and .err). Ends READY <sha>: `dev/run-queue.sh ship <sha>`, then `dev/run-queue.sh resume queue`. Fails: resume
    anyway (the runner keeps the folder's work on a branch stopped/dev-<time> and builds afresh).
-2. Worktree ../pr-watch-work/hand-board, branch hand/bug-lane-paused: 6aa4bbeb, the bug lane's title says paused while
-   paused (board 1.45.1, every board check passes). Merge once the tools item in flight lands (state/tools-flight.json),
-   then its work.md Done line, then remove the worktree.
-3. Next there, test first: runner/ts/session.ts OFFLINE lacks claude's words for a lost login, "Failed to authenticate:
-   OAuth session expired and could not be refreshed"; so the tools build parked and the build lane stopped instead of
-   going on. Add them; test in runner/ts/tests/session.test.mjs by line 200.
-4. Waits for the maintainer's yes: descriptive session names (over pr-watch-ef and pr-watch-e0: "I want normal,
-   descriptive names/suffixes"). `claude --name` exists: the runners can name theirs.
+2. Worktree ../pr-watch-work/hand-board, branch hand/bug-lane-paused, three commits, tested first: 6aa4bbeb the bug
+   lane's title says paused while paused (board 1.45.1); 310941ae the build lane's "Last release" is PR Watch's own,
+   not "Tools" (1.45.2); then runner/ts/session.ts counts "Failed to authenticate" (an expired login) as the login
+   down, so a cut-off session goes on when green. Full check started 03:15. Merge once the tools item in flight lands
+   (state/tools-flight.json), a work.md Done line each, push, remove the worktree.
+3. Waits for the maintainer's yes, one Sessions card item (dev/work.md, then build): rows of your sessions and the
+   other sessions light and open live like the runners' (runner/follow.py by pid, register.tsx sessionScript);
+   "+ N other Claude sessions on this Mac" becomes a fold listing them; End on each (asks first) and Clean up on the
+   title (ends the idle ones not named by hand, one question); runner sessions named by job with `claude --name`
+   (pr-watch-build, -bugfix, -tools, -docs, -triage, -doctor); a made-up name shown as its first request. The
+   maintainer: "I want normal, descriptive names/suffixes", "I wanna be able to hover and open on these as well",
+   "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up".
 
 Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
 Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).

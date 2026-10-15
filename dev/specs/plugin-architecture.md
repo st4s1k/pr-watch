@@ -54,6 +54,43 @@ PR Watch the same way:
   did (GitHub calls, files, messages). A feature's tests use only the kit: seconds, no install, no Chrome, no other
   feature. The host's own tests check the hook points once.
 
+## Add-ons: plugins on top of a plugin (2026-10-15)
+
+The maintainer, 2026-10-15: "should we have plugins within plugins? given that some of them like review consist of
+multiple parts, coming back to that lego analogy, composable features", then "yes" to: compose them, keep the folders
+flat. A big plugin such as reviews becomes a small base plus add-ons, each one job, each on or off on its own.
+
+- **A plugin may offer hook points of its own.** Its `api.py` has `POINTS`, each a written contract as core's are,
+  named after it (`reviews.step`). The host takes them when the plugin registers. Core's `POINTS` keeps only the
+  host's own: `rebase.done` moves to `bin/rebase/api.py`.
+- **An add-on is a plugin like any other**, in its own folder `bin/<name>/`, never inside another (`bin/reviewlock/`,
+  not `bin/reviews/lock/`). Its `api.py` names what it needs: `NEEDS = ("reviews",)`. It hooks only core's points
+  and those of what it needs, and imports only their `api`.
+- **Off goes down the line.** The host registers plugins in need order. One whose need is off is not registered:
+  Reviews off turns its add-ons off. An add-on with a switch of its own shows in Settings under what it needs,
+  greyed with "needs Reviews" while that is off; the reviews split adds no switches (none asked for).
+- **Shallow:** an add-on may need another add-on, two levels at most. Deeper fails the layers test.
+- **The layers test** (`tests/test_layers.py`) also fails a hook on a point of a plugin not in `NEEDS`, an import of a
+  plugin not in `NEEDS`, and a circle of needs.
+- **Tests stay alone:** an add-on's tests fire its need's points with fixture data on the kit
+  (`kit.fire("reviews.step", …)`); they never run reviews itself.
+
+Reviews, the first split (after the move-out's parts land, so nothing moves twice):
+
+- `reviews`, the base: a pass and its six steps, its loop, a PR's mark, the records, the switches that take PRs off
+  the queue, the queue itself. Offers `reviews.step` (a pass moved to a step), `reviews.end` (a pass ended, and how).
+- `reviewlock`, add-on: the "reviewing" lock on GitHub, its body, stepper and workflow tables (`lockbody.py`,
+  `stepper.py`, `workflows.py`). Hooks `reviews.step` and `reviews.end`.
+- `reviewcard`, add-on: what the reviewing card shows and what the review did (`passcard.py`, `actions.py`). Hooks
+  `card.parts` and `reviews.step`.
+- `sessions`, a plugin of its own, not an add-on: what every Claude session PR Watch starts shares, the model per
+  kind, Claude Code's defaults, `sessions.log`, memory, the tool-call checks (`models.py`, `claudedefaults.py`,
+  `history.py`, `memory.py`, `calls.py`). Reviews, the fix sessions and the ticket sessions all need it.
+
+Order: the build in flight ("Move-out: reviews, part 2: the sessions") goes on as specced. Then one item gives the
+host offered points, `NEEDS`, the layers test's rules and the kit's `fire`; "Move-out: reviews, the rest" lands in
+`bin/reviews/` as queued; then the reviews split moves the add-ons' modules out of it.
+
 ## Tests
 
 - Each feature's tests run alone in seconds: no install, no dashboard start, no Chrome (fakes from core).

@@ -33,6 +33,16 @@ An hourly job of this session (CronCreate, at :23) runs the overnight watch: it 
 4. Queued in dev/inbox/tools/ at 03:14 (the maintainer: "Yes, build it"): the Sessions card opens, lists, ends and names
    every session (M); and the Build row's own times, never an older build's (S: a hand ship has no READY line of its
    own, so flight.ts took last night's 03:19 – 06:55).
+5. Usage (the maintainer, 03:20: "I want at least 20% left for my work"): the week was 74 % at 03:20. Stopgap gate.json
+   {"points":37,"resume":false,"on":true}: builds wait past about 77 % now, 80 % at 08:00 (the line rises with the
+   calendar, so it must go before Friday). Before tonight: {"points":30,"resume":false,"on":false,"budget":80}.
+   Queued: the gate's "keep" floor (inbox/tools/01-…), then gate.json gets {"keep": 20} on what was there before.
+   The hourly watch pauses every runner (`dev/run-queue.sh pause`) if the week passes 78 %.
+6. The tests job is off for tonight (`run-queue.sh stop-tests`, 03:18; start turns it on); its Pause button is queued
+   (inbox/tools/02-…).
+7. The hand branch's last full check said "FAILED: types readers" (its details cut off); a rerun of those two parts
+   was going at 03:22 (../pr-watch-work/hand-board/dev/devboard: `./check.sh --no-update types readers`). Fix, then
+   merge as in 1.
 
 Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
 Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).

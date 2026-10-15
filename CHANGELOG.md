@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Two tests that read the action log too early now wait for its line
+
+- **Fixed** Nothing changes for you, only tests. Two `test_sessions.PrivateReview` tests failed about 1 run in 3 on a busy Mac. They read `actions.log` before the private review wrote its line there.
+- **Fixed** The tests now wait for the line, up to a few seconds. The review's code stays as it was.
+
 ## v1.174.3 · 2026-10-15
 
 ### Fixed a reply on an Enterprise PR failing with 404 in a background pass

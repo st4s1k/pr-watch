@@ -25,7 +25,7 @@ import background  # noqa: E402
 import devhands  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketstart  # noqa: E402
-from tickets import extraprompt, instructions, plan, starts, work  # noqa: E402
+from tickets import extraprompt, instructions, plan, skillload, starts, work  # noqa: E402
 
 T0 = datetime(2026, 10, 9, 9, 0, tzinfo=timezone.utc)
 HELD = {"key": "ABC-11", "title": "Void the bets", "repo": "api", "why": "from the parent's PRs", "state": "starting",
@@ -61,10 +61,10 @@ class FakeHands:
         self.left.append(where)
         return True
 
-    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), resume=False):
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), system="", resume=False):
         self.refuse("launch")
         self.launched.append({"window": window, "where": where, "session": session, "name": name, "text": text,
-                              "limits": limits, "flags": list(flags), "resume": resume})
+                              "limits": limits, "flags": list(flags), "system": system, "resume": resume})
 
 
 class Run(unittest.TestCase):
@@ -161,6 +161,7 @@ class Run(unittest.TestCase):
         text = hands.launched[0]["text"]
         for said in ("implement ABC-11: Void the bets, a subtask of ABC-1", "pressed Start on My tickets",
                      "api (from the parent's PRs)", "never the person's own checkout", "Follow the pr-implement skill",
+                     "your user's instructions (instructions.md, when it is named below) win over it",
                      work.folder(self.config["state_dir"], "ABC-11"), ticketstart.PLAN_NOW):
             self.assertIn(said, text)
 
@@ -204,6 +205,26 @@ class Run(unittest.TestCase):
         self.assertIn(extraprompt.LINE.format(skill="pr-implement", path=page), hands.launched[0]["text"])
         with open(page) as written:
             self.assertIn("Money in cents.", written.read(), "the text itself: never on tmux's command line")
+
+    def test_its_system_prompt_file_holds_pr_implement_and_each_skill_your_instructions_name_before_its_first_tool_call(self):
+        home = os.path.join(self.tmp, "home")
+        for name, said in (("pr-implement", "PLAN-THEN-BUILD"), ("ticket-workflow", "BRANCH-IS-FEATURE-KEY")):
+            files.write_text(os.path.join(home, ".claude", "skills", name, "SKILL.md"), said + "\n")
+        with mock.patch.dict(os.environ, {"HOME": home}):
+            instructions.add(self.config["state_dir"], {"kind": "skill", "where": "", "value": "ticket-workflow"}, ["api"])
+            hands = FakeHands()
+            ticketstart.run(self.config, "ABC-1", T0, hands)
+        system = hands.launched[0]["system"]
+        self.assertEqual(system, os.path.join(work.folder(self.config["state_dir"], "ABC-11"), skillload.FILE))
+        with open(system) as loaded:
+            page = loaded.read()
+        self.assertLess(page.index("PLAN-THEN-BUILD"), page.index("BRANCH-IS-FEATURE-KEY"))
+
+    def test_a_start_without_the_skill_installed_launches_with_no_system_prompt_file(self):
+        with mock.patch.dict(os.environ, {"HOME": os.path.join(self.tmp, "empty")}):
+            hands = FakeHands()
+            ticketstart.run(self.config, "ABC-1", T0, hands)
+        self.assertEqual(hands.launched[0]["system"], "")
 
     def test_a_rules_file_that_is_gone_stops_the_start_before_its_worktree(self):
         rules = os.path.join(self.tmp, "coding-rules.md")

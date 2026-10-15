@@ -1,7 +1,7 @@
 """Your instructions (instructions.py, extraprompt.py, through api.py): the list Settings › Tickets keeps in
 <state_dir>/instructions/, a text saved as its own file, each change checked and in settings.log; at a start, every
-repo's first and then the repo's own, written to the ticket's folder fresh, a skill as checks only (pr-implement's
-steps hold), and a file that is gone stops the start (Gone). A temporary state folder and home; seconds."""
+repo's first and then the repo's own, written to the ticket's folder fresh, a skill of yours winning over pr-implement (only the
+guard's limits stand above it), and a file that is gone stops the start (Gone). A temporary state folder and home; seconds."""
 import os
 import shutil
 import sys
@@ -13,7 +13,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from kit import Kit  # noqa: E402
-from tickets import api, extraprompt, instructions  # noqa: E402
+from tickets import api, extraprompt, instructions, skillload  # noqa: E402
 
 REPOS = ["trading", "payments"]
 
@@ -144,25 +144,38 @@ class Extra(Folders):
         self.assertEqual(heads, ["## 1. Every repo: the file ~/Notes/coding-rules.md", "## 2. Every repo: the skill "
                                  "ticket-workflow", "## 3. trading: their text"], "the repo's own last: it wins")
         self.assertIn("Name tests after the rule they check.", page)
-        self.assertIn(extraprompt.AS_RULES.format(name="ticket-workflow", skill="pr-implement"), page,
-                      "a skill as rules, never its steps")
+        self.assertIn(extraprompt.OF_SKILL.format(name="ticket-workflow", skill="pr-implement"), page,
+                      "a skill of yours, loaded and winning")
         self.assertIn("Trading: money in cents.", page)
         self.assertNotIn("Payments", page)
-        self.assertIn("never merge, push to main or another branch", page, "the limits stay above them all")
+        self.assertIn("never merge, push to main or another branch than your own", page, "the limits stay above them all")
 
-    def test_a_skill_only_adds_checks_and_pr_implement_s_steps_hold(self):
+    def test_a_skill_of_yours_wins_over_pr_implement_and_only_the_guard_s_limits_stand_above_it(self):
         self.add("skill", "ticket-workflow")
         line = extraprompt.write(self.state, "trading", self.folder, "pr-implement", self.home)
         top, [(head, words)] = self.parts()
         self.assertEqual(head, "1. Every repo: the skill ticket-workflow")
-        self.assertIn("A skill is different: it only adds checks, and the pr-implement skill's steps hold over it", top)
-        self.assertIn("the pr-implement skill's steps hold", line, "the first prompt says so too")
-        self.assertIn("as rules only: what to look for and check", words)
-        self.assertIn("Where it says otherwise, the pr-implement skill's step holds.", words, "one line says so")
-        for step in ("the plan and the stop at planned", "the questions to your user", "the step and ask commands",
-                     "the branch, the push, the draft PR and Jira",
-                     "A decision record that differs from the ticket is still a question for your user"):
-            self.assertIn(step, words, "each of pr-implement's steps is named as unchanged")
+        self.assertIn("come on top of the pr-implement skill and win over it", top)
+        for decided in ("the branch's name", "commits", "the PR's title and description", "scope", "the order of the work",
+                        "what to check"):
+            self.assertIn(decided, top, "what yours decide is named: the PR's description too")
+        self.assertIn("Only pr-watch's limits stand above them", top)
+        self.assertIn("never merge, push to main or another branch than your own", top)
+        self.assertIn("Jira is written by pr-watch only", top)
+        self.assertIn("leave a step the guard refuses out, never try it", top)
+        self.assertNotIn("only adds checks", top + words + line, "the 2026-10-12 rule is replaced")
+        self.assertIn("win over it", line, "the first prompt says so too")
+        self.assertIn("loaded in your system prompt from the start", words)
+        self.assertIn("Where it differs from the pr-implement skill, the ticket-workflow skill wins.", words)
+
+    def test_where_a_skill_says_to_ask_or_wait_a_switch_of_pr_watch_s_that_is_on_wins(self):
+        self.add("skill", "ticket-workflow")
+        extraprompt.write(self.state, "trading", self.folder, "pr-implement", self.home)
+        top, [(_, words)] = self.parts()
+        for said in ("Build by itself", "Merge", "a Jira move set to by itself", "the switch wins",
+                     "With the switch off, ask on the ticket's row with the ask command"):
+            self.assertIn(said, top)
+        self.assertIn("to ask or wait for your user's word follow that rule", words)
 
     def test_a_text_added_after_a_skill_still_wins_where_they_differ(self):
         self.add("skill", "ticket-workflow")
@@ -173,7 +186,7 @@ class Extra(Folders):
                                                        "2. Every repo: their text"], "the text after the skill")
         self.assertEqual(parts[1][1].strip(), "Name the branch after the ticket only.", "a text as it is, no limit")
         self.assertIn("in this order: where two differ, the later one wins", top)
-        self.assertIn("A skill is different: it only adds checks", top, "the exception is a skill's alone")
+        self.assertIn("a file, a text and a skill alike", top, "a skill is no longer the lesser kind")
 
     def test_a_file_is_read_fresh_at_each_start(self):
         self.add("file", self.rules)
@@ -195,6 +208,74 @@ class Extra(Folders):
         open(os.path.join(self.folder, extraprompt.FILE), "w").close()
         self.assertEqual(extraprompt.write(self.state, "trading", self.folder, "pr-implement", self.home), "")
         self.assertFalse(os.path.exists(os.path.join(self.folder, extraprompt.FILE)))
+
+
+class Loaded(Folders):
+    """The skills a start loads into the session's system prompt (skillload.py), written to <folder>/skills.md."""
+
+    def setUp(self):
+        super().setUp()
+        self.folder = os.path.join(self.state, "tickets", "API-7")
+        os.makedirs(self.folder)
+        self.file(".claude/skills/pr-implement/SKILL.md", "---\nname: pr-implement\n---\nPLAN-THEN-BUILD-STEPS\n")
+        self.file(".claude/skills/ticket-workflow/SKILL.md", "---\nname: ticket-workflow\n---\nBRANCH-IS-FEATURE-KEY, "
+                  "check with `verify-changes` and write by `code-style-rules`.\n")
+        self.file(".claude/skills/verify-changes/SKILL.md", "---\nname: verify-changes\n---\nRUN-THE-SMALLEST-CHECK\n")
+        self.file(".claude/skills/code-style-rules/SKILL.md", "---\nname: code-style-rules\n---\nNO-FIELD-INJECTION\n")
+        self.file(".claude/skills/writing-std/SKILL.md", "---\nname: writing-std\n---\nPOINT-FIRST\n")
+
+    def loaded(self, repo="trading"):
+        path = skillload.write(self.state, repo, self.folder, "pr-implement", self.home)
+        self.assertEqual(path, os.path.join(self.folder, skillload.FILE))
+        with open(path) as page:
+            return page.read()
+
+    def test_pr_implement_and_each_skill_your_instructions_name_are_in_the_file_before_the_first_tool_call(self):
+        self.add("skill", "ticket-workflow")
+        page = self.loaded()
+        self.assertLess(page.index("PLAN-THEN-BUILD-STEPS"), page.index("BRANCH-IS-FEATURE-KEY"), "pr-implement first")
+        self.assertIn("## Skill: ticket-workflow", page)
+
+    def test_the_code_and_test_skills_a_named_skill_points_to_come_with_it_and_those_it_does_not_name_stay_out(self):
+        self.add("skill", "ticket-workflow")
+        page = self.loaded()
+        self.assertIn("RUN-THE-SMALLEST-CHECK", page, "verify-changes: the skill names it")
+        self.assertIn("NO-FIELD-INJECTION", page, "code-style-rules: the skill names it")
+        self.assertNotIn("POINT-FIRST", page, "writing-std: no loaded skill names it")
+
+    def test_with_no_skill_named_only_pr_implement_is_loaded(self):
+        self.add("text", "Money in cents.")
+        page = self.loaded()
+        self.assertIn("PLAN-THEN-BUILD-STEPS", page)
+        for other in ("BRANCH-IS-FEATURE-KEY", "RUN-THE-SMALLEST-CHECK", "NO-FIELD-INJECTION", "POINT-FIRST"):
+            self.assertNotIn(other, page)
+
+    def test_a_skill_of_another_repo_is_not_loaded(self):
+        self.add("skill", "ticket-workflow", "payments")
+        self.assertNotIn("BRANCH-IS-FEATURE-KEY", self.loaded("trading"))
+
+    def test_a_pointed_to_skill_that_is_not_installed_is_left_out_and_each_skill_comes_once(self):
+        self.add("skill", "ticket-workflow")
+        self.add("skill", "ticket-workflow", "trading")
+        shutil.rmtree(os.path.join(self.home, ".claude", "skills", "code-style-rules"))
+        page = self.loaded()
+        self.assertNotIn("NO-FIELD-INJECTION", page)
+        self.assertEqual(page.count("BRANCH-IS-FEATURE-KEY, check"), 1)
+
+    def test_a_pointed_to_skill_that_points_to_another_brings_it_whatever_the_order(self):
+        self.add("skill", "ticket-workflow")
+        self.file(".claude/skills/verify-changes/SKILL.md", "---\nname: verify-changes\n---\nRUN-IT, in `writing-std` words\n")
+        self.assertIn("POINT-FIRST", self.loaded(), "writing-std is named by verify-changes, which comes after it")
+
+    def test_a_start_with_pr_implement_gone_removes_an_old_skills_file(self):
+        self.loaded()
+        shutil.rmtree(os.path.join(self.home, ".claude", "skills", "pr-implement"))
+        self.assertEqual(skillload.write(self.state, "trading", self.folder, "pr-implement", self.home), "")
+        self.assertFalse(os.path.exists(os.path.join(self.folder, skillload.FILE)))
+
+    def test_a_skill_s_own_folder_is_named_so_its_other_files_can_be_read(self):
+        self.add("skill", "ticket-workflow")
+        self.assertIn(os.path.join(self.home, ".claude", "skills", "ticket-workflow"), self.loaded())
 
 
 class Routes(unittest.TestCase):

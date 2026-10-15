@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your own skills load at a session's start and win over PR Watch's
+- **Changed** The skills you add under Settings › Tickets › Your instructions are now in the ticket session's
+  context from its first message. So are the code and test skills they point to. Before, the session had to
+  remember to call them, and often did not.
+- **Changed** Your instructions now win over `pr-implement`, a skill too. That covers the branch's name, the
+  commits, the PR's title and description, the scope and the order of the work. Only PR Watch's limits stay above
+  them: your folder, its own branch, no merge, and Jira written by PR Watch only.
+- **Changed** Say a skill asks you to wait for your word, and a switch of PR Watch's is on for that step. The
+  switches are Build by itself, Merge and a Jira move set to by itself. The switch wins then. With the switch
+  off, the session asks on the ticket's row.
+
 ## v1.174.0 · 2026-10-15
 
 ### Settings › Model per review: Planning a ticket and Building a ticket

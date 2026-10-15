@@ -32,9 +32,11 @@ and never start anything with run_in_background.
    added or changed once more, by class, and the modules of the source files you changed only when they are small;
    never a whole big module (test_sessions, test_pages, test_server, test_update: minutes each): the runner's quick
    checks and the full suite every 4 items cover them (the maintainer: "man tests take long..."). A move-out (its
-   title starts "Move-out:") is the exception: before and after the move, run every test module that covers the code
-   it moves, big ones too, and say in your report how long they took (the maintainer, 2026-10-13: "yes" to move-out
-   builders running the tests of the code they move). UI: one screenshot run with
+   title starts "Move-out:") is the exception: after the move, run every test module that covers the code it moves,
+   big ones too, and say in your report how long they took (the maintainer, 2026-10-13: "yes" to move-out builders
+   running the tests of the code they move). No run before the move: run each test that fails after it alone on your
+   base commit; one that fails there the same way was broken before the move (the maintainer, 2026-10-15: "yes", to
+   save the 18 minutes the run before took per part). UI: one screenshot run with
    {TOOLS}/pictures/shoot.py, look, fix.
    A new skill in `skills/`: write it with the create-skill skill (its gate checks the skill-writing knowledge is
    current; it sets the frontmatter and layout and stamps it), then make it like its shipped siblings (pr-review:

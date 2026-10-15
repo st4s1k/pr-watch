@@ -1,4 +1,4 @@
-"""A review session with nothing left to answer ends by itself (bin/sessionend.py): a clean private review's window
+"""A review session with nothing left to answer ends by itself (bin/reviews/sessionend.py): a clean private review's window
 ends at the turn after its end, one with open findings when its last finding is marked, and each end is a line in
 actions.log with its why. No sandbox: a temporary state folder, tmux's answers given (a window runs until it is
 killed), the clock fixed."""
@@ -20,6 +20,8 @@ from health import api as health  # noqa: E402
 import jobwait  # noqa: E402
 import mine  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import jobwait as job_wait  # noqa: E402
+import reviewstop  # noqa: E402
 import selfreview  # noqa: E402
 import sessionend  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -45,6 +47,7 @@ class Finished(unittest.TestCase):
         for patch in (mock.patch.object(tmux, "run", self.server),
                       mock.patch.object(health, "transcript", return_value=None),     # no Claude Code log to read
                       mock.patch.object(jobwait, "ended"),                               # no update waits
+                      mock.patch.object(job_wait, "ended"),                              # nor after a mark
                       mock.patch.dict(os.environ, {"PR_WATCH_NOW": NEXT_TURN})):
             patch.start()
             self.addCleanup(patch.stop)
@@ -147,7 +150,7 @@ class OpenFindings(Finished):
         self.assertEqual((self.windows, self.sessions()), (set(), {}), "at once, not at the timer's next turn")
         self.assertIn(ENDED_MARKED, self.logged())
         self.assertEqual(self.card()["ended"], "session ended: nothing to answer")
-        jobwait.ended.assert_called_with(self.config)
+        job_wait.ended.assert_called_with(reviewstop, self.config)
 
     def test_open_findings_close_after_their_time_as_before(self):
         self.review("")

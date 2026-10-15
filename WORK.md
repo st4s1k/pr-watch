@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: Move-out, part 3: the sessions' files
+Next: Move-out, part 4: the queue and the starts
 Next bug: test_devstart.DevStart.test_three_running_or_starting_are_the_limit_and_a_reason fails on v1.167.8.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -134,6 +134,10 @@ item says its size and kind after its title; a new item goes in by the same rule
    Part 2 built 2026-10-15: Save and Claude Code's defaults (`settings/save.py`, the points `save.compare` and
    `save.done`, `reviews.register`, `reviews/claudedefaults.py`). Its tests, every module, in four groups at
    `TEST_JOBS=4`: 24 min before, 30 min after.
+   Part 3 built 2026-10-15: the sessions' files (`bin/reviews/`: `jobfiles.py`, `jobwait.py`, `firstprompt.py`,
+   `readsnow.py`, `startsoon.py`, `sessionend.py`, `rogue.py`), what they need of the top as a `Top` (`top.py`, the
+   app's `bin/reviewstop.py`), their old names bound to it. Its tests, the 18 modules that cover the moved files, at
+   `TEST_JOBS=4`: 4 + 17 min before, 15 + 11 min after (a load average near 150 during the first).
 
 
 

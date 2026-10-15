@@ -18,6 +18,8 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
 import prwatch  # noqa: E402
 import startsoon  # noqa: E402
+from core import clock, files  # noqa: E402
+from reviews import startsoon as start_plugin  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 WEB = {"name": "web", "repo": "acme/web", "host": "github.com", "me": "me"}
@@ -59,18 +61,18 @@ class Due(State):
         return startsoon.due(self.config, T0 + timedelta(minutes=minutes))
 
     def test_a_worker_freed_since_the_last_start_step_while_prs_are_queued_is_due(self):
-        self.mark(os.path.join("background", startsoon.STEPPED), 0)
+        self.mark(os.path.join("background", start_plugin.STEPPED), 0)
         self.put("queue.json", [{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": stamp(0)}])
         self.assertFalse(self.due(1), "no worker came free")
         self.mark(os.path.join("background", startsoon.FREED), 2)
         self.assertTrue(self.due(2), "a pass ended, a Stop, its time limit: the next starts now, not at the next check")
-        self.mark(os.path.join("background", startsoon.STEPPED), 2)
+        self.mark(os.path.join("background", start_plugin.STEPPED), 2)
         self.assertTrue(self.due(2), "freed in the second the start step began: once more")
-        self.mark(os.path.join("background", startsoon.STEPPED), 3)
+        self.mark(os.path.join("background", start_plugin.STEPPED), 3)
         self.assertFalse(self.due(3), "once: the start step after it filled it")
 
     def test_a_worker_freed_after_the_check_s_last_start_step_but_before_its_end_is_due(self):
-        self.mark(os.path.join("background", startsoon.STEPPED), 0)
+        self.mark(os.path.join("background", start_plugin.STEPPED), 0)
         self.mark(os.path.join("background", startsoon.FREED), 1)   # during the check's rebases, after its start
         self.mark(prwatch.DONE_FILE, 2)
         self.put("queue.json", [{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": stamp(0)}])
@@ -78,7 +80,7 @@ class Due(State):
 
     def test_a_worker_freed_before_a_start_alone_that_failed_early_is_not_due_again(self):
         """The start alone writes its mark first: one that fails before its start step began is not tried every 10 s."""
-        self.mark(os.path.join("background", startsoon.STEPPED), 0)
+        self.mark(os.path.join("background", start_plugin.STEPPED), 0)
         self.mark(os.path.join("background", startsoon.FREED), 2)
         self.mark(prwatch.QUIET_FILE, 3)
         self.put("queue.json", [{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": stamp(0)}])
@@ -86,7 +88,7 @@ class Due(State):
 
     def test_a_worker_freed_in_the_future_is_not_due(self):
         """A clock set back: no start alone every 10 s until it passes the stamp."""
-        self.mark(os.path.join("background", startsoon.STEPPED), 0)
+        self.mark(os.path.join("background", start_plugin.STEPPED), 0)
         self.mark(os.path.join("background", startsoon.FREED), 30)
         self.put("queue.json", [{"repo": "api", "pr": 220, "lines": 5, "why": "auto", "at": stamp(0)}])
         self.assertFalse(self.due(4))
@@ -99,7 +101,7 @@ class Due(State):
 
     def test_a_quiet_wait_that_ended_is_due_as_before(self):
         self.mark(prwatch.DONE_FILE, 0)
-        self.mark(os.path.join("background", startsoon.STEPPED), 0)
+        self.mark(os.path.join("background", start_plugin.STEPPED), 0)
         waits = {"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": stamp(0),
                  "wait": {"since": stamp(0), "unanswered": 2, "open": 3}}
         self.put("queue.json", [waits])
@@ -123,7 +125,7 @@ class Freed(State):
     a session that died does not (its callers never mark it), nor an Update's or Shut down's Stop."""
 
     def freed(self, by=None, minutes=2):
-        with mock.patch.object(prwatch, "clock", return_value=T0 + timedelta(minutes=minutes)):
+        with mock.patch.object(clock, "clock", return_value=T0 + timedelta(minutes=minutes)):
             startsoon.freed(self.config, by)
         return prwatch.mark_of(os.path.join(self.state, "background"), startsoon.FREED)
 
@@ -133,19 +135,19 @@ class Freed(State):
         self.assertEqual(self.freed("the terminal", minutes=4), stamp(4))
 
     def test_an_update_s_or_shut_down_s_stop_frees_none(self):
-        for by in startsoon.HOLDS:
+        for by in start_plugin.HOLDS:
             with self.subTest(by=by):
                 self.assertIsNone(self.freed(by), "nothing may start meanwhile")
 
     def test_a_mark_that_cannot_be_written_only_waits_for_the_next_check(self):
-        with mock.patch.object(prwatch, "write_text", side_effect=OSError("disk full")):
+        with mock.patch.object(files, "write_text", side_effect=OSError("disk full")):
             startsoon.freed(self.config)                  # raises nothing: the Stop or the end goes on
         self.assertIsNone(prwatch.mark_of(os.path.join(self.state, "background"), startsoon.FREED))
 
     def test_the_start_step_marks_when_it_began(self):
-        with mock.patch.object(prwatch, "clock", return_value=T0 + timedelta(minutes=4)):
+        with mock.patch.object(clock, "clock", return_value=T0 + timedelta(minutes=4)):
             startsoon.stepped(self.config)
-        self.assertEqual(prwatch.mark_of(os.path.join(self.state, "background"), startsoon.STEPPED), stamp(4))
+        self.assertEqual(prwatch.mark_of(os.path.join(self.state, "background"), start_plugin.STEPPED), stamp(4))
 
 
 class Free(State):

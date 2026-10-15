@@ -1,8 +1,10 @@
 """Reviews, a plugin (README.md beside it: what it takes, what it gives, the files it owns): the review passes PR Watch
 runs in Claude Code sessions. Moved in parts: here are a pass's six steps, its status loop, its lock's body and what
 its card shows, a PR's mark, what the review did, a session's tool calls, the model per kind of session and Claude
-Code's own, the sessions' log and memory, the switches that take PRs off the queue, and the state folder's records.
-The queue, the starts, the tmux sessions and their turn stay at the top for the next parts (bin/background.py).
+Code's own, the sessions' log and memory, the switches that take PRs off the queue, the state folder's records, and the
+sessions' files: the running jobs and their links, a first prompt, what a running review reads, a start between two
+checks, a finished window's end and the rogue sessions. The queue, the starts, the tmux sessions and their turn stay
+at the top for the next parts (bin/background.py): what the sessions' files need of them comes in as a Top (top.py).
 
 It hooks Save's two points (register()); the top calls the rest of what it gives here. Each name is typed where it is
 defined; tests/typecheck.py checks the types."""
@@ -10,8 +12,9 @@ import sys
 import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from reviews import (actions, calls, claudedefaults, history, lockbody, memory, messages, models,  # noqa: E402
-                     passcard, passloop, passmark, records, steps, stepsfile, switchoff, workflows)
+from reviews import (actions, calls, claudedefaults, firstprompt, history, jobfiles, jobwait, lockbody,  # noqa: E402
+                     memory, messages, models, passcard, passloop, passmark, readsnow, records, rogue, sessionend,
+                     startsoon, steps, stepsfile, switchoff, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
     from core.host import Host
@@ -29,6 +32,7 @@ def register(host: "Host", stops: switchoff.RowsOf) -> None:
 home, load, session_name, reopened_name, REOPENED = (records.home, records.load, records.session_name,
                                                      records.reopened_name, records.REOPENED)
 latest, session_at, held_copies = records.latest, records.session_at, records.held_copies
+TIMER = records.TIMER                                  # the review timer's window
 # a pass's six steps: its status file (the step it is on, the steps it skips), a private review's skips
 REVIEW_STEPS, PRIVATE_SKIPS = steps.REVIEW_STEPS, steps.PRIVATE
 begin_status, read_status, skipped_steps = steps.begin, steps.read, steps.skipped
@@ -75,3 +79,32 @@ sample_memory, memory_per_review, MEMORY_LEAST = memory.sample, memory.per_revie
 off_since = switchoff.since
 # a message to one of your Claude sessions, at the answering model (core/messenger.py)
 send = messages.send
+# the jobs that run now and what Update does to them (the top's end() stops a pass), the sessions' links to the
+# scripts, the versions kept for them; a job's end tries a waiting automatic update (the top's retry_update())
+running_jobs, stop_jobs, job_ended = jobfiles.running, jobfiles.stop, jobwait.ended
+link_scripts, keep_for_jobs, prune_links = jobfiles.link, jobfiles.keep, jobfiles.prune
+job_scripts, jar_script, ctl_script, ctl_tools, script_tools = (jobfiles.scripts, jobfiles.jar, jobfiles.ctl,
+                                                                jobfiles.ctl_tools, jobfiles.script_tools)
+KEPT_VERSIONS = jobfiles.KEPT                          # <state_dir>/app-old/<version>/: a version kept for its jobs
+# a new session's first prompt, kept off tmux's command line
+first_prompt_command, drop_first_prompt = firstprompt.command, firstprompt.drop
+# what the review of a PR that runs now reads: no second pass for the same head
+reads_now, pass_reads, already_read, entry_reads = (readsnow.reads_now, readsnow.of_pass, readsnow.already_read,
+                                                    readsnow.entry_reads)
+thread_reads, thread_busy, private_pass, sessions_of = (readsnow.thread_reads, readsnow.thread_busy,
+                                                        readsnow.private_pass, readsnow.sessions_of)
+THREAD_FILES = readsnow.THREAD                         # the review answering your session: <pr>.talk.*
+# a queued review starts while its queue has a free worker: after a repo's look, and between two checks
+queue_events, worker_free, after_look, start_due = (startsoon.queue_events, startsoon.free, startsoon.after_look,
+                                                    startsoon.due)
+worker_freed, start_stepped, needs_of = startsoon.freed, startsoon.stepped, startsoon.needs_of
+FREED = startsoon.FREED                                # background/: when a worker last came free
+# a finished review's window: when it closes, what actions.log says then, what its card says once it has
+closing, pass_closing, close_why, reopened_why = (sessionend.closing, sessionend.pass_closing, sessionend.close_why,
+                                                  sessionend.reopened_why)
+finished_line, window_ended, forget_ended, past_session, end_when_clean = (
+    sessionend.finished, sessionend.ended, sessionend.forget, sessionend.past, sessionend.now)
+# the rogue sessions: looked for at every check and on the Sessions sheet, End it on a red row
+rogue_windows, rogue_scan, rogue_rows, rogue_check, rogue_count = (rogue.windows, rogue.scan, rogue.rogues,
+                                                                   rogue.check, rogue.count)
+own_parts, held_sessions, end_rogue = rogue.own, rogue.records, rogue.end_it

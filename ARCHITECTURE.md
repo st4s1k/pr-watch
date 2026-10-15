@@ -77,6 +77,8 @@ written contract (`core/host.py`, `POINTS`):
 | `card.parts` | a PR's card is drawn | config, repo, PR | a list of parts |
 | `routes` | the dashboard starts | nothing | `{(method, path): handler(request, state folder) -> (status, answer)}` |
 | `settings` | the config is read | nothing | `{key: defaults}`: the config is filled in with them |
+| `save.compare` | a Save compares config.json before and after (`bin/settings/save.py`) | the config, as the hook before gave it | that config with the feature's keys as its parts read them (the reviews: each kind's model and effort) |
+| `save.done` | a Save changed config.json (`bin/settings/save.py`) | the config as it reads after, each change (key, old, new) | nothing (the reviews drop what a switch turned off stops) |
 | `errors` | a failure is reported, or works again | `"report"` or `"recovered"`, then `prwatch.report`'s arguments | the record, or None |
 | `errors.held` | a failure is about to be reported, before `errors` | `prwatch.report`'s arguments | True keeps it out (the network pause) |
 
@@ -156,8 +158,9 @@ source file that maps to no test runs everything. The tests job runs everything.
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
 there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`,
-`updates`); one that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`, `guard`,
-`rebase`, `reviews`, `shortpasses`) is used through its api alone.
+`updates`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
+each switch stops). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
+`guard`, `rebase`, `shortpasses`) is used through its api alone.
 
 Wave 1 of the move-outs (four built side by side, then merged):
 
@@ -171,15 +174,18 @@ Wave 1 of the move-outs (four built side by side, then merged):
   `bin/jobwait.py` (the running jobs, which the review sessions use), `bin/skillsync.py` (shared with Install) and
   `bin/updatestep.py` (the watcher's step).
 - `bin/settings/`: the config's loading and defaults, the working hours, the rules and their check, Save's check, the
-  lists' rows, the switches and their help; it hooks `routes` (`POST /api/rules/check`). Left at the top:
-  `prwatch.save_config` (it needs the reviews' parts: a hook point when it moves), `bin/setup.py`'s `RULES` (the
-  fields other parts keep) and `bin/claudedefaults.py` (it reads the reviews' sessions).
+  lists' rows, the switches and their help; it hooks `routes` (`POST /api/rules/check`). Save itself followed in the
+  reviews' part 2 (`save.py`): it fires `save.compare` and `save.done`, which the reviews hook, so settings imports
+  nothing of the reviews (the reviews' queue will read the settings' rules). Left at the top: `bin/setup.py`'s
+  `RULES` (the fields other parts keep).
 - `bin/reviews/`, part 1: a pass's steps, its status loop, the lock's body and the reviewing card, the PR's mark, the
   session's calls, the models, sessions.log, memory, switch-off and the record's reads. `bin/background.py` keeps
-  `home`, `load` and `session_name` under its names. Its part 2 moves the sessions, in four builds; the first put the
+  `home`, `load` and `session_name` under its names. Its part 2 moves the sessions, in five builds; the first put the
   tmux and claude calls in core (`core/tools.py`, `core/tmux.py` with its stand-in `fakes.Tmux`) with the messenger,
-  the window's input and a session's environment, and gives `send` (a message to one of your Claude sessions). Left at
-  the top: the queue, the starts, the turn and reopen (`bin/background.py`), `bin/review-status.py`'s loop,
+  the window's input and a session's environment, and gives `send` (a message to one of your Claude sessions). The
+  second moved Save into `bin/settings/` and hooks its two points (`register()`), and took in Claude Code's own model
+  and effort (`claudedefaults.py`, `claude_defaults`). Left at the top: the queue, the starts, the turn and reopen
+  (`bin/background.py`), `bin/review-status.py`'s loop, `bin/jobfiles.py`, `bin/jobwait.py`, `bin/firstprompt.py`,
   `bin/readsnow.py`, `bin/startsoon.py`, `bin/sessionend.py`, `bin/rogue.py`: they move in its next builds.
 
 The short passes (`bin/shortpasses/`): the kinds' table, their commands as `watch-prs.py` runs them, a pass decided
@@ -229,7 +235,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/checktell.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/claims.py` | `bin/devsession/` | the dev session |
 | `bin/claimwait.py` | `bin/devsession/` | the dev session |
-| `bin/claudedefaults.py` | `bin/settings/` | reviews into a plugin, part 2 |
 | `bin/clonetidy.py` | `bin/reviews/` | reviews, the rest |
 | `bin/closedpr.py` | `bin/devsession/` | the dev session |
 | `bin/codeswap.py` | the host | none: it stays |
@@ -321,8 +326,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/shorttop.py` | the host | none: it stays |
 | `bin/skillauthor.py` | `bin/skills/` | skills, the rest |
 | `bin/skillclash.py` | `bin/skills/` | skills, the rest |
-| `bin/skillfiles.py` | `bin/skills/` | reviews into a plugin, part 2 |
-| `bin/skillsync.py` | `bin/skills/` | reviews into a plugin, part 2 |
+| `bin/skillfiles.py` | `bin/skills/` | skills, the rest |
+| `bin/skillsync.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltaken.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltalk.py` | `bin/skills/` | skills, the rest |
 | `bin/startfail.py` | `bin/reviews/` | reviews, the rest |
@@ -386,7 +391,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 
 Each is a queue item: "Move-out: " and the name in the table. Its size, and what it waits for (its "Pinned: after"):
 
-- reviews into a plugin, part 2 (L), queued: built in 4 parts, part 1 built (Claude in core).
+- reviews into a plugin, part 2 (L), queued: built in 5 parts, parts 1 (Claude in core) and 2 (Save and Claude
+  Code's defaults) built.
 - wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
 - rebase, the rest (S).
 - After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).

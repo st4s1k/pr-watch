@@ -21,9 +21,12 @@ from the top in parts (the item "Move-out: reviews into a plugin"). Here now, on
   a call that changes something.
 - `models.py`: the model and effort each kind of session runs with (Settings → Reviews, "Model per review"); Claude
   Code's own by default.
+- `claudedefaults.py`: Claude Code's own model and effort, which a session runs with when PR Watch passes none, for
+  Settings' "Default (…)" choices. Read from Claude Code's settings and a session's transcript, never written.
 - `history.py`: `sessions.log`, every session PR Watch starts, live or ended.
 - `memory.py`: the memory each running pass takes, and a queue's average.
-- `switchoff.py`: a switch turned off takes the PRs it stops off the queue; since when it is off.
+- `switchoff.py`: a switch turned off takes the PRs it stops off the queue, told by Save's save.done point; since
+  when it is off.
 - `records.py`: the state folder (`<state_dir>/background/`) and what its records say of a session.
 - `messages.py`: a message to one of your Claude sessions: core's messenger with Claude Code's session list and the
   answering model.
@@ -39,19 +42,23 @@ sessions are held to it", "Each kind of session has its own model and effort", "
   text, `settings.log`'s name), `core.clock` (stamps, the clock, "14:41"), `core.commands` (`ps` for the status loops
   and the memory, `git rev-parse` for a checkout's top), `core.messenger` (one message to a session's socket).
 - From the health feature's api: `TMUX_PREFIX` (a session's tmux name starts with it); Claude Code's session list
-  (`send()`).
+  (`send()`); Claude Code's folder and a session's transcript (`claude_defaults()`).
+- From the host: Save's two points, `save.compare` and `save.done` (`register()`).
 - From the top, as arguments: `gh` (`prwatch.gh`: what is news since a PR's mark, `others_since()`); the windows'
   processes (`rogue.windows`: the memory of a running pass, `sample_memory()`); a queue's kinds of session
   (`reviewqueues.KINDS[queue]`: `memory_per_review()`); which queue entries each switch stops (`autotakes.rows()`:
-  `drop_switched_off()`); Settings' pattern of a list (`settings.api.one_of`: `model_rules()`); a pass's short-pass kind,
-  your private review's kind, its latest pass and Review now (`kind_of()`); what a session does, in words
-  (`bin/sessionjob.py`: `session_started()`).
+  `register()`, for the drop at a save); Settings' pattern of a list (`settings.api.one_of`: `model_rules()`); a
+  pass's short-pass kind, your private review's kind, its latest pass and Review now (`kind_of()`); what a session
+  does, in words (`bin/sessionjob.py`: `session_started()`).
 - From the environment: `HOME` (`~/.claude/projects/<project>/<session>.jsonl`, a session's log for the action
-  counts).
+  counts); `ANTHROPIC_MODEL` and `CLAUDE_CODE_EFFORT_LEVEL` (Claude Code's own model and effort, as Claude Code picks
+  them: `claude_defaults()`).
 
 ## What it gives
 
-It hooks no point yet: the top calls its api. Each name is typed.
+It hooks Save's two points (`register(host, stops)`, from `bin/prwatch.py`): `save.compare` compares a kind of
+review by the model and effort it runs with, so the first Save, which writes each kind's default out, changes nothing;
+`save.done` takes what a switch turned off stops off the queue. The top calls the rest of its api. Each name is typed.
 
 | Name | What it gives | Who calls it |
 |---|---|---|
@@ -72,12 +79,14 @@ It hooks no point yet: the top calls its api. Each name is typed.
 | `OWN_STEPS`, `EDITS`, `WHY_REFUSED` | pr-watch's own scripts (no why needed); the tools that edit a file; the hook's refusal | `bin/newerreview.py`, tests |
 | `model_of`, `model_flags`, `model_chosen`, `model_word`, `kind_of` | a kind's model and effort; claude's flags; what a start passes and keeps; a session's model in words; a pass's kind | `bin/background.py`, `bin/threadreview.py`, `bin/ticketstart.py`, `dashboard/modelweek.py`, `dashboard/sessionsheet.py` |
 | `model_rules`, `model_defaults`, `clean_models`, `models_as_read` | Settings' rules and defaults of each kind; the keys Save keeps; the config as sessions read it | `bin/setup.py`, `dashboard/settingsread.py`, `bin/reviewsave.py`, `bin/prwatch.py` |
-| `OWN_MODEL`, `NAMED_MODELS`, `ANSWERING`, `IMPLEMENTING`, `SESSION_KINDS`, `KIND_LABELS`, `PRIVATE_KINDS` | Claude Code's own model; the models a row names (Opus, Sonnet); the kinds of the review answering your session and of a ticket's session; every kind and its row; your private passes' kinds | `bin/claudedefaults.py`, `bin/reviewqueues.py`, `bin/passfound.py`, … |
+| `OWN_MODEL`, `NAMED_MODELS`, `ANSWERING`, `IMPLEMENTING`, `SESSION_KINDS`, `KIND_LABELS`, `PRIVATE_KINDS` | Claude Code's own model; the models a row names (Opus, Sonnet); the kinds of the review answering your session and of a ticket's session; every kind and its row; your private passes' kinds | `claudedefaults.py`, `bin/reviewqueues.py`, `bin/passfound.py`, … |
 | `session_started`, `session_ended`, `pass_found`, `died_words`, `tidy_history` | `sessions.log`'s start, end and "found" lines; a session that died, in words; each check's tidy | `bin/background.py`, `bin/ticketstart.py`, `bin/threadreview.py`, `bin/passfound.py`, `bin/rogue.py` |
-| `session_book`, `each_pass_once`, `history_lines`, `history_path`, `WINDOW_GONE`, `NO_LONGER_HELD` | every session the log knows; each pass once; the log's lines and path; the words of a gone window and of one no record holds | `dashboard/sessionsheet.py`, `dashboard/modelweek.py`, `bin/claudedefaults.py`, `bin/devhands.py`, … |
+| `session_book`, `each_pass_once`, `history_lines`, `history_path`, `WINDOW_GONE`, `NO_LONGER_HELD` | every session the log knows; each pass once; the log's lines and path; the words of a gone window and of one no record holds | `dashboard/sessionsheet.py`, `dashboard/modelweek.py`, `claudedefaults.py`, `bin/devhands.py`, … |
 | `sample_memory`, `memory_per_review`, `MEMORY_LEAST` | each running pass's peak memory; a queue's average; how many it needs | `bin/background.py`, `dashboard/workerask.py` |
-| `drop_switched_off`, `off_since` | what the switches turned off stop leaves the queue; since when a switch is off | `bin/prwatch.py`, `bin/background.py`, `bin/autotakes.py` |
+| `off_since` | since when a switch is off (what it stops leaves the queue at a save: `register`) | `bin/background.py`, `bin/autotakes.py` |
 | `send` | a message to one of your Claude sessions, at the answering model: (status, notice) | `bin/threadcarry.py`, `bin/threadsender.py`, `bin/ticketstart.py`, `bin/skilltalk.py` |
+| `claude_defaults` | Claude Code's own model in words and the effort each model runs at, for Settings' "Default (…)" choices | `dashboard/settingsread.py` |
+| `register` | Save's two points hooked: the kinds compared as sessions read them, the drop of what a switch turned off stops | `bin/prwatch.py` (the app's host) |
 
 ## The files it owns
 
@@ -91,7 +100,7 @@ line per start, end, move and "found".
 It reads, and the top still writes: `background/queue.json` (it drops entries when a switch goes off, under its lock),
 `background/sessions.json`, `reopened.json` and `past.json` (the session records), `settings.log` (since when a switch
 is off), `actions.log` (one line per PR a switch drops). It reads Claude Code's own files and never writes them:
-`~/.claude/projects/*/<session>.jsonl` and a session's `subagents/workflows/*/journal.jsonl`.
+`~/.claude/projects/*/<session>.jsonl`, a session's `subagents/workflows/*/journal.jsonl` and `settings.json`.
 
 ## Its tests
 
@@ -100,7 +109,8 @@ process starts (the loop's `Popen` and `ps` are stand-ins). `test_api.py` checks
 typed, no import of the top, and pyright finds no fault in the modules (`tests/typecheck.py`, on this Mac only). The
 top's parts that use it keep their tests: `tests/test_cardsteps.py`, `tests/test_decisions.py` (the loop run in a dry
 run), `tests/test_sessionhistory.py`, `tests/test_sessionmemory.py`, `tests/test_reviewmodels.py`,
-`tests/test_minereview.py`, `tests/test_rules.py`, `tests/test_sessions.py`, … .
+`tests/test_minereview.py`, `tests/test_rules.py`, `tests/test_sessions.py`, `tests/test_claudedefaults.py` (with
+Settings' read of it), `tests/test_kit.py` (the app's host hooks Save's points), … .
 
 ## Still at the top, for the next part
 

@@ -14,6 +14,7 @@ sys.path.insert(0, TESTS)
 from core import fakes, files, github, host, jira  # noqa: E402
 from kit import Kit  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 
 AT = "2026-10-06T10:00:00Z"
 
@@ -26,7 +27,7 @@ class Host(unittest.TestCase):
 
     def test_the_hook_points_are_the_written_ones(self):
         self.assertEqual(sorted(host.POINTS), ["card.parts", "check", "errors", "errors.held", "pr.changed",
-                                               "rebase.done", "routes", "settings"])
+                                               "rebase.done", "routes", "save.compare", "save.done", "settings"])
         with self.assertRaisesRegex(KeyError, "no hook point 'cards'"):
             bare().on("cards", print)
         with self.assertRaisesRegex(KeyError, "the points are check, pr.changed"):
@@ -171,6 +172,11 @@ class TheAppsHost(unittest.TestCase):
         self.assertIs(prwatch.gh_run, github.gh_run, "one place starts gh")
         self.assertIs(prwatch.HOST.jira, jira, "one place reaches Jira")
         self.assertIn("tickets", [feature.__name__.split(".")[0] for feature in prwatch.FEATURES], "My tickets reads at a check")
+
+    def test_save_on_this_host_tells_the_reviews(self):
+        self.assertEqual([len(prwatch.HOST.hooked(point)) for point in ("save.compare", "save.done")], [1, 1],
+                         "the reviews compare their kinds as sessions read them, and drop what a switch off stops")
+        self.assertIs(prwatch.HOST.hooked("save.compare")[0], reviews.models_as_read)
 
     def test_the_config_is_the_settings_feature_s_read_on_this_host(self):
         state = Kit()                                  # only for its folder

@@ -4389,9 +4389,9 @@ class Pages(unittest.TestCase):
         """Settings → Reviews, Model per review: a row per kind, its model and effort lists with the value in force
         (Default, Claude Code's own, for every kind; no row has a trial line); a value config.json has by hand that is
         none of the choices shows, red under its own row only, and Save refuses it; a choice fixes it and Save keeps
-        every kind's two values. Each Default choice says what it is: Claude Code's
-        effort from its settings.json, its model from a session that ran on it (bin/claudedefaults.py); the effort's,
-        what the row's model gets (its own modelSettings entry), as the model list changes."""
+        every kind's two values. Each Default choice says what it is: Claude Code's effort from its settings.json, its
+        model from a session that ran on it (bin/reviews/claudedefaults.py); the effort's, what the row's model gets
+        (its own modelSettings entry), as the model list changes."""
         box = Sandbox()
         self.addCleanup(box.close)
         box.edit_config(lambda c: c["auto_review"].update(model="", effort="", models={"conflict": {"model": "gpt"}}))

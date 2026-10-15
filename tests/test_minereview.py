@@ -1,8 +1,8 @@
 """My PRs' Auto review (bin/minereview.py), its flip (bin/settings/) and what a switch turned off takes off the
 queue (bin/reviews/switchoff.py, its rows: bin/autotakes.py): on unless turned off, it stops only the private reviews
 in line by themselves, the flip writes auto_review.mine.on and keeps the rest, and off takes those off the queue with
-one line each. No sandbox: plain functions, a temporary folder (the watcher and the pages: test_sessions.PrivateReview,
-test_pages)."""
+one line each, told by Save's save.done point that the reviews hook. No sandbox: plain functions and the test kit, a
+temporary folder (the watcher and the pages: test_sessions.PrivateReview, test_pages)."""
 import json
 import os
 import shutil
@@ -13,11 +13,13 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, TESTS)
 import autotakes  # noqa: E402
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from settings import api as settings  # noqa: E402
+from kit import Kit  # noqa: E402
 
 MINE = {"repo": "api", "pr": 199, "why": "auto", "private": True}
 ASKED = {"repo": "api", "pr": 198, "why": "auto", "private": True, "asked": True}       # Review now
@@ -56,20 +58,27 @@ class Dropped(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.config = self.saved()
+        self.kit = Kit()
+        self.addCleanup(self.kit.close)
+        reviews.register(self.kit, autotakes.rows)    # as the app's host has it (bin/prwatch.py)
         self.queue = os.path.join(self.tmp, "background", "queue.json")
         os.makedirs(os.path.dirname(self.queue))
         prwatch.write_json(self.queue, [MINE, ASKED, CONFLICT, OTHERS])
 
     def saved(self, **raw):
-        """The config as prwatch.save_config hands it to the drop: expanded, as it reads after the save."""
+        """The config as Save hands it to the save.done point: expanded, as it reads after the save."""
         return prwatch.expand(dict({"state_dir": self.tmp, "repos": [{"repo": "o/api"}]}, **raw))
+
+    def turned_off(self, config, *keys):
+        """A save that turned `keys` off, as Save tells it (bin/settings/save.py)."""
+        self.kit.fire("save.done", config, [(key, True, False) for key in keys])
 
     def left(self):
         with open(self.queue) as source:
             return [entry["pr"] for entry in json.load(source)]
 
     def test_my_prs_auto_review_off_takes_only_your_private_reviews_in_line_by_themselves(self):
-        reviews.drop_switched_off(self.config, {minereview.KEY}, autotakes.rows(self.config))
+        self.turned_off(self.config, minereview.KEY)
         self.assertEqual(self.left(), [198, 197, 215])
         with open(os.path.join(self.tmp, "actions.log")) as log:
             said = log.read()
@@ -78,15 +87,15 @@ class Dropped(unittest.TestCase):
 
     def test_a_repo_s_auto_review_off_and_automatic_review_off_both_keep_review_now(self):
         config = self.saved(repos=[{"repo": "o/api", "auto_review": False}])
-        reviews.drop_switched_off(config, {"repos.api.auto_review"}, autotakes.rows(config))
+        self.turned_off(config, "repos.api.auto_review")
         self.assertEqual(self.left(), [198])
         prwatch.write_json(self.queue, [MINE, ASKED, CONFLICT, OTHERS])
         config = self.saved(auto_review={"enabled": False})
-        reviews.drop_switched_off(config, {"auto_review.enabled"}, autotakes.rows(config))
+        self.turned_off(config, "auto_review.enabled")
         self.assertEqual(self.left(), [198], "since 2026-10-08 the switch off is Only when you ask: Review now runs")
 
     def test_a_switch_turned_on_takes_nothing(self):
-        reviews.drop_switched_off(self.config, set(), autotakes.rows(self.config))
+        self.turned_off(self.config)
         self.assertEqual(self.left(), [199, 198, 197, 215])
 
 

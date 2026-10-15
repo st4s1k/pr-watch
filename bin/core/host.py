@@ -13,6 +13,12 @@ POINTS = {                                             # each hook point: when i
     "card.parts": "what a PR's card shows: hook(config, repo, pr) -> a list of parts, [] for none",
     "routes": "the dashboard's addresses: hook() -> {(method, path): handler(request, state_dir) -> (status, answer)}",
     "settings": "a feature's block of config.json: hook() -> {key: its defaults}; the config is filled in with them",
+    "save.compare": "a feature's keys of config.json as its parts read them, for the keys a Save changes "
+                    "(bin/settings/save.py): hook(config) -> that config with them so; each hook gets the answer of "
+                    "the one before",
+    "save.done": "config.json saved with changes (bin/settings/save.py): hook(config, changed), the config as it "
+                 "reads after the save, changed [(key, old value, new value)] as settings.log names them; gives "
+                 "nothing",
     "errors": "a failure reported, or one working again: hook(\"report\" | \"recovered\", *args, **fields), with "
               "prwatch.report's or prwatch.recovered's arguments -> the record written, or None",
     "errors.held": "a failure about to be reported, before the errors point: hook(*args, **fields), with "

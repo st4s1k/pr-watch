@@ -1,4 +1,4 @@
-"""Claude Code's own model in words and the effort each model runs at (bin/claudedefaults.py), for Settings'
+"""Claude Code's own model in words and the effort each model runs at (bin/reviews/claudedefaults.py), for Settings'
 "Default (Opus 5.5)" and "Default (Extra high)" (bin/reviews/models.py rules()): the env, else (the effort) the
 model's own modelSettings entry, else settings.json, else (the model) a background session's transcript, else none; a
 model's id in words. No sandbox: a temporary Claude Code folder (CLAUDE_CONFIG_DIR) and
@@ -15,7 +15,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
-import claudedefaults  # noqa: E402
+from reviews import claudedefaults  # noqa: E402
 import settingsread  # noqa: E402
 
 
@@ -192,7 +192,7 @@ class Effort(Case):
 
 class Opening(Case):
     def test_claude_code_s_files_that_cannot_be_read_never_stop_settings_opening(self):
-        with mock.patch.object(settingsread.claudedefaults, "own", side_effect=RuntimeError("odd")):
+        with mock.patch.object(settingsread.reviews, "claude_defaults", side_effect=RuntimeError("odd")):
             self.assertEqual(settingsread.own(self.config), {}, "its Default choices then say Claude Code's")
 
 

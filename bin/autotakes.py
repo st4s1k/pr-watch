@@ -44,7 +44,7 @@ def reason(config, repo, entry):
 
 def rows(config):
     """(the config key of a switch, which queue entries it stops when it goes off, why they leave), one per switch,
-    for the queue's drop at a save (bin/reviews/: drop_switched_off()). A switch stops the PRs it decides for their
+    for the queue's drop at a save (bin/reviews/: register()). A switch stops the PRs it decides for their
     authors: not those a more specific rule turns back on."""
     repos = {repo["name"]: repo for repo in config["repos"]}
 

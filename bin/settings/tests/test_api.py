@@ -12,9 +12,10 @@ from settings import api  # noqa: E402
 from kit import Kit  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["SaveParts", "anyone_on", "auto_off", "broken", "config_broken", "config_path", "expand", "flip", "hhmm",
-         "hours_moved", "hours_of", "hours_on", "last_good", "load", "one_of", "pr_settings", "read_raw", "register",
-         "repo_entry", "reread", "review_rules", "rules_table", "settings_or_defaults", "switch_words", "validate"]
+GIVES = ["SaveParts", "anyone_on", "auto_off", "broken", "change_text", "config_broken", "config_changes",
+         "config_path", "expand", "flip", "hhmm", "hours_moved", "hours_of", "hours_on", "last_good", "load", "one_of",
+         "pr_settings", "read_raw", "register", "repo_entry", "reread", "review_rules", "rules_table", "save_config",
+         "settings_or_defaults", "switch_words", "validate"]
 
 
 class Contract(unittest.TestCase):
@@ -33,8 +34,9 @@ class Contract(unittest.TestCase):
         self.addCleanup(kit.close)
         self.assertEqual(sorted(kit.routes()), [("POST", "/api/rules/check")])
         self.assertEqual(kit.settings(), {}, "its keys are config.json's own: it fills the others' blocks in")
-        self.assertEqual([len(kit.hooked(point)) for point in ("check", "pr.changed", "card.parts", "errors.held")],
-                         [0, 0, 0, 0])
+        self.assertEqual([len(kit.hooked(point)) for point in ("check", "pr.changed", "card.parts", "errors.held",
+                                                               "save.compare", "save.done")],
+                         [0, 0, 0, 0, 0, 0], "Save fires its two points: the features hook them")
 
     @unittest.skipUnless(typecheck.pyright(), "pyright is not on this Mac: it is never shipped")
     def test_pyright_finds_no_fault_in_its_modules(self):

@@ -251,6 +251,9 @@ POST. Web links to PRs go through `POST /rest/api/3/issue/<KEY>/remotelink` with
 
 `jira-create.py <site> <body.md> --project ABC --type Task --like <sibling> [--parent <epic>] [--relates K1,K2] [--dry-run]`.
 The body is a markdown ticket body: a `# <summary>` line, then the text; the fields come from the sibling.
+**Write the body with the `write-ticket` skill first** (user story, context, behaviour, titled Given/When/Then), even
+for a small follow-up a teammate asked for. Why: 2026-10-15, a follow-up ticket was created as plain Now/Expected
+paragraphs without it, and the user: "you could've written a better styled ticket".
 `jira-comment.py`'s converter keeps a list item's line break where the line ends in two spaces (criteria).
 
 ## 4c. Move a ticket's status (only when the user asks)

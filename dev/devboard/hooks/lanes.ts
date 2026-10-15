@@ -7,7 +7,7 @@
 import type { BoardData, Flight, Tone } from './model.ts'
 import { releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
-import type { PauseLane } from './reader/watchlanes.ts'
+import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
 import { buildWait, lockSaid, NOTHING } from './runnerwait.ts'
 import type { Toggle } from './state.ts'
 import { pad, type Seg, type TextSeg } from './text.ts'
@@ -64,15 +64,17 @@ export const bugState = (state: string) => {
   return { word, tone }
 }
 
-// The bug runner's: its state beside its title; stopped, why, on what and how to start it again; with nothing in
-// flight, what it waits for at the ship lock (runnerwait.ts)
+// The bug runner's: its state beside its title, "paused" while you hold it (its loop still runs: the maintainer,
+// 2026-10-15, over "running" and "Paused by you": "so running or paused"); stopped, why, on what and how to start it
+// again; with nothing in flight, what it waits for at the ship lock (runnerwait.ts)
 function readBugs(d: BoardData): LaneState | null {
   const b = d.bugs
   if (!b) return null
   const r = b.runner
-  const { word, tone } = bugState(r.state)
   const s = r.stopped || {}
   const stopped = r.state === 'stopped'
+  const held = heldByYou(d, 'bugs') && !stopped && r.state !== 'off'
+  const { word, tone } = held ? { word: 'paused', tone: 'warning' as Tone } : bugState(r.state)
   const say = (key: string, name: string, segs: Seg[]): Said => ({ key, segs: [{ t: pad(name, 6), c: 'inactive' }, ...segs] })
   const notes = [
     ...(stopped && s.why ? [say('why', 'why', [{ t: s.why, c: 'error' }])] : []),

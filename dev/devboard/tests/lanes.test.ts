@@ -110,3 +110,15 @@ test('a lane\'s queue sits right under its In flight card, as wide as it: each l
     }
   }
 })
+
+test('the bug runner paused by you: its title says paused, not running', () => {
+  // the maintainer, 2026-10-15, over "BUGS IN FLIGHT running" and "Paused by you since 01:06": "so running or paused"
+  const idle = { ...BUGS_BUILDING, runner: { ...BUGS_BUILDING.runner, state: 'running' }, flight: null }
+  expect(BUGS_LANE.read({ ...RUNNING, bugs: idle })?.word).toBe('running')
+  for (const paused of [{ lane_pauses: { bugs: '01:06' } }, { pause: { by: 'you', since: '01:06' } }]) {
+    const got = BUGS_LANE.read({ ...RUNNING, bugs: idle, ...paused } as BoardData)
+    expect([got?.word, got?.tone]).toEqual(['paused', 'warning'])
+  }
+  const stopped = { ...idle, runner: { ...idle.runner, state: 'stopped' } }
+  expect(BUGS_LANE.read({ ...RUNNING, bugs: stopped, lane_pauses: { bugs: '01:06' } })?.word).toBe('stopped')   // a stop says more
+})

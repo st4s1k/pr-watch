@@ -49,7 +49,7 @@ export type BoardView = { toggles: Record<Toggle, boolean>; tops: Record<ListKey
 
 // What the board's buttons do
 export type BoardActions = {
-  pause: () => void                       // the RUNNERS card's Pause and each In flight card's (switches.ts runs it)
+  pause: () => void                       // the RUNNERS card's Pause, each In flight card's, the Tests job's (switches.ts runs it)
   stop: () => void                        // asks how first (switches.ts)
   start: () => void
   toggle: (what: Toggle) => void          // Sessions' Log, each In flight card's Watch
@@ -100,7 +100,7 @@ function wideRows(p: Parts) {
   const left = Math.floor(((cols - 1) * 2) / 3)
   const right = cols - 1 - left
   const main = <Stack key="main" width={left}>{MAIN_LANES.flatMap((l) => placed(l, p, left, true))}</Stack>
-  const above = [<TestsJob job={d.tests_job} width={right} onLog={suiteLog(p)} />, <Usage usage={d.usage} width={right} room={roomOf(d)} {...usage(p)} />]
+  const above = [<TestsJob data={d} width={right} onLog={suiteLog(p)} onPause={p.on.pause} />, <Usage usage={d.usage} width={right} room={roomOf(d)} {...usage(p)} />]
   return [
     <Beside key="row-top" gap={1}>
       {main}
@@ -119,7 +119,7 @@ function narrowColumn(p: Parts) {
   const u = d.usage
   return [
     ...MAIN_LANES.flatMap((l) => placed(l, p, cols, false)),
-    <TestsJob job={d.tests_job} width={cols} onLog={suiteLog(p)} />,
+    <TestsJob data={d} width={cols} onLog={suiteLog(p)} onPause={p.on.pause} />,
     ...(u && calm(u) ? [<UsageLine usage={u} width={cols} />, <GateLine usage={u} width={cols} onGateMode={p.on.gateMode} />] : [<Usage usage={u} width={cols} room={roomOf(d)} {...usage(p)} />]),
     <Released data={d} width={cols} {...list('released', p)} />,
     <Waiting data={d} width={cols} />,

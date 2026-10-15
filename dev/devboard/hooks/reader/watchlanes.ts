@@ -25,22 +25,29 @@ export type Lane = {
   name: string                                      // as queue.log names it: "watchdog: the bug runner …"
   tmux: string
   runner: boolean                                   // a runner (it stops with a word of its own), else a loop
-  pause?: PauseLane                                 // a runner: the name its own Pause goes by (pauseFile)
+  pause?: PauseLane                                 // a runner or the tests job: the name its own Pause goes by (pauseFile)
 }
 
 // The runners that pause on their own (the maintainer, 2026-10-09: "I wish I could choose which runners to leave going
-// overnight"): the feature runner, the bug runner, the tools runner; state/PAUSED pauses them all
-export const PAUSE_LANES = ['queue', 'bugs', 'tools'] as const
+// overnight"): the feature runner, the bug runner, the tools runner; state/PAUSED pauses them all. Each pauses before
+// an item too (pause here: pauseat.ts)
+export const RUNNER_PAUSES = ['queue', 'bugs', 'tools'] as const
+// And the tests job (the maintainer, 2026-10-15: "I want to be able to pause the test job, full suite on each release,
+// I assume it may load the mac"): its suite ends at its Pause; state/PAUSED only holds its next one
+export const PAUSE_LANES = [...RUNNER_PAUSES, 'tests'] as const
 export type PauseLane = typeof PAUSE_LANES[number]
 export const pauseFile = (lane: string) => `PAUSED-${lane}`   // in state/: that runner paused by you, since when
 // That runner paused by you: every runner by the RUNNERS card's Pause (state/PAUSED), or this one by its own
 export const heldByYou = (d: Pick<BoardData, 'pause' | 'lane_pauses'>, lane: PauseLane) => d.pause?.by === 'you' || !!d.lane_pauses?.[lane]
+// A lane the watchdog leaves to you: a runner paused by either Pause, the tests job by its own only (under the top
+// line's its suite still runs to its end)
+export const leftToYou = (l: Lane, top: boolean, own: (lane: PauseLane) => boolean) => !!l.pause && ((l.runner && top) || own(l.pause))
 
 export const LANES: Lane[] = [
   { key: 'runner', name: 'the runner', tmux: QUEUE, runner: true, pause: 'queue' },
   { key: 'bugs', name: 'the bug runner', tmux: BUGS, runner: true, pause: 'bugs' },
   { key: 'tools', name: 'the tools runner', tmux: TOOLS, runner: true, pause: 'tools' },
-  { key: 'tests', name: 'the tests job', tmux: TESTS, runner: false },
+  { key: 'tests', name: 'the tests job', tmux: TESTS, runner: false, pause: 'tests' },
   { key: 'errors', name: 'the errors loop', tmux: ERRORS, runner: false },
   { key: 'health', name: 'the health loop', tmux: HEALTH, runner: false },
 ]

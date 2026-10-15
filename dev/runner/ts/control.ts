@@ -5,7 +5,8 @@
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { BUGS as BUG_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader/lanes.ts'
 import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
-import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, TESTS, TOOLS } from '../../devboard/hooks/reader/watchlanes.ts'
+import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, RUNNER_PAUSES, TESTS, TOOLS } from
+  '../../devboard/hooks/reader/watchlanes.ts'
 import { pauseAtFile } from './pauseat.ts'
 
 export type TmuxWorld = {
@@ -133,10 +134,11 @@ export function turnOff(w: ControlWorld, command: string) {
 // The dev board's Pause: the Claude sessions stop now, kept; suites and pushes go on. With <lane> (queue, bugs, tools:
 // an In flight card's Pause; the maintainer, 2026-10-09: "pause not stop, is it possible to pause and resume their
 // work, so that they don't start over again?"): that runner's only, the others go on; its line in its own lines.
-// 2 for a lane that is none
+// tests: the Tests card's Pause (pauseTests). 2 for a lane that is none
 export function pause(w: ControlWorld, lane = '') {
   if (!known(w, lane)) return 2
   w.write(lane ? pauseFile(lane) : 'PAUSED', isoSeconds(w.now()) + '\n')
+  if (lane === 'tests') return pauseTests(w)
   for (const pid of w.pids(lane)) w.end(pid)
   w.say(lane ? `${tagOf(lane)}paused by you: ${runnerOf(lane)}'s Claude session stops now and goes on at Resume`
     : 'paused by you: the Claude sessions stop now and go on at Resume')
@@ -144,10 +146,29 @@ export function pause(w: ControlWorld, lane = '') {
   return 0
 }
 
-// Resume, of that runner or of the header's Pause; a runner paused on its own stays so until its own Resume
+// The tests job's own Pause: the suite running now ends (its tmux session ended and started again: the job then
+// starts none until Resume, testsworld.mjs); a job that runs no suite naps on, held at its next look; one that does not
+// run stays so
+function pauseTests(w: ControlWorld) {
+  w.say('tests: paused by you: the suite running now ends; at Resume the newest release is tested')
+  if (/"state":\s*"running"/.test(w.read('tests-job.json')) && w.has(TESTS)) {
+    w.kill(TESTS)
+    startLoop(w, TESTS)
+  }
+  w.print('the tests job paused')
+  return 0
+}
+
+// Resume, of that runner or of the header's Pause; a runner paused on its own stays so until its own Resume. The tests
+// job's: it looks again within its nap of 2 min
 export function resume(w: ControlWorld, lane = '') {
   if (!known(w, lane)) return 2
   w.remove(lane ? pauseFile(lane) : 'PAUSED')
+  if (lane === 'tests') {
+    w.say('tests: resume pressed')
+    w.print('the tests job resumed: it tests the newest release within 2 min')
+    return 0
+  }
   w.say(lane ? `${tagOf(lane)}resume pressed for ${runnerOf(lane)}` : 'resume pressed')
   const still = PAUSE_LANES.filter((l) => l !== lane && w.there(pauseFile(l))).map(runnerOf)
   const top = lane && w.there('PAUSED') ? "; the top line's Pause still holds every runner" : ''
@@ -159,7 +180,7 @@ export function resume(w: ControlWorld, lane = '') {
 // The dev board's ‖ "pause here" on a queue's row (pauseat.ts): <lane>'s runner pauses before the item <title>; no
 // title takes the mark away (its line's ×). 2 for a lane that is none
 export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'print'>, lane: string, title: string) {
-  if (!(PAUSE_LANES as readonly string[]).includes(lane)) {
+  if (!(RUNNER_PAUSES as readonly string[]).includes(lane)) {
     w.print(`no runner ${lane}: queue, bugs or tools`)
     return 2
   }
@@ -174,10 +195,10 @@ export function pauseAt(w: Pick<ControlWorld, 'write' | 'remove' | 'say' | 'prin
 const runnerOf = (lane: string) => LANES.find((l) => l.pause === lane)?.name ?? lane   // "the bug runner"
 const tagOf = (lane: string) => (lane === 'bugs' ? BUG_TAG : lane === 'tools' ? TOOLS_TAG : '')   // its queue.log lines'
 
-// No lane, or one of the three; else said
+// No lane, or one of the four; else said
 function known(w: ControlWorld, lane: string) {
   if (!lane || (PAUSE_LANES as readonly string[]).includes(lane)) return true
-  w.print(`no runner ${lane}: queue, bugs or tools`)
+  w.print(`nothing called ${lane} pauses: queue, bugs, tools or tests`)
   return false
 }
 

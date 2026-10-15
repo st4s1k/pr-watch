@@ -123,7 +123,10 @@ could choose which runners to leave going overnight"). One block each:
    maybe?"; the API has no popup, a second pane that takes the keyboard is the closest) opens "Suite log · vX.Y.Z":
    what failed first (each failed test or check, the last frame of its traceback and its first error lines; the
    rerun's when it ran and failed, else the full run's), then the whole log, scrollable; Escape or Close closes it.
-   The board reads it from `sessions/suite-<sha7>.log` (`hooks/reader/suitelog.ts`).
+   The board reads it from `sessions/suite-<sha7>.log` (`hooks/reader/suitelog.ts`). Pause beside the card's title
+   (2026-10-15; the maintainer: "build the pause button and pause it for tonight"; `run-queue.sh pause tests`): the
+   suite running now ends and none starts until Resume, which tests the newest release; the card says "‖ Paused by
+   you since 03:18 · tests the newest release at Resume" (on two lines in the side column).
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
    in pr-watch's folders (`the pr-watch clone`, its dev/ too, and the work folders, `pr-watch-work/<name>`) from

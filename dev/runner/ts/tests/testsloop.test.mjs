@@ -1,12 +1,18 @@
 // The tests job's loop (runner/ts/testsloop.ts) on a made-up world: Stop ends it, a tag tested already or none is idle,
-// Pause holds a new tag, a release that passed or failed (its failures queued, or left to a newer release's run), a run
-// the Mac slept through again at once, a release not checked out (untested, tried again) or checked out once a stale
-// lock is gone, a step after the suite that fails, a nap between looks. The bash side: devboard/tests/test_testsjob.py.
+// Pause holds a new tag (the tests job's own Pause too) and Resume tests the newest, a release that passed or failed
+// (its failures queued, or left to a newer release's run), a run the Mac slept through again at once, a release not
+// checked out (untested, tried again) or checked out once a stale lock is gone, a step after the suite that fails, a
+// nap between looks. The bash side: devboard/tests/test_testsjob.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { testsJob, testsLook } from '../testsloop.ts'
+import { testsWorld } from '../testsworld.mjs'
+import { folders } from '../world.mjs'
+import { tempDir } from './tempdir.mjs'
 import { NAP } from '../waits.ts'
 
 const D = '-'.repeat(70)
@@ -71,6 +77,28 @@ test('paused: a new release waits for Resume, untested', () => {
   const w = world({ paused: true })
   assert.equal(testsLook(w), 'nap')
   assert.deepEqual([w.steps, w.said, w.done], [['paused v1.2.0'], [], ''])
+})
+
+test('at Resume the newest release is tested: the ones out while it was paused are covered by it', () => {
+  const w = world({ tags: ['v1.2.0', 'v1.2.3'], paused: true })
+  assert.equal(testsLook(w), 'nap')
+  w.paused = () => false                            // Resume
+  assert.equal(testsLook(w), 'nap')
+  assert.deepEqual([w.steps, w.done], [['paused v1.2.0', 'running v1.2.3', 'passed v1.2.3'], 'v1.2.3'])
+})
+
+test("the tests job's own Pause holds it, as the top line's does; a runner's own does not", (it) => {
+  const t = tempDir(it, 'testspause')
+  const s = join(t, 'state')
+  mkdirSync(s)
+  const w = testsWorld({ ...folders({ HOME: t }), t, s, log: join(s, 'queue.log') })
+  const held = (name) => {
+    writeFileSync(join(s, name), '2026-10-15T03:18:00\n')
+    const paused = w.paused()
+    rmSync(join(s, name))
+    return paused
+  }
+  assert.deepEqual([w.paused(), held('PAUSED-tests'), held('PAUSED'), held('PAUSED-bugs')], [false, true, true, false])
 })
 
 test('a release that passes: its run said, passed, tested', () => {

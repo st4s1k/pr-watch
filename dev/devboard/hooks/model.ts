@@ -154,9 +154,9 @@ export type WeekSeries = { points: [number, number][]; from: number; opens: numb
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
 export type Pause = { by: string; since: string; waiting_for: string[] }
 
-// Each runner paused by you on its own (its In flight card's Pause): since when ("21:04"), by its name (queue, bugs,
-// tools: reader/watchlanes.ts's PAUSE_LANES); a runner not in it is not
-export type LanePauses = { queue?: string; bugs?: string; tools?: string }
+// Each runner paused by you on its own (its In flight card's Pause), and the tests job (its card's): since when
+// ("21:04"), by its name (queue, bugs, tools, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
+export type LanePauses = { queue?: string; bugs?: string; tools?: string; tests?: string }
 // Each runner's "pause here" (the board's ‖ on a queue's row; runner/ts/pauseat.ts): the item's title it pauses before
 export type PauseAts = Partial<Record<'queue' | 'bugs' | 'tools', string>>
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,

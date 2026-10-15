@@ -70,6 +70,16 @@ test("a runner paused by you gets no doctor until Resume, the others still do; t
   assert.deepEqual(all.tasks, [])
 })
 
+test('the tests job paused by you is left alone, gone too; under the header\'s Pause it is still watched', async () => {
+  const up = { '.watchdog-up': 'pr-watch-tests\n' }
+  const own = watchWorld({ files: { ...up, 'PAUSED-tests': '2026-10-15T03:18:00\n' } })
+  assert.equal(await lookOnce(own), false)
+  assert.deepEqual(own.started, [])
+  const all = watchWorld({ files: { ...up, PAUSED: '' } })   // its suite finishes: a hang there still gets a doctor
+  await lookOnce(all)
+  assert.deepEqual(all.started, [`pr-watch-tests ${NICE} /t/run-queue.sh tests`])
+})
+
 test('a stop before it started is settled by whoever started it', async () => {
   const w = watchWorld({ lines: [ago(5, 'stopping: x')], stopAt: 2 })
   assert.equal(await watch(w), 0)

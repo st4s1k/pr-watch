@@ -41,7 +41,8 @@ chart (specs/board-ghostty.md, 2026-10-12); every other terminal keeps the box-d
   same start stays out (`pr-watch-dev`, `pr-watch-bugs`, `../pr-watch-work/tools`: build folders). Anywhere else (service
   repos, the runner's `claude -p` builds, PR Watch's own review sessions) it does nothing.
 - **Loaded:** while building, `claude --plugin-dir dev/devboard`. To keep: install it at user
-  scope from a local marketplace in pr-watch-tools (the self-limit above keeps it out of other sessions); each
+  scope from a local marketplace in the clone's dev/ folder (`dev/.claude-plugin/marketplace.json`; the self-limit
+  above keeps it out of other sessions); each
   change bumps `version`, since Claude Code runs an installed mod's cached copy.
 - **A scroll step reuses the board** (2026-10-12, the maintainer: "why is scrolling jagged"): the pane keeps the board
   as last laid out (`hooks/laid.ts`), keyed by the read, the width, the folds, each list's first row, the list
@@ -125,11 +126,12 @@ could choose which runners to leave going overnight"). One block each:
    The board reads it from `sessions/suite-<sha7>.log` (`hooks/reader/suitelog.ts`).
 5. **Sessions**: every `claude -p` the runner started (build, fix, rebase, doctor) with its label, pid, minutes,
    cost (from the runner's own records: `claude agents --json` does not list them); the other Claude Code sessions
-   in pr-watch's folders (`the pr-watch clone`, `pr-watch-*`, PR Watch's state folder) from Claude Code's own session
-   records, `~/.claude/sessions/<pid>.json`, each while its claude process runs (folder, busy or idle; `claude agents
+   in pr-watch's folders (`the pr-watch clone`, its dev/ too, and the work folders, `pr-watch-work/<name>`) from
+   Claude Code's own session records, `~/.claude/sessions/<pid>.json`, each while its claude process runs (folder, busy or idle; `claude agents
    --json` is off where Claude Code's disableAgentView setting is on); the title counts the runners as busy too, the rest as one line "+ N other Claude sessions on this Mac" (the maintainer, 2026-10-05:
-   "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's review sessions
-   (`tmux -L pr-watch ls`). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
+   "why does my devboard show sessions unrelated to the pr-watch?"); the installed PR Watch's own sessions (its reviews
+   and channels) are not on the board (the maintainer, 2026-10-06: "why do we track PR Watch (the app) sessions? it is
+   not related to the development pipeline"). An End button only for the runner's own sessions, which asks first (`$.ui.ask`).
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
    "building"), the rest numbered from 1; **Bugs** the same for the bug runner. How many items each shows
@@ -349,14 +351,17 @@ runner's amber while it is off). A border is no Raster: the pane is drawn again 
 A stage stuck far past its usual time is amber, the card's edge too, "the watchdog is on it", then "Unstuck at …"
 for an hour (2026-10-08, specs/watchdog.md).
 
-And one line under the prompt (`$.ui.status`), in every pr-watch session even with the pane closed, read every
-30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
+And one line under the prompt (`$.ui.status`), only while the board is open, or in the board's own session
+(pr-watch-dev) even with the pane closed, never in the clone's other sessions (the maintainer, 2026-10-15: "so about
+that devboard info in a terminal without a devboard, what's up with that?"), read every 30 s: what is built and tested now and the week's usage, or, the moment it happens, "runner stopped: <item>,
 <test>" or "waits for room · about <time>".
 
-Its session's name (2026-10-07; the maintainer: "can the devboard upon start run /rename pr-watch-dev?"): a second
-after an interactive session starts in those two folders or a folder under them, the board runs /rename pr-watch-dev (`$.command.run`), so
-messages from other sessions find it by name. A name another live session on this Mac carries is skipped: a second
-session there becomes pr-watch-dev-2, a third pr-watch-dev-3. Kept as it is: a session already named so (a reload, a
+Its session's name (2026-10-07; the maintainer: "can the devboard upon start run /rename pr-watch-dev?"): /devboard
+names its session pr-watch-dev (`$.command.run`), so messages from other sessions find it by name; the start never
+does (2026-10-15: "why is devboard running automatically in this repo?"). When another live session on this Mac
+carries the name, the pane asks in place of the board (`components/TakeOver.tsx`; the maintainer, 2026-10-15: "I want
+a message saying that a devboard is already running, want to stop that session and restart here?"): Yes stops that
+session and takes the name, No closes the pane; there is no pr-watch-dev-2. Kept as it is: a session already named so (a reload, a
 resume) or named by hand. The names come from Claude Code's own records, `~/.claude/sessions/<pid>.json`
 (`hooks/sessionname.ts`), each counted only while its process runs (`ps`).
 

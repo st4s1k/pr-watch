@@ -238,7 +238,8 @@ Layout:
 - `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
   queue the runner sees at its next look (`--dry-run` prints the place only). An item file the runner's apply cannot
   read (a number before its bold title, no bold title first) is refused with why; a "- " before its bold title, as a
-  queue line begins, is dropped.
+  queue line begins, is dropped. A bold title ends at a `**` that follows no space, as in Markdown, so a title may hold
+  "- **" (the runners and the board read it the same: `queuefile.BOLD`, `reader/text.ts` BOLD).
 - `pictures/mock.py <folder>`: a mockup sheet from `<folder>/body.html` (+ `extra.css`) with the dashboard's real styles and
   icons, shot by headless Chrome at 144 dpi and opened (`--width`, `--height`, `--theme`, `--no-open`). The styles are
   put together as the page's server does (`pictures/pagecss.py`: common.css inside the page's `@layer base`, then each

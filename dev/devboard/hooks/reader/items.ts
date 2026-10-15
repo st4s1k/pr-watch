@@ -3,13 +3,13 @@
 // An item begins at a line "N. **" (a waiting list's "- **" too) and goes on to the next one. Its lines are read as
 // one: its bold title may run onto the next lines, and its *(size · kind)* tag may sit after any space.
 import { splitLines } from './io.ts'
-import { plain } from './text.ts'
+import { BOLD, plain } from './text.ts'
 
 export type Item = { title: string; size: string; kind: string }
 
 export const NUMBERED = /^\d+\. \*\*/                // the Queue's and the Bugs' items (queuefile.ITEM)
 export const BULLETED = /^(?:- |\d+\. )\*\*/         // the waiting list's: bullets, or numbered by hand (queuefile.BULLET)
-const TITLE = /^(?:\d+\.|-) \*\*(.+?)\*\*/            // its bold title (queuefile.title)
+const TITLE = new RegExp(String.raw`^(?:\d+\.|-) ` + BOLD)  // its bold title (queuefile.title)
 const TAG = /\*\((S|M|L|XL) · (\w+)\)\*/              // its first tag, wherever it sits (queuefile.TAG)
 
 // Lines read as one line

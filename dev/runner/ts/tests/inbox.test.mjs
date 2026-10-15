@@ -85,6 +85,8 @@ const WORK = `# Work
 test("the first item of the runner's list, a wrapped title read whole; an empty list or none: ''", () => {
   assert.equal(firstItem(WORK, 'Queue'), 'A title that runs onto its next line.')
   assert.equal(firstItem('## Queue (in order)\n\n1. **Fix *x* now.** *(S · bug)* x\n', 'Queue'), 'Fix *x* now.')
+  assert.equal(firstItem('## Queue (in order)\n\n1. **Begins "- **" here.** *(S · bug)* x\n', 'Queue'),
+    'Begins "- **" here.')   // its closing ** follows no space
   assert.equal(firstItem('## Queue (in order)\n\n1. **No end\n\n2. **Next.** x\n', 'Queue'), '1. **No end')   // as it is
   assert.equal(firstItem(WORK, 'Bugs'), '')
   assert.equal(firstItem('# Work\n', 'Queue'), '')

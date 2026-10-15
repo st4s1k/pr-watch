@@ -1171,7 +1171,7 @@ class Components(unittest.TestCase):
         then Your turn, oldest first (no known time last), counted when the round starts. Before it, the first card
         has "1 of 5 · then Your turn" and Next; Next lights the next card, which says where it is, with Skip and Open
         on GitHub beside its buttons. Next and Skip change nothing on GitHub; Approve and Review now count. After the
-        last: Nothing left, with the numbers, and Back to the list."""
+        last: All seen while skipped ones wait, with the numbers, and Back to the list."""
         page = self.round_page()
         page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 2), pr('api', 3, 'me', 1),"
                 " pr('web', 4, 'me', 10), pr('api', 5, 'me', null), pr('web', 6, 'author', 30)])")
@@ -1196,7 +1196,7 @@ class Components(unittest.TestCase):
         page.js("press('roundnext', 'api#5')")
         self.assertEqual(page.js("""[[...document.querySelectorAll('#prs .roundend h3, #prs .roundend p, #prs .roundend button')]
             .map(e => e.textContent), document.querySelectorAll('#prs .card').length, document.activeElement.textContent]"""),
-                         [["Nothing left", "5 of 5: 1 approved, 1 reviewed, 3 skipped. The skipped ones stay in "
+                         [["All seen", "5 of 5: 1 approved, 1 reviewed, 3 skipped. The skipped ones stay in "
                            "Ready for your approval and Your turn.", "Back to the list"], 0, "Back to the list"],
                          "the end frame in place of the bands")
         self.assertEqual([path for path, _ in page.js("posted")], ["/api/approve", "/api/action"],
@@ -1204,6 +1204,34 @@ class Components(unittest.TestCase):
         page.js("document.querySelector('#prs [data-roundback]').click(); 0")
         self.assertEqual(page.js("[lit(), document.querySelectorAll('#prs .card.onround').length]"),
                          [[["api#1", "1 of 5 · then Your turn", False]], 0], "back to the list: no round")
+        self.assertEqual(page.errors(), [])
+
+    def test_one_pr_waiting_has_no_round_and_the_end_says_nothing_left_only_when_both_lists_are_empty(self):
+        """Bug, 2026-10-15: Your turn held one PR; its card showed "1 of 1" and Next, Next ended the round at once and
+        the end said "Nothing left" while that PR still waited. One PR in the two bands: no round hint, no Next, also
+        on the card a notification opened; two: as before. The end frame's title is "Nothing left" only when Ready and
+        Your turn are both empty when it is drawn; "All seen" while a skipped PR stays."""
+        page = self.round_page()
+        page.js("tab = 'all', setBands([pr('api', 3, 'me', 1), pr('web', 6, 'author', 30)])")
+        self.assertEqual(page.js("[lit(), document.querySelectorAll('#prs .roundhint, #prs .roundnext').length]"), [[], 0],
+                         "one PR waiting: no 1 of 1, no Next")
+        page.js("cardWanted = {name: 'api', pr: 3, terminal: false}; setBands([pr('api', 3, 'me', 1)])")
+        self.assertEqual(page.js("lit()"), [], "the card a notification opened has none either")
+        page.js("cardWanted = null; setBands([pr('api', 3, 'me', 1), pr('web', 2, 'ready', 2)])")
+        self.assertEqual(page.js("lit()"), [["api#3", "1 of 2 · then Ready for your approval", False],
+                                            ["web#2", "1 of 2 · then Your turn", False]],
+                         "two PRs: a round, as before, the opened card and the first both with Next")
+        title = "[...document.querySelectorAll('#prs .roundend h3, #prs .roundend p')].map(e => e.textContent)"
+        page.js("press('roundnext', 'web#2')")
+        page.js("press('roundnext', 'api#3')")
+        self.assertEqual(page.js(title), ["All seen", "2 of 2: 0 approved, 0 reviewed, 2 skipped. The skipped ones stay in "
+                                          "Ready for your approval and Your turn."], "skipped ones still wait")
+        page.js("document.querySelector('#prs [data-roundback]').click(); 0")
+        page.js("press('roundnext', 'web#2')")
+        page.js("press('revnow', 'api#3')")
+        page.wait("posted.length === 1")
+        page.js("setBands([]); 0")
+        self.assertEqual(page.js(title)[0], "Nothing left", "both lists empty when it is drawn")
         self.assertEqual(page.errors(), [])
 
     def test_next_passes_over_a_pr_that_leaves_and_takes_one_that_arrives(self):

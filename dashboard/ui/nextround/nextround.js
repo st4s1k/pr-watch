@@ -1,11 +1,11 @@
 // ---------- Next: one PR at a time, from a Next button on the lit card ----------
 // No new view: the same cards, one at a time. The order: Ready for your approval, then Your turn, each oldest first,
 // counted when the round starts. Before a round, the first card of that order (and a card a notification opened)
-// shows "1 of 5" and Next ›; Next starts the round there. In a round, only its card shows them, lit, with Skip and
+// shows "1 of 5" and Next ›; Next starts the round there. One PR alone in the bands has no round: no card shows them. In a round, only its card shows them, lit, with Skip and
 // Open on GitHub beside its own buttons: Next or Skip moves the light to the next card (scrolled to); Skip leaves the PR
 // as it is. A PR that leaves the two bands mid-round is passed over; one that arrives joins the end; your card leaving
-// them after your Approve or Review now counts and moves on. After the last: a "Nothing left" frame in place of the
-// bands, with the round's numbers and Back to the list. Choosing All or a repo's tab ends a round (My PRs keeps it).
+// them after your Approve or Review now counts and moves on. After the last: a frame in place of the bands, "Nothing
+// left" when both are empty and "All seen" while a skipped PR waits, with the round's numbers and Back to the list. Choosing All or a repo's tab ends a round (My PRs keeps it).
 // The maintainer (2026-10-08) picked it from the layouts investigation, then "yes" to panel 2 of the mockup
 // layouts-picked. The page's esc, EXT_ICON (common.js), recency (ui/recency/), cardBar (ui/cardbar/), approveButton
 // (ui/approve/) and cardFocus (ui/cardfocus/).
@@ -66,6 +66,7 @@ const nextRound = (() => {
   }
   function shows(key) {                                 // the round's card; before a round, the first and the one opened
     if (round) return current().key === key;
+    if (drawn.bandOf.size < 2) return false;            // a lone PR has no round to walk
     return key === offered || key === drawn.bandOf.keys().next().value;
   }
   function roundParts(key, url, {n, total, then}, parts) {   // the card bar's parts (ui/cardbar/) on the round's card
@@ -83,14 +84,14 @@ const nextRound = (() => {
   function endFacts({done, did}, bandOf) {              // the numbers, and where the skipped ones are now
     const what = o => did[o.key] || "skipped", count = word => done.filter(o => what(o) === word).length;
     const staying = done.filter(o => what(o) === "skipped" && bandOf.has(o.key));
-    return {total: done.length, approved: count("approved"), reviewed: count("reviewed"), skipped: count("skipped"),
+    return {empty: bandOf.size === 0, total: done.length, approved: count("approved"), reviewed: count("reviewed"), skipped: count("skipped"),
       staying: staying.length, stay: Object.keys(BANDS).filter(band => staying.some(o => bandOf.get(o.key) === band)).map(band => BANDS[band])};
   }
   function endText(f) {                                 // "5 of 5: 2 approved, 1 reviewed, 2 skipped. The skipped ones stay in Your turn."
     const stay = f.staying ? ` The skipped ${f.staying === 1 ? "one stays" : "ones stay"} in ${f.stay.join(" and ")}.` : "";
     return `${f.total} of ${f.total}: ${f.approved} approved, ${f.reviewed} reviewed, ${f.skipped} skipped.${stay}`;
   }
-  const endHtml = facts => `<div class="roundend"><h3>Nothing left</h3><p>${esc(endText(facts))}</p>`
+  const endHtml = facts => `<div class="roundend"><h3>${facts.empty ? "Nothing left" : "All seen"}</h3><p>${esc(endText(facts))}</p>`
     + '<button class="linkbtn" data-roundback>Back to the list</button></div>';
   const end = () => ended ? endHtml(endFacts(ended, drawn.bandOf)) : "";   // the end frame in place of the bands, or ""
 
@@ -137,6 +138,7 @@ const nextRound = (() => {
     "a Ready card, 2 of 5": {place: {n: 2, total: 5, then: BANDS.me}, main: approve},
     "a Your turn card, the last": {place: {n: 5, total: 5, then: ""}, main: () => '<button class="linkbtn revnow">Review now</button>'},
     "the end": {end: {total: 5, approved: 2, reviewed: 1, skipped: 2, staying: 2, stay: [BANDS.me]}},
+    "the end, nothing waits": {end: {empty: true, total: 5, approved: 3, reviewed: 2, skipped: 0, staying: 0, stay: []}},
     "the end, a skipped one in each band": {end: {total: 3, approved: 1, reviewed: 0, skipped: 2, staying: 2, stay: [BANDS.ready, BANDS.me]}},
   }}), {update, bar, end, bind, refused, sample, endText, onCard});
 })();

@@ -142,6 +142,12 @@ test('a ship that failed stops the runner once the next build ended', async () =
   assert.ok(!w.steps.includes('ship b'))
 })
 
+test('a ship whose push could not land: stopping, and the line says so', async () => {
+  const w = world({ items: ['A.', 'B.'], sessions: [ready('a'), ready('b')], ships: ['unpushed'] })
+  assert.equal(await buildLoop(w, ''), 'stopping')
+  assert.equal(w.said.at(-1), 'stopping: the push could not land')
+})
+
 test('an item that does not move: built twice, then stopping', async () => {
   const w = world({ items: ['A.', 'A.', 'A.'], sessions: [ready('a1'), ready('a2')] })
   assert.equal(await buildLoop(w, ''), 'stopping')

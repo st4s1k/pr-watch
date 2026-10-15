@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the conflict pass being refused a git read
+
+- **Fixed** A conflict pass can now read what main changed with git, and a `git diff` in its own folder is no
+  longer refused. Before, it landed in Errors as a warning: "a step was refused". The pass now has git's reads
+  (`diff`, `log`, `show`, `blame` and the like) and the same refused options as the other passes. Its prompt says
+  git runs in its folder, no `git -C`.
+
 ## v1.173.1 · 2026-10-15
 
 ### Two automatic updates no longer run at once

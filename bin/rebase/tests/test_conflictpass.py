@@ -85,7 +85,7 @@ class Kind(unittest.TestCase):
             self.assertTrue(callable(getattr(self.kind, name)), name)
         self.assertEqual((self.kind.NOUN, self.kind.SETTING, self.kind.READS),
                          ("conflict pass", "suggest_conflicts", "prs"))
-        self.assertFalse(hasattr(self.kind, "denied_tools"), "nothing its list allows must stay refused")
+        self.assertTrue(callable(getattr(self.kind, "denied_tools")), "git's options that run a command stay refused")
 
     def test_a_conflict_is_decided_by_the_top_it_was_given_and_goes_in_line(self):
         decided, pr = self.decider(), {"number": 230, "lines": 2, "author": "mia", "mine": False}

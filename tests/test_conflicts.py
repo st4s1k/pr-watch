@@ -189,10 +189,22 @@ class Session(unittest.TestCase):
         self.assertIn("(it keeps the file unchanged on the My PRs card). There is nothing to read back.",
                       self.step3(True))
 
-    def test_the_list_has_no_gh(self):
+    def test_the_list_has_no_gh_and_only_its_two_commands_and_git_s_reads(self):
         tools = self.conflicts.allowed_tools("/own", self.background.spelled, "/bin")
-        self.assertEqual([tool for tool in tools if tool.startswith("Bash(")],
+        self.assertEqual([tool for tool in tools if tool.startswith("Bash(") and not tool.startswith("Bash(git ")],
                          ["Bash(/bin/watch-prs.py conflict-start *)", "Bash(/bin/watch-prs.py conflict-end *)"])
+        self.assertIn("Bash(git diff *)", tools)
+        self.assertNotIn("Bash(git push *)", tools)
+
+    def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file(self):
+        denied = self.conflicts.denied_tools(self.background.spelled)
+        self.assertIn("Bash(git *--output*)", denied)
+        self.assertIn("Bash(git *--ext-diff*)", denied)
+
+    def test_the_prompt_says_git_reads_run_in_its_folder_and_no_git_c(self):
+        text = self.conflicts.prompt({}, self.repo, 230, "s1", "pr-watch-api-230", "/own", False, 10, 5, "/bin")
+        self.assertIn("git runs in this folder, no git -C", text)
+        self.assertIn("git's reading commands (log, show, diff, blame)", text)
 
 
 class Settings(unittest.TestCase):

@@ -53,6 +53,9 @@ An hourly job of this session (CronCreate, at :23) runs the overnight watch: it 
    started again 10:59 (tests job kept off), building Move-out part 2. Its fix is tools item 1 (a waiting push
    replays). Killed an 8-day-old orphan tests-job loop (pid 9132). Release copy to st4s1k: ends about 11:15, then
    its script folder and log go (one-off).
+11. 11:36: tools shipped the version-clash item (11:07) and the waiting-push replay (11:28). Four approved items
+   were refused at 11:07 (first line "- **"); fixed and back in inbox/tools, with an item so it fixes itself.
+   Release copy: 94 lost to the outage, copying again. Hand branch still waits for a gap. Week 76 %.
 
 Done tonight: board 1.44.0 and 1.45.0 (/devboard names pr-watch-dev again; /devboard full gone; Sessions from Claude
 Code's session records, since disableAgentView turns `claude agents` off; the clone from where the session started).

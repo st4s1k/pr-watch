@@ -15,6 +15,7 @@ import tempfile
 from typing import Callable, Dict, Mapping, Optional, Sequence
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import claudesettings  # noqa: E402
 from guard import bashcall, github, jira, paths  # noqa: E402
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
@@ -51,9 +52,10 @@ def grown(limits: Dict) -> Dict:
 
 
 def settings(limits: Dict) -> str:
-    """--settings for a session's launch: the guard as its PreToolUse hook, with `limits`."""
+    """--settings for a session's launch: the guard as its PreToolUse hook, with `limits`, and Claude Code's attribution
+    off (core/claudesettings.py)."""
     hook = {"type": "command", "command": f"{shlex.quote(HOOK)} {shlex.quote(json.dumps(limits))}"}
-    return json.dumps({"hooks": {"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]}})
+    return claudesettings.dumps({"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]})
 
 
 def check(call: Mapping, limits: Dict, env: Optional[Mapping[str, str]] = None) -> str:

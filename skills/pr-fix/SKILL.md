@@ -97,7 +97,9 @@ another way, or say in your reply why it waits.
 1. Run the tests you ran for the fixes again if anything changed since. A test fails, or what is staged is not what
    the review read: do not push; say why with `$CTL report "<what>" --pr $REPO $PR`.
 2. Fold the fixes into the PR's one commit with `git commit --amend`. Keep its message, unless it no longer says what
-   the commit does.
+   the commit does. No Claude or AI line, footer or trailer in it, in the PR's description, in a reply or in the push
+   note ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default. Check
+   the last line of each before you push or post.
 3. Push with a lease on the old head: `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>`. The old
    head is the PR's head before your amend (`headRefOid`). A rejected push means someone else pushed: stop and
    report it, never force without the lease.

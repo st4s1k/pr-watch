@@ -4,7 +4,6 @@ one (`background.py why`, hook_settings()), and whether a call changes something
 too while a newer review of its PR runs, bin/newerreview.py). Plain functions of the call: nothing is read or run."""
 from __future__ import annotations
 
-import json
 import os
 import re
 import shlex
@@ -12,6 +11,7 @@ import sys
 from typing import Any
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import claudesettings  # noqa: E402
 
 # a command's description, "<what it does> — to <why>" (the pr-review skill; the lock's rows read the why from it)
 WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)
@@ -59,9 +59,10 @@ def why_refusal(call: Any) -> str:
 
 def hook_settings(here: str) -> str:
     """--settings for a session: its PreToolUse hook (`background.py why`, in `here`), for this session only: on Bash
-    (a why in each description) and on every edit (no change while a newer review of its PR runs: newerreview.py)."""
+    (a why in each description) and on every edit (no change while a newer review of its PR runs: newerreview.py);
+    and Claude Code's attribution off (core/claudesettings.py)."""
     hook = {"type": "command", "command": shlex.quote(os.path.join(here, "background.py")) + " why"}
-    return json.dumps({"hooks": {"PreToolUse": [{"matcher": "|".join(("Bash",) + EDITS), "hooks": [hook]}]}})
+    return claudesettings.dumps({"PreToolUse": [{"matcher": "|".join(("Bash",) + EDITS), "hooks": [hook]}]})
 
 
 def changes(call: Any) -> bool:

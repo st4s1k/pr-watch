@@ -52,6 +52,10 @@ class Why(unittest.TestCase):
         self.assertEqual(entry["hooks"], [{"type": "command",
                                            "command": "'/Applications/PR Watch.app/bin/background.py' why"}])
 
+    def test_the_session_adds_no_claude_line_to_a_commit_or_a_pr(self):
+        settings = json.loads(api.hook_settings("/Applications/PR Watch.app/bin"))
+        self.assertEqual(settings["attribution"], {"commit": "", "pr": "", "sessionUrl": False})
+
 
 class Changes(unittest.TestCase):
 

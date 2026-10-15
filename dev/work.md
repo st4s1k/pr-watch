@@ -10,20 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4 at a time.** *(M · behaviour)*
-   The maintainer, 2026-10-13: "is there a faster way?", then "yes" to: test only what changed on each release with the
-   full suite nightly; rerun the failed tests 4 at a time; the README picture test (159 s) in the nightly run only.
-   Tonight's v1.170.2: the full suite 20 min (3,251 tests), then 93 failures rerun one at a time for over 15 min.
-   Expected: on each new release tag, runner/ts/testsloop.ts runs `tests/run.sh --changed <files>` with the files changed
-   since the last tag it tested (git diff --name-only <last>..<tag>; tests/changed.py maps them, ALL when a file maps to
-   none, so nothing is skipped by mistake); once a night (the first release after 02:00, or 02:00 with none) the full
-   suite, test_pages.Pictures in it, which the per-release run leaves out. The rerun of the failures goes 4 at a time
-   (TEST_JOBS=4): a failure under load that passes alone still goes to flaky.log, as now. tests-job.json and the board
-   say which kind ran ("changed: 212 tests" or "nightly: full suite").
-   Tests: a release touching one feature runs only its tests; one touching an unmapped file runs all; the night's run
-   is the full suite once; the rerun's jobs are 4.
-   Confirmed: the maintainer, 2026-10-13: "yes" (to "1. Test only what changed on each release ... 3. The picture test nightly only"), and "yes" to rerunning 4 at a time.
-2. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+1. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -55,7 +42,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-3. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
+2. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
    normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0), "I wanna be able to hover and open on these
    as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up", then
    "Yes, build it" to this: (1) each row of "Your pr-watch sessions" lights under the pointer and a click opens it live
@@ -73,7 +60,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the six; End never kills a pid whose record no longer matches; Clean up never lists a session named by hand or a
    busy one. Docs: README's devboard part and specs/devboard.md's Sessions part. Board version: minor.
 
-4. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+3. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -95,7 +82,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-5. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+4. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1009,3 +996,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   now it reads "builds wait now · go on ≈ …". The from time is left out when the zig-zag never meets the line or meets
   it only after builds go on, and in budget mode. On a narrow card the from time goes first, so the go-on time stays.
   Usage's sentence is unchanged. The board reloads by itself.
+- **The tests job runs only the tests a release's changes cover, the full suite once a night, and reruns its failures 4
+  at a time.** *(M · behaviour)* bc6e142: Each new release now runs only the tests of the files changed since the last
+  release tested, as PR Watch's tests/changed.py maps them: every test when a file maps to none or git cannot tell,
+  never the README picture test, never a test file the release deleted, nothing when no test covers the files. Once a
+  night, from 02:00, the full suite runs with the pictures in it, on a new release or on the newest one when none came.
+  The failed tests rerun 4 at a time; those that pass then still go to flaky.log. A release whose failures wait for a
+  newer release's run keeps the newer run counting its files from before it, so those tests run again. The Tests job
+  card's title line says which kind ran ("changed: 212 tests", "nightly: full suite"), a changed run shows no full-suite
+  estimate or bar, and /progress says the same; bug and flaky items no longer say "the full suite" or "alone". Live at
+  the runners' restart; the board reloads by itself.

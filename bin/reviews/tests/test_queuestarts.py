@@ -92,3 +92,13 @@ class QueueAndStarts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SessionEnvironment(unittest.TestCase):
+
+    def test_a_review_session_on_an_enterprise_repo_gets_its_host(self):
+        top = Top(gh_path="/opt/gh/gh", config_path="/c/config.json")
+        values = api.session_env(top, "pr-watch-api-7", "/opt/claude/claude", "github.example.com")[1::2]
+        self.assertIn("GH_HOST=github.example.com", values)
+        self.assertFalse([value for value in api.session_env(top, "pr-watch-api-7", "/opt/claude/claude", "github.com")[1::2]
+                          if value.startswith("GH_HOST")])

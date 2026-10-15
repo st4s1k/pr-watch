@@ -420,7 +420,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         allowed = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled)
         done = tmux.run(
-            "new-session", "-d", "-s", name, "-c", record["where"], *session_env(name, claude),
+            "new-session", "-d", "-s", name, "-c", record["where"], *session_env(name, claude, repo["host"]),
             *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
             "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
             "--allowedTools", *allowed,

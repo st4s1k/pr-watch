@@ -39,9 +39,10 @@ node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolslan
    resumed; like every runner session, nothing on the maintainer's screen: the rule after its prompt and the guard
    on its commands, `runner/ts/screen.ts`): build, test, `devboard/check.sh --no-update` until it passes, one review, ONE commit whose message is
    the title and a paragraph. It ends `READY <sha> <title>` or `PARKED <why>`.
-4. The runner's own check, never the session's word: the worktree clean, a commit there, rebased on main when main
-   moved (a clash: parked), `devboard/check.sh --no-update`. Failed: one fix session in the same worktree, then the
-   check again; still failing: parked.
+4. The runner's own check, never the session's word: the worktree clean, a commit there, rebased on main when main moved
+   (a clash: parked; a clash in the board's "version" line alone: main's version bumped as the item bumped its own, the
+   rebase goes on, `runner/ts/versionclash.ts`), `devboard/check.sh --no-update`. Failed: one fix session in the same
+   worktree, then the check again; still failing: parked.
 5. `git merge --ff-only` into the tools' main (git writes each changed file anew, so a running loop keeps its old
    copy). The live folder's own edits in the files it writes, or the folder off main: Merge is held, said on the
    board, tried every 2 min. Main moved meanwhile: back to 4. When main gained only work.md, specs/, notes/,

@@ -29,6 +29,9 @@ export function toolsKit() {
     fresh: true,                                     // a new worktree was made
     trees: true,                                     // a worktree at main was made (a park's, the queue's)
     dirtyFiles: [], aheadCount: 1, onMainNow: true, clash: null,
+    stagesNow: ['', '', ''],                         // a file in conflict: before the item, on main, in the item
+    clashAfter: null,                                // the files in conflict once a clash was settled; settled: its text
+    settled: '',
     mains: [],                                       // main under the worktree's HEAD at each look; none left:
                                                      // onMainNow
     pushes: [],                                      // each push: true it went; none left: it went
@@ -122,11 +125,20 @@ export function toolsKit() {
     dirty: () => w.dirtyFiles,
     ahead: () => w.aheadCount,
     onMain: () => w.mains.shift() ?? w.onMainNow,
-    rebaseOnMain: () => {                            // rebased: main is under it now
+    rebaseOnMain: () => {                            // rebased: main is under it now; a clash: stopped there
       step('rebase')
       if (!w.clash) w.onMainNow = true
       return w.clash
     },
+    stages: () => w.stagesNow,
+    merge: (base, main, item) => (main === base || main === item ? item : item === base ? main : null),   // a whole
+    settle: (path, text) => {                        // file's change, as git's when only one side made it
+      step(`settle ${path}`)
+      w.settled = text
+      if (!w.clashAfter) w.onMainNow = true
+      return w.clashAfter
+    },
+    giveUp: () => step('give up'),
     check: () => {
       step('check')
       w.passed = w.checks.shift() ?? true

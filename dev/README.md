@@ -428,14 +428,16 @@ its inbox files moved to `done/` once there; then the first item, or a Queue lin
 (never "empty"; 2026-10-08: six items written as bullets waited six hours): a fresh worktree of the repo at main,
 `../pr-watch-work/tools`, on branch `tools/<slug>` (the board's types copied in), one build session in its `dev/`
 (`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or `PARKED`; then the
-runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that moved; after a passed
-check, a main that gained only work.md, specs/, notes/, mockups/, memory/, runner/charter.md or pr-watch's own files
-outside `dev/` gets no new check), one fix session when it fails; then under the land lock the item under work.md's
-Done with its commit and the commit's paragraph (`runner/tools-work.py`), both pushed to main under the ship lock
-every runner pushes with (a main that moved meanwhile: the Done line taken back, rebased, checked again unless only
-words; GitHub not reachable: the push waits, as the others'), the worktree and branch gone. A change only under
-`dev/` makes no release: the tools runner never cuts one, and the feature and bug runners replay their items over
-it. Then the clone (the live folder the runners run from) takes main by a fast-forward, never over its own commits
+runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that moved; a rebase whose only
+clash is the board's "version" line takes main's version and bumps it as the item bumped its own, minor or patch,
+`runner/ts/versionclash.ts`; after a passed check, a main that gained only work.md, specs/, notes/, mockups/, memory/,
+runner/charter.md or pr-watch's own files outside `dev/` gets no new check), one fix session when it fails; then under
+the land lock the item under work.md's Done with its commit and the commit's paragraph (`runner/tools-work.py`), both
+pushed to main under the ship lock every runner pushes with (a main that moved meanwhile: the Done line taken back,
+rebased, checked again unless only words; GitHub not reachable: the push waits, as the others'), the worktree and branch
+gone. A change only under `dev/` makes no release: the tools runner never cuts one, and the feature and bug runners
+replay their items over it.
+Then the clone (the live folder the runners run from) takes main by a fast-forward, never over its own commits
 or edits: while it cannot, the item stays Live, why in its note ("waits: your edits to dev/x in the clone"), and each
 pass tries again. Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting for
 the maintainer", pushed too, its branch kept. Runner files the clone took (run-queue.sh, runner/, board/, usage/,

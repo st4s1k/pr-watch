@@ -8,13 +8,15 @@
 // paragraph, both pushed to main under the ship lock the other runners push with; a change only under dev/ makes no
 // release. Then the clone takes it: a fast-forward of the live folder, which waits while the clone is off main, has
 // commits of its own or edits in the way; runner files changed: the runners restart; the board reloads by itself.
-// Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting for the maintainer"
-// (pushed too), its branch kept for a look. Each stage in state/tools-flight.json (runner/tools-flight.py), for the dev
-// board's Tools In flight. Pure: the runner's world comes in as a LandWorld, the real one in toolsworld.mjs.
+// Still failing, a clash with main (one in the board's version line alone settles itself: versionclash.ts) or a
+// session that asks: the item goes under work.md's "Waiting for the maintainer" (pushed too), its branch kept for a
+// look. Each stage in state/tools-flight.json (runner/tools-flight.py), for the dev board's Tools In flight. Pure: the
+// runner's world comes in as a LandWorld, the real one in toolsworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
 import { pushWait } from './push.ts'
 import type { SessionEnd } from './session.ts'
+import { type ClashWorld, rebaseSettled } from './versionclash.ts'
 import type { WaitsWorld } from './waits.ts'
 
 export const CUT_WAIT = 1800                        // seconds before the check again after the network cut a fix
@@ -37,7 +39,7 @@ export const notesOnly = (files: string[]) => files.every((f) => NOTES.test(f))
 // and the tools' files that changed (none when it held main already)
 export type Live = { waits: string; moved: string[] }
 
-export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
+export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   t: string                                         // the tools root in the live folder: the clone's dev/
   wt: string                                        // the item's worktree: ../pr-watch-work/tools
   flight(args: string[]): void                      // runner/tools-flight.py <args>: the board's Tools In flight
@@ -50,8 +52,6 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
   dirty(): string[]                                 // the worktree's files changed or new
   ahead(branch: string): number                     // its commits after main, 0 when it has none or is not there
   onMain(): boolean                                 // main (as last fetched) is under the worktree's HEAD
-  rebaseOnMain(): string[] | null                   // the worktree rebased on main: null; else the files that clash,
-                                                    // the rebase given up
   check(log: string): boolean                       // devboard/check.sh --no-update in the worktree's tools, its output
                                                     // in <log>
   mainSha(): string                                 // main as last fetched
@@ -120,7 +120,7 @@ export function verify(w: LandWorld, branch: string, log: string, passed = ''): 
   if (w.ahead(branch) <= 0) return { ok: false, clash: false, why: `nothing was committed on ${branch}` }
   w.fetch()
   if (!w.onMain()) {
-    const clash = w.rebaseOnMain()
+    const clash = rebaseSettled(w)                  // a clash in the board's version line alone settled
     const files = clash?.slice(0, NAMED).join(' ')
     if (clash) return { ok: false, clash: true, why: `it clashes with main (${files}): rebase it by hand` }
     w.say(`  rebased on main: ${short(w.head(w.wt))}`)

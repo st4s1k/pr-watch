@@ -2,19 +2,22 @@
 // line committed on it and both pushed to main under the land lock and the ship lock, the clone taking main; runner
 // files restart the runners and the item is live once they did, at once when none restarts; a clone that cannot take
 // main yet; one fix session for a failed check; parked after it (pushed too), on a clash, on a session that asks; a
-// main that moved before the push, with no new check when it gained only words; a push that waits for GitHub; a
-// work.md being edited. The bash side: devboard/tests/test_toolsrunner.py. Run by node's own test runner
-// (devboard/check.sh runner):
+// main that moved before the push, with no new check when it gained only words; a clash in the board's version line
+// alone settled; a push that waits for GitHub; a work.md being edited. The bash side:
+// devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { CUT_WAIT, EDIT_LOOK, fixPrompt, land, notesOnly, settleLive, summaryOf } from '../toolsland.ts'
+import { PLUGIN } from '../versionclash.ts'
 import { T, toolsKit, WT } from './toolskit.mjs'
 
 const ITEM = 'First item.'
 const BRANCH = 'tools/first-item'
 const LOG = `${T}/sessions/tools-check-first-item.log`
 const landed = (w) => w.steps.includes('push') && w.steps.includes(`drop tree ${BRANCH}`)
+const board = (version, about = 'The board.') =>   // the board's plugin.json
+  `{\n  "name": "devboard",\n  "version": "${version}",\n  "description": "${about}"\n}\n`
 
 test('it passes: its Done line on it, both pushed under the land lock and the ship lock, the clone takes main', async () => {
   const w = toolsKit()
@@ -115,11 +118,36 @@ test('a clash with main parks it at once, no fix session; main moved with no cla
   w.clash = ['a.ts', 'b.ts']
   await land(w, ITEM, BRANCH)
   assert.ok(w.steps.includes(`tools-work park · ${ITEM} · it clashes with main (a.ts b.ts): rebase it by hand · ${BRANCH}`))
+  assert.ok(w.steps.includes('give up'))
   assert.deepEqual(w.tasks, [])
   const moved = toolsKit()
   moved.onMainNow = false
   await land(moved, ITEM, BRANCH)
   assert.equal(moved.said[0], '  rebased on main: wthead0')
+})
+
+test("only the board's version clashes: main's bumped as the item bumped its own, checked, landed", async () => {
+  const w = toolsKit()
+  w.onMainNow = false
+  w.clash = [PLUGIN]
+  w.stagesNow = [board('1.40.1'), board('1.42.0'), board('1.41.0')]
+  await land(w, ITEM, BRANCH)
+  assert.equal(w.settled, board('1.43.0'))
+  assert.ok(landed(w))
+  assert.deepEqual(w.said.slice(0, 2), ["  only the board's version clashed with main: 1.42.0 bumped to 1.43.0, as the " +
+    'item bumped its own', '  rebased on main: wthead0'])
+  assert.ok(w.steps.indexOf(`settle ${PLUGIN}`) < w.steps.indexOf('check'))
+})
+
+test('the description clashes too: parked as now, the rebase given up', async () => {
+  const w = toolsKit()
+  w.onMainNow = false
+  w.clash = [PLUGIN]
+  w.stagesNow = [board('1.40.1'), board('1.42.0', 'Main.'), board('1.41.0', 'Item.')]
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.steps.includes(`tools-work park · ${ITEM} · it clashes with main (${PLUGIN}): rebase it by hand · ${BRANCH}`))
+  assert.ok(w.steps.includes('give up'))
+  assert.ok(!w.steps.includes(`settle ${PLUGIN}`))
 })
 
 test('what the fix session is told: files left uncommitted, or nothing committed', async () => {

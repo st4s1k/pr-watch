@@ -2,12 +2,14 @@
 // repo, whose dev/ the tools are (the live folder: the clone the runners run from) and the item's worktree of it
 // (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; runner/tools-work.py,
 // tools-flight.py, inbox-apply.py and groom.py; usage.py's gate; dev/devboard/check.sh; the land lock; a Claude session
-// in the worktree; run-queue.sh restart. Its folders: world.mjs's folders(). Every git path it hands the pure parts is
-// the tools' own, from the tools root (git's --relative): files outside dev/ are pr-watch's, never the tools'.
+// in the worktree; run-queue.sh restart; the rebase on main (clashworld.mjs). Its folders: world.mjs's folders(). Every
+// git path it hands the pure parts is the tools' own, from the tools root (git's --relative): files outside dev/ are
+// pr-watch's, never the tools'.
 import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { clashWorld } from './clashworld.mjs'
 import { hold } from './hold.ts'
 import { nowNamed } from './inbox.ts'
 import { lockWorld } from './lockworld.mjs'
@@ -133,12 +135,7 @@ export function toolsWorld(f) {
     dirty: () => paths(git(wt, 'status', '--porcelain').stdout ?? ''),
     ahead: (branch) => Number(gitOut(repo, 'rev-list', '--count', `${MAIN}..${branch}`)) || 0,
     onMain: () => gitOk(wt, 'merge-base', '--is-ancestor', MAIN, 'HEAD'),
-    rebaseOnMain: () => {
-      if (gitOk(wt, 'rebase', '-q', MAIN)) return null
-      const clash = splitLines(gitOut(wt, 'diff', '--name-only', '--diff-filter=U', `--relative=${own}`))
-      git(wt, 'rebase', '--abort')
-      return clash
-    },
+    ...clashWorld(wt, inTree(), MAIN, pass.say),   // the rebase on main, a clash in the board's version settled
     check: (log) => runInto(log, './devboard/check.sh', ['--no-update'], { cwd: inTree(), env: ownEnv() }).status === 0,
     // the landing: the Done line and the push, under the land lock and the ship lock
     hold: () => hold(lockWorld(f), land, String(process.pid),   // its holder: this node, so a node that died lets go

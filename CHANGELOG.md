@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.175.0 · 2026-10-17
 
 ### A question on My tickets that names a draft shows the draft's text in a fold, with Copy
 - **Added** A question on a ticket's card that names a draft, such as `jira-comment-ABC-1.md`, now shows a fold under

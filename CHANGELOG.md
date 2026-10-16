@@ -43,6 +43,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### Shut down with a review running answers again
+- **Fixed** **Shut down** with **Stop it** now says which review it stopped. Before, it stopped the review but the
+  dashboard dropped the request with no answer.
+- **Fixed** The dashboard's server reused the name of its own helper for Review now's answer. A later Shut down then
+  failed on that name.
+
 ### A test of a held push names the folder as git does
 - **Fixed** Nothing changes for you, only a test. `test_a_checkout_on_another_branch_holds_it` failed on the Mac. It
   expected the checkout's path as the test made it, under `/var/folders`.

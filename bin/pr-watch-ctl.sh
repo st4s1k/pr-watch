@@ -60,6 +60,12 @@
 #                                        (bin/commentreport.py), shown under it on its My PRs card, with the reply it
 #                                        drafted for your Post there; a fix's folder (--folder, else where it runs)
 #                                        checked now, or its diff, the only one the review reads
+#                   change <repo> <pr> "<what>" [--why <link>]   a session (the ticket's) hands the PR's fix session a
+#                                        change (bin/handchange.py): an open item of that session on its My PRs card;
+#                                        prints its id (h1)
+#                   change-done <repo> <pr> <h-id> "<what it did>" [--folder <path> | --diff <file>|-]   the fix
+#                                        session staged it there: the review reads it, and Auto-push pushes it with
+#                                        the findings' fixes
 #                   post-replies <repo> <pr>             after the push Auto-push asked for, your session posts the
 #                                        replies it drafted to the comments that push fixed (bin/postreplies.py)
 #                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket
@@ -252,6 +258,7 @@ case "$1" in
   report)      shift; "$PY" "$HERE/errorsctl.py" report "$@" ;;
   reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
+  change|change-done) "$PY" -B "$HERE/handchange.py" "$@" ;;
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
@@ -277,6 +284,7 @@ case "$1" in
                echo "       $me report \"<what went wrong>\" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem"
                echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|- | --folder <path>]   about a private review's findings"
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"] [--folder <path> | --diff <file>|-]   about a teammate's comment"
+               echo "       $me change <repo> <pr> \"<what>\" [--why <link>] | change-done <repo> <pr> <h-id> \"<what it did>\" [--folder <path> | --diff <file>|-]   a change handed to the PR's fix session"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
                echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] [--story] | unwait <repo> <pr>   the PR and the ones on it (--story: its story) wait for someone: Merge holds"

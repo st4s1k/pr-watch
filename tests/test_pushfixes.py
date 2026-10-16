@@ -32,6 +32,7 @@ import commentreport  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import fixplace  # noqa: E402
+import handchange  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import postreplies  # noqa: E402
@@ -47,6 +48,7 @@ import threadhint  # noqa: E402
 import threadreply  # noqa: E402
 from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from handed import api as handed  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from teamcomments import fresh  # noqa: E402
@@ -822,6 +824,112 @@ class TheOffer(Base):
         selfmark.mark(self.config, "api", 199, "f1", selfreview.LOCALLY)
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0), "f2 is still open")
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), ([], "f2 still open"))
+
+
+class Handed(Base):
+    """Item: "A change a ticket's session sends a fix session gets PR Watch's push word, not only a finding's fix." The
+    story's session hands #199's fix session the architect's answer with `pr-watch-ctl.sh change`; the card shows it
+    open, owned by the fix session, until that session says it is done with its worktree; then it settles as a
+    teammate's comment fixed does, and Auto-push gives the same word to push."""
+
+    BY = "ABC-10 · Implementing"
+
+    def hand(self):
+        code, said = handchange.hand(self.config, "api", 199, "Drop the lock's timer", "https://chat.example/p1",
+                                     self.BY, now=T0)
+        self.assertEqual((code, said), (0, "h1: handed to the PR's fix session · on its My PRs card until it is done"))
+
+    def nothing_to_fix(self):
+        """Both findings agreed not a problem: no finding open, nothing fixed locally."""
+        for finding in ("f1", "f2"):
+            code, said, _ = settlefinding.record_verdict(self.config, "api", 199, finding, "not a problem",
+                                                         ["fine as it is"], now=T0)
+            self.assertEqual(code, 0, said)
+
+    def done(self, here=None):
+        """The fix session staged the change in its checkout and says so; the review reads the local work again."""
+        self.write("src/db.py", DB.replace("db line 9\n", "no timer\n"))
+        git(self.clone, "add", "src")
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        code, said = handchange.finish(self.config, "api", 199, "h1", "the lock waits with no timer", now=later,
+                                       here=here or self.clone)
+        self.assertEqual((code, said), (0, "h1: done, staged · on its My PRs card; the review reads your local work "
+                                           "again"))
+        return later
+
+    def read_again(self, later):
+        with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
+            code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+
+    def test_a_change_handed_and_done_gets_the_push_word_with_no_finding_open(self):
+        self.nothing_to_fix()
+        self.hand()
+        [shown] = handed.card(self.config["state_dir"], "api", 199)
+        self.assertEqual((shown["id"], shown["what"], shown["by"], shown["done"]),
+                         ("h1", "Drop the lock's timer", self.BY, None), "open on the card")
+        later = self.done()
+        [asked] = [one for one in thread.of(self.config["state_dir"], "api", 199)["log"] if one["to"] == thread.REVIEW]
+        self.assertTrue(asked["text"].startswith(f"fixed locally h1, a change {self.BY} handed"), asked["text"])
+        self.assertEqual(asked["folder"], os.path.realpath(self.clone), "the review reads the fix session's checkout")
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record())[0], [], "the review has not read it")
+        self.read_again(later)
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["h1"], None))
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        [told] = self.told()
+        self.assertEqual(told["ids"], ["h1"])
+        self.assertIn(f"- h1: handed by {self.BY}: Drop the lock's timer", told["text"])
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["ids"], ["h1"])
+        [shown] = handed.card(self.config["state_dir"], "api", 199)
+        self.assertEqual((shown["done"]["did"], shown["done"]["pushed"]), ("the lock waits with no timer", sha))
+
+    def test_a_change_not_done_holds_the_push(self):
+        self.settle_all()
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["f1"], None))
+        self.hand()
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
+                         ([], "h1 waits for the fix session to say it is done"))
+        self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertEqual(self.told(), [])
+
+    def test_the_fix_session_is_told_the_change_with_auto_fix_off_too_and_how_to_say_it_is_done(self):
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
+        self.hand()
+        [message] = [one for one in thread.of(self.config["state_dir"], "api", 199)["log"] if one["to"] == thread.YOU]
+        self.assertEqual((message["kind"], message["ids"], message["who"]), (thread.CHANGE, ["h1"], self.BY))
+        self.assertIn(thread.CHANGE, thread.ASKED, "it goes to the fix session with Auto-fix off too")
+        text = devtell.carried("api", 199, BRANCH, [message], False)
+        self.assertIn(f"{self.BY} (h1): h1 · {self.BY} hands you a change (https://chat.example/p1):\nDrop the lock's "
+                      "timer", text)
+        self.assertIn(f"{devtell.change_command('api', 199)} <h-id> \"<what you did, one line>\"", text)
+
+    def command(self, *args, background=""):
+        out = io.StringIO()
+        with mock.patch.object(sys, "argv", ["handchange.py", *args]), \
+                mock.patch.dict(os.environ, {"PR_WATCH_BACKGROUND": background}), \
+                mock.patch.object(handchange.prwatch, "load", return_value=self.config), \
+                mock.patch.object(handchange.caller, "who", return_value={"session": "s1", "name": self.BY}), \
+                mock.patch.object(handchange.takeover, "refusal", return_value=None), \
+                mock.patch.object(handchange.threadcarry, "spawn"), redirect_stdout(out), \
+                self.assertRaises(SystemExit) as done:
+            handchange.main()
+        return done.exception.code, out.getvalue()
+
+    def test_the_commands_name_who_handed_it_and_refuse_what_they_do_not_know(self):
+        self.assertEqual(self.command("change", "api", "199", "Drop the timer", "--why", "the architect"),
+                         (0, "h1: handed to the PR's fix session · on its My PRs card until it is done\n"))
+        self.assertEqual(handed.of(self.config["state_dir"], "api", 199)["h1"]["by"], self.BY)
+        self.assertEqual(self.command("change", "api", "200", "Drop the timer"),
+                         (1, "api #200: not one of your open PRs at the last check\n"))
+        self.assertEqual(self.command("change-done", "api", "199", "h7", "done", "--folder", self.clone),
+                         (1, "api #199: no handed change h7; its changes: h1\n"))
+        self.assertEqual(self.command("change-done", "api", "199", "h1", " "), (1, "say what you did, in one line\n"))
+        self.assertEqual(self.command("change", "api", "199", "Drop the timer", background="1")[0],
+                         "pr-watch: a handed change is between the ticket's sessions, not the review's")
+        self.assertEqual(self.command("change", "api", "199")[0], handchange.__doc__)
+        self.assertEqual(len(handed.of(self.config["state_dir"], "api", 199)), 1, "nothing more handed")
 
 
 class Words(unittest.TestCase):

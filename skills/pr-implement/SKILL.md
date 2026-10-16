@@ -179,8 +179,11 @@ something, it should be rare, because most of the cases it asks can be robust go
    Check the last line of both before you push and create. The same in each reply and push note.
 7. **Then the private review.** PR Watch reviews your draft on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "<KEY> · Fixing #<PR>": its findings, comments and
-   failing checks go there, never to you. You hear one line when it pushes; go on building. With the switch off, they
-   come to you as PR Watch's messages: answer and push them by the pr-fix skill.
+   failing checks go there, never to you. You hear one line when it pushes; go on building. A change one of those PRs
+   needs that reaches you (an answer someone gave you) goes to its fix session through PR Watch, never as your own
+   message: `$CTL change <repo> <PR> "<what to change>" [--why <link>]`. It shows on the PR's card until that session
+   says it is done, and Auto-push pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
+   messages: answer and push them by the pr-fix skill.
 
 A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and draft PR.
 The next one starts only once the PR before it is merged or closed, as a new session of PR Watch's in the same
@@ -238,6 +241,7 @@ Nothing else is written anywhere.
 | The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |
 | The draft PR | — | its title, description and base | `gh pr create --draft`, `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` |
 | Findings, comments, failing checks on the draft | PR Watch's messages, with Build by itself off | by the pr-fix skill | the pr-fix skill's commands |
+| A change a PR of yours needs, for its fix session | — | handed to it, on its card until done | `$CTL change <repo> <PR> "<what>" [--why <link>]` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `$CTL report "<what>"` |
 | Config | `reference_repos`, `jira_site` | — | `"$PRW/bin/prwatch.py" get <key>` |
 

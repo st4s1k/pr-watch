@@ -3,8 +3,9 @@
 // better" to specs/mycard-owners-accepted.png. Each open item (ui/mineitems/) goes to its owner's group, the first of
 // GROUPS that holds: your call goes to You; a session's answer (bin/owners.py: stuck, approval, not mine, on it,
 // sent) to that session, by its short name; the review stuck to The review; nobody to tell it to, to Nobody yet; a
-// finding or a comment with no answer yet to the session told (pr.thread.tell) while it takes them; the rest (a
-// failing check nobody has, the conflict) to You. A group's tone and head words come from its most urgent owner
+// finding, a comment or a handed change with no answer yet to the session told (pr.thread.tell) while it takes them;
+// a handed change with no session to take it to Nobody yet; the rest (a failing check nobody has, the conflict) to
+// You. A group's tone and head words come from its most urgent owner
 // (KINDS, in that order): "told 23:10 · no answer" (red), "on it 3 min" (blue); with none, what the session told
 // was last sent. The session told heads its group with what the card's Session part said (how it got the PR, why
 // its message did not reach it; the others on the ticket: tellingUi.also()). A row whose clock differs from its
@@ -34,7 +35,8 @@ const mineOwners = (() => {
     [(i, o) => o && SESSION.includes(o.kind) && o.who, (i, o, c) => session(o.who, c)],
     [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
     [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "Nobody yet"})],
-    [(i, o, c) => !o && c.takes && ["finding", "comment"].includes(i.kind), (i, o, c) => session(c.name, c)],
+    [(i, o, c) => !o && c.takes && ["finding", "comment", "change"].includes(i.kind), (i, o, c) => session(c.name, c)],
+    [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "Nobody yet"})],
     [() => true, YOU],
   ];
 

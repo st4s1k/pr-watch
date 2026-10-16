@@ -8,8 +8,9 @@
 // failed: TierUsageIT"; the row wraps it, never cut with "…"), fresh (new since the last review), where, call (it
 // waits for your call), word (a settled one: what settled it), item (the finding, thread or check itself)}. KINDS lists
 // them in the card's order: the review's findings (critical first, ui/findings/) while no review runs, the teammates'
-// comments (ui/teamcomments/), the failing checks (ui/ci/, required first), a conflict with the base branch
-// (pr.behindMain, ui/rebase/). open() gives the open ones, settled() the rest; running() and inConflict() say why one
+// comments (ui/teamcomments/), the changes the ticket's session handed the fix session (pr.handed, bin/handed/: h1,
+// "done" once that session staged it, "pushed" once Auto-push's push carried it), the failing checks (ui/ci/, required
+// first), a conflict with the base branch (pr.behindMain, ui/rebase/). open() gives the open ones, settled() the rest; running() and inConflict() say why one
 // is left out.
 const mineItems = (() => {
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
@@ -30,6 +31,8 @@ const mineItems = (() => {
     title: `${t.by}: “${firstLine((t.comments[0] || {}).text)}”`, fresh: false, where: NO_LINE[t.kind] || at(t.path, t.line) || "the PR",
     call: !t.mark && !t.answered && (t.said || {}).state === "your call",
     word: teamUi.wordOf(t), item: t});                  // open as teamUi.open() counts it
+  const change = h => ({kind: "change", id: h.id, ref: h.id, mark: "comment", severity: "", title: firstLine(h.what),
+    fresh: false, where: "handed", call: false, word: h.done ? (h.done.pushed ? "pushed" : "done") : "", item: h});
   const check = c => ({kind: "check", id: ownerUi.checkId(c), ref: "check", mark: c.required ? "check" : "check-soft",
     severity: "", title: `${c.name} failed${(c.found || {}).failingTest ? `: ${c.found.failingTest}` : ""}`, fresh: false, where: c.required ? "required" : "not required", call: false, word: "", item: c});
   function conflict(pr) {                               // in conflict with its base: one item, yours
@@ -41,6 +44,7 @@ const mineItems = (() => {
   const KINDS = [                                       // each kind's items, open and settled, in the card's order
     pr => listed(pr) ? findingsUi.ordered(pr.review.findings || []).map(f => finding(pr, f)) : [],
     pr => teamUi.threads(pr).map(comment),
+    pr => (pr.handed || []).map(change),
     pr => ciUi.failing(pr).map(check),
     pr => inConflict(pr) ? [conflict(pr)] : [],
   ];

@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A ticket's session ends once its PR merged
+- **Fixed** PR Watch's session on a ticket now ends once its PR merged. Before, it ran on, and its row
+  said "Implementing" for days.
+- **Changed** It ends after the stay-open time of a review pass, `auto_review.stay_open_minutes` (30 by default).
+  Activity says "ABC-11: PR #201 merged: PR Watch's session on it ended".
+
 ### Before the push, a subtask that was never yours is not "reassigned"
 - **Fixed** A story's session may now open the PR of a subtask its owner keeps, as your rule for infra work says.
   `pr-watch-ctl.sh step <KEY> pr` said "Stop: reassigned" for any subtask not assigned to you, even one never yours.

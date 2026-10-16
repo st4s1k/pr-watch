@@ -32,10 +32,11 @@ async function inboxFiles(io: Io, folder: string, test: (name: string) => boolea
 }
 
 // A runner's list as it works it, the item it builds first and marked, an item built in parts with its parts; and every
-// title in it, tagged or not (for the groom's asks: reader/asks.ts)
+// title in it, tagged or not (for the groom's asks: reader/asks.ts). The list is main's: the build folder's copy can be
+// days old (2026-10-17: a build paused since 10-15 showed 63 waiting, main had 50); it only tags the item it builds.
 async function laneList(io: Io, f: Files, head: string, folder: string, inbox: string, building: string | null) {
-  const texts = f.work ? [(await io.read(f.work)) ?? ''] : [await out(io, 'git', '-C', folder, 'show', 'HEAD:WORK.md'),
-    await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md')]
+  const texts = f.work ? [(await io.read(f.work)) ?? ''] : [await out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md'),
+    await out(io, 'git', '-C', folder, 'show', 'HEAD:WORK.md')]
   const text = texts.find((t) => t.includes('\n## ' + head)) ?? texts[0]!
   let found = listed(section(text, head))
   let titles = titlesIn(section(text, head))

@@ -152,3 +152,13 @@ test('the item that ships is never also "built, next to ship": a waiting READY o
   const f = await flight(w, log, input({ ship: await shipping(w, log, '', null), waiting: TITLE }))
   expect(f?.next).toBeNull()
 })
+
+test("the Queue lists main's WORK.md, not the build folder's older copy; the building item still finds its tag there",
+  async () => {
+    const stale = work('Another item.', ITEM + OTHER + '3. **Built in the cloud.** *(S · bug)* Text.\n')
+    const main = work('Another item.', OTHER.replace('2.', '1.'))
+    const w = io({ 'dev HEAD:WORK.md': stale, 'origin/main:WORK.md': main })
+    expect((await queue(w, filesOf(w), null, null)).next.map((i) => i.title)).toEqual(['Another item'])
+    const b = await queue(w, filesOf(w), TITLE, null)                    // taken out of main by its own build
+    expect(b.next.map((i) => [i.title, i.size, i.building])).toEqual([[TITLE.slice(0, -1), 'L', true], ['Another item', 'S', false]])
+  })

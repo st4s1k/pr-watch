@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A reply that changes nothing posts itself after the push, and Merge waits for that teammate
+- **Added** A new setting, **Post every reply**, in Settings › My PRs (`post_every_reply.on`, on by default). Your
+  session's "not changed" reply to a teammate's comment now goes up by itself, as a fix's reply does. It goes up
+  after the push of the fixes, or at once when no push is due.
+- **Changed** Such a comment now holds **Merge** until its author reads your reply. They read it by replying,
+  resolving the thread, or approving the PR after your reply. The card says "waits for lena to read your reply", and
+  so does the Merge step.
+- **Changed** An approving review's note still holds nothing, even with a reply posted.
+- **Changed** With the setting off, a "not changed" reply waits for your **Post**, as before.
+- **Changed** Each PR of yours is read once more after the update, to learn when each teammate last approved it.
+
 ## v1.174.12 · 2026-10-16
 
 ### A stack follows a push by PR Watch's own fix session

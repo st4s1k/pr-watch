@@ -11,12 +11,13 @@ fixed: changed in your checkout and staged, not committed or pushed yet, in the 
 is (bin/fixplace.py), and refused at once when it cannot hold the fix: "Say where the fix is: --folder <your worktree>
 or --diff <file>"; your call: only your user can decide it, say why; not changed: say why. --reply (optional): your
 reply to the teammate, shown under the comment until a reply of yours is on GitHub: your user's Post on the My PRs
-card posts it there, or, for a fix with the PR's Auto-push on, your session once its push is seen
-(bin/postreplies.py). The word shows under the comment on its card, and "your call" needs your user's call
-(bin/needsyou.py: the card, Needs you, the menu bar, one notification). A fix goes to the review as "fixed locally"
-with that folder or diff (bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads
-that local work again (bin/localreview.py): your session is told to push it with the findings' fixes once everything
-is settled (bin/pushready.py). Run
+card posts it there, or, with the PR's Auto-push on, your session once its push is seen (bin/postreplies.py): a
+fix's, and with Post every reply on (Settings › My PRs) a "not changed" one too, posted now when no push is due.
+The word shows under the comment on its card, and "your call" needs your user's call (bin/needsyou.py: the card,
+Needs you, the menu bar, one notification). A fix goes to the review as "fixed locally" with that folder or diff
+(bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads that local work again
+(bin/localreview.py): your session is told to push it with the findings' fixes once everything is settled
+(bin/pushready.py). Run
 in a window pr-watch started (a review's), it refuses: the word is your session's. Exit 1 and why for a PR, a comment or
 a word it does not know, and for a session while one Auto-fix started has the PR (bin/takeover.py: it is taken).
 """
@@ -33,6 +34,7 @@ import devtell  # noqa: E402
 import fixplace  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
+import postreplies  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
@@ -45,8 +47,10 @@ from thread import api as thread  # noqa: E402
 SAID = {teamcomments.FIXED: "{label}: fixed, staged · on its My PRs card; the review reads your local work again",
         teamcomments.CALL: "{label}: your user's call · on its My PRs card, as needs your call",
         teamcomments.UNCHANGED: "{label}: not changed · on its My PRs card"}
-DRAFT = {False: "; your reply waits there for your user's Post",   # True: a fix, with the PR's Auto-push on
-         True: "; pr-watch tells you to post your reply once your push is seen"}
+POST, AFTER_PUSH, NOW = "post", "after the push", "now"   # who posts the reply, and when: draft()
+DRAFT = {POST: "; your reply waits there for your user's Post",
+         AFTER_PUSH: "; pr-watch tells you to post your reply once your push is seen",
+         NOW: "; your reply is posted now, as Post every reply is on:"}
 
 
 def card_pr(config, repo_name, number):
@@ -62,6 +66,19 @@ def fix_place(config, repo_name, head, review, branch, diff, folder, here):
     called = localreview.REVIEWED if head == review.get("head") else "the PR's head"
     return fixplace.fixed(config, repo_name, {"head": head, "branch": branch}, diff, folder, here, called) \
         if head else ("", "")
+
+
+def draft(config, repo_name, number, state):
+    """Who posts the reply drafted with a word, and when: with the PR's Auto-push on a fix's after its push, and with
+    Post every reply on a "not changed" one with the fixes' replies after the push, or now when no push is due
+    (bin/postreplies.py); else your user's Post."""
+    if not pushfixes.active(config, repo_name, number) or state == teamcomments.CALL:
+        return POST
+    if state != teamcomments.UNCHANGED:
+        return AFTER_PUSH
+    if not teamcomments.every_reply(config):
+        return POST
+    return AFTER_PUSH if postreplies.push_due(config, repo_name, number) else NOW
 
 
 def report(config, repo_name, number, name, state, why, reply="", now=None, session=None, diff=None, folder=None,
@@ -103,8 +120,14 @@ def report(config, repo_name, number, name, state, why, reply="", now=None, sess
         teamcarry.ask_review(config, repo_name, number, now)
     if state == teamcomments.CALL:
         needsyou.announce(config, repo_name, number)
-    after_push = state == teamcomments.FIXED and pushfixes.active(config, repo_name, number)
-    return 0, SAID[state].format(label=label) + (DRAFT[after_push] if reply.strip() else "")
+    said = SAID[state].format(label=label)
+    if not reply.strip():
+        return 0, said
+    when = draft(config, repo_name, number, state)
+    if when != NOW:
+        return 0, said + DRAFT[when]
+    code, posted = postreplies.run(config, repo_name, number)
+    return code, f"{said}{DRAFT[NOW]}\n{posted}"
 
 
 def main():

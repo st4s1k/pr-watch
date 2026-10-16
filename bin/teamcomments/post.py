@@ -9,13 +9,14 @@ there, Post comes back). A draft keeps Post only until a reply of yours shows in
 is resolved there: then nothing is posted. The thread is read again from GitHub just before the write (fresh.py): the
 check's read may be minutes old, and nothing goes when a reply of yours came after the comments your session's word
 saw, or a teammate's comment did (it waits for a new word). Nothing is posted without your click, except, with
-Auto-push on, the reply to a comment the push your session was told to make fixed: your session posts it by this same
-path (bin/postreplies.py). pr-watch never resolves the thread."""
+Auto-push on, the reply to a comment the push your session was told to make fixed, and with Post every reply on a "not
+changed" reply too: your session posts it by this same path (bin/postreplies.py). With that switch on, a "not changed"
+reply posted holds Merge until its author reads it (readback.py). pr-watch never resolves the thread."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, github, log  # noqa: E402
-from teamcomments import fresh, named, read, said  # noqa: E402
+from teamcomments import fresh, named, read, readback, said  # noqa: E402
 
 REPLY = """mutation($thread: ID!, $body: String!) {
   addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $thread, body: $body}) { comment { url } } }"""
@@ -49,13 +50,14 @@ def nothing(key, thread, why):
 def post(host, state_dir, key, thread, by="your Post"):
     """(status, answer) for Post on `thread` (as read) of the PR `key`, "<repo>#<number>": {"ok", "message"}. by: who
     posted it, for actions.log."""
-    repo = fresh.repo_of(host.config(), key)
+    config = host.config()
+    repo = fresh.repo_of(config, key)
     if not repo:
         return 404, {"ok": False, "message": f"{key}: its repo is no longer watched"}
     why = fresh.why_not(thread)
     if why:
         return nothing(key, thread, why)
-    word = said.claim(state_dir, key, thread["id"], host.clock().strftime(clock.STAMP))
+    word = said.claim(state_dir, key, thread["id"], host.clock().strftime(clock.STAMP), readback.holds(config))
     if not word:
         return nothing(key, thread, "no reply drafted, or it is posted already")
     try:

@@ -8,6 +8,8 @@
 // here, and Post replies in the conversation), the status menu, which marks it here only, and Copy as prompt. Your
 // reply last: "answered, waits for <login>"; resolved on GitHub: "resolved"; either muted and not counted, its draft
 // and Post gone (replied: your reply is on GitHub). So is an approval's note said "not changed" (noted), Post kept.
+// A "not changed" reply posted with Post every reply on: "waits for <login> to read your reply" (unread), muted too;
+// Merge waits for it (bin/teamcomments/readback.py).
 // The card's word counts the open ones with the private review's ("2 findings"); a change request outranks it: amber
 // "Changes requested by <login>" until that reviewer approves or dismisses. Your session's word on a comment
 // (bin/teamcomments/said.py, `pr-watch-ctl.sh comment`) shows under it as a finding's settle line: "fixed, staged"
@@ -56,6 +58,7 @@ const teamUi = (() => {
   const shownOf = t => ({threads: {[t.id]: t.comments.map(c => ({who: c.by, at: c.at, parts: [{kind: "text", text: c.text}]}))}});
   function state(pr, t) {                               // "outdated", "answered, waits for <login>", your session's word
     const words = `${t.outdated ? '<span class="tout">outdated</span>' : ""}${t.resolved ? '<span class="tanswered">resolved</span>'
+      : t.unread ? `<span class="tanswered">waits for ${esc(t.unread)} to read your reply</span>`
       : t.answered && !t.noted ? `<span class="tanswered">answered, waits for ${esc(waitsFor(t))}</span>` : ""}${t.said ? saidWords(pr, t.said) : ""}`;
     return words ? `<div class="ftext">${words}</div>` : "";
   }
@@ -123,5 +126,9 @@ const teamUi = (() => {
     "your call": {list: [thread({said: {state: "your call", why: "it asks for a new table: the ticket does not say", reply: "", at: at("15", "10")}})]},
     "not changed, reply posted": {list: [thread({answered: true, said: {state: "not changed", why: "the retry already wraps it",
       reply: "The retry wraps this call already, so it stays.", at: at("15", "10"), posted: at("15", "20")}})]},
+    "not changed, posted by itself, waits to be read": {list: [thread({answered: true, replied: true, unread: "lena",
+      comments: [thread().comments[0], said(2, "me", "The retry wraps this call already, so it stays.", "15", true)],
+      said: {state: "not changed", why: "the retry already wraps it",
+        reply: "The retry wraps this call already, so it stays.", at: at("15", "10"), posted: at("15", "20"), waits: true}})]},
   }}), {threads, open, wordOf, over, one, prompted, bind});
 })();

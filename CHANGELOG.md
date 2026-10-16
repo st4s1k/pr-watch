@@ -17,6 +17,12 @@ shows it before an update and in "What's new". The sections from before the firs
   reason is said in `notes.md` and the PR, and the facts win.
 - **Fixed** A draft that moves to another base now changes its base first, then pushes, so the repo's CI runs.
 
+### Build by itself builds every ready plan: no points cap
+- **Changed** With **Build** on in My tickets, every ready plan is built by itself, inside the working hours, whatever
+  its points. A ticket with no points no longer waits for your **Build it**. A ticket you claimed still waits.
+- **Changed** Settings › Tickets no longer has "Build by itself up to (points)". A `config.json` that still has
+  `tickets.build_max_points` loads as before, and the key goes at the next save.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

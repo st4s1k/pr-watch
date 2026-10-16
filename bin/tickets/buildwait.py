@@ -22,17 +22,10 @@ FROM, WHY = "waitFrom", "waitWhy"                      # the start's record: sin
 LONG = "{key}: Build by itself waits {minutes} min, longer than usual: {why}"   # the Errors record
 
 
-def small(row: dict | None, most: float) -> bool:
-    """True for a ticket of up to `most` points; one with no points is never small."""
-    points = flow.number((row or {}).get("points"))
-    return points is not None and points <= most
-
-
 def takes(config: dict, state_dir: str, row: dict | None) -> bool:
-    """True when Build by itself builds the ticket's ready plan: its switch is on, the ticket has up to Settings'
-    points, and you did not claim it."""
-    return bool(row) and flow.on(config, flow.BUILD) and small(row, flow.max_points(config)) and \
-        not claims.claimed(state_dir, row["key"], search.story(row))
+    """True when Build by itself builds the ticket's ready plan: its switch is on and you did not claim the
+    ticket, whatever its points."""
+    return bool(row) and flow.on(config, flow.BUILD) and not claims.claimed(state_dir, row["key"], search.story(row))
 
 
 def taken(config: dict, state_dir: str, kept: dict) -> Callable[[dict], bool]:

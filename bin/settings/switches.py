@@ -32,7 +32,7 @@ SWITCHES = {"set-auto-review": ("auto_review.enabled", "Automatic review", repo_
             "set-ticket-plan": ("tickets.auto_plan", "My tickets' Plan", None,
                                 ": your sprints' To Do tickets nobody is on are planned, in the working hours"),
             "set-ticket-build": ("tickets.auto_build", "My tickets' Build", None,
-                                 ": a ready plan is built by itself, up to the points in Settings › Tickets"),
+                                 ": every ready plan is built by itself, in the working hours"),
             "set-ticket-ready": ("tickets.auto_ready", "My tickets' Ready", None,
                                  ": a draft PR is marked ready once its private review leaves nothing open")}
 

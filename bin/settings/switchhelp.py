@@ -68,8 +68,8 @@ SWITCHES = (
      "working hours. It uses your Claude plan.",
      "Only Start plans a ticket."),
     ("ticket_build", "My tickets' Build", False,
-     "A plan that is ready is built without your Build it, for a ticket of up to the points in Settings › "
-     "Tickets. A ticket with no points waits for you.",
+     "A plan that is ready is built without your Build it, whatever its points, inside the working hours. A "
+     "ticket you claimed waits for you.",
      "The row waits for your Build it."),
     ("ticket_ready", "My tickets' Ready", False,
      "The draft PR is marked ready for review once it is into main, its checks passed and its private review "

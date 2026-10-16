@@ -116,8 +116,9 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
         told = raw[name] if isinstance(raw.get(name), dict) else {}
         keys = [field.split(".", 1)[1] for field, rule in parts.rules.items()
                 if field.startswith(name + ".") and "least" in rule]   # errors.still_failing_minutes, tickets.at_once
-        if keys:
-            clean[name] = dict(told, **{key: number(f"{name}.{key}", told, defaults) for key in keys})
+        if keys:                                          # a key its block no longer names is dropped
+            known = {key: value for key, value in told.items() if key in defaults}
+            clean[name] = dict(known, **{key: number(f"{name}.{key}", told, defaults) for key in keys})
     clean["update_check_interval"], clean["merged_keep"] = number("update_check_interval"), number("merged_keep")
     branch = text("update_branch")
     if check("update_branch", branch) and branch:

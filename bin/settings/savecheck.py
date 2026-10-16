@@ -94,7 +94,6 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     clean["auto_review"] = parts.auto_review(raw, given, number, check)   # automatic review's (bin/reviewsave.py)
     clean["review_level"] = level = str(given("review_level")).strip()
     check("review_level", level)
-    check("auto_merge.method", given("method", dict(raw.get("auto_merge") or {}), blocks["auto_merge"]))   # automerge
     clean["auto_approve"] = bool(given("auto_approve"))
     clean.update({key: given(key) is not False for key in ON_BY_DEFAULT})   # on by default
     for key in ("auto_rebase", "auto_fix", "auto_push", "ask_again", "post_every_reply"):   # My PRs': left out, default
@@ -112,13 +111,13 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
         working[key] = hhmm(value) or value
         check(f"working_hours.{key}", value)
     clean["after_hours_interval"] = number("after_hours_interval")
-    for name, defaults in blocks.items():                 # each feature's block: its whole numbers, by their rules
-        told = raw[name] if isinstance(raw.get(name), dict) else {}
-        keys = [field.split(".", 1)[1] for field, rule in parts.rules.items()
-                if field.startswith(name + ".") and "least" in rule]   # errors.still_failing_minutes, tickets.at_once
-        if keys:                                          # a key its block no longer names is dropped
-            known = {key: value for key, value in told.items() if key in defaults}
-            clean[name] = dict(known, **{key: number(f"{name}.{key}", told, defaults) for key in keys})
+    for name, defaults in blocks.items():                 # each feature's block, each key given or its default; a key
+        told = raw[name] if isinstance(raw.get(name), dict) else {}   # its block no longer names is dropped
+        numbers = [field.split(".", 1)[1] for field, rule in parts.rules.items()
+                   if field.startswith(name + ".") and "least" in rule]   # errors.still_failing_minutes, tickets.at_once
+        clean[name] = {key: number(f"{name}.{key}", told, defaults) if key in numbers else given(key, told, defaults)
+                       for key in defaults}
+    check("auto_merge.method", clean["auto_merge"]["method"])   # bin/automerge/'s rule
     clean["update_check_interval"], clean["merged_keep"] = number("update_check_interval"), number("merged_keep")
     branch = text("update_branch")
     if check("update_branch", branch) and branch:

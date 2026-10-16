@@ -299,10 +299,11 @@ class DevStart(Setup):
     def test_three_running_or_starting_are_the_limit_and_a_reason(self):
         for n, (ticket, state) in enumerate((("ABC-1", "started"), ("ABC-2", "started"), ("ABC-3", "starting"))):
             self.alive.add(f"pr-watch+dev-api-{n}")
-            devstart.change(self.config, f"{ticket} in api", {"pr": f"api#{n}", "state": state,
+            devstart.change(self.config, f"{ticket} in api", {"pr": f"api#{n}", "ticket": ticket, "state": state,
                                                               "at": "2026-10-07T08:55:00Z",
                                                               "tmux": f"pr-watch+dev-api-{n}", "session": f"s{n}"})
-        self.due()
+        self.found = [session(f"ABC-{n}", f"/work/abc-{n}", sid=f"s{n - 1}", busy=True) for n in (1, 2, 3)]   # at work:
+        self.due()                                                    # none closes as done (bin/devend.py)
         self.assertEqual(self.started, [], "decided at the claim, not in each start's process")
         kept = devstart.read(self.config)[TIE]
         self.assertEqual((kept["state"], kept["why"]), ("failed", "3 sessions Auto-fix started run already: end one, "

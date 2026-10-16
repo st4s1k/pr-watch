@@ -35,7 +35,8 @@ error; the same error again only counts up. Tokens and passwords are blanked out
 
 No network is a pause, not errors. The first failure that can't reach GitHub (or Claude) pauses PR Watch and is one
 info record, **Can't reach github.com from this Mac**, never a notification. While paused, no other failure that
-means the network is written. The record closes once the health check is green, with any others the drop left.
+means the network is written. The record closes once the health check is green, with any others the drop left. It is
+written once the pause is a minute old, dated from the drop's start: a drop under a minute leaves no record.
 
 ## Notifications
 

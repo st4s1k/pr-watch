@@ -10,7 +10,7 @@ from datetime import timedelta
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from errors import api as errors_api  # noqa: E402
-from netpause import pause, words  # noqa: E402
+from netpause import pause, unseen, words  # noqa: E402
 
 NETWORK = "network"                                    # the Errors panel's source of a place this Mac cannot reach
 OFFLINE = "offline:"                                   # the group of such a record: "offline:<host>" (prwatch.network_failure)
@@ -19,7 +19,8 @@ NOT_A_PAUSE = ("update check",)                        # places whose failure al
                                                        # need not be a repo's (bin/updates/)
 DROP_BEFORE = timedelta(minutes=10)                    # a failure this long before the pause began is the drop's too
 # read, no host needed
-on, current, due, ended = pause.on, pause.current, pause.due, pause.ended
+on, current, due, ended, shown, SHOWN_AFTER = (pause.on, pause.current, pause.due, pause.ended, pause.shown,
+                                               pause.SHOWN_AFTER)
 offline, cut_off, text, chip, names, HINT = (words.offline, words.cut_off, words.text, words.chip, words.names,
                                              words.HINT)
 
@@ -33,18 +34,27 @@ def register(host):
 def kept_out(host, source, severity, message, detail=None, fix_hint=None, link=None, state_dir=None, at=None,
              repo=None, recovers=False, quiet=False, group=None):
     """True keeps a failure out of errors.log. A place this Mac cannot reach (a "network" record of an offline group)
-    pauses PR Watch: the first record of each place in a pause is written (info: no notification), any more are not.
-    While paused, any failure whose message says the network is not written either: the pause stands for it."""
+    pauses PR Watch: the first record of each place in a pause is written (info: no notification) once the pause is a
+    minute old (held until then: shown_records), any more are not. While paused, any failure whose message says the
+    network is not written either: the pause stands for it."""
     try:
         state_dir = state_dir or host.config()["state_dir"]
         paused = pause.on(state_dir)
         if source == NETWORK and str(group or "").startswith(OFFLINE) and repo not in NOT_A_PAUSE:
             what = "Claude" if group == CLAUDE else "GitHub"
-            began, first = pause.begin(state_dir, what, group, at or host.clock().strftime(clock.STAMP))
+            at = at or host.clock().strftime(clock.STAMP)
+            began, first = pause.begin(state_dir, what, group, at)
             if began:
                 host.log(state_dir, f"paused: can't reach {what}; checks, reviews, rebases and the update check "
                                     "wait until the health check is green")
-            return not first
+            if not first:
+                return True
+            if pause.shown(state_dir, host.clock()):    # a place that joins a pause already shown: written at once
+                return False
+            pause.hold(state_dir, dict(source=source, severity=severity, message=message, detail=detail,
+                                       fix_hint=fix_hint, link=link, at=at, repo=repo, recovers=recovers, quiet=quiet,
+                                       group=group))
+            return True
         return paused and offline(message)
     except Exception:                                   # reporting never breaks the caller: written as before
         return False
@@ -60,10 +70,30 @@ def tried(host, state_dir, failing, at=None):
     """A health check while paused found `failing` (what did not answer): it stays paused, or (none) the pause ends.
     Returns what the pause was when this ended it, else None."""
     at = at or host.clock().strftime(clock.STAMP)
+    shown_records(host, state_dir, at)
     if failing:
         pause.tried(state_dir, at, failing)
         return None
     return end(host, state_dir, at)
+
+
+def shown_records(host, state_dir, at):
+    """The pause's records it held (kept_out), written once it is a minute old, each dated when its place failed."""
+    for record in pause.take_held(state_dir, clock.parse_stamp(at)):
+        host.fire("errors", "report", state_dir=state_dir, **record)   # past errors.held: the pause stands for it
+
+
+def page(state_dir, now, repos, health):
+    """The cards and health.json's facts as the page shows them (dashboard/server.py status): with "paused" once
+    the pause is a minute old; while a drop shows nothing (pause.unseen), the failures it caused left out."""
+    if pause.unseen(state_dir, now, health.get("finishedAt")):
+        repos = unseen.cards(repos)
+    return repos, dict(seen_health(state_dir, now, health), paused=pause.shown(state_dir, now))
+
+
+def seen_health(state_dir, now, health):
+    """health.json's facts as Health and the header show them: while a drop shows nothing, without what it failed."""
+    return unseen.health(health) if pause.unseen(state_dir, now, health.get("finishedAt")) else health
 
 
 def end(host, state_dir, at=None):

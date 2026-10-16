@@ -546,7 +546,7 @@ def watcher_line(config, now):
         return health_line("watcher", "Watcher", "red", "not loaded: nothing is checked",
                            "Press Power on. If it stays so: ⚙ Settings → Re-run setup → Install.",
                            ("critical", "Watcher: not loaded"))
-    if paused := netpause.current(config["state_dir"]):   # no network (bin/netpause/): a pause, said, never an error
+    if paused := netpause.shown(config["state_dir"], now):   # no network for a minute (bin/netpause/): said, never an error
         return health_line("watcher", "Watcher", "amber", netpause.text(paused, now), netpause.HINT)
     if slow and not every:
         start = prwatch.working_hours(config, now.astimezone())["from"]
@@ -653,7 +653,7 @@ def check_running(state_dir):
 def repo_lines(config, now):
     """Each repo's last good check (health.json): amber once it is older than 3 intervals (the watcher line says
     why; not in Manual or while shut down), red or amber while the repo fails, by how bad (failure_advice)."""
-    saved = prwatch.read_health(config)
+    saved = netpause.seen_health(config["state_dir"], now, prwatch.read_health(config))   # a drop under a minute: none
     every = prwatch.check_every(config, now)
     old = 3 * every if every and not prwatch.off_state(config) else None
     lines = []

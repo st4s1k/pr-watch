@@ -1,5 +1,6 @@
-"""The network pause on the test kit (tests/kit.py): what it keeps out, its one record per place and pause, the end
-that closes what the drop left, the one line, and a review's counted time (awake, unpaused). Seconds: no install, no
+"""The network pause on the test kit (tests/kit.py): what it keeps out, its one record per place and pause (once it is a
+minute old), the end that closes what the drop left, the one line, what a drop under a minute keeps off the page, and
+a review's counted time (awake, unpaused). Seconds: no install, no
 watcher. The top's parts (the health check, the passes, the watcher) are in tests/test_netpause_top.py."""
 import os
 import sys
@@ -36,6 +37,11 @@ class NetPause(unittest.TestCase):
     def records(self, kit):
         return errors_api.read_errors(kit.state_dir)
 
+    def a_minute_on(self, kit, seconds=70):
+        """The health check `seconds` into the pause, still red: the records held come out once it is a minute old."""
+        kit.clock.move(seconds=seconds)
+        api.tried(kit, kit.state_dir, ["GitHub"])
+
     def test_it_hooks_only_the_held_point(self):
         kit = Kit().plug(api)
         self.addCleanup(kit.close)
@@ -45,12 +51,14 @@ class NetPause(unittest.TestCase):
     def test_the_first_failure_that_cannot_reach_github_pauses_and_is_its_one_record(self):
         """The maintainer: "if connection disappears assume it's paused, to avoid a multitude of errors"."""
         kit = self.kit()
-        self.assertIsNotNone(self.offline(kit))
+        self.assertIsNone(self.offline(kit), "held: a drop under a minute shows nothing")
         for place in ("web", "docs", "update check"):
             self.assertIsNone(self.offline(kit, place), "the pause stands for it")
         self.assertEqual(api.current(kit.state_dir), {"since": AT, "waitingFor": ["GitHub"]})
+        self.a_minute_on(kit)
         [record] = self.records(kit)
         self.assertEqual((record["severity"], record["count"], record["message"]), ("info", 1, CANT + " (api)"))
+        self.assertEqual(record["firstSeen"], AT, "since the pause's start")
         self.assertEqual(kit.messages, [], "no notification")
         self.assertEqual(len(kit.lines), 1)
         self.assertTrue(kit.lines[0].startswith("paused: can't reach GitHub;"), kit.lines)
@@ -74,7 +82,7 @@ class NetPause(unittest.TestCase):
                              "a real error with the network up shows as today")
         self.assertIsNotNone(kit.report("watcher", "error", "web block failed: GraphQL: Something went wrong",
                                         detail="Traceback: ... ConnectionResetError"), "its message decides")
-        self.assertEqual(len(self.records(kit)), 3)
+        self.assertEqual(len(self.records(kit)), 2, "the pause's own record waits for its minute")
 
     def test_with_the_network_up_nothing_is_kept_out(self):
         kit = self.kit()
@@ -103,6 +111,9 @@ class NetPause(unittest.TestCase):
         self.offline(kit, host="ghe.example.com")
         api.pause_for_claude(kit, kit.state_dir, "Claude Code is not logged in (claude auth login)")
         api.pause_for_claude(kit, kit.state_dir, "Claude Code is not logged in (claude auth login)")
+        kit.clock.move(seconds=60)
+        api.tried(kit, kit.state_dir, ["GitHub", "Claude"])
+        kit.clock.move(seconds=-60)
         paused = api.current(kit.state_dir)
         self.assertEqual(paused["waitingFor"], ["GitHub", "Claude"])
         self.assertEqual(sorted(record["message"].split(" from ")[0] for record in self.records(kit)),
@@ -136,10 +147,71 @@ class NetPause(unittest.TestCase):
                                   "web watch failed: gh: Not Found (HTTP 404)": None}, "a real error stays open")
         self.assertTrue(kit.lines[-1].startswith("went on: GitHub answered again"), kit.lines)
         self.assertEqual(api.ended(kit.state_dir), "2026-10-06T11:10:00Z")
-        self.assertIsNotNone(self.offline(kit, "web"), "a new pause: its own record again")
+        self.assertIsNone(self.offline(kit, "web"), "a new pause: its own record again, held for its minute")
+        self.a_minute_on(kit)
+        self.assertIn(CANT + " (web)", [record["message"] for record in self.records(kit) if not record["recoveredAt"]])
         self.assertIsNone(api.ended(kit.state_dir), "paused again")
         self.assertIsNotNone(api.end(kit, kit.state_dir))
         self.assertIsNone(api.end(kit, kit.state_dir), "nothing to end twice")
+
+    def test_a_drop_under_a_minute_leaves_no_record(self):
+        """The maintainer, 2026-10-15: "AGAIN I just got my laptop out of the backpack": a 40 s drop shows nothing."""
+        kit = self.kit()
+        self.offline(kit)
+        api.pause_for_claude(kit, kit.state_dir, "Claude Code is not logged in (claude auth login)")
+        self.assertTrue(api.on(kit.state_dir), "the reads wait from the first failure")
+        self.assertIsNone(api.shown(kit.state_dir, kit.clock()))
+        self.a_minute_on(kit, 30)
+        kit.clock.move(seconds=10)
+        self.assertIsNotNone(api.tried(kit, kit.state_dir, []), "green at 40 s ends it")
+        self.assertEqual(self.records(kit), [], "no record, open or closed")
+        self.assertEqual([line.split(":")[0] for line in kit.lines], ["paused", "went on"], "only its actions.log lines")
+
+    def test_a_drop_of_a_minute_shows_its_pause_and_record_since_its_start(self):
+        kit = self.kit()
+        self.offline(kit)
+        now = kit.clock()
+        self.assertIsNone(api.shown(kit.state_dir, now + timedelta(seconds=59)))
+        self.assertEqual(api.shown(kit.state_dir, now + timedelta(seconds=60)), {"since": AT, "waitingFor": ["GitHub"]})
+        self.a_minute_on(kit, 30)
+        self.assertEqual(self.records(kit), [], "30 s: none yet")
+        self.a_minute_on(kit, 40)
+        [record] = self.records(kit)
+        self.assertEqual((record["firstSeen"], record["recoveredAt"]), (AT, None))
+        self.a_minute_on(kit, 30)
+        self.assertEqual(len(self.records(kit)), 1, "written once")
+        self.assertIsNotNone(self.offline(kit, host="ghe.example.com"), "a place that joins a shown pause: at once")
+
+    def test_a_drop_under_a_minute_keeps_its_failures_off_the_page(self):
+        """The cards and the health the page reads: as before the drop while it is under a minute old, and after a
+        short one until a check finishes; a drop of a minute shows them, with the pause."""
+        kit = self.kit()
+        stale = {"name": "api", "prs": [{"number": 215}], "fetchedAt": "2026-10-06T09:59:00Z",
+                 "asOf": "2026-10-06T09:59:00Z", "error": "paused: no network", "errorKind": "offline", "stale": True,
+                 "failedAt": AT}
+        other = {"name": "web", "prs": [], "error": "gh: Not Found (HTTP 404)", "errorKind": "repo", "stale": True}
+        health = {"finishedAt": AT, "unreachable": {"github.com": TIMEOUT},
+                  "repos": {"api": {"ok": False, "kind": "offline", "error": TIMEOUT, "step": "watch"},
+                            "web": {"ok": False, "kind": "repo", "error": "gh: Not Found (HTTP 404)"}}}
+        self.offline(kit)
+        now = kit.clock()
+        repos, seen = api.page(kit.state_dir, now + timedelta(seconds=40), [stale, other], health)
+        self.assertEqual(repos, [{"name": "api", "prs": [{"number": 215}], "fetchedAt": "2026-10-06T09:59:00Z",
+                                  "error": None, "stale": False}, other], "its last cards, not greyed")
+        self.assertEqual((seen["repos"]["api"]["ok"], seen["repos"]["web"]["ok"], seen["unreachable"], seen["paused"]),
+                         (True, False, {}, None))
+        repos, seen = api.page(kit.state_dir, now + timedelta(seconds=70), [stale, other], health)
+        self.assertEqual((repos, seen["repos"], seen["paused"]),
+                         ([stale, other], health["repos"], {"since": AT, "waitingFor": ["GitHub"]}))
+        api.end(kit, kit.state_dir, at="2026-10-06T10:00:40Z")
+        later = now + timedelta(seconds=90)
+        self.assertEqual(api.page(kit.state_dir, later, [stale], health)[0][0]["error"], None,
+                         "ended at 40 s: hidden until a check finishes")
+        self.assertEqual(api.page(kit.state_dir, later, [stale], dict(health, finishedAt="2026-10-06T10:00:50Z"))[0],
+                         [stale], "a check since: what it found shows")
+        self.offline(kit)
+        api.end(kit, kit.state_dir, at="2026-10-06T10:01:10Z")
+        self.assertEqual(api.page(kit.state_dir, later, [stale], health)[0], [stale], "a drop of a minute: as is")
 
     def test_the_health_check_is_due_every_30_s_while_paused(self):
         kit = self.kit()

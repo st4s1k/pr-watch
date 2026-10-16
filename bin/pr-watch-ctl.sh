@@ -70,6 +70,7 @@
 #                   step <KEY> read|plan|planned|build|test|pr   PR Watch's own session on a ticket says the step it
 #                                        starts (bin/ticketctl.py), for the ticket's row and card on My tickets
 #                   ask <KEY> "<question>"   that session asks you one question, then waits for your answer
+#                   unask <KEY> "<why>"   that session takes its open question back: it was answered elsewhere
 #                   repo <KEY> <repo>    you named another watched repo for it: PR Watch ends that session and
 #                                        starts one there, the ticket's notes kept (bin/tickets/repomove.py)
 #                   claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket, for the ticket board or any tool
@@ -249,7 +250,7 @@ case "$1" in
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
-  step|ask|repo) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
+  step|ask|unask|repo) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
@@ -273,7 +274,7 @@ case "$1" in
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
                echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] | unwait <repo> <pr>   the PR's story waits for someone: Merge holds"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
-               echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\"   PR Watch's own session on a ticket"
+               echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\" | unask <KEY> \"<why>\"   PR Watch's own session on a ticket"
                echo "       $me repo <KEY> <repo>   that session moves to the watched repo you named"
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"
                exit 2 ;;

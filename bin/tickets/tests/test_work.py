@@ -43,36 +43,36 @@ class Folder(unittest.TestCase):
                          {"step": "read", "stepAt": "2026-10-09T14:41:00Z", "plan": plan.read("")})
         self.assertTrue(os.path.isfile(os.path.join(self.state, "tickets", "ABC-7", "session.json")))
 
-    def test_a_question_is_kept_until_the_next_step(self):
+    def test_a_step_with_a_question_open_keeps_it(self):
+        """Bug (2026-10-16): a session cleared its question, answered elsewhere, with `step <KEY> pr`, as a step
+        wiped any open question. A step leaves it: it waits for your answer or the session's unask."""
         api.step(self.state, "ABC-7", "plan", T0)
         api.ask(self.state, "ABC-7", "  Which repo:\n api or web? ", T0 + timedelta(minutes=2))
         kept = api.work(self.state, "ABC-7")
         self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
                          ("plan", "Which repo: api or web?", "2026-10-09T14:43:00Z"), "one line, the step kept")
-        api.step(self.state, "ABC-7", "planned", T0 + timedelta(minutes=5))
-        kept = api.work(self.state, "ABC-7")
-        self.assertEqual(kept["step"], "planned")
-        self.assertNotIn("question", kept, "it moved on: the question went")
-        self.assertNotIn("askedAt", kept)
-
-    def test_a_step_after_a_restart_keeps_the_question_asked_before_it(self):
-        """Bug (2026-10-16): a question asked on a story at 17:42 (lock timeout, A or B) went when the session started
-        again called `step <KEY> pr`: that run never heard it, and it still waited for the maintainer."""
-        api.step(self.state, "ABC-7", "build", T0)
-        api.ask(self.state, "ABC-7", "Lock timeout: A or B?", T0 + timedelta(minutes=1))
-        files.write_json(starts.path(self.state), {"ABC-7": {"key": "ABC-7", "state": "started",
-                                                             "at": "2026-10-09T18:00:00Z"}})   # started again
-        api.step(self.state, "ABC-7", "pr", T0 + timedelta(hours=4))
+        api.step(self.state, "ABC-7", "pr", T0 + timedelta(minutes=5))
         kept = api.work(self.state, "ABC-7")
         self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
-                         ("pr", "Lock timeout: A or B?", "2026-10-09T14:42:00Z"), "the question stays, with its box")
-        files.write_json(starts.path(self.state), {"ABC-7": {"key": "ABC-7", "state": "starting",
-                                                             "at": "2026-10-09T19:00:00Z"}})   # Start pressed again
-        api.step(self.state, "ABC-7", "read", T0 + timedelta(hours=4, minutes=30))
-        self.assertEqual(api.work(self.state, "ABC-7")["question"], "Lock timeout: A or B?", "while it starts too")
-        api.ask(self.state, "ABC-7", "And the retry?", T0 + timedelta(hours=5))
-        api.step(self.state, "ABC-7", "pr", T0 + timedelta(hours=6))
-        self.assertNotIn("question", api.work(self.state, "ABC-7"), "one this run asked goes at its next step")
+                         ("pr", "Which repo: api or web?", "2026-10-09T14:43:00Z"), "the question stays open")
+
+    def test_unask_takes_the_question_back_and_logs_its_why(self):
+        api.step(self.state, "ABC-7", "build", T0)
+        api.ask(self.state, "ABC-7", "Post the comment on ABC-9?", T0)
+        kept = api.unask(self.state, "ABC-7", "  posted\n by your user ", T0 + timedelta(minutes=1))
+        self.assertEqual(kept, {"step": "build", "stepAt": "2026-10-09T14:41:00Z"}, "the question went, the step kept")
+        with open(os.path.join(self.state, "actions.log")) as log:
+            self.assertTrue(log.read().rstrip("\n").endswith(" ABC-7 took back its question: posted by your user"))
+
+    def test_unask_with_no_open_question_says_so_and_logs_nothing(self):
+        api.step(self.state, "ABC-7", "build", T0)
+        with self.assertRaisesRegex(ValueError, "ABC-7 has no open question to take back"):
+            api.unask(self.state, "ABC-7", "answered elsewhere", T0)
+        api.ask(self.state, "ABC-7", "Voided only?", T0)
+        with self.assertRaisesRegex(ValueError, "why is one line"):
+            api.unask(self.state, "ABC-7", "  ", T0)
+        self.assertEqual(api.work(self.state, "ABC-7")["question"], "Voided only?", "kept")
+        self.assertFalse(os.path.exists(os.path.join(self.state, "actions.log")))
 
     def test_your_answer_takes_the_questions_place_until_its_next_step_or_question(self):
         api.step(self.state, "ABC-7", "plan", T0)

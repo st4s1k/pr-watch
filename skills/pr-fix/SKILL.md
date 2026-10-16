@@ -135,7 +135,6 @@ Nothing else is written anywhere.
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py"` |
 | Claim and answers | what PR Watch told you | ack, not mine, or a reply, within 10 min | `$CTL ack $REPO $PR`, `$CTL not-mine $REPO $PR "<why>"`, `$CTL claim $REPO $PR`, `$CTL unclaim $REPO $PR` |
 | The card | — | your replies and words show there; a "your call", a hold or 3 rounds with no agreement become a call for your user | the commands above |
-| A ticket's question on My tickets, answered elsewhere | your `$CTL ask` on its ticket | taken back from the card, with why; a step never clears it | `$CTL unask <KEY> "<why>"` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `$CTL report "<what>" --pr $REPO $PR` |
 | Config | `tickets_dir`, `reference_repos`, `jira_site` | — | `"$PRW/bin/prwatch.py" get <key>` |
 

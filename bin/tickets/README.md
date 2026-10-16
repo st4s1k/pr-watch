@@ -10,7 +10,8 @@ from To Do to In Progress (`move.py`): its one write to Jira. A click on the row
 and stop it (`stop.py`). My tickets' flow does Start, Build
 it and the draft PR's Ready by itself, each while its switch is on (`flow.py`; all off by default). Your instructions,
 Settings › Tickets' list of your own files, skills and texts (`instructions.py`), come on top of its skill at each
-start (`extraprompt.py`: the one module that builds that extra prompt, so Fix can take the same list later). Start in
+start (`extraprompt.py`: the one module that builds that extra prompt, so Fix can take the same list later), and a
+private review of the PR that session made reads them first (`rules.py`). Start in
 my session, a row's ⋯ menu item once Settings › Tickets names your skill, opens your own session on the ticket with it
 and claims the ticket, so PR Watch keeps off it (`mysession.py`).
 
@@ -62,6 +63,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
 | `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
 | `extra(state_dir, repo, folder, skill)` | at a start in `repo`: your instructions for it, every repo's then the repo's own, written to `<folder>/instructions.md` (a file and a text read fresh; all three win over `skill` where they differ, only PR Watch's limits above them); the sentence the first prompt adds, `""` with none. Raises `Gone` for a file, skill or text that is gone: no start (`extraprompt.py`) |
+| `rules_lines(state_dir, key, repo)` | a private review's start line (`bin/selfstart.py`) naming the `instructions.md` of PR Watch's session that made the PR: the one on `key`, or on its story building it, started in `repo`; the review reads it and the skills it names first, and never raises what they rule out (a title, a PR state, a layout). `[]` with no such session or file (`rules.py`) |
 | `skills(state_dir, repo, folder, skill)` | at a start in `repo`: `skill`, each skill your instructions name for it and the code and test skills those point to (`writing-std`, `code-style-rules`, `verify-changes`), written to `<folder>/skills.md`; the launch adds the file to the session's system prompt, so they are in its context before its first tool call. The file's path, `""` when `skill` is not installed (`skillload.py`) |
 | `folder(state_dir, key)` | the ticket's folder, `$WORK` of PR Watch's own session on it; `ValueError` for a key that is no Jira key (`work.py`) |
 | `start_record(state_dir, story)` | the story's start as kept: its `state` (`starting` once Start claimed it, `started`, `failed`, `ended`) and the ticket it works on, `key`; `{}` with none (`starts.py`) |

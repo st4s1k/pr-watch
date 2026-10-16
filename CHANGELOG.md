@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
+- **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
+  "Builds by itself · waiting since 20:31".
+- **Added** After 10 minutes of waiting inside the working hours, the row turns amber: "Builds by itself · waiting
+  12 min, longer than usual". One Errors record names the ticket and why it waits.
+- **Added** That record goes once the build starts. Outside the working hours the row never turns amber.
+- **Changed** With Build by itself off, or for a ticket over its points, Build it shows as before.
+
 ### PR Watch's sessions may write in their own Claude Code memory folder
 - **Fixed** PR Watch's own sessions may now keep their memory where Claude Code tells them to. Before, the guard
   refused writes to `~/.claude/projects/<project>/memory`, so a ticket's session kept its lessons in `notes.md`.

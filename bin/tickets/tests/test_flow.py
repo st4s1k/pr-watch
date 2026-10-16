@@ -1,6 +1,7 @@
-"""My tickets' flow (flow.py, autobuild.py, autoready.py, api.follow()): its switches are off by default and its
+"""My tickets' flow (flow.py, autobuild.py, buildwait.py, autoready.py, api.follow()): its switches are off by default and its
 numbers kept in range; Build builds a ready plan of a ticket up to its points, and says when its session did not get
-it; Ready marks a draft PR ready once it is into main with its checks passed, its private review leaves nothing
+it; a ready plan it takes has no Build it and says it waits, amber with one Errors record after 10 min inside the
+hours, and none outside them; Ready marks a draft PR ready once it is into main with its checks passed, its private review leaves nothing
 open and every criterion is done, never on a ticket you stopped or claimed; none of them outside the working hours,
 and one step that breaks stops no other. The
 tab's answer carries the three switches, and Settings › Tickets' numbers have their rules. Plan: test_autoplan.py. On the test kit, with fake acts and facts; seconds."""
@@ -16,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from core.words import ordinal  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, autobuild, autoready, claims, flow, pick, plan, read, starts, work  # noqa: E402
+from tickets import api, autobuild, autoready, buildwait, claims, flow, own, pick, plan, read, starts, work  # noqa: E402
 from test_start import ISSUE, MOVES, REPOS, SITE, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 SOON, LATER = "2026-10-14T15:00:00.000Z", "2026-10-21T15:00:00.000Z"
@@ -89,7 +90,8 @@ class Settings(unittest.TestCase):
                          ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "102nd", "111th"])
 
 
-class Build(Setup):
+class Planned(Setup):
+    """ABC-8 with PR Watch's session on it at `step`, and Build by itself's turn."""
 
     def started(self, kit, points=2, step="planned", **more):
         files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE,
@@ -99,6 +101,9 @@ class Build(Setup):
 
     def build(self, kit, hours=True):
         autobuild.build(kit, self.state, self.acts, hours)
+
+
+class Build(Planned):
 
     def test_a_ready_plan_of_a_small_ticket_is_built_by_itself(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
@@ -162,6 +167,74 @@ class Build(Setup):
         self.build(kit)
         self.assertEqual(starts.kept(self.state)["ABC-8"]["build"], "2026-10-06T10:00:00Z", "the next check builds")
         self.assertEqual(kit.reported[-1][0], "recovered")
+
+
+class Waits(Planned):
+    """With Build by itself on, a ready plan it takes has no Build it and says it waits; 10 min inside the hours make
+    it amber with one Errors record, which goes when the build starts."""
+
+    def row_of(self, kit):
+        config = dict(kit.config(), state_dir=self.state)
+        return own.lines(self.state, {}, builds=buildwait.taken(config, self.state, read.kept(self.state)),
+                         now=kit.clock())["ABC-8"]
+
+    def waits(self, kit):
+        return [call for call in kit.reported if call[0] == "report" and call[2].get("group") == "build waits ABC-8"]
+
+    def test_with_the_switch_on_a_ready_plan_has_no_build_it_and_says_since_when_it_waits(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        kit.settings_now["tickets"] = {"auto_build": True}
+        self.started(kit)
+        got = self.row_of(kit)
+        since = buildwait.local("2026-10-06T10:00:00Z")
+        self.assertEqual((got["kind"], got["tone"], got["text"], got.get("button")),
+                         ("waits", "", f"Builds by itself · waiting since {since}", None))
+        self.assertEqual(got["card"]["say"], "Its plan is ready: 0 criteria. PR Watch builds it by itself.")
+
+    def test_eleven_minutes_inside_the_hours_turn_it_amber_with_one_record_that_goes_when_it_builds(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        kit.settings_now["tickets"] = {"auto_build": True}
+        self.started(kit)
+        self.acts.told = ("failed", "its socket refused the message")
+        self.build(kit)
+        self.assertEqual((self.row_of(kit)["kind"], self.waits(kit)), ("waits", []), "not yet")
+        kit.clock.move(minutes=11)
+        self.build(kit)
+        got = self.row_of(kit)
+        self.assertEqual((got["kind"], got["tone"], got["text"], got.get("button")),
+                         ("asks", "you", "Builds by itself · waiting 11 min, longer than usual", None))
+        self.assertIn("its socket refused the message", got["title"])
+        [(_, args, fields)] = self.waits(kit)
+        self.assertEqual(args[:3], ("My tickets", "warning", "ABC-8: Build by itself waits 11 min, longer than "
+                                    "usual: Its session did not get Build it: its socket refused the message"))
+        self.assertTrue(fields["recovers"])
+        self.acts.told = ("sent", "")
+        self.build(kit)
+        self.assertIn(("recovered", ("My tickets", ""), {"state_dir": self.state, "group": "build waits ABC-8"}),
+                      kit.reported, "the record goes when the build starts")
+
+    def test_outside_the_hours_it_never_turns_amber_and_its_count_starts_again(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        kit.settings_now["tickets"] = {"auto_build": True}
+        self.started(kit)
+        self.acts.told = ("failed", "its socket refused the message")
+        self.build(kit)
+        self.build(kit, hours=False)
+        self.assertNotIn(buildwait.FROM, starts.kept(self.state)["ABC-8"], "outside the hours: no count")
+        kit.clock.move(minutes=30)
+        self.build(kit, hours=False)
+        self.assertEqual((self.row_of(kit)["kind"], self.waits(kit)), ("waits", []), "30 min outside: no amber")
+        self.build(kit)
+        self.assertEqual((self.row_of(kit)["kind"], self.waits(kit)), ("waits", []), "the hours start it again")
+
+    def test_with_the_switch_off_or_a_bigger_ticket_build_it_shows_as_before(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        for points, switch in ((2, False), (5, True)):
+            kit.settings_now["tickets"] = {"auto_build": switch}
+            self.started(kit, points)
+            got = self.row_of(kit)
+            self.assertEqual((got["text"], got["button"]), ("Plan ready · 0 criteria",
+                                                            {"label": "Build it", "act": "build", "primary": True}))
 
 
 class Ready(Setup):

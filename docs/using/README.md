@@ -78,6 +78,9 @@ hover says what its switch does.
   of your active sprints that nobody is on and nothing blocks, in the order of the rows. A story counts as one
   session. The ones it starts next say *"Queued · 1st"*.
 - **Build** presses Build it for you on a ready plan, for a ticket of up to 3 points. A ticket with no points waits.
+  While Build takes a plan, its row has no Build it: *"Builds by itself · waiting since 20:31"*. After 10 minutes
+  inside the working hours it turns amber, *"Builds by itself · waiting 12 min, longer than usual"*, and the Errors
+  panel says which ticket waits and why. That record goes once the build starts.
 - **Ready** marks the draft PR ready for review once it is into main, its checks passed and its private review
   leaves nothing open. Until then the row says why: *"waits for CI to run"*. A test CI does not run holds it: the
   session lists it in the PR under "Not run by CI".

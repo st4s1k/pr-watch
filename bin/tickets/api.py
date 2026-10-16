@@ -25,10 +25,10 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, dialog,  # noqa: E402
-                     dialogpick, extraprompt, failures, family, fields, flow, instructions, keys, left, mergedend,
-                     move, mysession, own, pick, plan, prs, read, repomove, rules, search, skillload, start, starts,
-                     stop, storystart, subtasks, view, who, work as ticketwork)
+from tickets import (answer as answers, autobuild, autoplan, autoready, branches, buildwait, claims,  # noqa: E402
+                     dialog, dialogpick, extraprompt, failures, family, fields, flow, instructions, keys, left,
+                     mergedend, move, mysession, own, pick, plan, prs, read, repomove, rules, search, skillload, start,
+                     starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -74,7 +74,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
         return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config))
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
-    shown = own.lines(state_dir, found, acts.prompted, flow.on(config, flow.READY), acts.dialog)
+    shown = own.lines(state_dir, found, acts.prompted, flow.on(config, flow.READY), acts.dialog,
+                      buildwait.taken(config, state_dir, kept), host.clock())
     mine = {**autoplan.queued(config, state_dir, kept, found), **shown}
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)

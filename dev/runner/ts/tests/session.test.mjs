@@ -228,6 +228,8 @@ test('its result is the last READY, WAITING, FAILED or PARKED line; its end, lin
   assert.equal(resultOf('READY a build\nnotes\nFAILED build · tests fail\nREADYish\n'), 'FAILED build · tests fail')
   assert.equal(resultOf('PARKED the look is not settled'), 'PARKED the look is not settled')
   assert.equal(resultOf('All done.\n'), '')
+  assert.equal(resultOf('notes\n`READY abc1234 build`\n'), 'READY abc1234 build')   // in backticks or bold, still the result
+  assert.equal(resultOf('**PARKED the look is not settled**'), 'PARKED the look is not settled')
   assert.equal(endLines({ result: 'READY a b', answer: '/a.txt', limited: false, offline: false }), '/a.txt\nREADY a b\n\n')
   assert.equal(endLines({ result: '', answer: '/a.txt', limited: true, offline: true }), '/a.txt\n\nlimited offline\n')
   assert.equal(sinceOf(new Date(Date.UTC(2026, 9, 7, 8, 5, 9, 999))), '2026-10-07T08:05:09Z')

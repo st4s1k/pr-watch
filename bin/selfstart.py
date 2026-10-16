@@ -1,6 +1,7 @@
 """`watch-prs.py self-start`: the start of a private review of your own PR (bin/selfreview.py), printed for its session:
 the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read; bin/myprs/: how
-to fetch it and its parent, or the table of its criteria an earlier review made), what pr-watch's own
+to fetch it and its parent, or the table of its criteria an earlier review made), your rules for the ticket when PR
+Watch's session on it made the PR (bin/tickets/rules.py), what pr-watch's own
 rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
 and the range it reads; for a pass on the title and description alone (bin/myprs/textpass.py), the new text in their
 place. The head, the title-and-description hash, the branch, the title, "baseHead" (the base branch's commit it is
@@ -20,6 +21,7 @@ from rebase.api import RANGE_PAIRED  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 
 def after_rebase(old, head):
@@ -92,6 +94,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
     passfolder.say(config, repo, number, session, pr["headRefOid"])   # its files: the PR's, or not
     print(ticketkey.ticket_line(ticket))
+    for line in tickets.rules_lines(config["state_dir"], ticket and ticket[0], repo["name"]):   # its session's rules
+        print(line)
     fetch = not (text_only or who)
     for line in myprs.criteria_lines(ticket, old, fetch=fetch, again=whole,   # one by one, read whole past a hook
                                      before=reviews.unshortened() if ticket and fetch else ""):

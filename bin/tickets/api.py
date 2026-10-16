@@ -27,8 +27,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, dialog,  # noqa: E402
                      dialogpick, extraprompt, failures, family, fields, flow, instructions, keys, left, mergedend,
-                     move, mysession, own, pick, plan, read, repomove, search, skillload, start, starts, stop, storystart,
-                     subtasks, view, who, work as ticketwork)
+                     move, mysession, own, pick, plan, read, repomove, rules, search, skillload, start, starts, stop,
+                     storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -194,6 +194,12 @@ def skills(state_dir: str, repo: str, folder: str, skill: str) -> str:
     (skillload.py): `skill`, each your instructions name and the code and test skills those point to. The file's path,
     "" when `skill` is not installed."""
     return skillload.write(state_dir, repo, folder, skill)
+
+
+def rules_lines(state_dir: str, key: str | None, repo: str) -> list:
+    """A private review's start line naming your rules for the ticket of a PR that PR Watch's session on it made in
+    `repo` (its instructions.md, rules.py); [] with none."""
+    return rules.start_lines(state_dir, key, repo)
 
 
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, facts: Facts) -> None:

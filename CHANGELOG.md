@@ -22,6 +22,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** Nobody relays a review's report by hand any more. A report from any other session stays a record in
   Errors, as before. So does a review's report on a PR whose ticket has no session.
 
+### A private review of a ticket's PR reads your rules for that ticket first
+- **Fixed** A private review of a PR that PR Watch's session made for a ticket now reads your rules for that ticket
+  first. Its start names the session's `instructions.md`, and a finding never asks for what those rules rule out.
+- **Fixed** Before, the review read neither the file nor the skills it names. So it could flag a PR title that
+  follows your ticket rule, and one round went to settling it.
+
 ### A ticket's session ends once its PR merged
 - **Fixed** PR Watch's session on a ticket now ends once its PR merged. Before, it ran on, and its row
   said "Implementing" for days.

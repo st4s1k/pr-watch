@@ -72,6 +72,22 @@ class Cleanup(unittest.TestCase):
         self.assertEqual([pid for pid in jobs if alive(pid)], [], "a job outlived the sandbox")
         self.assertFalse(os.path.exists(box.home), "something wrote into the sandbox after it was deleted")
 
+    def test_close_stops_what_the_dashboard_started_in_a_session_of_its_own(self):
+        """Item: a sandbox folder came back after test_pages: the dashboard's threadcarry.py run, in a session of its
+        own, outlived the test and its clone wrote into the folder again."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        clone = "import os, sys, time; time.sleep(30); os.makedirs(sys.argv[1])"   # writes the folder, much later
+        later = ("import subprocess, sys, time; print(subprocess.Popen([sys.executable, '-c', *sys.argv[1:]], "
+                 "start_new_session=True).pid, flush=True); time.sleep(60)")
+        dashboard = subprocess.Popen([sys.executable, "-c", later, clone, os.path.join(box.home, "clones")],
+                                     text=True, stdout=subprocess.PIPE, start_new_session=True)
+        box.processes.append(dashboard)
+        run = int(dashboard.stdout.readline())            # the dashboard's run, in a session of its own
+        box.close()
+        self.assertFalse(alive(run), "the dashboard's run outlived the sandbox and would write into it again")
+        self.assertFalse(os.path.exists(box.home))
+
     def test_the_unit_tests_leave_nothing_in_the_temp_folder(self):
         """Item: one run of test_decisions left pr-watch-unit-* and tmp* folders in /tmp."""
         folder = tempfile.mkdtemp(prefix="pr-watch-harness-")

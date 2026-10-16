@@ -518,16 +518,7 @@ class Sandbox:
     def stop_jobs(self, timeout=10):
         """Stops those jobs (each leads its own session) and waits until they are gone: a watcher cycle that
         is still running would write into the folder after it was deleted."""
-        pids = self.jobs()
-        for pid in pids:
-            try:
-                os.killpg(pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                pass
-        end = time.time() + timeout
-        for pid in pids:
-            while time.time() < end and alive(pid):
-                time.sleep(0.05)
+        stop_all(self.jobs(), timeout)
 
     def close(self, keep=False):
         closers, self.closers = self.closers, []
@@ -535,10 +526,12 @@ class Sandbox:
             for closer in closers:
                 closer()
         finally:                                          # a page that failed to close stops nothing here
+            detached = descendants([proc.pid for proc in self.processes] + self.jobs())
             for proc in self.processes:
                 self.stop(proc)
             self.processes = []
             self.stop_jobs()
+            stop_all(detached)
             if self.ports:
                 self.ports.close()
             if not keep:
@@ -570,6 +563,37 @@ def interrupted(signum, frame):
 
 signal.signal(signal.SIGINT, interrupted)
 signal.signal(signal.SIGTERM, interrupted)
+
+
+def descendants(pids):
+    """Every process started under `pids`, at any depth, also one in a session of its own (a dashboard's
+    threadcarry.py run and its clone outlived the test and wrote its sandbox folder again, 2026-10-15)."""
+    listed = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout
+    children = {}
+    for line in listed.splitlines():
+        pid, parent = (int(word) for word in line.split())
+        children.setdefault(parent, []).append(pid)
+    found, left = [], list(pids)
+    while left:
+        for child in children.get(left.pop(), []):
+            found.append(child)
+            left.append(child)
+    return found
+
+
+def stop_all(pids, timeout=10):
+    """Stops each process with its group (a process that leads a session leads its group) and waits until each is
+    gone."""
+    for pid in pids:
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):     # no group of its own: the process alone
+            with contextlib.suppress(ProcessLookupError, PermissionError):
+                os.kill(pid, signal.SIGTERM)
+    end = time.time() + timeout
+    for pid in pids:
+        while time.time() < end and alive(pid):
+            time.sleep(0.05)
 
 
 def alive(pid):

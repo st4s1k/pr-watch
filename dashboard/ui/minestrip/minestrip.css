@@ -1,6 +1,6 @@
 /* Where a PR of yours stands (ui/minestrip/minestrip.js), under an opened card's sentence: Review, Fix, Push, Merge
-   in four equal columns on a faint surface, each a dot on one line, the line between two from dot edge to dot edge
-   (10 px off each dot's middle), the name and one fact centred under the dot. The accepted values: mockups/mycard-rival,
+   in four equal columns on a faint surface, each a dot on one line, a line between two (10 px off each dot's
+   middle), the name and one fact centred under the dot. The accepted values: mockups/mycard-rival,
    extra.css: .rv-strip, .rv-stage, .rv-dot, .rv-fact (specs/mycard-owners-accepted.png); amber for a stage that is
    yours, as the halo of the mockup's red and blue; on a phone a fact is its state's one word. Flat selectors: the
    app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
@@ -13,10 +13,10 @@
   .mstage > b { font-size: 13px; font-weight: 650; color: var(--title); line-height: 1.2; }
   :is(.mfact, .mword) { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
     padding: 0 6px; }
-  /* the line from this stage's dot to the next one's, edge to edge, at the dots' middle */
-  .mstage:not(:last-child)::after { content: ""; position: absolute; top: 5px; height: 2px; left: calc(50% + 10px); right: calc(-50% + 10px);
+  /* the line from the last dot to this one, edge to edge, mid-dot; leftward: no overflow */
+  .mstage:not(:first-child)::before { content: ""; position: absolute; top: 5px; height: 2px; left: calc(-50% + 10px); right: calc(50% + 10px);
     background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--muted) 55%, transparent) 0 5px, transparent 5px 9px); }
-  .mstage.done::after { background: var(--green); }
+  .mstage.done + .mstage::before { background: var(--green); }
   .mstage.done .mdot { background: var(--green); box-shadow: none; }
   .mstage.stuck .mdot { background: var(--red); box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 20%, transparent); }
   .mstage.stuck :is(.mfact, .mword) { color: var(--red); }

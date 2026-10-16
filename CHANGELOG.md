@@ -43,6 +43,14 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### My PRs' opened card keeps "Open terminal" after its sentence
+- **Fixed** When a card's sentence got shorter, **Open terminal** could land in its middle, as in "this PR's session
+  Open terminal is on it." It now always comes after the words.
+- **Fixed** Nothing else changes for you: the line between two stages under a card now starts at the stage after it.
+  The gallery's check took the old line for a cut text in each stage but Merge.
+- **Fixed** Two tests of the card expected what an older version showed. One wanted five parts on a phone; the card
+  has four now. One wanted the session's last message time under the sentence; it now heads the session's group.
+
 ### A test of Auto-fix's limit of three sessions passes again
 - **Fixed** Nothing changes for you, only a test. `test_three_running_or_starting_are_the_limit_and_a_reason` failed
   since PR Watch closes a session Auto-fix started once its work is done. The test's three sessions had no ticket

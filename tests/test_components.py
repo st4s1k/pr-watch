@@ -1958,7 +1958,7 @@ class Components(ReadOnly):
         page.wait("innerWidth === 320")
         above = page.js(f"setParts(), [...{card}.querySelectorAll('.mpart')].map(p => p.querySelector(':scope > .mpname').getBoundingClientRect().bottom"
                         " <= p.querySelector(':scope > .mpbody').getBoundingClientRect().top + 1)")
-        self.assertEqual(above, [True] * 5, "a phone: each part's name a heading above its part")
+        self.assertEqual(above, [True] * len(parts), "a phone: each part's name a heading above its part")
         outside = (f"(card => {{ const c = card.getBoundingClientRect(); return [...card.querySelectorAll('*')].filter(e => {{"
                    " const r = e.getBoundingClientRect(); return r.width && (r.left < c.left - 0.5 || r.right > c.right + 0.5); })"
                    f".map(e => e.className.baseVal ?? e.className); }})({card})")
@@ -2967,8 +2967,8 @@ class Components(ReadOnly):
         page.js(f"moveAs(null, {{thread: {{owners: {stuck}, tell: {{state: 'started', number: 74, ticket: 'ABC-123', name: 'API-12',"
                 f" session: 's1', told: {{at: 'x', status: 'delivered'}}, also: []}}}}}}); 0")
         self.assertEqual(page.js("[said(), el.querySelector('.mmwho').className, [...el.querySelectorAll('.linkbtn')].map(b => b.textContent)]"),
-                         [["API-12 has not answered 2 findings for 49 min. Open terminal", "told 00:22"], "mmwho red", ["Open terminal"]],
-                         "#195: the session stuck, in red, its window the one action")
+                         [["API-12 has not answered 2 findings for 49 min. Open terminal", ""], "mmwho red", ["Open terminal"]],
+                         "#195: the session stuck, in red, its window the one action; when it was told heads its group (part 2)")
         page.js("el.querySelector('.mmact').click(); 0")
         self.assertEqual(page.js("told"), [["term"]])
         both = stuck.replace("['f1', 'f2']", "['f1']").replace("kind: 'stuck'", "kind: 'review stuck'")
@@ -3113,11 +3113,11 @@ class Components(ReadOnly):
                           ["mstage wait", "Push: ahead, after the fixes"], ["mstage wait", "Merge: ahead, an approval"]],
                          "each stage says its state in words, not by colour alone")
         line = (f"(i => (s => [s.backgroundImage === 'none' ? s.backgroundColor : 'dashed', Math.round(parseFloat(s.height))])"
-                f"(getComputedStyle({strip}.children[i], '::after')))")
+                f"(getComputedStyle({strip}.children[i + 1], '::before')))")   # the line after a stage: the next one's, to its left
         green = page.js("(p => { document.body.append(p); p.style.color = 'var(--green)'; const c = getComputedStyle(p).color; p.remove(); return c; })"
                         "(document.createElement('i'))")
-        self.assertEqual(page.js(f"[{line}(0), {line}(1), getComputedStyle({strip}.children[3], '::after').content]"),
-                         [[green, 2], ["dashed", 2], "none"], "solid green after a done stage, dashed after the others, none after Merge")
+        self.assertEqual(page.js(f"[{line}(0), {line}(1), getComputedStyle({strip}.children[0], '::before').content]"),
+                         [[green, 2], ["dashed", 2], "none"], "solid green after a done stage, dashed after the others, none before Review")
         shown = (f"[...{strip}.children].map(c => [getComputedStyle(c.querySelector('.mfact')).display, c.querySelector('.mword').textContent,"
                  " getComputedStyle(c.querySelector('.mword')).display, Math.round(c.getBoundingClientRect().width)])")
         self.assertEqual([[row[0] != "none", row[2]] for row in page.js(shown)], [[True, "none"]] * 4, "a wide window: the facts, no word")

@@ -24,7 +24,8 @@ it: the desktop app's folder has a space).
 
 1. **Fix only what was asked, on the PR's branch, in the folder the message names.** Each PR has its own worktree:
    `cd` there first, and never change one PR from another PR's folder. A message with no folder for its PR says why:
-   change nothing of it. Another problem you see: say it in the reply, never fix it here.
+   change nothing of it. Another problem you see: say it in the reply, never fix it here. One another ticket owns
+   gets at most a `TODO(<its key>)` ("What a rule settles").
 2. **Never** touch a branch or PR PR Watch did not tell you about, your user's own checkout, a merge, a Jira status or
    field, or open a new PR.
    **Your user's answer is steering.** Their answer comes in PR Watch's message. When it asks you to comment on a PR
@@ -44,6 +45,39 @@ it: the desktop app's folder has a space).
    agent (the Agent tool) that waits and reports, then end your turn. PR Watch's next message then lands at once.
    Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
    to delegate better".
+
+## What a rule settles, and the one thing you ask
+
+Most questions a session meets have a rule. Settle each by its rule below and go on. Write each choice, with its
+reason, in your notes or the PR's description; your notes are your reply. Leave it to your user as "your call" only
+when no rule here answers it and it blocks: a wrong guess would change an API, data or money. A comment takes "your
+call" by `$CTL comment`; a finding becomes it after 3 rounds. "Not in this PR" is the word `"not changed"` with that
+reply. The pr-implement skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
+something, it should be rare, because most of the cases it asks can be robust good practice rules".
+
+- **The repo:** the one PR Watch picked by Start's order: the parent's PRs and branches, the title's leading
+  `[Tag]`, the Jira component, then a file the title names. That pick is never asked again. Only a ticket that points
+  to another repo, or a pick with no clue (Start took the first repo), is asked: the whole PR rides on it.
+- **The base:** origin/main, or the branch of an open PR the change needs, by pr-implement's Branch step; never
+  asked.
+- **An unclear criterion:** the reading the reference repos support, else the narrower one. The PR's description
+  says which, and why.
+- **The ticket and the architecture differ:** a decision record or a contract says otherwise, and the ticket wins.
+  Flag the conflict, do not stall: say it, with the record's permalink, in your notes and the PR's description, then
+  go on (ticket-workflow: "The ticket wins when it contradicts an ADR or the OpenAPI — flag the conflict, do not
+  stall.").
+- **A Phase 2 item in the ticket:** left out, with one line in your notes.
+- **Out of the ticket's scope:** fix only what the ticket owns. A defect another ticket owns gets a `TODO(<its key>)`
+  naming it, and a line in the PR's description.
+- **Blocked on another ticket:** a safe placeholder (a stub, a default, a switch left off) with a `TODO(<that key>)`
+  naming that ticket.
+- **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
+  description.
+- **A harmless style ask:** followed, even where you would write it otherwise.
+- **A dispute about behaviour:** settled by the ticket, else by a decision record or a contract. The reply names its
+  source, with a link.
+- **3 rounds with the review and no agreement:** before the third, settle it by these rules: the answer names the
+  rule and its source. What no rule settles is left to the rounds, and then to your user.
 
 ## Your commands
 
@@ -80,8 +114,10 @@ another way, or say in your reply why it waits.
    a field.
 3. **The reference docs, every fix.** Run `"$PRW/bin/refs.py" sync` once, at your first fix. Then read them only
    through `refs.py` (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be
-   there. Search them for the names your fix touches (the class, the event, the endpoint, the table). A decision
-   record or a contract that speaks to it wins over the reviewer's wording: the reply says so, with its permalink.
+   there. Search them for the names your fix touches (the class, the event, the endpoint, the table). The ticket
+   wins over the reviewer's wording, and so does a decision record or a contract that speaks to it: the reply says
+   so, with its permalink. Where the record differs from the ticket, the ticket wins, flagged ("What a rule
+   settles").
    They rule on contracts and on what the shared library does; sibling services show the house convention. The
    version the service pins: read its jar with `"$PRW/bin/jarentry.py" <jar> [<entry>]`. A failed fetch: go on, and
    the reply names the date read. None set (`"$PRW/bin/prwatch.py" get reference_repos` prints nothing): the reply
@@ -93,8 +129,9 @@ another way, or say in your reply why it waits.
 6. **Test.** Write a test that fails without the fix: break the fix on purpose once and see it fail. Then run the
    repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
-   with `--folder` (the commands are in the table below). Three rounds with no agreement go to your user: PR Watch
-   shows them on the card.
+   with `--folder` (the commands are in the table below). Before a third round with no agreement, settle it by
+   "What a rule settles": the answer names the rule and its source, and the review weighs it as evidence. What it
+   still disputes after 3 rounds goes to your user: PR Watch shows it on the card.
 
 ## The push, on PR Watch's word
 
@@ -132,7 +169,7 @@ Nothing else is written anywhere.
 | Title and description | the PR body at the head | kept true after each push. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit $PR --body-file <file>` |
 | Push note | — | one PR comment per push | `gh pr comment $PR --body-file <file>` |
 | The one commit | the PR's commit, its old head | the fixes folded in, force-pushed with a lease on the old head | `git commit --amend`, `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>` |
-| Jira | the PR's ticket and its story | nothing. A fix that changes what the ticket asks is "your call", not fixed. A comment your user's answer asks for waits in a file (rule 2) | `~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`, printed |
+| Jira | the PR's ticket and its story | nothing. An ask that changes what the ticket asks is "not changed", the reply naming the ticket's line; "your call" only when the ticket does not settle it. A comment your user's answer asks for waits in a file (rule 2) | `~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`, printed |
 | Reference docs | Settings › Jira & references › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py"` |
 | Claim and answers | what PR Watch told you | ack, not mine, or a reply, within 10 min | `$CTL ack $REPO $PR`, `$CTL not-mine $REPO $PR "<why>"`, `$CTL claim $REPO $PR`, `$CTL unclaim $REPO $PR` |

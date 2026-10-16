@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's sessions settle what rules can answer and ask only what blocks
+- **Changed** A ticket's session and a fix session ask you less. They settle most choices by one shared list of
+  rules, and say each choice with its reason in `plan.md`, the reply or the PR.
+- **Changed** They ask only what no rule answers and what blocks: a wrong guess would change an API, data or money.
+- **Changed** A decision record or a contract that differs from the ticket no longer stops the plan. The ticket
+  wins, and the session flags the conflict in `plan.md` and the PR, then goes on.
+- **Changed** An unclear criterion is read as the reference repos support, else in its narrower reading. The PR
+  says which.
+- **Changed** A ticket's session no longer asks about the repo Start picked by its order. It asks only when the
+  ticket points to another repo, or when Start had no clue.
+- **Changed** Work another ticket owns gets a `TODO(<its key>)`, and work blocked on one gets a safe placeholder.
+  A teammate's comment outside the ticket gets "not in this PR", and a harmless style ask is followed.
+- **Changed** Before a third round with the review, the fix session answers with the rule that settles it and its
+  source. What the review still disputes after 3 rounds becomes your call, as before.
+
 ## v1.174.8 · 2026-10-16
 
 ### Merge sees an approval GitHub Enterprise leaves out of its latest reviews

@@ -1,6 +1,6 @@
 ---
 name: pr-implement
-description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, asking your user on PR Watch's page when unsure, waiting for their Build it, each criterion's test first and seen failing, then the smallest change, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write beyond a comment or a move on its own tickets. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
+description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, settling by rule what a rule answers and asking your user on PR Watch's page only what blocks, waiting for their Build it, each criterion's test first and seen failing, then the smallest change, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write beyond a comment or a move on its own tickets. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
 when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer or the word Build it. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
@@ -39,9 +39,10 @@ it: the desktop app's folder has a space).
    only on your tickets: the ticket, its story and the story's subtasks (rule 6). Never move it to In Progress: PR Watch
    makes that move itself once your session starts. Post nothing on Jira or GitHub but your draft PR, its replies and
    its push note, unless your user's answer asks for it (rule 6).
-3. **Never guess.** A criterion you cannot test, two ways to read the ticket, a repo you are not sure of: ask with
-   `$CTL ask $KEY "<one question>"`, then stop. One line of at most 500 characters: `ask` refuses a longer one, so
-   put the detail in `$WORK/notes.md` and name it. Your user answers on PR Watch's page; the answer comes to you as
+3. **Settle by rule; ask only what blocks.** Most questions have a rule ("What a rule settles", below): settle them
+   by it, say so, and go on. What no rule answers and blocks: ask with `$CTL ask $KEY "<one question>"`, then
+   stop. One line of at most 500 characters: `ask` refuses a longer one, so put the detail in `$WORK/notes.md` and
+   name it. Your user answers on PR Watch's page; the answer comes to you as
    PR Watch's message. Ask only what the ticket, the code and the reference repos cannot answer. Your base is never a
    question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
    it in the session): take it back with `$CTL unask $KEY "<why>"`. A step never clears it.
@@ -69,6 +70,38 @@ it: the desktop app's folder has a space).
    and say so in `$WORK/notes.md` and the PR's description. Where `notes.md` and this skill differ, this skill's
    rule wins, applied to the facts you checked.
 
+## What a rule settles, and the one thing you ask
+
+Most questions a session meets have a rule. Settle each by its rule below and go on. Write each choice, with its
+reason, in your notes or the PR's description; your notes are `plan.md` for a choice, `$WORK/notes.md` for the rest.
+Ask your user with `$CTL ask` only when no rule here answers it and it blocks: a wrong guess would change an API,
+data or money. The pr-fix skill works by the same rules. Why: the maintainer, 2026-10-13: "if session has to ask me
+something, it should be rare, because most of the cases it asks can be robust good practice rules".
+
+- **The repo:** the one PR Watch picked by Start's order: the parent's PRs and branches, the title's leading
+  `[Tag]`, the Jira component, then a file the title names. That pick is never asked again. Only a ticket that points
+  to another repo, or a pick with no clue (Start took the first repo), is asked: the whole PR rides on it.
+- **The base:** origin/main, or the branch of an open PR the change needs, by pr-implement's Branch step; never
+  asked.
+- **An unclear criterion:** the reading the reference repos support, else the narrower one. The PR's description
+  says which, and why.
+- **The ticket and the architecture differ:** a decision record or a contract says otherwise, and the ticket wins.
+  Flag the conflict, do not stall: say it, with the record's permalink, in your notes and the PR's description, then
+  go on (ticket-workflow: "The ticket wins when it contradicts an ADR or the OpenAPI — flag the conflict, do not
+  stall.").
+- **A Phase 2 item in the ticket:** left out, with one line in your notes.
+- **Out of the ticket's scope:** fix only what the ticket owns. A defect another ticket owns gets a `TODO(<its key>)`
+  naming it, and a line in the PR's description.
+- **Blocked on another ticket:** a safe placeholder (a stub, a default, a switch left off) with a `TODO(<that key>)`
+  naming that ticket.
+- **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
+  description.
+- **A harmless style ask:** followed, even where you would write it otherwise.
+- **A dispute about behaviour:** settled by the ticket, else by a decision record or a contract. The reply names its
+  source, with a link.
+- **3 rounds with the review and no agreement:** before the third, settle it by these rules: the answer names the
+  rule and its source. What no rule settles is left to the rounds, and then to your user.
+
 ## The plan
 
 1. **Read.** `$CTL step $KEY read`. The ticket, its parent, its links and comments, and the names of its attachments.
@@ -77,23 +110,25 @@ it: the desktop app's folder has a space).
    own ticket folders, where PR Watch looks for who is on a ticket.
 2. **The reference docs, every ticket.** Run `"$PRW/bin/refs.py" sync` once. Then read them only through `refs.py`
    (`ls`, `grep`, `show`, `permalink`), never the folders' own files: your user's work may be there. Search them for
-   every name the ticket uses (the class, the event, the endpoint, the table). A decision record or a contract wins
-   over the ticket's wording where they differ: ask your user before you plan on it, with its permalink. None set
+   every name the ticket uses (the class, the event, the endpoint, the table). Where a decision record or a contract
+   differs from the ticket, the ticket wins: flag it and go on, as "What a rule settles" says. None set
    (`"$PRW/bin/prwatch.py" get reference_repos` prints nothing): the PR's description says none were read.
 3. **The repo.** Check the repo PR Watch picked against the ticket's component, its text and the parent's other
    PRs. Look for those in each repo PR Watch watches: `"$PRW/bin/prwatch.py" repos` prints a line per repo (name,
    host, owner/repo); search each with `gh pr list -R <host>/<owner/repo> --search "<parent key>" --state all`. The
-   ticket points to another repo, or you are not sure: write what you found in `$WORK/notes.md`, then ask, and name
-   the repo and why. When your user names a repo PR Watch watches, run `$CTL repo $KEY <repo>`, then stop. PR Watch
-   ends this session and starts a new one in that repo, with your notes. A change needed in a second repo goes in the
-   plan's `Also needs:` line. Never open a PR there: it is your user's.
+   pick stands, never asked again, unless the ticket points to another repo or the pick had no clue (Start took the
+   first repo): then write what you found in `$WORK/notes.md`, then ask, and name the repo and why. When your user
+   names a repo PR Watch watches, run `$CTL repo $KEY <repo>`, then stop. PR Watch ends this session and starts a
+   new one in that repo, with your notes. A change needed in a second repo goes in the plan's `Also needs:` line.
+   Never open a PR there: it is your user's.
 4. **Survey the repo, at origin/main.** Similar code and its tests, the repo's style, its own rules (its CLAUDE.md,
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
 5. **Plan.** `$CTL step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
-   with the test that proves it, named before its change. A criterion you cannot turn into a test is a question,
-   never a guess. Its `Base:` line says your base and why, by the Branch step's rule. Your working notes go in
-   `$WORK/notes.md`. Write nowhere else outside your folder.
+   with the test that proves it, named before its change. An unclear criterion is read as "What a rule settles"
+   says; one that still has no test is a question, never a guess. Its `Base:`
+   line says your base and why, by the Branch step's rule. Your working notes go in `$WORK/notes.md`. Write
+   nowhere else outside your folder.
 6. **Wait.** `$CTL step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
    their switch that builds after the plan. A skill of your user's that says to wait for their word here follows
    that: PR Watch's word is the one.

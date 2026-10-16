@@ -5,7 +5,7 @@ plugs in its block of config.json; the watcher calls run() for each repo, the da
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from automerge import merge, record, rules  # noqa: E402
+from automerge import approval, merge, record, rules  # noqa: E402
 
 DEFAULTS, METHODS = merge.DEFAULTS, merge.METHODS
 on, method = merge.on, merge.method                    # (config) -> the switch; how it merges
@@ -13,6 +13,9 @@ run = merge.run                                        # (host, config, repo, pr
 line = merge.line                                      # (config, records, repo name, pr, main) -> the card's line
 records = record.of                                    # (state_dir) -> what it did, for line()
 waits = rules.waits                                    # (pr, main) -> (kind, words)
+# whether a person's approval covers the head: the commits a person approved (gh's latestReviews, PR Watch's own left
+# out); the watcher's compare of the earlier ones with the head (only rebased?), kept per head; what it kept, for a card
+approvals, compare_approvals, compared, same_as = approval.people, approval.compare, approval.kept, approval.same_as
 REVIEW = rules.REVIEW                                  # [(holds(pr), words(pr))]: what its private review leaves open
 RULE = {"match": "^(" + "|".join(value for value, _ in METHODS) + ")$", "choices": [list(m) for m in METHODS],
         "rule": "Squash, Merge commit or Rebase"}      # Settings → My PRs' list (bin/setup.py RULES)

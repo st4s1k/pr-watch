@@ -8,13 +8,16 @@ review of an earlier head left some open), calls (what waits for your call), com
 reviewing (its private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run
 again), waitsFor (who its story waits for outside GitHub: bin/waitmark.py; None: nobody), behind (how many of
 main's commits its head lacks, by the check's compare; None: not known), mergeState (GitHub's mergeStateStatus) and
-missingChecks (while GitHub blocks it, the checks an open PR into its base ran that it never ran: bin/myprs/). In a
+missingChecks (while GitHub blocks it, the checks an open PR into its base ran that it never ran: bin/myprs/),
+approvedAt (the commits a person approved, PR Watch's own approvals left out: approval.people()) and sameAs (the
+earlier heads among them the head only rebased: approval.compare()). In a
 repo without a Stale main check, behind is what keeps a head that is not current with main from merging: a PR that
 removes a method can break main with no conflict, when a PR merged before it still calls that method."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
+from automerge import approval  # noqa: E402
 
 READY = "merges when approved and green"
 
@@ -83,7 +86,9 @@ WAITS = (
     *REVIEW,
     (lambda pr: pr.get("comments"), lambda pr: f"waits for {plural(pr['comments'], 'open comment')}"),
     (lambda pr: pr.get("reviewDecision") == "CHANGES_REQUESTED", lambda pr: "waits: changes requested"),
-    (lambda pr: pr.get("reviewDecision") != "APPROVED", lambda pr: "waits for an approval"),
+    (lambda pr: pr.get("reviewDecision") != "APPROVED" or not pr.get("approvedAt"), lambda pr: "waits for an approval"),
+    # GitHub kept an approval over a push of new code: a person must see the new commit (only a rebase since: it counts)
+    (lambda pr: not approval.covered(pr), lambda pr: "waits for an approval of the new commit"),
     (lambda pr: pr.get("mergeable") == "CONFLICTING", lambda pr: "waits: it conflicts with main"),
     (lambda pr: ((pr.get("staleMain") or {}).get("state")) == "red", lambda pr: "waits: Stale main, update the branch"),
     (lambda pr: not pr.get("staleMain") and not pr.get("rebased") and (pr.get("behind") or 0) > 0,

@@ -11,7 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, github, pagelink  # noqa: E402
-from automerge import record, rules  # noqa: E402
+from automerge import approval, record, rules  # noqa: E402
 
 DEFAULTS = {"on": False, "method": "squash"}           # config.json's auto_merge: the switch, off by default
 METHODS = (("squash", "Squash"), ("merge", "Merge commit"), ("rebase", "Rebase"))
@@ -59,6 +59,7 @@ def run(host, config, repo, prs, main):
     The records of PRs no longer open go. Returns the actions.log lines it wrote."""
     state_dir, how, lines = config["state_dir"], method(config), []
     record.forget(state_dir, repo["name"], {int(pr["number"]) for pr in prs})
+    approval.forget(state_dir, repo["name"], {int(pr["number"]) for pr in prs})
     records = record.of(state_dir)
     for pr in prs:
         key, head = f"{repo['name']}#{pr['number']}", pr.get("head")

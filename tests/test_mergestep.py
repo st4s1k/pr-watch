@@ -20,13 +20,19 @@ GREEN = [{"name": "build", "status": "completed", "conclusion": "success",
           "html_url": "https://github.com/acme/api/actions/runs/9", "pull_requests": []}]
 
 
+def approval(oid, body="LGTM"):
+    """A teammate's approval of a commit, as gh's latestReviews has it."""
+    return {"author": {"login": "lena"}, "state": "APPROVED", "body": body, "commit": {"oid": oid}}
+
+
 class MergeStep(unittest.TestCase):
     """api #199 is yours, into main, approved, its build green; Merge is on."""
 
     def setUp(self):
         self.box = box = Sandbox()
         self.addCleanup(box.close)
-        self.mine(reviewDecision="APPROVED", headRefName="feature", baseRefName="main")
+        self.mine(reviewDecision="APPROVED", headRefName="feature", baseRefName="main",
+                  latestReviews=[approval(HEAD)])
         box.repo("acme/api", lambda d: d.setdefault("runs", {}).update({HEAD: GREEN}))
         box.edit_config(lambda c: c.update(auto_merge={"on": True}))
 
@@ -72,6 +78,17 @@ class MergeStep(unittest.TestCase):
                 self.mine(**dict({"baseRefName": "main", "reviewDecision": "APPROVED", "isDraft": False}, **changes))
                 self.cycle()
                 self.assertEqual(self.merges(), [])
+
+    def test_only_a_person_s_approval_of_its_head_counts(self):
+        self.mine(latestReviews=[approval("1" * 40)])   # GitHub kept it over a push of new code
+        self.cycle()
+        self.assertEqual(self.merges(), [], "approved at an older head, a fix pushed since: it waits")
+        self.mine(latestReviews=[approval(HEAD, "Reviewed: nothing outstanding, ready for approval.")])
+        self.cycle()
+        self.assertEqual(self.merges(), [], "PR Watch's own approval on a teammate's side is no person's")
+        self.mine(latestReviews=[approval(HEAD)])
+        self.cycle()
+        self.assertEqual(self.merges(), [("pr merge 199", "squash", HEAD)])
 
     def test_a_pr_behind_main_in_a_repo_without_stale_main_is_never_merged(self):
         """api has no Stale main check: the check's compare says #199 lacks 2 of main's commits. A PR that removes a

@@ -81,7 +81,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `Gone` | what `extra` raises, its words the row's: "your rules file is gone: ~/Notes/coding-rules.md" |
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
 | `Facts` | what My tickets' flow asks outside the plugin (`flow.Facts`) |
-| `RULES` | the rules of Settings › Tickets' two numbers, `tickets.build_max_points` and `tickets.at_once` (`flow.RULES`): `bin/setup.py` |
+| `RULES` | the rule of Settings › Tickets' number, `tickets.at_once` (`flow.RULES`): `bin/setup.py` |
 | `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `CHOOSE`, `MINE`, `STEPS`, `PUSH`, `PLAN` | its folder in the state folder, its source in the Errors panel, its eight addresses, the steps its own session on a ticket reports, the one before the push, its session's plan in the ticket's folder (`plan.md`: a start then goes on from it) |
 
 ## The files it owns
@@ -266,7 +266,7 @@ working hours only (automatic work), with a Jira login: Build, Ready, then Plan,
 to the Errors panel, and the others still run).
 The switches are the stepper at the top of the tab (`dashboard/ui/mineflow/`, the tab's answer's `"flow"`:
 `flow.switches()`); the page turns one as My PRs' are turned (`pr-watch-ctl.sh ticket-plan-on`, …: `prwatch.py
-set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. The two numbers and In Progress
+set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. Sessions at once and In Progress
 when it starts (`flow.moves()`) are in Settings › Tickets; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
 
 - **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each story, and
@@ -285,9 +285,8 @@ when it starts (`flow.moves()`) are in Settings › Tickets; their rules are `RU
 - A session Plan started that could not start holds Plan: the same cause would fail the next ones too. The queued
   rows say so on hover. Plan tries that ticket again an hour later, or at once when you press Start on it, and goes
   on once it starts, leaves your open tickets, or someone else is on it.
-- **Build** (`auto_build`, `autobuild.py`): a plan that waits for Build it is built as if you had pressed it, for a
-  ticket of up to `build_max_points` points (default 3). The session is told, as by Build it. A ticket
-  with more points, or with none, waits for your Build it; so does one you claimed. One its session did not get goes
+- **Build** (`auto_build`, `autobuild.py`): a plan that waits for Build it is built as if you had pressed it, whatever
+  its points. The session is told, as by Build it. A ticket you claimed waits for your Build it. One its session did not get goes
   to the Errors panel, and the next check tries again. A plan Build takes has no Build it on its row, and says
   "Builds by itself · waiting since 20:31" (`buildwait.py`). After 10 minutes inside the working hours (from the
   first check inside them that saw it wait, the start's `waitFrom`) it turns amber, "waiting 12 min, longer than

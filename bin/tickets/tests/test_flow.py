@@ -1,5 +1,5 @@
 """My tickets' flow (flow.py, autobuild.py, buildwait.py, autoready.py, api.follow()): its switches are off by default and its
-numbers kept in range; Build builds a ready plan of a ticket up to its points, and says when its session did not get
+numbers kept in range; Build builds every ready plan, whatever its points, and says when its session did not get
 it; a ready plan it takes has no Build it and says it waits, amber with one Errors record after 10 min inside the
 hours, and none outside them; Ready marks a draft PR ready once it is into main with its checks passed, its private review leaves nothing
 open and every criterion is done, never on a ticket you stopped or claimed; none of them outside the working hours,
@@ -61,16 +61,16 @@ class Settings(unittest.TestCase):
             self.assertFalse(flow.on({}, switch))
             self.assertFalse(flow.on({"tickets": {switch: "yes"}}, switch), "on only when it says true")
             self.assertTrue(flow.on({"tickets": {switch: True}}, switch))
-        self.assertEqual((flow.at_once({}), flow.max_points({})), (1, 3))
+        self.assertEqual(flow.at_once({}), 1)
         self.assertEqual([flow.at_once({"tickets": {"at_once": n}}) for n in (0, 2, 9, "3", True)], [1, 2, 4, 1, 1])
-        self.assertEqual([flow.max_points({"tickets": {"build_max_points": n}}) for n in (5, 0, -1, "8")], [5, 0, 3, 3])
+        self.assertFalse(hasattr(flow, "max_points"), "Build has no points cap")
 
     def test_its_block_comes_with_its_defaults(self):
         kit = Kit()
         self.addCleanup(kit.close)
         api.register(kit)
         self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_ready": False,
-                                                     "build_max_points": 3, "at_once": 1, "in_progress_at_start": True,
+                                                     "at_once": 1, "in_progress_at_start": True,
                                                  "testing_statuses": ""})
 
     def test_in_progress_when_it_starts_is_on_unless_it_says_false(self):
@@ -82,8 +82,7 @@ class Settings(unittest.TestCase):
         self.assertEqual(flow.switches({}), {"plan": False, "build": False, "ready": False}, "all off by default")
         self.assertEqual(flow.switches({"tickets": {"auto_plan": True, "auto_ready": True, "auto_build": "yes"}}),
                          {"plan": True, "build": False, "ready": True})
-        self.assertEqual(api.RULES, {"tickets.build_max_points": {"least": 0, "rule": "a whole number of 0 or more"},
-                                     "tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}})
+        self.assertEqual(api.RULES, {"tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}})
 
     def test_a_place_in_a_queue(self):
         self.assertEqual([ordinal(n) for n in (1, 2, 3, 4, 11, 12, 13, 21, 102, 111)],
@@ -105,14 +104,13 @@ class Planned(Setup):
 
 class Build(Planned):
 
-    def test_a_ready_plan_of_a_small_ticket_is_built_by_itself(self):
+    def test_a_ready_plan_is_built_by_itself(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
         kit.settings_now["tickets"] = {"auto_build": True}
         self.started(kit)
         self.build(kit)
-        self.assertEqual(self.acts.messages, [("s-ABC-8", autobuild.TOLD.format(most="3 pts", points="2 pts").format(
-            key="ABC-8"))])
-        self.assertIn("up to 3 pts, and ABC-8 has 2 pts. Build it now by the pr-implement skill", self.acts.messages[0][1])
+        self.assertEqual(self.acts.messages, [("s-ABC-8", autobuild.TOLD.format(key="ABC-8"))])
+        self.assertIn("says yes to the plan of ABC-8. Build it now by the pr-implement skill", self.acts.messages[0][1])
         kept = starts.kept(self.state)["ABC-8"]
         self.assertEqual((kept["build"], "moved" in kept, self.jira.calls), ("2026-10-06T10:00:00Z", False, []))
         self.assertEqual(kit.lines[-1], "ABC-8: Build by itself on My tickets: its session was told")
@@ -120,17 +118,21 @@ class Build(Planned):
         self.build(kit)
         self.assertEqual(len(self.acts.messages), 1, "once")
 
-    def test_more_points_no_points_off_or_outside_the_hours_wait_for_your_build_it(self):
+    def test_a_ticket_with_no_points_or_8_points_is_built_too(self):
+        for points in (None, 8):
+            kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+            kit.settings_now["tickets"] = {"auto_build": True, "build_max_points": 3}   # a config from before: no cap
+            self.started(kit, points)
+            self.build(kit)
+            self.assertEqual(len(self.acts.messages), 1, points)
+
+    def test_off_or_outside_the_hours_wait_for_your_build_it(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        for points, switch, hours in ((5, True, True), (None, True, True), (2, False, True), (2, True, False)):
+        for points, switch, hours in ((None, False, True), (8, False, True), (2, False, True), (2, True, False)):
             kit.settings_now["tickets"] = {"auto_build": switch}
             self.started(kit, points)
             self.build(kit, hours)
             self.assertEqual(self.acts.messages, [], (points, switch, hours))
-        kit.settings_now["tickets"] = {"auto_build": True, "build_max_points": 5}
-        self.started(kit, 5)
-        self.build(kit)
-        self.assertEqual(len(self.acts.messages), 1, "up to its points")
 
     def test_only_a_plan_that_waits_for_build_it(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
@@ -227,14 +229,13 @@ class Waits(Planned):
         self.build(kit)
         self.assertEqual((self.row_of(kit)["kind"], self.waits(kit)), ("waits", []), "the hours start it again")
 
-    def test_with_the_switch_off_or_a_bigger_ticket_build_it_shows_as_before(self):
+    def test_with_the_switch_off_build_it_shows_as_before_and_on_a_ticket_of_any_points_waits(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        for points, switch in ((2, False), (5, True)):
+        build_it = {"label": "Build it", "act": "build", "primary": True}
+        for points, switch, button in ((2, False, build_it), (None, True, None), (8, True, None)):
             kit.settings_now["tickets"] = {"auto_build": switch}
             self.started(kit, points)
-            got = self.row_of(kit)
-            self.assertEqual((got["text"], got["button"]), ("Plan ready · 0 criteria",
-                                                            {"label": "Build it", "act": "build", "primary": True}))
+            self.assertEqual(self.row_of(kit).get("button"), button, (points, switch))
 
 
 class Ready(Setup):

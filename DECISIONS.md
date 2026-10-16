@@ -2533,8 +2533,7 @@ shipped is in `CHANGELOG.md`.
   Plan never starts again a ticket its session had: one that ended, failed or that you stopped is yours to Resume. It
   plans a story through its subtasks (Then, below), and none while the story's session ended on a ticket still yours.
   One of its starts that fails holds Plan, and is tried again an hour later.
-  Build (`auto_build`) says Build it for you to a plan that is ready, for a ticket of up to `build_max_points` (3);
-  one with no points never builds by itself. Ready (`auto_ready`) runs `gh pr ready` on the draft PR, once. That is
+  Build (`auto_build`) says Build it for you to every plan that is ready, whatever its points: Build has no cap. Ready (`auto_ready`) runs `gh pr ready` on the draft PR, once. That is
   when My PRs' private review has read its head and left nothing open, by Merge's own rules. The PR must be into the
   repo's default branch, with at least one check run on its head, all done and none failed (Merge's reading of
   checks). Every criterion of the plan must be done. "Tests not run here:" holds it only for tests CI does not run:
@@ -2544,8 +2543,8 @@ shipped is in `CHANGELOG.md`.
   The switches are a stepper at the top of My tickets, under its line, with a Jira login: My PRs' flow
   (`ui/mineflow/`) with Plan, Build and Ready, then "then My PRs: Review, Fix, Push, Merge" in a column twice as wide.
   A switch turns as My PRs' do (`pr-watch-ctl.sh ticket-plan-on`, …), so each keeps a settings.log line and its "?"
-  words. The two numbers are a section of Settings, **Tickets**, after My PRs, as plain fields ("Build by itself up
-  to (points)", "Sessions at once"), checked as you type and by Save. The stepper sits in the page, not in the tab's
+  words. Sessions at once is in a section of Settings, **Tickets**, after My PRs, as a plain field, checked as you type
+  and by Save. The stepper sits in the page, not in the tab's
   part, so the tour can show it from the main page: about 6 KB more with the Settings section and the tour's stops
   (`dashboard_bytes` raised).
   Why: specs/mytickets.md (part 3); the maintainer, 2026-10-09: "with toggles like auto-implement", then "I'll leave
@@ -2562,10 +2561,14 @@ shipped is in `CHANGELOG.md`.
   was ready.
   Then (2026-10-15) a ready plan Build takes has no Build it: its row says "Builds by itself · waiting since 20:31".
   After 10 minutes of waiting inside the working hours it turns amber, "waiting 12 min, longer than usual", and one
-  Errors record per ticket says why; it goes when the build starts. With Build off, or a ticket over its points,
-  Build it shows. Code decides it from the switch and the start's record (`bin/tickets/buildwait.py`). Why: the
+  Errors record per ticket says why; it goes when the build starts. With Build off, Build it shows. Code decides it from the switch and the start's record (`bin/tickets/buildwait.py`). Why: the
   maintainer, 2026-10-15: "don't display build it if auto build is on, I want it to be obvious if it takes too long
   and bother you about it".
+  Then (2026-10-16) Build has no points cap: `build_max_points` (3; a ticket with no points never built by itself) is
+  gone, with its Settings field; a config that still has the key is read as before and drops it at the next save.
+  Why: the cap was Claude's addition, never asked for; the maintainer, 2026-10-13, on a ticket with no points waiting
+  for Build it with Build on: "what's up with that points bs, did I ask for it?", then "why is it waiting for build
+  it?".
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

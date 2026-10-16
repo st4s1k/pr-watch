@@ -820,11 +820,17 @@ shipped is in `CHANGELOG.md`.
   session does not take the PR meanwhile. Those items count again from the last time the prompt was seen: the time it
   waited for you is not its silence. The page grows by 540 bytes for it: tests/architecture.json's dashboard_bytes
   raised.
+  A message from PR Watch to a session it started is never held: the messenger runs in that session's own permission
+  mode, kept at its launch (core/ownmodes.py: auto for a ticket's, don't-ask for the own fixer), as Claude Code holds a
+  message only between sessions in different modes. To a session you opened it runs in don't-ask, as before, so Claude
+  Code may still hold it there.
   Why: on 2026-10-09 an Auto-fix session sat from 22:55 on a permission prompt for `pr-watch-ctl.sh ack`, though the
   user's settings allowed it, and three cards said "Stuck 49 min: … has not answered · nudged at 23:10": nothing said
   it waited for the maintainer. The maintainer: "maybe PR watch should allow sessions to use it's own commands?".
   The own fixer's words: with any word, a teammate's comment could talk it into `auto-merge-on`. The maintainer,
-  2026-10-13, on limiting it to pr-fix's words: "I think your picks are reasonable".
+  2026-10-13, on limiting it to pr-fix's words: "I think your picks are reasonable". Never held: Build it waited on a
+  click in the ticket's window; the maintainer, 2026-10-13: "consistency and congruency is key, take from ticket
+  workflow the inspiration and make it automated".
 - **pr-watch never depends on a Claude Code mod.** Only what every install of Claude Code has: its session list, its
   logs, `claude -p` and its session messaging; never Claude Code's internal message socket (undocumented).
   Why: the maintainer: "without mods, cause mods are only local to my machine, and another user that installs

@@ -31,6 +31,14 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** **Enable Auto-fix** (`auto_fix.on`) is now on by default. A PR you turn off on its card stays off.
 - **Changed** The PRs open when you update keep what they had: the update turns nothing on by itself.
 
+### PR Watch's messages to its own sessions are never held for approval in their window
+- **Changed** PR Watch's Build it, your answer and its findings now reach a session PR Watch started without a click in
+  its window. Before, Claude Code could hold such a message for your approval, so the ticket's flow waited on you.
+- **Changed** Claude Code holds a message only when the two sessions run in different permission modes. So PR Watch's
+  messenger now runs in the mode it started the session in: `auto` for a ticket's session, `dontAsk` for its own fixer.
+  PR Watch keeps that mode in `<state_dir>/sessionmodes/` and removes it when the session ends.
+- **Changed** A message to a session you opened works as before, so Claude Code may still hold it for your approval.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

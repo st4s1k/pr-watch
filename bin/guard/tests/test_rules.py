@@ -245,6 +245,16 @@ class Rules(unittest.TestCase):
         self.refused(["echo x > ${OUT:-/tmp/x}", "cp a.txt $(cat dest)", "cd $SOMEWHERE && echo x > notes.md",
                       "cd - && echo x > notes.md"])
 
+    def test_a_path_set_earlier_in_the_command_is_judged_where_it_points(self):
+        self.limits["folders"].append("/tmp")              # as limits() gives it
+        self.allowed(['LOG=/tmp/b.log; echo x > "$LOG"', 'LOG=/tmp/b.log; mvn -q verify > "$LOG" 2>&1',
+                      'LOG="${TMPDIR:-/tmp}/b.log"; echo x > "$LOG"', 'echo x > "${TMPDIR-/var/x}/b.log"'])
+        self.refused(['LOG=/etc/b.log; echo x > "$LOG"'], self.outside("/etc/b.log"))
+        self.refused(['echo x > "${NOWHERE:-/tmp}/b.log"'],
+                     "PR Watch's guard: it cannot tell where ${NOWHERE:-/tmp}/b.log is. Write the path out in full.")
+        self.refused(['LOG=/tmp/b.log echo y; echo x > "$LOG"'],
+                     "PR Watch's guard: it cannot tell where $LOG is. Write the path out in full.")
+
     def test_the_edit_tools_write_only_in_its_folders(self):
         def edit(tool, path, key="file_path"):
             return api.check({"tool_name": tool, "tool_input": {key: path}, "cwd": self.work}, self.limits, self.env)

@@ -340,7 +340,8 @@ test('the build prompt: runner/prompt.md, then the runner note; the bug note and
   assert.match(both, /one item behind\)\.\n\nTEST FIRST, overrides steps 3 and 5 on running tests /)
   assert.match(both, /write each new or changed test first, run only it \(`TEST_JOBS=4 tests\/run\.sh <module>\.<Class>\.<test>`\), see it fail/)
   assert.match(both, /No full suite, no whole module, not the tour's page test/)
-  assert.match(both, /a move-out \(its title starts "Move-out:"\) runs every test module that covers the code it moves/)
+  assert.match(both, /a move-out \(its title starts "Move-out:"\) runs every test module that covers the code it moves, after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there the same way was broken before \(the maintainer, 2026-10-13 and 2026-10-15\)/)
+  assert.doesNotMatch(both, /before and after/)
   assert.match(both, /runs in under 15 min" runs tests, as its spec says\.\n\nYour item: X\.$/)
 })
 

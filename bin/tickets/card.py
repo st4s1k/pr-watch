@@ -76,9 +76,14 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
 }
 
 
+BUILDS = (lambda record, said, pr: f"Its plan is ready: {plans.criteria(len(criteria(said)))}. PR Watch builds it by "
+          "itself.", "")                               # "plan ready" while Build by itself takes it (buildwait.py)
+
+
 def sentence(record: dict, said: dict, pr: dict | None) -> dict:
     """{"say", "owner", "tone"}: where it is (situation.py) and whose move it is."""
-    say, owner = SAY[situation.of(record, said, pr)]
+    name = situation.of(record, said, pr)
+    say, owner = BUILDS if name == "plan ready" and record.get("buildWait") else SAY[name]
     return {"say": say(record, said, pr), "owner": owner or ITS_MOVE, "tone": YOURS if owner else ITS}
 
 

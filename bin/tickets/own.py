@@ -16,10 +16,12 @@ waits). Which words: WORDS, by situation.py's name. Each ticket a start holds al
 from __future__ import annotations
 
 import sys
+from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import card, dialog as dialogs, plan, readywait, situation, starts, storywork, work  # noqa: E402
+from tickets import (buildwait, card, dialog as dialogs, plan, readywait, situation, starts, storywork,  # noqa: E402
+                     work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the draft PR"}
@@ -89,7 +91,7 @@ WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind,
     "build held": lambda record, said, pr: held("Build it", record["held"], record),
     "prompt": lambda record, said, pr: {"kind": "asks", "text": "Approve in its session",
                                         "title": PROMPT + (record.get("tmux") or "")},
-    "plan ready": lambda record, said, pr: {
+    "plan ready": lambda record, said, pr: record.get("buildWait") or {
         "kind": "asks", "text": f"Plan ready · {plan.criteria(len((said.get('plan') or {}).get('criteria') or []))}",
         "button": button("Build it", BUILD, primary=True)},
     "answered": running, "planning": running, "building": running,
@@ -121,13 +123,15 @@ def waiting(record: dict) -> dict:
 
 
 def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
-          ready: bool = False, dialog: Callable[[dict], dict | None] = lambda record: None) -> dict:
+          ready: bool = False, dialog: Callable[[dict], dict | None] = lambda record: None,
+          builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
     while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs;
     ready: Ready by itself is on (flow.READY), so a draft PR's row says what it waits for; dialog(record): Claude
-    Code's own question dialog open in its window (start.Acts' dialog), asked only of a session that runs. A story
-    built as itself says its subtasks' steps and questions too (storywork.said())."""
+    Code's own question dialog open in its window (start.Acts' dialog), asked only of a session that runs;
+    builds(record): Build by itself takes its plan (buildwait.taken()), so a ready one says it waits, as of `now`. A
+    story built as itself says its subtasks' steps and questions too (storywork.said())."""
     shown = {}
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict) or not record.get("key"):
@@ -139,6 +143,8 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
         if ready and pr and said["on"] == record["key"]:  # Ready by itself marks only the ticket's own PR
             record = dict(record, readyWaits=readywait.words(said, pr))
+        if now and builds(record) and situation.plan_waits(record, said):
+            record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):
             shown.update(waiting(record))
         shown[record["key"]] = dict(line(record, said, pr), card=card.card(record, said, pr))

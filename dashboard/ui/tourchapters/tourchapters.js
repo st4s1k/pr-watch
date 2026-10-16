@@ -116,7 +116,7 @@ const TOUR = (() => {
       {at: "#activityBtn", title: "Activity.", text: "Everything PR Watch did under your name, newest first."},
       {at: "#sessionsBtn", title: "Sessions.", text: "Every Claude session PR Watch started. A rogue one is red, and End closes it."},
       {at: "#errorsBtn", title: "Errors.", text: "Every problem PR Watch ran into, once each, with what to do."},
-      {at: "#prs .tkflow", title: "My tickets' flow.", text: "Plan, Build, Ready: each runs by itself while on. A name's hover says more.",
+      {at: "#prs .tkflow", title: "My tickets' flow.", text: "Plan, Build, Ready: each runs by itself while on. With Build on, Build it hides.",
         example: {say: "the flow at the top of My tickets.", in: "#prs", draw: () => mineFlow.ticketsSample({plan: true}),
           put: el => $("prs").prepend(el)}},                // above the bands, as the tab draws it
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons

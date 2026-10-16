@@ -283,7 +283,11 @@ when it starts (`flow.moves()`) are in Settings › Tickets; their rules are `RU
 - **Build** (`auto_build`, `autobuild.py`): a plan that waits for Build it is built as if you had pressed it, for a
   ticket of up to `build_max_points` points (default 3). The session is told, as by Build it. A ticket
   with more points, or with none, waits for your Build it; so does one you claimed. One its session did not get goes
-  to the Errors panel, and the next check tries again.
+  to the Errors panel, and the next check tries again. A plan Build takes has no Build it on its row, and says
+  "Builds by itself · waiting since 20:31" (`buildwait.py`). After 10 minutes inside the working hours (from the
+  first check inside them that saw it wait, the start's `waitFrom`) it turns amber, "waiting 12 min, longer than
+  usual", and one Errors record per ticket says why; it goes when the build starts. A check outside the hours drops
+  the count.
 - **Ready** (`auto_ready`, `autoready.py`): the draft PR is marked ready for review (`gh pr ready`) once My PRs'
   private review has read its head and leaves nothing open (Merge's own rules: `automerge.REVIEW`, read by
   `bin/ticketflow.py`), and every criterion of the plan is done with no "Tests not run here:". Never on a ticket you

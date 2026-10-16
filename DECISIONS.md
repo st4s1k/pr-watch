@@ -2534,6 +2534,12 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-13) Ready waits for the PR into the default branch with its checks passed. Why: a stacked PR, its
   review clear, was marked ready with no CI run on it; its repo's CI runs only on PRs into main. Teammates heard it
   was ready.
+  Then (2026-10-15) a ready plan Build takes has no Build it: its row says "Builds by itself · waiting since 20:31".
+  After 10 minutes of waiting inside the working hours it turns amber, "waiting 12 min, longer than usual", and one
+  Errors record per ticket says why; it goes when the build starts. With Build off, or a ticket over its points,
+  Build it shows. Code decides it from the switch and the start's record (`bin/tickets/buildwait.py`). Why: the
+  maintainer, 2026-10-15: "don't display build it if auto build is on, I want it to be obvious if it takes too long
+  and bother you about it".
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

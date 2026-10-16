@@ -76,17 +76,18 @@ def drop(config, keys):
 
 # ---------- which ticket ----------
 
-def of_pr(config, repo_name, number, review):
+def of_pr(config, repo_name, number, review, now=None):
     """{key: what the session is kept under, the ticket in the PR's repo (bin/tiekey.py; None while Jira is asked for
     the story), ticket: the story shown on the card or None, keys: the keys that name it, repo: the PR's; own: the
     PR's own key and fix: True while the story builds by itself (bin/fixsession.py: the PR is kept under its own
-    "<repo>#<PR>")} of a PR, from its private review (review: selfreview.read())."""
+    "<repo>#<PR>")} of a PR, from its private review (review: selfreview.read()), at `now` (the clock's when not
+    given)."""
     review = review or {}
     named = ticketkey.find(review.get("branch"), review.get("title"), None, config.get("jira_team"))
     own = review.get("ticket") or (named[0] if named else None)
     if not own:
         return {"key": thread.key_of(repo_name, number), "ticket": None, "keys": set(), "repo": repo_name}
-    story = ticketroot.story(config, own)
+    story = ticketroot.story(config, own, now)
     if story and fixsession.automatic(config, story):
         return {"key": thread.key_of(repo_name, number), "ticket": story, "keys": {story, own}, "repo": repo_name,
                 "own": own, "fix": True}
@@ -225,7 +226,8 @@ def chosen(config, repo_name, number, review, found, look=None, now=None):
     a story's that builds by itself (of_pr())}. The first one seen (not
     one that said no to the PR) becomes the ticket's own. found: health.sessions() (None: no list on this Mac,
     nothing is chosen); look(folder): (repo short name, branch), devsession.place() when not given."""
-    ticket, now = of_pr(config, repo_name, number, review), now or prwatch.clock()
+    now = now or prwatch.clock()
+    ticket = of_pr(config, repo_name, number, review, now)
     look = look or (lambda folder: devsession.place(config, folder))
     shown = {"ticket": ticket["ticket"], "sessions": [], "ended": None, "claimed": None, "near": [],
              **({"fix": True} if ticket.get("fix") else {})}
@@ -298,7 +300,7 @@ def hears(config, repo_name, number, review, session, now=None):
     """The hook's way, at a prompt in a session on the PR's branch: True when it is the ticket's own, or the first on
     it (it becomes the ticket's own); another one hears nothing, and so does one named for another story, and any
     while the own one is gone or Jira is still asked for the story."""
-    ticket = of_pr(config, repo_name, number, review)
+    ticket = of_pr(config, repo_name, number, review, now)
     if not ticket["key"]:
         return False
     if session in (devtell.of(config, repo_name, number).get("refused") or {}):

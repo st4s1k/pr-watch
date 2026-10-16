@@ -2696,6 +2696,25 @@ shipped is in `CHANGELOG.md`.
   every repo, clashed with pr-implement three times (its "never commit or push" stops the draft PR, its "the ticket
   wins over the architecture" drops the question, its Jira moves meet the guard): the guard and the switch rule now
   settle those.
+  Then (2026-10-16) a decision record that differs from the ticket is no longer asked: the ticket wins, the session
+  flags it in plan.md and the PR, and goes on, as ticket-workflow says ("PR Watch's sessions settle by rule what a
+  rule answers").
+- **PR Watch's sessions settle by rule what a rule answers, and ask only what blocks.** pr-implement and pr-fix hold
+  one list of rules, word for word, in "What a rule settles, and the one thing you ask". It covers the repo, the base,
+  an unclear criterion, a decision record against the ticket, Phase 2 items, scope, work blocked on another ticket,
+  comments outside the ticket, style asks, behaviour disputes and a third round with the review. The ticket wins over
+  a decision record or a contract, in ticket-workflow's words: "The ticket wins when it contradicts an ADR or the
+  OpenAPI — flag the conflict, do not stall." A question (`ask`, or "your call" in a fix) is only for what blocks and
+  no rule answers: a wrong guess there would change an API, data or money. The repo is the one exception: Start's pick
+  stands, but a ticket that points elsewhere, or a pick with no clue, is still asked. A session that moved itself would
+  show "you named <repo>" (bin/tickets/repomove.py). Each choice goes, with its reason, into plan.md, the reply or the
+  PR's description. The rules are words in the skills. The 3-round count that makes a finding "your call"
+  (bin/settle/) is unchanged. Before the third round, the session's answer names the rule; the review weighs it as
+  evidence. `tests/test_settlebyrule.py` holds both skills to the list and to ticket-workflow's words.
+  Why: the maintainer, 2026-10-13, a thought experiment of a ticket going from assigned to merged with nobody
+  touching it: "consistency and congruency is key, take from ticket workflow the inspiration and make it automated",
+  then "if session has to ask me something, it should be rare, because most of the cases it asks can be robust good
+  practice rules".
 
 ## How we build
 

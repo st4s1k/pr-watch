@@ -22,6 +22,7 @@ import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 import shortpass  # noqa: E402
 from core import launchsettings, paneinput, sessionfile, tmux, tools  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -55,7 +56,7 @@ FRESH = (" Your findings are in {record}; read the PR with gh pr view {pr} and g
 
 
 def command(script):
-    """A pr-watch script as the review's list spells it (selfreview.thread_tools())."""
+    """A pr-watch script as the review's list spells it (selftools.thread_tools())."""
     return " ".join(background.spelled(os.path.join(HERE, script))[:1])
 
 
@@ -167,8 +168,8 @@ def fresh_session(config, repo_name, number, prompt, now=None):
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
         *flags, *launchsettings.args(config["state_dir"], reviews.hook_settings(here), reviews.twinned(
-            ["--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
-             *selfreview.launch_flags(config, repo_name, background.spelled)], background.pane_path(claude))))
+            ["--allowedTools", *selftools.listed(config, repo_name, background.spelled, here)],
+            background.pane_path(claude))))
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     path = background.home(config, "reopened.json")

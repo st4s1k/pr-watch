@@ -1,11 +1,10 @@
 """Each limit of PR Watch's own session, refused and allowed, through check() as the hook asks it: a merge, a push to
 another branch or remote, an overwrite without --force-with-lease, a write outside its folders (Bash and the edit
-tools), a Jira write, PR Watch's own command with a word it was not given. The session's worktree is a temporary git
+tools), PR Watch's own command with a word it was not given (Jira: test_jirarules.py). The session's worktree is a temporary git
 folder on its own branch; HOME and the temp folder are made-up ones beside it. The item: "A guard hook refuses merge,
 pushes to other branches and writes outside its folders, whatever the prompt says." Seconds."""
 import os
 import shlex
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -15,48 +14,10 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from guard import api  # noqa: E402
-
-OWN = "feature/ABC-12-retry"
-MERGES = "PR Watch's guard: this session never merges a PR. Leave the merge to your user."
-LEASE = "PR Watch's guard: overwrite a branch only with --force-with-lease: drop --force, -f and the + before a branch."
-BRANCHES = "PR Watch's guard: this session changes a branch only with its own git push."
-JIRA = "PR Watch's guard: this session never writes to Jira. PR Watch moves the ticket itself when the build starts."
+from guard.tests.fixtures import BRANCHES, LEASE, MERGES, OWN, Fixture  # noqa: E402
 
 
-class Rules(unittest.TestCase):
-
-    def setUp(self):
-        self.tmp = os.path.realpath(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.work, self.ticket = os.path.join(self.tmp, "wt"), os.path.join(self.tmp, "tickets", "ABC-12")
-        self.home, self.temp = os.path.join(self.tmp, "home"), os.path.join(self.tmp, "temp")
-        for folder in (self.work, self.ticket, self.home, self.temp):
-            os.makedirs(folder)
-        subprocess.run(["git", "init", "--quiet", self.work], check=True)
-        subprocess.run(["git", "-C", self.work, "checkout", "--quiet", "-b", OWN], check=True)
-        self.limits = dict(api.limits([self.work, self.ticket], branches=[OWN], jira_site="acme.atlassian.net"),
-                           folders=[self.work, self.ticket, self.temp])   # the temp folder: the made-up one
-        self.env = {"HOME": self.home, "TMPDIR": self.temp + "/"}
-
-    def bash(self, command, cwd=None):
-        return api.check({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd or self.work},
-                         self.limits, self.env)
-
-    def refused(self, commands, said=None):
-        for command in commands:
-            with self.subTest(command=command):
-                why = self.bash(command)
-                self.assertTrue(why.startswith("PR Watch's guard: "), f"not refused: {command}")
-                if said:
-                    self.assertEqual(why, said)
-
-    def allowed(self, commands):
-        for command in commands:
-            with self.subTest(command=command):
-                self.assertEqual(self.bash(command), "")
-
-    def outside(self, where):
-        return f"PR Watch's guard: this session writes only in {', '.join(self.limits['folders'])}, not in {where}."
+class Rules(Fixture, unittest.TestCase):
 
     # ---------- merge ----------
 
@@ -276,67 +237,6 @@ class Rules(unittest.TestCase):
     def test_a_link_in_its_folder_to_elsewhere_is_elsewhere(self):
         os.symlink(self.home, os.path.join(self.work, "out"))
         self.refused(["echo x > out/notes.txt"])
-
-    # ---------- Jira ----------
-
-    def test_a_jira_write_is_refused(self):
-        skill = "~/.claude/skills/jira-ticket"
-        self.refused([f"{skill}/jira-comment.py acme.atlassian.net ABC-12 c.md",
-                      f"python3 {skill}/jira-create.py acme.atlassian.net b.md --project ABC --type Task --like ABC-1",
-                      f"{skill}/jira-transition.py acme.atlassian.net ABC-12 31",
-                      f"{skill}/jira-description.py acme.atlassian.net ABC-12 put d.json",
-                      "curl -s -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-12/comment -d @c.json",
-                      "curl -XPUT https://acme.atlassian.net/rest/api/3/issue/ABC-12 --data-binary @f.json",
-                      "curl --json @t.json https://jira.example.com/rest/api/2/issue/ABC-12/transitions",
-                      "wget --post-data='{}' https://acme.atlassian.net/rest/api/3/issue",
-                      "acli jira workitem transition --key ABC-12 --status Done",
-                      "acli jira workitem comment create --key ABC-12 --body x"], JIRA)
-        self.refused(["curl -s -X POST https://acme.atlassian.net/rest/api/3/issue -d @t.json",
-                      "curl -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-12/comment "
-                      "https://acme.atlassian.net/rest/api/3/search -d @c.json"], JIRA)
-        self.refused([f"{skill}/jira-sync.sh ABC-12", f"{skill}/jira-changes.py --mark ABC-12"],
-                     "PR Watch's guard: this session never syncs tickets: that writes your user's ticket folders. "
-                     "Use jira-fetch.sh.")
-
-    def test_a_ticket_s_session_comments_and_moves_in_its_ticket_s_family_only(self):
-        """The maintainer, 2026-10-16: "yes change guard": the session on ABC-12 (story ABC-1, subtasks ABC-11 and
-        ABC-12) posts its comments and moves its tickets; another key and every other Jira write stay refused."""
-        self.limits["jira_keys"] = ["ABC-12", "ABC-1", "ABC-11"]
-        skill = "~/.claude/skills/jira-ticket"
-        self.allowed([f"{skill}/jira-comment.py acme.atlassian.net ABC-1 {self.ticket}/q.md",
-                      f"python3 {skill}/jira-comment.py acme.atlassian.net ABC-11 c.md --reply-to 10042",
-                      f"{skill}/jira-comment.py acme.atlassian.net abc-12 c.md --update 10043",
-                      f"{skill}/jira-transition.py acme.atlassian.net ABC-11 31"])
-        self.refused([f"{skill}/jira-comment.py acme.atlassian.net ABC-13 c.md"],
-                     "PR Watch's guard: this session writes to Jira only on its ticket, its story and the story's "
-                     "subtasks (ABC-12, ABC-1, ABC-11), not on ABC-13.")
-        self.assertIn("not on XYZ-1", self.bash(f"{skill}/jira-transition.py acme.atlassian.net XYZ-1 31"))
-        self.refused([f"python3 {skill}/jira-create.py acme.atlassian.net b.md --project ABC --type Task --like ABC-1",
-                      f"{skill}/jira-description.py acme.atlassian.net ABC-12 put d.json",
-                      "curl -s -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-12/comment -d @c.json",
-                      "wget --post-data='{}' https://acme.atlassian.net/rest/api/3/issue/ABC-12/comment",
-                      "acli jira workitem comment create --key ABC-12 --body x"], JIRA)
-        self.refused([f"{skill}/jira-sync.sh ABC-12"])
-
-    def test_a_session_with_no_ticket_never_comments_on_jira(self):
-        """Auto-fix and the reviews hold no ticket's family: "never writes to Jira" as before."""
-        skill = "~/.claude/skills/jira-ticket"
-        self.assertNotIn("jira_keys", api.limits([self.work], branches=[OWN], jira_site="acme.atlassian.net"))
-        self.refused([f"{skill}/jira-comment.py acme.atlassian.net ABC-12 c.md",
-                      f"{skill}/jira-transition.py acme.atlassian.net ABC-12 31"], JIRA)
-
-    def test_a_jira_read_goes(self):
-        skill = "~/.claude/skills/jira-ticket"
-        self.allowed([f"{skill}/jira-fetch.sh ABC-12 {self.ticket}/ABC-12.xml",
-                      f"{skill}/jira-render.py {self.ticket}/ABC-12.xml --comments",
-                      f"{skill}/jira-transition.py acme.atlassian.net ABC-12",
-                      f"{skill}/jira-description.py acme.atlassian.net ABC-12 get {self.ticket}/d.json",
-                      f"{skill}/jira-changes.py ABC-12",
-                      "curl -s https://acme.atlassian.net/rest/api/3/issue/ABC-12",
-                      "curl -s -G --data-urlencode 'jql=assignee=currentUser()' "
-                      "https://acme.atlassian.net/rest/api/3/search",
-                      "curl -s -X POST https://acme.atlassian.net/rest/api/3/search/jql -d @query.json",
-                      "acli jira workitem view ABC-12"])
 
     # ---------- other tools ----------
 

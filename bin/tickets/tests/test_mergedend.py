@@ -14,7 +14,7 @@ from core import files  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, mergedend, pick, read, starts, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
-from test_start import REPOS, SITE, FakeActs, row  # noqa: E402
+from tickets.tests.startfixtures import REPOS, SITE, FakeActs, row  # noqa: E402
 
 HELD = {"key": "ABC-11", "title": "ABC-11's title", "repo": "api", "why": pick.ONLY, "state": "started",
         "at": "2026-10-06T08:00:00Z", "session": "s-11", "tmux": "pr-watch+dev-api-ABC-11", "build": "x"}

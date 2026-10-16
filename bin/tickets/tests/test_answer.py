@@ -2,7 +2,7 @@
 session through the messenger with its question, then takes the question's place, so the row stops asking you. One
 held for your approval is kept with its notice, and the row and Errors say so; one the session does not get keeps
 the question and says why; a second press while the first tells is refused; nothing to answer, no session, an empty
-or too long answer: refused. On the test kit, with the fake acts of test_start; seconds."""
+or too long answer: refused. On the test kit, with the fake acts of startfixtures; seconds."""
 import os
 import sys
 import unittest
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
 from tickets import answer, api, start, starts, work  # noqa: E402
-from tickets.tests.test_start import Setup, row  # noqa: E402
+from tickets.tests.startfixtures import Setup, row  # noqa: E402
 
 QUESTION = "Which states count as void: only Voided, or Cancelled too?"
 

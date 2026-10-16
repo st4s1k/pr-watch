@@ -17,7 +17,7 @@ from core import files  # noqa: E402
 from core.words import ordinal  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, autobuild, buildwait, claims, flow, own, pick, read, starts, work  # noqa: E402
-from test_start import ISSUE, MOVES, REPOS, SITE, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
+from tickets.tests.startfixtures import ISSUE, MOVES, REPOS, SITE, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 SOON, LATER = "2026-10-14T15:00:00.000Z", "2026-10-21T15:00:00.000Z"
 

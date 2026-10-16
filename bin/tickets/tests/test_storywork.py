@@ -4,7 +4,7 @@ box, the row "Waits for you · N" in amber, and its answer reaches the story's s
 question stays blue; a session on a subtask says only its own, and an answer to another subtask does not reach it;
 Build it on a subtask's plan names the subtask, also on the next subtask's plan and by itself; the row shows the PR
 of the ticket whose step it shows; an answer Claude Code holds on any of them asks you to approve it. On the test kit,
-with the fake acts of test_start; seconds."""
+with the fake acts of startfixtures; seconds."""
 import os
 import sys
 import unittest
@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
 from tickets import answer, api, autobuild, own, start, starts, work  # noqa: E402
-from tickets.tests.test_start import Setup, row  # noqa: E402
+from tickets.tests.startfixtures import Setup, row  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 9, 0, tzinfo=timezone.utc)
 STORY = {"key": "ABC-1", "repo": "api", "why": "the only repo", "state": "started", "at": "2026-10-06T08:00:00Z",

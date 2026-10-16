@@ -23,6 +23,7 @@ import mine  # noqa: E402
 import prwatch  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 import settlefinding  # noqa: E402
 import threadcard  # noqa: E402
 import threadcarry  # noqa: E402
@@ -235,7 +236,7 @@ class BestFix(Base):
 
     def test_the_review_is_told_the_rule_and_may_record_each_round(self):
         self.assertIn("checked to close the problem", selfreview.FINDINGS_FILE)
-        tools = " ".join(selfreview.thread_tools(lambda path: [path]))
+        tools = " ".join(selftools.thread_tools(lambda path: [path]))
         self.assertIn("settlefinding.py", tools)
 
 

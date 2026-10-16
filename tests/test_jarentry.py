@@ -23,6 +23,7 @@ from permrules import matches  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
 API = {"name": "api", "repo": "acme/api", "host": "github.com"}
@@ -116,7 +117,7 @@ class Lists(unittest.TestCase):
     def setUp(self):
         self.lists = {"review": reviewtools.allowed_tools({"tickets_dir": "/Users/me/tickets"}, "/own", APP,
                                                           background.spelled),
-                      "private review": selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, APP,
+                      "private review": selftools.allowed_tools({"state_dir": "/s"}, "api", background.spelled, APP,
                                                                  91)}
 
     def test_the_jar_read_the_review_was_refused_runs_through_jarentry(self):

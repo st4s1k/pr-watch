@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from tickets import api, autoplan, claims, pick, read, start, starts, work  # noqa: E402
 from test_flow import LATER, inside, running  # noqa: E402
-from test_start import REPOS, SITE, Setup, row  # noqa: E402
+from tickets.tests.startfixtures import REPOS, SITE, Setup, row  # noqa: E402
 
 STORY = {"key": "ABC-1", "title": "The story"}
 

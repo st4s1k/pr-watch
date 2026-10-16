@@ -21,6 +21,7 @@ import devhands  # noqa: E402
 import fixtools  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 from core.git import clone_folder  # noqa: E402
 from guard import api as guard, memory  # noqa: E402
 from permrules import runs  # noqa: E402
@@ -157,7 +158,7 @@ class FixedList(unittest.TestCase):
         config = {"state_dir": "/Users/me/state", "tickets_dir": "/Users/me/tickets"}
         self.assertEqual(ctl_words(reviewtools.allowed_tools(config, "/Users/me/own", APP, background.spelled)),
                          ["report", "report"])
-        self.assertEqual(ctl_words(selfreview.allowed_tools(config, "api", background.spelled, APP)),
+        self.assertEqual(ctl_words(selftools.allowed_tools(config, "api", background.spelled, APP)),
                          ["report", "report"])
 
     def test_no_rule_lets_every_git_or_gh_command_through(self):

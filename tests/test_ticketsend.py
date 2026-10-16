@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files, messenger, paneinput  # noqa: E402
 from tickets import answer, card, starts, work  # noqa: E402
-from tickets.tests.test_start import FakeActs, Setup, row  # noqa: E402
+from tickets.tests.startfixtures import FakeActs, Setup, row  # noqa: E402
 import ticketsend  # noqa: E402
 
 QUESTION = "Which helm charts: ours only, or the shared ones too?"

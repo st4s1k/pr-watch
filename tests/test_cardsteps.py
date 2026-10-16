@@ -19,6 +19,7 @@ import background  # noqa: E402
 from core import commands  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 
@@ -33,8 +34,8 @@ class PrivatePass(unittest.TestCase):
 
     def test_its_session_may_write_its_own_status_file_and_is_asked_to(self):
         with mock.patch.dict(os.environ, {"HOME": "/Users/me x"}):
-            rules = selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin", 199)
-            other = selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin")
+            rules = selftools.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin", 199)
+            other = selftools.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin")
         self.assertIn("Edit(//s/background/pr-watch-api-199/status)", rules)
         self.assertEqual([rule for rule in other if "/background/" in rule], [], "a reopened or channel session: not")
         prompt = selfreview.prompt({"state_dir": "/s", "repos": []}, API, 199, "s1", "pr-watch-api-199", 30, 30, "/x/bin")

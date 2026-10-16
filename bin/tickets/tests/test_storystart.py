@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from tickets import api, claims, family, move, pick, read, starts, storystart, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
-from test_start import REPOS, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
+from tickets.tests.startfixtures import REPOS, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 START = {"label": "Start", "act": "start", "primary": False}
 CLAIM = {"claim": {"by": "a terminal", "at": "2026-10-06T09:00:00Z"}}

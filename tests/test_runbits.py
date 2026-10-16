@@ -18,7 +18,7 @@ import background  # noqa: E402
 import jobfiles  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
-import selfreview  # noqa: E402
+import selftools  # noqa: E402
 
 CONFIG = {"state_dir": "/state", "tickets_dir": "/tickets"}
 SKILLS = (os.path.join(os.path.expanduser("~"), ".claude", "skills"), "~/.claude/skills")   # installed: skills/ here
@@ -27,10 +27,10 @@ EXECUTABLE = "100755"
 
 def named_scripts():
     """The repo paths of the scripts a session runs: those its allowed tools name (a review's, and a private pass's
-    with what it needs to answer your session: selfreview.allowed_tools()), its PreToolUse hook
+    with what it needs to answer your session: selftools.allowed_tools()), its PreToolUse hook
     (reviews.hook_settings()), jobfiles.scripts() and reviews.OWN_STEPS (its prompts')."""
     tools = (reviewtools.allowed_tools(CONFIG, "/own", BIN, background.spelled)
-             + selfreview.allowed_tools(CONFIG, "api", background.spelled, BIN, 1))
+             + selftools.allowed_tools(CONFIG, "api", background.spelled, BIN, 1))
     hooks = json.loads(reviews.hook_settings(BIN))["hooks"]["PreToolUse"]
     starts = ([shlex.split(rule[len("Bash("):-1])[0] for rule in tools if rule.startswith("Bash(")]
               + [shlex.split(hook["command"])[0] for entry in hooks for hook in entry["hooks"]])

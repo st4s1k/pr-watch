@@ -21,6 +21,7 @@ import launches  # noqa: E402
 import permrules  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 import shortpass  # noqa: E402
 from core import launchsettings  # noqa: E402
 from rebase import conflictpass  # noqa: E402
@@ -62,8 +63,8 @@ class EverySession(unittest.TestCase):
         config = {"state_dir": self.state}
         return {
             "full review": self.full_review()[1],
-            "private review": self.written(selfreview.allowed_tools(config, "api", spelled, APP, 215),
-                                           selfreview.launch_flags(config, "api", spelled)),
+            "private review": self.written(selftools.allowed_tools(config, "api", spelled, APP, 215),
+                                           selftools.launch_flags(config, "api", spelled)),
             "failing-check pass": self.written(checkpass.allowed_tools(own, spelled, APP),
                                                shortpass.launch_flags(checkpass, spelled)),
             "conflict pass": self.written(conflictpass.ConflictPass.allowed_tools(own, spelled, APP),

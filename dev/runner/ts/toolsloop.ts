@@ -150,7 +150,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   for (;;) {
     settleLive(w)                                   // first: stopped, this runner settles it no more
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
-    if (!w.gate()) {
+    if (!w.cloudOn() && !w.gate()) {                // a cloud build spends the cloud credit, not the week
       gateWait(w)
       continue
     }

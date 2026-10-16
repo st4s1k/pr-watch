@@ -565,19 +565,22 @@ base. Only one Rebase now runs at a time; the automatic one waits for it.
 
 ## Waits for someone
 
-When a story waits for an answer from someone outside GitHub, such as a question on Slack, mark it. Every PR of
-yours on the story turns amber: *"Waits for Lena"*, with what for and the link under it (*"which markets count as
+When a PR waits for an answer from someone outside GitHub, such as a question on Slack, mark it. The PR and every
+open PR of yours stacked on it turn amber, or every PR of yours on the story when you mark the whole story. The
+story's other PRs go on. A held PR is amber: *"Waits for Lena"*, with what for and the link under it (*"which markets count as
 void? · Slack ↗"*). The opened card says it first and has a **Waits** part with **Clear**. The menu-bar panel says
 *"waits for Lena"*. Merge never merges these PRs while the mark is set (*"held: waits for Lena"*). Review, Fix and
 Push go on.
 
-- **On the card**: its **⋯** menu, **Waits for someone…**, opens a small form: who, what, and a link (optional). The
+- **On the card**: its **⋯** menu, **Waits for someone…**, opens a small form: who, what, a link (optional), and
+  what it holds: **This PR and the ones on it** (the default) or **The whole story**. The
   form is on the Mac only; **Clear** works from the phone too.
-- **From a session or a tool**: `pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>]`, and
-  `pr-watch-ctl.sh unwait <repo> <pr>`. PR Watch's messages to your session name both commands. Each one is a line
+- **From a session or a tool**: `pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>] [--story]`, and
+  `pr-watch-ctl.sh unwait <repo> <pr>`. Without `--story` it holds that PR and the PRs on it. PR Watch's messages to your session name both commands. Each one is a line
   in Activity.
-- **The story** is the PR's ticket, the same one a dev session takes. A PR with no ticket is its own.
-- **It goes** when you clear it, or once no open PR of yours is on the story.
+- **The story** is the PR's ticket, the same one a dev session takes. A PR with no ticket is its own. A story has one
+  mark: a new one replaces it. A mark kept from an earlier version holds the whole story.
+- **It goes** when you clear it, once no open PR of yours is on the story, or once the PR it was set on closes.
 
 ## Merge
 

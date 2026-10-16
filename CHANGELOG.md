@@ -21,6 +21,13 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** An optional comment that is too big or outside the ticket gets a reply that says why and names the
   follow-up. The approval stands. Your session never skips one without a reply.
 
+### A wait holds the PR it names and the PRs stacked on it; `--story` holds the whole story
+- **Changed** `pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>"` now holds only that PR and your open PRs stacked on it.
+  The story's other PRs go on: no "Waits for Lena", and Merge may merge them.
+- **Added** `wait … --story` holds every PR of the story, as `wait` did before.
+- **Added** The card's wait form asks what it holds: **This PR and the ones on it** (the default) or **The whole story**.
+- **Changed** A mark set before this release still holds the whole story. A stack mark goes once the PR it names closes.
+
 ### PR Watch's sessions settle what rules can answer and ask only what blocks
 - **Changed** A ticket's session and a fix session ask you less. They settle most choices by one shared list of
   rules, and say each choice with its reason in `plan.md`, the reply or the PR.

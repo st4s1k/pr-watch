@@ -1287,7 +1287,7 @@ shipped is in `CHANGELOG.md`.
   approval, and then it merges on its own without me doing anything"; "consistency and congruency is key, take from
   ticket workflow the inspiration and make it automated". Before, Ready only ran `gh pr ready`: nobody was asked, and
   a push that dropped an approval left the PR waiting for ever. Confirmed: "yes, queue everything".
-- **A story can wait for someone outside GitHub: one mark per story, amber on each of its PRs, and Merge holds
+- **A story can wait for someone outside GitHub: one mark per story, amber on the PRs it holds, and Merge holds
   them.** A mark, *"Waits for Lena: which markets count as void?"* (who, what, a link if any), is kept per
   ticket: the PR's story, as one dev session per ticket keys it; a PR with no ticket is its own
   (`<state_dir>/waits.json`, bin/waits/, bin/waitmark.py). Any session or tool sets it with `pr-watch-ctl.sh wait
@@ -1303,6 +1303,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-12), on three PRs of one story green "Nothing open · waits for an approval" with
   Merge on, while a question on Slack was open: "we are waiting on something to be clarified, but the UI shows
   green and ready for approvals, how shall we handle this case to be more visible?", then "queue the mark".
+  2026-10-16: a wait holds the PR it names and every open PR of yours stacked on it (its base chain reaches the PR,
+  in that PR's repo); `wait … --story` (the form's "The whole story") holds every PR of the story, as before. The
+  card's "Waits for Lena" and Merge's "held: waits for Lena" show only on the held PRs; the story's others go on.
+  Still one mark per story: a new wait replaces it. A mark kept from before names no PR and stays a story mark. A
+  stack mark also goes once the PR it names is not open. The form's choice grows the page 1 KB: `dashboard_bytes`
+  raised to 1070453. Why: a wait on one PR's question held a green, approved PR of the same story that the question
+  did not touch, and `unwait` was the only way out; the maintainer: "yes on the narrower wait".
 - **A private review never turns "this works once another service ships" into "Do not merge".** It says it once,
   as a heads-up in its summary: which service must ship what. Never as a finding: an open finding holds Merge. "Do
   not merge" stays for what the merge itself breaks: the build, data, a contract. A rule in the pr-review skill's

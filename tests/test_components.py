@@ -1822,7 +1822,8 @@ class Components(ReadOnly):
         story turns amber, and Merge holds." The card's "wait" (bin/waitmark.py) with a mark: the row amber "Waits for
         Lena", what for and its link's name under it; opened, its sentence first, the Waits part first with Clear (on
         the phone too), Merge's line held in amber; the panel's word. No mark: the card as before, and its ⋯ menu's
-        Waits for someone… (the Mac only) opens a small form whose Set waits for who and what, then sets it."""
+        Waits for someone… (the Mac only) opens a small form whose Set waits for who and what, then sets it; what it
+        holds is "This PR and the ones on it" by default, or "The whole story" (2026-10-16: "yes on the narrower wait")."""
         page = self.dashboard()
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("load = async () => {}; window.posted = []; api.post = async (path, body) => (posted.push([path, body]),"
@@ -1864,13 +1865,24 @@ class Components(ReadOnly):
         page.wait("$('dialog').classList.contains('open') && !!document.getElementById('wmForm')")
         self.assertEqual(page.js("[$('dlgTitle').textContent, document.querySelector('#dlgFoot button.primary').disabled,"
                                  " document.activeElement.name]"), ["Waits for someone", True, "who"], "Set waits for who and what")
+        self.assertEqual(page.js("[...document.querySelectorAll('#wmForm .wmscope')].map(l => [l.textContent, l.querySelector('input').checked])"),
+                         [["This PR and the ones on it", True], ["The whole story API-3937", False]], "this PR and its stack by default")
         page.js("(f => { f.elements.who.value = 'Lena'; f.elements.what.value = 'which markets count as void?';"
                 " f.dispatchEvent(new Event('input')); })(document.getElementById('wmForm')); 0")
         self.assertFalse(page.js("document.querySelector('#dlgFoot button.primary').disabled"))
         page.js("document.querySelector('#dlgFoot button.primary').click(); 0")
         page.wait("posted.length === 2")
         self.assertEqual(page.js("posted[1]"), ["/api/waits/set", {"ticket": "API-3937", "repo": repo, "pr": number,
-                                                                    "who": "Lena", "what": "which markets count as void?", "link": ""}])
+                                                                    "who": "Lena", "what": "which markets count as void?", "link": "",
+                                                                    "story": False}])
+        page.wait("!$('dialog').classList.contains('open')")
+        page.js("document.querySelector('[data-waitset]').click(); 0")
+        page.wait("$('dialog').classList.contains('open') && !!document.getElementById('wmForm')")
+        page.js("(f => { f.elements.who.value = 'Lena'; f.elements.what.value = 'is it?'; f.elements.scope[1].click();"
+                " f.dispatchEvent(new Event('input')); })(document.getElementById('wmForm')); 0")
+        page.js("document.querySelector('#dlgFoot button.primary').click(); 0")
+        page.wait("posted.length === 3")
+        self.assertTrue(page.js("posted[2][1].story"), "The whole story")
         self.assertEqual(page.errors(), [])
 
     def test_an_opened_card_is_in_named_parts_on_its_own_surface_with_a_caret(self):

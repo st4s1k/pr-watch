@@ -35,7 +35,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import tmux  # noqa: E402
+from core import paneinput, tmux  # noqa: E402
 from guard import api as guard  # noqa: E402
 import devhands  # noqa: E402
 import prwatch  # noqa: E402
@@ -184,11 +184,15 @@ def family_keys(key, story, subtasks):
     return list(dict.fromkeys([key, story, *(subtasks or [])]))
 
 
-def limits_of(config, story, held, hands, where, session):
+UNREAD = object()                                         # limits_of(): its subtasks not read yet
+
+
+def limits_of(config, story, held, hands, where, session, subtasks=UNREAD):
     """The guard's limits of the session on ticket held["key"] in worktree `where`: that folder and the ticket's, the
-    keys of story_keys() and family_keys(), the grants file of `session`."""
+    keys of story_keys() and family_keys() (from `subtasks`, when read already), the grants file of `session`."""
     key = held["key"]
-    subtasks = story_subtasks(config, key, story, hands)
+    if subtasks is UNREAD:
+        subtasks = story_subtasks(config, key, story, hands)
     return guard.limits([where, tickets.folder(config["state_dir"], key)], keys=story_keys(key, story, subtasks),
                         jira_site=config.get("jira_site") or "", more=devhands.grants_path(config, session),
                         jira_keys=family_keys(key, story, subtasks))
@@ -218,13 +222,18 @@ def begin(config, story, held, now, hands):
     system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
-    limits = limits_of(config, story, held, hands, where, session)
+    subtasks = story_subtasks(config, held["key"], story, hands)
+    keys = story_keys(held["key"], story, subtasks)
+    limits = limits_of(config, story, held, hands, where, session, subtasks)
     flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
     hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where, extra), limits,
                  flags, system=system)
-    return dict({field: value for field, value in held.items() if field != "from"}, state="started", session=session,
-                name=name, tmux=window, where=where, at=now.strftime(prwatch.STAMP), **model)
+    known = keys[1:] or (held.get("subtasks") if held["key"] == story else None)   # Jira silent: the ones it had
+    subtasks = {"subtasks": known} if known else {}        # their steps and questions are the session's too
+    return dict({field: value for field, value in held.items() if field not in ("from", "subtasks")}, state="started",
+                session=session, name=name, tmux=window, where=where, at=now.strftime(prwatch.STAMP), **subtasks,
+                **model)
 
 
 def window(config, key):
@@ -304,6 +313,15 @@ class Acts:
         fell back to asking (devhands.ticket_rules())."""
         import promptwait                                 # here: its import is heavy, and only a session needs it
         return bool(promptwait.prompted(record.get("session")))
+
+    def dialog(self, record):
+        """Claude Code's question dialog open in the record's session's window, read from its transcript."""
+        from health import api as health                  # here, as promptwait: only a session that runs needs it
+        return tickets.open_dialog(health.transcript(record["session"])) if record.get("session") else None
+
+    def press(self, record, keys):
+        """Each key pressed in the record's session's window (its tmux), in order: a choice of its dialog."""
+        return bool(record.get("tmux")) and paneinput.keys(record["tmux"], keys)
 
 
 ACTS = Acts()

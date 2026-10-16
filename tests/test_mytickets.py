@@ -294,7 +294,7 @@ class MyTickets(unittest.TestCase):
         page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
         page.js("window.calls = []; window.reply = null; window.row = q => ({key: 'API-9', title: 'T', url: '#',"
                 " status: 'In Progress', tone: 'prog', points: '1 pt', priority: '↓ Low', ptone: '', hover: '', now: null,"
-                " button: null, menu: [], card: Object.assign({}, ticketCard.samples.asks, {question: q})});"
+                " button: null, menu: [], card: Object.assign({}, ticketCard.samples.asks, {questions: [Object.assign({key: 'API-9'}, q)]})});"
                 " window.asks = {text: 'Which states count as void?', answer: null};"
                 " window.frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'asked',"
                 " className: 'tickets-frame'}), document.body.firstChild);"   # its own: a gallery frame keeps its cards

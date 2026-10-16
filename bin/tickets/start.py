@@ -27,7 +27,8 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import branches, clonefiles, pick, read, search, starts, view, who, work  # noqa: E402
+from tickets import (branches, clonefiles, pick, read, search, situation, starts, storywork, view, who,  # noqa: E402
+                     work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 SOURCE = branches.SOURCE                               # the Errors panel's source: a Build it held for approval
@@ -77,6 +78,16 @@ class Acts(Protocol):
 
     def prompted(self, record: dict) -> bool:
         """True while Claude Code's list shows the record's session waiting on a prompt in its window (own.lines())."""
+        ...
+
+    def dialog(self, record: dict) -> dict | None:
+        """Claude Code's own question dialog open in the record's session's window, from its transcript (dialog.py's
+        open_in()), or None."""
+        ...
+
+    def press(self, record: dict, keys: list) -> bool:
+        """Keys pressed in the record's session's window, one after another ("Down", "Enter"); True when it took
+        them."""
         ...
 
 
@@ -159,8 +170,9 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
             pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
     except ValueError as failure:
         return 409, no(str(failure))
-    told = {name: held[name] for name in ("build", "moved", "from") if again and name in held}   # Build it said
-                                                          # before, the Jira move made (a Resume makes none again);
+    told = {name: held[name] for name in ("build", "builtFor", "moved", "from") if again and name in held}
+                                                          # Build it said before, the Jira move made (a Resume makes
+                                                          # none again);
                                                           # a move's old session, its start not done
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
     planned = [other for other in held.get("byPlan") or [] if other in waiting]   # those Plan put there
@@ -210,13 +222,16 @@ def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT
     story, record = starts.of(state_dir, key, search.story(row) if row else None)
     if not record or record.get("state") != "started":
         return 409, no(f"PR Watch's session is not on {key}")
-    if record.get("build") or work.record(state_dir, key).get("step") != "planned":
+    said = storywork.said(state_dir, story, record)        # a story built as itself: its subtask's plan, too
+    if not situation.plan_waits(record, said):
         return 409, no("Its plan is not waiting for Build it")
-    pressed = dict(record, build=host.clock().strftime(clock.STAMP))
+    built = {"builtFor": said["on"]} if said["on"] != key else {}   # a subtask's plan: its key
+    pressed = dict({name: value for name, value in record.items() if name not in ("held", "builtFor")},
+                   build=host.clock().strftime(clock.STAMP), **built)   # a hold or a subtask of the plan before go
     if not starts.settle(state_dir, story, record, pressed):
         return 409, no("Build it was pressed already")
     try:
-        status, notice, moved = say(config, acts, story, record, text.format(key=key))
+        status, notice, moved = say(config, acts, story, record, text.format(key=said["on"]))
     except Exception as failure:                          # the window or the messenger broke: nothing was told
         status, notice, moved = "failed", log.one_line(failure, 160), {}
     if moved and starts.settle(state_dir, story, pressed, dict(pressed, **moved)):

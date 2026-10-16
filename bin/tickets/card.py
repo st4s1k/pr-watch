@@ -1,17 +1,19 @@
 """The card of a ticket PR Watch's own session holds: a click on its row opens it under the row
 (dashboard/ui/ticketcard/). Its words, as the card structure asks: the state sentence first and whose move it is
-("Yours to answer." amber, "Its move." blue), by situation.py's name (SAY), then its named parts. Question: the
+("Yours to answer." amber, "Its move." blue), by situation.py's name (SAY), then its named parts. Question: each
 question it asks, with your answer box, while its session runs; or the one you answered and your answer, until its
-next step. Steps: Read, Plan, Build, Test, Draft PR, done green, the current one amber when it waits for you or blue
-while it runs. Repo: the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md
-with its status. And what its buttons may do: Open terminal and Stop while its session runs. The page adds Open in
-Jira, and the row's own button (Build it, Resume)."""
+next step; for a story built as itself, each under its ticket's key, the story's and its subtasks' (storywork.py).
+In its window: Claude Code's own question dialog open there, its question and each choice a button (dialog.py). Steps:
+Read, Plan, Build, Test, Draft PR, done green, the current one amber when it waits for you or blue while it runs. Repo:
+the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
+what its buttons may do: Open terminal and Stop while its session runs. The page adds Open in Jira, and the row's own
+button (Build it, Resume)."""
 from __future__ import annotations
 
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import plan as plans, situation, starts  # noqa: E402
+from tickets import plan as plans, situation, starts, storywork  # noqa: E402
 
 STEPS = ("Read", "Plan", "Build", "Test", "Draft PR")
 AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 4}   # its step: the card's current one
@@ -31,6 +33,9 @@ def criteria(said: dict) -> list:
 
 
 def asks(record: dict, said: dict, pr: dict | None) -> str:
+    many = len(storywork.asking(said, record.get("key")))
+    if many > 1:
+        return f"It asks you {many} questions."
     when = "before it plans the build" if said.get("step") in situation.PLANNING else \
         "before the build" if said.get("step") == "planned" else "while it builds"
     return f"It asks you one question {when}."
@@ -56,6 +61,7 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
     "failed": (lambda record, said, pr: f"It could not start: {why(record, 'it broke')}.", "Yours to start again."),
     "ended": (ended, "Yours to resume."),
     "left": (lambda record, said, pr: f"It stopped before the push: {said['stopped']}.{KEPT}", "Yours to decide."),
+    "dialog": (lambda record, said, pr: "It asks you in its window: pick an answer.", "Yours to answer."),
     "asks": (asks, "Yours to answer."),
     "answer held": (lambda record, said, pr: f"Your answer {HELD}", "Yours to approve."),
     "build held": (lambda record, said, pr: f"Build it {HELD}", "Yours to approve."),
@@ -93,6 +99,14 @@ def question(said: dict) -> dict | None:
     return None
 
 
+def questions(said: dict, key: str | None) -> list:
+    """[{"key", "text", "answer"}]: question() of each ticket that asks or has your answer (storywork.said()'s
+    "told"), or of the ticket `key` alone."""
+    told = said.get("told")
+    found = [(one["key"], question(one)) for one in told] if told is not None else [(key, question(said))]
+    return [dict(asked, key=where) for where, asked in found if asked]
+
+
 def repo(record: dict, plan: dict) -> dict:
     """{"name", "why", "needs"}: the plan's when it wrote them, else what the start picked."""
     needs = f"Also needs: {plan['needs']}" if plan.get("needs") else ""
@@ -101,10 +115,13 @@ def repo(record: dict, plan: dict) -> dict:
 
 
 def card(record: dict, said: dict, pr: dict | None) -> dict:
-    """The card's words. record: starts.py's; said: work.record(); pr: your PR that names the key or None."""
+    """The card's words. record: starts.py's; said: work.record() or storywork.said(); pr: your PR that names the
+    key or None."""
     plan, listed, told = said.get("plan") or {}, criteria(said), sentence(record, said, pr)
     runs = record.get("state") == "started"              # its session hears an answer, and has a window
-    return {**told, "question": question(said) if runs else None, "steps": steps(said, pr, told["tone"]),
+    return {**told, "questions": questions(said, record.get("key")) if runs else [],
+            "dialog": record.get("dialog") if runs else None,   # dialog.current(): its question, each choice
+            "steps": steps(said, pr, told["tone"]),
             "untested": f"Tests not run here: {plan['untested']}" if plan.get("untested") else "",
             "repo": repo(record, plan),
             "criteria": [{"text": one["text"], "status": "" if one["status"] == "planned" else one["status"]}

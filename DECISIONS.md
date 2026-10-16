@@ -2433,6 +2433,17 @@ shipped is in `CHANGELOG.md`.
   `dashboard_bytes` raised by that.
   Why: specs/mytickets.md (part 2, "The card" and "Asking you, on the page"): "the card's answer box sends your
   answer to the session through the messenger … It works from the phone; Open terminal stays for the Mac".
+  Then (2026-10-16) a story built as itself, whose session works its subtasks one after another and reports under
+  each subtask's key (`bin/tickets/storywork.py`): its row says the newest step among them ("ABC-12 · Plan"); with a
+  question open on any of them, "Waits for you · 2" in amber, and the card shows each question under its key with
+  its box, the answer going to the story's session. A step clears only a question its own run asked: one asked
+  before the session's start stays. Claude Code's own question dialog open in its window (AskUserQuestion, read from
+  its transcript) shows on the card with a button per choice; a click presses the keys that pick it there (Down,
+  Enter), and the row says "Waits for you" in amber. A question of several choices has no buttons. The card's part
+  is not in the page (`ui/ticketcard/` loads with the tab): `dashboard_bytes` unchanged. Why: on 2026-10-16 a story's
+  row said "Building · opening the draft PR" from 18:18 to the next morning while its session waited since 22:42 on
+  a subtask's question, and a restart dropped a question nobody had answered. The maintainer: "yes" to "Waits for
+  you" in amber, "but there was no input box", and "yes" to the terminal dialog on the card.
 - **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
   pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
   that, by writing-std. It notes each one under `## Posted` in `plan.md`. A Jira comment waits in a file for you to

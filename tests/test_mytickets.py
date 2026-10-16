@@ -387,7 +387,7 @@ class MyTickets(unittest.TestCase):
         path = os.path.join(self.box.state, "tickets", "read.json")
         with open(path) as source:
             kept = json.load(source)
-        files.write_json(path, dict(kept, triedAt="2000-01-01T00:00:00Z"))   # its 5 min are over
+        files.write_json(path, dict(kept, triedAt="2000-01-01T00:00:00Z"))   # older than one check
         StandIn.answers["/rest/api/3/search/jql"] = 503
         page = self.page(self.url + "#my-tickets", ready="!!document.querySelector('.band.tickets.stale')")
         self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"),

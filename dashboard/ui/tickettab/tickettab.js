@@ -2,8 +2,8 @@
 // The tab after My PRs (never in the menu-bar panel) shows your Jira tickets by sprint (bin/tickets/), across
 // both columns of the page: a ticket's line needs the room. Its part (ui/mytickets/) is not in the page, so the page
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
-// and adds them, as a terminal adds xterm.js. Each open asks for the tickets with a read of Jira when the kept one is
-// 5 min old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
+// and adds them, as a terminal adds xterm.js. Each open asks for the tickets and reads Jira when its read is a check
+// old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
 // /api/tickets). A press posts to /api/tickets/<act>; the answer it gives is drawn. A switch of the flow turns at
 // once and goes through the page's act ("ticket-plan-on", as My PRs' switches: config.json and settings.log), then
 // the tab reads its answer again (refused: the switch turns back). The page's renderPrs calls place() on every

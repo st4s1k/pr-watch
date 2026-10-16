@@ -1,8 +1,9 @@
 # tickets
 
 My tickets: the Jira tickets assigned to you, done or not, for the dashboard's My tickets tab
-(`dashboard/ui/mytickets/`). It reads Jira after a check of the watcher, at most once every 5 minutes, and at once
-when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Start on a
+(`dashboard/ui/mytickets/`). It reads Jira at each check of the watcher, in a process of its own the check
+never waits for (`bin/ticketread.py`), one read at a time, and at once when the tab opens with a read older than one
+check. It keeps one read in the state folder; the tab draws what it read. Start on a
 To Do ticket starts PR Watch's own Claude session on it (`start.py`); once it runs, the next check moves the ticket
 from To Do to In Progress (`move.py`): its one write to Jira. A click on the row of a ticket that session holds opens its card
 (`card.py`): you answer its question there (`answer.py`), a story's session's questions under its subtasks' keys too
@@ -51,7 +52,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 | Name | What it does |
 |---|---|
-| `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
+| `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read in a process of its own (`read.at_check()`), then at the first check after a read that worked the branches on origin that name its tickets (`branches.py`) |
 | `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card), `POST /api/tickets/choose` (`{"key", "id", "question", "choice"}`: a choice of the dialog in its window, `dialogpick.py`) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
 | `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
 | `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then each session whose PR merged ends after the stay-open time (`mergedend.py`); then My tickets' flow inside the working hours, Build, Ready, then Plan (`autobuild.py`, `autoready.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
@@ -97,7 +98,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/<KEY>/dialog.json`: how many questions of Claude Code's open dialog in its window you clicked,
   `{id, answered}`; a dialog with another id starts again at its first.
 - `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, family, sprints, points, triedAt}`,
-  and while the last try failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
+  `reading` while a read runs (a later check takes it over after 2 min: its process died), and while the last try
+  failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
   it had; the tab greys them under "Jira did not answer at 14:46". A row: `{key, title, url, status, category, type,
   subtask, priority, parent, points, sprint, blockedBy, components}`, in Jira's rank: your tickets, and those you had
   that are in a testing status now (`testing.jql()`). `family`: the stories of your open subtasks and the subtasks of

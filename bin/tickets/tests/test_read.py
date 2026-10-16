@@ -1,12 +1,13 @@
 """My tickets' read of Jira, on the test kit with its fake Jira: the field ids found by their schema and kept a day,
 every page of the search in rank order, Done tickets too, a ticket's sprint (active first, a closed one not counted)
 with its dates, its last closed sprint, its points, its blockers; the stories of your open subtasks and their other
-subtasks, one more search; at most once every 5 minutes, only with a login;
-Jira down or the login refused keeps the last rows and goes to the Errors panel, a read that works again says so.
-Seconds: no install, no dashboard, no Chrome."""
+subtasks, one more search; at each check, in a process of its own the check never waits for, one at a time, only
+with a login; Jira down or the login refused keeps the last rows and goes to the Errors panel, a read that works again
+says so. Seconds: no install, no dashboard, no Chrome."""
 import os
 import sys
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -52,16 +53,32 @@ def mine(body):
     return body["jql"].startswith(testing.MINE)
 
 
-class Read(unittest.TestCase):
+class Reading:
+    """A kit with the fake Jira, the read's process run here and now (launch()), and what it asked (paths())."""
 
     def kit(self, *parts, listed=FIELDS, signed=("me@example.com", "token"), statuses=()):
         def answer(body):                                 # your tickets' pages; the family search finds none
             return pages(*(parts or ([],)))(body) if mine(body) else {"issues": [], "isLast": True}
-        self.jira = fakes.Jira({fields.FIELDS: listed, search.SEARCH: answer, testing.STATUSES: list(statuses)},
-                               signed=signed)
+        return self.plugged(fakes.Jira({fields.FIELDS: listed, search.SEARCH: answer, testing.STATUSES: list(statuses)},
+                                       signed=signed))
+
+    def plugged(self, found):
+        """The kit with `found`, a fakes.Jira, and the read's process run here and now."""
+        self.jira = found
         kit = Kit(config={"jira_site": SITE + "/"}, jira=self.jira).plug(api)
         self.addCleanup(kit.close)
+        self.launched = []
+        self.launch(lambda state_dir, at: read.run(kit, kit.config(), state_dir, at))
         return kit
+
+    def launch(self, run):
+        """read.launch(): the read's own process, here `run`(state_dir, at), each launch kept in `launched`."""
+        def launched(state_dir, at):
+            self.launched.append(at)
+            run(state_dir, at)
+        patched = mock.patch.object(read, "launch", launched)
+        patched.start()
+        self.addCleanup(patched.stop)
 
     def check(self, kit):
         kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
@@ -70,6 +87,9 @@ class Read(unittest.TestCase):
     def paths(self):
         """The calls' paths, but the statuses' and the family search's (their own tests)."""
         return [path for _, path, body in self.jira.calls if path != testing.STATUSES and (body is None or mine(body))]
+
+
+class Read(Reading, unittest.TestCase):
 
     def test_the_field_ids_are_found_by_their_schema_never_by_a_name(self):
         self.assertEqual(fields.found(FIELDS), {"sprint": SPRINT, "points": [POINTS, NUMBER]})
@@ -90,19 +110,6 @@ class Read(unittest.TestCase):
         self.assertEqual(sorted(kit.files()), ["tickets/fields.json", "tickets/read.json", "tickets/read.json.lock",
                                                "tickets/statuses.json"])
 
-    def test_it_reads_at_most_every_five_minutes_and_the_fields_once_a_day(self):
-        kit = self.kit([issue("API-1")])
-        self.check(kit)
-        kit.clock.move(minutes=4)
-        self.check(kit)
-        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH], "not due: no call")
-        kit.clock.move(minutes=1)
-        self.check(kit)
-        self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH, search.SEARCH], "5 min: again, the ids kept")
-        kit.clock.move(hours=24)
-        self.check(kit)
-        self.assertEqual(self.paths()[-2:], [fields.FIELDS, search.SEARCH], "a day: the ids asked again")
-
     def test_the_stories_of_your_open_subtasks_and_their_other_subtasks_are_one_more_search(self):
         def sub(story):
             return {"issuetype": {"name": "Sub-task", "subtask": True},
@@ -116,9 +123,7 @@ class Read(unittest.TestCase):
             if body["jql"] == testing.jql([]):
                 return {"issues": mine, "isLast": True}
             return pages(family[:2], family[2:])(body)
-        self.jira = fakes.Jira({fields.FIELDS: FIELDS, search.SEARCH: answer, testing.STATUSES: []})
-        kit = Kit(config={"jira_site": SITE + "/"}, jira=self.jira).plug(api)
-        self.addCleanup(kit.close)
+        kit = self.plugged(fakes.Jira({fields.FIELDS: FIELDS, search.SEARCH: answer, testing.STATUSES: []}))
         kept = self.check(kit)
         bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH]
         asked = "key in (API-1) OR (parent in (API-1, API-4) AND issuetype in subTaskIssueTypes()) ORDER BY Rank ASC"
@@ -182,13 +187,14 @@ class Read(unittest.TestCase):
     def test_a_read_another_reader_claimed_is_not_asked_twice(self):
         kit = self.kit([issue("API-1")])
         self.assertEqual(read.claim(kit.state_dir, SITE, kit.clock.stamp(), kit.clock()), {}, "the watcher's, say")
-        self.assertEqual(self.check(kit), {"site": SITE, "triedAt": kit.clock.stamp()}, "the page's: not due")
+        self.assertEqual(self.check(kit), {"site": SITE, "triedAt": kit.clock.stamp(), "reading": kit.clock.stamp()},
+                         "the check's: it runs")
         self.assertEqual(self.jira.calls, [])
 
     def test_no_login_reads_nothing(self):
         kit = self.kit([issue("API-1")], signed=None)
         self.assertEqual(self.check(kit), {})
-        self.assertEqual((self.jira.calls, kit.files()), ([], []))
+        self.assertEqual((self.jira.calls, kit.files(), self.launched), ([], [], []))
         kit.settings_now["jira_site"] = ""
         self.jira.signed = ("me@example.com", "token")
         self.assertEqual((self.check(kit), self.jira.calls), ({}, []), "no site: no login either")

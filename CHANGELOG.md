@@ -128,6 +128,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_server fails on v1.172.3: 3 tests
+- **Fixed** Save fills in a feature's settings left out, empty or blank in `config.json` with their defaults. Before, a
+  blank `auto_merge` broke Save, and Merge's or My tickets' left-out switches stayed missing.
+- **Fixed** Two tests expected words from before. The reviewing card's "by session" line moved to its own part in
+  v1.113.0. Merge's method and Tickets' number got their own field rules since.
+
 ### test_layers.Layers.test_the_code_keeps_the_layers fails on v1.172.3
 - **Fixed** Nothing changes for you, only where code and tests live. The layer guard named nine imports that break
   the map in `ARCHITECTURE.md`.

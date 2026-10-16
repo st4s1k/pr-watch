@@ -143,7 +143,8 @@ class Carets(ReadOnly):
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard details > summary')].map(s => getComputedStyle(s, '::before').backgroundColor)"
                                  ".filter((c, i, all) => all.indexOf(c) === i)"), [blue], "blue in a card")
         page.js("document.querySelector('.minecard details').open = true; 0")
-        page.wait("getComputedStyle(document.querySelector('.minecard details > summary'), '::before').transform !== 'none'")   # turned down open
+        page.wait("(s => getComputedStyle(s.querySelector('.fcaret') || s, '::before').transform !== 'none')"   # turned down open:
+                  "(document.querySelector('.minecard details > summary'))")   # the review fold's caret is before its words
         self.assertEqual(page.errors(), [])
 
     def test_the_session_picker_draws_the_dropdowns_chevron(self):

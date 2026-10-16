@@ -43,6 +43,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### A test of the carets reads the review fold's own caret
+- **Fixed** Nothing changes for you, only a test. `test_every_fold_has_the_one_caret_before_its_words` failed since
+  the review fold on My PRs drew its caret before "The review", after the criteria. The test waited for a caret that
+  fold hides.
+- **Changed** The test now waits for the fold's own caret to turn down once the fold opens.
+
 ### A test of the menu bar panel's Escape reads the page's new line
 - **Fixed** Nothing changes for you, only a test. `test_the_panel_opens_over_a_full_screen_app_without_leaving_its_space`
   failed since Escape began folding the card opened last. It looked for the page's old Escape line.

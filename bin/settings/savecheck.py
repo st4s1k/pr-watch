@@ -99,7 +99,7 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     clean.update({key: given(key) is not False for key in ON_BY_DEFAULT})   # on by default
     for key in ("auto_rebase", "auto_fix", "auto_push"):    # My PRs' title switches: left out, their default
         switch = raw[key] if isinstance(raw.get(key), dict) else {}
-        clean[key] = {"on": given("on", switch, DEFAULTS[key]) is True}
+        clean[key] = {part: given(part, switch, DEFAULTS[key]) is True for part in DEFAULTS[key]}
     groups, rules, problem = review_rules(raw)
     clean["groups"], clean["rules"] = groups, rules
     if problem:

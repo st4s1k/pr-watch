@@ -29,6 +29,7 @@ is_text, kept_code = textpass.is_text, textpass.kept
 # Auto-fix: Enable Auto-fix, and each PR's own switch (<state_dir>/autofix.json)
 auto_fix_enabled, auto_fix_on, auto_fixes, auto_fix_switch = autofix.enabled, autofix.active, autofix.read, autofix.card
 put_auto_fix, drop_auto_fixes = autofix.put, autofix.drop
+meet_auto_fixes, known_auto_fixes = autofix.meet, autofix.known   # a new PR's met (New PRs start with Fix on); each seen
 # a private review's finding ids: the highest number its record has, open or fixed; a new one numbers on from it
 last_id = findingids.last_id
 # a private review's finding's title: the findings file's part, and the title the record keeps (at most 8 words)

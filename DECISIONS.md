@@ -617,14 +617,14 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "is "talk" really the best professional term for what we're doing in pr watch?",
   then "ok" to "thread", GitHub's own word (a review thread), and Slack's.
 - **Auto-fix is per PR: a switch on each My PRs card with open findings (or with its own on, to turn it off), shown
-  while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both off by default.** `auto_fix.on` is Enable
+  while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both on by default for a new PR (below).** `auto_fix.on` is Enable
   Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/myprs/autofix.py; each flip a
   settings.log line) turned on sends that PR's open findings (none marked Done, Not relevant, Left as is or fixed
   locally) to the session on the PR's branch at once (below; while its review runs, or with nothing open, only the
   switch moves), then each new wave of that PR by itself; the card's status line says "sent to API-12 at 12:41". Enable Auto-fix off hides the switches and stops what they send; on again, each is as it was left. The session
   fixes them in your checkout, runs the repo's tests, stages the change (git add), says so to the review with the
   staged diff, and stops: no commit, no push of its own; once everything is settled, the PR's Auto-push (on by
-  default, beside its Auto-fix) tells the session to push them in the PR's one commit (below), off they stay staged for you. Off (the default): pr-watch tells that PR's sessions nothing by itself, no
+  default, beside its Auto-fix) tells the session to push them in the PR's one commit (below), off they stay staged for you. Off: pr-watch tells that PR's sessions nothing by itself, no
   message and no hook line ("Auto-fix off for this PR: nothing is sent by itself" on its telling line), so you read a
   wave and mark what you do not want first; Send to my session on the card is yours and still tells the session on the
   branch, which lists the findings and asks you before it changes anything. Not in the menu-bar panel, not on the phone.
@@ -635,6 +635,16 @@ shipped is in `CHANGELOG.md`.
   would have some time to review the findings, maybe make some decisions on some of them, dismiss some of them", "I
   think the button on the card should say Auto-fix or something like that, cause Fix may imply only this round of
   issues", "can be a toggle", then "doesn't seem like the per PR card is a toggle".
+- **New PRs of yours start with Fix and Push on: the flow does not stall after the draft PR.** New PRs start with
+  Fix on (`auto_fix.new_prs`, Settings › My PRs until the Automation tab takes it; on by default): a PR of yours
+  first seen at a check (bin/threadcarry.py `forget`, bin/myprs/autofix.py `meet`) gets its own Auto-fix on, and its
+  Auto-push is on unless turned off, so its findings, comments and failing checks reach its session with nobody
+  pressing anything. Off: a new PR's Auto-fix waits for you, as before. A PR turned off by hand stays off
+  (`autofix.json` keeps `false`). Enable Auto-fix is on by default too. The PRs open at the first check after the
+  update are not new: they keep what they had, so an update turns nothing on by itself.
+  Why: the maintainer (2026-10-13): "as soon as a ticket is assigned to me, my tickets flow enabled starts
+  everything, with auto fix on that pr enabled, as opposed to disabled by default", "consistency and congruency is
+  key, take from ticket workflow the inspiration and make it automated".
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
   most recent discussion first.** (Which session: one per ticket since 2026-10-07, the rule below; no picker.)
   It finds the session itself in Claude Code's own list (bin/devsession.py): one that

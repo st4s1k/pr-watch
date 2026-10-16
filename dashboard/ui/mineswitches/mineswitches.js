@@ -11,7 +11,7 @@ const mineSwitches = (() => {
   const SWITCHES = [
     {id: "auto_rebase", name: "Auto-rebase", ids: ["rebaseSw", "autoRebase"], key: "autoRebase", action: "auto-rebase", byDefault: false, writes: true},
     {id: "mine_review", name: "Auto review for My PRs", ids: ["mineReviewSw", "mineReview"], key: "mineReview", action: "mine-review", byDefault: true},
-    {id: "auto_fix", name: "Enable Auto-fix", key: "autoFix", action: "auto-fix", byDefault: false},
+    {id: "auto_fix", name: "Enable Auto-fix", key: "autoFix", action: "auto-fix", byDefault: true},
     {id: "auto_push", name: "Enable Auto-push", key: "autoPush", action: "auto-push", byDefault: true, needs: "auto-fix"},
     {id: "auto_merge", name: "Merge", key: "autoMerge", action: "auto-merge", byDefault: false, writes: true},
   ];

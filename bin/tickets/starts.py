@@ -10,7 +10,9 @@ My tickets' Plan put there), while this one holds the story (holds()); "after": 
 after (subtasks.py). "auto": "plan" when My tickets' Plan started it, not your Start (autoplan.py), and "byPlan" the
 waiting ones Plan put there; "ready": when its Ready marked the draft PR ready for review (autoready.py). "subtasks": a
 story built as itself, the keys of its subtasks its guard took at the launch (bin/ticketstart.py): its session reports
-their steps and questions under their own keys (holding()). "from": while a start moves the session to the repo your
+their steps and questions under their own keys (holding()); "theirs": those that were not yours when it first began
+on them (an infra owner's, say), kept across Resumes: before the push their assignee is not asked, the story's is
+(left.py). "from": while a start moves the session to the repo your
 user named, the old session's {repo, tmux, where, session}, which that start ends (repomove.py)."""
 from __future__ import annotations
 

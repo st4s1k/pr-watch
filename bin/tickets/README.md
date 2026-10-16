@@ -197,7 +197,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - **Before the push** (`step <KEY> pr`), Jira is asked whether the ticket is still yours (`left.py`). Reassigned,
   moved to Done, or out of the active sprint it was in at its start: the session stops there, its branch, worktree
   and plan stay, and the row says "Stopped before the push: reassigned to Ana". Jira down or no login: the kept read
-  decides.
+  decides. A subtask that was not yours when its story's session began on it is not reassigned: its story must be yours.
 - The repo (`pick.py`): the watched repo with the most PRs and branches of the ticket's parent and its other
   children; then the one the title's leading [tag] names, then the one its Jira component names, case ignored; then
   the one repo whose PR Watch clone at origin's main holds a file the title names (`clonefiles.py`: the clone as it

@@ -16,6 +16,14 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Added** That record goes once the build starts. Outside the working hours the row never turns amber.
 - **Changed** With Build by itself off, or for a ticket over its points, Build it shows as before.
 
+### My tickets reads Jira at every check, so a new ticket shows within a minute
+- **Fixed** A new ticket assigned to you now shows on My tickets within a minute. Before, Jira was read at most every
+  5 minutes, so a ticket could take about 6 minutes to show.
+- **Changed** Each check reads Jira in a process of its own, so the check never waits for Jira. One read runs at a
+  time: a check that finds a read still running leaves it alone. After 2 minutes, a later check takes it over.
+- **Changed** Two checks within 30 seconds read Jira once. Opening the tab reads Jira when the last read is older
+  than one check.
+
 ### PR Watch's sessions may write in their own Claude Code memory folder
 - **Fixed** PR Watch's own sessions may now keep their memory where Claude Code tells them to. Before, the guard
   refused writes to `~/.claude/projects/<project>/memory`, so a ticket's session kept its lessons in `notes.md`.

@@ -364,6 +364,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/ticketkey.py` | `bin/cards/` | wave 2 (cards) |
 | `bin/ticketlabels.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketmine.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketread.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketroot.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketsession.py` | `bin/devsession/` | the dev session |
 | `bin/ticketstart.py` | `bin/tickets/` | tickets, the rest |

@@ -15,7 +15,8 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
         \                  |                  /
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
-             · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · (the rest)
+             · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask
+             · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
@@ -162,7 +163,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`,
 `updates`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
 each switch stops). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
-`guard`, `rebase`, `shortpasses`) is used through its api alone.
+`guard`, `rebase`, `shortpasses`, `reviewask`) is used through its api alone.
 
 Wave 1 of the move-outs (four built side by side, then merged):
 

@@ -643,7 +643,7 @@ def run_short_looks():
 
 
 def run_mine_steps():
-    """Step 5: your own PRs' automatic steps, Auto-rebase then Merge (bin/minesteps.py). Never stops the cycle."""
+    """Step 5: your own PRs' automatic steps: Auto-rebase, Merge, Ask again (bin/minesteps.py). Never stops it."""
     if not dry_run and not netpause.on(STATE):         # no network: they wait for the pause's end
         import minesteps                               # loaded only by this step
         minesteps.run(CONFIG, REBASE, RAN_OK, FULL_LIST, off_meanwhile, codeswap.end_if_swapped)

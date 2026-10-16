@@ -15,7 +15,6 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files, reviewbody  # noqa: E402
-from automerge import record  # noqa: E402
 
 FILE = "rebased.json"
 
@@ -37,11 +36,15 @@ def earlier(pr):
     return [commit for commit in pr.get("approvedAt") or [] if commit != pr.get("head")]
 
 
+def stands(pr, commit):
+    """True when a review given at `commit` still holds for the head: given at it, or at an earlier head the head
+    only rebased (the facts' sameAs). False: a push since lost it (bin/reviewask/ asks its reviewer again)."""
+    return bool(commit) and (commit == pr.get("head") or commit in (pr.get("sameAs") or []))
+
+
 def covered(pr):
-    """True when a person's approval covers the head: given at it, or at an earlier head the head only rebased
-    (the facts' sameAs)."""
-    approved = pr.get("approvedAt") or []
-    return pr.get("head") in approved or bool(set(approved) & set(pr.get("sameAs") or []))
+    """True when a person's approval covers the head: one that stands()."""
+    return any(stands(pr, commit) for commit in pr.get("approvedAt") or [])
 
 
 def kept(state_dir):
@@ -55,13 +58,18 @@ def same_as(table, key, head):
     return list(found.get("same") or []) if found.get("head") == head else []
 
 
-def compare(state_dir, key, pr, same):
-    """The watcher's check: the earlier heads a person approved that the head only rebased, comparing each one not
-    compared at this head yet. same(old): True when the head keeps old's patches (raises when it cannot tell)."""
+def compare(state_dir, key, pr, same, commits=None):
+    """The watcher's check: the earlier heads the head only rebased, comparing each one not compared at this head
+    yet. commits: the earlier heads asked about (bin/reviewask/: each reviewer's); by default those a person
+    approved, none once a person approved the head. same(old): True when the head keeps old's patches (raises when
+    it cannot tell)."""
     found = kept(state_dir).get(key) or {}
     compared = found if found.get("head") == pr.get("head") else {"head": pr.get("head"), "same": [], "changed": []}
-    asked = [old for old in earlier(pr) if old not in compared["same"] + compared["changed"]]
-    if pr.get("head") in (pr.get("approvedAt") or []) or not asked:
+    if commits is None:
+        commits = [] if pr.get("head") in (pr.get("approvedAt") or []) else earlier(pr)
+    asked = [old for old in dict.fromkeys(commits) if old and old != pr.get("head")
+             and old not in compared["same"] + compared["changed"]]
+    if not asked:
         return list(compared["same"])
     for old in asked:
         try:
@@ -73,6 +81,13 @@ def compare(state_dir, key, pr, same):
     return list(compared["same"])
 
 
+def not_compared(state_dir, key, head, commits):
+    """Of `commits`, those the compare could not tell yet at this head (GitHub, the fetch or git failed)."""
+    found = kept(state_dir).get(key) or {}
+    told = set(found.get("same") or []) | set(found.get("changed") or []) if found.get("head") == head else set()
+    return [commit for commit in commits if commit != head and commit not in told]
+
+
 def forget(state_dir, repo_name, open_numbers):
     """The compares of that repo's PRs no longer open go."""
-    record.forget_in(path(state_dir), repo_name, open_numbers)
+    files.drop_closed(path(state_dir), repo_name, open_numbers)

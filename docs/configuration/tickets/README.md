@@ -56,6 +56,15 @@ not answer, the Errors panel says so and the next check tries again. Off: PR Wat
 
 Key `tickets.in_progress_at_start`, default `true`.
 
+### Ask for reviewers
+
+At the check after **Ready** marks a PR ready for review, GitHub has asked its code owners. When it asked nobody and
+nobody reviewed the PR yet, PR Watch asks one person who reviewed the repo's PRs merged in the last 30 days. They take
+turns by login, so the next PR asks the next one. Never a bot, never you. One line in Activity says whom it asked. When
+GitHub refuses, the Errors panel says so and the next check asks again. Off: nobody is asked.
+
+Key `tickets.ask_reviewers`, default `true`.
+
 ### Sessions at once
 
 How many of PR Watch's sessions on your tickets may plan or build at the same time, 1 to 4. A session counts from its

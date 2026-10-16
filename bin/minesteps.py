@@ -1,6 +1,7 @@
 """Step 5 of the watcher's check (bin/pr-watchd.py), after its reads and the review starts: your own PRs' automatic
 steps, repo by repo: Auto-rebase (bin/rebase/: each PR of yours behind main rebased and pushed, one at a time,
-never one a private review runs on now), then Merge (bin/automerge/: each one ready merged). Each only while its
+never one a private review runs on now), then Merge (bin/automerge/: each one ready merged), then Ask again after
+fixes (bin/reviewask/: whoever lost an approval or a change request to a push asked again). Each only while its
 switch is on (as config.json says now), all inside the working hours (automatic work), not shut down (also asked
 before each repo and each rebase), in a repo whose look worked and where gh posts as you. Never stops the cycle: a
 failure is one error record. Each push or skip of Auto-rebase goes to the PR's ticket's session in one line
@@ -15,12 +16,14 @@ import background  # noqa: E402
 import prwatch  # noqa: E402
 from automerge import api as automerge  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from reviewask import api as reviewask  # noqa: E402
 import rebasetell  # noqa: E402
 
 rebasetell.register(prwatch.HOST)                      # each push or skip: one line to the PR's ticket's session
 
 FIX_HINTS = {"auto-rebase": "Nothing was pushed. It is tried again at the next check.",
-             "auto-merge": "Nothing was merged. It is tried again at the next check."}
+             "auto-merge": "Nothing was merged. It is tried again at the next check.",
+             "ask-again": "Nobody more was asked. It is tried again at the next check."}
 
 
 def run(config, rebases, ran_ok, full_list, stop, swapped):
@@ -30,12 +33,13 @@ def run(config, rebases, ran_ok, full_list, stop, swapped):
     if stop():
         return
     settings = prwatch.reread(config)
-    rebasing, merging = steps(settings)
-    if not (rebasing or merging) or not prwatch.working_hours(settings, prwatch.clock().astimezone())["active"]:
+    rebasing, merging, asking = steps(settings)
+    hours = prwatch.working_hours(settings, prwatch.clock().astimezone())
+    if not (rebasing or merging or asking) or not hours["active"]:
         return
     listing = background.listing(config)
-    import cardread                                    # the cards this check wrote: Merge's facts
-    cards = cardread.load(config)["repos"] if merging else {}
+    import cardread                                    # the cards this check wrote: Merge's and Ask again's facts
+    cards = cardread.load(config)["repos"] if merging or asking else {}
     watched = {entry["name"] for entry in settings["repos"]}   # as now: a repo taken out meanwhile is left alone
     for repo in config["repos"]:                       # each repo read in full: its PRs no longer open are forgotten
         name = repo["name"]
@@ -46,11 +50,13 @@ def run(config, rebases, ran_ok, full_list, stop, swapped):
                     lambda: rebase_repo(settings, repo, rebases, listing, stop, name not in full_list))
         if merging and not stop():
             guarded(settings, "auto-merge", name, swapped, lambda: merge_repo(settings, repo, cards.get(name), listing))
+        if asking and not stop():
+            guarded(settings, "ask-again", name, swapped, lambda: ask_repo(settings, repo, cards.get(name)))
 
 
 def steps(settings):
-    """(Auto-rebase on, Merge on), as config.json says now."""
-    return rebase.on(settings), automerge.on(settings)
+    """(Auto-rebase on, Merge on, Ask again after fixes on), as config.json says now."""
+    return rebase.on(settings), automerge.on(settings), reviewask.again_on(settings)
 
 
 def guarded(settings, source, name, swapped, step):
@@ -73,8 +79,29 @@ def rebase_repo(settings, repo, rebases, listing, stop, forget):
 
 def merge_repo(settings, repo, cards, listing):
     """Merge in one repo, from the cards this check read of it (none, or kept from an earlier check: nothing)."""
-    if not cards or cards.get("error") or cards.get("stale"):
+    if not read_cards(cards):
         return
     import mergefacts
     prs = [mergefacts.read(settings, repo, pr, listing) for pr in cards.get("mine") or []]
     automerge.run(prwatch.HOST, settings, repo, prs, cards.get("branch"))
+
+
+def read_cards(cards):
+    """The repo's cards this check read: none when it has none, or only kept from an earlier check."""
+    return cards if cards and not cards.get("error") and not cards.get("stale") else None
+
+
+def merged_now(records, repo, pr):
+    """True when Merge merged this head of the PR at this check: the cards still list it open."""
+    tried = records.get(f"{repo['name']}#{pr['number']}") or {}
+    return bool(tried.get("merged")) and tried.get("head") == pr.get("head")
+
+
+def ask_repo(settings, repo, cards):
+    """Ask again after fixes in one repo, from the cards this check read of it, but a PR Merge merged meanwhile."""
+    if not read_cards(cards):
+        return
+    import mergefacts
+    records = automerge.records(settings["state_dir"])
+    prs = [mergefacts.asking(settings, repo, pr) for pr in cards.get("mine") or [] if not merged_now(records, repo, pr)]
+    reviewask.again(prwatch.HOST, settings, repo, prs)

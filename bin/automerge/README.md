@@ -58,7 +58,8 @@ Watch cannot read".
 | `records(state_dir)` | what it did, for `line()` |
 | `waits(pr, main)` | `(kind, words)`: what a PR waits for, in order (`rules.py`'s table) |
 | `approvals(reviews)` | the commits a person approved, from gh's `latestReviews` (PR Watch's own left out): the facts' `approvedAt` (`bin/cardread.py`) |
-| `compare_approvals(state_dir, key, pr, same)` | the watcher's check: the earlier approved heads the head only rebased, compared once per head and kept: the facts' `sameAs` (`bin/mergefacts.py`) |
+| `compare_approvals(state_dir, key, pr, same, commits=None)` | the watcher's check: the earlier approved heads (or `commits`: Ask again's reviewers', `bin/reviewask/`) the head only rebased, compared once per head and kept: the facts' `sameAs` (`bin/mergefacts.py`) |
+| `stands(pr, commit)`, `not_compared(state_dir, key, head, commits)` | a review given at `commit` still holds for the head (Merge's `covered()`, and Ask again's lost); the commits the compare could not tell yet |
 | `compared(state_dir)`, `same_as(table, key, head)` | what the compares kept, and a card's `sameAs` from it (`dashboard/mine.py`) |
 | `REVIEW` | the rows of that table for what its private review leaves open, `[(holds(pr), words(pr))]`: My tickets' Ready waits for them too (`bin/ticketflow.py`) |
 | `RULE`, `METHODS`, `DEFAULTS` | Settings' list (`bin/setup.py` RULES), its choices, its defaults |

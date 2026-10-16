@@ -8,7 +8,7 @@ pushed(), replies() and unanswered() (bin/pushseen.py), and your session's post-
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from teamcomments import cards, fresh, marks, post, read, routes, said, settled, told  # noqa: E402
+from teamcomments import authors, cards, fresh, marks, post, read, routes, said, settled, told  # noqa: E402
 
 FOLDER, MARK, MARKS, POST = read.FOLDER, routes.MARK, marks.MARKS, routes.POST
 STATES, FIXED, CALL, UNCHANGED = said.STATES, said.FIXED, said.CALL, said.UNCHANGED   # your session's word
@@ -28,6 +28,7 @@ fixes, pushed = settled.fixes, settled.pushed          # the push's words; the p
 replies, reply = settled.replies, post.post            # the drafts to post after that push; Post's path, for one
 unanswered = fresh.unanswered                          # of those, the ones GitHub still has with no reply of yours
 unasked, asked = settled.unasked, said.asked           # the fixes the review was not asked to read; asked now
+bot, same_login = authors.bot, authors.same            # (a node with its author) -> a bot's; (login, me) -> yours
 
 
 def after_check(host, config, state_dir, at):

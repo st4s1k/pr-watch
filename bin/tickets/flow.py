@@ -7,10 +7,11 @@ is into main with its checks passed and My PRs' private review leaves nothing op
 only: it is automatic work. In Progress when it starts (`in_progress_at_start`, on by default): once a start's
 session runs, the next check moves its ticket from To Do to In Progress (move.at_start(), moves()). Testing statuses
 (`testing_statuses`, none by default): the names, split by commas, of statuses that count as testing besides those
-with "test" or "QA" in their name (testing.py).
+with "test" or "QA" in their name (testing.py). Ask for reviewers (`ask_reviewers`, on by default): at the check
+after Ready, a PR GitHub requested nobody on gets one recent reviewer of its repo (autoready.py, bin/reviewask/).
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them), Sessions
-at once and In Progress when it starts are in Settings › Tickets (RULES). What the plugin cannot read itself comes
-from the top (Facts)."""
+at once, In Progress when it starts and Ask for reviewers are in Settings › Tickets (RULES). What the plugin cannot
+read itself comes from the top (Facts)."""
 from __future__ import annotations
 
 import sys
@@ -20,8 +21,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 BLOCK = "tickets"                                      # its block of config.json
 MOVE = "in_progress_at_start"                         # Settings › Tickets' In Progress when it starts
+ASK = "ask_reviewers"                                  # Settings › Tickets' Ask for reviewers
 DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_ready": False, "at_once": 1, MOVE: True,
-            "testing_statuses": ""}
+            "testing_statuses": "", ASK: True}
 PLAN, BUILD, READY = "auto_plan", "auto_build", "auto_ready"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
 NAMES = {"plan": PLAN, "build": BUILD, "ready": READY}   # the page's names of the switches, in the flow's order
@@ -56,6 +58,11 @@ def on(config: dict, switch: str) -> bool:
 def moves(config: dict) -> bool:
     """In Progress when it starts: on unless config.json says false."""
     return block(config).get(MOVE) is not False
+
+
+def asks(config: dict) -> bool:
+    """Ask for reviewers: on unless config.json says false."""
+    return block(config).get(ASK) is not False
 
 
 def switches(config: dict) -> dict:

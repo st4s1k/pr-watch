@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.174.12 · 2026-10-16
 
 ### A stack follows a push by PR Watch's own fix session
 - **Fixed** PR Watch's own fix session may push a PR on Auto-push's word. Your PRs built on it now move

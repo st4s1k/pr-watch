@@ -198,6 +198,12 @@ def subtasks_of(host: Host, config: dict, story: str) -> list:
     return search.subtasks(host, read.site_of(config), story) if read.signed(host, config) else []
 
 
+def subtasks_kept(state_dir: str, story: str) -> list:
+    """The keys of `story`'s subtasks, whoever's, as the kept read has them (no Jira read): the Jira keys of PR Watch's
+    session on the story, written again at each check (bin/sessiongrants.py)."""
+    return [key for key, its in read.stories(state_dir).items() if its == story]
+
+
 def extra(state_dir: str, repo: str, folder: str, skill: str) -> str:
     """At a start of PR Watch's session on a ticket in `repo`: your instructions for it written to <folder>/
     instructions.md; the sentence its first prompt adds, "" with none. Raises Gone: no start."""

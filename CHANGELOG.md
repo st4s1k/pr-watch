@@ -14,7 +14,7 @@ shows it before an update and in "What's new". The sections from before the firs
   "<KEY> took back its question: <why>". With no open question, `unask` says so.
 - **Fixed** A step the session reports no longer drops a question you have not answered. Before, any
   `step` cleared it, so a session could wipe its own question with `step <KEY> pr`.
-- **Changed** The pr-implement and pr-fix skills name `unask` for a question answered elsewhere.
+- **Changed** The pr-implement skill names `unask` for a question answered elsewhere.
 
 ### In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only builds
 - **Changed** With Build by itself on, each PR of a story PR Watch builds gets a fix session of its own, named like

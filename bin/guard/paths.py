@@ -11,7 +11,7 @@ from typing import Dict, Iterable, Optional, Sequence
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
-VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
+VARIABLE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)(?:(:?-)([^}]*))?\}|([A-Za-z_][A-Za-z0-9_]*))")
 DEVICES = ("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty")   # and /dev/fd/…: never a write to a file
 PATTERN = re.compile(r"[*?\[]")
 GUARD = "PR Watch's guard"                             # the start of each refusal the session reads
@@ -45,10 +45,20 @@ def refusal(word: str, cwd: Optional[str], names: Dict[str, str], folders: Seque
 
 
 def expand(word: str, names: Dict[str, str]) -> str:
-    """`word` with `~` and the variables of `names` put in; an unknown one leaves a `$`."""
+    """`word` with `~` and the variables of `names` put in, ${A:-x} and ${A-x} as Bash reads them; an unknown one
+    leaves a `$`, its default too (the session's shell may have it set)."""
     if word == "~" or word.startswith("~/"):
         word = names.get("HOME", "~") + word[1:]
-    return VARIABLE.sub(lambda found: names.get(found.group(1) or found.group(2), "$"), word)
+    return VARIABLE.sub(lambda found: _value(found, names), word)
+
+
+def _value(found, names):
+    """What one $A, ${A}, ${A:-x} or ${A-x} stands for."""
+    name, operator, default = found.group(1) or found.group(4), found.group(2), found.group(3)
+    if name not in names:
+        return "$"
+    value = names[name]
+    return expand(default, names) if operator == ":-" and not value else value
 
 
 def inside(path: str, folders: Iterable[str]) -> bool:

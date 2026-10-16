@@ -1,9 +1,10 @@
 #!/bin/bash
-# check.sh [--no-update] [tests] [types] [plugin] [readers] [runner]: the dev board's checks in one, all five unless
+# check.sh [--no-update] [tests] [types] [plugin] [readers] [runner] [strings]: the dev board's checks in one, all six unless
 # some are named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native
 # compiler; the .ts parts in runner/ts/ too), the plugin check (claude plugin validate), the Python and bash parts'
 # tests (readers: Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
-# runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/).
+# runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/) and the personal and company
+# strings check PR Watch's tests run (strings: tests/strings.sh, also run by the commit hook).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
 # typescript@<latest>; when it last looked: state/.tsc-updated); never during a check, and offline it waits for the
 # next run. A failed check says so with the end of its output; a failed type check names the TypeScript version that
@@ -45,11 +46,11 @@ update=1; picked=()
 for a in "$@"; do
   case "$a" in
     --no-update) update="" ;;
-    tests|types|plugin|readers|runner) picked+=("$a") ;;
-    *) sed -n '2,10p' "$0"; exit 2 ;;
+    tests|types|plugin|readers|runner|strings) picked+=("$a") ;;
+    *) sed -n '2,14p' "$0"; exit 2 ;;
   esac
 done
-[ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner)
+[ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner strings)
 [ -n "$update" ] && update_tsc
 
 # the test parts' temp folders, one each; pwd -P: the folder as their processes see it (/private/var)
@@ -66,6 +67,7 @@ for c in "${picked[@]}"; do
     plugin) run_check plugin claude plugin validate "$D" ;;
     readers) TMPDIR=$(tmp_for readers) run_check readers \
       /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py' ;;
+    strings) run_check strings "$T/../tests/strings.sh" ;;
     runner) TMPDIR=$(tmp_for runner) run_check runner \
       "$(find_node || echo node)" --no-warnings --test "$T"/runner/ts/tests/*.test.mjs ;;
   esac || failed="$failed $c"

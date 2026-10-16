@@ -16,7 +16,8 @@
 # hooks   the dev session's hooks in the clone's .claude/settings.local.json: the usage gate before a workflow, the
 #         session size reminder, and the runner's commands allowed
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
-# githooks core.hooksPath at dev/git-hooks, for every worktree: commit-msg drops Claude's Co-Authored-By and footer
+# githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
+#         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer
 # check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/

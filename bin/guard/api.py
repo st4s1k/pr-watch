@@ -23,6 +23,7 @@ from guard import bashcall, github, jira, memory, paths  # noqa: E402
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
 MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools that can change something
 GUARD = paths.GUARD
+NOW = "now"                                            # the `more` file's entry of what the session holds now
 
 
 def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[str] = (),
@@ -42,19 +43,30 @@ def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[
 
 
 def grown(limits: Dict) -> Dict:
-    """`limits` with the folder and branch of each entry of its `more` file ({key: {"folder", "branch"}}: a PR of the
-    session's ticket PR Watch made a worktree of for it, bin/devcheckouts.py), read at each call; as they are when
+    """`limits` with what PR Watch gave the session after its launch, read at each call from its `more` file: the folder
+    and branch of each entry ({key: {"folder", "branch"}}: a PR of the session's ticket PR Watch made a worktree of
+    for it, bin/devcheckouts.py), and the words its entry NOW names ({"ctl_words"}: what
+    the session holds under the running PR Watch, bin/sessiongrants.py), so a session started before an update gets
+    the update's. New words only for a session given words at its launch (none: it runs every word). As they are when
     there is none or it does not read."""
     try:
         with open(str(limits.get("more") or "")) as source:
             given = json.load(source)
     except (OSError, ValueError):
         return limits
-    entries = [one for one in given.values() if isinstance(one, dict)] if isinstance(given, dict) else []
-    folders = [str(one["folder"]) for one in entries if one.get("folder")]
-    branches = [str(one["branch"]) for one in entries if one.get("branch")]
-    return dict(limits, folders=list(dict.fromkeys([*limits.get("folders", []), *folders])),
-                branches=list(dict.fromkeys([*limits.get("branches", []), *branches])))
+    given = given if isinstance(given, dict) else {}
+    entries = [one for one in given.values() if isinstance(one, dict)]
+    grown = dict(limits, folders=_joined(limits.get("folders"), [one.get("folder") for one in entries]),
+                 branches=_joined(limits.get("branches"), [one.get("branch") for one in entries]))
+    now = given[NOW] if isinstance(given.get(NOW), dict) else {}
+    if limits.get("ctl_words") and isinstance(now.get("ctl_words"), list):
+        grown["ctl_words"] = _joined(limits["ctl_words"], now["ctl_words"])
+    return grown
+
+
+def _joined(launched: Optional[Sequence[str]], given: Sequence[object]) -> list:
+    """`launched`, then each of `given` not in it yet, each once; an empty one left out."""
+    return list(dict.fromkeys([*(launched or []), *(str(one) for one in given if one)]))
 
 
 def settings(limits: Dict) -> str:

@@ -361,10 +361,13 @@ ACTS = Acts()
 def register(host):
     """The watcher's turn for My tickets' starts after each check (tickets.follow()): the sessions that ended, a
     story's next subtask once the one before is over, then My tickets' flow (bin/ticketflow.py: its facts); then an
-    Opus session idle with its steps open is told to go on (bin/ticketgoon.py)."""
+    Opus session idle with its steps open is told to go on (bin/ticketgoon.py); last, what PR Watch's running sessions
+    hold under this release (bin/sessiongrants.py)."""
+    import sessiongrants                                 # here: it reads Auto-fix's starts, which lean on this module
     host.on("check", lambda config, state_dir, at: tickets.follow(host, state_dir, ticketfacts.on, ACTS,
                                                                   ticketflow.FACTS))
     ticketgoon.register(host)                            # then its session, idle with its steps open, told to go on
+    sessiongrants.register(host)
 
 
 def main():

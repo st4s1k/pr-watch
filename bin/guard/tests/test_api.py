@@ -77,6 +77,26 @@ class Settings(unittest.TestCase):
             self.assertEqual(api.grown(limits), limits, "a file it cannot read gives nothing")
         self.assertNotIn("more", api.limits([WORK]), "a session with nothing to grow names no file")
 
+    def test_a_session_started_before_an_update_runs_the_words_pr_watch_gives_it_now(self):
+        """Bug (2026-10-16, v1.174.12): a fix session started before v1.174.10 was refused `change-done`, its words fixed
+        in its --settings at its launch. PR Watch writes the words it holds now into its `more` file (NOW)."""
+        with tempfile.TemporaryDirectory() as folder:
+            more = os.path.join(folder, "s1.json")
+            limits = api.limits([WORK], ctl_words=("ack", "report"), more=more)
+            ctl = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh"
+            done = {"tool_name": "Bash", "cwd": WORK, "tool_input": {"command": f"'{ctl}' change-done api 12"}}
+            self.assertIn("only with ack, report", api.check(done, api.grown(limits)), "no file: as launched")
+            with open(more, "w") as out:
+                json.dump({api.NOW: {"ctl_words": ["ack", "change-done", "report"]}}, out)
+            grown = api.grown(limits)
+            self.assertEqual(grown["ctl_words"], ["ack", "report", "change-done"])
+            self.assertEqual(api.check(done, grown), "", "the word PR Watch gives it now")
+            merge = {"tool_name": "Bash", "cwd": WORK, "tool_input": {"command": f"'{ctl}' auto-merge-on api 12"}}
+            self.assertIn("not with auto-merge-on", api.check(merge, grown), "a word not given stays refused")
+            self.assertEqual(grown["folders"], limits["folders"], "its entry gives no folder")
+            every = api.limits([WORK], more=more)
+            self.assertNotIn("ctl_words", api.grown(every), "a session that runs every word is never narrowed")
+
     def test_the_session_writes_in_the_memory_folder_claude_code_gives_the_folder_it_started_in(self):
         """Bug (2026-10-16): a ticket's session was refused writes to ~/.claude/projects/<its project>/memory, where
         Claude Code's own prompt tells it to keep its memory, so it kept its lessons in notes.md."""

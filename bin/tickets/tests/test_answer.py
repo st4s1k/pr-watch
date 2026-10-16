@@ -36,8 +36,9 @@ class Send(Setup):
         kit = self.kit([row("ABC-8")])
         self.started(kit)
         self.assertEqual(self.send(kit), (200, {"ok": True}))
-        self.assertEqual(self.acts.messages, [("s1", answer.ANSWER.format(question=QUESTION, key="ABC-8",
-                                                                          text="Both: Voided and Cancelled"))])
+        self.assertEqual(self.acts.messages, [("s1", answer.ANSWER.format(
+            mark=answer.mark("ABC-8", QUESTION, "Both: Voided and Cancelled"), question=QUESTION, key="ABC-8",
+            text="Both: Voided and Cancelled"))])
         kept = work.record(self.state, "ABC-8")
         self.assertEqual((kept.get("question"), kept["asked"], kept["answer"], kept["answeredAt"]),
                          (None, QUESTION, "Both: Voided and Cancelled", "2026-10-06T10:00:00Z"))
@@ -66,7 +67,7 @@ class Send(Setup):
         self.assertEqual(self.send(kit), (409, {"ok": False, "message": "Its session did not get your answer: the "
                                                 "session is gone: no process of it runs"}))
         self.assertEqual(work.record(self.state, "ABC-8")["question"], QUESTION, "it still asks you")
-        self.acts.tell = lambda config, record, text: 1 / 0   # the messenger broke
+        self.acts.tell = lambda config, record, text, once="": 1 / 0   # the messenger broke
         self.assertEqual(self.send(kit)[1]["message"], "Its session did not get your answer: division by zero")
         self.assertEqual(kit.lines, [])
 
@@ -75,9 +76,9 @@ class Send(Setup):
         self.started(kit)
         told = self.acts.tell
 
-        def meanwhile(config, record, text):               # the phone presses while the Mac's press tells
+        def meanwhile(config, record, text, once=""):     # the phone presses while the Mac's press tells
             self.assertEqual(self.send(kit, "Only Voided"), (409, {"ok": False, "message": "Your answer is on its way"}))
-            return told(config, record, text)
+            return told(config, record, text, once)
         self.acts.tell = meanwhile
         self.assertEqual(self.send(kit)[0], 200)
         self.assertEqual(len(self.acts.messages), 1, "told once")
@@ -104,7 +105,8 @@ class Send(Setup):
         thread = ("Ana 10:42\n(a). ADR-019 is about re-grading, a void is different.\n\n" * 400)[:20000].strip()
         self.assertEqual(self.send(kit, thread), (200, {"ok": True}), "a Slack or Jira thread fits")
         path = os.path.join(work.folder(self.state, "ABC-8"), answer.FILE)
-        self.assertEqual(self.acts.messages, [("s1", answer.LONG.format(question=QUESTION, key="ABC-8", path=path))])
+        self.assertEqual(self.acts.messages, [("s1", answer.LONG.format(
+            mark=answer.mark("ABC-8", QUESTION, thread), question=QUESTION, key="ABC-8", path=path))])
         self.assertNotIn("re-grading", self.acts.messages[0][1])
         with open(path, encoding="utf-8") as kept:
             self.assertEqual(kept.read(), thread, "every line of it")

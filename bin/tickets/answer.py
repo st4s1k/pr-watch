@@ -4,9 +4,13 @@ finding's thread tells your PR's session; one longer than INLINE goes in the tic
 names it, as the messenger's model copies a message by hand within its time limit. Then it is kept in the question's
 place (work.answered()), so the row stops asking you. A message Claude Code holds for your approval is kept too, with
 its notice: the card says to approve it in its session, and the row and Errors say so. One press at a time per
-ticket; one line in actions.log."""
+ticket; one line in actions.log. The message carries the answer's mark (MARK: the same words to the same question
+have the same one), so the answer arrives once: tried again till it does (bin/ticketsend.py), never sent again once
+the session's log holds it. One that does not arrive stays in the card's box (work.unsent()); a session that is gone
+says so, and what to do (ticketsend.GONE)."""
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 import threading
@@ -19,10 +23,11 @@ from tickets import read, start, starts, work  # noqa: E402
 LONGEST = 20000                                        # characters of an answer: a pasted Slack or Jira thread fits
 INLINE = 2000                                          # characters an answer may have to go in the message itself
 FILE = "answer.md"                                     # a longer one, in the ticket's folder
-ANSWER = ("PR Watch: your user answered your question on My tickets.\nYour question: {question}\nTheir answer: {text}\n"
-          "Go on with {key} by the pr-implement skill.")
-LONG = ("PR Watch: your user answered your question on My tickets.\nYour question: {question}\nTheir answer is long, "
-        "so it is in {path}: read all of it.\nGo on with {key} by the pr-implement skill.")
+MARK = "(answer {id})"                                 # in the message's first line: the answer's mark
+ANSWER = ("PR Watch: your user answered your question on My tickets {mark}.\nYour question: {question}\nTheir answer: "
+          "{text}\nGo on with {key} by the pr-implement skill.")
+LONG = ("PR Watch: your user answered your question on My tickets {mark}.\nYour question: {question}\nTheir answer is "
+        "long, so it is in {path}: read all of it.\nGo on with {key} by the pr-implement skill.")
 _sending, _lock = set(), threading.Lock()             # the tickets whose answer is on its way: a second press waits
 
 
@@ -52,10 +57,12 @@ def answer(host: Host, state_dir: str, acts: start.Acts, key: str, text: str) ->
 
 def told(host: Host, state_dir: str, acts: start.Acts, record: dict, key: str, question: str, text: str) -> tuple:
     try:
-        status, notice = acts.tell(start.config_of(host, state_dir), record, message(state_dir, key, question, text))
+        status, notice = acts.tell(start.config_of(host, state_dir), record, message(state_dir, key, question, text),
+                                   once=mark(key, question, text))
     except Exception as failure:                          # the messenger broke, or the file was not written: nothing told
         status, notice = "failed", log.one_line(failure, 160)
     if status not in start.TOLD:
+        work.unsent(state_dir, key, question, text)       # the box keeps it till it arrives
         return 409, start.no(f"Its session did not get your answer: {notice}")
     held = (notice or "it waits for your approval") if status == start.HELD else ""
     kept = work.answered(state_dir, key, question, text, host.clock(), held)   # False: it moved on meanwhile
@@ -73,7 +80,12 @@ def message(state_dir: str, key: str, question: str, text: str) -> str:
     """The message to its session: the answer in it, or one longer than INLINE written to the ticket's folder and
     named. OSError when that file cannot be written."""
     if len(text) <= INLINE:
-        return ANSWER.format(question=question, text=text, key=key)
+        return ANSWER.format(mark=mark(key, question, text), question=question, text=text, key=key)
     path = os.path.join(work.folder(state_dir, key), FILE)
     files.write_text(path, text)
-    return LONG.format(question=question, key=key, path=path)
+    return LONG.format(mark=mark(key, question, text), question=question, key=key, path=path)
+
+
+def mark(key: str, question: str, text: str) -> str:
+    """MARK of your answer `text` to `question` on ticket `key`: the same for the same words."""
+    return MARK.format(id=hashlib.sha256("\0".join((key, question, text)).encode()).hexdigest()[:10])

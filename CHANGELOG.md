@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.174.8 · 2026-10-16
 
 ### Merge sees an approval GitHub Enterprise leaves out of its latest reviews
 - **Fixed** A PR approved at its head no longer waits for an approval it has. GitHub Enterprise can leave a PR's

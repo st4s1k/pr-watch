@@ -1,0 +1,15 @@
+/* A draft's fold under a question (ui/draftfold/draftfold.js): a <details> with the shared caret (ui/caret/), its
+   text in a light box as the answer box is, wrapped, its lines kept; Copy under it on the right. */
+@layer components {
+  .dfold { margin: 0 0 8px; }
+  .dfold > summary { color: var(--muted); font-size: 12.5px; }
+  .dfbody { margin-top: 6px; border: 1px solid var(--line); border-radius: 8px;
+    background: color-mix(in srgb, var(--text) 3%, transparent); }
+  .dftext { margin: 0; padding: 10px 12px; max-height: 263px; overflow-y: auto; font: inherit; font-size: 13px;
+    line-height: 1.5; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .dffoot { display: flex; justify-content: flex-end; padding: 8px 10px; border-top: 1px solid var(--line); }
+  .dfwait, .dfgone { margin: 0; padding: 10px 12px; font-size: 12.5px; }
+  .dfwait { color: var(--muted); }
+  .dfgone { color: var(--red); font-weight: 600; }
+  .draftfold-frame { max-width: 640px; padding: var(--space-s); }   /* the gallery's frame */
+}

@@ -20,8 +20,8 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import (buildwait, card, dialog as dialogs, plan, readywait, situation, starts, storywork,  # noqa: E402
-                     work)
+from tickets import (buildwait, card, dialog as dialogs, drafts, plan, readywait, situation, starts,  # noqa: E402
+                     storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the draft PR"}
@@ -147,7 +147,8 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
             record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):
             shown.update(waiting(record))
-        shown[record["key"]] = dict(line(record, said, pr), card=card.card(record, said, pr))
+        words = drafts.shown(state_dir, card.card(record, said, pr))   # a draft a question names: its fold
+        shown[record["key"]] = dict(line(record, said, pr), card=words)
     return shown
 
 

@@ -319,7 +319,9 @@ click folds it. Any other row opens the ticket in Jira. The card (`card.py`, dra
   session's next step. Its message carries the answer's mark: a send that timed out is tried again, then typed
   into the session's window, and the same answer pressed again is not sent again once the session's log holds it.
   One the session did not get keeps the question, your words stay in its box (after a reload too), and the row says
-  why; a session that is gone says to press Resume. One Claude Code holds
+  why; a session that is gone says to press Resume. A question that names a draft (a `jira-comment-*.md`, or any `.md` in the
+  ticket's folder) names it by its file name, and its text folds under it with Copy (`drafts.py`, `GET
+  /api/tickets/draft`, only inside that ticket's folder; `dashboard/ui/draftfold/`). One Claude Code holds
   for your approval: the row says "Approve your answer in its session", amber, and Errors says where. A step clears
   only a question its own run asked: one asked before the session started again stays, with its box.
 - A story built as itself: its session works its subtasks one after another and reports each step and question under

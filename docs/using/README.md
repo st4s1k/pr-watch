@@ -31,7 +31,9 @@ first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Do
 under it, indented, behind the caret before its title: open in an active sprint, folded elsewhere. A story or a subtask
 someone else has is grey and says whose it is. A click on a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens
 that PR's card. A line PR Watch's own session holds opens its card under it instead. The card shows the question
-with an answer box and **Send** (from the phone too). The box takes a pasted Slack or Jira thread, and ⌘Return sends
+with an answer box and **Send** (from the phone too). A question that names a draft, such as a
+`jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
+<name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends
 it. Your answer then shows in the box's place, *"sending…"* until its session has it. A send that times out is tried
 again, then typed into the session's window, and an answer the session already has is never sent twice. If it did
 not go, the box comes back with your words, after a reload too, and the reason. A session that is gone says to press

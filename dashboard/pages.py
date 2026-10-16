@@ -58,8 +58,9 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/minestrip/minestrip.css", "ui/mineopen/mineopen.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
-                       "ui/answerbox/answerbox.css", "ui/ticketmenu/ticketmenu.css",   # first, then a card's answer
-                       "ui/answerbox/answerbox.js", "ui/ticketcard/ticketcard.js",   # box, a row's card
+                       "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/ticketmenu/ticketmenu.css",
+                       "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
+                       "ui/ticketcard/ticketcard.js",   # and a question's draft, a row's card
                        "ui/ticketmenu/ticketmenu.js", "ui/mytickets/mytickets.js")}   # and its ⋯ menu, the tab
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js")   # components: its lists and time field

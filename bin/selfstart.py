@@ -92,7 +92,9 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
     passfolder.say(config, repo, number, session, pr["headRefOid"])   # its files: the PR's, or not
     print(ticketkey.ticket_line(ticket))
-    for line in myprs.criteria_lines(ticket, old, fetch=not (text_only or who), again=whole):   # one by one
+    fetch = not (text_only or who)
+    for line in myprs.criteria_lines(ticket, old, fetch=fetch, again=whole,   # one by one, read whole past a hook
+                                     before=reviews.unshortened() if ticket and fetch else ""):
         print(line)
     for key in ("tickets_dir", "jira_site"):
         if config.get(key):

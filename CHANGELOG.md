@@ -16,6 +16,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** `jira-create.py`, `jira-description.py put`, `jira-sync.sh`, `acli` changes and `curl` or `wget` writes
   stay refused. Auto-fix and the reviews still never write to Jira.
 
+### A background pass reads the ticket whole when a hook of yours has rtk shorten command output
+- **Fixed** A private review now reads the whole ticket when rtk's hook is on. Before, rtk cut the ticket's
+  description lines to `...`, so the review could not read the criteria.
+- **Changed** The review now reads the ticket with `rtk bypass ~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`.
+  Each Bash rule of a pass also allows its `rtk bypass` form, and each refused rule refuses it too.
+
 ## v1.174.5 · 2026-10-16
 
 ### A hook of yours that rewrites Bash commands no longer stops a background pass from using git

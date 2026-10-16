@@ -1678,6 +1678,10 @@ shipped is in `CHANGELOG.md`.
   Why: 2026-10-15, rtk's hook turned `git log` into `rtk git log`, which no rule matched, so don't-ask mode refused
   every git command and the ticket read of a pass. `--setting-sources` without your settings was tried and drops your
   skills (55 with them, 20 without: pr-review gone). A hook that does more than put words in front is not covered.
+  A prefix whose program shortens what a command prints has its bypass on the lists too (`rtk bypass `:
+  `Bash(rtk bypass git *)`, `hookrewrites.BYPASSES`), and a private review's ticket read is spelled with it
+  (`rtk bypass ~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`), so the criteria reach the pass whole.
+  Why: 2026-10-15, rtk cut the ticket's description lines to `...`, and `rtk recall` and `rtk bypass` were on no rule.
 - **Reviews read the reference repos at their latest main**, fetched just before the pass, never a stale local copy.
   The tool never pulls, checks out or resets in those folders. A failed fetch does not stop the review: the record
   says so, and findings that rest on that repo say "as of" the last good fetch.

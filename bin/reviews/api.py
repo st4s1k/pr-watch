@@ -61,6 +61,7 @@ no_mark_refused, carried_findings, found_marks = passmark.no_mark_refused, passm
 # a session's tool calls: the why its descriptions give, the hook that refuses one without, a call that changes
 why_refusal, call_changes, hook_settings = calls.why_refusal, calls.changes, calls.hook_settings
 twinned = hookrewrites.twinned                        # a list's Bash rules, spelled as the person's hooks rewrite them
+unshortened = hookrewrites.bypass                     # the words in front of a command that bring its output back whole
 OWN_STEPS, EDITS, WHY_REFUSED = calls.OWN_STEPS, calls.EDITS, calls.WHY_REFUSED
 # the model and effort per kind of session (Settings → Reviews, "Model per review")
 model_of, model_flags, model_chosen, model_word = models.of, models.flags, models.chosen, models.word

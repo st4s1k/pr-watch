@@ -186,6 +186,19 @@ class Run(unittest.TestCase):
         ticketstart.run(self.config, "ABC-1", T0, FakeHands())
         self.assertNotIn("subtasks", self.kept(), "a subtask's session holds its own key only")
 
+    def test_a_story_s_start_keeps_its_subtasks_not_yours_then_and_keeps_them_across_a_resume(self):
+        """Before the push, those are not counted as reassigned (bin/tickets/left.py)."""
+        files.write_json(os.path.join(self.config["state_dir"], "tickets", "read.json"),
+                         {"at": "2026-10-09T08:00:00Z", "rows": [{"key": "ABC-1"}, {"key": "ABC-11"}]})
+        self.hold(dict(HELD, key="ABC-1"))
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands(children=["ABC-11", "ABC-12"]))
+        self.assertEqual(self.kept()["theirs"], ["ABC-12"])
+        files.write_json(os.path.join(self.config["state_dir"], "tickets", "read.json"),
+                         {"at": "2026-10-09T09:00:00Z", "rows": [{"key": "ABC-1"}]})
+        self.hold(dict(self.kept(), state="starting"))
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands(children=["ABC-11", "ABC-12"]))
+        self.assertEqual(self.kept()["theirs"], ["ABC-12"], "ABC-11 was yours at the start: reassigned since, it stops")
+
     def test_every_ticket_session_gets_a_grants_file_at_launch_and_its_end_drops_it(self):
         hands = FakeHands()
         ticketstart.run(self.config, "ABC-1", T0, hands)

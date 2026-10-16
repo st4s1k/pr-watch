@@ -42,6 +42,7 @@ DEFAULTS: Dict[str, Any] = {
     "auto_rebase": {"on": False}, "auto_fix": {"on": True, "new_prs": True},   # My PRs' title switches; new_prs:
     "auto_push": {"on": True},                          # New PRs start with Fix on (bin/myprs/autofix.py)
     "ask_again": {"on": True},                          # Ask again after fixes, Settings › My PRs (bin/reviewask/)
+    "post_every_reply": {"on": True},                   # Post every reply, Settings › My PRs (teamcomments/readback.py)
 }
 AUTO_DEFAULTS: Dict[str, Any] = {                      # model, effort: "": Claude Code's; mine: My PRs' Auto review
     "enabled": True, "max_lines": None, "max_per_day": None, "background": True, "session_minutes": 30,

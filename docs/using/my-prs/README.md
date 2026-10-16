@@ -233,13 +233,16 @@ row, its name after its switch; every phone keeps the row.
 - A comment left to you is settled by you: mark it in its status menu, post a reply, or answer it on GitHub; or tell
   your session what to do, and its next word replaces the call. A teammate's comment your session had not seen when
   it spoke opens the comment again, and it waits for your session's next word.
-- A reply your session drafted (its `--reply`, optional) waits under its comment with **Post** (for a fix, once the
-  fix is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on,
-  your session posts a fix's reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies
-  <repo> <pr>`); a *"not changed"* reply goes up only on your click. A reply of yours in the thread on GitHub, or the
+- A reply your session drafted (its `--reply`, optional) waits under its comment with **Post** (for a fix, once the fix
+  is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on, your
+  session posts a fix's reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies <repo>
+  <pr>`). With **Post every reply** on (Settings → My PRs, on by default) a *"not changed"* reply goes up the same way:
+  after the push, or at once when no push is due. That comment then shows *"waits for lena to read your reply"*, and
+  **Merge** waits until lena replies, resolves the thread or approves after your reply; an approving review's note holds
+  nothing. Off, a *"not changed"* reply goes up only on your click. A reply of yours in the thread on GitHub, or the
   thread resolved, takes the draft and **Post** away. Before each post PR Watch reads the thread on GitHub again, so a
-  reply your session already posted itself is never posted a second time. A post that timed out may have landed: it
-  is not posted again until the next read settles it (your reply there, or **Post** comes back).
+  reply your session already posted itself is never posted a second time. A post that timed out may have landed: it is
+  not posted again until the next read settles it (your reply there, or **Post** comes back).
 - After the push, your session follows its own rules, as PR Watch's messages ask: it replies, resolves the threads
   that are fixed, and keeps open, with a reply saying why, the ones it disagrees with or that wait on something. PR
   Watch itself never resolves a thread.
@@ -615,14 +618,13 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   behind main waits (*"waits: behind main"*) until its branch is updated, then for green checks on the new head. A
   PR that removes a method can break main with no conflict, when a PR merged before it still calls that method. So
   one PR merges per repo at a check; the others wait for the next one.
-- **What the card says**, while Merge is on: a green *"merges when approved and green"* when nothing waits, or the
-  first thing it waits for: *"waits: it is a draft"*, *"waits for its private review"*, *"waits for 2 open
-  findings"*, *"waits for your call"*, *"waits for 1 open comment"*, *"waits: changes requested"*, *"waits for an
-  approval"*, *"waits: it conflicts with main"*, *"waits: Stale main, update the branch"*, *"waits: behind
-  main"*, *"waits: a check failed"*, *"waits for test (running since 17:24)"* (a required check that runs),
-  *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a
-  compare with main"* (no Stale main check, and PR Watch could not compare it with main yet), *"waits for GitHub
-  to check it merges"*.
+- **What the card says**, while Merge is on: a green *"merges when approved and green"* when nothing waits, or the first
+  thing it waits for: *"waits: it is a draft"*, *"waits for its private review"*, *"waits for 2 open findings"*, *"waits
+  for your call"*, *"waits for 1 open comment"*, *"waits for lena to read your reply"*, *"waits: changes requested"*,
+  *"waits for an approval"*, *"waits: it conflicts with main"*, *"waits: Stale main, update the branch"*, *"waits:
+  behind main"*, *"waits: a check failed"*, *"waits for test (running since 17:24)"* (a required check that runs),
+  *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a compare with main"* (no Stale main check,
+  and PR Watch could not compare it with main yet), *"waits for GitHub to check it merges"*.
 - **Asked again.** A push that loses someone's approval or change request asks them to review again on GitHub,
   once per push, after their comments are answered ([Ask again after fixes](../../configuration/my-prs/README.md#ask-again-after-fixes)).
   A push that only rebased loses nothing.

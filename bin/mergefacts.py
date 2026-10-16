@@ -1,10 +1,11 @@
 """What Merge (bin/automerge/) needs of a PR of yours besides what the check read on GitHub: its private review's
 open findings and the fixes only in your checkout (of its head, also after an edit of its title or description), or
-whether a review of an earlier head left some open; what waits for your call, its teammates' open comments, whether
-its private review runs or waits in line, whether Auto-rebase pushed it at this check, how many of main's commits
-its head lacks (the check's compare, kept with the card), and who its story waits for outside GitHub
-(bin/waitmark.py). of() for the dashboard's card (dashboard/mine.py: it has them read already), read() for the
-watcher's step (bin/minesteps.py): the same facts either way. asking(): Ask again's (bin/reviewask/), the same way."""
+whether a review of an earlier head left some open; what waits for your call, its teammates' open comments and who
+has yet to read your "not changed" reply to theirs, whether its private review runs or waits in line, whether
+Auto-rebase pushed it at this check, how many of main's commits its head lacks (the check's compare, kept with the
+card), and who its story waits for outside GitHub (bin/waitmark.py). of() for the dashboard's card
+(dashboard/mine.py: it has them read already), read() for the watcher's step (bin/minesteps.py): the same facts
+either way. asking(): Ask again's (bin/reviewask/), the same way."""
 import os
 import sys
 
@@ -46,6 +47,13 @@ def open_threads(team):
             if not thread.get("mark") and not thread.get("answered")]
 
 
+def readers(team):
+    """The logins Merge waits for to read your "not changed" reply (bin/teamcomments/readback.py), sorted; a thread
+    you marked on the card waits for nobody."""
+    return sorted({thread["unread"] for thread in (team or {}).get("threads") or []
+                   if thread.get("unread") and not thread.get("mark")})
+
+
 def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=()):
     """The card's facts for automerge's rules: pr as the check read it, with the counts of what is open on it.
     waiting: who its story waits for (waitmark.who()), or None; same_as: the earlier heads a person approved that
@@ -56,6 +64,7 @@ def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=()):
     comments = open_threads(team)
     return dict(pr, findings=len(found) if of_head else 0, local=len(local) if of_head else 0,
                 stale=bool(found or local) and not of_head, calls=len(calls or []), comments=len(comments),
+                readers=readers(team),
                 reviewing=busy, rebased=pushed, behind=behind(pr), waitsFor=waiting, sameAs=list(same_as))
 
 

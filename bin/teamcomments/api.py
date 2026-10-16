@@ -4,11 +4,12 @@ turns the card amber (README.md beside it: what it takes, what it gives, the fil
 in; the dashboard calls card() for each card, the carry take() for what your session is told with the PR's Auto-fix
 on (bin/teamcarry.py), Auto-fix's own session pending() and retell() (bin/takeover.py), your session's command say()
 (bin/commentreport.py), Auto-push and the calls flow() and calls() (bin/pushready.py, bin/needsyou.py), the push seen
-pushed(), replies() and unanswered() (bin/pushseen.py), and your session's post-replies reply() (bin/postreplies.py)."""
+pushed(), replies() and unanswered() (bin/pushseen.py), and your session's post-replies reply() and every_reply()
+(bin/postreplies.py)."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from teamcomments import authors, cards, fresh, marks, post, read, routes, said, settled, told  # noqa: E402
+from teamcomments import authors, cards, fresh, marks, post, read, readback, routes, said, settled, told  # noqa: E402
 
 FOLDER, MARK, MARKS, POST = read.FOLDER, routes.MARK, marks.MARKS, routes.POST
 STATES, FIXED, CALL, UNCHANGED = said.STATES, said.FIXED, said.CALL, said.UNCHANGED   # your session's word
@@ -29,6 +30,7 @@ replies, reply = settled.replies, post.post            # the drafts to post afte
 unanswered = fresh.unanswered                          # of those, the ones GitHub still has with no reply of yours
 unasked, asked = settled.unasked, said.asked           # the fixes the review was not asked to read; asked now
 bot, same_login = authors.bot, authors.same            # (a node with its author) -> a bot's; (login, me) -> yours
+every_reply = readback.on                              # (config) -> Post every reply: "not changed" replies go up too
 
 
 def after_check(host, config, state_dir, at):

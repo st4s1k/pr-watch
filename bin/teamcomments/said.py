@@ -9,6 +9,8 @@ bin/commentreport.py), <state_dir>/team-comments/said.json:
                                              sent: bin/fixplace.py), "asked" (the head the review was asked to
                                              read the fix at, with that place), "posted" (when your Post
                                              sent it), "unsure" (that post timed out: it may not have landed),
+                                             "waits" (a "not changed" reply posted with Post every reply on:
+                                             Merge waits until its author reads it, readback.py),
                                              "pushed" (the push that carried its fix, made by your
                                              session as Auto-push told it)}}}
 
@@ -26,6 +28,7 @@ from teamcomments import named, read  # noqa: E402
 
 FIXED, CALL, UNCHANGED = "fixed", "your call", "not changed"
 STATES = (FIXED, CALL, UNCHANGED)                      # the command's words, in its usage's order
+POST_FIELDS = ("posted", "unsure", "waits")            # what a post wrote: kept while the draft is the same
 
 
 def path(state_dir):
@@ -59,22 +62,22 @@ def say(state_dir, key, thread_id, state, why, reply, at, head=None, seen=0, fol
     is (folder, or diff: "" and None for none); the draft's post kept only while its text is the same."""
     def edit(last):
         same = reply and last.get("reply") == reply
-        kept = {name: last.get(name) for name in ("posted", "unsure")} if same else {}
+        kept = {name: last.get(name) for name in POST_FIELDS} if same else {}
         return {name: value for name, value in {"state": state, "why": why, "reply": reply or "", "at": at,
                                                 "head": head, "seen": seen, "folder": folder or None,
                                                 "diff": diff or None, **kept}.items() if value is not None}
     return change(state_dir, key, thread_id, edit)
 
 
-def claim(state_dir, key, thread_id, at):
+def claim(state_dir, key, thread_id, at, waits=None):
     """The word whose draft ("reply") is to be posted now, marked posted at `at`; None when there is none or it was
-    posted already."""
+    posted already. waits(word) -> True: the post holds Merge until the comment's author reads it (readback.py)."""
     taken = {}
 
     def edit(last):
         if last.get("reply") and not last.get("posted"):
             taken.update(last)
-            return dict(last, posted=at)
+            return dict(last, posted=at, **({"waits": True} if waits and waits(last) else {}))
         return last
     change(state_dir, key, thread_id, edit)
     return taken or None
@@ -84,7 +87,7 @@ def unclaim(state_dir, key, thread_id, unsure=False):
     """A post GitHub refused: the draft can be posted again; unsure: one that timed out, kept posted until the next
     read says whether it landed (landed())."""
     change(state_dir, key, thread_id, lambda last: dict(last, unsure=True) if unsure
-           else {one: value for one, value in last.items() if one not in ("posted", "unsure")})
+           else {one: value for one, value in last.items() if one not in POST_FIELDS})
 
 
 def unsure(state_dir):

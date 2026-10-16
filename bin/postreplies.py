@@ -8,10 +8,12 @@ fixed, as pr-watch's message after the push says (bin/pushseen.py):
 Each goes through Post's path (bin/teamcomments/post.py): once, in your user's name, as a reply in the comment's
 thread; one that timed out is not posted again until the next read shows it did not land; the comment counts as
 answered at once. Each thread is read again on GitHub first: one where a reply of yours is there already gets nothing.
-Only the replies of comments said fixed whose fix that push carried: a "not changed" reply waits for your user's Post
-on the card. It refuses while Push in My PRs' flow, the PR's Auto-fix or its Auto-push is off (Post is your user's
-then), and in a window pr-watch started (a review's). pr-watch never resolves a thread; your session follows its own
-rules.
+The replies of comments said fixed whose fix that push carried, and with Post every reply on (Settings › My PRs) the
+"not changed" ones once no push is due (nothing fixed waits to be pushed: they go up with the fixes' replies after
+it, or at once when there is none): such a comment then holds Merge until its author reads your reply
+(bin/teamcomments/readback.py). Off, a "not changed" reply waits for your user's Post on the card. It refuses while
+Push in My PRs' flow, the PR's Auto-fix or its Auto-push is off (Post is your user's then), and in a window pr-watch
+started (a review's). pr-watch never resolves a thread; your session follows its own rules.
 Exit 1 when one failed to post (GitHub refused it, or it may not have landed); 0 when nothing was left to post.
 """
 import os
@@ -22,6 +24,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
+import selfreview  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -29,13 +32,28 @@ BY = "your session, after its push"                    # who posted it, in actio
 DONE = (200, 409)                                      # posted, or nothing left to post (a reply of yours is there)
 
 
+def push_due(config, repo_name, number):
+    """True while a fix waits for your session's push: a finding of the PR's private review fixed in your checkout, or
+    a teammate's comment said fixed and not pushed."""
+    record = selfreview.read(config, repo_name, number) or {}
+    local = any(isinstance(item, dict) and item.get("mark") == selfreview.LOCALLY
+                for item in record.get("findings") or [])
+    return local or bool(teamcomments.flow(config["state_dir"], repo_name, number, record.get("head"))["fixed"])
+
+
+def unchanged_too(config, repo_name, number):
+    """True when the "not changed" replies go up now: Post every reply on, and no push due."""
+    return teamcomments.every_reply(config) and not push_due(config, repo_name, number)
+
+
 def run(config, repo_name, number, host=None):
-    """Posts each reply your session drafted to a comment its push fixed: (exit code, what to print, a line each)."""
+    """Posts each reply your session drafted to a comment its push fixed, and with Post every reply on and no push
+    due each "not changed" one too: (exit code, what to print, a line each)."""
     host, state_dir = host or prwatch.HOST, config["state_dir"]
     why = pushfixes.off(config, repo_name, number)
     if why:
         return 1, f"{repo_name} #{number}: not posted: {why}, so Post on its My PRs card is your user's"
-    drafted = teamcomments.replies(state_dir, repo_name, number)
+    drafted = teamcomments.replies(state_dir, repo_name, number, unchanged_too(config, repo_name, number))
     if not drafted:
         return 0, f"{repo_name} #{number}: no reply to post: none drafted to a comment a push of yours fixed"
     lines, code = [], 0

@@ -1454,9 +1454,19 @@ shipped is in `CHANGELOG.md`.
   draft and Post: tests/architecture.json's dashboard_bytes raised. With Auto-push on, once the push your session was
   told to make is seen, your session is told to post its drafted replies to the comments that push fixed, with one
   command, `pr-watch-ctl.sh post-replies <repo> <pr>` (bin/postreplies.py), by Post's path (once, the timed-out
-  guard, answered at once); the line reads "fixed, pushed 4a1b2c3 · replied". A "not changed" reply keeps Post: a no
-  to a teammate goes out only on your click. Off: Post as before. pr-watch never resolves a thread; your session
-  follows its own rules ("A PR of yours keeps one commit", below).
+  guard, answered at once); the line reads "fixed, pushed 4a1b2c3 · replied". With Post every reply on (Settings › My
+  PRs, `post_every_reply.on`, on by default; the maintainer, 2026-10-13: "consistency and congruency is key, take from
+  ticket workflow the inspiration and make it automated", then "yes, queue everything"), a "not changed" reply goes
+  up the same way: with the fixes' replies after the push, or at once when no push is due (nothing fixed waits to be
+  pushed). Posted so, a no to a teammate holds Merge until its author reads it: they reply, resolve the thread, or
+  approve the PR after your reply (GitHub's latest approval of theirs, kept by the read; "its author": the teammate
+  of the thread's latest comment, whom the reply answers); the card says "waits for
+  lena to read your reply" (bin/teamcomments/readback.py). A critic's hole it closes: a posted reply counted as
+  answered, so Merge could go before the teammate read the no. An approving review's note holds nothing. Off: a "not
+  changed" reply keeps Post, and once posted it answers the comment, as before (one posted while the switch was on
+  still holds until read, or marked on the card: the hold is kept with the post). The page grows by about 1.2 KB for
+  the switch's row, its tour stop and a gallery state: tests/architecture.json's dashboard_bytes raised. pr-watch
+  never resolves a thread; your session follows its own rules ("A PR of yours keeps one commit", below).
   A teammate's comment in the PR's conversation, and a review's own text past 4 words (an approval's past 8: its thanks
   run longer), are each a finding the same
   way (bin/teamcomments/conversation.py; the same read takes the conversation's last 100 comments and each review's

@@ -34,6 +34,7 @@ import findingwords  # noqa: E402
 import fixplace  # noqa: E402
 import handchange  # noqa: E402
 import localreview  # noqa: E402
+import mergefacts  # noqa: E402
 import needsyou  # noqa: E402
 import postreplies  # noqa: E402
 import prwatch  # noqa: E402
@@ -532,7 +533,8 @@ class Comments(Base):
                          (0, "api #199: no reply to post: none drafted to a comment a push of yours fixed"))
         self.assertEqual(self.posts, [])
 
-    def test_a_not_changed_reply_keeps_post(self):
+    def test_with_post_every_reply_off_a_not_changed_reply_keeps_post(self):
+        self.config["post_every_reply"] = {"on": False}
         self.settle_all()
         later = datetime.now(timezone.utc) + timedelta(hours=1)
         code, said = commentreport.report(self.config, "api", 199, "c5", "not changed", "the pool closes it",
@@ -547,6 +549,39 @@ class Comments(Base):
         self.assertEqual(self.posts, [])
         [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
         self.assertNotIn("posted", shown["said"], "it waits for your Post")
+
+    def test_a_not_changed_reply_posts_itself_after_the_push_and_merge_waits_for_lena(self):
+        """Item: "A reply that changes nothing posts itself after the push, and Merge waits for that teammate". Post
+        every reply on (its default): f1's fix waits for the push, so the reply goes up with the fixes' after it."""
+        self.settle_all()
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        code, said = commentreport.report(self.config, "api", 199, "c5", "not changed", "the pool closes it",
+                                          reply="The pool closes it, so it stays.", now=later)
+        self.assertEqual((code, said), (0, "c5: not changed · on its My PRs card; pr-watch tells you to post your "
+                                           "reply once your push is seen"))
+        self.assertEqual(self.posts, [], "not before the push")
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        self.assertTrue(self.seen(self.folded()))
+        [replies] = [one for one in self.told() if "post-replies" in one["text"]]
+        self.assertEqual(replies["ids"], ["c5"])
+        code, said = postreplies.run(self.config, "api", 199, host=self.host)
+        self.assertEqual((code, said), (0, "c5: api#199: your reply to lena is posted on GitHub"))
+        [call] = self.posts
+        self.assertIn("body=The pool closes it, so it stays.", call)
+        card = teamcomments.card(self.config["state_dir"], "api", 199)
+        [shown] = card["threads"]
+        self.assertEqual((shown["answered"], shown["unread"]), (True, "lena"))
+        self.assertEqual(mergefacts.readers(card), ["lena"], "Merge waits for lena to read it")
+
+    def test_with_no_push_due_a_not_changed_reply_posts_at_once(self):
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        code, said = commentreport.report(self.config, "api", 199, "c5", "not changed", "the pool closes it",
+                                          reply="The pool closes it, so it stays.", now=later)
+        self.assertEqual((code, said), (0, "c5: not changed · on its My PRs card; your reply is posted now, as Post "
+                                           "every reply is on:\nc5: api#199: your reply to lena is posted on GitHub"))
+        [call] = self.posts
+        self.assertIn("thread=T5", call)
+        self.assertEqual(teamcomments.card(self.config["state_dir"], "api", 199)["threads"][0]["unread"], "lena")
 
     def test_a_comment_said_fixed_after_the_reviews_read_is_not_counted_as_pushed(self):
         self.settle_all()

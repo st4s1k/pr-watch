@@ -5,12 +5,13 @@ alike). When pr-watch told your session to push that work (bin/pushfixes.py), th
 c812", each teammate's comment it fixed says "fixed, pushed 4a1b2c3", and your session is told once to post the replies
 it drafted to them, with one command (bin/postreplies.py), then to settle the threads by its own rules
 (fixpush.THREADS). Each of those threads is read again on GitHub first: one your session already replied to (it may
-reply between its push and this message) is not named, and the card shows it answered. A "not changed" reply is never
-in it: a no to a teammate goes out only on your Post. A push pr-watch did not ask for (Auto-push off, or before
-everything was settled) or one made after a switch of it went off moves the review alone, as before. A push PR Watch's
-own session made is kept as its (its session id: "own"): a session of yours that opens on the branch later is told to
-pull it (bin/pullnote.py), the session ends once its replies are posted (bin/devend.py), and the PRs of yours built on
-it follow it at the next check as after pr-watch's own rebase (rebase.fix_pushed(): bin/rebase/stack.py)."""
+reply between its push and this message) is not named, and the card shows it answered. A "not changed" reply is in
+it with Post every reply on, once no other push is due (bin/postreplies.py); off, it goes out only on your Post. A
+push pr-watch did not ask for (Auto-push off, or before everything was settled) or one made after a switch of it
+went off moves the review alone, as before. A push PR Watch's own session made is kept as its (its session id:
+"own"): a session of yours that opens on the branch later is told to pull it (bin/pullnote.py), the session ends
+once its replies are posted (bin/devend.py), and the PRs of yours built on it follow it at the next check as after
+pr-watch's own rebase (rebase.fix_pushed(): bin/rebase/stack.py)."""
 import os
 import sys
 import traceback
@@ -38,7 +39,8 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
     """A push of `head` that moved the private review: record, the review before it moved (its "local": the work
     read, at its "head"); done, the findings the push made done. True when it was the push your session was told to
     make; never raises (the watcher and the card go on)."""
-    import pushfixes                                      # here: it imports localreview, which calls this
+    import postreplies                                    # here: it imports localreview, which calls this
+    import pushfixes
     import takeover
     host, state_dir, local = host or prwatch.HOST, config["state_dir"], record.get("local") or {}
     try:
@@ -57,7 +59,8 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
                                                       "held": None})
         teamcomments.pushed(state_dir, repo_name, number, labels, head)
         handed.pushed(state_dir, repo_name, number, labels, head)
-        waiting = teamcomments.replies(state_dir, repo_name, number)
+        waiting = teamcomments.replies(state_dir, repo_name, number,
+                                       postreplies.unchanged_too(config, repo_name, number))
         still = teamcomments.unanswered(host, state_dir, config, thread.key_of(repo_name, number), waiting)
         drafted = [teamcomments.label(one) for one in still]
         if drafted:

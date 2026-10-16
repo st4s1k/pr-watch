@@ -92,13 +92,17 @@ def fixes(state_dir, repo_name, number):
             for thread, _, word in threads(state_dir, repo_name, number) if word.get("state") == said.FIXED}
 
 
-def replies(state_dir, repo_name, number):
-    """[thread] said fixed, its fix carried by a push your session was told to make, whose drafted reply is not posted
-    yet nor answered on GitHub: what your session posts after that push (bin/postreplies.py). A "not changed" reply
-    is never one: a no to a teammate waits for your Post."""
+def replies(state_dir, repo_name, number, unchanged=False):
+    """[thread] whose drafted reply is not posted yet nor answered on GitHub, said fixed and its fix carried by a push
+    your session was told to make: what your session posts after that push (bin/postreplies.py). unchanged: the ones
+    said not changed too (Post every reply on, no push due: readback.py); else a no to a teammate waits for your
+    Post."""
+    def due(thread, word):
+        if word.get("state") == said.UNCHANGED:
+            return unchanged and read.unresolved(thread) and not replied(thread, word)   # an approval's note too
+        return word.get("state") == said.FIXED and word.get("pushed") and is_open(thread, None, word)
     return [thread for thread, _, word in threads(state_dir, repo_name, number)
-            if word.get("state") == said.FIXED and word.get("pushed") and word.get("reply")
-            and is_open(thread, None, word)]
+            if word.get("reply") and due(thread, word)]
 
 
 def pushed(state_dir, repo_name, number, labels, sha):

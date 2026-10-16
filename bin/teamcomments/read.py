@@ -6,6 +6,7 @@ keep(); the check's write keeps that for a PR it did not read now):
     {"<repo name>#<number>": {"updatedAt": the PR's updated time as read (read again only once it moves), "readAt",
                               "shape": what the read took (SHAPE; a record of another shape is read again once),
                               "changesRequested": [the logins whose last say on it is a change request],
+                              "approvals": {login: when their latest approval was given (yours and bots' left out)},
                               "threads": [thread, …] in GitHub's order, then the comments on no line, oldest first}}
 
     thread:  {"id" (GitHub's node id), "path", "line", "outdated", "url" (its first comment), "by" (who opened it),
@@ -48,9 +49,10 @@ FAILED = "Teammates' comments not read"
 SAID_BY_THE_CHECK = {"auth", "rate", "down", "offline"}   # the check's own chip says these: no record here
 TIMEOUT = 30                                           # s: the check ends with this read, it never waits long
 AGAIN = 600                                            # s: a PR with something open is read again this often
-SHAPE = 4                                              # what one() reads: 2 since it takes the comments on no line,
+SHAPE = 5                                              # what one() reads: 2 since it takes the comments on no line,
 #                                                        3 since a reply of yours answers only the say it names,
-#                                                        4 since a review's text says whether it approves
+#                                                        4 since a review's text says whether it approves,
+#                                                        5 since it keeps when each teammate last approved
 
 
 def path(state_dir):
@@ -78,6 +80,18 @@ def changes_requested(reviews, me):
                 and not (reviewbody.is_lock(review) or reviewbody.is_guard_ask(review)):
             last[login] = review["state"]
     return sorted(login for login, state in last.items() if state == "CHANGES_REQUESTED")
+
+
+def approvals(reviews, me):
+    """{login: the time of their latest approval} of the PR's reviews: yours, a bot's and PR Watch's own left out. A
+    teammate's approval after your reply counts as having read it (readback.py)."""
+    last = {}
+    for review in reviews:
+        login, at = authors.login_of(review), str(review.get("submittedAt") or review.get("createdAt") or "")
+        if review.get("state") == "APPROVED" and not authors.same(login, me) and not authors.bot(review) \
+                and not reviewbody.is_own(review) and at > last.get(login, ""):
+            last[login] = at
+    return last
 
 
 def thread(node, me):
@@ -184,7 +198,8 @@ def one(host, repo, pr, at):
         after = info["endCursor"]
     return {"updatedAt": pr.get("updatedAt"), "readAt": at, "shape": SHAPE,
             "threads": threads + conversation.threads(pull, repo["me"]),
-            "changesRequested": changes_requested(conversation.nodes(pull, "reviews"), repo["me"])}
+            "changesRequested": changes_requested(conversation.nodes(pull, "reviews"), repo["me"]),
+            "approvals": approvals(conversation.nodes(pull, "reviews"), repo["me"])}
 
 
 def due(last, pr, at):

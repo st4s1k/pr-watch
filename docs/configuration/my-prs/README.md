@@ -29,6 +29,16 @@ Activity: *"asked lena to review again: a push since their review"*. Off: nobody
 
 Key `ask_again.on`, default `true`.
 
+### Post every reply
+
+Your session's reply to a teammate's comment it left as it is ("not changed") goes up on GitHub by itself, as a fix's
+reply does with the PR's **Auto-push** on. It goes up after the push of the fixes, or at once when no push is due.
+That comment then holds **Merge** until its author reads your reply: they reply, resolve the thread, or approve the
+PR after it. The card says *"waits for lena to read your reply"*. An approving review's note holds nothing. Off: such
+a reply waits for your **Post** on the card, and once posted the comment counts as answered.
+
+Key `post_every_reply.on`, default `true`.
+
 ### Merge my PRs with
 
 How **Merge**, the last switch of My PRs' flow, merges a PR of yours into main once it is approved and green:

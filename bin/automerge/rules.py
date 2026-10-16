@@ -5,6 +5,7 @@ A PR's facts, as its card has them: base, draft, reviewDecision (GitHub's), ci {
 (cardread.ci_of: the repo's Stale main check left out), staleMain {"state"} or None, mergeable (GitHub's), and what is
 open on its card: findings (its private review's, of its head), local (fixes in your checkout, not pushed), stale (a
 review of an earlier head left some open), calls (what waits for your call), comments (teammates' open threads),
+readers (the teammates yet to read your "not changed" reply: bin/teamcomments/readback.py),
 reviewing (its private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run
 again), waitsFor (who its story waits for outside GitHub: bin/waitmark.py; None: nobody), behind (how many of
 main's commits its head lacks, by the check's compare; None: not known), mergeState (GitHub's mergeStateStatus) and
@@ -85,6 +86,7 @@ WAITS = (
     (lambda pr: pr.get("draft"), lambda pr: "waits: it is a draft"),
     *REVIEW,
     (lambda pr: pr.get("comments"), lambda pr: f"waits for {plural(pr['comments'], 'open comment')}"),
+    (lambda pr: pr.get("readers"), lambda pr: f"waits for {', '.join(pr['readers'])} to read your reply"),
     (lambda pr: pr.get("reviewDecision") == "CHANGES_REQUESTED", lambda pr: "waits: changes requested"),
     (lambda pr: pr.get("reviewDecision") != "APPROVED" or not pr.get("approvedAt"), lambda pr: "waits for an approval"),
     # GitHub kept an approval over a push of new code: a person must see the new commit (only a rebase since: it counts)

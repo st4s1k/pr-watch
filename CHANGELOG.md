@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Merge sees an approval GitHub Enterprise leaves out of its latest reviews
+- **Fixed** A PR approved at its head no longer waits for an approval it has. GitHub Enterprise can leave a PR's
+  latest reviews empty while its reviews hold the approval. PR Watch now reads both, so Merge goes on and Ready no
+  longer asks the reviewer again.
+
 ### A test class that only reads starts its dashboard once
 - **Changed** Nothing changes for you, only the tests. A test class whose tests only read now shares one sandbox
   and one dashboard (`ReadOnly`, `tests/readonly.py`). `tests/run.sh` runs that class as one part.

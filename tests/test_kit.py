@@ -27,7 +27,8 @@ class Host(unittest.TestCase):
 
     def test_the_hook_points_are_the_written_ones(self):
         self.assertEqual(sorted(host.POINTS), ["card.parts", "check", "errors", "errors.held", "pr.changed",
-                                               "rebase.done", "routes", "save.compare", "save.done", "settings"])
+                                               "rebase.done", "report.filed", "routes", "save.compare", "save.done",
+                                               "settings"])
         with self.assertRaisesRegex(KeyError, "no hook point 'cards'"):
             bare().on("cards", print)
         with self.assertRaisesRegex(KeyError, "the points are check, pr.changed"):
@@ -157,14 +158,17 @@ class TheAppsHost(unittest.TestCase):
 
     def test_the_errors_feature_is_plugged_in(self):
         self.assertEqual(sorted(prwatch.HOST.routes()), [
-            ("GET", "/api/errors"), ("POST", "/api/errors/acknowledge"), ("POST", "/api/merged/branch"),
-            ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"), ("POST", "/api/merged/remove"),
-            ("POST", "/api/rules/check"), ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post"),
-            ("POST", "/api/waits/clear"), ("POST", "/api/waits/set")],
-            "each feature's addresses: the errors feature's, Merged's, the rules' check, team comments' and wait marks'")
+            ("GET", "/api/errors"), ("GET", "/api/whatsnew"), ("POST", "/api/errors/acknowledge"),
+            ("POST", "/api/merged/branch"), ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"),
+            ("POST", "/api/merged/remove"), ("POST", "/api/page-error"), ("POST", "/api/rules/check"),
+            ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post"), ("POST", "/api/waits/clear"),
+            ("POST", "/api/waits/set")],
+            "each feature's addresses: the errors feature's (a page that could not start too), What's new, Merged's, "
+            "the rules' check, team comments' and wait marks'")
         self.assertEqual(prwatch.HOST.settings(), {
             "errors": {"still_failing_minutes": 30}, "auto_merge": {"on": False, "method": "squash"},
-            "tickets": {"auto_plan": False, "auto_build": False, "auto_ready": False, "at_once": 1}},
+            "tickets": {"auto_plan": False, "auto_build": False, "auto_ready": False, "at_once": 1,
+                        "in_progress_at_start": True, "testing_statuses": "", "ask_reviewers": True}},
             "each feature's block of config.json: the errors feature's, Merge's and My tickets' flow")
         self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
         self.assertIs(github.KEPT, prwatch.kept_answers)

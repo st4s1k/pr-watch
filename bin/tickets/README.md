@@ -34,8 +34,9 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   `"work": the folder's key` for your WORK.md in the tickets folder, `"teammate": {repo, number, author}` for a
   teammate's open PR that names it (`dashboard/mytickets.py`); `"pr"` also says whether it is a draft.
 - From the dashboard, for a start: `acts` (`start.Acts`, `bin/ticketstart.py`'s `ACTS`): `launch(config, story)`
-  starts the story's session in a process of its own; `tell(config, record, text)` sends it a message through the
-  messenger (Build it, and your answer on the card); `ended(config, record)` says how its session ended, `""` while it
+  starts the story's session in a process of its own; `tell(config, record, text, once="")` sends it a message through
+  the messenger (Build it, and your answer on the card: `once` its mark, so it is tried again and by its window till
+  it arrives, once: `bin/ticketsend.py`); `ended(config, record)` says how its session ended, `""` while it
   runs; `close(config, record, why)` ends it, for the story's next subtask or Stop on the card; `mine(config, key,
   repo, name, prompt)` opens your own session on the ticket for Start in my session, in your folder of the repo, and
   gives `{session, name, tmux, where}`; `runs(record)` says whether that session's window still runs, for the row's
@@ -315,7 +316,10 @@ click folds it. Any other row opens the ticket in Jira. The card (`card.py`, dra
   answer." (amber), "It runs the repo's tests. Its move." (blue).
 - **Question**: the question, the answer box and Send. Send tells the session your answer with its question through
   the messenger (`answer.py`), from the Mac or the phone; then "Your answer: …" stands in its place until the
-  session's next step. One the session did not get keeps the question and the row says why. One Claude Code holds
+  session's next step. Its message carries the answer's mark: a send that timed out is tried again, then typed
+  into the session's window, and the same answer pressed again is not sent again once the session's log holds it.
+  One the session did not get keeps the question, your words stay in its box (after a reload too), and the row says
+  why; a session that is gone says to press Resume. One Claude Code holds
   for your approval: the row says "Approve your answer in its session", amber, and Errors says where. A step clears
   only a question its own run asked: one asked before the session started again stays, with its box.
 - A story built as itself: its session works its subtasks one after another and reports each step and question under

@@ -27,7 +27,7 @@ PUSH = "pr"                                            # the step before the pus
 Change = Union[dict, Callable[[dict], dict]]            # a record's change, or what gives it from the record kept
 LONGEST = 500                                          # characters of a question: one question, not a report
 # your answer to its question (answered()): none once the session takes a next step or asks again
-ANSWERED = {"asked": None, "answer": None, "answeredAt": None, "answerHeld": None}
+ANSWERED = {"asked": None, "answer": None, "answeredAt": None, "answerHeld": None, "unsent": None}
 
 
 def folder(state_dir: str, key: str) -> str:
@@ -82,7 +82,15 @@ def answered(state_dir: str, key: str, question: str, text: str, at: datetime, h
     holds the message for your approval): kept in the question's place. False, nothing kept, when the session moved
     on meanwhile (another question, or it took it back)."""
     return _write(state_dir, key, {"question": None, "askedAt": None, "asked": question, "answer": text,
-                                   "answeredAt": at.strftime(clock.STAMP), "answerHeld": held or None},
+                                   "answeredAt": at.strftime(clock.STAMP), "answerHeld": held or None,
+                                   "unsent": None},
+                  when=lambda kept: kept.get("question") == question) is not None
+
+
+def unsent(state_dir: str, key: str, question: str, text: str) -> bool:
+    """Your answer to `question` that did not reach the session: kept, so the card's box holds it till it arrives
+    (answered() drops it, and so does a new question). False when it asks another question meanwhile."""
+    return _write(state_dir, key, {"unsent": {"question": question, "text": text}},
                   when=lambda kept: kept.get("question") == question) is not None
 
 

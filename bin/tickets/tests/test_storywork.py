@@ -77,6 +77,7 @@ class StoryRow(Setup):
         work.ask(self.state, "ABC-12", "Does the retry count the first try?", T0 + timedelta(hours=5))
         self.assertEqual(answer.answer(self.kit_, self.state, self.acts, "ABC-12", "Yes"), (200, {"ok": True}))
         self.assertEqual(self.acts.messages, [("s1", answer.ANSWER.format(
+            mark=answer.mark("ABC-12", "Does the retry count the first try?", "Yes"),
             question="Does the retry count the first try?", text="Yes", key="ABC-12"))])
         self.assertEqual(work.record(self.state, "ABC-12")["answer"], "Yes")
         shown = self.shown()

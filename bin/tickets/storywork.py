@@ -13,7 +13,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from tickets import read, work  # noqa: E402
 
-TOLD = ("question", "askedAt", "asked", "answer", "answeredAt", "answerHeld")   # a question's and its answer's names
+TOLD = ("question", "askedAt", "asked", "answer", "answeredAt", "answerHeld", "unsent")   # a question's, its answer's
 
 
 def keys(state_dir: str, story: str, record: dict) -> list:

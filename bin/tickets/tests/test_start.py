@@ -61,14 +61,15 @@ class FakeActs:
 
     def __init__(self, told=("sent", "")):
         self.launched, self.messages, self.told, self.gone, self.closed, self.prompts = [], [], told, {}, [], set()
-        self.moves, self.moved = [], None                 # Build it's switch: its texts; the new fields (None: none)
+        self.moves, self.moved, self.marks = [], None, []   # Build it's switch: its texts, its new fields; tell's marks
         self.dialogs, self.pressed, self.takes = {}, [], True   # {session: its open dialog}; the keys pressed; taken
 
     def launch(self, config, story):
         self.launched.append((config["state_dir"], story))
 
-    def tell(self, config, record, text):
+    def tell(self, config, record, text, once=""):
         self.messages.append((record["session"], text))
+        self.marks.append(once)
         return self.told
 
     def switch(self, config, record, text, story):

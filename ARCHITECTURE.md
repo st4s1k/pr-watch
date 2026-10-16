@@ -376,6 +376,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/ticketread.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketroot.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketnames.py` | `bin/devsession/` | the dev session |
+| `bin/ticketsend.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketsession.py` | `bin/devsession/` | the dev session |
 | `bin/ticketstart.py` | `bin/tickets/` | tickets, the rest |
 | `bin/tiekey.py` | `bin/devsession/` | the dev session |

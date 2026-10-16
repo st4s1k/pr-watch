@@ -95,9 +95,12 @@ def steps(said: dict, pr: dict | None, tone: str) -> list:
 
 
 def question(said: dict) -> dict | None:
-    """{"text", "answer": your answer's line or None (then the box)}, or None when it asks nothing."""
+    """{"text", "answer": your answer's line or None (then the box, "unsent": your words back in it when they did not
+    reach the session)}, or None when it asks nothing."""
     if said.get("question"):
-        return {"text": said["question"], "answer": None}
+        unsent = said.get("unsent") or {}
+        return {"text": said["question"], "answer": None,
+                **({"unsent": unsent["text"]} if unsent.get("question") == said["question"] else {})}
     if said.get("answer"):
         held = " · approve it in its session" if said.get("answerHeld") else ""
         return {"text": said.get("asked") or "", "answer": f"Your answer: {said['answer']}{held}"}

@@ -12,12 +12,18 @@ session (the first to hear becomes it: bin/ticketsession.py). After PR Watch's o
 of yours on the branch whose checkout lacks that push first hears to pull it, once (bin/pullnote.py). With Enable
 Auto-fix off, or the PR's own off, nobody hears anything (pr-watch tells your sessions nothing by itself).
 
+It answers within LIMIT s: Claude Code holds the prompt until it ends, and a message from another session too, so a
+read that stalls (a GitHub read, a lock) is left for that prompt, the next one tries again, and Errors says so once
+per folder (bin/errors/: a count). Seen 2026-10-16: a ticket's session sat in "running UserPromptSubmit hook · 2m
+19s" and PR Watch's send of your answer to it timed out.
+
     threadhint.py <session id> <folder>    prints the findings, or nothing
 """
 import json
 import os
 import re
 import sys
+import threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -37,6 +43,8 @@ from thread import api as thread  # noqa: E402
 HEARD = "heard.json"                                   # in the state folder: {"<repo>#<PR> <head>": {session: when}},
 #                                                        and "<repo>#<PR>@pull <sha>" for the note to pull
 FROM = " (from pr-watch's hook)"
+LIMIT = 4                                              # s the hook may take: Claude Code waits on it at each prompt
+SOURCE = "Claude sessions"                             # the Errors panel's source of a hook out of time
 
 
 def pr_on_branch(config, repo, branch, fixing):
@@ -121,12 +129,38 @@ def told(config, repo, number, review, session, folder, branch, now, key):
                          fixer=devcheckouts.fixer(config, repo["name"], number, here))
 
 
+def within(work, limit=None):
+    """work()'s answer ("" when it raised), or None when it takes longer than `limit` s (LIMIT): it is left running,
+    unwaited, and ends with the hook's process."""
+    said = []
+
+    def run():
+        try:
+            said.append(work())
+        except (Exception, SystemExit):                   # SystemExit: no config yet
+            said.append("")
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(LIMIT if limit is None else limit)
+    return said[0] if said else None
+
+
+def out_of_time(config, folder):
+    """Errors records the hook that ran out of time, once per folder."""
+    prwatch.report(SOURCE, "warning", f"pr-watch's prompt hook took over {LIMIT} s in {folder}: its findings were left "
+                   "for that prompt", fix_hint="The next prompt tries again. A slow GitHub or git read, or a file "
+                   "another process holds, stalls it.", state_dir=config["state_dir"], group=f"prompt hook {folder}")
+
+
 def main():
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     session = re.sub(r"[^A-Za-z0-9._-]", "_", sys.argv[1])[:128]
     try:                                                  # every prompt of every session runs it: silent on any failure
-        said = line(prwatch.load(), session, sys.argv[2])
+        config = prwatch.load()
+        said = within(lambda: line(config, session, sys.argv[2]) or "")
+        if said is None:
+            out_of_time(config, sys.argv[2])
     except (Exception, SystemExit):                       # SystemExit: no config yet
         return
     if said:

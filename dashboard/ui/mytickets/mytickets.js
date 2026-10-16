@@ -16,7 +16,8 @@
 // before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
 // story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
 // session is on it", "You claimed it", "Branch ABC-123-void on origin", dim words with a hover. Else Start on a To Do
-// ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes) and draws
+// ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes, Send's
+// retry and its window up to five) and draws
 // the tab it gives; one refused says why on the row. Send's box leaves the card at once: the card says your answer
 // is sending meanwhile (ui/ticketcard/). A click elsewhere on a row PR Watch's session holds opens its
 // card under it (ui/ticketcard/: each question and your answer, a choice of Claude Code's question dialog in its

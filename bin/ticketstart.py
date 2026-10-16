@@ -46,6 +46,7 @@ import ticketfacts  # noqa: E402
 import ticketflow  # noqa: E402
 import ticketgoon  # noqa: E402
 import ticketmine  # noqa: E402
+import ticketsend  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
@@ -288,10 +289,10 @@ class Acts:
     def launch(self, config, story):
         spawn(config, story)
 
-    def tell(self, config, record, text):
-        """Build it, through the messenger (core/messenger.py), to the session's own socket."""
-        return reviews.send(config, {"name": record.get("name"), "session": record.get("session"),
-                                     "cwd": record.get("where")}, text)
+    def tell(self, config, record, text, once=""):
+        """Build it, through the messenger (core/messenger.py), to the session's own socket; your answer (`once`: its
+        mark) tried again and by its window till it arrives, once (bin/ticketsend.py)."""
+        return ticketsend.tell(config, record, text, once)
 
     def switch(self, config, record, text, story, hands=None, now=None):
         """Build it where Settings' "Building a ticket" names another model or effort than the session runs on: its

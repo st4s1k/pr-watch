@@ -54,6 +54,16 @@ shows it before an update and in "What's new". The sections from before the firs
   still says approved.
 - **Changed** An approval PR Watch gave by itself on a teammate's side no longer lets Merge merge.
 
+### A drop under a minute shows nothing
+- **Changed** A network drop shorter than a minute no longer shows "Can't reach GitHub". Opening the lid or switching
+  to a hotspot often drops the VPN for 30 to 45 s, and PR Watch goes on by itself.
+- **Changed** The header's "Paused · can't reach GitHub since 12:36" now shows once the drop has lasted a minute.
+  So do the amber banner, the cover, the menu-bar panel's line and the menu-bar icon.
+- **Changed** The pause's info record in Errors is also written only once the drop has lasted a minute. A shorter
+  drop leaves only its two lines in `actions.log`.
+- **Changed** Checks, reviews, rebases and the update check still wait from the first failure, as before. The page
+  keeps its last cards meanwhile.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

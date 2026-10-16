@@ -785,6 +785,7 @@ def status():
     data = cards()
     data["loading"] = bool(data["repos"]) and all(repo.get("waiting") for repo in data["repos"])
     config = settings_now()             # switches change config.json while the server runs
+    data["repos"], health = netpause_api.page(WATCH_DIR, prwatch.clock(), data["repos"], prwatch.read_health(config))
     by_name = {repo["name"]: repo for repo in config["repos"]}
     done_today = prwatch.auto_today(config)
     events = event_lines()
@@ -842,8 +843,7 @@ def status():
              "every": len(broken) == len(repos) > 1,     # one line then, not every repo's name
              "hosts": sorted({repo.get("host") for repo in broken} - {None}), "since": failing_since(broken)}
     data.update({"title": config["title"], "watcher": w,
-                 "health": health_of(w, dict(prwatch.read_health(config), paused=netpause_api.current(WATCH_DIR)), fetch=fetch,
-                                     looks=int(config.get("update_check_interval") or 0) > 0, hosts=hosts),
+                 "health": health_of(w, health, fetch=fetch, looks=int(config.get("update_check_interval") or 0) > 0, hosts=hosts),
                  "timeline": timeline[:80], "now": stamp(), "update": update_info(), "configured": config_exists(),
                  "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
                  if broken else None,
@@ -891,7 +891,7 @@ def menu_summary():
     waiting = [(repo["name"], number) for repo in config["repos"]
                for number in (health.get(repo["name"]) or {}).get("waiting") or []]
     since = (w["off"] or {}).get("since")                # the icon's tooltip: "shut down since 21:50"
-    return {"configured": config_exists(), "off": bool(w["off"]), "paused": netpause_api.on(WATCH_DIR),   # no network
+    return {"configured": config_exists(), "off": bool(w["off"]), "paused": bool(netpause_api.shown(WATCH_DIR, now)),
             "since": prwatch.when(since) if since else None, "manual": not w["interval"], "checking": w["checking"],
             "interval": w["interval"], "presets": [{"seconds": s, "text": intervals.text(s)} for s in intervals.PRESETS],
             "critical": prwatch.errors_summary(WATCH_DIR)["worst"] == "critical",

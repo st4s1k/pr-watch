@@ -33,7 +33,8 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   state and the counts: the question, one short line, then its answers as menu rows, Cancel last. ↵ picks the one
   marked ↵, esc or a click outside cancels, ↑ ↓ move between them; Shut down and Quit are red.
 - **The state**, between two thin lines: "2 min ago" (in Manual too), "Checking", "no check yet",
-  "Paused · can't reach GitHub since 12:36" (the menu-bar icon dims, as in Manual), "Can't reach …", in full, on a second line when long (the dot stays on the first line). As the panel opens it says "Updating…" until fresh data comes (3 s at most),
+  "Paused · can't reach GitHub since 12:36" (the menu-bar icon dims, as in Manual; both once the drop has lasted a
+  minute, a shorter one shows nothing), "Can't reach …", in full, on a second line when long (the dot stays on the first line). As the panel opens it says "Updating…" until fresh data comes (3 s at most),
   never an old "data from".
 - **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some have open findings). A click
   on one shows its PRs under it; it opens nothing.

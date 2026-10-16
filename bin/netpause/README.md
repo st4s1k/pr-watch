@@ -16,10 +16,12 @@ is a pause, not errors".
 
 | Hook point | What it does |
 |---|---|
-| `errors.held` | the first failure of a check that can't reach a place pauses, and is that place's one record (info); while paused, any other failure whose message means the network is kept out. The update check's failure alone pauses nothing. |
+| `errors.held` | the first failure of a check that can't reach a place pauses, and is that place's one record (info), held until the pause is a minute old (the health check writes it then; a shorter pause leaves none); while paused, any other failure whose message means the network is kept out. The update check's failure alone pauses nothing. |
 
 `api.py` also gives what other parts read or call: `on`, `current`, `due` (the watcher's tick), `ended` (when the
-last pause ended), `tried` (a health check's result: green ends the pause), `end`, `pause_for_claude` (Claude's servers
+last pause ended), `shown` (the pause once it is a minute old: what the header, the panel and the menu-bar icon
+show), `page` and `seen_health` (the cards and health.json without the failures of a drop under a minute:
+`unseen.py`), `tried` (a health check's result: green ends the pause), `end`, `pause_for_claude` (Claude's servers
 do not answer), `offline` and `cut_off` (the words that mean the network, in a failure's message and on a review
 session's screen), `text` and `chip` (the one line), `HINT`, and `counted_from` and `uncounted` (a review's time
 limit counts only awake, unpaused time).
@@ -33,8 +35,9 @@ watcher line).
 
 ## The files it owns
 
-- `<state_dir>/paused.json`: while paused `{"since", "triedAt", "sinceAwake", "waitingFor", "groups"}`; between two
-  pauses `{"pausedAwake", "endedAt"}`: the awake seconds of every pause so far, and when the last one ended.
+- `<state_dir>/paused.json`: while paused `{"since", "triedAt", "sinceAwake", "waitingFor", "groups", "held"}`
+  (held: the records waiting for the pause's first minute); between two pauses `{"pausedAwake", "endedAt",
+  "lastSince"}`: the awake seconds of every pause so far, and when the last one ended and began.
 
 ## Its tests
 

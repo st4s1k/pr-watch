@@ -322,13 +322,15 @@ def ticket_sessions(config, repo_name, number, found, look=None):
 def forget(config, repos):
     """The threads, debates, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read
     well (repos: the last read's, each with "mine"), and the wait marks no open PR's story has (bin/waitmark.py).
-    Returns what to log."""
+    A PR of yours open and not seen before is met first: its Auto-fix on while New PRs start with Fix on
+    (bin/myprs/autofix.py). Returns what to log."""
     well = [repo for repo in repos
             if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo]
+    myprs.meet_auto_fixes(config, [(repo["name"], pr["number"]) for repo in well for pr in repo["mine"] or []])
     cleared = waitmark.forget(config, well if len(well) == len(repos) else None)
     read = {repo["name"]: {pr["number"] for pr in repo["mine"] or []} for repo in well}
     kept = set(thread.read(config["state_dir"])) | set(settle.read(config["state_dir"])) \
-        | set(myprs.auto_fixes(config)) | set(devtell.read(config)) | set(fixpush.read(config["state_dir"]))
+        | set(myprs.known_auto_fixes(config)) | set(devtell.read(config)) | set(fixpush.read(config["state_dir"]))
     gone = sorted(key for key, (repo_name, number) in ((key, thread.pr_of(key)) for key in kept)
                   if repo_name in read and number not in read[repo_name])
     if not gone:

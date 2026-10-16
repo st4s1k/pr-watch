@@ -23,6 +23,14 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** Settings › Tickets no longer has "Build by itself up to (points)". A `config.json` that still has
   `tickets.build_max_points` loads as before, and the key goes at the next save.
 
+### New PRs of yours start with Fix and Push on, so the flow does not stall after the draft PR
+- **Added** A new PR of yours now gets its own Auto-fix on the moment PR Watch first sees it. Its findings,
+  comments and failing checks reach its session with nobody pressing anything.
+- **Added** **New PRs start with Fix on** in Settings › My PRs (`auto_fix.new_prs`), on by default. Off, a new PR's
+  Auto-fix waits for you, as before.
+- **Changed** **Enable Auto-fix** (`auto_fix.on`) is now on by default. A PR you turn off on its card stays off.
+- **Changed** The PRs open when you update keep what they had: the update turns nothing on by itself.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

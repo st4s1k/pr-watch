@@ -785,5 +785,44 @@ class Carry(unittest.TestCase):
         self.assertEqual(messenger.verdict(mock.Mock(stdout="", stderr="boom", returncode=1)), ("failed", "boom"))
 
 
+class NewPrsStartWithFixOn(unittest.TestCase):
+    """A PR of yours first seen at a check (threadcarry.forget) starts with its Auto-fix on while New PRs start with
+    Fix on (Settings › My PRs, on by default), so its findings reach its session with nobody pressing anything. The
+    maintainer, 2026-10-13: "my tickets flow enabled starts everything, with auto fix on that pr enabled"."""
+
+    setUp, save_review, look, send, run_once = Carry.setUp, Carry.save_review, Carry.look, Carry.send, Carry.run_once
+
+    def met(self, *numbers):
+        threadcarry.forget(self.config, [{"name": "api", "mine": [{"number": number} for number in numbers]}])
+
+    def start(self, **switches):
+        os.remove(myprs.autofix.path(self.config))           # nothing turned on by hand: the PR is new
+        self.config["auto_fix"] = dict({"on": True}, **switches)
+        self.met()                                            # the first check: no PR of yours open yet
+        self.met(199)                                         # the ticket's session opened its PR
+
+    def test_a_new_pr_starts_with_fix_on_and_its_findings_reach_its_session(self):
+        self.start()
+        self.assertTrue(myprs.auto_fix_on(self.config, "api", 199))
+        self.run_once()
+        self.assertEqual([name for name, _ in self.sent], ["API-12"])
+        self.assertIn("f1 · src/retry.py:42", self.sent[0][1])
+        self.assertIn("git add", self.sent[0][1], "to fix and stage, as with Auto-fix turned on by hand")
+
+    def test_with_the_switch_off_a_new_pr_stays_off(self):
+        self.start(new_prs=False)
+        self.assertFalse(myprs.auto_fix_on(self.config, "api", 199))
+        self.run_once()
+        self.assertEqual(self.sent, [], "off: as before, nothing by itself")
+
+    def test_a_pr_turned_off_by_hand_is_not_turned_on_again(self):
+        self.start()
+        myprs.put_auto_fix(self.config, "api", 199, False, "dashboard: its My PRs card")
+        self.met(199)
+        self.assertFalse(myprs.auto_fix_on(self.config, "api", 199))
+        self.run_once()
+        self.assertEqual(self.sent, [])
+
+
 if __name__ == "__main__":
     unittest.main()

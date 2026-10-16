@@ -251,12 +251,14 @@ row, its name after its switch; every phone keeps the row.
 pr-watch tells your PR's ticket's Claude session its findings, and carries what that session and the review say
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
-- **Fix**, the flow's second step (Enable Auto-fix; off by default; `auto_fix.on`), sends nothing
-  itself: on, each card with open findings gets its own **Auto-fix** switch, at the left of its bar, off until you turn it on;
-  one you turned on stays there, also with nothing open, until you turn it off (kept in the state folder,
+- **Fix**, the flow's second step (Enable Auto-fix; on by default; `auto_fix.on`), sends nothing
+  itself: on, each card with open findings gets its own **Auto-fix** switch, at the left of its bar. A new PR of yours
+  starts with it on, the moment PR Watch first sees it, while **New PRs start with Fix on** is on (Settings → My PRs,
+  on by default): the PR your ticket's session opens is fixed and pushed with nobody pressing anything. A PR you turn
+  off stays off. One that is on stays there, also with nothing open, until you turn it off (kept in the state folder,
   `autofix.json`). The **?** after a card's switch, or a flow step's name, says what it does on and off, and its
   default.
-- A card's **Auto-fix**, off (the default): pr-watch tells that PR's sessions nothing by itself, so you read its
+- A card's **Auto-fix**, off: pr-watch tells that PR's sessions nothing by itself, so you read its
   findings and mark what you do not want first; **Send to my session** is yours and still tells the ticket's
   session, which lists the findings and asks you before it changes anything. Turned on: its open findings (none
   marked Done, Not relevant, Left as is or fixed locally) go to the ticket's session now (while its review

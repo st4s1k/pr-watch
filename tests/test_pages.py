@@ -3526,7 +3526,7 @@ class Pages(unittest.TestCase):
                         "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
-            "mine": ["auto_merge.method"],
+            "mine": ["auto_fix.new_prs", "auto_merge.method"],
             "tickets": ["instrField", "tickets.at_once"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],

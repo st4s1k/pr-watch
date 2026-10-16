@@ -32,9 +32,9 @@ class Words(unittest.TestCase):
         found = {key: row["text"].rsplit("\n", 1)[1] for key, row in api.switch_words().items()}
         self.assertEqual(found, {"auto_review": "On by default.", "notifications": "On by default.",
                                  "working_hours": "Off by default.", "auto_rebase": "Off by default.",
-                                 "mine_review": "On by default.", "auto_fix": "Off by default.", "auto_push": "On by default.",
+                                 "mine_review": "On by default.", "auto_fix": "On by default.", "auto_push": "On by default.",
                                  "auto_merge": "Off by default.", "repo_auto_review": "On by default.",
-                                 "pr_auto_fix": "Off by default.", "pr_auto_push": "On by default.",
+                                 "pr_auto_fix": "On by default.", "pr_auto_push": "On by default.",
                                  "ticket_plan": "Off by default.", "ticket_build": "Off by default.",
                                  "ticket_ready": "Off by default."})
 

@@ -6,13 +6,16 @@
                                         own by its name: errors.tests, errors.tests.test_plugin)
 
 A job is a part of one test class: every class is cut into parts of at most PART tests, dealt out in turn (the
-1st test to part 1, the 2nd to part 2 ...), so no module and no class sets the wall time. A class with a shared
+1st test to part 1, the 2nd to part 2 ...), so no module and no class sets the wall time; a class that runs whole
+(below) starts first, before the parts, so it does not either. A class with a shared
 fixture (setUpClass) sets it up once per part, so its parts are larger (SHARED_PART): its dashboard starts once per
-part, with the cards' read before it. install.sh runs once per starting state for the whole run and every other part
-gets a copy of it (tests/installs.py, PR_WATCH_TEST_INSTALLS from tests/run.sh), and a part starts one Chrome, each
-test's page a private window of its own (tests/browser.py). The jobs start in the listing's order, at most TEST_JOBS
-at once: by default the CPU count minus one; TEST_JOBS=1 runs them one after the other. Each test's seconds are
-written down (tests/slowest.py): tests/run.sh names the slowest after the run.
+part, with the cards' read before it. A class whose tests only read (tests/readonly.py: each test is checked for what
+it left) is one part: its sandbox and its dashboard once for the whole class. install.sh runs once per starting
+state for the whole run and every other part gets a copy of it (tests/installs.py, PR_WATCH_TEST_INSTALLS from
+tests/run.sh), and a part starts one Chrome, each test's page a private window of its own (tests/browser.py). The
+jobs start in the listing's order, at most TEST_JOBS at once: by default the CPU count minus one; TEST_JOBS=1 runs
+them one after the other. Each test's seconds are written down (tests/slowest.py): tests/run.sh names the slowest
+after the run.
 
 Each job has a folder of its own inside this process's TMPDIR: its TMPDIR, with its HOME in it (no test sees the
 real home folder). It is removed when the job leaves it empty; anything left stays there, and tests/run.sh, which
@@ -75,7 +78,8 @@ def listing(names):
                 failed = name or test.id()[len(FAILED_LOAD):]
                 print(json.dumps({"id": failed, "class": failed}))
             else:
-                print(json.dumps({"id": test.id(), "class": test.id().rsplit(".", 1)[0], "shared": shared(test)}))
+                print(json.dumps({"id": test.id(), "class": test.id().rsplit(".", 1)[0], "shared": shared(test),
+                                  **({"whole": True} if whole(test) else {})}))
 
 
 def feature_tests():
@@ -102,20 +106,28 @@ def shared(test):
     return type(test).setUpClass.__func__ is not unittest.TestCase.setUpClass.__func__
 
 
+def whole(test):
+    """True when the test's class only reads (tests/readonly.py ReadOnly): it runs as one part."""
+    return getattr(type(test), "WHOLE", False)
+
+
 def plan(tests, part=PART, shared_part=SHARED_PART):
     """[(label, [test ids])]: each class cut into parts of at most `part` tests, `shared_part` for a class with a
-    shared fixture, in the listing's order."""
+    shared fixture, in the listing's order; a class that only reads is one part, and those come first."""
     classes, sizes = {}, {}
     for test in tests:
         classes.setdefault(test["class"], []).append(test["id"])
-        sizes[test["class"]] = shared_part if test.get("shared") else part
-    jobs = []
+        sizes[test["class"]] = None if test.get("whole") else shared_part if test.get("shared") else part
+    wholes, jobs = [], []
     for name, ids in classes.items():
-        count = -(-len(ids) // sizes[name])
         label = name[len("tests."):] if name.startswith("tests.") else name
+        if sizes[name] is None:
+            wholes.append((label, ids))
+            continue
+        count = -(-len(ids) // sizes[name])
         for index in range(count):
             jobs.append((f"{label} {index + 1}/{count}" if count > 1 else label, ids[index::count]))
-    return jobs
+    return wholes + jobs
 
 
 def counts(output):

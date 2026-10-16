@@ -2795,6 +2795,21 @@ shipped is in `CHANGELOG.md`.
   140), and "Chrome did not answer in time" at load 50 to 70 failed the last five full runs on 2026-10-04. The repos
   (2026-10-06, "44 min for the full suite? even our services run under 15 min"): test_update made them for each of
   its 70 tests, about 2.5 s; a copy takes about 0.3.
+- **A test class whose tests only read shares one sandbox and one dashboard; a test that writes gets its own.** A
+  `ReadOnly` class (tests/readonly.py) makes its sandbox and starts its dashboard once in setUpClass, and
+  tests/parallel.py runs it as one part, so once per class, started before the other parts so it never ends the run
+  last; each test still opens its own page (a browser context).
+  After each test, its pages closed, the sandbox's files and the changes the fakes were asked for (the fake GitHub's
+  mutations.log, launchctl, tmux and brew calls that change something) must be as they were: a test that writes
+  fails, naming what it changed, and moves to a class with a sandbox per test. What a read writes by itself is no
+  change: a lock file, gh's kept answers (gh-etags), a fake's working folder, a fake's record of a call that only
+  reads. Cleanup stays per
+  test: a test that writes gets a fresh sandbox, deleted after it.
+  Why: the maintainer (2026-10-13): "can't we reuse stuff, move cleanup to the end of the test job instead of cleaning
+  up after each test?", then "yes" to one server per test class for tests that only read; cleanup stays per test, as
+  deleting a folder takes milliseconds and leftovers make tests flaky. A shared class's part of 12 tests started
+  its dashboard again for every part (test_components: 8 starts for 87 tests); its tests could leave a change for the
+  next one unnoticed (test_server.Dashboard: an error acknowledged, the setup's brew install).
 - **A flaky test is a bug: queued the same day, then fixed or deleted.** A test that fails in the full run and
   passes 3 of 3 alone does not block the release (the runner ships and names it in flaky.log) and becomes an S · bug
   queue item at once; a test flaky a second time is rewritten or deleted, never retried around.

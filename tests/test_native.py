@@ -17,6 +17,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import browser  # noqa: E402
 import pages  # noqa: E402
+from readonly import ReadOnly  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 from test_server import PRESETS  # noqa: E402
 
@@ -37,7 +38,7 @@ NAMELESS = """[...document.querySelectorAll('button, a[href], input, select, tex
   .map(el => el.outerHTML.slice(0, 120))"""
 
 
-class Page(unittest.TestCase):
+class Page(ReadOnly):
     """The dashboard in headless Chrome, as the app's window (a fake window.webkit) or as a browser tab."""
 
     @classmethod
@@ -46,9 +47,7 @@ class Page(unittest.TestCase):
         cls.addClassCleanup(cls.box.close)
         installed = cls.box.install()
         assert installed.returncode == 0, installed.stdout + installed.stderr
-        cls.proc, base, token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
-        cls.base, cls.token, cls.url = base, token, f"{base}/?t={token}"
-        Sandbox.settled(base, token)
+        cls.serve(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
 
     def page(self, before="", url=None, ready="document.querySelectorAll('.card').length > 0"):
         page = browser.Browser(self.box)
@@ -145,15 +144,6 @@ class Page(unittest.TestCase):
         page.wait("document.activeElement === $('cfgSearch')")
         self.assertFalse(page.js("prwatchMenu('reload')"), "nothing to do: the app beeps")
 
-    def test_the_app_window_paints_in_the_page_s_background(self):
-        """No white flash: the app keeps the page's background for the next start, also after a change of theme."""
-        page = self.page(APP)
-        page.wait("(window.told || []).some(m => m.painted)")
-        background = page.js("getComputedStyle(document.body).backgroundColor")
-        self.assertEqual(page.js("told.filter(m => m.painted).pop().painted"), background)
-        page.js("setTheme('ocean')")
-        page.wait(f"told.filter(m => m.painted).pop().painted !== {json.dumps(background)}")
-
     def test_every_control_has_a_name_voiceover_reads(self):
         page = self.page()
         self.assertEqual(page.js(NAMELESS), [], "the dashboard")
@@ -179,6 +169,29 @@ class Page(unittest.TestCase):
         self.assertLessEqual(resident, 60, "the server's resident memory, MB")
         heap = page.call("Runtime.getHeapUsage")["usedSize"] / 2 ** 20
         self.assertLessEqual(heap, 20, "the page's JS heap, MB")
+
+
+class Painted(unittest.TestCase):
+    """The app's window as Page draws it, in a sandbox of its own: a change of theme is kept by pr-watch
+    (state/ui.json), and a Page test after it would read it."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        installed = self.box.install()
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        _, _, _, self.url = self.box.serve(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+
+    page = Page.page
+
+    def test_the_app_window_paints_in_the_page_s_background(self):
+        """No white flash: the app keeps the page's background for the next start, also after a change of theme."""
+        page = self.page(APP)
+        page.wait("(window.told || []).some(m => m.painted)")
+        background = page.js("getComputedStyle(document.body).backgroundColor")
+        self.assertEqual(page.js("told.filter(m => m.painted).pop().painted"), background)
+        page.js("setTheme('ocean')")
+        page.wait(f"told.filter(m => m.painted).pop().painted !== {json.dumps(background)}")
 
 
 class Served(unittest.TestCase):

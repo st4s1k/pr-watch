@@ -241,7 +241,8 @@ Layout:
   on the board, `tests/sentences.ts`;
   the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check; the Python and bash parts'
   `python3 -m unittest discover -s tests -p 'test_*.py'`; the runner's parts in TypeScript, `node --test
-  runner/ts/tests/*.test.mjs`; name some to run only those). Each test part runs with a temp folder of its own: a
+  runner/ts/tests/*.test.mjs`; `strings`, PR Watch's check for personal and company strings, `../tests/strings.sh`, which
+  `git-hooks/pre-commit` runs on every commit too and `setup.sh` points git at; name some to run only those). Each test part runs with a temp folder of its own: a
   process or a folder it leaves there fails the run, named, and is stopped or deleted (`devboard/leftovers.sh`); the
   tests end what they start, also when they fail (`tests/cleanup.py`, `runner/ts/tests/tempdir.mjs`). Before them, once
   a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a

@@ -7,6 +7,7 @@ import tempfile
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+NOT_SHIPPED = ("dev/", "plugins/")                    # the dev tools and the ticket board: never in a release
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from updates import releasefiles  # noqa: E402
@@ -16,7 +17,7 @@ class Groups(unittest.TestCase):
 
     def test_every_tracked_file_is_in_exactly_one_group(self):
         tracked = subprocess.run(["git", "-C", REPO, "ls-files"], capture_output=True, text=True, check=True).stdout
-        for path in tracked.splitlines():
+        for path in (path for path in tracked.splitlines() if not path.startswith(NOT_SHIPPED)):
             with self.subTest(path=path):
                 self.assertIn(releasefiles.group(path), ("jobs", "app"), "add it to JOB_PATHS or APP_PATHS")
         for path in ("VERSION", "UPSTREAM", "skills.sha256"):           # written into the app by bin/build-app.sh

@@ -66,7 +66,8 @@ const TEST_LATER = '\n\nTEST FIRST, overrides steps 3 and 5 on running tests (th
   'the tests job tests each release beside the builds (its changed files\' tests, the full suite once a night) and ' +
   'queues what fails as bug items. Two ' +
   'exceptions: a move-out (its title starts "Move-out:") runs every test module that covers the code it moves, ' +
-  'before and after, big ones too (the maintainer, 2026-10-13); the item "The full suite runs in under 15 min" runs ' +
+  'after the move, big ones too, and each one that fails runs again alone on your base commit: one that fails there ' +
+  'the same way was broken before (the maintainer, 2026-10-13 and 2026-10-15); the item "The full suite runs in under 15 min" runs ' +
   'tests, as its spec says.'
 
 // The build session's task, word for word as the bash said it: runner/prompt.md, then the runner's note

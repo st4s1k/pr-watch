@@ -204,6 +204,15 @@ class Start(Setup):
         self.assertEqual(self.start(kit, "ABC-8", {"ABC-8": {"session": "mine"}})[1]["message"], "Your session is on it",
                          "a session of yours still counts")
 
+    def test_resume_keeps_the_subtask_before_and_its_pr_so_its_worktree_and_base_stay(self):
+        kit = self.kit([row("ABC-8", "In Progress", "indeterminate")])
+        before = {"after": "ABC-7", "afterPr": {"number": 107, "branch": "abc-7-void", "linked": True}}
+        files.write_json(starts.path(self.state), {"ABC-8": {"key": "ABC-8", "repo": "web", "why": pick.FIRST,
+                                                              "state": "ended", **before}})
+        self.assertEqual(self.start(kit, "ABC-8", {}), (200, {"ok": True}))
+        kept = starts.kept(self.state)["ABC-8"]
+        self.assertEqual({name: kept.get(name) for name in before}, before)
+
     def test_a_done_ticket_starts_nothing_not_even_a_resume(self):
         kit = self.kit([row("ABC-8", "Done", "done")])
         self.assertEqual(self.start(kit, "ABC-8"), (404, {"ok": False, "message": "ABC-8 is done"}))

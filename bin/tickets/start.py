@@ -14,7 +14,7 @@ autobuild.py: its own Build it).
 
 A story's other subtask, while its session holds the story (starts.holds()), waits: Start keeps it in the record's
 "waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR is
-over. The tab's Start is a story's (storystart.py): it calls start() on each of its To Do subtasks of yours. A session
+open. The tab's Start is a story's (storystart.py): it calls start() on each of its To Do subtasks of yours. A session
 that ended, or a start that never finished, is found as the tab draws and after each check (sweep()): its row has
 Resume."""
 from __future__ import annotations
@@ -64,7 +64,7 @@ class Acts(Protocol):
         ...
 
     def close(self, config: dict, record: dict, why: str) -> None:
-        """The record's session ends, `why` its end: the story's next subtask takes its worktree."""
+        """The record's session ends, `why` its end: the story's next subtask takes its place, in its own worktree."""
         ...
 
     def mine(self, config: dict, key: str, repo: str, name: str, prompt: str) -> dict:
@@ -170,10 +170,11 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
             pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
     except ValueError as failure:
         return 409, no(str(failure))
-    told = {name: held[name] for name in ("build", "builtFor", "moved", "from") if again and name in held}
-                                                          # Build it said before, the Jira move made (a Resume makes
+    told = {name: held[name] for name in ("build", "builtFor", "moved", "from", "after", "afterPr")
+            if again and name in held}                    # Build it said before, the Jira move made (a Resume makes
                                                           # none again);
-                                                          # a move's old session, its start not done
+                                                          # a move's old session, its start not done; the subtask
+                                                          # before, its own worktree and its PR's branch
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
     planned = [other for other in held.get("byPlan") or [] if other in waiting]   # those Plan put there
     failed_plan = held.get("key") == key and held.get("state") == "failed" and held.get("auto") == BY_PLAN

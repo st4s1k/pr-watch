@@ -2400,16 +2400,22 @@ shipped is in `CHANGELOG.md`.
   off. Build it only tells the session, through the messenger. The row says each state; one that could not start has
   Start, one that ended has Resume, which keeps its repo. A story's subtasks go one at a time. Start on another one,
   while the story's session runs or its draft PR is open, makes the same checks; then it waits, and its row says
-  "Waits for ABC-11's PR". After each check of the watcher, once that PR merged or closed, or its ticket left you, the
-  next one starts: blockers first, then Jira's rank. A closed PR counts too, so a story never waits for a PR that will
-  not merge. A new session takes it in the same worktree, as the guard names one ticket; the one before ends first.
+  "Waits for ABC-11's PR". After each check of the watcher, once that PR is open (its step past `pr`; merged or closed
+  counts too), or its ticket left you, the next one starts: blockers first (Jira's Blocks or Depends link), then
+  Jira's rank. While that session still builds, before its PR, the others wait. A new session takes it in a worktree
+  of its own, `<repo>-<KEY>`, as the guard names one ticket, its folder and its branch; the one before ends first:
+  still one session at a time per story. Its base: the open PR's branch when the subtask needs it, else main. Jira
+  linking the two (depends on, or is blocked by) settles it in code: the first prompt says that branch is its base;
+  without a link the session looks whether its change needs code only that PR has, and never asks (pr-implement's
+  Branch step; its plan's `Base:` line says which and why). When the base PR merges, PR Watch's rebase and retarget
+  move the stacked PR onto main, as for any PR of yours built on another.
   Before the push, `step <KEY> pr` asks Jira whether the ticket is still yours. Reassigned, Done, or out of the active
   sprint it was in at its start: the session stops there and keeps its branch, worktree and plan, and the row says
   why. A Jira that does not answer leaves it to the kept read.
   Why: specs/mytickets.md (part 2), after a critic and a rival designer argued over the first draft: one session
   per story, a plan before the build, the one Jira move at the build "so your team and a second PR Watch see it
-  taken", the subtasks in order, "the next one only once the previous PR is merged", and a ticket that leaves you
-  stopped "before the push". The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
+  taken", the subtasks in order, "the next one only once the previous PR is merged" (until 2026-10-15, below), and a
+  ticket that leaves you stopped "before the push". The maintainer, 2026-10-09: "I'll leave it up to you to improve and brainstorm about it".
   Then (2026-10-12) Start takes the story. Start, Resume and the ⋯ menu are on the story's row, never a subtask's;
   a subtask's row shows its own state and keeps Build it. Start on a story starts its session on the first of its To
   Do subtasks of yours (blockers first, then Jira's rank), and the others wait, as above (`bin/tickets/storystart.py`).
@@ -2453,6 +2459,11 @@ shipped is in `CHANGELOG.md`.
   goes on: "it can happen, a ticket can be reassigned", "but only if it is not currently in progress". "unless the
   ticket is in testing, it may be assigned to a tester, but it is still my responsibility". "make sure it's automated
   and not some prompting, I need robustness".
+  Then (2026-10-15) the next subtask starts once the PR before it is open, not merged: on API-4664, API-4815 waited
+  for API-4814's PR #107 to merge, and #107 waited for a teammate's review, one review wait per subtask. The
+  maintainer: "why wait?", then "yes queue it, but I need work done this week". Each subtask keeps its own worktree
+  and branch, so the PR before stays as it is while the next one stacks on it or starts from main
+  (`bin/tickets/subtasks.py`'s `after_pr()`, `bin/ticketstart.py`'s `base_said()`).
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

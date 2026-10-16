@@ -2607,11 +2607,11 @@ class Handler(BaseHTTPRequestHandler):
         if action in ("review-now", "review-mine"):
             turn, number = reviewpress.Turn(), str(request.get("pr"))  # its place in press order: taken first
             try:
-                said = reviewpress.review_now(str(repo or ""), int(number) if number.isdigit() else None, turn,
-                                              mine=action == "review-mine")
+                pressed = reviewpress.review_now(str(repo or ""), int(number) if number.isdigit() else None, turn,
+                                                 mine=action == "review-mine")   # not "said": that name is said()'s
             finally:
                 turn.finish()                             # a press refused before it had one: the next go on
-            ok, message, start, busy = reviewpress.front(settings_now(), f"{repo}#{number}", said, page, set_at_once)
+            ok, message, start, busy = reviewpress.front(settings_now(), f"{repo}#{number}", pressed, page, set_at_once)
             self.send(200 if ok else 400, {"ok": ok, "message": message, **busy, "status": status()})
             reviewpress.start_later(start)                # after the answer: the page never waits for a start
             return

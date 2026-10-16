@@ -128,6 +128,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_takeover.Takeover.test_pr_watchs_own_fixer_is_never_told_to_run_wait_or_unwait fails on v1.172.4
+- **Fixed** Nothing changes for you, only a test. Since v1.168.2 a story's session is kept per repo, as
+  `ABC-120 in api`. The test, written after that, still read it as `ABC-120`, and now reads it per repo.
+
 ### test_sessions fails on v1.172.4: 2 tests
 - **Fixed** Nothing changes for you, only two tests. One pushed a PR never reviewed, whose push is no news. It now
   marks the PR reviewed first, as its sibling test does.

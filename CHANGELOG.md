@@ -28,6 +28,13 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Fixed** Before, the review read neither the file nor the skills it names. So it could flag a PR title that
   follows your ticket rule, and one round went to settling it.
 
+### A clean private review asks your session for nothing
+- **Fixed** A private review that leaves nothing open now tells your session one plain line, with no ack asked and no
+  answer clock.
+- **Fixed** A second private review at the same head with nothing new, fixed or open tells your session nothing.
+  `actions.log` still says it ran.
+- **Fixed** `pr-watch-ctl.sh ack` with nothing open now exits 0 and says no ack is needed.
+
 ### A ticket's session ends once its PR merged
 - **Fixed** PR Watch's session on a ticket now ends once its PR merged. Before, it ran on, and its row
   said "Implementing" for days.

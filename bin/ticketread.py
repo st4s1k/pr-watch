@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """My tickets' read of Jira that a check claimed, in a process of its own (bin/tickets/read.py): the check goes on at
 once, and this process may outlive the watcher's. Each Jira request has its timeout (core/jira.py); a read that dies
-is taken over by a later check after read.STALE.
+is taken over by a later check after bin/tickets/read.py's STALE.
 
 Why: the maintainer, 2026-10-13, on a new ticket that took minutes to show: "just make it a part of check job", then
 "make sure requests are async, to avoid long executions of check".
@@ -14,14 +14,14 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
-from tickets import read  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 
 def main():
     args = sys.argv[1:]
     if len(args) != 3 or args[0] != "read":
         sys.exit(__doc__)
-    read.run(prwatch.HOST, prwatch.load(), args[1], args[2])
+    tickets.read_claimed(prwatch.HOST, prwatch.load(), args[1], args[2])
 
 
 if __name__ == "__main__":

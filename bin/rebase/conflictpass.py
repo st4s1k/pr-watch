@@ -5,7 +5,7 @@ here as an event (Decided): automatic review, the working hours, its repo's Auto
 in the conflicting files only) and the daily limit (counted), after the full reviews in its queue (bin/background.py:
 PR reviews, or My PRs for yours). The setting suggest_conflicts (global, per repo, per author: the settings' rules)
 off, or a Not reviewed PR: no pass (Not reviewed: no event either).
-The pass (a session with only the two commands below, Read, grep, rg, find, git's reads in its folder, bin/gitreads.py):
+The pass (a session with only the two commands below, Read, grep, rg, find, git's reads in its folder, bin/guard/gitreads.py):
 `watch-prs.py conflict-start` prints, per file, the PR's change, main's change since the PR's base and the merge's
 conflict hunks; the session writes its suggestions into one file; `watch-prs.py conflict-end` posts them as ONE PR
 comment (replacing its earlier one), or, on your own PR, keeps them for the My PRs card (nothing on GitHub). No lock,
@@ -21,8 +21,7 @@ import sys
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import gitreads  # noqa: E402
-import searchreads  # noqa: E402
+from guard import api as guard  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.log import one_line  # noqa: E402
@@ -116,18 +115,18 @@ class ConflictPass:
 
     @staticmethod
     def allowed_tools(own: str, spelled: Callable[[str], List[str]], here: str) -> List[str]:
-        """The session's whole list: the two commands (in `here`), reading and searching (bin/searchreads.py), git's
+        """The session's whole list: the two commands (in `here`), reading and searching (bin/guard/searchreads.py), git's
         reads in its folder, and writing only in its own folder."""
         watch = os.path.join(here, "watch-prs.py")
         return (["Read", "Grep", "Glob"]
                 + [f"Bash({start} {step} *)" for start in spelled(watch) for step in ("conflict-start", "conflict-end")]
-                + gitreads.allowed() + searchreads.allowed() + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
+                + guard.git_reads() + guard.searches() + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
 
     @staticmethod
     def denied_tools(spelled: Callable[[str], List[str]]) -> List[str]:
         """What it may never run, also after an allowed start: git's, grep's, rg's and find's options that run a command
-        or write a file (bin/searchreads.py)."""
-        return gitreads.denied() + searchreads.denied()
+        or write a file (bin/guard/searchreads.py)."""
+        return guard.git_reads_refused() + guard.searches_refused()
 
 
 def kind(host: Host, top: shortpasses.Top) -> ConflictPass:

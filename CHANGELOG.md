@@ -128,6 +128,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_layers.Layers.test_the_code_keeps_the_layers fails on v1.172.3
+- **Fixed** Nothing changes for you, only where code and tests live. The layer guard named nine imports that break
+  the map in `ARCHITECTURE.md`.
+- **Changed** The lists of git's reads and of the searches move into the guard, as `bin/guard/gitreads.py` and
+  `bin/guard/searchreads.py`. The conflict pass and the other launches take them through the guard's api.
+- **Changed** `bin/ticketread.py` reads Jira through My tickets' api, `read_claimed()`. Three tests that read the top
+  move to `tests/`: `test_teammerge.py` and `test_ticketrules.py`.
+
 ### test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in fails on v1.172.3
 - **Fixed** Nothing changes for you, only a test. It listed the host's addresses and settings from before three
   features added theirs.

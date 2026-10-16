@@ -37,9 +37,16 @@ def kept(state_dir: str) -> dict:
 
 
 def story_of(state_dir: str, key: str) -> str | None:
-    """The story of ticket `key` when the kept read has it as a subtask (search.story()), else None."""
-    row = next((one for one in kept(state_dir).get("rows") or [] if one.get("key") == key), None)
-    return search.story(row) if row else None
+    """The story of ticket `key` when the kept read has it as a subtask (search.story()), yours or one of the family
+    read's, else None."""
+    return stories(state_dir).get(key)
+
+
+def stories(state_dir: str) -> dict:
+    """{subtask: its story} of every subtask the kept read has, yours and the family read's: one read of the file."""
+    data = kept(state_dir)
+    return {row["key"]: search.story(row) for row in [*(data.get("family") or []), *(data.get("rows") or [])]
+            if search.story(row)}
 
 
 def site_of(config: dict) -> str:

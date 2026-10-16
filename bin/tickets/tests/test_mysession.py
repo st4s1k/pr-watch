@@ -53,6 +53,9 @@ class FakeActs:
     def prompted(self, record):
         return False
 
+    def dialog(self, record):
+        return None
+
 
 class Setup(unittest.TestCase):
     """A kit with a Jira login and a read of two tickets, and a home with two skills installed (one PR Watch's)."""

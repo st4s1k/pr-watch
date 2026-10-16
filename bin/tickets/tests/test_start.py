@@ -56,11 +56,13 @@ def refs(*names):
 
 class FakeActs:
     """start.Acts as said: `told` the status the messenger gives; `gone` the records whose session ended; `closed` the
-    sessions ended for the story's next subtask, with why."""
+    sessions ended for the story's next subtask, with why; `dialogs` the question dialog open in a session's window,
+    `pressed` the keys its window got."""
 
     def __init__(self, told=("sent", "")):
         self.launched, self.messages, self.told, self.gone, self.closed, self.prompts = [], [], told, {}, [], set()
         self.moves, self.moved = [], None                 # Build it's switch: its texts; the new fields (None: none)
+        self.dialogs, self.pressed, self.takes = {}, [], True   # {session: its open dialog}; the keys pressed; taken
 
     def launch(self, config, story):
         self.launched.append((config["state_dir"], story))
@@ -84,6 +86,13 @@ class FakeActs:
 
     def prompted(self, record):
         return record.get("session") in self.prompts
+
+    def dialog(self, record):
+        return self.dialogs.get(record.get("session"))
+
+    def press(self, record, keys):
+        self.pressed.append((record.get("tmux"), keys))
+        return self.takes
 
 
 class Setup(unittest.TestCase):

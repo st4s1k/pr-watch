@@ -1,8 +1,8 @@
 """A ticket's card (card.py), the words a click on its row opens: the state sentence and whose move it is for each
-state; the question with your answer box, or your answer once sent; the steps done, current (amber yours, blue its)
-and to come; the repo and why, the plan's first; the criteria with their status; Open terminal and Stop only while
-its session runs; and the row's card from own.lines() through view.line(). Pure words, and a temporary state folder
-for lines(); seconds."""
+state; each question with your answer box, or your answer once sent; Claude Code's dialog in its window; the steps done,
+current (amber yours, blue its) and to come; the repo and why, the plan's first; the criteria with their status; Open
+terminal and Stop only while its session runs; and the row's card from own.lines() through view.line(). Pure words, and
+a temporary state folder for lines(); seconds."""
 import os
 import shutil
 import sys
@@ -23,6 +23,8 @@ PLAN = {"repo": None, "why": None, "needs": None, "untested": None,
                      {"text": "A cancelled event voids its markets", "test": None, "status": "planned"},
                      {"text": "Bets are never settled twice", "test": "T.c", "status": "test written"}]}
 PR = {"repo": "api", "number": 201, "draft": True}
+DIALOG = {"id": "toolu_1", "n": 0, "of": 1, "text": "Which base?", "header": "Base", "choices": ["main", "dev"],
+          "multi": False}
 
 
 def of(record=STARTED, pr=None, plan=PLAN, **said):
@@ -83,7 +85,7 @@ class OneTable(unittest.TestCase):
             {"step": "plan", "question": "q"}, {"step": "plan", "answer": "a"}, {"step": "plan", "answer": "a",
                                                                                "answerHeld": "h"},
             {"step": "test", "stopped": "reassigned"}]
-        records = [STARTED, dict(STARTED, build="t"), dict(STARTED, build="t", held="h"),
+        records = [STARTED, dict(STARTED, build="t"), dict(STARTED, build="t", held="h"), dict(STARTED, dialog=DIALOG),
                    *(dict(STARTED, state=state) for state in ("starting", "failed", "ended"))]
         for record in records:
             for one in said:
@@ -95,16 +97,24 @@ class OneTable(unittest.TestCase):
 class Parts(unittest.TestCase):
 
     def test_the_question_with_its_box_then_your_answer_in_its_place(self):
-        self.assertEqual(of(step="plan", question="Voided only?")["question"], {"text": "Voided only?", "answer": None},
+        self.assertEqual(of(step="plan", question="Voided only?")["questions"],
+                         [{"key": "ABC-8", "text": "Voided only?", "answer": None}],
                          "None: the page draws the box and Send")
-        self.assertEqual(of(step="plan", asked="Voided only?", answer="Both")["question"],
-                         {"text": "Voided only?", "answer": "Your answer: Both"})
-        self.assertEqual(of(step="plan", asked="Voided only?", answer="Both", answerHeld="held")["question"]["answer"],
-                         "Your answer: Both · approve it in its session", "the card's words while Claude Code holds it")
-        self.assertIsNone(of(step="plan")["question"])
+        self.assertEqual(of(step="plan", asked="Voided only?", answer="Both")["questions"],
+                         [{"key": "ABC-8", "text": "Voided only?", "answer": "Your answer: Both"}])
+        held = of(step="plan", asked="Voided only?", answer="Both", answerHeld="held")["questions"][0]["answer"]
+        self.assertEqual(held, "Your answer: Both · approve it in its session", "the card's words while Claude Code holds it")
+        self.assertEqual(of(step="plan")["questions"], [])
         for state in ("ended", "starting"):
-            self.assertIsNone(of(dict(STARTED, state=state), step="plan", question="Voided only?")["question"],
-                              f"{state}: no session hears an answer now, so no box")
+            self.assertEqual(of(dict(STARTED, state=state), step="plan", question="Voided only?")["questions"], [],
+                             f"{state}: no session hears an answer now, so no box")
+
+    def test_claude_codes_dialog_in_its_window_with_its_choices_while_it_runs(self):
+        got = of(dict(STARTED, dialog=DIALOG), step="build")
+        self.assertEqual((got["say"], got["owner"], got["tone"], got["dialog"]),
+                         ("It asks you in its window: pick an answer.", "Yours to answer.", "you", DIALOG))
+        self.assertIsNone(of(step="build")["dialog"])
+        self.assertIsNone(of(dict(STARTED, state="ended", dialog=DIALOG), step="build")["dialog"], "no window: none")
 
     def test_the_steps_done_green_the_current_one_amber_when_yours_blue_while_it_runs(self):
         self.assertEqual(steps(of(step="plan", question="Voided only?")),
@@ -148,7 +158,8 @@ class TheRowsCard(unittest.TestCase):
         work.step(state, "ABC-11", "plan", NOW)
         work.ask(state, "ABC-11", "Voided only?", NOW)
         got = own.lines(state, {})
-        self.assertEqual(got["ABC-11"]["card"]["question"], {"text": "Voided only?", "answer": None})
+        self.assertEqual(got["ABC-11"]["card"]["questions"],
+                         [{"key": "ABC-11", "text": "Voided only?", "answer": None}])
         self.assertNotIn("card", got["ABC-12"], "a ticket that waits has no session of its own yet")
         row = {"key": "ABC-11", "title": "t", "url": "u", "status": "To Do", "category": "new", "type": "Sub-task",
                "subtask": True, "priority": "", "parent": None, "points": None, "sprint": None}

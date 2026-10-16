@@ -19,7 +19,8 @@
 // ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes) and draws
 // the tab it gives; one refused says why on the row. Send's box leaves the card at once: the card says your answer
 // is sending meanwhile (ui/ticketcard/). A click elsewhere on a row PR Watch's session holds opens its
-// card under it (ui/ticketcard/: the question and your answer, the steps, the repo, the criteria, Stop),
+// card under it (ui/ticketcard/: each question and your answer, a choice of Claude Code's question dialog in its
+// window, the steps, the repo, the criteria, Stop),
 // Enter or Space too; on any other row it opens the ticket in Jira. On the Mac, a row's ⋯ at its right end
 // (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
 // ticket and its terminal here; Open terminal opens that session again while it runs. On a phone: key, title, what
@@ -55,17 +56,19 @@ const myTickets = (() => {
     if (got.ok && then) then();
     return {ok: !why, message: why};
   };
-  const sendAnswer = (key, asked, onAct) => async text => {   // Send on a card: the box goes at once
+  const sendAnswer = onAct => async (q, text) => {      // Send on a card, to the question of q.key: the box goes at once
+    const key = q.key, asked = q.text;
     sent[key] = {text, asked};
     const got = await press(key, "answer", onAct, {text})();
     if (got.ok) delete sent[key];
     else sent[key] = {text, asked, why: got.message};
     drawAgain();
   };
-  const sentFor = r => {                                // your answer to the card's question, if it still asks it
-    const yours = sent[r.key], q = r.card.question;
-    return yours && q && yours.asked === q.text ? yours : null;
+  const sentFor = q => {                                // your answer to a card's question, if it still asks it
+    const yours = sent[q.key];
+    return yours && yours.asked === q.text ? yours : null;
   };
+  const choose = (key, onAct) => (d, n) => press(key, "choose", onAct, {id: d.id, question: d.n, choice: n})();
   const yours = r => ({dataset: {term: r.key, ticket: r.key, mine: "1", title: `${r.key}: your session on it`},
     textContent: "Open terminal"});                     // Open terminal's button, for your session on the ticket
   const menu = (r, t) => t.local && r.menu && r.menu.length > 0 && html`<${ticketMenu.TicketMenu} k=${r.key} items=${r.menu}
@@ -83,8 +86,8 @@ const myTickets = (() => {
     const open = !!r.card && t.opened.has(r.key), flip = () => t.flip(r.key);
     const click = r.card ? event => { if (!inside(event)) flip(); } : go(r.url);
     return [rowLine(r, t, open, click, r.card && keyed(flip), sub), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
-      c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor(r)}
-      onAnswer=${r.card.question && sendAnswer(r.key, r.card.question.text, t.onAct)}
+      c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor}
+      onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)}
       onAct=${act => press(r.key, act, t.onAct)()}/>`,
       ...(r.subtasks && shows(r) ? r.subtasks.flatMap(s => row(s, t, true)) : [])];
   };

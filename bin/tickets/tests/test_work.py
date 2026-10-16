@@ -12,7 +12,8 @@ from datetime import datetime, timedelta, timezone
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from tickets import api, plan, work  # noqa: E402
+from core import files  # noqa: E402
+from tickets import api, plan, starts, work  # noqa: E402
 
 T0 = datetime(2026, 10, 9, 14, 41, tzinfo=timezone.utc)
 PLAN = """# ABC-7 · Cancel an order
@@ -53,6 +54,25 @@ class Folder(unittest.TestCase):
         self.assertEqual(kept["step"], "planned")
         self.assertNotIn("question", kept, "it moved on: the question went")
         self.assertNotIn("askedAt", kept)
+
+    def test_a_step_after_a_restart_keeps_the_question_asked_before_it(self):
+        """Bug (2026-10-16): a question asked on a story at 17:42 (lock timeout, A or B) went when the session started
+        again called `step <KEY> pr`: that run never heard it, and it still waited for the maintainer."""
+        api.step(self.state, "ABC-7", "build", T0)
+        api.ask(self.state, "ABC-7", "Lock timeout: A or B?", T0 + timedelta(minutes=1))
+        files.write_json(starts.path(self.state), {"ABC-7": {"key": "ABC-7", "state": "started",
+                                                             "at": "2026-10-09T18:00:00Z"}})   # started again
+        api.step(self.state, "ABC-7", "pr", T0 + timedelta(hours=4))
+        kept = api.work(self.state, "ABC-7")
+        self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
+                         ("pr", "Lock timeout: A or B?", "2026-10-09T14:42:00Z"), "the question stays, with its box")
+        files.write_json(starts.path(self.state), {"ABC-7": {"key": "ABC-7", "state": "starting",
+                                                             "at": "2026-10-09T19:00:00Z"}})   # Start pressed again
+        api.step(self.state, "ABC-7", "read", T0 + timedelta(hours=4, minutes=30))
+        self.assertEqual(api.work(self.state, "ABC-7")["question"], "Lock timeout: A or B?", "while it starts too")
+        api.ask(self.state, "ABC-7", "And the retry?", T0 + timedelta(hours=5))
+        api.step(self.state, "ABC-7", "pr", T0 + timedelta(hours=6))
+        self.assertNotIn("question", api.work(self.state, "ABC-7"), "one this run asked goes at its next step")
 
     def test_your_answer_takes_the_questions_place_until_its_next_step_or_question(self):
         api.step(self.state, "ABC-7", "plan", T0)

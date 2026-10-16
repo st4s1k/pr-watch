@@ -1,8 +1,9 @@
 """A ticket PR Watch's own session works on (Start on My tickets): its folder <state_dir>/tickets/<KEY>/. The session
 reports there with two commands (bin/ticketctl.py: pr-watch-ctl.sh step and ask), kept in session.json: {"step",
-"stepAt", "question", "askedAt"}; a new step clears the question, which it asked before it moved on. Your answer on
-the ticket's card (answer.py) takes the question's place: "asked" (the question), "answer", "answeredAt", and
-"answerHeld" while Claude Code holds it for your approval, until its next step or question. A ticket that left you
+"stepAt", "question", "askedAt"}; a new step clears the question, which it asked before it moved on, but not one asked
+before its session's start (starts.py's "at"): a session started again never heard it, and it still waits for you.
+Your answer on the ticket's card (answer.py) takes the question's place: "asked" (the question), "answer", "answeredAt",
+and "answerHeld" while Claude Code holds it for your approval, until its next step or question. A ticket that left you
 before the push (left.py) adds "stopped" (why) and "stoppedAt", until a next step. Its plan is plan.md
 beside it (plan.py reads it for the row and the card). Its notes.md is the session's alone. A session that moves to
 the repo your user named (repomove.py) starts over there: its plan, step and question go (moved()). A ticket you claimed
@@ -13,15 +14,17 @@ from __future__ import annotations
 import os
 import sys
 from datetime import datetime
+from typing import Callable, Union
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files  # noqa: E402
-from tickets import claims, fields, keys, plan, read  # noqa: E402
+from tickets import claims, fields, keys, plan, read, starts  # noqa: E402
 
 RECORD = "session.json"
 # where the session is, in order: "planned" says the plan is written and it waits for Build it
 STEPS = ("read", "plan", "planned", "build", "test", "pr")
 PUSH = "pr"                                            # the step before the push: the ticket must still be yours
+Change = Union[dict, Callable[[dict], dict]]            # a record's change, or what gives it from the record kept
 LONGEST = 500                                          # characters of a question: one question, not a report
 # your answer to its question (answered()): none once the session takes a next step or asks again
 ANSWERED = {"asked": None, "answer": None, "answeredAt": None, "answerHeld": None}
@@ -42,12 +45,26 @@ def worked(state_dir: str) -> set:
 
 
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
-    """The session starts step `name`: kept with its time; a question it asked before goes (it moved on), so does a
-    stop. Claimed when you claimed the ticket."""
+    """The session starts step `name`: kept with its time; a question this run of it asked goes (it moved on), so
+    does a stop. A question asked before the run's start stays: it waits for your answer. Claimed when you claimed the
+    ticket."""
     if name not in STEPS:
         raise ValueError(f"{name!r} is no step: one of {', '.join(STEPS)}")
-    return _change(state_dir, key, {"step": name, "stepAt": at.strftime(clock.STAMP), "question": None,
-                                    "askedAt": None, "stopped": None, "stoppedAt": None, **ANSWERED})
+    since = run_start(state_dir, key)
+
+    def change(kept: dict) -> dict:
+        before = bool(since and kept.get("askedAt") and kept["askedAt"] < since)
+        asked = {} if before else {"question": None, "askedAt": None}
+        return {"step": name, "stepAt": at.strftime(clock.STAMP), **asked, "stopped": None, "stoppedAt": None,
+                **ANSWERED}
+    return _change(state_dir, key, change)
+
+
+def run_start(state_dir: str, key: str) -> str | None:
+    """When the run of PR Watch's session that reports on ticket `key` started, or Start was pressed for it while it
+    starts (starts.holding()); None with none."""
+    _, record = starts.holding(state_dir, key, read.story_of(state_dir, key))
+    return record.get("at") if record and record.get("state") in starts.RUNNING else None
 
 
 def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
@@ -97,18 +114,20 @@ def record(state_dir: str, key: str) -> dict:
     return {**files.read_json(os.path.join(where, RECORD)), "plan": plan.read(text)}
 
 
-def _change(state_dir: str, key: str, change: dict) -> dict:
+def _change(state_dir: str, key: str, change: Change) -> dict:
     claims.hold(state_dir, key, read.story_of(state_dir, key))   # yours: nothing more of its session is kept
     return _write(state_dir, key, change)
 
 
-def _write(state_dir: str, key: str, change: dict, when=lambda kept: True) -> dict | None:
-    """The record with `change` (a None value drops its name), kept when `when(the record kept)` holds, else None."""
+def _write(state_dir: str, key: str, change: Change, when=lambda kept: True) -> dict | None:
+    """The record with `change` (a None value drops its name; a function of the record kept gives it), kept when
+    `when(the record kept)` holds, else None."""
     path = os.path.join(folder(state_dir, key), RECORD)
     with files.locked(path):
         kept = files.read_json(path)
         if not when(kept):
             return None
+        change = change(kept) if callable(change) else change
         kept = {name: value for name, value in {**kept, **change}.items() if value is not None}
         files.write_json(path, kept)
     return kept

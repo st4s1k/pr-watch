@@ -52,15 +52,6 @@ not answer, the Errors panel says so and the next check tries again. Off: PR Wat
 
 Key `tickets.in_progress_at_start`, default `true`.
 
-### Build by itself up to (points)
-
-**Build**, the second switch of My tickets' flow, builds a ready plan without your **Build it**, but only for a
-ticket of up to this many story points. A ticket with no points never builds by itself: it waits for you. The switch
-itself is `tickets.auto_build`, off by default. While it takes a plan, the row has no Build it: it says how long
-the plan has waited, in amber after 10 minutes inside the working hours.
-
-Key `tickets.build_max_points`, default `3`. Rule: a whole number of 0 or more.
-
 ### Sessions at once
 
 How many of PR Watch's sessions on your tickets may plan or build at the same time, 1 to 4. A session counts from its

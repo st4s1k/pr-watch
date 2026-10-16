@@ -1,5 +1,5 @@
 // ---------- Settings › Tickets, "Start in my session": the skill your own session on a ticket starts with ----------
-// One row at the section's end, after its two numbers, in their look: its name, a box to pick in (ui/dropdown/:
+// One row at the section's end, after its fields, in their look: its name, a box to pick in (ui/dropdown/:
 // None, then each skill installed in ~/.claude/skills but pr-implement), and its line. With a skill picked, each
 // row of My tickets gets ⋯ › Start in my session (ui/ticketmenu/): your own session on the ticket, with "Use the
 // <skill> skill: let's work on <KEY>", you drive it. The server keeps it (bin/tickets/mysession.py, "mine" in GET

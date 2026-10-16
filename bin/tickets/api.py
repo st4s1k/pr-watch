@@ -47,7 +47,7 @@ LOCAL = (INSTRUCTIONS + "/", MINE)                     # never from the phone: a
                                                        # session follows, a session opened on the Mac (LOCAL_ONLY)
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
 Facts = flow.Facts                                     # what My tickets' flow asks the top: working, waits_for
-RULES = flow.RULES                                     # Settings › Tickets' two numbers and their rules
+RULES = flow.RULES                                     # Settings › Tickets' number and its rule
 watched = pick.watched                                 # (config, name) -> the watched repo of that name, or None
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel

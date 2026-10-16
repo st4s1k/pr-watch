@@ -405,7 +405,7 @@ class Pages(unittest.TestCase):
                          ready="!!document.querySelector('#mySessionField[data-loaded]')")
         self.assertEqual(page.js("[...document.querySelectorAll('#sec_tickets > .field')].slice(-3)"
                                  ".map(f => f.querySelector('.name').textContent)"),
-                         ["Build by itself up to (points)", "Sessions at once", "Start in my session"])
+                         ["Testing statuses", "Sessions at once", "Start in my session"])
         choices = page.js("dropdown.choices(document.getElementById('f_mysession')).map(c => c.label)")
         self.assertEqual(choices[0], "None")
         self.assertIn("ticket-workflow", choices)
@@ -3514,7 +3514,7 @@ class Pages(unittest.TestCase):
                          ["General", "Checking", "Reviews", "My PRs", "Tickets", "Repos & rules", "Jira & references",
                           "Updates", "Claude Code", "Phone", "Advanced"])
         self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
-                         "build up to 3 points · 1 session at once", "what the section holds (ui/settingssum/)")
+                         "1 session at once", "what the section holds (ui/settingssum/)")
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
         self.assertEqual(layout, {
@@ -3527,7 +3527,7 @@ class Pages(unittest.TestCase):
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
             "mine": ["auto_merge.method"],
-            "tickets": ["instrField", "tickets.build_max_points", "tickets.at_once"],
+            "tickets": ["instrField", "tickets.at_once"],
             "repos": ["repoField", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],

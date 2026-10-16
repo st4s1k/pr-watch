@@ -63,21 +63,29 @@ class Save(unittest.TestCase):
         self.assertEqual(self.check(auto_merge={"method": "merge"})[0], {})
 
     def test_a_feature_s_whole_numbers_take_its_defaults_and_say_their_rules(self):
-        self.kit.on("settings", lambda: {"tickets": {"auto_plan": False, "build_max_points": 3, "at_once": 1}})
+        self.kit.on("settings", lambda: {"tickets": {"auto_plan": False, "most_open": 3, "at_once": 1}})
         self.parts = self.parts._replace(rules=dict(self.parts.rules, **{
-            "tickets.build_max_points": {"least": 0, "rule": "a whole number of 0 or more"},
+            "tickets.most_open": {"least": 0, "rule": "a whole number of 0 or more"},
             "tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}}))
         errors, clean = self.check()
         self.assertEqual(errors, {})
-        self.assertEqual(clean["tickets"], {"build_max_points": 3, "at_once": 1}, "left out: the block's defaults")
-        errors, clean = self.check(tickets={"auto_plan": True, "build_max_points": "5", "at_once": 2})
+        self.assertEqual(clean["tickets"], {"most_open": 3, "at_once": 1}, "left out: the block's defaults")
+        errors, clean = self.check(tickets={"auto_plan": True, "most_open": "5", "at_once": 2})
         self.assertEqual(errors, {})
-        self.assertEqual(clean["tickets"], {"auto_plan": True, "build_max_points": 5, "at_once": 2},
+        self.assertEqual(clean["tickets"], {"auto_plan": True, "most_open": 5, "at_once": 2},
                          "the switches kept, the numbers whole")
-        self.assertEqual(self.check(tickets={"build_max_points": -1, "at_once": 5})[0],
-                         {"tickets.build_max_points": "a whole number of 0 or more",
+        self.assertEqual(self.check(tickets={"most_open": -1, "at_once": 5})[0],
+                         {"tickets.most_open": "a whole number of 0 or more",
                           "tickets.at_once": "a whole number from 1 to 4"})
         self.assertNotIn("auto_merge", self.check()[1], "a block with no whole number is left as it is")
+
+    def test_a_key_its_block_no_longer_has_is_read_and_dropped_at_save(self):
+        self.kit.on("settings", lambda: {"tickets": {"auto_build": False, "at_once": 1}})
+        self.parts = self.parts._replace(rules=dict(self.parts.rules, **{
+            "tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}}))
+        errors, clean = self.check(tickets={"auto_build": True, "most_open": 3, "at_once": 2})
+        self.assertEqual((errors, clean["tickets"]), ({}, {"auto_build": True, "at_once": 2}),
+                         "Build's points cap, gone since: no error, not saved")
 
     def test_the_update_branch_is_the_part_s_to_judge(self):
         errors, clean = self.check(update_branch="release/x")

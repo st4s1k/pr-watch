@@ -41,7 +41,8 @@ class Flip(unittest.TestCase):
     def test_my_tickets_switches_write_its_block(self):
         raw = {"tickets": {"at_once": 2}}
         self.assertTrue(api.flip(raw, "set-ticket-plan", True).startswith("My tickets' Plan on: "))
-        self.assertEqual(api.flip(raw, "set-ticket-build", True)[:23], "My tickets' Build on: a")
+        self.assertEqual(api.flip(raw, "set-ticket-build", True),
+                         "My tickets' Build on: every ready plan is built by itself, in the working hours")
         self.assertEqual(api.flip(raw, "set-ticket-ready", False), "My tickets' Ready off")
         self.assertEqual(raw, {"tickets": {"at_once": 2, "auto_plan": True, "auto_build": True, "auto_ready": False}})
 

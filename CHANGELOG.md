@@ -43,6 +43,15 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### A test of Auto-fix's limit of three sessions passes again
+- **Fixed** Nothing changes for you, only a test. `test_three_running_or_starting_are_the_limit_and_a_reason` failed
+  since PR Watch closes a session Auto-fix started once its work is done. The test's three sessions had no ticket
+  and no work, so the close crashed on them.
+- **Changed** The test's sessions now name their ticket and are busy in Claude Code's list, as real ones are. The
+  limit and its reason are checked as before.
+- **Fixed** `test_the_skill_it_follows_ships_with_pr_watch_neutral_and_names_each_part_it_may_write` passes on
+  `main` already, with no change.
+
 ### A My tickets test no longer depends on the tests run before it
 - **Fixed** Nothing changes for you, only a test. `test_rows_under_their_sprint_your_pr_first_the_others_folded`
   failed when another test of its class ran first in the same process. That test left Jira's status names, which

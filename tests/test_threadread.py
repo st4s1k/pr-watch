@@ -195,7 +195,7 @@ class RecordsThePushItReads(Base):
         self.assertIsNone(readsnow.thread_reads(self.config, "api", 199)[0], "the queued review may start")
 
     def test_a_push_of_work_read_before_it_moves_the_review_first_and_the_reading_is_of_the_text(self):
-        def landed(config, repo, number, head, record):   # localreview.landed(): the record moves to the push
+        def landed(config, repo, number, head, record, fetch=False):   # localreview.landed(): the record moves to the push
             moved = dict(record, head=NEW, text="before the edit")
             prwatch.write_json(selfreview.record_path(config, "api", 199), moved)
             return moved

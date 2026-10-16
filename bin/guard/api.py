@@ -1,6 +1,7 @@
 """The guard on PR Watch's own sessions (README.md beside it: what it takes, what it gives). The limits are a hook, not
 words in a prompt: whatever a ticket's text or a comment says, the session cannot merge a PR, push anywhere but its
-own branch, overwrite without --force-with-lease, write outside its own folders, write to Jira (a ticket's session:
+own branch, overwrite without --force-with-lease, write outside its own folders (and its Claude Code memory
+folder), write to Jira (a ticket's session:
 but comment on and move its ticket's family), or run PR Watch's own
 command with a word not its own.
 limits() names what a session may; settings() is the --settings its launch gets (a PreToolUse hook,
@@ -17,7 +18,7 @@ from typing import Callable, Dict, Mapping, Optional, Sequence
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import claudesettings  # noqa: E402
-from guard import bashcall, github, jira, paths  # noqa: E402
+from guard import bashcall, github, jira, memory, paths  # noqa: E402
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
 MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools that can change something
@@ -26,13 +27,15 @@ GUARD = paths.GUARD
 
 def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[str] = (),
            jira_site: str = "", more: str = "", ctl_words: Sequence[str] = (), jira_keys: Sequence[str] = ()) -> Dict:
-    """What a session may: write in `folders` and the temp folders; push to `branches` or a branch with one of
+    """What a session may: write in `folders`, the temp folders and the memory folder Claude Code gives the first
+    folder, the one it starts in (guard/memory.py), and nowhere else under Claude Code's config folder; push to `branches` or a branch with one of
     `keys` in its name; `jira_site` (Settings › Jira & references) is where it never writes. `more`: the file of
     what PR Watch gives it after its launch (grown()). `ctl_words`: the only words of pr-watch-ctl.sh it may run
     (ctlcall.py); none: every word. `jira_keys`: the ticket's family a ticket's session comments on and moves
     (guard/jira.py); none: no Jira write at all."""
     temp = [tempfile.gettempdir(), "/tmp"]
-    return {"folders": list(dict.fromkeys([*folders, *temp])), "branches": list(branches), "keys": list(keys),
+    own = [memory.folder(folders[0])] if folders and memory.folder(folders[0]) else []
+    return {"folders": list(dict.fromkeys([*folders, *own, *temp])), "branches": list(branches), "keys": list(keys),
             "jira": _host(jira_site), **({"more": more} if more else {}),
             **({"ctl_words": list(ctl_words)} if ctl_words else {}),
             **({"jira_keys": list(jira_keys)} if jira_keys else {})}

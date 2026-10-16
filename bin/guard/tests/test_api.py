@@ -9,12 +9,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from guard import api  # noqa: E402
+from guard import api, memory  # noqa: E402
 import typecheck  # noqa: E402
 
 GIVES = ["check", "grown", "limits", "settings"]
@@ -42,10 +43,11 @@ class Settings(unittest.TestCase):
 
     def test_the_limits_add_the_temp_folders_and_read_the_jira_sites_host(self):
         limits = api.limits([WORK], branches=["feature/ABC-1"], keys=["ABC-2"], jira_site="https://acme.atlassian.net/")
-        self.assertEqual(limits["folders"], [WORK, tempfile.gettempdir(), "/tmp"])
+        self.assertEqual(limits["folders"], [WORK, memory.folder(WORK), tempfile.gettempdir(), "/tmp"])
         self.assertEqual((limits["branches"], limits["keys"], limits["jira"]),
                          (["feature/ABC-1"], ["ABC-2"], "acme.atlassian.net"))
-        self.assertEqual(api.limits(["/tmp"])["folders"], ["/tmp", tempfile.gettempdir()], "each folder once")
+        self.assertEqual(api.limits(["/tmp"])["folders"], ["/tmp", memory.folder("/tmp"), tempfile.gettempdir()],
+                         "each folder once")
         self.assertEqual(api.limits([WORK], jira_site="")["jira"], "", "no site: curl to Jira is still read by its "
                                                                          "atlassian.net and /rest/api/")
 
@@ -60,7 +62,8 @@ class Settings(unittest.TestCase):
             with open(more, "w") as out:
                 json.dump({"api#200": {"folder": other, "branch": "feature/ABC-2"}, "api#199": {"folder": WORK}}, out)
             grown = api.grown(limits)
-            self.assertEqual(grown["folders"], [WORK, tempfile.gettempdir(), "/tmp", other], "each folder once")
+            self.assertEqual(grown["folders"], [WORK, memory.folder(WORK), tempfile.gettempdir(), "/tmp", other],
+                             "each folder once")
             self.assertEqual(grown["branches"], ["feature/ABC-1", "feature/ABC-2"])
             write = {"tool_name": "Write", "tool_input": {"file_path": f"{other}/a.txt"}, "cwd": other}
             self.assertTrue(api.check(write, limits), "as launched: the new worktree is not its")
@@ -73,6 +76,35 @@ class Settings(unittest.TestCase):
                 out.write("not json")
             self.assertEqual(api.grown(limits), limits, "a file it cannot read gives nothing")
         self.assertNotIn("more", api.limits([WORK]), "a session with nothing to grow names no file")
+
+    def test_the_session_writes_in_the_memory_folder_claude_code_gives_the_folder_it_started_in(self):
+        """Bug (2026-10-16): a ticket's session was refused writes to ~/.claude/projects/<its project>/memory, where
+        Claude Code's own prompt tells it to keep its memory, so it kept its lessons in notes.md."""
+        home = "/Users/someone"                            # not in a temp folder, which the session writes in anyway
+        with mock.patch.dict(os.environ, {"HOME": home}) as env:
+            env.pop("CLAUDE_CONFIG_DIR", None)
+            start = os.path.join(home, "state", "checkouts", ".dev", "api-ABC.12")
+            limits = api.limits([start, "/state/tickets/ABC-12"])
+            projects = os.path.join(home, ".claude", "projects")
+            own = os.path.join(projects, start.replace("/", "-").replace(".", "-").replace("_", "-"), "memory")
+            self.assertEqual(memory.folder(start), own, "Claude Code's name: each sign but a letter or digit a -")
+
+            def write(path):
+                return api.check({"tool_name": "Write", "tool_input": {"file_path": path}, "cwd": start}, limits)
+            self.assertEqual(write(os.path.join(own, "MEMORY.md")), "", "its own memory folder")
+            self.assertEqual(api.check({"tool_name": "Bash", "tool_input": {"command": f"echo a > {own}/a.md"},
+                                        "cwd": start}, limits, env={"HOME": home}), "", "by a command too")
+            other = os.path.join(projects, "-state-tickets-ABC-12", "memory", "a.md")
+            self.assertTrue(write(other), "not the memory folder of its other folder")
+            self.assertTrue(write(os.path.join(projects, "-other-repo", "memory", "a.md")), "nor another project's")
+            self.assertTrue(write(os.path.join(home, ".claude", "settings.json")), "nor Claude Code's settings")
+            self.assertTrue(write(os.path.join(projects, os.path.basename(os.path.dirname(own)), "s1.jsonl")),
+                            "nor its project's log, beside the memory folder")
+            env["CLAUDE_CONFIG_DIR"] = os.path.join(home, "config")
+            self.assertEqual(memory.folder(start), os.path.join(home, "config", "projects",
+                                                                os.path.basename(os.path.dirname(own)), "memory"),
+                             "Claude Code's config folder, where one is set")
+        self.assertEqual(memory.folder("/" + "a" * 250), "", "a name Claude Code shortens with a hash: none")
 
     def test_the_settings_are_one_pre_tool_use_hook_on_every_tool_that_changes_something(self):
         limits = api.limits([WORK], branches=["feature/ABC-1"])

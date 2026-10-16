@@ -10,7 +10,9 @@ session cannot do these, and a refused call tells it why:
 - Overwrite a branch without `--force-with-lease`: `--force`, `-f`, a `+` before the branch.
 - Delete a branch, its own too: a deleted PR branch closes the PR.
 - Change a branch through the API: `gh api` writing a ref or a file, a GitHub tool that pushes files.
-- Write outside its own folders: its worktree, the folders it is given, and the temp folder. That covers a redirect,
+- Write outside its own folders: its worktree, the folders it is given, the temp folder, and the memory folder
+  Claude Code gives the folder it starts in (`<config folder>/projects/<that folder>/memory`, `memory.py`), nowhere
+  else in Claude Code's config folder. That covers a redirect,
   the usual file commands (`rm`, `cp`, `mv`, `tee`, `sed -i` …), git that changes another folder, and the edit tools.
 - Write to Jira: the jira-ticket skill's writing scripts and its sync, `curl` or `wget` sending to Jira, `acli jira`
   changes. Also a Jira tool (MCP) named for a change. PR Watch makes the one move to In Progress itself. A ticket's
@@ -32,6 +34,7 @@ cannot read, or fails on, is refused.
 
 - From core: `core.commands` (`git symbolic-ref`, for the branch a bare `git push` pushes).
 - From the environment of the hook: `HOME`, `TMPDIR` and the session's other variables, for its paths.
+- From the environment of the launch: `CLAUDE_CONFIG_DIR`, else `HOME`, for the session's memory folder.
 
 ## What it gives
 

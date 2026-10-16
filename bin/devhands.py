@@ -124,7 +124,8 @@ def pr_rules(config, where, limits):
     build and test commands are read from its worktree `where` and from PR Watch's clone of each watched repo: it is
     given another PR of its ticket, maybe of another repo, after its launch (bin/devcheckouts.py). Its folders: PR
     Watch's dev worktrees, so it edits in such a PR's worktree as in its own (its guard keeps only the ones it was
-    given), and the guard's temp folders (its `limits`), for the files of its PR description and push note."""
+    given), and the guard's other folders (its `limits`): the temp folders, for the files of its PR description and push
+    note, and its Claude Code memory folder."""
     import background
     temps = [folder for folder in limits["folders"] if folder != where]
     clones = [clone_folder(config["state_dir"], repo["name"]) for repo in config.get("repos") or []]

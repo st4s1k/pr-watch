@@ -2333,7 +2333,9 @@ shipped is in `CHANGELOG.md`.
   in the session's `--settings`, not words in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a
   ticket, a finding or a comment says, the call is refused and the session reads why. It also never deletes a branch
   (a deleted PR branch closes the PR) or changes one through the API. The own fixer has it from its launch: its
-  worktree and the temp folder are its folders, the PR's branch its own. Told about another PR of its ticket, it gets
+  worktree and the temp folder are its folders, the PR's branch its own. Each session may also write in the memory
+  folder Claude Code gives the folder it starts in (`~/.claude/projects/<that folder, Claude Code's way of naming
+  it>/memory`, bin/guard/memory.py), and nowhere else under `~/.claude`. Told about another PR of its ticket, it gets
   that PR's worktree and branch too: PR Watch writes them in a file of the session's own
   (`<state_dir>/devgrants/<session>.json`), outside its folders, and the guard reads that file at each call
   (bin/devcheckouts.py). The session that implements a ticket has it from its launch too. Its folders are its worktree
@@ -2357,6 +2359,9 @@ shipped is in `CHANGELOG.md`.
   2026-10-16 a ticket's session could not post its questions, close a subtask or move subtasks to Pending, and the
   maintainer's own session did it by hand. The maintainer: "everything related to PR watch work delegate to the
   implemenation session from now on", then, asked whether the guard should let it write Jira: "yes change guard".
+  The memory folder: on 2026-10-16 a ticket's session was refused writes to its memory folder, where Claude Code's own
+  prompt tells every session to keep its memory, so it kept its lessons in notes.md. The maintainer, asked to allow
+  PR Watch's sessions their memory folder or keep it refused: "allow folder".
 
 - **Nobody else on the ticket: PR Watch starts only on a ticket nobody is on, and your claim stops its session.**
   Someone is on a ticket when your PR or a teammate's open PR names its key, or a Claude session of yours is on it.

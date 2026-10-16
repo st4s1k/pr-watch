@@ -1,5 +1,5 @@
 // The runners' session settings as the board set them (state/sessions.json; runner/settings.py reads the same as each
-// session starts): each lane's plan and build line (model and effort) and workflows, each part checked; what is not
+// session starts): each lane's plan and build line (model and effort), workflows and cloud, each part checked; what is not
 // right is its stage's default. A lane from before the split (one model and effort for all) reads as a plan on Opus
 // and a build on its model (Sonnet for "default"), both by size.
 import type { SessionSetting, Settings, RunStage, StageSetting } from '../model.ts'
@@ -19,9 +19,10 @@ function lane(settings: unknown, name: string): SessionSetting {
   if (!('plan' in got) && !('build' in got) && ('model' in got || 'effort' in got)) {
     const model = got.model
     return { plan: DEFAULT_STAGE.plan, build: stage({ model: model === 'default' ? undefined : model, effort: 'by-size' }, 'build'),
-      workflows: got.workflows === true }
+      workflows: got.workflows === true, cloud: got.cloud === true }
   }
-  return { plan: stage(got.plan, 'plan'), build: stage(got.build, 'build'), workflows: got.workflows === true }
+  return { plan: stage(got.plan, 'plan'), build: stage(got.build, 'build'), workflows: got.workflows === true,
+    cloud: got.cloud === true }
 }
 
 export async function readSettings(io: Io, path: string): Promise<Settings> {

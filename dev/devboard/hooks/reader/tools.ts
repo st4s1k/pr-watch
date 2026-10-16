@@ -99,7 +99,7 @@ export function toolsFlight(now: Date, record: Record_ | null): ToolsFlight | nu
   const began = iso(record.since)
   return { item: plain(str(record.item)), size: str(record.size), kind: str(record.kind), commit: '', stages: stages(now, record), next: null,
     stage: str(record.stage) || 'build', since: began ? hm(began) + ' · ' + minutes(now, record.since) + ' min' : '',
-    note: str(record.note), branch: str(record.branch), by: str(record.by) || 'runner' }
+    note: str(record.note), branch: str(record.branch), by: str(record.by) || 'runner', link: str(record.link) }
 }
 
 // The tools runner: building, waiting, paused, stopping, restarting, stopped (a stop with a reason, or gone with no

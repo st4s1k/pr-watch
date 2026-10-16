@@ -61,6 +61,9 @@ node: `runner/ts/toolsloop.ts`, the check, merge and park in `runner/ts/toolslan
    marked runner restarted, then Done; none marked: Done at once (a runner started later runs the new files). Board-only items: Done at once, "the board reloads by
    itself".
 
+In the cloud (2026-10-16, specs/cloud-builds.md): with the lane's cloud setting on, a cloud session builds the item on
+cloud/<slug> instead of the build session here; its branch, taken into tools/<slug>, goes on to the same check.
+
 Parked: the item moves under work.md's "Waiting for the maintainer" (made after the Queue when missing), committed on
 main; what the session left uncommitted is committed on its branch, which stays for a look; the queue goes on.
 

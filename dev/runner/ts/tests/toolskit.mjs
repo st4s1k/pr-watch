@@ -49,6 +49,12 @@ export function toolsKit() {
     queueCommit: 'queue00000',                       // the queue's commit; '' it failed
     restartMarks: false, stopping: false, idling: false,
     restartSaid: '',                                 // run-queue.sh restart's line
+    cloud: false,                                    // the lane's cloud setting
+    started: { link: 'https://claude.ai/code/session_01abc', why: '' },   // what claude --cloud said
+    remote: {},                                      // origin's branches: each its sha at each look ([] none left: ''),
+                                                     // or a sha always
+    taken: true,                                     // the cloud's branch taken into the worktree's
+    cloudSubject: 'The item',                        // the cloud's top commit's title
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
@@ -162,7 +168,7 @@ export function toolsKit() {
     },
     changedSince: () => w.since,
     firstAfter: () => 'first00000',
-    subject: () => 'The item',
+    subject: () => (w.fromCloud ? w.cloudSubject : 'The item'),
     body: () => 'What it did,\nin *plain* words.\n\nCo-Authored-By: Someone <s@example.com>\n',
     takeMain: () => {
       const take = w.takes.shift() ?? { waits: '', moved: w.landed ? w.changed : [] }
@@ -175,6 +181,24 @@ export function toolsKit() {
       return w.restartSaid
     },
     restarting: () => w.restartMarks,
+    // a cloud build
+    cloudOn: () => w.cloud,
+    cloudNote: () => 'CLOUD {BRANCH}\n',
+    startCloud: (task) => {
+      step('start cloud')
+      w.tasks.push(task)
+      return w.started
+    },
+    remoteSha: (branch) => {
+      const at = w.remote[branch]
+      return Array.isArray(at) ? at.shift() ?? '' : at ?? ''
+    },
+    takeCloud: (cloud) => {                          // (and the sha it came at)
+      step(`take ${cloud}`)
+      if (w.taken) w.fromCloud = true
+      return w.taken
+    },
+    dropCloud: (cloud) => step(`drop ${cloud}`),
   }
   return w
 }

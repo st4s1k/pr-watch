@@ -1,7 +1,7 @@
 #!/usr/bin/python3
-"""tools-flight.py <stage> [--item TITLE] [--note WORDS] [--branch NAME] [--by hand|runner] [--if STAGE] [--to FILE]:
-what a tools build is doing now, for the dev board's Dev tools fold (its In flight). Whoever builds a tools item
-(work.md: the tools runner, runner/tools-runner.sh, or someone by hand) runs it as each stage begins:
+"""tools-flight.py <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]
+[--to FILE]: what a tools build is doing now, for the dev board's Dev tools fold (its In flight). Whoever builds a tools
+item (work.md: the tools runner, runner/tools-runner.sh, or someone by hand) runs it as each stage begins:
 
   build   the item is being built            check   its tests, the type check, the plugin check
   merge   it goes onto main and is pushed (--note says on what it waits: "waits for the layout switch")
@@ -12,8 +12,9 @@ what a tools build is doing now, for the dev board's Dev tools fold (its In flig
 --item names a new item by its title, or the start of it: its full title, size and kind come from work.md's queue.
 Without --item the stage moves on for the item already there. --by says who builds it, the board's "work.md, built by
 the tools runner" or "built by hand" (a new item: runner unless named; then kept). --if: only when the item is at that
-stage now (the tools runner's "done" once its restart is over). Writes state/tools-flight.json (--to another file)
-whole: a temp file beside it, then a rename. Each stage keeps when it began (at), so the board says how long each took."""
+stage now (the tools runner's "done" once its restart is over). --link: a web page for the stage, as the note, kept
+only by the call that names it (a cloud session's, while it builds the item: runner/ts/cloud.ts). Writes
+state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it began (at), so the board says how long each took."""
 import datetime
 import json
 import os
@@ -83,7 +84,7 @@ def main():
         at[stage] = when
     else:
         at.setdefault(stage, old.get("since") or when)    # the same stage again: a new note, the same start
-    record = {**old, "stage": stage, "since": at[stage], "note": arg("--note"),
+    record = {**old, "stage": stage, "since": at[stage], "note": arg("--note"), "link": arg("--link"),
               "branch": arg("--branch", old.get("branch", "")), "by": arg("--by", old.get("by", "runner")), "at": at}
     write(path, record)
     print(f"{record['item']} · {stage}" + (f" · {record['note']}" if record["note"] else ""))

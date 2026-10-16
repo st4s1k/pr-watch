@@ -43,6 +43,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### Two failing tests fixed: the Tickets settings page and a reply's diff
+- **Fixed** Settings › Tickets' page now explains **Testing statuses** (`tickets.testing_statuses`), with its key and
+  default. `test_every_settings_field_is_on_its_sections_page_once_with_its_default_and_rule` failed without it.
+- **Fixed** `test_the_command_takes_a_diff_as_a_file_or_from_stdin_and_the_other_side_reads_it_whole` failed when a
+  Claude session ran the tests. The reply took that session as its sender. The test now runs it as a terminal does.
+
 ### A test of the conflict pass checks git's reads, not "no git"
 - **Fixed** Nothing changes for you, only a test. `test_a_conflict_gets_one_pass_and_one_comment_…` failed since
   v1.173.2, which gave a conflict pass git's reads. It still said the pass has no git at all.

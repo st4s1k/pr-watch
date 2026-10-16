@@ -65,6 +65,15 @@ GitHub refuses, the Errors panel says so and the next check asks again. Off: nob
 
 Key `tickets.ask_reviewers`, default `true`.
 
+### Testing statuses
+
+A ticket of yours in testing stays yours on **My tickets**, whoever tests it. A tester may take it in Jira; it is
+never shown as reassigned. A status with "test" or "QA" in its name counts by itself, such as *In Testing* or
+*Ready for QA*. Name your team's other testing statuses here, split by commas, such as `Verify, UAT`. Case does not
+matter. PR Watch reads Jira's status names once a day.
+
+Key `tickets.testing_statuses`, default `""`.
+
 ### Sessions at once
 
 How many of PR Watch's sessions on your tickets may plan or build at the same time, 1 to 4. A session counts from its

@@ -214,7 +214,8 @@ class Threads(unittest.TestCase):
         self.assertIsNone(fixplace.read_diff(os.path.join(self.tmp, "gone.diff")))
         with mock.patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(DIFF.encode() + b"\n+caf\xe9"))):
             self.assertEqual(fixplace.read_diff("-"), DIFF + "\n+caf\ufffd", "a byte no UTF-8 has still reads")
-        self.assertEqual(self.main("api", "199", "f1", "fixed locally", "--diff", path)[0], 0)
+        with mock.patch.object(threadreply.caller, "who", return_value=None):   # a terminal, not the tests' session
+            self.assertEqual(self.main("api", "199", "f1", "fixed locally", "--diff", path)[0], 0)
         log = thread.of(self.config["state_dir"], "api", 199)["log"]
         self.assertEqual((log[0]["text"], log[0]["diff"]), ("fixed locally", DIFF), "kept beside the text")
         self.assertIn(f"your session (f1): fixed locally\n\nIts diff:\n```diff\n{DIFF}\n```",

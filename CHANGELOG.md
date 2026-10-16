@@ -43,6 +43,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### A test of the menu bar panel's Escape reads the page's new line
+- **Fixed** Nothing changes for you, only a test. `test_the_panel_opens_over_a_full_screen_app_without_leaving_its_space`
+  failed since Escape began folding the card opened last. It looked for the page's old Escape line.
+- **Changed** The test now checks the new line: Escape that folds a card keeps the panel open, and with nothing to
+  fold the panel closes.
+
 ### My PRs' opened card keeps "Open terminal" after its sentence
 - **Fixed** When a card's sentence got shorter, **Open terminal** could land in its middle, as in "this PR's session
   Open terminal is on it." It now always comes after the words.

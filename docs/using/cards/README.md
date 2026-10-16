@@ -51,7 +51,7 @@ No PR row draws them. They show in **Reviewing now**, as one bar of five parts u
 row of your own PRs while its review runs ([My PRs](../my-prs/README.md#a-card)). Done parts are green, the current
 one blue; the Review part is cut in the review's six steps.
 
-After a review on this Mac, its result joins the row's review line while automatic review handles the PR (its
+After a review on this Mac, its result joins the line under the row while automatic review handles the PR (its
 switches on, no limit or rule keeping it): *"review of f467d3f · yesterday 20:02 · 2 findings"*. The findings are
 amber, *"Nothing found"* green, and a review that stopped before its end is red, *"stopped early"*. Its session then
 says *"review ended"*, not *"review done"*.
@@ -62,7 +62,7 @@ says *"review ended"*, not *"review done"*.
 | **Queue** | where it waits: *"2nd · 2 workers, both busy"*, *"starts next"*, *"starts at 08:00"* | *"waited 3 min"* |
 | **Get code** | *"cloning the repo"*, *"fetching 05cea1e"*, then *"starting the reviewer"*, until its Lock step | the head it read |
 | **Review** | *"Find, step 4 of 6"*, its part cut in the six steps; they fold open under the card as before | |
-| **Result** | waits while the review runs; then its result joins the review line (above) | |
+| **Result** | waits while the review runs; then its result joins the line under the row (above) | |
 
 ## A card
 
@@ -131,7 +131,7 @@ Each fact is a few plain words under the row's sentence. One with ↗ opens what
 
 A card's buttons are blue links on one line under its row, above its folds, with no box around them. Its main
 button comes first: **Review now**, **Queued**, **Go first**, **Approve** or **Stop**. The rare ones are in **⋯** at
-the line's right end: **Open
+that line's right end: **Open
 terminal**, **Reopen terminal**, **Export** and **End session**. The menu floats over the card and opens upward near
 the window's bottom. Escape or a click outside closes it, and the arrow keys move in it. On a phone the buttons go
 under the switches.

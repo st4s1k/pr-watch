@@ -43,6 +43,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### A test of the conflict pass checks git's reads, not "no git"
+- **Fixed** Nothing changes for you, only a test. `test_a_conflict_gets_one_pass_and_one_comment_…` failed since
+  v1.173.2, which gave a conflict pass git's reads. It still said the pass has no git at all.
+- **Changed** The test now checks the pass gets exactly git's reads and refuses their unsafe options. It still checks
+  the pass has no `gh` and cannot push, commit, reset or check out.
+
 ## v1.174.13 · 2026-10-17
 
 ### A reply that changes nothing posts itself after the push, and Merge waits for that teammate

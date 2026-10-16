@@ -10,6 +10,7 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+import permrules  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
@@ -85,7 +86,7 @@ class Conflicts(unittest.TestCase):
         [started] = self.started()
         prompt = (self.box.prompts("Suggest how to resolve the conflicts of PR 230 ") or [""])[0]
         self.assertIn("conflict-start api 230", prompt)
-        tools = started[started.index("--allowedTools") + 1:]
+        tools = permrules.launched(started)["allow"]
         self.assertFalse([tool for tool in tools if tool.startswith(("Bash(gh", "Bash(git"))], tools)
         answer = self.ended(1)
         self.assertIn(f"/acme/api/pull/230#issuecomment-{self.record()['comment']['id']}, the whole file", answer,

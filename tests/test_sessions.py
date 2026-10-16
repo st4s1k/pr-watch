@@ -1977,7 +1977,7 @@ class Background(unittest.TestCase):
         self.assertIn(f"Write files only in {self.box.home}/tickets (the review record) and "
                       f"{self.box.state}/background/pr-watch-api-215 (the status file", prompt)
         self.assertEqual(run["args"][run["args"].index("--permission-mode") + 1], "dontAsk", "off the list: refused")
-        tools = run["args"][run["args"].index("--allowedTools") + 1:]
+        tools = permrules.launched(run["args"])["allow"]
         self.assertEqual(tools[:7], ["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"])
         self.assertEqual([tool for tool in tools if tool.startswith(("Edit", "Write"))],
                          [f"Edit(/{self.box.home}/tickets/**)", f"Edit(/{self.box.state}/background/pr-watch-api-215/**)"],
@@ -1992,8 +1992,8 @@ class Background(unittest.TestCase):
         self.assertIn('Every Bash description is "<what it does> — to <why>", the why being what you want to know, '
                       "never what you found", prompt, "said where the session reads it first, not deep in the skill")
         hook = {"type": "command", "command": f"{here}/background.py why"}
-        self.assertEqual(json.loads(run["args"][run["args"].index("--settings") + 1]),
-                         {"hooks": {"PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}]}})
+        self.assertEqual(permrules.settings(run["args"])["hooks"],
+                         {"PreToolUse": [{"matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [hook]}]})
         mine = os.path.join(self.box.home, ".claude", "settings.json")
         if os.path.exists(mine):
             with open(mine) as source:
@@ -3525,7 +3525,7 @@ class Background(unittest.TestCase):
         self.cycle()
         [run] = self.args()
         self.assertEqual(run[run.index("--model"):run.index("--model") + 4], ["--model", "sonnet", "--effort", "low"])
-        self.assertLess(run.index("--effort"), run.index("--allowedTools"), "not taken as an allowed tool")
+        self.assertNotIn("--allowedTools", run, "its lists are in its settings file, off tmux's command")
 
     def test_an_older_config_without_the_new_keys_runs_claude_code_s_own_model_and_effort_and_waits_5_min(self):
         self.box.edit_config(lambda c: [c["auto_review"].pop(key, None) for key in ("quiet_minutes", "model", "effort",
@@ -3615,12 +3615,12 @@ class PrivateReview(unittest.TestCase):
         self.assertNotIn("copy", self.sessions()["pr-watch-api-199"], "a clone with no commit: no folder of its own")
         args = self.claude_args()[-1]
         self.assertIn("private review api #199", args)
-        tools = args[args.index("--allowedTools") + 1:]
+        tools = permrules.launched(args)["allow"]
         for rule in ("Bash(gh *)", "Bash(git *)", f"Edit(/{self.box.state}/tickets/**)"):
             self.assertNotIn(rule, tools)
         self.assertIn("Bash(gh pr diff *)", tools)
         self.assertIn(f"Edit(/{self.box.state}/self-review/api/**)", tools)
-        self.assertIn("background.py why", args[args.index("--settings") + 1], "a private review gets the hook too")
+        self.assertIn("background.py why", json.dumps(permrules.settings(args)["hooks"]), "a private review gets the hook too")
         self.assertIn('Every Bash description is "<what it does> — to <why>"', args[0])
         lines = ("api PR 199: private review asked for from the terminal",
                  "api PR 199: private review started (tmux pr-watch-api-199)",
@@ -3651,7 +3651,7 @@ class PrivateReview(unittest.TestCase):
         self.review_mine(FAKE_CLAUDE="hang")
         self.assertTrue(self.box.wait_for(lambda: said() == "4 looking for problems\n", timeout=20, step=0.1), said())
         args = self.claude_args()[-1]
-        self.assertIn(f"Edit(/{status})", args[args.index("--allowedTools") + 1:], "it may write its own steps")
+        self.assertIn(f"Edit(/{status})", permrules.launched(args)["allow"], "it may write its own steps")
         code = ("import json, sys; sys.path.insert(0, 'bin'); from reviews import api;"
                 f" print(json.dumps(api.pass_progress({status!r})['steps']))")
         out = self.box.run(["/usr/bin/python3", "-c", code])
@@ -3756,7 +3756,7 @@ class PrivateReview(unittest.TestCase):
         self.assertTrue(self.sessions()["pr-watch-api-199"]["private"], "its one more try is private too")
         args = self.claude_args()[-1]
         self.assertTrue(args[0].startswith("Review your own PR 199 "))
-        self.assertIn("--disallowedTools", args)
+        self.assertTrue(permrules.launched(args)["deny"])
         stopped = self.box.run([CTL, "review-stop", "api", "199"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(stopped.stdout, "api #199: review stopped\n", stopped.stderr)
         self.assertIn("api PR 199: private review stopped from the terminal", self.box.state_file("actions.log"))
@@ -3770,8 +3770,7 @@ class PrivateReview(unittest.TestCase):
         self.assertTrue(args[0].startswith("Review your own PR 199 "), args[0])
         folder = os.path.join(self.box.state, "self-review", "api")
         self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]), os.path.realpath(folder))
-        self.assertLess(args.index("--allowedTools"), args.index("--add-dir"), "after the list: it ends the list")
-        self.assertIn("--disallowedTools", args)
+        self.assertTrue(permrules.launched(args)["deny"])
 
     def test_a_private_review_that_dies_says_why_and_never_mentions_a_claim_or_lock(self):
         """The maintainer: "check error log claim lock came off or something": a private review has neither."""
@@ -5125,9 +5124,8 @@ class Reopen(unittest.TestCase):
                                              if "--resume" in entry.get("args", [])], timeout=20, step=0.1)
         self.assertEqual(resumed[0]["args"][:2], ["--resume", kept["session"]])
         self.assertEqual(os.path.realpath(resumed[0]["cwd"]), os.path.realpath(kept["copy"]))
-        self.assertIn("--allowedTools", resumed[0]["args"])
-        flags = resumed[0]["args"]
-        self.assertEqual(flags[flags.index("--disallowedTools") + 1:], reviewtools.denied_tools(),
+        self.assertTrue(permrules.launched(resumed[0]["args"])["allow"])
+        self.assertEqual(permrules.launched(resumed[0]["args"])["deny"], reviewtools.denied_tools(),
                          "reopened, it still opens no page in your browser: gh browse and --web stay refused")
         self.assertEqual(resumed[0]["env"].get("GH_BROWSER"), "true", "and what no rule catches opens nothing")
         self.assertEqual((kept["kind"], resumed[0]["args"][resumed[0]["args"].index("--model") + 1]), ("full", "opus"),
@@ -5327,7 +5325,7 @@ class ThreadWithTheReview(unittest.TestCase):
         self.assertEqual(args[1:3], ["--resume", session])
         self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]),
                          os.path.realpath(os.path.join(self.box.state, "self-review", "api")), "it may list its record folder")
-        tools = args[args.index("--allowedTools") + 1:]
+        tools = permrules.launched(args)["allow"]
         for script in ("threadreply.py", "selfmark.py", "localreview.py", "threadread.py"):
             self.assertIn(f"Bash({os.path.join(REPO, 'bin', script)} *)", tools, "it answers, marks and reads")
         self.assertFalse([rule for rule in tools if "channels" in rule or rule == "Monitor"], "no channel, no watch")
@@ -5347,7 +5345,7 @@ class ThreadWithTheReview(unittest.TestCase):
         args = fresh[0]["args"]
         self.assertEqual(os.path.realpath(args[args.index("--add-dir") + 1]),
                          os.path.realpath(os.path.join(self.box.state, "self-review", "api")))
-        self.assertIn("--disallowedTools", args)
+        self.assertTrue(permrules.launched(args)["deny"])
         self.assertEqual(fresh[0]["env"].get("GH_BROWSER"), "true", "gh opens no page in your browser")
 
     def tmux_bytes(self, window):

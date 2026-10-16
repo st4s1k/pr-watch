@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### PR Watch's session on a ticket picks its own base and never asks you
+- **Changed** PR Watch's session on a ticket picks its base itself and never asks you. It stacks on an open PR's
+  branch whose code the change or a test needs. Otherwise it starts from `main`.
+- **Changed** The plan's `Base:` line says the base and why. Its draft opens with `--base` on that branch, and it
+  still pushes only its own branch.
+- **Changed** A decision handed to the session, in `notes.md` or a message, is checked against the code first. A wrong
+  reason is said in `notes.md` and the PR, and the facts win.
+- **Fixed** A draft that moves to another base now changes its base first, then pushes, so the repo's CI runs.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

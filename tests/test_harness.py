@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -30,6 +31,7 @@ import installs  # noqa: E402
 import prwatch  # noqa: E402
 import parallel  # noqa: E402
 import repocopies  # noqa: E402
+from readonly import ReadOnly  # noqa: E402
 import sandbox  # noqa: E402
 import slowest  # noqa: E402
 from sandbox import GIT, Sandbox, alive  # noqa: E402
@@ -982,6 +984,91 @@ class Budget(unittest.TestCase):
         self.assertEqual(out.getvalue(), "     30.0 min · 0 installs · 0 dashboard starts · 0 Chrome starts\n")
         with self.assertRaises(SystemExit), mock.patch("sys.stdout"):
             budget.main(["--check", folder, "--took", "soon"])
+
+
+class ReadOnlyClasses(unittest.TestCase):
+    """Queue item "A test class whose page tests only read starts its sandbox and dashboard once" (the maintainer,
+    2026-10-13: "yes" to one server per test class for tests that only read; cleanup stays per test): a ReadOnly
+    class (tests/readonly.py) starts its dashboard once for all its tests, runs as one part, and a test of it that
+    writes fails, saying what it changed."""
+
+    class Shares(ReadOnly):
+        """One sandbox and one dashboard for its tests, for the runs below: one test reads, each other changes one
+        thing (a class in a class: no other run collects it)."""
+
+        @classmethod
+        def setUpClass(cls):
+            cls.box = Sandbox()
+            cls.addClassCleanup(cls.box.close)
+            cls.serve()
+            cls.box.put_state("kept.json", {})
+
+        def setUp(self):                                  # its own, with no super().setUp(): checked all the same
+            self.started = True
+
+        def test_reads(self):
+            urllib.request.urlopen(f"{self.base}/api/status?t={self.token}", timeout=browser.PATIENCE).read()
+            self.box.read("config.json")
+            self.box.run(["gh", "api", "repos/acme/api"])
+            self.box.run(["launchctl", "print", f"gui/0/test.pr-watch.{self.box.id}"])
+            for kept in (os.path.join(self.box.state, "gh-etags", "read.json"), self.box.config + ".lock"):
+                os.makedirs(os.path.dirname(kept), exist_ok=True)   # what a read writes by itself
+                with open(kept, "w") as out:
+                    out.write("{}")
+
+        def test_writes_a_file(self):
+            self.box.put_state("ui.json", {"theme": "dark"})
+
+        def test_deletes_a_file(self):
+            os.remove(os.path.join(self.box.state, "kept.json"))
+
+        def test_changes_the_fake_github(self):
+            self.box.run(["gh", "api", "-X", "POST", "repos/acme/api/issues/209/comments", "-f", "body=Looks good."])
+
+        def test_loads_a_job(self):
+            self.box.run(["launchctl", "bootout", f"gui/0/test.pr-watch.{self.box.id}"])
+
+    class NoBox(ReadOnly):
+        def test_nothing(self):
+            pass
+
+    def run_class(self, case):
+        """The class's tests run as one part does: {test name: its failure's message, or "" when it passed}."""
+        suite = unittest.TestLoader().loadTestsFromTestCase(case)
+        names = unittest.TestLoader().getTestCaseNames(case)   # read first: a suite lets go of each test it ran
+        result = unittest.TextTestRunner(stream=io.StringIO(), verbosity=0).run(suite)
+        said = {test.id().rsplit(".", 1)[1]: message for test, message in result.failures + result.errors}
+        return {name: said.get(name, "") for name in names}
+
+    def test_a_test_that_writes_fails_and_says_what_it_changed_and_a_read_passes(self):
+        counts = counting(self)
+        said = self.run_class(self.Shares)
+        self.assertEqual(said["test_reads"], "", "a page's read, gh's and launchctl's reads, a file read, gh's kept "
+                                                 "answers and a lock file: no change")
+        for name, change in (("test_writes_a_file", "made: state/ui.json"),
+                             ("test_deletes_a_file", "deleted: state/kept.json"),
+                             ("test_changes_the_fake_github", "mutations.log: POST repos/acme/api/issues/209/comments"),
+                             ("test_loads_a_job", "launchctl.log: bootout gui/0/test.pr-watch.")):
+            with self.subTest(name):
+                self.assertIn(f"tests.test_harness.ReadOnlyClasses.Shares.{name} changed the sandbox its class shares",
+                              said[name])
+                self.assertIn("\n  " + change, said[name])
+        self.assertEqual(counts()["server_starts"], 1, "one dashboard for the class's five tests")
+
+    def test_a_class_without_its_sandbox_says_so(self):
+        self.assertIn("NoBox: a ReadOnly class makes its sandbox (cls.box) in setUpClass",
+                      self.run_class(self.NoBox)["test_nothing"])
+
+    def test_it_runs_as_one_part(self):
+        with mock.patch.object(sys, "path", list(sys.path)), mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            parallel.listing(["test_harness.ReadOnlyClasses.Shares"])
+        self.assertEqual({(line["shared"], line.get("whole")) for line in map(json.loads, out.getvalue().splitlines())},
+                         {(True, True)})
+        tests = [{"id": f"tests.test_a.{name}.test_{n}", "class": f"tests.test_a.{name}", "shared": True,
+                  "whole": name == "Reads"} for name in ("Pages", "Reads") for n in range(30)]
+        self.assertEqual([(label, len(ids)) for label, ids in parallel.plan(tests, part=6, shared_part=12)], [
+            ("test_a.Reads", 30), ("test_a.Pages 1/3", 10), ("test_a.Pages 2/3", 10), ("test_a.Pages 3/3", 10)],
+                         "one part, started first: it does not end the run last")
 
 
 # imports the standard modules and pr-watch's own, and says its cache folder and how many modules it compiled

@@ -26,6 +26,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import prwatch  # noqa: E402
+from readonly import ReadOnly  # noqa: E402
 from sandbox import Sandbox, set_clock  # noqa: E402
 
 
@@ -117,16 +118,16 @@ def pr(status, name, number):
     return next(p for r in status["repos"] if r["name"] == name for p in r["prs"] if p["number"] == number)
 
 
-class Dashboard(unittest.TestCase):
-    """One sandbox for the checks that change neither GitHub nor config; each check that does gets a fresh one
-    (Changes)."""
+class Dashboard(ReadOnly):
+    """One sandbox for the checks that change nothing (tests/readonly.py holds each one to it); each check that
+    changes something gets a fresh one (Changes)."""
 
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
         cls.addClassCleanup(cls.box.close)                # also when the server does not start
-        proc, base, token = cls.box.start_server()
-        cls.api = Client(base, token)
+        cls.serve()
+        cls.api = Client(cls.base, cls.token)
         cls.data = cls.api.status()
 
     def test_needs_the_token(self):
@@ -151,18 +152,6 @@ class Dashboard(unittest.TestCase):
             with self.subTest(path=path, post=body is not None), self.assertRaises(urllib.error.HTTPError) as refused:
                 urllib.request.urlopen(urllib.request.Request(f"{self.api.base}{path}", data=body), timeout=30)
             self.assertEqual(refused.exception.code, 403)
-
-    def test_an_error_acknowledged_in_a_terminal_is_acknowledged_on_the_panel(self):
-        """pr-watch-ctl.sh errors-ack leaves the record in errors.log as the Errors panel's Acknowledge does. It counts
-        the open errors before and after: the class's other checks share the sandbox."""
-        record = prwatch.report("updates", "warning", "Update check failed: no network", state_dir=self.box.state,
-                                at="2026-09-26T10:00:00Z")
-        before = self.api.call("/api/errors")[1]["summary"]["open"]
-        done = self.box.run(["bin/pr-watch-ctl.sh", "errors-ack", record["id"], "not-there"])
-        self.assertEqual((done.returncode, done.stdout), (0, "1\n"))
-        code, answer = self.api.call("/api/errors")
-        shown = next(found for found in answer["errors"] if found["id"] == record["id"])
-        self.assertEqual((code, shown["acknowledged"], answer["summary"]["open"]), (200, True, before - 1))
 
     def test_turns_reasons_and_ages(self):
         d = self.data
@@ -415,28 +404,12 @@ class Dashboard(unittest.TestCase):
         code, html = self.api.call("/")
         self.assertIn('<button class="coffee" id="coffeeBtn" hidden>', html, "hidden until the status says otherwise")
 
-    def test_setup_api(self):
-        code, state = self.api.call("/api/setup/state")
-        self.assertEqual(code, 200)
-        self.assertEqual(state["hosts"], [{"host": "github.com", "login": "octo-reviewer"}])
-        texts = [c["text"] for c in state["checks"]]
-        self.assertIn("gh posts as octo-reviewer on github.com (matches \"me\")", texts)
-        self.assertFalse(state["app"], "a git checkout, not the desktop app")
-        claude = next(c for c in state["checks"] if c["key"] == "claude")   # the fake; without it: BackgroundSessions
-        self.assertEqual((claude["state"], claude["text"]), ("ok", "Claude Code 2.9.0 (Claude Code, fake), logged in"))
-        said = {c["key"]: c["text"] for c in state["checks"]}             # an optional line says what it adds
-        self.assertEqual((said["jira"], said["skill:jira-ticket"]),
-                         ("Jira token (Claude reads the ticket behind a PR)",
-                          "skill jira-ticket not installed (Claude reads the ticket behind a PR)"))
-        code, fixed = self.api.call("/api/setup/fix", {"action": "brew-claude"})
-        self.assertEqual(code, 200, fixed)
-        self.assertIn('["install", "--cask", "claude-code"]', self.box.read(".fake-gh", "brew.log"))
-        code, found = self.api.call("/api/setup/repos?host=github.com")
-        self.assertEqual(sorted(found["owners"]), ["acme", "octo-reviewer"])
-        code, found = self.api.call("/api/setup/readable", {"host": "github.com", "repos": ["acme/api", "acme/nope"]})
-        self.assertIsNone(found["results"]["acme/api"])
-        self.assertIn("Not Found", found["results"]["acme/nope"])
-        self.assertEqual(found["login"], "octo-reviewer")
+    def test_the_health_command_prints_it(self):
+        result = self.box.run(["bin/prwatch.py", "health"])
+        self.assertEqual(result.returncode, 1, "a red line")
+        self.assertEqual(result.stdout.splitlines()[:2], ["FAIL  Watcher: not installed: nothing is checked",
+                                                          "      fix: ⚙ Settings → Re-run setup → Install."])
+        self.assertIn("ok    gh on github.com: logged in as octo-reviewer", result.stdout.splitlines())
 
     def test_no_unknown_gh_calls(self):
         self.assertEqual(self.box.unhandled(), [])
@@ -593,6 +566,41 @@ class Changes(unittest.TestCase):
         self.proc, base, token = self.box.start_server()
         self.api = Client(base, token)
         return self.api.status()
+
+    def test_an_error_acknowledged_in_a_terminal_is_acknowledged_on_the_panel(self):
+        """pr-watch-ctl.sh errors-ack leaves the record in errors.log as the Errors panel's Acknowledge does. It counts
+        the open errors before and after."""
+        record = prwatch.report("updates", "warning", "Update check failed: no network", state_dir=self.box.state,
+                                at="2026-09-26T10:00:00Z")
+        before = self.api.call("/api/errors")[1]["summary"]["open"]
+        done = self.box.run(["bin/pr-watch-ctl.sh", "errors-ack", record["id"], "not-there"])
+        self.assertEqual((done.returncode, done.stdout), (0, "1\n"))
+        code, answer = self.api.call("/api/errors")
+        shown = next(found for found in answer["errors"] if found["id"] == record["id"])
+        self.assertEqual((code, shown["acknowledged"], answer["summary"]["open"]), (200, True, before - 1))
+
+    def test_setup_api(self):
+        code, state = self.api.call("/api/setup/state")
+        self.assertEqual(code, 200)
+        self.assertEqual(state["hosts"], [{"host": "github.com", "login": "octo-reviewer"}])
+        texts = [c["text"] for c in state["checks"]]
+        self.assertIn("gh posts as octo-reviewer on github.com (matches \"me\")", texts)
+        self.assertFalse(state["app"], "a git checkout, not the desktop app")
+        claude = next(c for c in state["checks"] if c["key"] == "claude")   # the fake; without it: BackgroundSessions
+        self.assertEqual((claude["state"], claude["text"]), ("ok", "Claude Code 2.9.0 (Claude Code, fake), logged in"))
+        said = {c["key"]: c["text"] for c in state["checks"]}             # an optional line says what it adds
+        self.assertEqual((said["jira"], said["skill:jira-ticket"]),
+                         ("Jira token (Claude reads the ticket behind a PR)",
+                          "skill jira-ticket not installed (Claude reads the ticket behind a PR)"))
+        code, fixed = self.api.call("/api/setup/fix", {"action": "brew-claude"})
+        self.assertEqual(code, 200, fixed)
+        self.assertIn('["install", "--cask", "claude-code"]', self.box.read(".fake-gh", "brew.log"))
+        code, found = self.api.call("/api/setup/repos?host=github.com")
+        self.assertEqual(sorted(found["owners"]), ["acme", "octo-reviewer"])
+        code, found = self.api.call("/api/setup/readable", {"host": "github.com", "repos": ["acme/api", "acme/nope"]})
+        self.assertIsNone(found["results"]["acme/api"])
+        self.assertIn("Not Found", found["results"]["acme/nope"])
+        self.assertEqual(found["login"], "octo-reviewer")
 
     def test_the_session_list_switch_in_settings_adds_and_removes_the_one_hook(self):
         settings = os.path.join(self.box.home, ".claude", "settings.json")
@@ -1359,14 +1367,6 @@ class Health(unittest.TestCase):
         result = box.run(["/usr/bin/python3", "bin/prwatch.py", "health"])
         self.assertEqual((result.returncode, result.stderr), (1, ""))
         self.assertTrue(result.stdout.startswith("FAIL  Config: config.json does not parse: "), result.stdout)
-
-    def test_the_command_prints_it(self):
-        result = self.box.run(["bin/prwatch.py", "health"])
-        self.assertEqual(result.returncode, 1, "a red line")
-        self.assertEqual(result.stdout.splitlines()[:2], ["FAIL  Watcher: not installed: nothing is checked",
-                                                          "      fix: ⚙ Settings → Re-run setup → Install."])
-        self.assertIn("ok    gh on github.com: logged in as octo-reviewer", result.stdout.splitlines())
-
 
 class BrokenConfig(unittest.TestCase):
     """From the error audit: one typo in config.json and the page loaded nothing, a restarted server died at start

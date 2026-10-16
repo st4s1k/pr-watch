@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A Jira comment about a subtask goes on its story
+- **Changed** A Jira comment that your answer asks a ticket's session for goes on the story when the ticket is a
+  subtask. Its first words name the subtask, as in "ABC-12: …". Only developers read subtasks.
+- **Changed** pr-implement's rule 6 writes it to `jira-comment-<story key>.md`, and `## Posted` in `plan.md` names
+  the story. A ticket with no story keeps its own key.
+
 ### A ticket's session takes back a question answered elsewhere
 - **Added** A ticket's session can take back its question once it was answered elsewhere:
   `pr-watch-ctl.sh unask <KEY> "<why>"`. The question leaves the card, and the log says

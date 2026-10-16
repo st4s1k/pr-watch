@@ -28,6 +28,7 @@ import skillfiles  # noqa: E402
 import ticketclaim  # noqa: E402
 import ticketctl  # noqa: E402
 from tickets import api as tickets, starts, work  # noqa: E402
+from tickets import plan as tickets_plan  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 SKILL = os.path.join(REPO, "skills", "pr-implement", "SKILL.md")
@@ -160,6 +161,7 @@ class Skill(unittest.TestCase):
     def setUp(self):
         with open(SKILL) as source:
             self.text = source.read()
+        self.flat = " ".join(self.text.split())       # its prose, whatever the line breaks
 
     def test_it_ships_with_its_frontmatter_and_its_line_in_the_setup(self):
         self.assertTrue(self.text.startswith("---\nname: pr-implement\n"), "its frontmatter on line 1, as its folder")
@@ -221,6 +223,56 @@ class Skill(unittest.TestCase):
         self.assertIn("`## Posted` in `plan.md`", self.text, "what it posted, noted")
         self.assertIn("~/.claude/skills/jira-ticket/jira-comment.py <jira_site> <key>", self.text,
                       "a Jira comment it asks for is posted on its tickets")
+
+    def build(self):
+        """The skill's Build section, up to the plan's shape, its prose on one line."""
+        return " ".join(self.text.split("## The build, on PR Watch's word", 1)[1].split("\n## plan.md", 1)[0].split())
+
+    def test_its_build_writes_each_test_first_sees_it_fail_then_changes_then_sees_it_pass(self):
+        """The maintainer, 2026-10-13: "should we use TDD", then "yes, queue both"."""
+        build = self.build()
+        steps = ("**Test first.**", "run it alone on your base", "**Change.**", "**Pass.**", "**Test.**")
+        where = [build.find(step) for step in steps]
+        self.assertNotIn(-1, where, dict(zip(steps, where)))
+        self.assertEqual(where, sorted(where), "test, its failing run, change, passing run, the repo's tests")
+        self.assertIn("fails for the criterion's reason", build)
+        self.assertNotIn("break the change", self.text.lower(), "a test written first fails without breaking anything")
+
+    def test_test_written_means_run_alone_and_seen_failing(self):
+        self.assertIn("`test written` means written, run alone on your base and seen failing", self.flat)
+        self.assertEqual(tickets_plan.STATUSES, ("planned", "test written", "done"), "no new status")
+
+    def test_a_test_that_cannot_fail_first_says_why_in_the_plan_and_the_pr(self):
+        self.assertIn("  Cannot fail first: <why>", self.text)
+        self.assertIn("say it in the PR's description", self.build())
+
+    def test_its_plan_template_reads_as_the_card_reads_it(self):
+        template = self.text.split("```markdown\n", 1)[1].split("```", 1)[0]
+        read = tickets_plan.read(template)
+        self.assertEqual([(one["status"], one["test"]) for one in read["criteria"]],
+                         [("planned", "OrderCancelTest.cancelsAPendingOrder"),
+                          ("test written", "OrderControllerIT.refusesAShippedOrder"),
+                          ("done", "OrderLockTest.cancelsOnceUnderTwoClicks")],
+                         "each criterion names its test, the Cannot fail first line under it")
+
+    def test_it_says_which_lines_the_card_reads_and_keeps_the_status_items_for_criteria(self):
+        """API-4900's session, 2026-10-13: a stray "- [done]" line cost it a round trip."""
+        for line in ('"Repo:"', '"Why this repo:"', '"Also needs:"', '"Tests not run here:"', '"Not run by CI:"'):
+            self.assertIn(line, self.flat)
+        self.assertIn('"  Test:"', self.text)
+        self.assertIn("any other line or section is free", self.flat)
+        self.assertIn('no line outside the criteria starts with "- [planned]", "- [test written]" or "- [done]"',
+                      self.flat)
+
+    def test_a_long_run_is_one_plain_background_command_and_repeated_runs_one_batch(self):
+        """API-4900's session, 2026-10-13: each wait and each redirect cost it a round trip."""
+        build = self.build()
+        self.assertIn("one plain command in the background, no `>` or `2>&1`", build)
+        for word in ("`BUILD`", "`Tests run:`", "`ERROR`", "`FAIL`"):
+            self.assertIn(word, build)
+        self.assertIn("a run meant to fail shows as a failed task", build)
+        self.assertIn("one command that prints one line per run", build, "12 runs of a race, waited for once")
+        self.assertIn("you have not been heard from", build)
 
     def test_neutral(self):
         for personal in ("/Users/", "~/Workspace", "tickets_dir"):

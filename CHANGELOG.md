@@ -39,6 +39,14 @@ shows it before an update and in "What's new". The sections from before the firs
   PR Watch keeps that mode in `<state_dir>/sessionmodes/` and removes it when the session ends.
 - **Changed** A message to a session you opened works as before, so Claude Code may still hold it for your approval.
 
+### PR Watch's session on a ticket writes each criterion's test first and sees it fail before the change
+- **Changed** A ticket's session now builds test first. For each criterion it writes the test, runs it alone and
+  sees it fail. Then it makes the smallest change and sees that test pass.
+- **Changed** `test written` on a ticket's card now means the test ran alone and failed before the change.
+- **Added** A test that cannot fail first, such as a race, says why in `plan.md` and in the PR.
+- **Changed** The pr-implement skill names the lines the card reads. A long test run goes in the background as one
+  plain command, and many runs of a race go in one command.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

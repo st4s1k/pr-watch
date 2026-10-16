@@ -165,7 +165,7 @@ class QueueTop(Protocol):
         """A review's allowed tools."""
         ...
 
-    def review_flags(self) -> List[str]:
+    def review_flags(self, config: Dict[str, Any]) -> List[str]:
         """A review's other flags for claude."""
         ...
 

@@ -67,6 +67,7 @@ import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+import searchreads  # noqa: E402
 import selfrecheck  # noqa: E402
 from core.files import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -82,9 +83,9 @@ PROMPT = """{task} pr-watch started this session in the background (tmux session
 Private mode: nothing goes to GitHub. No claim, no lock, no comment, no review, no approval, no status there: \
 the person reads the findings on the My PRs page of the dashboard. Only read-only GitHub commands are allowed (gh pr \
 view, diff, checks and list, gh run view and list), git's reading commands in this folder (no git -C: git runs here; \
-not git grep or a Bash grep: the Grep tool (also for the ticket and the review records), or git show \
-<commit>:<path>), the reference repos only through {refs} (sync first, then grep, show, ls), a file inside a \
-dependency jar in ~/.m2/repository through {jar} <jar> [<entry>] (no entry: its list), and reading files.
+not git grep: search with grep or rg in Bash (or the Grep tool where there is one), ticket and records too, find \
+files with find (or Glob), or git show <commit>:<path>), the reference repos only through {refs} (sync first, then \
+grep, show, ls), a file in a jar in ~/.m2/repository through {jar} <jar> [<entry>] (no entry: its list), and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...), VAR=value or a backslash before a space (quote that argument).
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
@@ -354,17 +355,16 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
 def allowed_tools(config, repo_name, spelled, here, number=None):
     """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks/list, gh run
     view (a failed job's log too: gh run view <run> --log-failed) and gh run list (a repo's past runs, to check a
-    claim about them), git's reading commands (git fetch only plain: an option of it runs a command; no -C: the
-    prompt says git runs in its folder), watch-prs.py self-start and self-end, refs.py (the reference repos, fetched
-    and read), jarentry.py (a file inside a dependency jar), the skill's config.sh and the ticket's fetch (printed
-    only: denied_tools()), writing only in its repo's self-review
-    folder and, for its own pass on PR `number`, its status file (its card's steps: bin/reviews/passloop.py), what it
-    needs to answer your session (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices);
-    pr-watch's scripts in `here`."""
+    claim about them), grep, rg and find (bin/searchreads.py), git's reading commands (git fetch only plain: an option
+    of it runs a command; no -C: the prompt says git runs in its folder), watch-prs.py self-start and self-end, refs.py
+    (the reference repos, fetched and read), jarentry.py (a file inside a dependency jar), the skill's config.sh and the
+    ticket's fetch (printed only: denied_tools()), writing only in its repo's self-review folder and, for its own pass
+    on PR `number`, its status file (its card's steps: bin/reviews/passloop.py), what it needs to answer your session
+    (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices); pr-watch's scripts in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh {what} *)" for what in ("pr view", "pr diff", "pr checks", "pr list", "run view", "run list")]
-            + gitreads.allowed()
+            + gitreads.allowed() + searchreads.allowed()
             + ["Bash(git fetch)", "Bash(git fetch origin)"]
             + [f"Bash({start} {what} *)" for start in spelled(os.path.join(here, "watch-prs.py"))
                for what in ("self-start", "self-end")]
@@ -399,7 +399,7 @@ def launch_flags(config, repo_name, spelled):
 
 def denied_tools(spelled):
     """What a private pass may never run, also after an allowed start: git's options that run a command or write a
-    file, gh's --web (-w), which opens a page in your browser (bin/ghbrowser.py), and the ticket's fetch into a file
-    (a second argument)."""
-    return (gitreads.denied() + ghbrowser.denied()
+    file, gh's --web (-w), which opens a page in your browser (bin/ghbrowser.py), grep's, rg's and find's that do
+    (bin/searchreads.py), and the ticket's fetch into a file (a second argument)."""
+    return (gitreads.denied() + ghbrowser.denied() + searchreads.denied()
             + [f"Bash({start} * *)" for start in myprs.fetch_starts(spelled)])

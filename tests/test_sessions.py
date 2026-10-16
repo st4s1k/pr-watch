@@ -214,7 +214,7 @@ class PassCommands(unittest.TestCase):
             json.dump({"pr-watch-api-215": {"name": "pr-watch-api-215", "repo": "api", "pr": 215,
                                             "session": "session-a", "where": folder}}, out)
         out, _ = self.start()
-        self.assertIn(f"folder: {folder}, at {at[:7]}, not the PR's head {HEAD[:7]}, so Read and Grep there show other "
+        self.assertIn(f"folder: {folder}, at {at[:7]}, not the PR's head {HEAD[:7]}, so Read and grep there show other "
                       "files than the PR's. Read the PR's changes with gh pr diff 215\n", out)
 
     def test_start_pass_claims_locks_and_starts_the_loop_end_pass_takes_it_all_off(self):
@@ -1978,6 +1978,7 @@ class Background(unittest.TestCase):
                       f"{self.box.state}/background/pr-watch-api-215 (the status file", prompt)
         self.assertEqual(run["args"][run["args"].index("--permission-mode") + 1], "dontAsk", "off the list: refused")
         tools = permrules.launched(run["args"])["allow"]
+        SEARCH = [f"Bash({c}{rest})" for c in ("grep", "rg", "find") for rest in ("", " *")]   # Claude Code's search
         self.assertEqual(tools[:7], ["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"])
         self.assertEqual([tool for tool in tools if tool.startswith(("Edit", "Write"))],
                          [f"Edit(/{self.box.home}/tickets/**)", f"Edit(/{self.box.state}/background/pr-watch-api-215/**)"],
@@ -1986,7 +1987,7 @@ class Background(unittest.TestCase):
                          [f"Bash(rm {self.box.state}/background/pr-watch-api-215/*)"], "and deleting only there")
         self.assertFalse([tool for tool in tools if tool.startswith("Bash(") and not tool.startswith(
             ("Bash(gh ", "Bash(git ", f"Bash({here}/", f"Bash({self.box.home}/.claude/skills/",
-             "Bash(~/.claude/skills/", "Bash(rm "))], tools)
+             "Bash(~/.claude/skills/", "Bash(rm ")) and tool not in SEARCH], tools)
         self.assertIn(f"the status file, {self.box.state}/background/pr-watch-api-215/status,", prompt)
         self.assertIn("each call is one command with its values written in", prompt)
         self.assertIn('Every Bash description is "<what it does> — to <why>", the why being what you want to know, '
@@ -5510,14 +5511,17 @@ class SessionSteps(unittest.TestCase):
         for gone in ("gh api graphql", "FINAL=1", "claim exit", "<bin>"):
             self.assertNotIn(gone, text, "the skill no longer tells a session to run it")
 
-    def test_the_skill_finds_files_with_glob_never_ls_or_find(self):
-        """Seen live: a pass ran `ls <tickets_dir>/<service>` to find its review record, and the list refused it."""
+    def test_the_skill_finds_files_with_find_or_glob_never_ls(self):
+        """Seen live: a pass ran `ls <tickets_dir>/<service>` to find its review record, and the list refused it.
+        Claude Code 2.1.301 has no Grep or Glob tool (Errors 02322f97c03b): grep and find in Bash, the tools where
+        there are some."""
         text = self.steps()[0]
         background_part = text[text.index("**In a background session: one plain command per Bash call.**"):]
-        self.assertIn("look for files and folders with the Glob tool", background_part[:2000])
-        self.assertIn("never `ls` or `find`", background_part[:2000])
+        self.assertIn("look for files and folders\nwith `find` (or the Glob tool", background_part[:2000])
+        self.assertIn("never `ls`: it is not on the\nlist", background_part[:2000])
         self.assertNotRegex(text, r"`(ls|find)` before", "no step tells a session to list a folder with ls")
-        self.assertIn("a record of this head: the Grep tool", background_part[:3000], "not the shell grep of a glob")
+        self.assertIn('a record of this head: `grep -rn "PR <pr>" <tickets_dir> --include=WORK.md`',
+                      background_part[:3000], "not the shell glob of §1")
         listed = reviewtools.allowed_tools({"tickets_dir": "/t"}, "/state/b", "/x/bin", background.spelled)
         self.assertNotIn("Bash(ls", " ".join(listed))
 

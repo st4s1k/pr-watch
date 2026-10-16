@@ -62,8 +62,9 @@ user is leaving themselves comments".
 
 - **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
   session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`, git's reading commands in
-  its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: the Grep tool, or `git show
-  <commit>:<path>`), `refs.py`, `jarentry.py` and `config.sh`, and the Read, Grep and Glob tools; it writes only its
+  its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: `grep` or `rg`, or `git show
+  <commit>:<path>`), `refs.py`, `jarentry.py` and `config.sh`, `grep`, `rg` and `find`, and the Read, Grep and Glob
+  tools where there are some; it writes only its
   findings file and its status file (below); anything else is refused.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
   add `--recheck` or `--text`). It prints the head, the
@@ -361,12 +362,13 @@ have a space; never a path built from a folder: the list does not match it), and
 (`<head>`, `<marker-id>`).
 Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
 prompt names: the status file is the one it names, and a review, a reply or a note to post is a file you write
-there first. Search with the Grep tool; look for files and folders with the Glob tool (a pattern like
-`<tickets_dir>/<service>/*/*/WORK.md`), never `ls` or `find`: they are not on the list. The pass, step by step
-(§1 to §7 say why):
+there first. Search with `grep` or `rg` in Bash (or the Grep tool where there is one); look for files and folders
+with `find` (or the Glob tool, a pattern like `<tickets_dir>/<service>/*/*/WORK.md`), never `ls`: it is not on the
+list. `find` only reads (no `-exec`, `-delete` or `-fprint`), and `grep` or `rg` takes no `--pre` or `--filter`: they
+run a command, refused. The pass, step by step (§1 to §7 say why):
 
-The start, in one call. First a record of this head: the Grep tool, pattern `PR <pr>`, path `<tickets_dir>`, glob
-`**/WORK.md` (not the shell `grep` of §1). Then `start-pass`: the gates (not open, your own: exit 3), the claim
+The start, in one call. First a record of this head: `grep -rn "PR <pr>" <tickets_dir> --include=WORK.md` (or the
+Grep tool, pattern `PR <pr>`, path `<tickets_dir>`, glob `**/WORK.md`; not the shell glob of §1). Then `start-pass`: the gates (not open, your own: exit 3), the claim
 (exit 3: another session holds it), the second guard (your live lock at this head: exit 3), the lock, the status
 file (`2 reading the ticket`) and its loop, started by itself. It prints what the pass needs: `<head>` (the whole `head:` value, for end-pass), `<marker-id>`,
 the status file, your login, `tickets_dir`, `reference_repos`, the PR's branch, base and size, its `ticket:` (the

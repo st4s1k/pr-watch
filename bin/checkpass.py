@@ -12,8 +12,8 @@ repo's Auto review, the size limit and the daily limit (counted). The setting
 investigate_checks (global, per repo, per author: prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not
 reviewed: no event either). Another's draft is not looked at. Its first look at a repo only notes what fails.
 The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, the PR's base, head and checks by
-`gh pr view` (PR_READ), Read, Grep and Glob, git's reads in its folder (bin/gitreads.py), in pr-watch's own clone at the
-PR's head, never your folder; its launch refuses what denied_tools() names): `watch-prs.py checks-start` prints per
+`gh pr view` (PR_READ), Read, grep, rg, find, git's reads in its folder (bin/gitreads.py), in pr-watch's own clone at
+the PR's head, never your folder; its launch refuses what denied_tools() names): `watch-prs.py checks-start` prints per
 check what bin/checkread.py reads, and checks-log (--whole: into a file of its own folder), checks-runs and
 checks-summary read more on its asking; the session writes per check a verdict line and the details into one file;
 `checks-end` keeps them and prints the section as it now reads on GitHub (posted_text()): the session has no gh read of
@@ -38,6 +38,7 @@ import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import passfolder  # noqa: E402
 import prwatch  # noqa: E402
+import searchreads  # noqa: E402
 import shorttop  # noqa: E402
 import triagenote  # noqa: E402
 from core import git  # noqa: E402
@@ -200,10 +201,11 @@ pr-watch started this session in the background (tmux session {name}); its sessi
 It runs in don't-ask mode: each Bash call is one plain command with its values written in (no ;, &&, |, $(...)).
 1. Run {watch} checks-start {repo} {pr} {session}: it checks out the PR's head in this folder and prints, per failing \
 check, its attempts on this commit, its failed log's error lines and end, main's last runs of the same workflow and \
-its artifacts. Read the failing test and the code it runs with Read, Grep and Glob, and git's reading commands \
+its artifacts. Read the failing test and the code it runs with Read, search with grep or rg in Bash (or the Grep \
+tool where there is one), find files with find (or Glob), and git's reading commands \
 (log, show, diff, blame) here: git runs in this folder, no git -C. The same short view of another run's failed log \
 (one of main's): {watch} checks-log {repo} {pr} {session} <run>. A run's whole failed log, saved in a file of your \
-own folder to Read and Grep: {watch} checks-log {repo} {pr} {session} <run> --whole (it prints the file's path; \
+own folder to Read and grep: {watch} checks-log {repo} {pr} {session} <run> --whole (it prints the file's path; \
 not gh run view). An attempt before a run's newest: --attempt <n> after <run>. A workflow's last runs on every \
 branch (does it fail on other PRs too, does it ever pass): {watch} checks-runs {repo} {pr} {session} <its file's \
 name, as checks-start prints it>. A run's jobs, failed steps and annotations: {watch} checks-summary {repo} {pr} \
@@ -214,7 +216,7 @@ view {pr} --repo {host}/{full} --json {fields} as written. No other gh command i
 2. Per check, in this order: its attempts ({flaky}); the failing test and the code it runs against what the PR \
 changes; main's runs ({main}; each run's line has every attempt, the newest last); a timing test (a measured number \
 against a limit, as a p99 of 5090 ms against 2000): the same number in main's earlier runs' logs (checks-log <run> \
---whole, then Grep its name; a green run's is its whole log), and when it climbs across runs the verdict is "slower \
+--whole, then grep its name; a green run's is its whole log), and when it climbs across runs the verdict is "slower \
 since <commit>", the first commit it climbed at, with the numbers (850 → 5090 ms): a re-run stays red; infra when \
 the runner, the network or a service failed. Never suggest moving a failing test out of the required job.
 3. Write {file} with the Write tool: for each check checks-start names a line "## <check name>", then one line \
@@ -262,17 +264,19 @@ PR_READ = "baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup
 def allowed_tools(own, spelled, here):
     """The session's whole list: its commands (in `here`), a failed log as gh prints it (only as written: its prompt
     names checks-log --whole for a whole log), the PR's base, head and checks as gh prints them (its prompt keeps it
-    off the comments), reading, git's reads in its folder, and writing only in its own folder."""
+    off the comments), reading and searching (bin/searchreads.py), git's reads in its folder, and writing only in its
+    own folder."""
     watch = os.path.join(here, "watch-prs.py")
     return (["Read", "Grep", "Glob", "Bash(gh run view * --log-failed)", f"Bash(gh pr view * --json {PR_READ})"]
             + [f"Bash({start} {step} *)" for start in spelled(watch) for step in COMMANDS] + gitreads.allowed()
-            + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
+            + searchreads.allowed() + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
 
 
 def denied_tools(spelled):
-    """What it may never run, also after an allowed start: git's options that run a command or write a file, and gh's
-    --web (-w), which opens a browser on the person's screen (bin/ghbrowser.py)."""
-    return gitreads.denied() + ghbrowser.denied()
+    """What it may never run, also after an allowed start: git's, grep's, rg's and find's options that run a command or
+    write a file (bin/searchreads.py), and gh's --web (-w), which opens a browser on the person's screen
+    (bin/ghbrowser.py)."""
+    return gitreads.denied() + ghbrowser.denied() + searchreads.denied()
 
 
 def command(config, action, args, repo, number, session, own):

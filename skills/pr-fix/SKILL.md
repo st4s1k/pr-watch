@@ -90,7 +90,8 @@ waits for your user. Run one plain command per call: no `;`, `&&`, `$(...)` or `
 the list goes, as in `git diff --staged | $CTL reply …`. git runs in the folder you are in: `cd` to the PR's worktree
 first, never `git -C`. The list:
 
-- Read, Grep and Glob, and git's reads (`status`, `diff`, `log`, `show`, `blame` …).
+- Read, `grep`, `rg` and `find` (only reading: no `find -exec` or `-delete`, no `grep --pre`), the Grep and Glob tools
+  where there are some, and git's reads (`status`, `diff`, `log`, `show`, `blame` …).
 - The skills pr-fix, check-reference and writing-std. No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.

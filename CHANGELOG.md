@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's sessions search with grep and find in Bash
+- **Fixed** PR Watch's sessions can search the code again on Claude Code 2.1.301, which has no Grep or Glob
+  tool. Each review, failing-check pass, conflict pass and Auto-fix session may run `grep`, `rg` and `find` in Bash.
+  A full review may also search its review records there.
+- **Changed** Options that run a command or write a file stay refused: `find -exec`, `-delete` and `-fprint`, and
+  `grep --pre` or `--filter`.
+- **Changed** A refused `grep` or `find` now shows in Errors as a warning that asks for the step, not as info.
+- **Changed** Activity tells a search in Bash as it told the tools: "searched the code for …" or "looked for files
+  named …".
+
 ## v1.174.10 · 2026-10-16
 
 ### A change the ticket's session hands a fix session gets PR Watch's push word

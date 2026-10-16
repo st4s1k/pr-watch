@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ghbrowser  # noqa: E402
 import jobfiles  # noqa: E402
+import searchreads  # noqa: E402
 
 SPEC_SITES = ("swagger.io", "spec.openapis.org")      # the OpenAPI spec pages: a WebFetch of only these hosts
 
@@ -17,7 +18,8 @@ def allowed_tools(config, own, here, spelled):
     """The fixed list a session may use without asking: the skill, reading files, gh, git, pr-watch's own scripts (in
     `here`, its link's bin: jobfiles.link()), the skills' helpers (also as ~/.claude/skills/..., as the skills write
     them), writing only in the review record folder (tickets_dir) and the session's own folder, rm only there, and
-    reading the spec pages (SPEC_SITES). A path is on it as `spelled` (bin/background.py) gives it."""
+    reading the spec pages (SPEC_SITES), and searching with grep, rg and find (bin/searchreads.py). A path is on it
+    as `spelled` (bin/background.py) gives it."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"]
             + [f"Bash({start} *)" for path in jobfiles.scripts(here) + [f"{skills}/pr-review/config.sh"] for start in spelled(path)]
@@ -25,15 +27,19 @@ def allowed_tools(config, own, here, spelled):
             + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
             + [f"Bash(rm {start}/*)" for start in spelled(own)]
             + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"]      # "//path": an absolute path
-            + [f"WebFetch(domain:{site})" for site in SPEC_SITES])
+            + [f"WebFetch(domain:{site})" for site in SPEC_SITES] + searchreads.allowed())
 
 
 def denied_tools():
     """What a session may never run, also after its Bash(gh *): gh browse, and --web (-w) of gh's PR, run, repo and
-    issue reads, which open a page in your browser (bin/ghbrowser.py)."""
-    return ghbrowser.denied_any()
+    issue reads, which open a page in your browser (bin/ghbrowser.py), and the options of grep, rg and find that run a
+    command or write a file (bin/searchreads.py)."""
+    return ghbrowser.denied_any() + searchreads.denied()
 
 
-def launch_flags():
-    """Claude Code's flags of a session with this list, after it: its denied_tools(), at its start and when reopened."""
-    return ["--disallowedTools", *denied_tools()]
+def launch_flags(config):
+    """Claude Code's flags of a session with this list, after it, at its start and when reopened: the review record
+    folder (tickets_dir), when there, as one of its folders, so a grep or find there runs (outside them don't-ask mode
+    refuses even a read-only command, whatever the list says), then its denied_tools()."""
+    records = config["tickets_dir"]
+    return (["--add-dir", records] if os.path.isdir(records) else []) + ["--disallowedTools", *denied_tools()]

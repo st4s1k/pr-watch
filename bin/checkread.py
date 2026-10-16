@@ -116,7 +116,7 @@ def log_name(run, attempt=None):
 
 def whole_log(repo, run, own, attempt=None):
     """checks-log <run> --whole: the run's whole failed log (a green run's whole log), as gh prints it (its job, step
-    and time columns too), saved in the session's own folder, where Read and Grep work on it (a session that saved it
+    and time columns too), saved in the session's own folder, where Read and grep work on it (a session that saved it
     with > or asked gh with --repo was refused); says where it is."""
     text, whole = run_log(repo, run, attempt)
     path = os.path.join(own, "logs", f"run-{run}" + (f"-attempt-{attempt}" if attempt else "") + ".log")
@@ -124,7 +124,7 @@ def whole_log(repo, run, own, attempt=None):
     with open(path, "w", encoding="utf-8") as out:
         out.write(text + "\n")
     return (f"{log_name(run, attempt)} {NO_FAILED_LOG}" if whole else f"{log_name(run, attempt)}'s whole failed log") \
-        + f" ({len(text.splitlines())} lines) is in {path}: Read and Grep it there."
+        + f" ({len(text.splitlines())} lines) is in {path}: Read and grep it there."
 
 
 def short_log(repo, run, attempt=None):

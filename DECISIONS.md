@@ -1746,10 +1746,15 @@ shipped is in `CHANGELOG.md`.
   the Mac. The refused steps show in Errors, so a gap is seen and closed one command at a time.
   Outside the session's folders, don't-ask mode refuses even a read-only command such as `ls`, whatever the list
   says (Claude Code 2.1.294). So a folder the session must list joins its folders with `--add-dir`, as a private
-  review's record folder does (`selfreview.launch_flags()`); writing there still needs its rule on the list.
-  A step kept off on purpose is no gap: a refused `git grep` (its `-O` runs a command), or a plain `grep`, `cat`,
-  `ls` or `find` (the Grep, Read and Glob tools do the same), is info in Errors, its hint saying nothing is to add
-  (`refusals.KEPT_OFF`, 2026-10-09).
+  review's record folder does (`selfreview.launch_flags()`), and a full review's (`tickets_dir`,
+  `reviewtools.launch_flags()`); writing there still needs its rule on the list.
+  A step kept off on purpose is no gap: a refused `git grep` (its `-O` runs a command), or a plain `cat` or `ls` (the
+  Read and Glob tools do the same), is info in Errors, its hint saying nothing is to add (`refusals.KEPT_OFF`,
+  2026-10-09).
+  `grep`, `rg` and `find` in Bash are on every fixed list, never with an option that runs a command or writes a file
+  (`find -exec`, `-delete`, `-fprint`, ugrep's `--filter`, rg's `--pre`: `bin/searchreads.py`); the Grep and Glob
+  tools stay on for a build that has them. Why: 2026-10-16, Claude Code 2.1.301 has no Grep or Glob tool, and a
+  review pass could not search its work (Errors 02322f97c03b).
   The one exception: PR Watch's session on a ticket (Start on My tickets) runs in Claude Code's auto mode, whose own
   check approves each step. Its list adds only the skills pr-implement, pr-fix, check-reference and writing-std, and
   PR Watch's command (`bin/devhands.py`'s `ticket_rules()`). PR Watch's guard stays on top: no merge, a push only to

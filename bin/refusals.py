@@ -20,10 +20,10 @@ REFUSED = ": a step was refused: "
 HINT = ("The session went on without it, or found another way. pr-watch's list of what a {what} may run lacks this "
         "step: Copy details and send it to whoever keeps your pr-watch.")
 # Kept off on purpose, by the tool every pass has that does the same: git grep's -O<pager> runs a command (off the
-# private and failing-check lists: bin/gitreads.py), and a grep, cat, ls or find in Bash is what the Grep, Read and
-# Glob tools do.
-KEPT_OFF = {"git grep": "Grep", "grep": "Grep", "cat": "Read", "ls": "Glob", "find": "Glob"}
-NOT_A_READ = {"find": ("-exec", "-ok", "-delete", "-fprint", "-fls")}   # options that make one more than a read
+# private and failing-check lists: bin/gitreads.py), and a cat or ls in Bash is what the Read and Glob tools do. A grep,
+# rg or find is on every list (bin/searchreads.py: Claude Code 2.1.301 has no Grep or Glob tool), so one refused is a
+# gap, or one of its options that run a command.
+KEPT_OFF = {"git grep": "Grep", "cat": "Read", "ls": "Glob"}
 KEPT_OFF_HINT = "Nothing to add to the list: the {tool} tool does the same. The session went on without it, or found " \
                 "another way."
 
@@ -35,8 +35,7 @@ def title(what, repo_name):
 
 def kept_off(step):
     """The tool that does what `step` tried when the step is kept off on purpose (KEPT_OFF), None for a gap: also for
-    a step that is more than one plain command (`grep x f | sh`, two lines) or more than a read (`find . -delete`:
-    NOT_A_READ), which no tool does the same as."""
+    a step that is more than one plain command (`cat x f | sh`, two lines), which no tool does the same as."""
     lexer = shlex.shlex(step, posix=True, punctuation_chars=True)
     lexer.commenters = ""                              # a # inside a word is no comment to the shell (`a#b; rm x`)
     try:
@@ -46,10 +45,7 @@ def kept_off(step):
     if not words or any(mark in step for mark in ("`", "$(", "\n")) \
             or any(word and set(word) <= set("();<>|&") for word in words):
         return None
-    name = " ".join(words[:2]) if words[:2] == ["git", "grep"] else words[0]
-    if any(word.startswith(NOT_A_READ.get(name, ())) for word in words[1:]):
-        return None
-    return KEPT_OFF.get(name)
+    return KEPT_OFF.get(" ".join(words[:2]) if words[:2] == ["git", "grep"] else words[0])
 
 
 def told(config, record, what, repo):

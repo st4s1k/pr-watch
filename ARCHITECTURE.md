@@ -271,7 +271,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/follow.py` | the host | wave 3 (the watcher) |
 | `bin/fullreview.py` | `bin/reviews/` | reviews, the rest |
 | `bin/ghbrowser.py` | `bin/guard/` | the guard, the rest |
-| `bin/gitreads.py` | `bin/guard/` | the guard, the rest |
 | `bin/handchange.py` | `bin/handed/` | handed changes, the rest |
 | `bin/interdiff.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/jarentry.py` | `bin/guard/` | the guard, the rest |
@@ -329,7 +328,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/reviewtools.py` | `bin/guard/` | the guard, the rest |
 | `bin/rogue.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/scanreport.py` | `bin/failingchecks/` | failing checks, the rest |
-| `bin/searchreads.py` | `bin/guard/` | the guard, the rest |
 | `bin/selfcarry.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfmark.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfnews.py` | `bin/myprs/` | My PRs, the rest |

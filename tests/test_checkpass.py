@@ -22,8 +22,7 @@ import background  # noqa: E402
 import checkpass  # noqa: E402
 import checkread  # noqa: E402
 import ghbrowser  # noqa: E402
-import gitreads  # noqa: E402
-import searchreads  # noqa: E402
+from guard import api as guard  # noqa: E402
 import launches  # noqa: E402
 import passfolder  # noqa: E402
 import permrules  # noqa: E402
@@ -733,19 +732,19 @@ class Session(unittest.TestCase):
             self.assertFalse(fits(*wrong), wrong)
 
     def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file_and_gh_s_browser(self):
-        """git's reads come with the private review's refusals (bin/gitreads.py), passed at its launch with gh's --web
-        and grep's, rg's and find's (bin/searchreads.py); a conflict pass, which has git's reads but no gh, gets git's
+        """git's reads come with the private review's refusals (bin/guard/gitreads.py), passed at its launch with gh's --web
+        and grep's, rg's and find's (bin/guard/searchreads.py); a conflict pass, which has git's reads but no gh, gets git's
         and the search refusals only."""
         denied = checkpass.denied_tools(background.spelled)
         self.assertEqual(shortpass.launch_flags(checkpass, background.spelled), ["--disallowedTools", *denied])
-        self.assertEqual(denied[:len(gitreads.denied())], gitreads.denied())
+        self.assertEqual(denied[:len(guard.git_reads_refused())], guard.git_reads_refused())
         self.assertIn("Bash(git *--output*)", denied, "quoted too: no space before the option")
-        self.assertEqual(denied[len(gitreads.denied()):-len(searchreads.denied())], ghbrowser.denied(),
+        self.assertEqual(denied[len(guard.git_reads_refused()):-len(guard.searches_refused())], ghbrowser.denied(),
                          "the private review's --web refusals")
-        self.assertEqual(denied[-len(searchreads.denied()):], searchreads.denied(), "grep's, rg's and find's")
+        self.assertEqual(denied[-len(guard.searches_refused()):], guard.searches_refused(), "grep's, rg's and find's")
         conflict = shortpass.module({"conflict": {"files": ["a.py"]}})
         self.assertEqual(shortpass.launch_flags(conflict, background.spelled),
-                         ["--disallowedTools", *gitreads.denied(), *searchreads.denied()])
+                         ["--disallowedTools", *guard.git_reads_refused(), *guard.searches_refused()])
 
     def test_its_commands_on_the_list_are_the_ones_watch_prs_runs_and_each_read_checks_its_arguments(self):
         self.assertEqual([(shortpasses.command_of(name) or ("none",))[0] for name in checkpass.COMMANDS],

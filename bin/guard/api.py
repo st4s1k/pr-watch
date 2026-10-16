@@ -14,11 +14,11 @@ import os
 import shlex
 import sys
 import tempfile
-from typing import Callable, Dict, Mapping, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import claudesettings  # noqa: E402
-from guard import bashcall, github, jira, memory, paths  # noqa: E402
+from guard import bashcall, github, gitreads, jira, memory, paths, searchreads  # noqa: E402
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
 MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools that can change something
@@ -76,6 +76,27 @@ def settings(limits: Dict) -> str:
     off (core/claudesettings.py)."""
     hook = {"type": "command", "command": f"{shlex.quote(HOOK)} {shlex.quote(json.dumps(limits))}"}
     return claudesettings.dumps({"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]})
+
+
+def git_reads() -> List[str]:
+    """git's reading commands, for the allowed list of a session that reads in its folder (gitreads.py)."""
+    return gitreads.allowed()
+
+
+def git_reads_refused() -> List[str]:
+    """git's options that run a command or write a file, for the same session's --disallowedTools."""
+    return gitreads.denied()
+
+
+def searches() -> List[str]:
+    """grep, rg and find in Bash, for the allowed list of every session PR Watch starts with a fixed list
+    (searchreads.py)."""
+    return searchreads.allowed()
+
+
+def searches_refused() -> List[str]:
+    """Their options that run a command, write a file or read another config, for its --disallowedTools."""
+    return searchreads.denied()
 
 
 def check(call: Mapping, limits: Dict, env: Optional[Mapping[str, str]] = None) -> str:

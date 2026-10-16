@@ -44,6 +44,8 @@ cannot read, or fails on, is refused.
 | `grown(limits)` | the limits with the folder and branch of each entry of their `more` file, and the words and the ticket's Jira keys its entry `NOW` names (what the running release gives the session, `bin/sessiongrants.py`), read at each call | `bin/sessionguard.py` |
 | `settings(limits)` | the `--settings` JSON for the launch: one PreToolUse hook that runs `bin/sessionguard.py` with the limits | `bin/devhands.py` |
 | `check(call, limits, env)` | why one tool call is refused, `""` when it may run | `bin/sessionguard.py` |
+| `git_reads()`, `git_reads_refused()` | git's reading commands for the allowed list of a session that reads in its folder, and git's options that run a command or write a file, for its `--disallowedTools` (`gitreads.py`) | `bin/selftools.py`, `bin/checkpass.py`, `bin/fixtools.py`, `bin/rebase/conflictpass.py` |
+| `searches()`, `searches_refused()` | `grep`, `rg` and `find` in Bash for every session PR Watch starts with a fixed list, and their options that run a command, write a file or read another config (`searchreads.py`) | the same, and `bin/reviewtools.py` |
 | `HOOK`, `MATCHER`, `GUARD` | the hook's path, the tools it guards, the start of every refusal | the tests |
 
 Its modules have one job each:
@@ -58,6 +60,7 @@ Its modules have one job each:
 - `jira.py`: Jira writes.
 - `ctlcall.py`: PR Watch's own command with a word the session was not given.
 - `bashcall.py`: a Bash call checked command by command, the rules in turn.
+- `gitreads.py`, `searchreads.py`: the lists a session's launch allows and refuses for git's reads and the searches.
 
 ## The files it owns
 

@@ -20,8 +20,8 @@ REFUSED = ": a step was refused: "
 HINT = ("The session went on without it, or found another way. pr-watch's list of what a {what} may run lacks this "
         "step: Copy details and send it to whoever keeps your pr-watch.")
 # Kept off on purpose, by the tool every pass has that does the same: git grep's -O<pager> runs a command (off the
-# private and failing-check lists: bin/gitreads.py), and a cat or ls in Bash is what the Read and Glob tools do. A grep,
-# rg or find is on every list (bin/searchreads.py: Claude Code 2.1.301 has no Grep or Glob tool), so one refused is a
+# private and failing-check lists: bin/guard/gitreads.py), and a cat or ls in Bash is what the Read and Glob tools do. A grep,
+# rg or find is on every list (bin/guard/searchreads.py: Claude Code 2.1.301 has no Grep or Glob tool), so one refused is a
 # gap, or one of its options that run a command.
 KEPT_OFF = {"git grep": "Grep", "cat": "Read", "ls": "Glob"}
 KEPT_OFF_HINT = "Nothing to add to the list: the {tool} tool does the same. The session went on without it, or found " \

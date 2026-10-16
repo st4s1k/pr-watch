@@ -331,7 +331,7 @@ class KeptOff(unittest.TestCase):
 
     def test_a_refused_bash_grep_or_find_is_a_gap_now_that_they_are_on_every_list(self):
         """Errors 02322f97c03b (2026-10-16): Claude Code 2.1.301 has no Grep or Glob tool, so a grep or find in Bash
-        is how a session searches (bin/searchreads.py); one refused is a gap, its hint asks for it."""
+        is how a session searches (bin/guard/searchreads.py); one refused is a gap, its hint asks for it."""
         gap = refusals.HINT.format(what="private review")
         self.assertEqual(self.told(self.GREP, "find . -name '*.md'"),
                          {self.GREP: ("warning", gap), "find . -name '*.md'": ("warning", gap)})

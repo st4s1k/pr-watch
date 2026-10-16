@@ -1,6 +1,6 @@
 """A grep, rg or find run in Bash, read as the Grep or Glob tool call it stands for, so the review's Activity tells it as
 it told the tools (bin/reviews/actions.py). Claude Code 2.1.301 (its native build) has no Grep or Glob tool: a session
-searches in Bash (bin/searchreads.py)."""
+searches in Bash (bin/guard/searchreads.py)."""
 from __future__ import annotations
 
 import shlex

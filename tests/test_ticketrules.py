@@ -1,7 +1,8 @@
 """A private review of a PR that PR Watch's session on a ticket made reads your rules for that ticket first (rules.py,
 bin/selfstart.py): self-start prints one line naming the instructions.md that session's start wrote, and a finding
 never asks for what they rule out; a PR no ticket session made in its repo gets no such line. Plain functions, a
-temporary folder, gh answered here (nothing reaches GitHub); seconds."""
+temporary folder, gh answered here (nothing reaches GitHub); seconds. It reads the top's self-start, so it lives here,
+not in My tickets' own tests (tests/layers.py)."""
 import io
 import os
 import shutil
@@ -11,7 +12,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest import mock
 
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files  # noqa: E402

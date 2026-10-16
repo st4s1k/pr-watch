@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from guard import api, memory  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["check", "grown", "limits", "settings"]
+GIVES = ["check", "git_reads", "git_reads_refused", "grown", "limits", "searches", "searches_refused", "settings"]
 WORK = "/state/checkouts/.dev/api-199"
 
 

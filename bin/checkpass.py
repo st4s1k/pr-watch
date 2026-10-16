@@ -12,7 +12,7 @@ repo's Auto review, the size limit and the daily limit (counted). The setting
 investigate_checks (global, per repo, per author: prwatch.pr_settings) off, or a Not reviewed PR: no pass (Not
 reviewed: no event either). Another's draft is not looked at. Its first look at a repo only notes what fails.
 The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, the PR's base, head and checks by
-`gh pr view` (PR_READ), Read, grep, rg, find, git's reads in its folder (bin/gitreads.py), in pr-watch's own clone at
+`gh pr view` (PR_READ), Read, grep, rg, find, git's reads in its folder (bin/guard/gitreads.py), in pr-watch's own clone at
 the PR's head, never your folder; its launch refuses what denied_tools() names): `watch-prs.py checks-start` prints per
 check what bin/checkread.py reads, and checks-log (--whole: into a file of its own folder), checks-runs and
 checks-summary read more on its asking; the session writes per check a verdict line and the details into one file;
@@ -35,10 +35,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import checkread  # noqa: E402
 import checktell  # noqa: E402
 import ghbrowser  # noqa: E402
-import gitreads  # noqa: E402
+from guard import api as guard  # noqa: E402
 import passfolder  # noqa: E402
 import prwatch  # noqa: E402
-import searchreads  # noqa: E402
 import shorttop  # noqa: E402
 import triagenote  # noqa: E402
 from core import git  # noqa: E402
@@ -264,19 +263,19 @@ PR_READ = "baseRefName,headRefName,headRefOid,mergeStateStatus,statusCheckRollup
 def allowed_tools(own, spelled, here):
     """The session's whole list: its commands (in `here`), a failed log as gh prints it (only as written: its prompt
     names checks-log --whole for a whole log), the PR's base, head and checks as gh prints them (its prompt keeps it
-    off the comments), reading and searching (bin/searchreads.py), git's reads in its folder, and writing only in its
+    off the comments), reading and searching (bin/guard/searchreads.py), git's reads in its folder, and writing only in its
     own folder."""
     watch = os.path.join(here, "watch-prs.py")
     return (["Read", "Grep", "Glob", "Bash(gh run view * --log-failed)", f"Bash(gh pr view * --json {PR_READ})"]
-            + [f"Bash({start} {step} *)" for start in spelled(watch) for step in COMMANDS] + gitreads.allowed()
-            + searchreads.allowed() + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
+            + [f"Bash({start} {step} *)" for start in spelled(watch) for step in COMMANDS] + guard.git_reads()
+            + guard.searches() + [f"Edit(/{own}/**)", f"Write(/{own}/**)"])
 
 
 def denied_tools(spelled):
     """What it may never run, also after an allowed start: git's, grep's, rg's and find's options that run a command or
-    write a file (bin/searchreads.py), and gh's --web (-w), which opens a browser on the person's screen
+    write a file (bin/guard/searchreads.py), and gh's --web (-w), which opens a browser on the person's screen
     (bin/ghbrowser.py)."""
-    return gitreads.denied() + ghbrowser.denied() + searchreads.denied()
+    return guard.git_reads_refused() + ghbrowser.denied() + guard.searches_refused()
 
 
 def command(config, action, args, repo, number, session, own):

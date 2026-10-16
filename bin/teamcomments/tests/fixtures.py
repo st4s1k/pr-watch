@@ -1,5 +1,5 @@
-"""What the teammates' comments tests share (test_teamcomments.py, test_posts.py): GitHub's answers as the kit
-gives them, and the steps of a test: the check, its read, the card, the posts, your session's word."""
+"""What the teammates' comments tests share (the tests beside it, and tests/test_teammerge.py): GitHub's answers as
+the kit gives them, and the steps of a test: the check, its read, the card, the posts, your session's word."""
 import json
 import os
 import sys
@@ -9,7 +9,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from kit import Kit  # noqa: E402
-from teamcomments import api, fresh, post  # noqa: E402
+from core import files  # noqa: E402
+from teamcomments import api, fresh, post, read  # noqa: E402
 
 NOW = "2026-10-07T16:00:00Z"
 REPOS = [{"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}]
@@ -17,6 +18,7 @@ READ = ("api", "graphql")
 FRESH = READ + ("-f", "query=" + fresh.QUERY)          # one thread read again just before a post
 WRITE = READ + ("-f", "query=" + post.REPLY)           # a post
 TALK = ("api", "-X", "POST", "repos/acme/api/issues/12/comments")   # a post in the PR's conversation
+NOTE = "Small comment, it was this way before, just without the wait for the event."   # an approval's note
 
 
 def said(number, by, text):
@@ -51,6 +53,14 @@ def pr(*threads, reviews=(), comments=()):
                               for one in reviews]},
         "comments": {"nodes": list(comments)},
         "reviewThreads": {"pageInfo": {"hasNextPage": False, "endCursor": None}, "nodes": list(threads)}}}}}
+
+
+def read_before(kit, **shape):
+    """PR #12 as an earlier check read it, at the updated time the cards still say (Fixture.cards()): nothing open,
+    no change request, and `shape` as that read gave it (none by a release before the mark)."""
+    files.write_json(read.path(kit.state_dir), {"api#12": dict({
+        "updatedAt": "2026-10-07T15:00:00Z", "readAt": "2026-10-07T15:02:00Z", "changesRequested": [], "threads": []},
+        **shape)})
 
 
 def on_github(kit, *threads):

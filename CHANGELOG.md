@@ -14,6 +14,16 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** pr-implement's rule 6 writes it to `jira-comment-<story key>.md`, and `## Posted` in `plan.md` names
   the story. A ticket with no story keeps its own key.
 
+### `pr-watch-ctl.sh switches` prints one PR's switches
+- **Added** `pr-watch-ctl.sh switches <repo> <pr>` prints one line per switch of your PR: Auto-review, Auto-fix,
+  Auto-push, Auto-merge and Auto-rebase.
+- **Added** Each line gives the PR's own value. A switch held by its Enable switch says so, as in "Auto-push on, but
+  Enable Auto-push is off".
+- **Added** `--json` prints the same as one object for a script. A PR that is not yours or not open gets one line
+  why, and exit 1.
+- **Added** `pr-watch-ctl.sh status` has one line for My PRs: "My PRs: Auto-fix on · Auto-push on · Auto-merge on ·
+  Auto-rebase on".
+
 ### A ticket's session takes back a question answered elsewhere
 - **Added** A ticket's session can take back its question once it was answered elsewhere:
   `pr-watch-ctl.sh unask <KEY> "<why>"`. The question leaves the card, and the log says

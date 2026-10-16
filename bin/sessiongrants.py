@@ -1,0 +1,40 @@
+#!/usr/bin/python3
+"""What PR Watch's own sessions hold under the PR Watch that runs now, written at each check into each running
+session's file of what it is given after its launch (devhands.grants_path(), its entry guard.NOW), which its guard
+reads at each call (guard.grown()): Auto-fix's session gets the words of pr-watch-ctl.sh this release gives it
+(fixtools.CTL_WORDS). So a session started before an update gets what the update gives, without a restart.
+
+Why: on 2026-10-16, under v1.174.12, a ticket's fix session started before v1.174.10 was refused `change-done`: the
+words were fixed in its --settings at its launch, so the change it was handed could not be marked done.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+import devhands  # noqa: E402
+import devstart  # noqa: E402
+import fixtools  # noqa: E402
+from core import files  # noqa: E402
+from guard import api as guard  # noqa: E402
+
+
+def held_now(config):
+    """{session id: what it holds now} of each of PR Watch's sessions that runs: Auto-fix's, its words."""
+    return {kept["session"]: {"ctl_words": list(fixtools.CTL_WORDS)} for kept in devstart.read(config).values()
+            if kept.get("state") == "started" and kept.get("session")}
+
+
+def write(config):
+    """Each running session's entry guard.NOW set to held_now()'s, where it changed."""
+    for session, held in held_now(config).items():
+        path = devhands.grants_path(config, session)
+        if files.read_tables(path).get(guard.NOW) != held:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            files.put_key(path, guard.NOW, held)
+
+
+def register(host):
+    """write() after each check."""
+    host.on("check", lambda config, state_dir, at: write(dict(config, state_dir=state_dir)))

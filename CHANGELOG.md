@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A running fix session gets the new pr-watch-ctl words after an update, without a restart
+- **Fixed** A fix session that started before an update now runs the `pr-watch-ctl.sh` words the update adds, such as
+  `change-done`. Before, its guard kept the words of its launch and refused the new ones.
+- **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
+  (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
+
 ## v1.174.13 · 2026-10-17
 
 ### A reply that changes nothing posts itself after the push, and Merge waits for that teammate

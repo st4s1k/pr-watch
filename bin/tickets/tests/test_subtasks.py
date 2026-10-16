@@ -1,7 +1,8 @@
 """A story's subtasks, one at a time (subtasks.py, order.py, prs.py, api.follow()): the waiting ones in order, blockers
-first, then Jira's rank; the story's next subtask starts once the PR before it merged or closed, or the ticket left
-you, in a new session after the one before ends; one that may not start any more drops out with why; an open PR, no
-PR yet or GitHub down keep them waiting; nothing without a Jira login. On the test kit, with fake acts; seconds."""
+first, then Jira's rank; the story's next subtask starts once the PR before it is open, merged or closed, or the
+ticket left you, in a new session after the one before ends; while that PR is open its start names its branch, the
+base when Jira links them; one that may not start any more drops out with why; no PR yet (its session still builds)
+or GitHub down keep them waiting; nothing without a Jira login. On the test kit, with fake acts; seconds."""
 import os
 import sys
 import unittest
@@ -26,8 +27,9 @@ LIST = ("pr", "list")                                  # the fake GitHub's answe
 ENDED = "ABC-11: PR #201 merged: PR Watch's session on it ended"   # mergedend.py, once nothing of yours comes next
 
 
-def sub(key, blocked=(), status="To Do", category="new"):
-    return dict(row(key, status, category, parent="ABC-1", subtask=True), blockedBy=list(blocked))
+def sub(key, blocked=(), status="To Do", category="new", depends=()):
+    return dict(row(key, status, category, parent="ABC-1", subtask=True), blockedBy=list(blocked),
+                dependsOn=list(depends))
 
 
 def pr(number, state, branch):
@@ -41,6 +43,10 @@ class Order(unittest.TestCase):
         self.assertEqual(order.ordered(["ABC-13", "ABC-12", "ABC-14"], rows), ["ABC-13", "ABC-14", "ABC-12"])
         self.assertEqual(order.ordered(["ABC-12", "ABC-13"], rows), ["ABC-12", "ABC-13"], "a blocker that does not wait")
 
+    def test_one_it_depends_on_goes_first_as_a_blocker_does(self):
+        rows = [sub("ABC-12", depends=["ABC-13"]), sub("ABC-13")]
+        self.assertEqual(order.ordered(["ABC-12", "ABC-13"], rows), ["ABC-13", "ABC-12"])
+
     def test_a_loop_of_blocks_goes_by_rank_and_an_unknown_key_last(self):
         rows = [sub("ABC-12", blocked=["ABC-13"]), sub("ABC-13", blocked=["ABC-12"])]
         self.assertEqual(order.ordered(["ABC-9", "ABC-13", "ABC-12", "ABC-13"], rows), ["ABC-12", "ABC-13", "ABC-9"])
@@ -51,7 +57,7 @@ class MergeLook(unittest.TestCase):
     def look(self, answer):
         kit = Kit(answers={LIST: answer})
         self.addCleanup(kit.close)
-        return prs.over(kit, REPOS[0], "ABC-11"), kit
+        return prs.over(prs.newest(kit, REPOS[0], "ABC-11")), kit
 
     def test_the_newest_pr_whose_branch_names_the_key(self):
         found, kit = self.look([pr(7, "MERGED", "abc-11-void"), pr(9, "CLOSED", "feature/ABC-11-again"),
@@ -59,6 +65,12 @@ class MergeLook(unittest.TestCase):
         self.assertEqual(found, {"number": 9, "state": "closed"})
         self.assertEqual(kit.github.calls[0][1][:4], ("pr", "list", "-R", "acme/api"))
         self.assertIn("@me", kit.github.calls[0][1], "your PRs only")
+
+    def test_the_newest_one_open_is_found_with_its_branch(self):
+        kit = Kit(answers={LIST: [pr(7, "MERGED", "abc-11-a"), pr(8, "OPEN", "feature/ABC-11-b")]})
+        self.addCleanup(kit.close)
+        self.assertEqual(prs.newest(kit, REPOS[0], "ABC-11"), {"number": 8, "state": "open",
+                                                               "branch": "feature/ABC-11-b"})
 
     def test_open_none_or_github_down_say_nothing_yet(self):
         self.assertIsNone(self.look([pr(7, "MERGED", "abc-11-a"), pr(8, "OPEN", "abc-11-b")])[0], "the newest is open")
@@ -69,9 +81,9 @@ class MergeLook(unittest.TestCase):
     def test_a_pr_opened_before_its_step_pr_is_an_old_one(self):
         kit = Kit(answers={LIST: [dict(pr(150, "MERGED", "abc-11-void"), createdAt="2026-09-20T09:00:00Z")]})
         self.addCleanup(kit.close)
-        self.assertIsNone(prs.over(kit, REPOS[0], "ABC-11", "2026-10-06T10:00:00Z"), "a reopened ticket's old PR")
-        self.assertEqual(prs.over(kit, REPOS[0], "ABC-11", "2026-09-20T09:30:00Z"), {"number": 150, "state": "merged"},
-                         "within the hour the Mac's clock may be off")
+        self.assertIsNone(prs.newest(kit, REPOS[0], "ABC-11", "2026-10-06T10:00:00Z"), "a reopened ticket's old PR")
+        self.assertEqual(prs.over(prs.newest(kit, REPOS[0], "ABC-11", "2026-09-20T09:30:00Z")),
+                         {"number": 150, "state": "merged"}, "within the hour the Mac's clock may be off")
         self.assertIn("createdAt", kit.github.calls[0][1][-3])
 
 
@@ -121,15 +133,51 @@ class Next(unittest.TestCase):
         self.assertEqual(self.acts.closed, [], "its session had ended: nothing to close")
         self.assertEqual([call[1][:2] for call in kit.github.calls if call[1][:2] == LIST], [], "no look needed")
 
-    def test_an_open_pr_no_pr_yet_or_github_down_keep_them_waiting(self):
-        for answer in ([pr(201, "OPEN", "abc-11-void")], [], RuntimeError("gh pr list: HTTP 502")):
+    def test_with_its_pr_open_the_next_starts_based_on_its_branch_when_it_depends_on_it(self):
+        kit = self.kit([pr(201, "OPEN", "abc-11-void")],
+                       rows=[sub("ABC-11"), sub("ABC-12", depends=["ABC-11"]), sub("ABC-13")])
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["after"], kept["afterPr"], kept["waiting"]),
+                         ("ABC-12", "ABC-11", {"number": 201, "branch": "abc-11-void", "linked": True}, ["ABC-13"]))
+        self.assertEqual(self.acts.closed, [("s-11", "ABC-11: its PR #201 is open; ABC-12 is next")],
+                         "one session at a time per story")
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+        self.assertEqual(kit.lines[-1], "ABC-12: ABC-11: its PR #201 is open, so PR Watch's session on ABC-1 takes "
+                                        f"it, in api ({pick.ONLY})")
+
+    def test_with_its_pr_open_one_jira_does_not_link_to_it_is_left_to_its_session_s_base(self):
+        kit = self.kit([pr(201, "OPEN", "abc-11-void")], rows=[sub("ABC-11"), sub("ABC-12"), sub("ABC-13")],
+                       held=dict(HELD, waiting=["ABC-13"]))
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["afterPr"]), ("ABC-13", {"number": 201, "branch": "abc-11-void",
+                                                                     "linked": False}))
+
+    def test_a_pr_still_open_is_asked_again_at_each_check_while_nothing_may_start(self):
+        kit = self.kit([pr(201, "OPEN", "abc-11-void")], rows=[sub("ABC-11"), dict(sub("ABC-12"), sprint=S42)],
+                       held={name: value for name, value in HELD.items() if name != "waiting"})
+        claims.claim(self.state, "ABC-12", "a terminal", kit.clock())
+        self.follow(kit)
+        self.follow(kit)
+        self.assertEqual(self.acts.launched, [], "you claimed it")
+        self.assertNotIn("over", starts.kept(self.state)["ABC-1"], "it may merge meanwhile")
+        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 2)
+        kit.github.answers[LIST] = [pr(201, "MERGED", "abc-11-void")]
+        claims.unclaim(self.state, "ABC-12")
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], "afterPr" in kept), ("ABC-12", False), "merged since: its base is main")
+
+    def test_no_pr_yet_or_github_down_keep_them_waiting(self):
+        for answer in ([], RuntimeError("gh pr list: HTTP 502")):
             kit = self.kit(answer)
             self.follow(kit)
             self.assertEqual(starts.kept(self.state)["ABC-1"], HELD, answer)
         kit = self.kit([pr(201, "MERGED", "abc-11-void")])
         work.step(self.state, "ABC-11", "test", kit.clock())
         self.follow(kit)
-        self.assertEqual(starts.kept(self.state)["ABC-1"], HELD, "no draft PR yet: no look")
+        self.assertEqual(starts.kept(self.state)["ABC-1"], HELD, "its session still builds, no draft PR yet: no look")
         self.assertEqual(self.acts.launched, [])
 
     def test_one_that_may_not_start_drops_out_with_why(self):

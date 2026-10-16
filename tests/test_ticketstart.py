@@ -3,7 +3,8 @@ worktree of PR Watch's clone at origin's main, keyed by the story, named for it,
 "Planning a ticket" model and the guard (its worktree and the ticket's folder, a branch with the key, no Jira
 write); its first prompt says Start or Resume and whether Build it was said; a start that cannot be made is kept with
 why; its start and end are lines in sessions.log that its own check ends, never the review records'; a story's next
-subtask closes the one before and says so in its first prompt; a move to the repo your user named ends the old session
+subtask closes the one before, starts in a worktree of its own and says in its first prompt which came before and,
+while that one's PR is open, the base: its branch when Jira links them, else the one the session's change needs; a move to the repo your user named ends the old session
 first, leaves its worktree when it holds no work of its own, and says Resume; the watcher's check gets the tickets'
 turn. No sandbox: temporary folders, fake hands for git and tmux (the AtMain tests make real worktrees of a local
 clone), the clock given."""
@@ -325,13 +326,37 @@ class Run(unittest.TestCase):
         self.assertEqual(reviews.tidy_history(self.config, T0, books, how=lambda name: "exited with status 1"), 1)
         self.assertEqual(self.log()[-1]["why"], "exited with status 1")
 
-    def test_the_next_subtask_s_first_prompt_says_which_came_before_and_to_branch_from_a_fresh_main(self):
+    def test_the_next_subtask_starts_in_a_worktree_of_its_own_and_its_prompt_says_which_came_before(self):
         self.hold(dict(HELD, key="ABC-12", after="ABC-11"))
         hands = FakeHands()
         ticketstart.run(self.config, "ABC-1", T0, hands)
+        launched = hands.launched[0]
+        self.assertEqual((launched["where"], launched["window"], launched["name"]),
+                         (os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-12"),
+                          "pr-watch+dev-api-ABC-1", "ABC-1 · Implementing"),
+                         "the PR before may still be open in the story's worktree; one session per story")
+        self.assertIn(ticketstart.PLAN_NOW + ticketstart.AFTER.format(after="ABC-11"), launched["text"])
+        self.assertIn("implement ABC-12", launched["text"])
+        self.assertNotIn("--base", launched["text"], "the PR before is no longer open: main")
+
+    def test_with_the_pr_before_open_and_jira_linking_them_its_base_is_that_pr_s_branch(self):
+        self.hold(dict(HELD, key="ABC-12", after="ABC-11",
+                       afterPr={"number": 107, "branch": "feature/ABC-11-void", "linked": True}))
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
         text = hands.launched[0]["text"]
-        self.assertIn(ticketstart.PLAN_NOW + ticketstart.AFTER.format(after="ABC-11"), text)
-        self.assertIn("implement ABC-12", text)
+        self.assertIn(ticketstart.AFTER.format(after="ABC-11") + ticketstart.STACKED.format(
+            after="ABC-11", key="ABC-12", number=107, branch="feature/ABC-11-void"), text)
+        self.assertIn("`--base feature/ABC-11-void`", text)
+
+    def test_with_the_pr_before_open_and_no_link_its_session_picks_the_base_it_needs(self):
+        self.hold(dict(HELD, key="ABC-13", after="ABC-11",
+                       afterPr={"number": 107, "branch": "feature/ABC-11-void", "linked": False}))
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        text = hands.launched[0]["text"]
+        self.assertIn(ticketstart.MAY_STACK.format(after="ABC-11", number=107, branch="feature/ABC-11-void"), text)
+        self.assertNotIn("Jira says", text)
 
     def test_a_move_ends_the_old_session_leaves_its_worktree_and_says_resume_in_the_repo_you_named(self):
         old = {"repo": "web", "tmux": "pr-watch+dev-web-ABC-1", "where": "/w/web-ABC-1", "session": "s0"}

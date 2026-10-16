@@ -24,6 +24,17 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** Two checks within 30 seconds read Jira once. Opening the tab reads Jira when the last read is older
   than one check.
 
+### A story's next subtask starts once the PR before it is open
+- **Changed** The next subtask of yours now starts as soon as the one before has its draft PR open. Before, it
+  waited for that PR to merge or close, so each subtask waited for its own review.
+- **Changed** Each subtask starts in a worktree of its own, `<repo>-<KEY>`. It bases its branch on the open PR's
+  branch when it needs that code, else on main.
+- **Added** A Jira "depends on" or "is blocked by" link between the two settles the base. Without one, PR Watch's
+  session checks whether its change needs code only that PR has, and never asks you.
+- **Changed** While the session before still builds, the next one waits, as before. Still one session per story
+  runs at a time. Once the base PR merges, Auto-rebase moves the stacked PR onto main, as for any PR built on
+  another.
+
 ### PR Watch's sessions may write in their own Claude Code memory folder
 - **Fixed** PR Watch's own sessions may now keep their memory where Claude Code tells them to. Before, the guard
   refused writes to `~/.claude/projects/<project>/memory`, so a ticket's session kept its lessons in `notes.md`.

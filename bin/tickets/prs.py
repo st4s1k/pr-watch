@@ -1,5 +1,6 @@
-"""Whether the draft PR of PR Watch's session on a ticket is over, merged or closed: then the story's next subtask may
-start (subtasks.py), and once merged its session ends (mergedend.py). One GitHub read per check, shared by both (Reads):
+"""The draft PR of PR Watch's session on a ticket: once it is open, merged or closed, the story's next subtask may
+start (subtasks.py, newest()); once merged its session ends (mergedend.py, over()). One GitHub read per check, shared
+by both (Reads):
 your PRs in the ticket's repo that GitHub's search finds for the key, kept when their branch names the key (the guard
 lets the session push only to such a branch) and they were opened after the session's step "pr" (an hour's leeway for
 the Mac's clock), the newest counted: an old PR for a reopened ticket is no answer."""
@@ -30,11 +31,11 @@ def _opened_after(pr: dict, since: str) -> bool:
     return opened >= began - LEEWAY                    # both read as UTC
 
 
-def over(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
-    """{"number", "state": "merged" or "closed", and "mergedAt" when GitHub gives it} of the newest PR of yours whose
-    branch names `key`, opened after `since` (the step "pr"'s time), once it is no longer open; None while it is open,
-    when there is none, or when GitHub did not answer (the next check asks again). repo: a watched repo of the config
-    ({name, repo: "owner/name", host})."""
+def newest(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
+    """{"number", "state": "open", "merged" or "closed", "branch", and "mergedAt" when GitHub gives it} of the newest PR
+    of yours whose branch names `key`, opened after `since` (the step "pr"'s time); None when there is none, or when
+    GitHub did not answer (the next check asks again). repo: a watched repo of the config ({name, repo: "owner/name",
+    host})."""
     try:
         listed = host.github.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--author", "@me", "--state", "all",
                                 "--search", key, "--json", "number,state,headRefName,createdAt,mergedAt",
@@ -45,24 +46,34 @@ def over(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
             if branches.naming(key, [pr.get("headRefName") or ""]) and _opened_after(pr, since)]
     if not mine:
         return None
-    newest = max(mine, key=lambda pr: int(pr["number"]))
-    state = (newest.get("state") or "").lower()
-    if state not in OVER:
+    found = max(mine, key=lambda pr: int(pr["number"]))
+    return {"number": int(found["number"]), "state": (found.get("state") or "").lower(),
+            "branch": found.get("headRefName") or "",
+            **({"mergedAt": found["mergedAt"]} if found.get("mergedAt") else {})}
+
+
+def over(found: dict | None) -> dict | None:
+    """{"number", "state": "merged" or "closed", and "mergedAt" when GitHub gives it} of newest()'s PR once it is no
+    longer open; None while it is open or with none."""
+    if not found or found["state"] not in OVER:
         return None
-    return {"number": int(newest["number"]), "state": state,
-            **({"mergedAt": newest["mergedAt"]} if newest.get("mergedAt") else {})}
+    return {name: value for name, value in found.items() if name != "branch"}
 
 
 class Reads:
-    """One check's looks at GitHub: each ticket's PR asked once (over()), its answer shared by the steps that ask after
-    it (subtasks.py, then mergedend.py)."""
+    """One check's looks at GitHub: each ticket's PR asked once (newest()), its answer shared by the steps that ask
+    after it (subtasks.py, then mergedend.py)."""
 
     def __init__(self, host: Host):
         self.host, self.answers = host, {}
 
-    def over(self, repo: dict, key: str, since: str = "") -> dict | None:
-        """over()'s answer, from GitHub the first time this check asks it."""
+    def newest(self, repo: dict, key: str, since: str = "") -> dict | None:
+        """newest()'s answer, from GitHub the first time this check asks it."""
         asked = (repo["host"], repo["repo"], key, since)
         if asked not in self.answers:
-            self.answers[asked] = over(self.host, repo, key, since)
+            self.answers[asked] = newest(self.host, repo, key, since)
         return self.answers[asked]
+
+    def over(self, repo: dict, key: str, since: str = "") -> dict | None:
+        """over()'s answer on newest()'s."""
+        return over(self.newest(repo, key, since))

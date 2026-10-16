@@ -25,6 +25,7 @@ PAGE = 100                                             # issues per page: Jira's
 PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
 BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks", "components")
 BLOCKED_BY = "is blocked by"                           # Jira's Blocks link, read from the blocked ticket
+DEPENDS_ON = "depends on"                              # Jira's Depends link, read from the ticket that depends
 DONE = "done"                                          # a status category: the work is over
 CLOSED = "closed"                                      # a sprint's state: over
 TODO = "new"                                           # a status category: not started (To Do)
@@ -103,15 +104,32 @@ def category(fields: dict) -> str:
 
 def blocked_by(links: list) -> list:
     """The keys of the tickets not done that block this one."""
-    return [link["inwardIssue"].get("key") for link in links
-            if ((link.get("type") or {}).get("inward") or "").lower() == BLOCKED_BY and link.get("inwardIssue")
-            and category(link["inwardIssue"].get("fields") or {}) != DONE]
+    return linked(links, "inward", BLOCKED_BY)
+
+
+def depends_on(links: list) -> list:
+    """The keys of the tickets not done that this one depends on."""
+    return linked(links, "outward", DEPENDS_ON)
+
+
+def needs(row: dict) -> set:
+    """The keys of the open tickets a row needs first: those that block it or that it depends on."""
+    return {*(row.get("blockedBy") or []), *(row.get("dependsOn") or [])}
+
+
+def linked(links: list, side: str, words: str) -> list:
+    """The keys of the tickets not done on `side` ("inward" or "outward") of this one's links whose words there are
+    `words` (Jira's, case ignored)."""
+    issue = f"{side}Issue"
+    return [link[issue].get("key") for link in links
+            if ((link.get("type") or {}).get(side) or "").lower() == words and link.get(issue)
+            and category(link[issue].get("fields") or {}) != DONE]
 
 
 def row(issue: dict, site: str, ids: dict) -> dict:
     """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate, done), type,
     subtask (its type is a subtask's), priority, parent ({key, title} or None), points (or None), sprint (sprint()),
-    past (past()), blockedBy, components (their names: Start's pick of a repo, pick.py)}."""
+    past (past()), blockedBy, dependsOn, components (their names: Start's pick of a repo, pick.py)}."""
     fields, key = issue.get("fields") or {}, issue["key"]
     status, parent = fields.get("status") or {}, fields.get("parent")
     return {"key": key, "title": fields.get("summary") or "", "url": f"{site}/browse/{key}",
@@ -125,6 +143,7 @@ def row(issue: dict, site: str, ids: dict) -> dict:
             "sprint": sprint(fields.get(ids["sprint"])) if ids.get("sprint") else None,
             "past": past(fields.get(ids["sprint"])) if ids.get("sprint") else None,
             "blockedBy": blocked_by(fields.get("issuelinks") or []),
+            "dependsOn": depends_on(fields.get("issuelinks") or []),
             "components": [one["name"] for one in fields.get("components") or [] if isinstance(one, dict)
                            and one.get("name")]}
 

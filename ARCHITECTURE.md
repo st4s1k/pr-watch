@@ -81,6 +81,7 @@ written contract (`core/host.py`, `POINTS`):
 | `save.done` | a Save changed config.json (`bin/settings/save.py`) | the config as it reads after, each change (key, old, new) | nothing (the reviews drop what a switch turned off stops) |
 | `errors` | a failure is reported, or works again | `"report"` or `"recovered"`, then `prwatch.report`'s arguments | the record, or None |
 | `errors.held` | a failure is about to be reported, before `errors` | `prwatch.report`'s arguments | True keeps it out (the network pause) |
+| `report.filed` | a session filed `pr-watch-ctl.sh report` (`bin/errors/ctl.py`) | config, the record, the words reported, the window it ran in (`PR_WATCH_BACKGROUND`, `""` for none) | nothing (a private review's goes to its ticket's session: `bin/reporttell.py`) |
 
 `pr.changed` and `card.parts` have no hook yet: the cards' and the watcher's move-outs fire them. `check` gets the
 PRs read too once the watcher's check moves (today each repo is read by `watch-prs.py`, a process of its own).
@@ -311,6 +312,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/rebasetell.py` | `bin/devsession/` | the dev session |
 | `bin/refs.py` | the host | none: it stays |
 | `bin/refusals.py` | `bin/guard/` | the guard, the rest |
+| `bin/reporttell.py` | `bin/devsession/` | the dev session |
 | `bin/review-status.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/reviewmarks.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewowes.py` | `bin/thread/` | the threads, the rest |

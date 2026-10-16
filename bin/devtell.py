@@ -64,6 +64,8 @@ PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking i
 WAITS = (" When the work waits for an answer from someone outside GitHub (on Slack, in Jira), {wait} \"<who>\" "
          "\"<what>\" [--link <url>] marks every PR of the story: Merge holds them until {unwait}.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
+REPORTED = "{ticket} review of #{pr} reported: {text} (record {id})"   # a private review's report (bin/reporttell.py)
+REPORT_ANSWER = " Answer {name}, the ticket's session, never the review: a review ends with its pass."
 COMMENT = "{label} · {place}{outdated} · {what} · {url}\n{text}"
 NO_LINE = "on no line of the diff"                   # COMMENT's what: a comment in the conversation, a review's text
 TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one of the review's findings: do what it "
@@ -270,6 +272,13 @@ def comment(found):
 
 def stopped(repo_name, number, branch):
     return STOP.format(head=head(repo_name, number, branch))
+
+
+def reported(ticket, number, text, record_id, answer_to=None):
+    """A private review's report (pr-watch-ctl.sh report) as one line; answer_to: the ticket's session's name, said to
+    another session (pr-watch-dev), which answers there."""
+    line = REPORTED.format(ticket=ticket, pr=int(number), text=str(text).strip(), id=record_id)
+    return line + (REPORT_ANSWER.format(name=answer_to) if answer_to else "")
 
 
 # ---------- who said no ----------

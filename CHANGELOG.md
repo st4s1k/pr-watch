@@ -14,6 +14,14 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** The guard lets a session write in the memory folder of the folder it starts in. Another project's
   memory folder and the rest of `~/.claude`, such as `settings.json`, stay refused.
 
+### A private review's report reaches its ticket's session by itself
+- **Added** When a private review files `pr-watch-ctl.sh report`, PR Watch sends it to the PR's ticket's session.
+  The line reads "API-12 review of #107 reported: <what it said> (record <id>)".
+- **Added** A session named `pr-watch-dev` gets the same line when one runs. It also says to answer the ticket's
+  session, because a review ends with its pass.
+- **Changed** Nobody relays a review's report by hand any more. A report from any other session stays a record in
+  Errors, as before. So does a review's report on a PR whose ticket has no session.
+
 ### A ticket's session ends once its PR merged
 - **Fixed** PR Watch's session on a ticket now ends once its PR merged. Before, it ran on, and its row
   said "Implementing" for days.

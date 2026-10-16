@@ -60,7 +60,9 @@ class Changed(unittest.TestCase):
     def test_a_features_file_runs_its_own_tests_its_older_module_those_that_import_it_and_the_guards(self):
         users = users_tests("errors")
         self.assertIn("netpause.tests.test_netpause", users, "netpause imports errors' api")
-        head = ["errors.tests.test_plugin"] + users + ["test_errors"]
+        own = [test for test in every_features_tests() if test.startswith("errors.tests.")]
+        self.assertIn("errors.tests.test_plugin", own)
+        head = own + users + ["test_errors"]
         found = changed.tests_of(["bin/errors/model.py"])
         self.assertEqual(found[:len(head)] + found[-2:], head + GUARDS)
         self.assertIn("test_faults", found, "it imports errors.model")
@@ -133,7 +135,8 @@ class FeatureTests(unittest.TestCase):
         self.assertEqual(parallel.full("test_server.Changes"), "tests.test_server.Changes")
         found = self.listed("errors.tests.test_plugin")
         self.assertTrue(found and all(test.startswith("errors.tests.test_plugin.Plugin.test_") for test in found), found)
-        self.assertEqual(self.listed("errors.tests"), found, "the feature's whole tests folder")
+        own = [test for test in every_features_tests() if test.startswith("errors.tests.")]
+        self.assertEqual(self.listed("errors.tests"), self.listed(*own), "the feature's whole tests folder")
 
     def test_a_full_run_lists_them_beside_tests(self):
         found = self.listed()

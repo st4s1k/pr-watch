@@ -178,6 +178,7 @@ import reviewtools  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import startfail  # noqa: E402
@@ -417,14 +418,13 @@ def reopen(config, repo_name, number, now=None, first=None):
         os.makedirs(own, exist_ok=True)
         private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
         flags, choice = reviews.model_chosen(config, reviews.ANSWERING if first else record.get("kind") or "full")
-        allowed = selfreview.allowed_tools(config, repo["name"], spelled, here) if private \
-            else reviewtools.allowed_tools(config, own, here, spelled)
-        never = selfreview.launch_flags(config, repo["name"], spelled) if private else reviewtools.launch_flags(config)
+        listed = selftools.listed(config, repo["name"], spelled, here) if private \
+            else reviewtools.allowed_tools(config, own, here, spelled) + reviewtools.launch_flags(config)
         done = tmux.run(
             "new-session", "-d", "-s", name, "-c", record["where"], *session_env(name, claude, repo["host"]),
             *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
             "--permission-mode", "dontAsk", *flags, *launchsettings.args(config["state_dir"], reviews.hook_settings(
-                here), reviews.twinned(["--allowedTools", *allowed, *never], pane_path(claude))))
+                here), reviews.twinned(["--allowedTools", *listed], pane_path(claude))))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     except BaseException:

@@ -40,6 +40,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from core import git as coregit  # noqa: E402
 import devsession  # noqa: E402
+import difflines  # noqa: E402
 import prwatch  # noqa: E402
 import pushseen  # noqa: E402
 import selfcarry  # noqa: E402
@@ -76,33 +77,6 @@ def patch_id(folder, diff):
         return ""
     code, out = git(folder, "patch-id", "--verbatim", stdin=diff)
     return out.split()[0] if code == 0 and out.split() else ""
-
-
-def changed_lines(diff):
-    """{file: [[first, last], …]}: the lines of each file the diff adds or changes, and where it only deletes, the
-    line after."""
-    found, path, line, header = {}, None, 0, True
-    for text in diff.splitlines():
-        if text.startswith("diff --git "):
-            path, header = None, True
-        elif header and text.startswith("+++ "):
-            name = text[4:].strip('"')
-            path = name[2:] if name.startswith("b/") else None
-        elif text.startswith("@@") and path:
-            header, line = False, int(re.match(r"@@ -\S+ \+(\d+)", text).group(1))
-        elif not header and path and text and text[0] in "+- ":
-            if text[:1] != " ":
-                found.setdefault(path, set()).add(max(line, 1))
-            line += text[:1] != "-"
-    spans = {}
-    for path, lines in found.items():
-        for number in sorted(lines):
-            kept = spans.setdefault(path, [])
-            if kept and number == kept[-1][1] + 1:
-                kept[-1][1] = number
-            else:
-                kept.append([number, number])
-    return spans
 
 
 def current(record):
@@ -258,7 +232,7 @@ def read(config, repo_name, number):
     if not place:
         return 1, f"{pr}: the local work was not read: {looked}. {ASK}"
     folder, diff, said, title, rest = place
-    patch, lines = patch_id(HERE if folder == SENT else folder, diff), changed_lines(diff)
+    patch, lines = patch_id(HERE if folder == SENT else folder, diff), difflines.changed(diff)
     path = selfreview.record_path(config, repo_name, number)
     with locked(path):
         kept = selfreview.read(config, repo_name, number) or {}

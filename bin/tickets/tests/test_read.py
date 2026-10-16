@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, files, jira  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, family, fields, read, search, testing  # noqa: E402
-from tickets.tests.test_start import FakeActs  # noqa: E402
+from tickets.tests.startfixtures import FakeActs  # noqa: E402
 
 SITE = "https://acme.atlassian.net"
 SPRINT, POINTS, NUMBER = "customfield_10020", "customfield_10016", "customfield_10028"

@@ -38,6 +38,7 @@ from permrules import matches  # noqa: E402
 import refusals  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
 STATE = "/Users/me/Library/Application Support/PR Watch/state"
@@ -73,8 +74,8 @@ class PrivateReview(unittest.TestCase):
 
     def setUp(self):
         self.config = {"state_dir": STATE}
-        self.rules = selfreview.allowed_tools(self.config, "api", background.spelled, APP, 199)
-        self.denied = selfreview.denied_tools(background.spelled)
+        self.rules = selftools.allowed_tools(self.config, "api", background.spelled, APP, 199)
+        self.denied = selftools.denied_tools(background.spelled)
 
     def runs(self, command):
         return permrules.runs(command, self.rules, self.denied)
@@ -147,7 +148,7 @@ class PrivateReview(unittest.TestCase):
         """tmux refuses a command over about 16 KB (tmux 3.7c): the session would never start. The prompt and the
         lists are most of it; the rest (names, environment, the hook) is under 2 KB."""
         with mock.patch("os.makedirs"):                  # only its words: no folder made under STATE
-            flags = selfreview.launch_flags(self.config, "api", background.spelled)
+            flags = selftools.launch_flags(self.config, "api", background.spelled)
         for kind in selfreview.KINDS:
             with self.subTest(kind=kind):
                 prompt = selfreview.prompt(self.config, API, 199, SESSION, "pr-watch-api-199", 30, 30, APP, kind)
@@ -164,13 +165,13 @@ class RecordFolder(unittest.TestCase):
     def test_a_private_pass_gets_its_record_folder_as_one_of_its_folders_made_first(self):
         with tempfile.TemporaryDirectory() as state:
             config, folder = {"state_dir": state}, os.path.join(state, "self-review", "api")
-            flags = selfreview.launch_flags(config, "api", background.spelled)
+            flags = selftools.launch_flags(config, "api", background.spelled)
             self.assertEqual(flags[:2], ["--add-dir", folder])
             self.assertTrue(os.path.isdir(folder), "made before the launch: a repo's first private pass")
-            self.assertEqual(flags[2:], ["--disallowedTools", *selfreview.denied_tools(background.spelled)])
-            self.assertIn(f"Edit(/{folder}/**)", selfreview.allowed_tools(config, "api", background.spelled, APP, 199),
+            self.assertEqual(flags[2:], ["--disallowedTools", *selftools.denied_tools(background.spelled)])
+            self.assertIn(f"Edit(/{folder}/**)", selftools.allowed_tools(config, "api", background.spelled, APP, 199),
                           "writing there stays the list's")
-            self.assertEqual(selfreview.launch_flags(config, "api", background.spelled), flags, "a folder already there")
+            self.assertEqual(selftools.launch_flags(config, "api", background.spelled), flags, "a folder already there")
 
     def test_a_private_pass_gets_tickets_dir_as_one_of_its_folders_too(self):
         """Seen 2026-10-16 (v1.174.12): a private review's Text pass had its rg and find in tickets_dir refused in
@@ -179,13 +180,13 @@ class RecordFolder(unittest.TestCase):
             tickets = os.path.join(state, "tickets")
             os.makedirs(tickets)
             config, folder = {"state_dir": state, "tickets_dir": tickets}, os.path.join(state, "self-review", "api")
-            flags = selfreview.launch_flags(config, "api", background.spelled)
+            flags = selftools.launch_flags(config, "api", background.spelled)
             self.assertEqual(flags[:4], ["--add-dir", folder, "--add-dir", tickets])
-            self.assertEqual(flags[4:], ["--disallowedTools", *selfreview.denied_tools(background.spelled)])
-            self.assertNotIn(f"Edit(/{tickets}/**)", selfreview.allowed_tools(config, "api", background.spelled, APP,
+            self.assertEqual(flags[4:], ["--disallowedTools", *selftools.denied_tools(background.spelled)])
+            self.assertNotIn(f"Edit(/{tickets}/**)", selftools.allowed_tools(config, "api", background.spelled, APP,
                                                                                199), "no write there")
             gone = dict(config, tickets_dir=os.path.join(state, "none"))
-            self.assertEqual(selfreview.launch_flags(gone, "api", background.spelled)[:3],
+            self.assertEqual(selftools.launch_flags(gone, "api", background.spelled)[:3],
                              ["--add-dir", folder, "--disallowedTools"], "not there: only its record folder")
 
 

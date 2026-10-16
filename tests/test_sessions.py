@@ -5009,8 +5009,9 @@ class SelfReviewRecord(unittest.TestCase):
 
     def test_the_list_lets_it_read_github_and_write_only_its_findings(self):
         import selfreview
+        import selftools
         state = "/Users/me/Library/Application Support/PR Watch/state"
-        rules = selfreview.allowed_tools({"state_dir": state}, "api", background.spelled, "/x/bin")
+        rules = selftools.allowed_tools({"state_dir": state}, "api", background.spelled, "/x/bin")
         allowed = lambda command: permrules.matches(command, rules)
         for command in ("gh pr view 199 -R acme/api", "gh pr diff 199 -R acme/api", "gh pr checks 199 -R acme/api",
                         "git diff origin/main...HEAD", "git log --oneline -5", "git status"):
@@ -5019,7 +5020,7 @@ class SelfReviewRecord(unittest.TestCase):
                         "git push origin HEAD", "git commit -m x", "git reset --hard", "rm -rf /",
                         "git grep -Ogh x", "git fetch --upload-pack=gh .", "git fetch origin --upload-pack=gh"):
             self.assertFalse(allowed(command), command)
-        denied = selfreview.denied_tools(background.spelled)
+        denied = selftools.denied_tools(background.spelled)
         for command in ("git diff --output=/Users/me/.zshrc", "git log -p --output /tmp/x", "git show --ext-diff HEAD"):
             self.assertTrue(allowed(command) and permrules.matches(command, denied), command)
         self.assertEqual([rule for rule in rules if rule.startswith("Edit(")], [f"Edit(/{state}/self-review/api/**)"],

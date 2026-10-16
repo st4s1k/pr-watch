@@ -18,6 +18,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
+import difflines  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402
@@ -25,6 +26,7 @@ from reviews import api as reviews  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 import reviewstop  # noqa: E402
 from reviews import sessionend  # noqa: E402
 import settlefinding  # noqa: E402
@@ -135,7 +137,7 @@ class ReadsTheLocalWork(Base):
         self.assertEqual((self.finding("f1")["mark"], self.finding("f1")["why"]), ("fixed locally", "the loop has a bound"))
 
     def test_the_review_session_may_run_the_read_and_no_git_in_another_folder(self):
-        tools = selfreview.thread_tools(lambda path: [path])
+        tools = selftools.thread_tools(lambda path: [path])
         here = os.path.join(REPO, "bin", "localreview.py")
         self.assertIn(f"Bash({here} *)", tools)
         self.assertFalse([rule for rule in tools if "git -C" in rule], "the folder is read by pr-watch's command only")
@@ -736,7 +738,7 @@ class ChangedLines(unittest.TestCase):
         diff = ("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -3,3 +3,4 @@ def x():\n ctx\n-old\n+new\n+more\n"
                 " ctx\n@@ -20,2 +21,1 @@\n ctx\n-gone\ndiff --git a/b.py b/b.py\ndeleted file mode 100644\n--- a/b.py\n"
                 "+++ /dev/null\n@@ -1 +0,0 @@\n-all\n")
-        self.assertEqual(localreview.changed_lines(diff), {"a.py": [[4, 5], [22, 22]]})
+        self.assertEqual(difflines.changed(diff), {"a.py": [[4, 5], [22, 22]]})
 
 
 if __name__ == "__main__":

@@ -1,11 +1,11 @@
-"""Start and Build it (start.py, starts.py, pick.py, move.py, branches.one()): Start on a To Do ticket nobody is on
+"""Start (start.py, starts.py, pick.py, move.py, branches.one()): Start on a To Do ticket nobody is on
 keeps the story's start and launches it, after a fresh look at its branches; anyone on it, a ticket not in To Do, a
 story PR Watch's session already holds, no repo: no start, and why in the row's words; Resume keeps its repo and
 leaves out its own branch and PR. The repo: the parent's PRs and branches, then the title's [tag] or the component,
-then the one clone that holds a file the title names, else the only one, else the first. Build it tells the session
-and moves nothing; a second press is refused; a message held for approval says where to approve it. The one Jira
-move comes once a start's session runs (move.at_start()), only from To Do, once, while its switch is on; a failed
-Jira call is tried again at the next check. sweep(): an ended session, a start that never finished. On the test kit, with fake acts and clones of git's own; seconds."""
+then the one clone that holds a file the title names, else the only one, else the first (Build it: test_buildit.py).
+The one Jira move comes once a start's session runs (move.at_start()), only from To Do, once, while its switch is
+on; a failed Jira call is tried again at the next check. sweep(): an ended session, a start that never finished. On
+the test kit, with fake acts and clones of git's own; seconds."""
 import os
 import sys
 import unittest
@@ -17,98 +17,8 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, files, git, jira  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, branches, claims, clonefiles, move, pick, read, start, starts, work  # noqa: E402
-
-SITE = "https://acme.atlassian.net"
-REPOS = [{"name": "api", "repo": "acme/api", "host": "github.com"}, {"name": "web", "repo": "acme/web", "host": "github.com"}]
-ISSUE, MOVES = move.issue("ABC-8"), move.issue("ABC-8") + "/transitions"
-TO_DO = {"fields": {"status": {"name": "To Do", "statusCategory": {"key": "new"}}}}
-IN_REVIEW = {"fields": {"status": {"name": "In Review", "statusCategory": {"key": "indeterminate"}}}}
-TRANSITIONS = {"transitions": [{"id": "11", "to": {"name": "Blocked", "statusCategory": {"key": "indeterminate"}}},
-                               {"id": "21", "to": {"name": "In Progress", "statusCategory": {"key": "indeterminate"}}},
-                               {"id": "31", "to": {"name": "Done", "statusCategory": {"key": "done"}}}]}
-NO_CLONE = {}.get                                      # pick()'s files: no watched repo has a clone here
-COMMIT = ("-c", "user.name=Test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false", "commit", "-qm")
-
-
-def row(key, status="To Do", category="new", parent="ABC-1", subtask=False):
-    return {"key": key, "title": f"{key}'s title", "url": f"{SITE}/browse/{key}", "status": status, "category": category,
-            "type": "Sub-task" if subtask else "Story", "subtask": subtask, "priority": "Medium",
-            "parent": {"key": parent, "title": "The epic"} if parent else None, "points": 3, "sprint": None,
-            "blockedBy": []}
-
-
-def clone(state_dir, name, *paths):
-    """PR Watch's clone of repo `name` with the empty files `paths` at origin's main: a git folder of its own."""
-    where = git.clone_folder(state_dir, name)
-    os.makedirs(where, exist_ok=True)
-    for path in paths:
-        files.write_text(os.path.join(where, path), "")
-    git.must(where, "init", "-q")
-    git.must(where, "add", "-A")
-    git.must(where, *COMMIT, "main")
-    git.must(where, "update-ref", "refs/remotes/origin/HEAD", "HEAD")
-    return where
-
-
-def refs(*names):
-    return {"data": {"repository": {"refs": {"nodes": [{"name": name} for name in names]}}}}
-
-
-class FakeActs:
-    """start.Acts as said: `told` the status the messenger gives; `gone` the records whose session ended; `closed` the
-    sessions ended for the story's next subtask, with why; `dialogs` the question dialog open in a session's window,
-    `pressed` the keys its window got."""
-
-    def __init__(self, told=("sent", "")):
-        self.launched, self.messages, self.told, self.gone, self.closed, self.prompts = [], [], told, {}, [], set()
-        self.moves, self.moved, self.marks = [], None, []   # Build it's switch: its texts, its new fields; tell's marks
-        self.dialogs, self.pressed, self.takes = {}, [], True   # {session: its open dialog}; the keys pressed; taken
-
-    def launch(self, config, story):
-        self.launched.append((config["state_dir"], story))
-
-    def tell(self, config, record, text, once=""):
-        self.messages.append((record["session"], text))
-        self.marks.append(once)
-        return self.told
-
-    def switch(self, config, record, text, story):
-        self.moves.append((record["session"], text))
-        return self.moved
-
-    def ended(self, config, record):
-        return self.gone.get(record.get("session"), "")
-
-    def close(self, config, record, why):
-        self.closed.append((record.get("session"), why))
-
-    def runs(self, record):
-        return False
-
-    def prompted(self, record):
-        return record.get("session") in self.prompts
-
-    def dialog(self, record):
-        return self.dialogs.get(record.get("session"))
-
-    def press(self, record, keys):
-        self.pressed.append((record.get("tmux"), keys))
-        return self.takes
-
-
-class Setup(unittest.TestCase):
-
-    def kit(self, rows, answers=None, jira_answers=None, repos=REPOS):
-        self.jira = fakes.Jira(jira_answers or {})
-        kit = Kit(config={"jira_site": SITE, "repos": repos}, answers=answers or {("api", "graphql"): refs()},
-                  jira=self.jira)
-        self.addCleanup(kit.close)
-        files.write_json(read.path(kit.state_dir), {"at": "2026-10-06T09:58:00Z", "site": SITE, "rows": rows})
-        self.acts, self.state = FakeActs(), kit.state_dir
-        return kit
-
-    def start(self, kit, key, on=None):
-        return start.start(kit, self.state, lambda config: on or {}, self.acts, key)
+from tickets.tests.startfixtures import (  # noqa: E402
+    SITE, REPOS, ISSUE, MOVES, TO_DO, IN_REVIEW, TRANSITIONS, NO_CLONE, COMMIT, row, clone, refs, Setup)
 
 
 class Start(Setup):
@@ -296,114 +206,6 @@ class Pick(unittest.TestCase):
         found = {"ABC-7": {"branch": [{"repo": "web", "branch": "abc-7"}]}}
         self.assertEqual(pick.pick(["api", "orders", "trading", "web"], rows[0], rows, found,
                                    {"trading": {"FooServiceTest.java"}}.get), ("web", pick.FROM_PARENT))
-
-
-class BuildIt(Setup):
-
-    def started(self, kit, step="planned", **more):
-        files.write_json(starts.path(self.state), {"ABC-8": dict({
-            "key": "ABC-8", "repo": "api", "why": pick.ONLY, "state": "started", "session": "s1", "name": "ABC-8 · "
-            "Implementing", "tmux": "pr-watch+dev-api-ABC-8", "where": "/w"}, **more)})
-        work.step(self.state, "ABC-8", step, kit.clock())
-
-    def test_build_it_tells_the_session_and_moves_nothing(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        self.started(kit)
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True}))
-        self.assertEqual([text[:24] for _, text in self.acts.messages], ["PR Watch: Build it. Your"])
-        self.assertNotIn("In Progress", self.acts.messages[0][1], "the session is not told PR Watch moves it")
-        kept = starts.kept(self.state)["ABC-8"]
-        self.assertEqual((self.jira.calls, kept["build"], "moved" in kept), ([], "2026-10-06T10:00:00Z", False))
-        self.assertEqual(kit.lines, ["ABC-8: Build it on My tickets: its session was told"])
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8")[0], 409, "once")
-
-    def test_build_it_that_starts_the_window_on_the_building_model_is_not_told_again(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        self.started(kit, kind="planning", model="opus", effort="high")
-        self.acts.moved = {"kind": "building", "model": "sonnet", "effort": "high"}
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True}))
-        self.assertEqual(([text[:24] for _, text in self.acts.moves], self.acts.messages),
-                         (["PR Watch: Build it. Your"], []), "the word is the window's first message")
-        kept = starts.kept(self.state)["ABC-8"]
-        self.assertEqual((kept["kind"], kept["model"], kept["effort"], kept["build"]),
-                         ("building", "sonnet", "high", "2026-10-06T10:00:00Z"), "its row says what it runs on now")
-        self.assertEqual(kit.lines, ["ABC-8: Build it on My tickets: its session was told"])
-
-    def test_a_window_that_cannot_start_again_gives_build_it_back(self):
-        kit = self.kit([row("ABC-8")])
-        self.started(kit, kind="planning", model="opus", effort="high")
-
-        def refused(config, record, text, story):
-            raise RuntimeError("tmux: no server")
-        self.acts.switch = refused
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (409, {"ok": False, "message": (
-            "Its session did not get Build it: tmux: no server")}))
-        kept = starts.kept(self.state)["ABC-8"]
-        self.assertEqual(("build" in kept, kept["model"]), (False, "opus"), "Build it again once it can start")
-
-    def test_a_second_press_while_the_first_tells_is_refused(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        self.started(kit)
-        told = self.acts.tell
-
-        def meanwhile(config, record, text):                 # the other tab presses while this one tells
-            self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (409, {
-                "ok": False, "message": "Its plan is not waiting for Build it"}))
-            return told(config, record, text)
-        self.acts.tell = meanwhile
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8")[0], 200)
-        self.assertEqual(len(self.acts.messages), 1, "told once")
-
-    def test_a_message_held_for_approval_says_where_to_approve_it_and_moves_nothing(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        self.started(kit)
-        self.acts.told = ("held", "waiting for approval in the session")
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (200, {"ok": True}))
-        self.assertEqual(starts.kept(self.state)["ABC-8"]["held"], "waiting for approval in the session")
-        self.assertEqual([args[:2] for kind, args, _ in kit.reported if kind == "report"], [("My tickets", "info")],
-                         "the Errors panel says where to approve it")
-        work.step(self.state, "ABC-8", "build", kit.clock())
-        start.sweep(kit, self.state, self.acts)
-        self.assertEqual(self.jira.calls, [], "the session builds: still no move")
-
-    def test_a_session_the_message_does_not_reach_moves_nothing(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        self.started(kit)
-        self.acts.told = ("not reached", "the session is gone: no process of it runs")
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (409, {"ok": False, "message": (
-            "Its session did not get Build it: the session is gone: no process of it runs")}))
-        self.assertEqual((self.jira.calls, "build" in starts.kept(self.state)["ABC-8"]), ([], False),
-                         "Build it again once the session hears it")
-
-    def test_a_messenger_that_breaks_gives_build_it_back(self):
-        kit = self.kit([row("ABC-8")])
-        self.started(kit)
-
-        def broken(config, record, text):
-            raise OSError("the session list does not read")
-        self.acts.tell = broken
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8"), (409, {"ok": False, "message": (
-            "Its session did not get Build it: the session list does not read")}))
-        self.assertNotIn("build", starts.kept(self.state)["ABC-8"], "Build it shows again")
-
-    def test_a_prompt_in_its_sessions_window_says_approve_in_its_session(self):
-        """Bug (2026-10-13): PR Watch's session on a ticket runs in auto mode, which still falls back to a prompt after
-        3 blocks in a row or 20 in all. The tab asks the record's session (Acts' prompted): the row is amber."""
-        kit = self.kit([row("ABC-8")], repos=REPOS[:1])
-        self.started(kit, "build")
-        table = api.routes(kit, lambda config: {}, self.acts)
-        self.assertEqual(table["GET", api.TICKETS]({}, self.state)[1]["groups"][0]["rows"][0]["now"]["text"],
-                         "Building · the change")
-        self.acts.prompts.add("s1")
-        now = table["GET", api.TICKETS]({}, self.state)[1]["groups"][0]["rows"][0]["now"]
-        self.assertEqual((now["kind"], now["tone"], now["text"]), ("asks", "you", "Approve in its session"))
-
-    def test_only_a_plan_waiting_for_it_and_only_a_session_of_pr_watchs(self):
-        kit = self.kit([row("ABC-8")])
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8")[1]["message"], "PR Watch's session is not on ABC-8")
-        self.started(kit, step="plan")
-        self.assertEqual(start.build(kit, self.state, self.acts, "ABC-8")[1]["message"], "Its plan is not waiting for Build it")
-        self.assertEqual(self.acts.messages, [])
 
 
 class Move(unittest.TestCase):

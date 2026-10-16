@@ -24,6 +24,7 @@ import readsnow  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfcarry  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 import selfstart  # noqa: E402
 import threadread  # noqa: E402
 import threadreview  # noqa: E402
@@ -407,7 +408,7 @@ class TheReviewIsToldHow(Base):
         here = os.path.join(REPO, "bin", "threadread.py")
         self.assertIn(f"{here} start api 199", text)
         self.assertIn(f"{here} end api 199", text)
-        self.assertIn(f"Bash({here} *)", selfreview.thread_tools(lambda path: [path]))
+        self.assertIn(f"Bash({here} *)", selftools.thread_tools(lambda path: [path]))
         self.assertIn("threadread.py", reviews.OWN_STEPS, "its description needs no why")
 
 

@@ -337,15 +337,12 @@ def waiting(config):
     line prefixed with the repo's name, in the config's repo order; a repo that fails is left out."""
     def lines_of(repo):
         try:
-            return [f"{repo['name']} {line}" for line in check(config, repo)], None
+            return [f"{repo['name']} {line}" for line in check(config, repo)]
         except Exception as failure:                      # gh down for one repo must not hide the others
-            return [], failure
-    repos, lines = config["repos"], []
-    for repo, (found, failure) in zip(repos, sidebyside.answers(lines_of, repos, max(len(repos), 1))):
-        if failure is not None:
             print(f"{repo['name']}: {failure}", file=sys.stderr)
-        lines += found
-    return lines
+            return []
+    repos = config["repos"]
+    return [line for found in sidebyside.answers(lines_of, repos, max(len(repos), 1)) for line in found]
 
 
 def mark(config, repo, number, head, ready=False, held=None, clean=False, verdict=None, dropped=None):

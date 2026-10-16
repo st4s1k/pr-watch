@@ -133,13 +133,13 @@ def private_prompt(config, repo, number, session, name, limit, stay, here, kind)
 
 
 def private_tools(config, repo_name, spelled, here, number):
-    import selfreview
-    return selfreview.allowed_tools(config, repo_name, spelled, here, number)
+    import selftools
+    return selftools.allowed_tools(config, repo_name, spelled, here, number)
 
 
 def private_flags(config, repo_name, spelled):
-    import selfreview
-    return selfreview.launch_flags(config, repo_name, spelled)
+    import selftools
+    return selftools.launch_flags(config, repo_name, spelled)
 
 
 def owed_lines(config, repo_name, number):

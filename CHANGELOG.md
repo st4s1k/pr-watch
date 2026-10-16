@@ -128,6 +128,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_kit.TheAppsHost.test_the_errors_feature_is_plugged_in fails on v1.172.3
+- **Fixed** Nothing changes for you, only a test. It listed the host's addresses and settings from before three
+  features added theirs.
+- **Fixed** It now expects `GET /api/whatsnew`, `POST /api/page-error` and My tickets' three newer settings. Its
+  sibling `test_the_hook_points_are_the_written_ones` now expects the `report.filed` point.
+
 ### test_changed fails on v1.172.3: 2 tests
 - **Fixed** Nothing changes for you, only a test. Two `test_changed` tests failed since v1.170.2, which took
   `test_plugin` for the errors feature's only tests file.

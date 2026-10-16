@@ -128,6 +128,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_components.Components.test_an_approving_note_your_session_left_as_is_is_settled_with_its_why_and_keeps_post fails on v1.172.3
+- **Fixed** Nothing changes for you, only a test. Its card held only a settled comment, so nothing needed you and the
+  card stayed folded. A folded card draws none of its parts, so the test found no comment. It now opens the card first.
+
 ### test_takeover.Takeover.test_pr_watchs_own_fixer_is_never_told_to_run_wait_or_unwait fails on v1.172.4
 - **Fixed** Nothing changes for you, only a test. Since v1.168.2 a story's session is kept per repo, as
   `ABC-120 in api`. The test, written after that, still read it as `ABC-120`, and now reads it per repo.

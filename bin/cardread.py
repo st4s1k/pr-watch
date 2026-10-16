@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import authors  # noqa: E402
 from automerge import api as automerge  # noqa: E402  (the commits a person approved, for Merge)
+from reviewask import api as reviewask  # noqa: E402  (the reviews a push can lose, for Ask again)
 from mainred import api as mainred  # noqa: E402  (main's own CI: the Repos list's dot, main's notifications)
 from myprs import api as myprs  # noqa: E402
 import minechecks  # noqa: E402
@@ -275,7 +276,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              "reviewDecision": pr.get("reviewDecision") or None, "fork": bool(pr.get("isCrossRepository")),
              "branch": pr.get("headRefName"), "updatedAt": pr.get("updatedAt"), "checksKey": minechecks.key(pr),
              "mergeState": pr.get("mergeStateStatus"), "missingChecks": myprs.missing_checks(pr, listed, prwatch.STALE_MAIN),
-             "approvedAt": automerge.approvals(pr.get("latestReviews"))}   # what a person approved: Merge's
+             "approvedAt": automerge.approvals(pr.get("latestReviews")),   # what a person approved: Merge's
+             "reviewedBy": reviewask.reviewed(pr.get("latestReviews"), repo["me"])}   # what a push can lose
             for pr in listed if pr["author"]["login"] == repo["me"]]
     asked = {pr["number"]: pool.submit(reviews_of, repo, pr["number"], 60)
              for pr in others if pr["number"] not in reviewed}

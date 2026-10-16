@@ -97,7 +97,7 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     check("auto_merge.method", given("method", dict(raw.get("auto_merge") or {}), blocks["auto_merge"]))   # automerge
     clean["auto_approve"] = bool(given("auto_approve"))
     clean.update({key: given(key) is not False for key in ON_BY_DEFAULT})   # on by default
-    for key in ("auto_rebase", "auto_fix", "auto_push"):    # My PRs' title switches: left out, their default
+    for key in ("auto_rebase", "auto_fix", "auto_push", "ask_again"):   # My PRs' switches: left out, their default
         switch = raw[key] if isinstance(raw.get(key), dict) else {}
         clean[key] = {part: given(part, switch, DEFAULTS[key]) is True for part in DEFAULTS[key]}
     groups, rules, problem = review_rules(raw)

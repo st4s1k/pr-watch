@@ -1,8 +1,7 @@
 """My tickets' flow (flow.py, autobuild.py, buildwait.py, autoready.py, api.follow()): its switches are off by default and its
 numbers kept in range; Build builds every ready plan, whatever its points, and says when its session did not get
 it; a ready plan it takes has no Build it and says it waits, amber with one Errors record after 10 min inside the
-hours, and none outside them; Ready marks a draft PR ready once it is into main with its checks passed, its private review leaves nothing
-open and every criterion is done, never on a ticket you stopped or claimed; none of them outside the working hours,
+hours, and none outside them (Ready and its Ask for reviewers: test_ready.py); none of them outside the working hours,
 and one step that breaks stops no other. The
 tab's answer carries the three switches, and Settings › Tickets' numbers have their rules. Plan: test_autoplan.py. On the test kit, with fake acts and facts; seconds."""
 import os
@@ -17,13 +16,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from core.words import ordinal  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, autobuild, autoready, buildwait, claims, flow, own, pick, plan, read, starts, work  # noqa: E402
+from tickets import api, autobuild, buildwait, claims, flow, own, pick, read, starts, work  # noqa: E402
 from test_start import ISSUE, MOVES, REPOS, SITE, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 SOON, LATER = "2026-10-14T15:00:00.000Z", "2026-10-21T15:00:00.000Z"
-READY = ("pr", "ready")                                # the fake GitHub's answer to gh pr ready
-DONE = "- [done] A voided market settles its bets\n  Test: VoidTest\n"
-GREEN = {"repo": "api", "number": 201, "draft": True, "base": "main", "main": "main", "checks": "green"}
 
 
 class FakeFacts:
@@ -71,7 +67,7 @@ class Settings(unittest.TestCase):
         api.register(kit)
         self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_ready": False,
                                                      "at_once": 1, "in_progress_at_start": True,
-                                                 "testing_statuses": ""})
+                                                 "testing_statuses": "", "ask_reviewers": True})
 
     def test_in_progress_when_it_starts_is_on_unless_it_says_false(self):
         self.assertEqual([flow.moves({"tickets": block}) for block in ({}, {"in_progress_at_start": "no"},
@@ -236,106 +232,6 @@ class Waits(Planned):
             kit.settings_now["tickets"] = {"auto_build": switch}
             self.started(kit, points)
             self.assertEqual(self.row_of(kit).get("button"), button, (points, switch))
-
-
-class Ready(Setup):
-
-    def at_pr(self, kit, ready_on=True, plan_text=DONE, **more):
-        kit.settings_now["tickets"] = {"auto_ready": ready_on}
-        files.write_json(starts.path(self.state), running("ABC-8", **more))
-        work.step(self.state, "ABC-8", "pr", kit.clock())
-        files.write_text(os.path.join(work.folder(self.state, "ABC-8"), plan.FILE), "Repo: api\n" + plan_text)
-
-    def ready(self, kit, pr=None, facts=None, hours=True):
-        pr = pr if pr is not None else GREEN
-        self.facts = facts or FakeFacts()
-        autoready.ready(kit, self.state, lambda config: {"ABC-8": {"pr": pr}} if pr else {}, self.facts, hours)
-
-    def readied(self, kit):
-        return [call[1] for call in kit.github.calls if call[1][:2] == READY]
-
-    def test_a_draft_pr_its_review_left_clean_with_its_tests_run_is_marked_ready_once(self):
-        kit = self.kit([row("ABC-8")], answers={READY: ""}, repos=REPOS[:1])
-        self.at_pr(kit)
-        self.ready(kit)
-        self.assertEqual(self.readied(kit), [("pr", "ready", "201", "-R", "acme/api")])
-        self.assertEqual(self.facts.asked, ["api#201"])
-        self.assertEqual(starts.kept(self.state)["ABC-8"]["ready"], "2026-10-06T10:00:00Z")
-        self.assertEqual(kit.lines, ["ABC-8: Ready by itself on My tickets: PR #201 in api is ready for review; it "
-                                     "is into main, its checks passed and its private review left nothing open"])
-        self.ready(kit)
-        self.assertEqual(len(self.readied(kit)), 1, "once")
-
-    def test_open_findings_criteria_not_done_no_draft_off_or_outside_the_hours_leave_it_a_draft(self):
-        kit = self.kit([row("ABC-8")], answers={READY: ""}, repos=REPOS[:1])
-        self.at_pr(kit)
-        self.ready(kit, facts=FakeFacts(open={"api#201": "waits for 2 open findings"}))
-        self.ready(kit, pr=dict(GREEN, draft=False))
-        self.ready(kit, pr=dict(GREEN, repo="web"))
-        self.ready(kit, pr={})
-        self.ready(kit, hours=False)
-        for text in ("", DONE + "- [test written] A cancelled event\n"):
-            self.at_pr(kit, plan_text=text)
-            self.ready(kit)
-        self.at_pr(kit, ready_on=False)
-        self.ready(kit)
-        self.assertEqual(self.readied(kit), [])
-
-    def test_a_stacked_draft_one_with_no_check_run_and_one_with_a_check_failed_or_running_stay_drafts(self):
-        """Bug (2026-10-13): a PR stacked on another, its private review clear, was marked ready though its base was
-        not main and the repo's CI, which runs only on PRs into main, had never run on it. Ready waits until its
-        base is the default branch and its checks ran, all done and none failed (Merge's reading of checks)."""
-        kit = self.kit([row("ABC-8")], answers={READY: ""}, repos=REPOS[:1])
-        self.at_pr(kit)
-        for pr in (dict(GREEN, base="feature/ABC-7"), dict(GREEN, checks="none"), dict(GREEN, checks="red"),
-                   dict(GREEN, checks="amber"), dict(GREEN, checks="running"), dict(GREEN, checks=None),
-                   dict(GREEN, main=None)):
-            self.ready(kit, pr=pr)
-        self.assertEqual(self.readied(kit), [])
-        self.ready(kit)
-        self.assertEqual(self.readied(kit), [("pr", "ready", "201", "-R", "acme/api")], "into main, every check passed")
-
-    def test_tests_not_run_here_no_longer_hold_it_once_ci_passed_but_tests_ci_does_not_run_do(self):
-        kit = self.kit([row("ABC-8")], answers={READY: ""}, repos=REPOS[:1])
-        self.at_pr(kit, plan_text="Tests not run here: no database\nNot run by CI: OrderIT needs Docker\n" + DONE)
-        self.ready(kit)
-        self.assertEqual(self.readied(kit), [], "tests that ran nowhere wait for someone")
-        self.at_pr(kit, plan_text="Tests not run here: no database\n" + DONE)
-        self.ready(kit)
-        self.assertEqual(self.readied(kit), [("pr", "ready", "201", "-R", "acme/api")], "CI ran them")
-
-    def test_the_tab_s_row_says_what_ready_waits_for_only_while_ready_is_on(self):
-        kit = self.kit([row("ABC-8")], answers={READY: ""}, repos=REPOS[:1])
-        self.at_pr(kit)
-        found = {"ABC-8": {"pr": dict(GREEN, checks="none")}}
-
-        def now():
-            return api.answer(kit, self.state, lambda config: found, self.acts)["groups"][0]["rows"][0]["now"]["text"]
-        self.assertEqual(now(), "Draft PR #201 · private review · waits for CI to run")
-        kit.settings_now["tickets"] = {}
-        self.assertEqual(now(), "Draft PR #201 · private review", "Ready off")
-
-    def test_never_on_a_ticket_you_stopped_or_claimed(self):
-        kit = self.kit([row("ABC-8", subtask=True)], answers={READY: ""}, repos=REPOS[:1])
-        self.at_pr(kit, state="ended", byYou=True, error="You stopped it")
-        self.ready(kit)
-        self.at_pr(kit)
-        claims.claim(self.state, "ABC-1", "a terminal", kit.clock())
-        self.ready(kit)
-        self.assertEqual(self.readied(kit), [], "its story claimed counts too")
-
-    def test_a_refusal_goes_to_errors_and_the_next_check_tries_again(self):
-        kit = self.kit([row("ABC-8")], answers={READY: RuntimeError("gh pr ready: HTTP 403")}, repos=REPOS[:1])
-        self.at_pr(kit)
-        self.ready(kit)
-        self.assertNotIn("ready", starts.kept(self.state)["ABC-8"])
-        self.assertEqual([(kind, args[:2]) for kind, args, _ in kit.reported], [("report", ("My tickets", "warning"))])
-        self.assertTrue(kit.reported[0][1][2].startswith("ABC-8: PR Watch could not mark its draft PR ready: gh pr "
-                                                         "ready: HTTP 403"))
-        kit.github.answers[READY] = ""
-        self.ready(kit)
-        self.assertIn("ready", starts.kept(self.state)["ABC-8"])
-        self.assertEqual(kit.reported[-1][0], "recovered")
 
 
 class Follow(Setup):

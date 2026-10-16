@@ -17,7 +17,7 @@ DEFAULTS = {"on": False, "method": "squash"}           # config.json's auto_merg
 METHODS = (("squash", "Squash"), ("merge", "Merge commit"), ("rebase", "Rebase"))
 TRIES = 2                                              # a refused merge: tried again at the next check, once
 SAID = "gh pr merge: "                                 # core/github.py's start of gh's error
-UNANSWERED = ("offline", "down", "rate", "auth")      # github.failure_kind()s that are no refusal of GitHub's
+UNANSWERED = github.UNANSWERED                         # github.failure_kind()s that are no refusal of GitHub's
 
 
 def on(config):

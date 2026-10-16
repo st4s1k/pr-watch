@@ -1269,6 +1269,24 @@ shipped is in `CHANGELOG.md`.
   Why: a critic's hole in the maintainer's fully automatic flow (2026-10-13): a teammate approves, a later comment
   makes the fixer push new code, and in a repo that keeps approvals after a push Merge merged code nobody saw; the
   same with an approval PR Watch gave by itself on a teammate's side. The maintainer: "yes, queue everything".
+- **Ready asks a reviewer when GitHub asked nobody; a push that loses someone's review asks them again.** Two
+  switches, on by default, until the Automation tab takes them (`bin/reviewask/`). Ask for reviewers (Settings ›
+  Tickets, `tickets.ask_reviewers`): at the check after Ready marked a PR ready (GitHub has requested its code owners
+  by then), when GitHub requested nobody and no person reviewed it, one person who reviewed the repo's PRs merged in
+  the last 30 days is requested, in turn by login, so the next PR asks the next one; once per PR. Ask again after
+  fixes (Settings › My PRs, `ask_again.on`): at each check, inside the working hours, whoever's approval or change
+  request a push lost is requested again, once per push, after their comments on the card are answered. Lost reads
+  as Merge reads it, one helper (automerge's `stands()`): a review given at an earlier head the head did not only
+  rebase, or one GitHub dismissed at an earlier head; a head the compare cannot tell yet waits. Never a bot or you,
+  never a draft; a bot GitHub requested is nobody asked. A request is the REST `requested_reviewers` call, not `gh pr
+  edit`. One GitHub refuses (no collaborator, someone gone) is passed: Ready asks the next in turn, Ask again keeps
+  it asked for that push; only no answer is an error. pr-fix's push note for a push that only rebased
+  says "rebase only, same changes". The page grows about 1 KB (two fields' help, two tour stops):
+  `dashboard_bytes` raised to 1069430, which also takes in 1.9 KB that grew on main before, unrecorded.
+  Why: the maintainer, 2026-10-13, a thought experiment of the whole flow running by itself until it "waits for an
+  approval, and then it merges on its own without me doing anything"; "consistency and congruency is key, take from
+  ticket workflow the inspiration and make it automated". Before, Ready only ran `gh pr ready`: nobody was asked, and
+  a push that dropped an approval left the PR waiting for ever. Confirmed: "yes, queue everything".
 - **A story can wait for someone outside GitHub: one mark per story, amber on each of its PRs, and Merge holds
   them.** A mark, *"Waits for Lena: which markets count as void?"* (who, what, a link if any), is kept per
   ticket: the PR's story, as one dev session per ticket keys it; a PR with no ticket is its own

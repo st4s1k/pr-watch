@@ -299,7 +299,8 @@ when it starts (`flow.moves()`) are in Settings › Tickets; their rules are `RU
   private review has read its head and leaves nothing open (Merge's own rules: `automerge.REVIEW`, read by
   `bin/ticketflow.py`), and every criterion of the plan is done with no "Tests not run here:". Never on a ticket you
   claimed or whose session you stopped. Marked once. One GitHub refuses goes to the Errors panel, and the next check
-  tries again.
+  tries again. At the check after, **Ask for reviewers** (`ask_reviewers`, Settings › Tickets, on by default) asks one
+  recent reviewer of the repo when GitHub requested nobody (`bin/reviewask/`): once, the start keeps `reviewersAsked`.
 - The session's first prompt says the Plan switch started it; its message for Build says the switch said yes. Each
   start, build and mark is one line in actions.log ("Plan by itself", "Build by itself", "Ready by itself").
 

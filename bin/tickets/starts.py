@@ -8,7 +8,8 @@ one Jira move did once its session ran, in words (move.at_start()). Build it add
 its start (left.py: out of it, it stops before the push). "waiting": the story's other subtasks you pressed Start on (or
 My tickets' Plan put there), while this one holds the story (holds()); "after": the subtask the session took this one
 after (subtasks.py). "auto": "plan" when My tickets' Plan started it, not your Start (autoplan.py), and "byPlan" the
-waiting ones Plan put there; "ready": when its Ready marked the draft PR ready for review (autoready.py). "subtasks": a
+waiting ones Plan put there; "ready": when its Ready marked the draft PR ready for review (autoready.py), and
+"reviewersAsked" whom Ask for reviewers asked at the check after ([] for nobody: bin/reviewask/). "subtasks": a
 story built as itself, the keys of its subtasks its guard took at the launch (bin/ticketstart.py): its session reports
 their steps and questions under their own keys (holding()); "theirs": those that were not yours when it first began
 on them (an infra owner's, say), kept across Resumes: before the push their assignee is not asked, the story's is

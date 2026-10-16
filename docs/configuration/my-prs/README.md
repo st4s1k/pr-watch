@@ -18,6 +18,17 @@ default too.
 
 Key `auto_fix.new_prs`, default `true`.
 
+### Ask again after fixes
+
+When a push to a PR of yours loses someone's approval or change request, PR Watch asks them to review again on
+GitHub. It asks once per push, and only after their comments on the PR are answered. Lost reads as Merge reads it:
+their review is of an earlier commit with other changes, or GitHub dismissed it. A push that only rebased (`git
+range-diff` "=") loses nothing, so nobody is asked, unless the repo dismisses approvals on a push. Never a bot,
+never you, never on a draft. One GitHub refuses (no longer a collaborator) is not asked again for that push. Each ask is one line in
+Activity: *"asked lena to review again: a push since their review"*. Off: nobody is asked again.
+
+Key `ask_again.on`, default `true`.
+
 ### Merge my PRs with
 
 How **Merge**, the last switch of My PRs' flow, merges a PR of yours into main once it is approved and green:

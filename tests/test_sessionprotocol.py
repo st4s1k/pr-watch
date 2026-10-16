@@ -517,7 +517,8 @@ class Protocol(Setup):
 
     def test_a_reply_names_the_session_that_ran_it_never_the_one_told(self):
         self.told(["f1"])
-        code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed locally", thread.YOU, T0, name="API-7")
+        code, said = threadreply.reply(self.config, "api", 199, "f1", "fixed locally", thread.YOU, T0,
+                                         session={"session": "id-API-7", "name": "API-7"})
         self.assertEqual(code, 0, said)
         code, said = threadreply.reply(self.config, "api", 199, "f1", "and noted", thread.YOU, T0 + MIN)
         self.assertEqual(code, 0, said)

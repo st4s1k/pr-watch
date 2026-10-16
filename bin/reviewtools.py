@@ -41,5 +41,11 @@ def launch_flags(config):
     """Claude Code's flags of a session with this list, after it, at its start and when reopened: the review record
     folder (tickets_dir), when there, as one of its folders, so a grep or find there runs (outside them don't-ask mode
     refuses even a read-only command, whatever the list says), then its denied_tools()."""
-    records = config["tickets_dir"]
-    return (["--add-dir", records] if os.path.isdir(records) else []) + ["--disallowedTools", *denied_tools()]
+    return records_folder(config) + ["--disallowedTools", *denied_tools()]
+
+
+def records_folder(config):
+    """["--add-dir", tickets_dir] when that folder is there, else []: a session's own folder for its reads of the
+    ticket, the public review's and a private pass's (bin/selfreview.py)."""
+    records = config.get("tickets_dir") or ""
+    return ["--add-dir", records] if os.path.isdir(records) else []

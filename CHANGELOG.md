@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A private review can search the ticket in tickets_dir: its folders include tickets_dir, not only its record folder
+- **Fixed** A private review's passes can now run `rg`, `grep` and `find` on the ticket in `tickets_dir`. Before,
+  don't-ask mode refused them, because only the pass's record folder was one of its folders.
+- **Changed** A private pass now gets `tickets_dir` with `--add-dir` when the folder exists, as the public review
+  does. It still cannot write there.
+
 ### A running ticket session gets the guard's new rights after an update, without a restart
 - **Fixed** A ticket's session that started before an update can now comment on and move its ticket, its story and
   the story's subtasks in Jira. Before, its guard kept the Jira keys of its launch, often none.

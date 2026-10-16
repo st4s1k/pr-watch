@@ -234,13 +234,13 @@ class Takeover(devstart_tests.Setup):
         self.runs_only_its_words(text_of([answer], own), "an answer to its reply")
         self.assertIn("unwait api 199", text_of([answer], YOURS), "a session of yours may still mark the story")
         devtell.change(self.config, "api", 199, {"told": None})       # its messages did not reach it: the hook's way
-        kept = ticketsession.read(self.config)["ABC-120"]
+        kept = ticketsession.read(self.config)[devstart_tests.TIE]       # the story's session in api
         with mock.patch.object(threadhint.prwatch, "session_repo", return_value=self.config["repos"][0]), \
                 mock.patch.object(threadhint.devsession, "branch_of", return_value=RETRY):
             heard = threadhint.line(self.config, launched["session"], self.where, T0 + 13 * MIN)
             self.assertIn("The retry never stops.", heard)
             self.runs_only_its_words(heard, "the hook's line")
-            ticketsession.change(self.config, "ABC-120", dict(kept, session="id-cleared"))   # a /clear: a new id
+            ticketsession.change(self.config, devstart_tests.TIE, dict(kept, session="id-cleared"))   # a /clear: a new id
             heard = threadhint.line(self.config, "id-cleared", self.where, T0 + 14 * MIN)
             self.assertIn("The retry never stops.", heard)
             self.runs_only_its_words(heard, "the hook's line after a /clear")

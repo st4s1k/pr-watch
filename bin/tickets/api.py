@@ -167,6 +167,13 @@ def start_record(state_dir: str, story: str) -> dict:
     return starts.kept(state_dir).get(story) or {}
 
 
+def builds_by_itself(config: dict, story: str | None) -> bool:
+    """True while the story builds by itself (My tickets' automatic flow): Build by itself is on and PR Watch's own
+    session holds the story (its start kept with its session, running or ended since). Each of its PRs then has a fix
+    session of its own (bin/fixsession.py), never the story's."""
+    return bool(story) and flow.on(config, flow.BUILD) and bool(start_record(config["state_dir"], story).get("session"))
+
+
 def started(state_dir: str) -> dict:
     """{story: its start as kept} of each whose session runs ("started"; starts.py)."""
     return {story: record for story, record in starts.kept(state_dir).items()

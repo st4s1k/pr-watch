@@ -20,7 +20,9 @@ import gitreads  # noqa: E402
 import jobfiles  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 
-TOOLS = ("Read", "Grep", "Glob", "TaskStop")
+# Agent: a long wait (a CI run, a teammate, a rebase check) goes to a background agent, held to this same list, so PR
+# Watch's next message lands at once (the maintainer, 2026-10-16: "implementation just has to delegate better")
+TOOLS = ("Read", "Grep", "Glob", "TaskStop", "Agent")
 # only these skills: a skill's own allowed-tools go without asking while it runs (jira-ticket's curl and python3 would
 # run anything); the ticket is printed by its fetch instead (myprs.fetch_starts(), as a private review reads it)
 SKILLS = ("pr-fix", "check-reference", "writing-std")

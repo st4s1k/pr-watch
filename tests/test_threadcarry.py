@@ -776,7 +776,9 @@ class Carry(unittest.TestCase):
                                      "--permission-mode", "dontAsk", "--strict-mcp-config"],
                          "those tools and nothing else: no MCP server, no CLAUDE.md")
         self.assertEqual(flags[8], "--safe-mode")
-        prompt = "\n".join(lines[2:lines.index("--tools")])
+        self.assertEqual(lines[lines.index("--tools") - 2:lines.index("--tools")], ["--name", "PR Watch · to API-12"],
+                         "named by the key it carries to: ListAgents and the dev board say what it is")
+        prompt = "\n".join(lines[2:lines.index("--tools") - 2])
         self.assertIn('SendMessage to "uds:/tmp/cc-socks/1.sock" (the Claude session API-12, session id id-API-12, '
                       'folder /work/api)', prompt)
         self.assertIn("never a name", prompt)

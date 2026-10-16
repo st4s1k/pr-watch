@@ -40,6 +40,10 @@ it: the desktop app's folder has a space).
 4. **Answer every message.** Take what PR Watch told you with `$CTL ack $REPO $PR`. A reply or a word on each item
    follows within 10 minutes; past 20 the card turns red.
 5. **Write every reply, comment and note by the writing-std skill**: plain, short, the point first.
+6. **A long wait goes to a background agent.** A CI run, a teammate's answer, a rebase check: start a background
+   agent (the Agent tool) that waits and reports, then end your turn. PR Watch's next message then lands at once.
+   Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
+   to delegate better".
 
 ## Your commands
 

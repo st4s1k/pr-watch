@@ -5,6 +5,7 @@ when nobody is on the ticket (as before), when the ticket's session, one of your
 which a session may claim it (bin/claimwait.py), or when it has not answered an item told to it since it has the
 ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's clock, whose reminder it replaces then);
 never while a prompt in its window holds it (bin/promptwait.py): it waits for you.
+A PR of a story that builds by itself (bin/fixsession.py) gets its own fix session at once, with no wait for a claim.
 A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended by itself is
 not started again by itself. The one it starts has the ticket in its repo from its launch (handover()); for every PR of
 the ticket there, the failing checks yours was told and the teammates' comments that wait for a word go to it again, and
@@ -111,7 +112,8 @@ def need(config, repo_name, number, review, chosen, ticket, started, now, found=
     in bin/devstart.py; found: the turn's Claude Code session list, read when None."""
     own = ticketsession.read(config).get(ticket) or {}
     if not chosen["sessions"] and not chosen["ended"]:
-        start = {"why": NOBODY, "said": NOBODY, "wait": True, "takes": False}
+        start = {"why": NOBODY, "said": NOBODY, "wait": not chosen.get("fix"), "takes": False}   # a PR's own fix
+        # session (bin/fixsession.py): nobody else is to claim it, so it starts at once
     elif mine(own, started):
         return None                                       # its own: never taken from, never started again by itself
     elif chosen["ended"]:
@@ -122,7 +124,17 @@ def need(config, repo_name, number, review, chosen, ticket, started, now, found=
                  "takes": True}
     else:
         return None
-    return start if work(config, repo_name, number, review) else None
+    return start if work(config, repo_name, number, review) or chosen.get("fix") and checks(config, repo_name, number) \
+        else None
+
+
+def checks(config, repo_name, number):
+    """The PR's failing checks your side owes or has still to be given (bin/checktell.py's messages): a PR's own fix
+    session starts for them alone too (bin/fixsession.py), as the ticket's session it replaces was told them."""
+    entry = thread.of(config["state_dir"], repo_name, number)
+    waiting = {one for message in thread.due(entry, thread.YOU)[0] if message.get("kind") == thread.CHECK
+               for one in message.get("ids") or []}
+    return sorted(waiting | {one for one in thread.owed(entry) if thread.is_check(one)})
 
 
 def stands(config, repo_name, number, own, claimed, now):
@@ -177,10 +189,10 @@ def handover(config, ticket, row, because, now):
                        state_dir=config["state_dir"])
     for repo_name, number, _ in prs_of(config, ticket):
         try:
-            checks = [one for one in thread.owed(thread.of(config["state_dir"], repo_name, number))
-                      if thread.is_check(one)]
-            if checks:
-                checktell.resend(config, repo_name, number, checks, now)
+            owed = [one for one in thread.owed(thread.of(config["state_dir"], repo_name, number))
+                    if thread.is_check(one)]
+            if owed:
+                checktell.resend(config, repo_name, number, owed, now)
             teamcomments.retell(config["state_dir"], repo_name, number,
                                 teamcomments.waiting(config["state_dir"], repo_name, number))
         except Exception as failure:

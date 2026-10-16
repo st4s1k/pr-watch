@@ -9,7 +9,8 @@ checkout), in a window on PR Watch's tmux server, the open findings in its first
 your own skills: it debates the findings with the review, fixes and pushes per Auto-fix's rules, in don't-ask mode
 with a list fixed at its start (bin/fixtools.py: the repo's build and test commands, git add, commit --amend, the push
 with a lease); it becomes the ticket's session (bin/health/ counts it as yours: its window's name is no review's).
-Auto-fix off starts nothing.
+Auto-fix off starts nothing. While the PR's story builds by itself, the session is that PR's own fix session alone
+(bin/fixsession.py: "ABC-121 · Fixing #199").
 
 The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open terminal; one that took the PR from
 yours, "PR Watch's own session fixes this: no session of yours answered in 10 min". A start that cannot be made
@@ -30,7 +31,7 @@ the PR is merged or closed.
 Kept in <state_dir>/devstarts.json: {ticket in a repo (bin/tiekey.py): {"pr": "<repo>#<PR>", "ticket", "state":
 "starting" | "started" | "failed" | "held" | "ended", "at", "why", "because": why it took the PR from yours, "tmux",
 "session", "name", "where", "ids": what it told, "gone": PR merged/closed, "done": {"why", "at"}: its work done
-(bin/devend.py)}}.
+(bin/devend.py), "fix", "story", "toldPush": a PR's own fix session's (bin/fixsession.py)}}.
 
     devstart.py run <repo> <pr> <state folder>
 
@@ -52,6 +53,7 @@ import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devtell  # noqa: E402
 import fixhold  # noqa: E402
+import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
@@ -71,12 +73,12 @@ CALLS = {"failed": "Auto-fix could not start {label}'s session: {why}",   # call
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
 INTRO = ("pr-watch started this session for {label}: Auto-fix is on for {repo} #{pr} and {why}. "
          "You work in a worktree of {branch} made for you ({where}), never the person's own checkout; they may watch "
-         "here (Open terminal on the PR's My PRs card). From now on you are {label}'s dev session in {repo}: pr-watch "
-         "tells you about every PR of it in {repo}, and a message about another PR of it names a worktree made for "
-         "that PR: work on it there. Fix, answer and push with the {skill} skill, pr-watch's own rules: never the "
-         "person's own skills or workflow, which are tied to their folders. This session runs in don't-ask mode, its "
-         "list fixed at its start: what is not on it is refused, and nothing waits for the person (the skill's \"Your "
-         "commands\"). pr-watch's folder, $PRW in that skill: {prw}")
+         "here (Open terminal on the PR's My PRs card). {role} Fix, answer and push with the {skill} skill, pr-watch's "
+         "own rules: never the person's own skills or workflow, which are tied to their folders. This session runs in "
+         "don't-ask mode, its list fixed at its start: what is not on it is refused, and nothing waits for the person "
+         "(the skill's \"Your commands\"). pr-watch's folder, $PRW in that skill: {prw}")
+ROLE = ("From now on you are {label}'s dev session in {repo}: pr-watch tells you about every PR of it in {repo}, and a "
+        "message about another PR of it names a worktree made for that PR: work on it there.")
 
 
 def path(config):
@@ -100,8 +102,9 @@ def window_name(repo_name, number):
 
 
 def label_of(ticket, repo_name, number):
-    """The ticket's name in the words: its story, else the PR."""
-    return ticket["ticket"] or f"{repo_name} #{int(number)}"
+    """The ticket's name in the words: the PR's own key for a PR's own fix session (bin/fixsession.py), else its story,
+    else the PR."""
+    return (ticket.get("fix") and ticket.get("own")) or ticket["ticket"] or f"{repo_name} #{int(number)}"
 
 
 def session_name(config, label):
@@ -197,7 +200,8 @@ def starts(config, now, found, look, start):
             needsyou.announce(config, repo_name, number)
         elif claimed == "full":
             failed(config, ticket["key"], key, label, f"{AT_ONCE} sessions Auto-fix started run already: end one, or "
-                   f"open one yourself on {label}", now, repo_name, number)
+                   + ("give the PR a session of yours on its card" if ticket.get("fix") else
+                      f"open one yourself on {label}"), now, repo_name, number)
         elif claimed:
             (start or (lambda *pr: spawn(config, *pr)))(repo_name, number)
             said.append(f"{repo_name} #{number}: Auto-fix starts {label}'s session ({need['why']})")
@@ -231,11 +235,11 @@ def run(config, repo_name, number, now=None, hands=None):
     claimed = (read(config).get(ticket["key"]) or {}) if ticket["key"] else {}
     if claimed.get("state") != "starting" or claimed.get("pr") != key:
         return False, "not claimed"
-    if not ids and not labels:
+    if not ids and not labels and not (ticket.get("fix") and takeover.checks(config, repo_name, number)):
         settle_claim(config, ticket["key"], claimed, None)   # all settled meanwhile: nothing to start
         return False, "nothing to fix"
     try:
-        where, session, name = begin(config, repo_name, number, review, ticket["key"], claimed, label, ids, labels,
+        where, session, name = begin(config, repo_name, number, review, ticket, claimed, label, ids, labels,
                                      now or prwatch.clock(), hands)
     except Exception as failure:
         refused = isinstance(failure, devhands.Refused)
@@ -248,7 +252,8 @@ def run(config, repo_name, number, now=None, hands=None):
             if why else (False, "no longer wanted")
     settle_claim(config, ticket["key"], claimed, {**claimed, "state": "started", "session": session, "name": name,
                                                   "at": stamp(now or prwatch.clock()), "where": where,
-                                                  "tmux": window_name(repo_name, number), "ids": ids + labels})
+                                                  "tmux": window_name(repo_name, number), "ids": ids + labels,
+                                                  **fixsession.marks(ticket)})
     because = claimed.get("because") or takeover.NOBODY
     prwatch.log_action(config["state_dir"], f"{repo_name} #{number}: Auto-fix started {label}'s session in {where} "
                                             f"(tmux {window_name(repo_name, number)}, {because}), told "
@@ -267,17 +272,20 @@ def settle_claim(config, ticket, claimed, value):
     return True
 
 
-def begin(config, repo_name, number, review, ticket, claimed, label, ids, labels, now, hands):
+def begin(config, repo_name, number, review, of, claimed, label, ids, labels, now, hands):
     """The steps of a start, cheapest first: (its folder, its session id, its name). Raises Refused with why (an
     empty why: no longer wanted, the claim gone); the findings it was to carry are untold again when its window did not
-    start. One that takes the PR from a session of yours takes its ticket (bin/takeover.py: handover())."""
+    start. One that takes the PR from a session of yours takes its ticket (bin/takeover.py: handover()). of: the PR's
+    ticket (ticketsession.of_pr())."""
     import pushfixes                                      # here: it imports needsyou, which reads this module
+    ticket, (role, name) = of["key"], fixsession.started(of, repo_name, number) if of.get("fix") else (
+        ROLE.format(label=label, repo=repo_name), session_name(config, label))
     branch, repo = devhands.branch_of(review), devhands.watched(config, repo_name)
     hands.ready(config, now)
     where = hands.worktree(config, repo, number, branch)
-    session, name = str(uuid.uuid4()), session_name(config, label)
+    session = str(uuid.uuid4())
     text = INTRO.format(label=label, repo=repo_name, pr=int(number), why=claimed.get("said") or takeover.NOBODY,
-                        branch=branch, where=where, skill=devhands.SKILL, prw=prwatch.REPO_DIR) + "\n\n" + \
+                        branch=branch, where=where, role=role, skill=devhands.SKILL, prw=prwatch.REPO_DIR) + "\n\n" + \
         takeover.first(repo_name, number, settle.work(review, settle.of(config["state_dir"], repo_name, number)),
                        branch, ids, labels, push=pushfixes.active(config, repo_name, number))
     own = ticketsession.read(config).get(ticket) or {}

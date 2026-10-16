@@ -10,10 +10,12 @@ deferred; no MCP server; safe mode: no CLAUDE.md, hooks or skills of yours); it 
 repo, and ends within SEND_LIMIT s: no session of pr-watch stays open for it. It tells your PR's session
 (bin/devtell.py) and the session whose skill edit clashes with an update (bin/skilltalk.py). What it reads of the top
 comes in as arguments: Claude Code's session list (bin/health/'s api) and the model's flags (the reviews' answering
-model): `reviews.send` wires both.
+model): `reviews.send` wires both. Each run is named by the key it carries to, "PR Watch · to ABC-121" (name_of()), so
+ListAgents and the dev board say what it is (the maintainer, 2026-10-16: "name sessions something explicit").
 """
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from typing import Any, Dict, Iterable, List, Optional, Protocol, Sequence, Tuple
@@ -35,6 +37,8 @@ PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message 
           "for an approval; or FAILED and why.\n"
           "-----\n{message}\n-----")
 Session = Dict[str, Any]                               # one row of Claude Code's session list
+NAME = "PR Watch · to {to}"                            # its run's name
+KEY = re.compile(r"(?<![A-Za-z0-9])[A-Z][A-Z0-9_]+-\d+(?![A-Za-z0-9])")   # a Jira key, as bin/ticketkey.py's
 
 
 class Sessions(Protocol):
@@ -65,6 +69,12 @@ def verdict(done: subprocess.CompletedProcess) -> Tuple[str, str]:
     return "failed", log.one_line(done.stderr or (lines[-1] if lines else "") or f"exit {done.returncode}", 200)
 
 
+def name_of(target: Session) -> str:
+    """Its run's name: "PR Watch · to <the first Jira key in the target's name>", else to the target's name."""
+    found = KEY.search(target.get("name") or "")
+    return NAME.format(to=found.group(0) if found else target.get("name") or "a session")
+
+
 def socket_of(target: Session, listed: Sessions, found: Optional[List[Session]] = None) -> str:
     """The socket of the newest process of the target's session id, or "" when none runs. found: listed.sessions(),
     read when not given."""
@@ -86,6 +96,7 @@ def send(target: Session, text: str, folder: str, listed: Sessions, flags: Seque
         return "failed", "Claude Code is not installed"
     done = commands.outside([claude, "-p", PROMPT.format(socket=socket, name=target["name"] or "an unnamed session",
                                                          session=target["session"], cwd=target["cwd"], message=text),
+                             "--name", name_of(target),
                              "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", mode,
                              "--strict-mcp-config", "--safe-mode", *flags], timeout=SEND_LIMIT, cwd=folder,
                             stdin=subprocess.DEVNULL)

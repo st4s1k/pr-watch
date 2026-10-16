@@ -17,7 +17,8 @@
   the PR is open (a next start takes it up, staged work and all). Its record goes, and the ticket's too while it
   still names it, and PR Watch never picks it for the ticket's PRs again (the turn's list still shows it): the next
   finding or comment starts a session again; said once (actions.log). Work that comes before it closes makes it not
-  done again, unless you gave the ticket away.
+  done again, unless you gave the ticket away. A PR's own fix session (bin/fixsession.py) runs until its PR is merged
+  or closed (or you give the PR away); each push of it is told in one line to its story's implementing session.
 
 Why: the maintainer (2026-10-09), on PR Watch's own session fixing and pushing a PR when no session of yours answers:
 its end "once the push is seen and the replies posted, or once you give the PR back on the card" (WORK.md, part 4).
@@ -32,6 +33,7 @@ sys.path.insert(0, HERE)
 from core import paneinput, tmux  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
+import fixsession  # noqa: E402
 import devtell  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
@@ -107,6 +109,10 @@ def finished(config, now, found):
     for ticket, kept in devstart.read(config).items():
         if kept.get("state") != "started":
             continue
+        if kept.get("fix") and fixsession.due(config, kept):   # the story's implementing session hears its push
+            kept = dict(kept, toldPush=fixsession.push_of(config, kept)["sha"])
+            devstart.change(config, ticket, kept)
+            said.append(f"{kept['pr']}: {kept.get('name')} pushed; {kept.get('story')}'s session is told")
         mark = done(config, ticket, kept, now)
         if not mark:
             continue
@@ -124,6 +130,8 @@ def done(config, ticket, kept, now):
     given, prs = takeover.given_back(own, kept), takeover.prs_of(config, ticket)
     if given:
         why = BACK.format(label=kept.get("ticket"), name=own.get("name") or devtell.UNNAMED)
+    elif kept.get("fix"):                                 # a PR's own fix session: it runs until its PR is gone
+        why = GONE if kept.get("gone") else ""
     elif left(config, prs):
         why = ""
     else:                                                 # a push seen stays seen: its PR may be merged by now

@@ -1,5 +1,6 @@
 """The waits feature alone, on the test kit: a mark per ticket made from who and what (both needed, each on one line)
-and a link (only http or https), set, replaced and cleared, each change one line in actions.log; a PR's ticket keys
+and a link (only http or https), holding the PR it was set on and the PRs stacked on it, or with "story" every PR of
+the ticket (a mark kept from before: the story too), set, replaced and cleared, each change one line in actions.log; a PR's ticket keys
 find it (the story first); the marks of tickets no open PR is on go, and no other; the card's mark with its link's
 name; the card's form and its Clear (its two addresses). Seconds: no install, no dashboard, no Chrome."""
 import os
@@ -26,7 +27,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(sorted(name for name, value in vars(api).items()
                                 if callable(value) and not name.startswith("_") and not isinstance(value, type(api))
                                 and getattr(value, "__module__", "") == api.__name__),
-                         ["card", "clear", "forget", "of", "put", "read", "register"],
+                         ["card", "clear", "forget", "holds", "of", "put", "read", "register"],
                          "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
 
@@ -48,7 +49,9 @@ class Marks(unittest.TestCase):
 
     def test_who_and_what_are_needed_each_on_one_line_and_a_link_only_http_or_https(self):
         self.assertEqual(self.put(who="  Lena ", what="which markets\n  count as void?", link=""),
-                         ({"who": "Lena", "what": "which markets count as void?", "link": "", "by": "API-12", "at": NOW}, ""))
+                         ({"who": "Lena", "what": "which markets count as void?", "link": "", "by": "API-12", "at": NOW,
+                           "pr": "api#196"}, ""), "a mark holds the PR it was set on and the PRs on it")
+        self.assertNotIn("pr", self.put(story=True)[0], "a story mark names no PR")
         self.kit.lines.clear()
         for who, what in (("", "is it?"), ("Lena", "  "), (None, None)):
             with self.subTest(who=who, what=what):
@@ -87,8 +90,28 @@ class Marks(unittest.TestCase):
     def test_the_marks_of_tickets_no_open_pr_is_on_go_and_no_other(self):
         self.put()
         self.put(ticket="api#12", who="Sam")
-        self.assertEqual(api.forget(self.state, {"API-3937", "API-4674", "api#196"}), ["api#12"])
+        self.assertEqual(api.forget(self.state, {"API-3937", "API-4674", "api#196"}, {"api#196"}), ["api#12"])
         self.assertEqual(list(api.read(self.state)), ["API-3937"])
+        self.assertEqual(api.forget(self.state, {"API-3937"}, {"api#195"}), ["API-3937"], "its PR is not open")
+        self.put(story=True)
+        self.assertEqual(api.forget(self.state, {"API-3937"}, set()), [], "a story mark stays while the story is open")
+
+    def test_a_mark_holds_its_pr_and_the_prs_stacked_on_it_or_with_story_every_pr(self):
+        mark, _ = self.put()
+        mine = [{"number": 195, "branch": "a", "base": "main"}, {"number": 196, "branch": "b", "base": "a"},
+                {"number": 197, "branch": "c", "base": "b"}, {"number": 198, "branch": "d", "base": "c"},
+                {"number": 199, "branch": "e", "base": "main"}, {"number": 200, "branch": "b", "base": "e", "fork": True},
+                {"number": 201, "branch": "f", "base": "b"}]
+        held = lambda found, name="api": [pr["number"] for pr in mine if api.holds(found, name, pr["number"], mine)]  # noqa: E731
+        self.assertEqual(held(mark), [196, 197, 198, 201], "its own, and each PR whose base chain reaches it; a fork's "
+                                                            "branch b is another repo's, not #196's")
+        self.assertEqual(held(mark, "web"), [], "another repo's PRs: never on it")
+        self.assertEqual(held(dict(mark, pr="api#199")), [199, 200], "a fork's PR on its branch is on it")
+        self.assertEqual(held(self.put(story=True)[0]), [195, 196, 197, 198, 199, 200, 201])
+        self.assertEqual(held({"who": "Lena", "what": "?", "link": "", "by": "you", "at": NOW}),
+                         [195, 196, 197, 198, 199, 200, 201], "a mark kept from before: the story")
+        loop = [{"number": 1, "branch": "x", "base": "y"}, {"number": 2, "branch": "y", "base": "x"}]
+        self.assertFalse(api.holds(dict(mark, pr="api#9"), "api", 1, loop), "a loop ends")
 
     def test_the_card_says_its_ticket_and_the_mark_with_its_link_s_name(self):
         mark, _ = self.put()
@@ -96,6 +119,8 @@ class Marks(unittest.TestCase):
         self.assertEqual(api.card(None, None), {"ticket": None, "mark": None}, "Jira asked: no form")
         self.assertEqual(api.card("API-3937", ("API-4674", mark)),
                          {"ticket": "API-3937", "mark": dict(mark, ticket="API-4674", linkName="Slack")})
+        story = {key: value for key, value in mark.items() if key != "pr"}
+        self.assertIsNone(api.card("A", ("A", story))["mark"]["pr"], "a story mark: no PR")
         names = {"https://acme.atlassian.net/browse/API-1": "Jira", "https://jira.acme.io/browse/API-1": "Jira",
                  "https://github.com/acme/api/issues/3": "GitHub", "https://www.example.org/q": "example.org", "": ""}
         for link, name in names.items():
@@ -116,8 +141,15 @@ class Routes(unittest.TestCase):
 
     def test_the_card_s_form_sets_the_mark_and_its_clear_takes_it_off(self):
         self.assertEqual(self.post(api.SET, dict(LENA, ticket="API-3937", repo="api", pr=196)),
+                         (200, {"ok": True, "message": "api #196 and the PRs on it wait for Lena: Merge holds them until "
+                                                       "you clear it"}))
+        self.assertEqual(api.read(self.kit.state_dir), {"API-3937": dict(LENA, by="you", at=NOW, pr="api#196")},
+                         "the card says you; this PR and the ones on it, by default")
+        self.post(api.CLEAR, {"ticket": "API-3937", "repo": "api", "pr": 196})
+        self.kit.lines.clear()
+        self.assertEqual(self.post(api.SET, dict(LENA, ticket="API-3937", repo="api", pr=196, story=True)),
                          (200, {"ok": True, "message": "API-3937 waits for Lena: Merge holds its PRs until you clear it"}))
-        self.assertEqual(api.read(self.kit.state_dir), {"API-3937": dict(LENA, by="you", at=NOW)}, "the card says you")
+        self.assertEqual(api.read(self.kit.state_dir), {"API-3937": dict(LENA, by="you", at=NOW)}, "the whole story")
         self.assertEqual(self.kit.lines, [SET_LINE.format("dashboard: its My PRs card")])
         clear = {"ticket": "API-3937", "repo": "api", "pr": 196}
         self.assertEqual(self.post(api.CLEAR, clear), (200, {"ok": True, "message": "API-3937 waits for nobody now"}))

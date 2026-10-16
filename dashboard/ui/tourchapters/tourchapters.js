@@ -182,7 +182,7 @@ const TOUR = (() => {
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},
-      {at: `${openCard} > .cardbar .cbmorebtn`, title: "More actions.", text: "Waits for someone… marks this story's PRs amber and holds Merge until you clear it.",
+      {at: `${openCard} > .cardbar .cbmorebtn`, title: "More actions.", text: "Waits for someone… holds this PR and those on it, or the story, until cleared.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // its Waits for someone…: on the Mac only
       {at: `${mineBand} > .mergedlist .mhead`, title: "Your merged PRs.", text: "Yours merged lately, newest first. × or Clear all takes them off this page.",
         example: {say: "nothing of yours merged lately.", in: mineBand, draw: () => mergedList.sample({byYou: true}),

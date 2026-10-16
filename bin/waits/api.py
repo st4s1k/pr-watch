@@ -1,6 +1,6 @@
 """The waits feature: a story can wait for someone outside GitHub. A mark per ticket, "Waits for Lena: which markets
-count as void?", set by a session's command or a card's form; every PR of the ticket shows it amber and Merge holds
-them until it is cleared (README.md beside it: what it takes, what it gives, the file it owns). register(host) plugs
+count as void?", set by a session's command or a card's form; the PR it was set on and the PRs stacked on it (or,
+set for the story, every PR of the ticket) show it amber and Merge holds them until it is cleared (README.md beside it: what it takes, what it gives, the file it owns). register(host) plugs
 in its two addresses; the top finds a PR's ticket and calls the rest."""
 import sys
 from typing import Any, Collection, Dict, Iterable, List, Optional, Tuple
@@ -21,10 +21,17 @@ def of(found: Dict[str, words.Mark], keys: Iterable[str]) -> Optional[Tuple[str,
     return marks.of(found, keys)
 
 
+def holds(mark: words.Mark, repo_name: str, number: int, mine: List[marks.Pr]) -> bool:
+    """Whether the mark holds the PR: a story mark every PR of its ticket; else the PR it was set on and the PRs
+    stacked on it (mine: your open PRs in the PR's repo, each with number, branch, base)."""
+    return marks.holds(mark, repo_name, number, mine)
+
+
 def put(state_dir: str, log: marks.Log, place: marks.Place, ticket: str, said: Dict[str, Any], by: str,
         at: str) -> Tuple[Optional[words.Mark], str]:
-    """The ticket's mark set from said {who, what, link} and its line logged: (the mark, ""), or (None, what is
-    wrong) and nothing changed. place: (repo name, PR number, where it was set), the line's end."""
+    """The ticket's mark set from said {who, what, link, story} and its line logged: (the mark, ""), or (None, what
+    is wrong) and nothing changed. place: (repo name, PR number, where it was set), the line's end; without
+    said["story"] the mark holds that PR and the PRs on it."""
     return marks.put(state_dir, log, place, ticket, said, by, at)
 
 
@@ -33,18 +40,21 @@ def clear(state_dir: str, log: marks.Log, place: marks.Place, ticket: str) -> Op
     return marks.clear(state_dir, log, place, ticket)
 
 
-def forget(state_dir: str, open_tickets: Collection[str]) -> List[str]:
-    """The marks of tickets no open PR of yours is on go; the tickets dropped."""
-    return marks.forget(state_dir, open_tickets)
+def forget(state_dir: str, open_tickets: Collection[str], open_prs: Collection[str]) -> List[str]:
+    """The marks of tickets no open PR of yours is on go, and those set on a PR that is not open ("<repo>#<PR>" of
+    each open PR); the tickets dropped."""
+    return marks.forget(state_dir, open_tickets, open_prs)
 
 
 def card(ticket: Optional[str], found: Optional[Tuple[str, words.Mark]]) -> Dict[str, Any]:
     """A card's "wait": {"ticket": the PR's (the form sets it; None while Jira is asked for its story), "mark": None
-    or {who, what, link, linkName, by, at, ticket: the one it is kept under}}."""
+    or {who, what, link, linkName, by, at, ticket: the one it is kept under, pr: "<repo>#<PR>" it holds from, None
+    for the whole story}}."""
     if not found:
         return {"ticket": ticket, "mark": None}
     kept, mark = found
-    return {"ticket": ticket, "mark": dict(mark, ticket=kept, linkName=words.link_name(mark.get("link") or ""))}
+    return {"ticket": ticket, "mark": dict(mark, ticket=kept, pr=mark.get("pr"),
+                                           linkName=words.link_name(mark.get("link") or ""))}
 
 
 def register(host: Any) -> None:

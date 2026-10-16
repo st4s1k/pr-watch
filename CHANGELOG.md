@@ -128,6 +128,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_sessionprotocol.Protocol.test_a_reply_names_the_session_that_ran_it_never_the_one_told fails on v1.172.4
+- **Fixed** Nothing changes for you, only a test. It still passed the session's name as `name=`, which became
+  `session=` on 2026-10-08. It now passes the session the way a reply gets it.
+
 ### test_server fails on v1.172.3: 3 tests
 - **Fixed** Save fills in a feature's settings left out, empty or blank in `config.json` with their defaults. Before, a
   blank `auto_merge` broke Save, and Merge's or My tickets' left-out switches stayed missing.

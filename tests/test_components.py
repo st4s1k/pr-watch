@@ -1616,7 +1616,10 @@ class Components(ReadOnly):
         shown = ("(f => [f.classList.contains('marked'), (f.querySelector('.tanswered') || {}).textContent || null,"
                  " f.querySelector('.fsettle').textContent, !!f.querySelector('[data-teampost]')])"
                  "(document.querySelector('.minecard .finding[id$=PRR_8]'))")
-        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {shown}"),
+        # nothing in it needs you, so the card stays folded and draws no parts: opened as your click opens it
+        opened = ("(pr => { mineFold[pr.repo + '#' + pr.number] = {kind: foldKind(mineState(pr), pr), open: true};"
+                  " renderPrs(); return 0; })(state.myPrs[0])")
+        self.assertEqual(page.js(f"setMine({json.dumps(team)}), {opened}, {shown}"),
                          [True, None, "not changed · it asks nothing beyond c14941", True])
         self.assertEqual(page.js("teamUi.open(state.myPrs[0]).length"), 0, "not counted")
         self.assertEqual(page.js("mineItems.settled(state.myPrs[0]).map(i => [i.ref, i.word])"), [["c8", "not changed"]])

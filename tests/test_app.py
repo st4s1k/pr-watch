@@ -435,8 +435,9 @@ class Source(unittest.TestCase):
         self.assertLess(created.index("closePanel()"), created.index("NSWorkspace.shared.open(url)"))
         self.assertIn("if webView === panelWeb { closePanel() }", self.swift)
         page = open(os.path.join(REPO, "dashboard", "index.html")).read()
-        self.assertIn("else return;                                            // nothing to close: in the app's panel",
-                      page, "Escape that closed something in the page leaves the panel open")
+        self.assertIn("  else if (!foldLast.escape(e)) return;                   // a card opened last folds (ui/foldlast/); "
+                      "nothing: the app's panel closes\n  e.preventDefault();\n",
+                      page, "Escape that closed something in the page (a card opened last too) leaves the panel open")
 
     @unittest.skipUnless(SWIFTC, "no swiftc (Apple's Command Line Tools)")
     def test_it_typechecks(self):

@@ -21,12 +21,12 @@ let kept: { key: Key; laid: Laid } | null = null
 
 // The key now, for a board `width` wide drawn with `d`: the read and why it failed, the width, what its buttons opened,
 // the cards folded, each list's first row, the list selected, the picks, the pause here under the pointer, the Usage
-// card's chart, the open dropdown, the
-// notifications kept, the model list, the version just updated to, the surface, the theme and the motion frame
+// card's chart, the open dropdown, the notifications kept, the version just updated to, the surface, the theme and the
+// motion frame
 const keyNow = (width: number, d: Drawing): Key => ({
   data: board.data,
   rest: JSON.stringify([board.problem, width, view.toggles, view.folds, view.tops, view.selected, view.picks, view.previews, view.chart,
-    d.dropdowns?.open ?? null, board.notes, look.models, board.updated?.version ?? null, look.surface, d.terminal, d.pictures ?? false, d.blocks ?? false,
+    d.dropdowns?.open ?? null, board.notes, board.updated?.version ?? null, look.surface, d.terminal, d.pictures ?? false, d.blocks ?? false,
     d.moves, look.theme, d.frame]),
 })
 

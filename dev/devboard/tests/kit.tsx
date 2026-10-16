@@ -38,7 +38,7 @@ export const pane = (columns: number) => ({
   props: { title: 'Dev board', isFocused: false, bodyColumns: columns, placement: 'dock', scroll: { offset: 0, bodyRows: 61 }, view: {} },
 }) as const
 
-type Options = { ask?: string; ends?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string; models?: string[]
+type Options = { ask?: string; ends?: string; fail?: string; theme?: string; still?: boolean; mv?: string; clear?: string
   suite?: string | null // the release's suite log as written (null: its commit known, its log gone; unset: no commit)
   world?: { files: Record<string, string>; runs?: (argv: string[]) => string }   // no read given: the reader reads these
   version?: string      // plugin.json's version on disk (no fs.read answered without it or sessions)
@@ -103,8 +103,7 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
     calls.registered.push(e.name)
     return { value: { command: e.name } }
   })
-  on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }, ...(opts.still ? [{ key: 'prefersReducedMotion', value: true }] : []),
-    ...(opts.models ? [{ key: 'model', kind: 'choice', value: 'default', options: opts.models }] : [])] }) as never)
+  on('config.list', () => ({ value: [{ key: 'theme', value: opts.theme || 'dark' }, ...(opts.still ? [{ key: 'prefersReducedMotion', value: true }] : [])] }) as never)
   on('process.run', ($, e) => {
     const argv = [...e.argv]
     calls.runs.push(argv)
@@ -220,7 +219,7 @@ const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, s
 // What a test opens: Sessions (`away`: its other sessions on this Mac), Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
 // (their buttons'); `folded`: the cards it folds
 type Opens = 'sessions' | 'away' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs'
-export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'models' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
+export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
   & { picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen']; folded?: string[] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 // `list`: the open dropdown's, as its face drew it
 export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null; pulsing: boolean }
@@ -230,9 +229,9 @@ export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, prob
   const view: BoardView = {
     toggles: { log: !!ui.log, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
     tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
-    chart: ui.chart || 'week', models: ui.models || [], updated: ui.updated,
+    chart: ui.chart || 'week', updated: ui.updated,
   }
-  const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null }
+  const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }
   const folds: Folded = { sessions: !ui.sessions, 'sessions-away': !ui.away, notify: !ui.notify, errors: !ui.errors, devtools: !ui.tools,
     ...Object.fromEntries((ui.folded || []).map((card) => [card, true])) }
   const context = { el: TABLE, terminal: true, pictures: !!ui.pictures, blocks: !!ui.pictures, palette, frame: 0, moves: true, moving, pulsing: false, dropdowns, folds }

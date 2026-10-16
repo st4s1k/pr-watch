@@ -90,7 +90,7 @@ Layout:
   watchdog's line (`hooks/runnerrows.ts`, `hooks/components/Now.tsx`); under it the SETTINGS card, the runners'
   session settings, a block each (the runner's sessions, the bug runner's, the tools runner's), with a plan line and a
   build line: model and effort, the build line's workflows too, each
-  a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
+  a button that moves it on: the model from /model's five rows (Default, Opus, Fable, Sonnet, Haiku, each with its version and line), "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
   setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort default, by size (S medium, else high) to
   max; workflows on and off; the tools runner's cloud on and off (`specs/cloud-builds.md`); written to

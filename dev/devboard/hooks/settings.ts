@@ -1,11 +1,12 @@
 // The runners' session settings (specs/session-settings.md, specs/plan-build-split.md): per runner (the runner, the bug
-// runner, the tools runner) two lines, plan and build, each with its sessions' model (Claude Code's own list, /config's
-// model row, never typed in) and effort (default, by size, low to max), and workflows (on or off, the build line's);
+// runner, the tools runner) two lines, plan and build, each with its sessions' model (/model's five rows with their
+// version and line, models.ts) and effort (default, by size, low to max), and workflows (on or off, the build line's);
 // the tools runner's build line has cloud too (on or off: its builds in a cloud session, runner/ts/cloud.ts).
 // A pick from the board's model or effort dropdown of either line, or a press on workflows or cloud, shows at
 // once; settingsio.ts writes state/sessions.json SETTINGS_MS after the last of a run of presses, whole, the latest
 // last; runner/settings.py reads it as each session starts. Pure, no $.
 import type { BoardData, SessionSetting, Settings, RunStage, StageSetting } from './model.ts'
+import { rowsOf, type Versions } from './models.ts'
 
 export type Lane = '' | 'bugs' | 'tools'
 export const LANES: Lane[] = ['', 'bugs', 'tools']
@@ -29,12 +30,16 @@ export const SETTINGS_MS = 300
 export const shown = (d: BoardData | null): Settings =>
   ({ '': d?.settings?.[''] || DEFAULT, bugs: d?.settings?.bugs || DEFAULT, tools: d?.settings?.tools || DEFAULT })
 
-// A dropdown's options: the model from Claude Code's list (`models`), the effort default to max, the one set kept
-// first when the list lacks it (not read yet, or gone from it); "default" says which ("default (Opus 5.5)", "default
-// (xhigh)": the maintainer, "devboard default should mention which default", "why isn't the effort showing default")
-export function options(part: 'model' | 'effort', models: string[], now: string, which: string) {
-  const values = part === 'effort' ? EFFORTS : models.length ? models : ['default']
-  return (values.includes(now) ? values : [now, ...values]).map((value) =>
+// A dropdown's options: the model /model's five rows with each one's version and line (models.ts; the shut face says
+// "Opus · Opus 5.5"), the effort default to max, the one set kept first when the list lacks it (a hand-set value shows
+// as it is); "default" says which ("default (xhigh)": the maintainer, "devboard default should mention which default")
+export function options(part: 'model' | 'effort', versions: Versions, now: string, which: string) {
+  if (part === 'model') {
+    const rows = rowsOf(versions, which).map((r) => ({ value: r.value, label: r.name, note: r.version + ' \u00b7 ' + r.line,
+      short: (r.value === 'default' ? 'Default' : r.name) + ' \u00b7 ' + r.version }))
+    return rows.some((r) => r.value === now) ? rows : [{ value: now }, ...rows]
+  }
+  return (EFFORTS.includes(now) ? EFFORTS : [now, ...EFFORTS]).map((value) =>
     value === 'default' ? { value, label: 'default (' + (which || 'not known yet') + ')' }
       : value === 'by-size' ? { value, label: BY_SIZE } : { value })
 }

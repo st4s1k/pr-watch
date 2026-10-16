@@ -2,12 +2,14 @@
 // Which one is open is state.ts's (openDropdown, shut). Pure, no $.
 import { height, place, type Node } from './layout.ts'
 
-export type Option = { value: string; label?: string }
+// `note`: dim text after the name, in the open list only; `short`: what the shut face says in place of the name
+export type Option = { value: string; label?: string; note?: string; short?: string }
 // The list of the dropdown open now, as its face drew it: its options, its pick, how wide, what a pick does
 export type OpenList = { id: string; options: Option[]; value: string; width: number; onPick: (value: string) => void }
 // What the board's dropdowns draw with (ui/context.ts): which one is open, what a click on a face does, and the open
-// one's list, set as its face draws (the pane draws it last, over everything: components/Pane.tsx)
-export type Dropdowns = { open: string | null; onOpen: (id: string, value: string) => void; list: OpenList | null }
+// one's list, set as its face draws (the pane draws it last, over everything: components/Pane.tsx); `room`: the
+// board's width, no list is wider (absent: no limit)
+export type Dropdowns = { open: string | null; onOpen: (id: string, value: string) => void; list: OpenList | null; room?: number }
 
 export const optionKey = (id: string, value: string) => id + ':' + value
 // The face or one of the options of the dropdown `id`

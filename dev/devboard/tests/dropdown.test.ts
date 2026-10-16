@@ -13,7 +13,6 @@ import { board, click, drawBoard, drawn, face, findAll, must, opened, said, stub
 const items = (n: number): QueueItem[] =>
   Array.from({ length: n }, (_, i) => ({ n: i + 1, title: 'Item ' + (i + 1), size: 'S', kind: 'polish', building: false }))
 const TWENTY: BoardData = { ...LONG, queue: { ...LONG.queue!, next: items(20), count: 20 } }
-const MODELS = ['default', 'opus', 'sonnet']
 const COLS = 140
 const WIDTH = COLS - 4                                  // the board's, the pane's room aside
 
@@ -69,17 +68,28 @@ test('a click outside (a card, the gate\'s box), another button, another dropdow
   expect(await drawn(ui, 'queue')).toMatch(/ 5 +Item 5 .* 8 +Item 8 +S · polish$/)   // 4 still: ▼ moved it by 4
 })
 
-test('the runners\' model opens over the lines under it, Claude Code\'s own list; a click on an option picks it', async ($, on) => {
-  stubs(on, [RUNNING], { models: MODELS })
+test('the runners\' model opens over the lines under it, /model\'s five rows with their notes; a click on an option picks it', async ($, on) => {
+  stubs(on, [RUNNING])
   const ui = await opened($, COLS)
   const below = at(await tree(ui), 'set-bugs-plan-line')
   await ui.press({ key: 'set-runner-build-model' })
   const t = await tree(ui)
   expect(at(t, 'set-bugs-plan-line')).toEqual(below)
-  expect(findAll(must(t, 'dropdown'), 'Button').map((b) => String(b.props?.label).trim())).toEqual(['default (not known yet)', 'opus', '✓ sonnet'])   // the build line's default: Sonnet
+  const rows = findAll(must(t, 'dropdown'), 'Button')
+  expect(rows.map((b) => String(b.props?.label).replace(/ +/g, ' ').trim())).toEqual([
+    'Default (recommended) Opus 5.5 · Best for everyday, complex tasks', 'Opus Opus 5.5 · Best for everyday, complex tasks',
+    'Fable Fable 5.1 · Most capable for your hardest and longest-running tasks', '✓ Sonnet Sonnet 5.5 · Efficient for routine tasks',
+    'Haiku Haiku 5.5 · Fastest for quick answers'])                                                // the build line's pick: Sonnet
+  const dim = findAll(rows[2]!, 'Text')
+  expect(dim.map((x) => [x.props?.dimColor, String(x.children?.[0] ?? '').trim()])).toEqual([[true, 'Fable 5.1 · Most capable for your hardest and longest-running tasks']])
   await ui.press({ key: 'set-runner-build-model:opus' })
-  expect(face(must(await tree(ui), 'set-runner-build-model'))).toBe('model: opus ▾')
+  expect(face(must(await tree(ui), 'set-runner-build-model'))).toBe('model: Opus · Opus 5.5 ▾')
   expect(await isOpen(ui)).toBe(false)
+})
+
+test('narrow, the model list is no wider than the board', () => {
+  const { list } = drawBoard(RUNNING, 60, { open: 'set-runner-build-model' })
+  expect(list!.width).toBeLessThanOrEqual(60)
 })
 
 test('Escape shuts an open dropdown first, then lets a selected list go, then closes the board', () => {
@@ -121,7 +131,7 @@ test('near the window\'s bottom the list opens upward; never past the board\'s r
   for (const cols of [60, 80, 140]) {                                                  // every dropdown's list fits the board
     for (const id of ['rows-queue', 'rows-bugs', 'set-runner-build-model', 'set-tools-build-effort']) {
       const { tree: t, list } = drawBoard({ ...TWENTY, default_model: { '': 'Opus 5.5 with a long name', bugs: '', tools: '' } }, cols,
-        { open: id, models: MODELS })
+        { open: id })
       const p = listAt(t, cols, id, { rows: list!.options.length, width: list!.width }, { offset: 0, rows: 55, pad: 1 })!
       expect([id, cols, p.left >= 0 && p.left + list!.width <= cols]).toEqual([id, cols, true])
     }

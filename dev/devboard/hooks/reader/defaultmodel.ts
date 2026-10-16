@@ -7,8 +7,14 @@
 //   2. before any such session: Claude Code's own setting: ANTHROPIC_MODEL in settings.json's "env", then in the
 //      environment, then settings.json's "model"; the effort: modelSettings.<model id>.effortLevel, then effortLevel
 //   3. neither: "" (the board says "not known yet")
+// And each alias's version for the model rows (opus, fable, sonnet, haiku: versions()), known, not guessed:
+//   1. the newest session that ran on that alias: its <answer>.model, in words, without " 1M"
+//   2. before any: Claude Code's own cache of /model's rows, additionalModelOptionsCache in .claude.json under the
+//      config folder or the home ("Fable 5.1 · Most capable ..." in its description: the version, then the line)
+//   3. neither: absent (the board's own table, models.ts, fills it)
 // A model in words: claude-opus-5-5 → "Opus 5.5", claude-haiku-4-5-20251001 → "Haiku 4.5", opus → "Opus", [1m] → " 1M".
 import type { Defaults, Settings } from '../model.ts'
+import type { Versions } from '../models.ts'
 import { asRecord, readJson, splitLines, type Entry, type Io } from './io.ts'
 
 const MODEL_ID = /^(?:[\w.-]+\.)?claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:-v\d+(?::\d+)?)?$/
@@ -101,4 +107,41 @@ export async function defaults(io: Io, answers: string, set: Settings): Promise<
     effort[key] = seen || (id ? ownEffort(settings, id) : '')
   }
   return { model, effort }
+}
+
+// The newest session that ran on <alias> (--model <alias>, any lane): the model it ran on, in words; "" for none
+async function aliasModel(io: Io, all: () => AsyncGenerator<How>, alias: string) {
+  for await (const h of all()) {
+    if (h.ran[0] !== alias) continue
+    const kept = ((await io.read(h.base + '.model')) ?? '').trim()
+    if (kept) return name(kept).replace(/ \d+M$/, '')
+  }
+  return ''
+}
+
+// Claude Code's cache of /model's rows: for each alias its version and line, from the description "Fable 5.1 · Most ..."
+async function fromCache(io: Io, dir: string) {
+  const found: Versions = {}
+  const cache = asRecord(await readJson(io, dir + '/.claude.json')).additionalModelOptionsCache
+  for (const row of Array.isArray(cache) ? cache : []) {
+    const one = asRecord(row)
+    const alias = typeof one.label === 'string' ? one.label.trim().toLowerCase() : ''
+    const [version, ...rest] = (typeof one.description === 'string' ? one.description : '').split(' · ')
+    if (alias && version?.trim()) found[alias] = { version: version.trim(), ...(rest.length ? { line: rest.join(' · ').trim() } : {}) }
+  }
+  return found
+}
+
+// Each alias's version, known: a session first, then the cache; an alias with neither is absent
+export async function versions(io: Io, answers: string): Promise<Versions> {
+  const home = (await io.env('CLAUDE_CONFIG_DIR')) || io.home
+  const cached = await fromCache(io, home)
+  const all = hows(io, answers)
+  const found: Versions = {}
+  for (const alias of ['opus', 'fable', 'sonnet', 'haiku']) {
+    const seen = await aliasModel(io, all, alias)
+    if (seen) found[alias] = { version: seen, ...(cached[alias]?.version === seen && cached[alias]?.line ? { line: cached[alias]!.line } : {}) }
+    else if (cached[alias]) found[alias] = cached[alias]
+  }
+  return found
 }

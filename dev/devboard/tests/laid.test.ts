@@ -72,7 +72,7 @@ test('each part of what the board is drawn from lays it out again, then keeps it
     ['the list selected', () => { view.selected = 'bugs' }],
     ['a pick', () => { view.picks = { ...view.picks, queue: '8' } }],
     ['a notification kept', () => { board.notes = [{ key: 'k', text: 'Released v1.72.4', at: 1 }] }],
-    ['the model list', () => { look.models = ['opus'] }],
+    ['the model versions', () => { board.data = { ...RUNNING, model_versions: { opus: { version: 'Opus 6' } } } }],
     ['the version just updated to', () => { board.updated = { version: '1.4.0', reads: 0 } }],
     ['the surface', () => { look.surface = 'desktop' }],
     ['the theme', () => { look.theme = 'light' }],

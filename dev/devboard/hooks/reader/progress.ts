@@ -11,7 +11,7 @@ import { costsOf } from './cost.ts'
 import { builds } from './buildcosts.ts'
 import { timed } from './buildtime.ts'
 import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
-import { defaults } from './defaultmodel.ts'
+import { defaults, versions } from './defaultmodel.ts'
 import { doctors, down } from './doctors.ts'
 import { errors } from './errors.ts'
 import { minutesOf, price } from './expected.ts'
@@ -143,6 +143,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const which = await defaults(io, f.answers, set)
   data.default_model = which.model                          // and which model and effort "default" is
   data.default_effort = which.effort
+  data.model_versions = await versions(io, f.answers)       // each model row's version and line
   const built = opts.json ? await builds(io, f) : []        // the builds that finished: cost, minutes, size and kind
   if (build) {
     ;[build.size, build.kind] = await sizeKind(io, build.item)

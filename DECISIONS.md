@@ -1185,6 +1185,12 @@ shipped is in `CHANGELOG.md`.
   by Rebase now on its own card. Rebase now's question names the PRs that follow.
   Why: the maintainer, on a PR red "Conflicts with feature/…" after Auto-rebase rebased its base PR on main:
   "why is this not rebased yet?", then "yes queue it as bug"; `git rebase --onto` applied clean.
+  A push PR Watch's own fix session made on Auto-push's word counts as pr-watch's own (2026-10-16): the PRs built on
+  it move at the next check, the same way ("Rebased on #107's new head `1d428fc`."). A stacked move that conflicts
+  says "conflicts with #107's new head 1d428fc: <files>" on the card and in actions.log; with the PR's Auto-fix on it
+  is handed to the PR's session as a change (`pr-watch-ctl.sh change`), once per (that new head, the PR's head).
+  Why: a story's #108 sat on #107's old head, DIRTY, for 30 minutes after #107's fix session pushed, and nothing said
+  so; the ticket's session had to ask and rebase four PRs by hand.
 - **When the PR yours is built on merges, Auto-rebase sets your PR's base to main first, then moves it onto main.**
   A PR of yours whose base branch no open PR has, whose newest PR there is yours and merged into the default branch,
   and which is gone (deleted with the merge), gets `gh pr edit <n> --base <default branch>`, then only its

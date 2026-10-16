@@ -73,6 +73,8 @@ typed. The functions that need the host take it first.
 | `results(config, repo_name)` | what it last did to each PR: `{number: result}` | `dashboard/mine.py`, `bin/mergefacts.py` |
 | `result_card(result, head)` | what a card shows of a result at its head, or None | `dashboard/mine.py` |
 | `session_line(result, again)` | a result in one line for the PR's ticket's session (again: Auto-rebase is on), or None | `bin/rebasetell.py` |
+| `fix_pushed(host, config, repo_name, number, old, new)` | keeps a push PR Watch's own fix session made on Auto-push's word, so the PRs built on it follow | `bin/pushseen.py` |
+| `STACKED` | the parent kinds of a result of a PR built on another of yours | `bin/stackhand.py` |
 | `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
 | `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |
@@ -88,7 +90,8 @@ typed. The functions that need the host take it first.
 ## The files it owns
 
 - `<state_dir>/rebase/<repo>.json`: `{"<pr>": result}`, what it last did to each PR (`results.py`), with pr-watch's
-  last five pushes of it; the results of PRs no longer open go.
+  last five pushes of it (a push of PR Watch's own fix session among them, marked `"fix"`); the results of PRs no
+  longer open go.
 - `<state_dir>/rebase/now.json`: Rebase now's run, `{"pid", "running", "summary"}`; `<state_dir>/rebase/.turn`: one
   rebase run at a time (a lock); `<state_dir>/rebase-now.log`: the run's own output.
 - `<state_dir>/conflicts/<repo>.json`: the conflict check's record (`conflictrecord.py`).

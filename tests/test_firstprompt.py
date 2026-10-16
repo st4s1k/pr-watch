@@ -91,7 +91,8 @@ class AReviewStart(Base):
         self.assertNotIn(LONG, args)
         run = launches.run_as(args)
         claude = run.index(launches.CLAUDE)
-        self.assertEqual(run[claude + 1:claude + 4], [LONG, "--session-id", "s-1"])
+        whole = LONG + launch.keepgoing.standing({"kind": "full", "model": "default"})   # on Opus: the paragraph last
+        self.assertEqual(run[claude + 1:claude + 4], [whole, "--session-id", "s-1"])
         self.assertEqual(run[-7:], [";", "set-option", "-w", "-t", "=pr-watch-api-215:", "remain-on-exit", "on"],
                          "its window still kept for how it ended")
 

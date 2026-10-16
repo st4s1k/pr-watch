@@ -14,9 +14,9 @@ window from its transcript (dialog.py); claim() and unclaim() are yours (claims.
 taken() says who is on a ticket (who.py). Your instructions, Settings › Tickets' list of your own rules and skills
 (instructions.py), have their own addresses; extra() writes them for a start and gives the sentence its first prompt
 adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
-picked there (mysession.py). folder(), start_record(), settle_start(), session_of(), subtasks_of() and not_yours()
-are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's kept
-start, starts.py, its subtasks from Jira, and which of them are not yours)."""
+picked there (mysession.py). folder(), start_record(), started(), settle_start(), session_of(), subtasks_of() and
+not_yours() are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's
+kept start, starts.py, its subtasks from Jira, and which of them are not yours)."""
 from __future__ import annotations
 
 import sys
@@ -165,6 +165,12 @@ def start_record(state_dir: str, story: str) -> dict:
     """The story's start as kept: its "state" ("starting" once Start claimed it, "started", "failed", "ended") and the
     ticket it works on ("key"); {} with none (starts.py)."""
     return starts.kept(state_dir).get(story) or {}
+
+
+def started(state_dir: str) -> dict:
+    """{story: its start as kept} of each whose session runs ("started"; starts.py)."""
+    return {story: record for story, record in starts.kept(state_dir).items()
+            if isinstance(record, dict) and record.get("state") == "started"}
 
 
 def settle_start(state_dir: str, story: str, was: dict, value: dict | None) -> bool:

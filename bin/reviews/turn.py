@@ -1,9 +1,9 @@
 """The sessions' turn, at each check's start step (startstep.tick()) and each minute of the review timer: a finished
 pass stays open for questions, then closes (sessionend.py); a pass over its time limit is stopped and gets one more
 try; a session that ended before its pass did is cleaned up and said, with the last lines of its screen; a pass with no
-claim ASK_MINUTES after its start may be waiting for an answer. A paused pass and one Claude's plan limit stopped have
-their own turn (the top's pause_turn() and plan_turn()). What it ends badly goes to the Errors panel, marked
-recovered when a pass of that repo finishes."""
+claim ASK_MINUTES after its start may be waiting for an answer; one on Opus idle with its steps open is told to go on
+(keepgoing.py). A paused pass and one Claude's plan limit stopped have their own turn (the top's pause_turn() and
+plan_turn()). What it ends badly goes to the Errors panel, marked recovered when a pass of that repo finishes."""
 from __future__ import annotations
 
 import os
@@ -16,7 +16,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import tmux  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
-from reviews import folders, history, memory, passend, queue, ready, readsnow, records, rogue, sessionend  # noqa: E402
+from reviews import (folders, history, keepgoing, memory, passend, queue, ready, readsnow, records, rogue,  # noqa: E402
+                     sessionend)
 from reviews.ready import stamp  # noqa: E402
 from reviews.top import Said, Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -138,7 +139,21 @@ def settle_one(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], name:
         record["asking"] = stamp(now)                     # e.g. Claude Code asks whether you trust a new folder
         return [(f"{tag}: {what} may be waiting for your answer; {'not begun' if private else 'no claim'} "
                  f"{ASK_MINUTES} min after its start (tmux {name})", f"{short}: the review may be waiting for your answer")]
-    return []
+    return go_on(config, name, record, now, tag, what)
+
+
+def go_on(config: Dict[str, Any], name: str, record: Dict[str, Any], now: datetime, tag: str, what: str) -> List[Said]:
+    """A running pass on Opus, alone, idle with its steps still open and not waiting for your answer: one message
+    naming them (keepgoing.nudge()), at most keepgoing.LIMIT a pass; none while its status says it waits for
+    something. What to log."""
+    if record.get("asking"):
+        return []
+    items = keepgoing.review_items(records.home(config, name, "status"))
+    sent = keepgoing.nudge(record, name, items, now) if items else None
+    if sent is None:
+        return []
+    return [(f"{tag}: {what} went idle with its steps open; told to go on with {items} "
+             f"({record['nudged']} of {keepgoing.LIMIT}, {sent}) (tmux {name})", None)]
 
 
 def last_screen(config: Dict[str, Any], name: str, server: Optional[str], how: Optional[str]) -> str:

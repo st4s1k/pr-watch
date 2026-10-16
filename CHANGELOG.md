@@ -112,6 +112,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### tickets.test_api.Contract.test_pyright_finds_no_fault_in_its_modules fails on v1.172.4
+- **Fixed** Nothing changes for you. `pyright` found four faults in My tickets' code, and now finds none.
+- **Fixed** Ready's turn now skips a ticket with no PR of yours before it asks or marks anything. It did nothing for
+  such a ticket before too, but the types did not say so.
+- **Fixed** `work.stop()` always gives a record now, as its type says.
+
 ### test_writingstd fails on v1.172.4: 3 tests
 - **Fixed** Nothing changes for you, only three tests of the `writing-std` skill.
 - **Fixed** The setup's line for each skill moved from `bin/setup.py` to `bin/skillfiles.py`, so the test reads it

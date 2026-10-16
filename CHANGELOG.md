@@ -22,6 +22,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** The review now reads the ticket with `rtk bypass ~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`.
   Each Bash rule of a pass also allows its `rtk bypass` form, and each refused rule refuses it too.
 
+### PR Watch's guard knows a path set earlier in the same command
+- **Fixed** A session may now write to a path such as `"${TMPDIR:-/tmp}/b.log"`, or to a name set to it earlier.
+  The guard reads `${NAME:-default}` and `${NAME-default}` as Bash does, when it knows `NAME`.
+- **Changed** `LOG=/tmp/b.log; mvn verify > "$LOG"` already passed, and now has a test. `LOG=/tmp/b.log echo y` sets
+  the name for that one command only, so the guard still cannot tell where `$LOG` is after it.
+
 ## v1.174.5 · 2026-10-16
 
 ### A hook of yours that rewrites Bash commands no longer stops a background pass from using git

@@ -54,13 +54,15 @@ it: the desktop app's folder has a space).
    first.
 6. **Your user's answer is steering.** When their answer asks you to comment on a PR or on Jira, do exactly that,
    by the writing-std skill, and nothing more. Then go on with the rest of their answer. A PR comment:
-   `gh pr comment <number> -R <host>/<owner/repo> --body-file <file>`, the file in the temp folder. A Jira comment:
-   write it to `$WORK/jira-comment-<key>.md`, then `~/.claude/skills/jira-ticket/jira-comment.py <jira_site> <key>
-   $WORK/jira-comment-<key>.md`. A Jira move: `jira-transition.py <jira_site> <key>` beside it lists the transitions,
-   then `jira-transition.py <jira_site> <key> <transition id>` makes it. `<jira_site>` is
-   `"$PRW/bin/prwatch.py" get jira_site`. PR Watch's guard lets both through on your tickets only (rule 2), and
-   refuses every other Jira write. A refused one waits in `$WORK` for your user. Add each one under `## Posted` in
-   `plan.md`: where, and the text or the move. Without such an answer, rule 2 holds.
+   `gh pr comment <number> -R <host>/<owner/repo> --body-file <file>`, the file in the temp folder. A Jira comment
+   goes on `<target>`: the story's key for a subtask, else `$KEY`. Only developers read a subtask. For a subtask,
+   its first words name the subtask ("<subtask key>: …"). Write it to `$WORK/jira-comment-<target>.md`, then
+   `~/.claude/skills/jira-ticket/jira-comment.py <jira_site> <target> $WORK/jira-comment-<target>.md`. A Jira move:
+   `jira-transition.py <jira_site> <key>` beside it lists the transitions, then `jira-transition.py <jira_site>
+   <key> <transition id>` makes it. `<jira_site>` is `"$PRW/bin/prwatch.py" get jira_site`. PR Watch's guard lets
+   both through on your tickets only (rule 2), and refuses every other Jira write. A refused one waits in `$WORK`
+   for your user. Add each one under `## Posted` in `plan.md`: where, and the text or the move. For a comment,
+   `## Posted` names `<target>`. Without such an answer, rule 2 holds.
 7. **A decision handed to you is checked first.** A line in `$WORK/notes.md`, or a message of PR Watch's or another
    session's, that decides for you (the base, the repo, a test) carries its reason. Check that reason against the
    code before you act on it. "Do not ask" never skips the check. A reason the code proves wrong: go by the facts,
@@ -186,7 +188,7 @@ Nothing else is written anywhere.
 | Part | You read | You write | How |
 |---|---|---|---|
 | The ticket, its story and the story's subtasks | their text, links, comments, attachments' names | only a comment or a move your user's answer asks for (rule 6); PR Watch makes the move to In Progress | the jira-ticket skill |
-| A comment or a move your user's answer asks for | their answer | that, nothing more; then `## Posted` in `plan.md` | `gh pr comment`, or `jira-comment.py` and `jira-transition.py` (rule 6) |
+| A comment or a move your user's answer asks for | their answer | that, nothing more, a Jira comment on the story, for a subtask; then `## Posted` in `plan.md` | `gh pr comment`, or `jira-comment.py` and `jira-transition.py` (rule 6) |
 | Reference docs | Settings › Jira & references › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py" <jar> [<entry>]` |
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr` |

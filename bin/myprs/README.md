@@ -44,16 +44,17 @@ the api when their callers (the private review's record and passes) move in.
 | `criteria_lines`, `fetch_starts` | self-start's lines about the ticket, the fetch command's allowed starts | `bin/selfstart.py`, `bin/selfreview.py` |
 | `TEXT_ONLY`, `TEXT_KIND`, `ONLY_TEXT` | the text pass's key, its prompt's parts, self-end's refusal of a finding with a file | `bin/background.py`, `bin/selfreview.py`, … |
 | `text_refusal`, `text_instead(queue, …)`, `text_lines`, `is_text`, `kept_code` | why self-start refuses a text pass, the review put in line instead, its lines, the findings it keeps | `bin/selfstart.py`, `bin/selfreview.py` |
-| `auto_fix_enabled(config)` | Enable Auto-fix (`auto_fix.on`), off unless turned on | `bin/threadhint.py`, the My PRs cards |
+| `auto_fix_enabled(config)` | Enable Auto-fix (`auto_fix.on`), on unless turned off | `bin/threadhint.py`, the My PRs cards |
 | `auto_fix_on`, `auto_fixes`, `auto_fix_switch` | a PR's Auto-fix on, the PRs whose Auto-fix is on, the card's switch | `bin/devtell.py`, `bin/threadcarry.py`, `dashboard/minethread.py`, … |
 | `put_auto_fix`, `drop_auto_fixes` | a PR's switch set (a `settings.log` line), the switches of PRs merged or closed gone | `dashboard/minethread.py`, `bin/threadcarry.py` |
+| `meet_auto_fixes(config, prs)`, `known_auto_fixes` | each open PR of yours not seen before kept, its Auto-fix on while New PRs start with Fix on (`auto_fix.new_prs`); every PR seen, on or off | `bin/threadcarry.py` |
 | `last_id(record)` | the highest number of a record's finding ids, open or fixed (`f2`: 2; none: 0) | `bin/selfreview.py`, `bin/localreview.py` |
 | `TITLE_FILE_PART`, `title_fields(item, before)` | the findings file's part on a finding's title; the title the record keeps (none given: the earlier one's) | `bin/selfreview.py` |
 
 ## The files it owns
 
-- `<state_dir>/autofix.json`: `{"<repo>#<PR>": true}`, the PRs whose Auto-fix is on; off is the default, kept as
-  nothing.
+- `<state_dir>/autofix.json`: `{"<repo>#<PR>": true or false}`, each PR of yours seen and its Auto-fix (false, turned
+  off, stays off), and `"met": true` once the first check met your PRs (those open then are not new).
 
 It writes one line per flip of a PR's Auto-fix in `<state_dir>/settings.log` (the Activity panel's), a file it shares
 with the settings.

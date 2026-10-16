@@ -39,7 +39,8 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/caret/caret.js", "ui/fol
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js",
-         "ui/instructions/instructions.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js")
+         "ui/instructions/instructions.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js",
+         "ui/minesettings/minesettings.js")
 UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/cidot/cidot.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",

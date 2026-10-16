@@ -50,6 +50,7 @@ const tourSettingsChapter = (() => {
       [["#modelField > .name", "#modelField > .help", "#modelField .mrow"], "Model per review.",   // its first row: all of
         "Each kind of session's model and effort. Default: what Claude Code uses."]]),             // them, taller than a phone
     ...section("mine", "My PRs.", "What happens to your own PRs by itself.", [
+      [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours gets its Auto-fix on, so it is fixed by itself."],
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
     ...section("tickets", "Tickets.", "What happens to your Jira tickets by itself.", [
       ["#instrField", "Your instructions.", "Your own files, skills and text, on top of PR Watch's own skill."],

@@ -5,7 +5,7 @@ Settings keeps its own help line under each field and shows no circle.
 
 A row's default is a config key read from config.json's defaults (defaults.py), so the words follow a changed
 default, or True/False for a switch kept outside them: a repo's two switches are on unless turned off there
-(switches.py), a PR's own Auto-fix is off until you turn it on (bin/myprs/autofix.py), its Auto-push on until you
+(switches.py), a PR's own Auto-fix starts as New PRs start with Fix on says (auto_fix.new_prs, bin/myprs/autofix.py), its Auto-push on until you
 turn it off (bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own), and My tickets' three off
 (bin/tickets/flow.py).
 
@@ -42,7 +42,7 @@ SWITCHES = (
      "while Automatic review is on.",
      "None starts by itself and the ones in the queue leave it; Review now on a card still runs one."),
     ("auto_fix", "Enable Auto-fix", "auto_fix.on",
-     "Each of your PRs with open findings gets its own Auto-fix switch, off until you turn it on.",
+     "Each of your PRs gets its own Auto-fix switch: on for a new PR while New PRs start with Fix on, in Settings.",
      "No Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it."),
     ("auto_push", "Enable Auto-push", "auto_push.on",
      "Each of your PRs with Auto-fix on gets its own Auto-push switch, on until you turn it off.",
@@ -55,7 +55,7 @@ SWITCHES = (
      "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
      "This repo's PRs are reviewed only when you ask: Review now still starts one. A rule you write on this repo wins "
      "over its switch."),
-    ("pr_auto_fix", "Auto-fix for this PR", False,
+    ("pr_auto_fix", "Auto-fix for this PR", "auto_fix.new_prs",
      "The PR's ticket's Claude session is told each open finding and fixes it in your checkout: it runs the "
      "tests and stages the change; with Auto-push on, it pushes once all is settled.",
      "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything."),

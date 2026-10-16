@@ -984,7 +984,8 @@ class ReviewLevels(unittest.TestCase):
         self.assertEqual(settings(config, api, "LENA")["review_level"], "full", "repo + author beats every other")
         self.assertEqual(settings(config, api, "LENA")["why"], {"review_level": "api · dotnet", "auto_approve": "api",
                                                                 "suggest_conflicts": "global",
-                                                                "investigate_checks": "global", "auto_review": "api · dotnet"})
+                                                                "investigate_checks": "global", "auto_review": "api · dotnet",
+                                                                "pass_level": "api · dotnet"})
         self.assertEqual(settings(config, web, "lena")["review_level"], "none", "a login's rule beats a group's, also a later one")
         self.assertEqual(settings(config, web, "lena")["why"]["review_level"], "lena")
         self.assertEqual(settings(config, web, "mia")["why"]["review_level"], "dotnet")
@@ -992,12 +993,14 @@ class ReviewLevels(unittest.TestCase):
         self.assertTrue(settings(config, api, "james")["auto_approve"])
         self.assertEqual(settings(config, web, "james"), {"review_level": "full", "auto_approve": False,
                                                           "suggest_conflicts": True, "investigate_checks": True, "auto_review": True,
+                                                          "pass_level": "full",
                                                           "why": {"review_level": "global", "auto_approve": "global",
                                                                   "suggest_conflicts": "global",
-                                                                  "investigate_checks": "global", "auto_review": "global"}})
+                                                                  "investigate_checks": "global", "auto_review": "global",
+                                                                  "pass_level": "global"}})
         self.assertEqual(settings(dict(config, rules=[]), dict(web, review_level="none"), "james")["why"],
                          {"review_level": "web", "auto_approve": "global", "suggest_conflicts": "global",
-                          "investigate_checks": "global", "auto_review": "global"},
+                          "investigate_checks": "global", "auto_review": "web", "pass_level": "web"},
                          "a repo's own key is its repo layer")
         self.assertEqual(settings({}, web, "james")["review_level"], "comments",
                          "a config without the keys: Comments only, the default")
@@ -2443,6 +2446,7 @@ class Background(unittest.TestCase):
         asked = self.box.run([CTL, "review-now", "api", "221"], env={"PR_WATCH_NOW": self.clock})
         self.assertEqual(asked.returncode, 0, asked.stdout + asked.stderr)
         self.assertEqual(self.queued(), [221], "behind the pass that runs")
+        self.mark(221, f"{221:0>40}")                                       # reviewed before: its push is news
         self.push(221, "2212".ljust(40, "0"))
         self.set_clock(minutes=1)
         self.cycle(FAKE_CLAUDE="hang")

@@ -10,6 +10,8 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import gitreads  # noqa: E402
 import permrules  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
@@ -86,8 +88,14 @@ class Conflicts(unittest.TestCase):
         [started] = self.started()
         prompt = (self.box.prompts("Suggest how to resolve the conflicts of PR 230 ") or [""])[0]
         self.assertIn("conflict-start api 230", prompt)
-        tools = permrules.launched(started)["allow"]
-        self.assertFalse([tool for tool in tools if tool.startswith(("Bash(gh", "Bash(git"))], tools)
+        rules = permrules.launched(started)
+        tools, refused = rules["allow"], rules["deny"]
+        self.assertEqual([tool for tool in tools if tool.startswith("Bash(git")], gitreads.allowed(), "git's reads")
+        self.assertEqual([rule for rule in refused if rule in gitreads.denied()], gitreads.denied(), refused)
+        self.assertFalse([tool for tool in tools if tool.startswith("Bash(gh")], tools)
+        for write in ("git push origin feat", "git commit -am x", "git reset --hard", "git checkout main",
+                      "git diff --output=/tmp/x", "gh pr comment 230 -b x"):
+            self.assertFalse(permrules.runs(write, tools, refused), write)
         answer = self.ended(1)
         self.assertIn(f"/acme/api/pull/230#issuecomment-{self.record()['comment']['id']}, the whole file", answer,
                       "conflict-end gives the comment's link: the session has nothing to read back")

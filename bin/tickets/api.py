@@ -26,8 +26,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, dialog,  # noqa: E402
-                     dialogpick, extraprompt, failures, family, fields, flow, instructions, keys, left, move,
-                     mysession, own, pick, plan, read, repomove, search, skillload, start, starts, stop, storystart,
+                     dialogpick, extraprompt, failures, family, fields, flow, instructions, keys, left, mergedend,
+                     move, mysession, own, pick, plan, read, repomove, search, skillload, start, starts, stop, storystart,
                      subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
@@ -52,7 +52,8 @@ watched = pick.watched                                 # (config, name) -> the w
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
 BROKE = "My tickets' {step} by itself broke"           # a step of My tickets' flow that broke, there too
-MOVE = "My tickets' move to In Progress broke"         # the Jira move of the starts that run, there too
+MOVE = "My tickets' move to In Progress broke"
+MERGED = "My tickets' end of a session whose PR merged broke"   # the session of a ticket whose PR merged, there too         # the Jira move of the starts that run, there too
 Left = left.Left                                       # before_push() on a ticket that left you: its session stops
 Gone = extraprompt.Gone                                # extra() with an instruction's file, skill or text gone
 
@@ -198,9 +199,10 @@ def skills(state_dir: str, repo: str, folder: str, skill: str) -> str:
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, facts: Facts) -> None:
     """After each check of the watcher, with a Jira login: the sessions of PR Watch's that ended (start.sweep()),
     then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits
-    for it (subtasks.py), then each start whose session runs moves its ticket to In Progress (move.at_start(), also
-    outside the working hours). Then My tickets' flow, each step while its switch is on and inside the working hours: Build
-    (autobuild.py), Ready (autoready.py), then Plan (autoplan.py). on, acts: as answer()'s; facts: Facts. Never
+    for it (subtasks.py), then each session whose ticket's PR merged ends after the stay-open time (mergedend.py), then
+    each start whose session runs moves its ticket to In Progress (move.at_start(), also outside the working hours).
+    Then My tickets' flow, each step while its switch is on and inside the working hours: Build (autobuild.py), Ready
+    (autoready.py), then Plan (autoplan.py). on, acts: as answer()'s; facts: Facts. Never
     raises: each step that breaks goes to the Errors panel on its own, and the others still run."""
     config = dict(host.config(), state_dir=state_dir)
     try:
@@ -211,6 +213,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
         failures.failed(host, state_dir, FOLLOW, failure)
         return
     for what, step in ((FOLLOW, lambda: subtasks.follow(host, state_dir, on, acts)),
+                       (MERGED, lambda: mergedend.end(host, state_dir, acts)),
                        (MOVE, lambda: move.at_start(host, state_dir)),
                        (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
                        (BROKE.format(step="Ready"), lambda: autoready.ready(host, state_dir, on, facts, working)),

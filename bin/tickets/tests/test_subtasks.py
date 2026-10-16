@@ -132,8 +132,8 @@ class Next(unittest.TestCase):
     def test_one_that_may_not_start_drops_out_with_why(self):
         rows = [sub("ABC-11"), sub("ABC-12", status="In Review", category="indeterminate"), sub("ABC-14"),
                 sub("ABC-15")]
-        kit = self.kit([pr(201, "MERGED", "abc-11-void")], rows,
-                       held=dict(HELD, waiting=["ABC-12", "ABC-13", "ABC-14", "ABC-15"]))
+        merged = dict(pr(201, "MERGED", "abc-11-void"), mergedAt="2026-10-06T09:55:00Z")   # its stay-open time runs
+        kit = self.kit([merged], rows, held=dict(HELD, waiting=["ABC-12", "ABC-13", "ABC-14", "ABC-15"]))
         claims.claim(self.state, "ABC-14", "a terminal", kit.clock())
         self.follow(kit, on={"ABC-15": {"session": "abc-15 notes"}})
         kept = starts.kept(self.state)["ABC-1"]

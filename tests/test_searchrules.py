@@ -1,7 +1,7 @@
 """Errors 02322f97c03b (2026-10-16): "the Grep tool was missing (No such tool available: Grep), while the prompt says
 to search with the Grep tool and not a Bash grep. A Bash grep was then refused in don't-ask mode". Claude Code 2.1.301
 (its native build) has no Grep or Glob tool: a session searches with Bash grep or rg and finds files with find. Every
-session PR Watch starts with a fixed list may run them (bin/searchreads.py), never with an option that runs a
+session PR Watch starts with a fixed list may run them (bin/guard/searchreads.py), never with an option that runs a
 command or writes a file; the prompts say so, and Activity tells them as it told the tools. No sandbox: the rules as
 each launch writes them in its --settings file, matched as the other list tests match a rule (fnmatch)."""
 import os

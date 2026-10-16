@@ -339,6 +339,12 @@ def work(state_dir: str, key: str) -> dict:
     return ticketwork.record(state_dir, key)
 
 
+def read_claimed(host: Host, config: dict, state_dir: str, at: str) -> dict:
+    """Jira read for the try a check claimed at `at`, in a process of its own (bin/ticketread.py), unless another
+    reader took it over; the kept read after (read.py)."""
+    return read.run(host, config, state_dir, at)
+
+
 def open_dialog(transcript: str | None) -> dict | None:
     """Claude Code's question dialog open in the session whose transcript is at that path, or None (dialog.py)."""
     return dialog.read_transcript(transcript)

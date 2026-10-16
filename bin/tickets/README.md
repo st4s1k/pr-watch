@@ -76,6 +76,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `session_of(state_dir, key)` | the start of PR Watch's own session on the ticket, its story's for a subtask, or None: Open terminal's (`starts.py`; `bin/ticketstart.py`) |
 | `subtasks_kept(state_dir, story)` | the keys of the story's subtasks, whoever's, as the kept read has them, no Jira read: the Jira keys of PR Watch's session on the story, written again at each check (`read.py`; `bin/sessiongrants.py`) |
 | `subtasks_of(host, config, story)` | the keys of the story's subtasks, whoever's, read from Jira now; `[]` with no Jira login: the guard of PR Watch's session on the story lets it push their branches too (`search.py`; `bin/ticketstart.py`) |
+| `read_claimed(host, config, state_dir, at)` | Jira read for the try a check claimed at `at`, in a process of its own, unless another reader took it over; the kept read after (`read.py`; `bin/ticketread.py`) |
 | `open_dialog(transcript)` | Claude Code's own question dialog open in the session whose transcript is at that path: `{id, questions: [{text, header, choices, multi}]}` of an AskUserQuestion with no result yet, or None (`dialog.py`; `bin/ticketstart.py`) |
 | `opened(state_dir, key)` | the session Start in my session opened last on the ticket, `{session, name, tmux, where, repo, skill, at}`, or None: Open terminal's (`mysession.py`, `bin/ticketmine.py`) |
 | `checked(key)` | the key, or `ValueError` for one that is no Jira key |

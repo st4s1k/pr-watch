@@ -131,6 +131,36 @@ class MergeStep(unittest.TestCase):
         self.assertEqual(self.told(), [], "a refusal is said on the card, not notified")
 
 
+class AskAgain(unittest.TestCase):
+    """api #199 is yours, out of draft; lena approved an earlier head and GitHub dismissed it at the push (a repo
+    that dismisses stale approvals). Ask again after fixes is on by default; Merge is off."""
+
+    def setUp(self):
+        self.box = box = Sandbox()
+        self.addCleanup(box.close)
+        dismissed = dict(approval("1" * 40), state="DISMISSED")
+        box.repo("acme/api", lambda d: next(p for p in d["prs"] if p["number"] == 199).update(
+            isDraft=False, headRefName="feature", baseRefName="main", latestReviews=[dismissed]))
+
+    def requested(self):
+        return [m["fields"] for m in self.box.mutations()
+                if m.get("method") == "POST" and m.get("path") == "repos/acme/api/pulls/199/requested_reviewers"]
+
+    def test_a_push_that_drops_an_approval_asks_that_person_again_once(self):
+        for _ in range(2):
+            result = self.box.run(CYCLE)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.requested(), [{"reviewers[]": "lena"}], "once per push")
+        self.assertIn("api PR 199: asked lena to review again: a push since their review",
+                      self.box.state_file("actions.log"))
+        self.assertEqual(self.box.unhandled(), [])
+
+    def test_off_nobody_is_asked(self):
+        self.box.edit_config(lambda c: c.update(ask_again={"on": False}))
+        self.assertEqual(self.box.run(CYCLE).returncode, 0)
+        self.assertEqual(self.requested(), [])
+
+
 class Facts(unittest.TestCase):
     """bin/mergefacts.py: what is open on a card, for Merge's rules."""
 

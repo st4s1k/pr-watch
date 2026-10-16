@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Ready asks a reviewer, and a push asks again whoever it lost
+- **Added** Ask for reviewers: when GitHub asked nobody on a PR Ready marked ready, PR Watch asks one recent reviewer.
+  Reviewers of the repo's last 30 days take turns. A bot or you is never asked.
+- **Added** Ask again after fixes: a push that loses someone's approval or change request asks them to review again.
+  It asks once per push, after their comments are answered. A push that only rebased loses nothing.
+- **Added** Both are on by default: `tickets.ask_reviewers` in Settings › Tickets, `ask_again.on` in Settings › My PRs.
+- **Changed** PR Watch's fix session says "rebase only, same changes" in the push note of a push that only rebased.
+
 ### A Jira comment about a subtask goes on its story
 - **Changed** A Jira comment that your answer asks a ticket's session for goes on the story when the ticket is a
   subtask. Its first words name the subtask, as in "ABC-12: …". Only developers read subtasks.

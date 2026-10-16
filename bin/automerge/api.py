@@ -16,6 +16,9 @@ waits = rules.waits                                    # (pr, main) -> (kind, wo
 # whether a person's approval covers the head: the commits a person approved (gh's latestReviews, PR Watch's own left
 # out); the watcher's compare of the earlier ones with the head (only rebased?), kept per head; what it kept, for a card
 approvals, compare_approvals, compared, same_as = approval.people, approval.compare, approval.kept, approval.same_as
+stands = approval.stands                               # (pr, commit) -> a review there still holds for the head
+not_compared = approval.not_compared                   # (state_dir, key, head, commits) -> those not told apart yet
+forget_compares = approval.forget                      # (state_dir, repo name, open numbers): closed PRs' compares go
 REVIEW = rules.REVIEW                                  # [(holds(pr), words(pr))]: what its private review leaves open
 RULE = {"match": "^(" + "|".join(value for value, _ in METHODS) + ")$", "choices": [list(m) for m in METHODS],
         "rule": "Squash, Merge commit or Rebase"}      # Settings → My PRs' list (bin/setup.py RULES)

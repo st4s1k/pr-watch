@@ -159,6 +159,13 @@ def drop_keys(path, keys):
     return dropped
 
 
+def drop_closed(path, repo_name, open_numbers):
+    """In a file of {"<repo name>#<number>": ...} (a feature's file of one entry per PR), that repo's PRs no longer
+    open go."""
+    drop_keys(path, [key for key in read_tables(path) if key.rsplit("#", 1)[0] == repo_name
+                     and int(key.rsplit("#", 1)[1]) not in open_numbers])
+
+
 def keep_only(path, wanted):
     """A file of {key: {id: …}}: only the ids wanted[key] holds stay, under its lock; a key left empty goes."""
     if not os.path.exists(path):

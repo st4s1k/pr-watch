@@ -603,6 +603,9 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a
   compare with main"* (no Stale main check, and PR Watch could not compare it with main yet), *"waits for GitHub
   to check it merges"*.
+- **Asked again.** A push that loses someone's approval or change request asks them to review again on GitHub,
+  once per push, after their comments are answered ([Ask again after fixes](../../configuration/my-prs/README.md#ask-again-after-fixes)).
+  A push that only rebased loses nothing.
 - **Held.** While its story waits for someone ([above](#waits-for-someone)), the card says *"held: waits for
   Lena"*, in amber, before anything else.
 - **Blocked by GitHub.** When GitHub blocks the merge while nothing on the card holds it, the card says why, in

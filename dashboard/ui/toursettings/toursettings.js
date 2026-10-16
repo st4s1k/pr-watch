@@ -51,10 +51,12 @@ const tourSettingsChapter = (() => {
         "Each kind of session's model and effort. Default: what Claude Code uses."]]),             // them, taller than a phone
     ...section("mine", "My PRs.", "What happens to your own PRs by itself.", [
       [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours gets its Auto-fix on, so it is fixed by itself."],
+      [field("ask_again.on"), "Ask again after fixes.", "A push that loses someone's approval asks them to review again."],
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
     ...section("tickets", "Tickets.", "What happens to your Jira tickets by itself.", [
       ["#instrField", "Your instructions.", "Your own files, skills and text, on top of PR Watch's own skill."],
       [field("tickets.in_progress_at_start"), "In Progress at start.", "PR Watch moves a ticket to In Progress once its session on it starts."],
+      [field("tickets.ask_reviewers"), "Ask for reviewers.", "A ready PR nobody was asked on gets one recent reviewer, in turn."],
       [field("tickets.testing_statuses"), "Testing statuses.", "A ticket of yours in these stays yours, whoever tests it."],
       [field("tickets.at_once"), "Sessions at once.", "How many tickets PR Watch plans or builds at the same time, 1 to 4."],
       ["#mySessionField", "Start in my session.", "Pick a skill: a ticket's ⋯ menu then opens your own session with it."]]),

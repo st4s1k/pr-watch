@@ -21,6 +21,9 @@ GH_COMMAND = re.compile(r"^gh [^:]*: ")                # what gh() puts in front
 RATE_LIMIT = re.compile(r"(?i)rate limit|http 429\b|too many requests|abuse detection")
 
 
+UNANSWERED = ("offline", "down", "rate", "auth")      # failure_kind()s that are no refusal of GitHub's: no answer
+
+
 def failure_kind(text):
     """"auth" (gh not logged in), "rate" (the login's GitHub rate limit is used up: 403 or 429), "forbidden" (any
     other 403: no access, or SSO not authorised for the token), "repo" (the repo is not there, or this login cannot

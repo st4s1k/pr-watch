@@ -4,7 +4,7 @@ whether a review of an earlier head left some open; what waits for your call, it
 its private review runs or waits in line, whether Auto-rebase pushed it at this check, how many of main's commits
 its head lacks (the check's compare, kept with the card), and who its story waits for outside GitHub
 (bin/waitmark.py). of() for the dashboard's card (dashboard/mine.py: it has them read already), read() for the
-watcher's step (bin/minesteps.py): the same facts either way."""
+watcher's step (bin/minesteps.py): the same facts either way. asking(): Ask again's (bin/reviewask/), the same way."""
 import os
 import sys
 
@@ -18,6 +18,7 @@ import selfreview  # noqa: E402
 import waitmark  # noqa: E402
 from automerge import api as automerge  # noqa: E402
 from rebase import api as rebase  # noqa: E402
+from reviewask import api as reviewask  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 
 
@@ -39,6 +40,12 @@ def behind(pr):
     return count if isinstance(count, int) else None
 
 
+def open_threads(team):
+    """A card's teammates' threads still open: not answered, not marked."""
+    return [thread for thread in (team or {}).get("threads") or []
+            if not thread.get("mark") and not thread.get("answered")]
+
+
 def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=()):
     """The card's facts for automerge's rules: pr as the check read it, with the counts of what is open on it.
     waiting: who its story waits for (waitmark.who()), or None; same_as: the earlier heads a person approved that
@@ -46,21 +53,40 @@ def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=()):
     found, local = findingwords.open_findings(record), [f for f in (record or {}).get("findings") or []
                                                         if isinstance(f, dict) and f.get("mark") == selfreview.LOCALLY]
     of_head = bool(record) and selfreview.current(record, pr.get("head") or "")   # an edit since keeps them
-    comments = [t for t in (team or {}).get("threads") or [] if not t.get("mark") and not t.get("answered")]
+    comments = open_threads(team)
     return dict(pr, findings=len(found) if of_head else 0, local=len(local) if of_head else 0,
                 stale=bool(found or local) and not of_head, calls=len(calls or []), comments=len(comments),
                 reviewing=busy, rebased=pushed, behind=behind(pr), waitsFor=waiting, sameAs=list(same_as))
 
 
-def same_as(config, repo, pr):
-    """The earlier heads a person approved that the head only rebased: compared in pr-watch's clone (git range-diff,
-    bin/rebase/), once per head, only while GitHub says approved."""
-    if pr.get("reviewDecision") != "APPROVED":
+def same_as(config, repo, pr, commits=None):
+    """The earlier heads that the head only rebased: compared in pr-watch's clone (git range-diff, bin/rebase/), once
+    per head. commits: those asked about; by default the ones a person approved, only while GitHub says approved."""
+    if commits is None and pr.get("reviewDecision") != "APPROVED":
         return []
     head = pr.get("head") or ""
     return automerge.compare_approvals(
         config["state_dir"], f"{repo['name']}#{pr['number']}", pr,
-        lambda old: bool(rebase.same_patches(prwatch.HOST, config, repo, pr["number"], old, None, head)))
+        lambda old: bool(rebase.same_patches(prwatch.HOST, config, repo, pr["number"], old, None, head)), commits)
+
+
+def open_from(config, repo, pr):
+    """The logins with a comment in a thread of the PR still open (not answered, not marked), as the card counts
+    them: whoever opened it or added to it."""
+    team = teamcomments.card(config["state_dir"], repo["name"], pr["number"])
+    return sorted({one.get("by") for thread in open_threads(team) for one in [thread] + (thread.get("comments") or [])}
+                  - {None})
+
+
+def asking(config, repo, pr):
+    """Ask again's facts (bin/reviewask/): the card's, with sameAs over each reviewer's commit (a compare only when
+    one is of an earlier head), unsure (those the compare could not tell yet) and openFrom."""
+    if pr.get("draft") or not pr.get("head"):
+        return dict(pr, sameAs=[], unsure=[], openFrom=[])   # Ask again passes it: nothing to compare
+    commits = reviewask.to_compare(pr)
+    same = same_as(config, repo, pr, commits) if commits else []
+    unsure = automerge.not_compared(config["state_dir"], f"{repo['name']}#{pr['number']}", pr.get("head"), commits)
+    return dict(pr, sameAs=same, unsure=unsure, openFrom=open_from(config, repo, pr))
 
 
 def read(config, repo, pr, sessions):

@@ -66,6 +66,27 @@ test('claude --cloud gets the task in the clone; its link read; one that fails s
   }
 })
 
+test('claude --cloud wants a terminal and stays open: it gets one, its link is read, and it is closed after',
+  { skip: spawnSync('tmux', ['-V']).status !== 0 && 'no tmux here' }, (it) => {
+    const { home, w } = world(it)
+    const bin = join(home, 'bin')
+    mkdirSync(bin)
+    writeFileSync(join(bin, 'claude'), `#!/bin/bash\n[ -t 1 ] || { echo "Error: --cloud requires an interactive terminal."; exit 1; }\n` +
+      `echo "$$" > "${home}/pid"\necho "${LINK}"\nsleep 600\n`)
+    chmodSync(join(bin, 'claude'), 0o755)
+    const path = process.env.PATH
+    process.env.PATH = `${bin}:${path}`
+    const started = Date.now()
+    try {
+      assert.deepEqual(w.startCloud('the task'), { link: LINK, why: '' })
+    } finally {
+      process.env.PATH = path
+    }
+    assert.ok(Date.now() - started < 30000)
+    const pid = readFileSync(join(home, 'pid'), 'utf8').trim()
+    assert.notEqual(spawnSync('kill', ['-0', pid]).status, 0)   // its window closed with it
+  })
+
 test('the cloud branch: looked for on origin, taken into the item\'s branch, deleted from origin', (it) => {
   const { home, origin, wt, w } = world(it)
   assert.equal(w.remoteSha('cloud/x'), '')

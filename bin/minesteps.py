@@ -18,8 +18,10 @@ from automerge import api as automerge  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from reviewask import api as reviewask  # noqa: E402
 import rebasetell  # noqa: E402
+import stackhand  # noqa: E402
 
 rebasetell.register(prwatch.HOST)                      # each push or skip: one line to the PR's ticket's session
+stackhand.register(prwatch.HOST)                       # a stacked move's conflict: a change for the PR's session
 
 FIX_HINTS = {"auto-rebase": "Nothing was pushed. It is tried again at the next check.",
              "auto-merge": "Nothing was merged. It is tried again at the next check.",

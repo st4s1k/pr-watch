@@ -38,9 +38,23 @@ def parent_moved(result):
     return f"Rebased on #{parent['number']} {code(result['main'][:7])}, which is now on {now_on}."
 
 
+def parent_fixed(result):
+    """PR Watch's own fix session pushed the PR it is built on: it moved onto that one's new head."""
+    return f"Rebased on #{result['parent']['number']}'s new head {code(result['main'][:7])}."
+
+
 SAME_DIFF = "This PR's diff is unchanged."             # the words ticket-workflow's push note uses
 NOTES = {None: (main_moved, "The changes are the same; only the base moved."),   # why it moved: (first line, unchanged)
-         "merged": (parent_merged, SAME_DIFF), "moved": (parent_moved, SAME_DIFF)}
+         "merged": (parent_merged, SAME_DIFF), "moved": (parent_moved, SAME_DIFF), "fixed": (parent_fixed, SAME_DIFF)}
+STACKED = ("moved", "fixed")                           # on a PR of yours that pr-watch or its fix session pushed
+
+
+def conflict_text(base, main, files, parent=None):
+    """A skip's words for a conflict: with the base branch, or with the new head of the PR it is built on."""
+    named, under = ", ".join(files[:FILES]), parent or {}
+    if under.get("kind") in STACKED:
+        return f"conflicts with #{under['number']}'s new head {main[:7]}: {named}"
+    return f"conflicts with {base} in {named}"
 
 
 def note(result):
@@ -110,7 +124,12 @@ def onto_parent(result):
     return f"rebased onto #{parent['number']} {result['main'][:7]}, which is now on {parent['base']}{on}"
 
 
-ONTO = {None: onto_main, "merged": onto_merged, "moved": onto_parent}   # why it moved: result["parent"]["kind"]
+def onto_fixed(result):
+    return f"rebased onto #{result['parent']['number']}'s new head {result['main'][:7]}"
+
+
+# why it moved: result["parent"]["kind"]
+ONTO = {None: onto_main, "merged": onto_merged, "moved": onto_parent, "fixed": onto_fixed}
 
 
 def session_patches(result):

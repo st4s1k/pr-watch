@@ -27,6 +27,18 @@ class Plain(unittest.TestCase):
         self.assertFalse(stack.tried({"main": "n", "state": "skipped", "head": "h"}, push, "h2"), "its head moved")
         self.assertTrue(stack.tried({"main": "n", "state": "rebased", "head": "h"}, push, "h3"))
 
+    def test_a_push_of_pr_watchs_own_fix_session_counts_and_says_so(self):
+        """Item: "A stack follows a push by PR Watch's own fix session": kept with a later result of its own."""
+        mine = [{"number": 1, "head": "n", "base": "main", "branch": "a"},
+                {"number": 2, "head": "h", "base": "a", "branch": "b"}]
+        fixed = {1: {"state": "current", "main": "m", "head": "o", "pushes": [["o", "n", None, "fix"]]}}
+        push = stack.push_under(mine, mine[1], fixed)
+        self.assertEqual((push["kind"], push["head"], push["newHead"], push["on"]), ("fixed", "o", "n", None))
+        self.assertEqual(stack.replaced(push), ["o"])
+        rebased = {1: {"state": "rebased", "head": "o", "newHead": "n", "base": "main", "main": "m"}}
+        self.assertEqual((stack.push_under(mine, mine[1], rebased)["kind"],
+                          stack.push_under(mine, mine[1], rebased)["on"]), ("moved", "m"))
+
     def test_a_pr_waits_on_its_base_prs_push_until_it_moved_onto_it(self):
         """api.waits_on: the card's "follows" (dashboard/mine.py) and Rebase now's PR on another base."""
         mine = [{"number": 1, "head": "n", "base": "main", "branch": "a"},

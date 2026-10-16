@@ -127,13 +127,14 @@ class Stack(unittest.TestCase):
         self.cycle()
         self.assertNotEqual(self.head("feature"), self.a, "#199 pushed")
         self.assertEqual(self.head("stack"), self.b, "#150 not pushed")
-        result = self.results()["150"]
+        result, new_a = self.results()["150"], self.head("feature")[:7]
         self.assertEqual((result["state"], result["why"], result["files"]), ("skipped", "conflicts", ["app.txt"]))
-        self.assertEqual(result["text"], "not rebased: conflicts with feature in app.txt")
+        self.assertEqual(result["text"], f"not rebased: conflicts with #199's new head {new_a}: app.txt")
         self.assertEqual(self.comments(150), [])
         records = [json.loads(line) for line in self.box.state_file("errors.log").splitlines()]
         self.assertEqual([r["message"] for r in records if r["severity"] == "warning"],
-                         ["api #150: not rebased: conflicts with feature in app.txt"], "one warning in Errors")
+                         [f"api #150: not rebased: conflicts with #199's new head {new_a}: app.txt"],
+                         "one warning in Errors")
         tried = len(self.actions(150))
         self.cycle()
         self.assertEqual(len(self.actions(150)), tried, "the same pair: not tried again")
@@ -157,6 +158,70 @@ class Stack(unittest.TestCase):
         order = [line.split(": ")[0].split()[-1] for line in self.box.state_file("actions.log").splitlines()
                  if " pushed " in line]
         self.assertEqual(order, ["199", "150", "151"])
+
+    def fix_pushed(self, files):
+        """PR Watch's own fix session pushed #199 on Auto-push's word (bin/pushseen.py keeps it so): its fix folded
+        into the PR's one commit, force-pushed; returns the new head."""
+        new = self.commit("feature", files, start="main")
+        code = ("import prwatch; from rebase import api as rebase; config = prwatch.load()\n"
+                f"rebase.fix_pushed(prwatch.HOST, config, 'api', 199, '{self.a}', '{new}')")
+        result = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.heads_read(**{"199": new})
+        return new
+
+    def handed(self, number):
+        code = ("import json, prwatch; from handed import api as handed; config = prwatch.load()\n"
+                f"print(json.dumps(handed.of(config['state_dir'], 'api', {number})))")
+        result = self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return json.loads(result.stdout.strip().splitlines()[-1])
+
+    def test_a_push_by_pr_watchs_own_fix_session_moves_the_pr_built_on_it(self):
+        """Item: "A stack follows a push by PR Watch's own fix session" (seen: #108 left on #107's old head, DIRTY,
+        and nothing said so)."""
+        new_a = self.fix_pushed({"feature.txt": "my change, fixed\n"})
+        self.cycle()
+        new_b = self.head("stack")
+        self.assertEqual(self.parent(new_b), new_a, "its one commit, on #199's new head")
+        self.assertEqual(self.box.git(self.remote, "rev-list", "--count", f"{new_a}..stack"), "1")
+        self.assertEqual(self.comments(150),
+                         [f"Rebased on #199's new head `{new_a[:7]}`.\nThis PR's diff is unchanged."])
+        self.assertEqual(self.head("feature"), new_a, "#199 itself is not pushed again")
+        self.assertEqual(len([line for line in self.actions(150) if " pushed " in line]), 1)
+        self.heads_read(**{"150": new_b})
+        self.cycle()
+        self.assertEqual((self.head("stack"), len(self.comments(150))), (new_b, 1), "moved once")
+
+    def test_a_conflict_after_a_fix_sessions_push_is_said_and_handed_to_the_prs_session_once(self):
+        self.b = self.commit("stack", {"feature.txt": "my change, and more\n"})
+        self.heads_read(**{"150": self.b})
+        code = ("import prwatch; from myprs import api as myprs; config = prwatch.load()\n"
+                "myprs.put_auto_fix(config, 'api', 150, True, 'test')")
+        self.assertEqual(self.box.run(["/usr/bin/python3", "-c", code], env={"PYTHONPATH": BIN}).returncode, 0)
+        new_a = self.fix_pushed({"feature.txt": "my change, fixed\n"})
+        self.cycle()
+        self.assertEqual(self.head("stack"), self.b, "nothing pushed")
+        result = self.results()["150"]
+        text = f"not rebased: conflicts with #199's new head {new_a[:7]}: feature.txt"
+        self.assertEqual((result["state"], result["text"], result["files"]), ("skipped", text, ["feature.txt"]))
+        self.assertTrue(any(line.endswith(f"api PR 150: {text}") for line in self.actions(150)), self.actions(150))
+        changes = self.handed(150)
+        self.assertEqual(len(changes), 1, changes)
+        change = changes["h1"]
+        self.assertIn(f"Move this branch onto #199's new head {new_a[:7]} (`git rebase --onto {new_a} {self.a}`): "
+                      "it conflicts in feature.txt.", change["what"])
+        self.assertTrue(any("PR Watch handed h1 to" in line for line in self.actions(150)), self.actions(150))
+        self.cycle()
+        self.assertEqual(len(self.handed(150)), 1, "once per (push, head)")
+
+    def test_a_conflict_with_the_prs_auto_fix_off_is_said_but_not_handed(self):
+        self.b = self.commit("stack", {"feature.txt": "my change, and more\n"})
+        self.heads_read(**{"150": self.b})
+        self.fix_pushed({"feature.txt": "my change, fixed\n"})
+        self.cycle()
+        self.assertEqual(self.results()["150"]["why"], "conflicts")
+        self.assertEqual(len(self.handed(150)), 0)
 
     def merge_199(self, squash=True):
         """#199 merged into main (squashed: one new commit with its change; else main moved to its head), its branch

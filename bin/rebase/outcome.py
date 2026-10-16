@@ -13,10 +13,12 @@ from core import git  # noqa: E402
 from core.clock import STAMP  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.host import Host  # noqa: E402
-from rebase import results  # noqa: E402
+from rebase import results, words  # noqa: E402
 
 SOURCE = "auto-rebase"                                 # its records in errors.log
 DONE = "rebase.done"                                   # the host's point fired after each push, skip or base set
+AGAIN = {"moved": "the PR it is built on is rebased again",   # a stacked skip is tried again once its base PR moves
+         "fixed": "the PR it is built on is pushed again"}
 
 
 def card(result: Any, head: Optional[str]) -> Optional[Dict[str, Any]]:
@@ -64,8 +66,9 @@ def record(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int
         line = f"{tag}: {result['text']}, pushed {head[:7]} -> {result['newHead'][:7]}"
     else:
         line = f"{tag}: {result['text']}"
-        stacked = (result.get("parent") or {}).get("kind") == "moved"   # on another PR: the conflict pass reads main
-        moves = "the PR it is built on is rebased again" if stacked else "main moves"
+        kind = (result.get("parent") or {}).get("kind") or ""
+        stacked = kind in words.STACKED                # on another PR: the conflict pass reads main
+        moves = AGAIN.get(kind, "main moves")
         host.report(SOURCE, "warning", f"{repo['name']} #{number}: {result['text']}", detail=result.get("detail"),
                     fix_hint=("Nothing was pushed. Its My PRs card shows a suggested resolution once the "
                               "conflict pass has run (Settings → Reviews: Suggest how to resolve conflicts with "

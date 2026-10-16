@@ -9,7 +9,8 @@ reply between its push and this message) is not named, and the card shows it ans
 in it: a no to a teammate goes out only on your Post. A push pr-watch did not ask for (Auto-push off, or before
 everything was settled) or one made after a switch of it went off moves the review alone, as before. A push PR Watch's
 own session made is kept as its (its session id: "own"): a session of yours that opens on the branch later is told to
-pull it (bin/pullnote.py), and the session ends once its replies are posted (bin/devend.py)."""
+pull it (bin/pullnote.py), the session ends once its replies are posted (bin/devend.py), and the PRs of yours built on
+it follow it at the next check as after pr-watch's own rebase (rebase.fix_pushed(): bin/rebase/stack.py)."""
 import os
 import sys
 import traceback
@@ -21,6 +22,7 @@ import devtell  # noqa: E402
 import prwatch  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from handed import api as handed  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -67,6 +69,8 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
         who = "PR Watch's own session" if own else "your session"
         prwatch.log_action(state_dir, f"{repo_name} PR {number}: {who} pushed {head[:7]} as Auto-push told it: "
                                       f"fixes {', '.join(ids) or 'none named'}{posts}")
+        if own:
+            rebase.fix_pushed(host, config, repo_name, number, record["head"], head)
         return True
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: the push {head[:7]} of the settled fixes was not "

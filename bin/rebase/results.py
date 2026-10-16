@@ -4,7 +4,8 @@
 
 "pushes" ([[the head pr-watch pushed over, the head it pushed, the base it was on], …], the last PUSHES) is kept
 across the PR's later results: the PRs of yours built on it find there the push that left them behind (stack.py),
-also after a later rebase, skip or push of it."""
+also after a later rebase, skip or push of it. A push PR Watch's own fix session made on Auto-push's word counts too
+(fix_pushed(): [old head, new head, None, "fix"])."""
 from __future__ import annotations
 
 import os
@@ -17,6 +18,7 @@ from core.host import Host  # noqa: E402
 
 FOLDER = "rebase"                                      # <state_dir>/rebase/<repo>.json: the last result per PR
 PUSHES = 5                                             # pr-watch's pushes of a PR kept for the PRs built on it
+FIX = "fix"                                            # a push's 4th field: PR Watch's own fix session made it
 
 
 def path(config: Dict[str, Any], repo_name: str) -> str:
@@ -30,10 +32,10 @@ def results(host: Host, config: Dict[str, Any], repo_name: str) -> Dict[int, Dic
 
 
 def pushes(result: Optional[Dict[str, Any]]) -> List[List[Any]]:
-    """pr-watch's pushes of the PR, oldest first: [[old head, new head, base], …]; a result written before they were
-    kept counts with its own push."""
+    """pr-watch's pushes of the PR, oldest first: [[old head, new head, base], …], a fix session's with FIX after
+    them; a result written before they were kept counts with its own push."""
     result = result or {}
-    kept = [list(push) for push in result.get("pushes") or [] if isinstance(push, list) and len(push) == 3]
+    kept = [list(push) for push in result.get("pushes") or [] if isinstance(push, list) and len(push) in (3, 4)]
     if not kept and result.get("state") == "rebased" and result.get("head") and result.get("newHead"):
         kept = [[result["head"], result["newHead"], result.get("base")]]
     return kept
@@ -48,6 +50,18 @@ def save(host: Host, config: Dict[str, Any], repo_name: str, number: int, result
     if result.get("state") == "rebased" and [result["head"], result["newHead"], result.get("base")] not in kept:
         kept.append([result["head"], result["newHead"], result.get("base")])
     data[str(number)] = dict(result, pushes=kept[-PUSHES:]) if kept else result
+    files.write_json(target, data)
+
+
+def fix_pushed(host: Host, config: Dict[str, Any], repo_name: str, number: int, old: str, new: str) -> None:
+    """Keeps a push PR Watch's own fix session made on Auto-push's word (bin/pushseen.py) with the PR's pushes, its
+    last result unchanged: the PRs built on it follow it at the next check (stack.py)."""
+    target = path(config, repo_name)
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    data = {str(key): value for key, value in results(host, config, repo_name).items()}
+    last = data.get(str(number)) or {}
+    kept = [push for push in pushes(last) if push[1] != new] + [[old, new, None, FIX]]
+    data[str(number)] = dict(last, pushes=kept[-PUSHES:])
     files.write_json(target, data)
 
 

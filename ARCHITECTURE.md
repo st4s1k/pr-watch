@@ -349,6 +349,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/skillsync.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltaken.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltalk.py` | `bin/skills/` | skills, the rest |
+| `bin/stackhand.py` | `bin/handed/` | handed changes, the rest |
 | `bin/startfail.py` | `bin/reviews/` | reviews, the rest |
 | `bin/startsoon.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/stoppedlock.py` | `bin/reviews/` | reviews, the rest |

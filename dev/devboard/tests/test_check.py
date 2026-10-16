@@ -53,7 +53,12 @@ fi
 
 class Check(unittest.TestCase):
     def setUp(self):
-        self.root = cleanup.temp_folder(self)
+        top = cleanup.temp_folder(self)                       # the repo; the tools are its dev/
+        self.root = os.path.join(top, "dev")
+        os.makedirs(os.path.join(top, "tests"))
+        with open(os.path.join(top, "tests", "strings.sh"), "w") as f:      # the strings check, made up
+            f.write("#!/bin/sh\nexit 0\n")
+        os.chmod(os.path.join(top, "tests", "strings.sh"), 0o755)
         os.makedirs(os.path.join(self.root, "devboard", "tests"))
         os.makedirs(os.path.join(self.root, "state"))
         shutil.copy(CHECK, os.path.join(self.root, "devboard", "check.sh"))

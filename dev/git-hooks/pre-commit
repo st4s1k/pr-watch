@@ -1,0 +1,10 @@
+#!/bin/sh
+# pre-commit: no personal or company strings in a commit (tests/strings.sh, the check PR Watch's tests run), so a
+# commit to dev/, its notes or its memory is refused at once, naming the file and the line. dev/setup.sh githooks sets
+# core.hooksPath to dev/git-hooks.
+root=$(git rev-parse --show-toplevel) || exit 0
+[ -x "$root/tests/strings.sh" ] || exit 0
+out=$("$root/tests/strings.sh" --staged) && exit 0
+printf '%s\n' "$out"
+echo "Commit refused: personal or company strings above (tests/strings.sh)." >&2
+exit 1

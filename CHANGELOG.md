@@ -43,6 +43,13 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### A My tickets test no longer depends on the tests run before it
+- **Fixed** Nothing changes for you, only a test. `test_rows_under_their_sprint_your_pr_first_the_others_folded`
+  failed when another test of its class ran first in the same process. That test left Jira's status names, which
+  are kept a day, so the status read it counts never came.
+- **Changed** Each test of the class now starts without the kept status names, as it already did for the tickets and
+  the fields.
+
 ### Two failing tests fixed: the Tickets settings page and a reply's diff
 - **Fixed** Settings › Tickets' page now explains **Testing statuses** (`tickets.testing_statuses`), with its key and
   default. `test_every_settings_field_is_on_its_sections_page_once_with_its_default_and_rule` failed without it.

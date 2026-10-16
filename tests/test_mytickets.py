@@ -76,7 +76,7 @@ class MyTickets(unittest.TestCase):
     def setUp(self):                                      # each test: a login, Jira's answers, no read kept yet
         StandIn.answers, StandIn.heard = dict(ANSWERS), []
         files.write_text(self.login, "JIRA_EMAIL=me@acme.com\nJIRA_TOKEN=tok\n")
-        for name in ("read.json", "fields.json"):
+        for name in ("read.json", "fields.json", "statuses.json"):   # statuses.json: kept a day, read again here
             path = os.path.join(self.box.state, "tickets", name)
             if os.path.exists(path):
                 os.remove(path)

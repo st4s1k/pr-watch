@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### PR Watch's sessions may write in their own Claude Code memory folder
+- **Fixed** PR Watch's own sessions may now keep their memory where Claude Code tells them to. Before, the guard
+  refused writes to `~/.claude/projects/<project>/memory`, so a ticket's session kept its lessons in `notes.md`.
+- **Changed** The guard lets a session write in the memory folder of the folder it starts in. Another project's
+  memory folder and the rest of `~/.claude`, such as `settings.json`, stay refused.
+
 ### A ticket's session ends once its PR merged
 - **Fixed** PR Watch's session on a ticket now ends once its PR merged. Before, it ran on, and its row
   said "Implementing" for days.

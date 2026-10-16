@@ -66,6 +66,7 @@ import gitreads  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+import reviewtools  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import searchreads  # noqa: E402
 import selfrecheck  # noqa: E402
@@ -388,13 +389,12 @@ def thread_tools(spelled):
 
 
 def launch_flags(config, repo_name, spelled):
-    """Claude Code's flags of a private pass after its allowed list. Its record folder is added to the session's own
-    folders (made first if new), so an ls there runs. Outside them Claude Code asks before even a read-only command,
-    and don't-ask mode refuses it whatever the list says: an ls of the record folder was refused (2026-10-07).
-    Writing there still needs the list's Edit rule. Then what it may never run (denied_tools())."""
+    """Claude Code's flags of a private pass after its allowed list: its record folder (made first if new) and
+    tickets_dir when there (reviewtools.records_folder()) as its own folders, so its ls, rg and find there run: outside
+    them don't-ask mode refuses even a read-only command (2026-10-07, 2026-10-16). Then denied_tools()."""
     record_folder = folder(config, repo_name)
     os.makedirs(record_folder, exist_ok=True)
-    return ["--add-dir", record_folder, "--disallowedTools", *denied_tools(spelled)]
+    return ["--add-dir", record_folder, *reviewtools.records_folder(config), "--disallowedTools", *denied_tools(spelled)]
 
 
 def denied_tools(spelled):

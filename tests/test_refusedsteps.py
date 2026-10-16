@@ -172,6 +172,22 @@ class RecordFolder(unittest.TestCase):
                           "writing there stays the list's")
             self.assertEqual(selfreview.launch_flags(config, "api", background.spelled), flags, "a folder already there")
 
+    def test_a_private_pass_gets_tickets_dir_as_one_of_its_folders_too(self):
+        """Seen 2026-10-16 (v1.174.12): a private review's Text pass had its rg and find in tickets_dir refused in
+        don't-ask mode, though its prompt tells it to search the ticket there. The public review has it already."""
+        with tempfile.TemporaryDirectory() as state:
+            tickets = os.path.join(state, "tickets")
+            os.makedirs(tickets)
+            config, folder = {"state_dir": state, "tickets_dir": tickets}, os.path.join(state, "self-review", "api")
+            flags = selfreview.launch_flags(config, "api", background.spelled)
+            self.assertEqual(flags[:4], ["--add-dir", folder, "--add-dir", tickets])
+            self.assertEqual(flags[4:], ["--disallowedTools", *selfreview.denied_tools(background.spelled)])
+            self.assertNotIn(f"Edit(/{tickets}/**)", selfreview.allowed_tools(config, "api", background.spelled, APP,
+                                                                               199), "no write there")
+            gone = dict(config, tickets_dir=os.path.join(state, "none"))
+            self.assertEqual(selfreview.launch_flags(gone, "api", background.spelled)[:3],
+                             ["--add-dir", folder, "--disallowedTools"], "not there: only its record folder")
+
 
 class FullReview(unittest.TestCase):
 

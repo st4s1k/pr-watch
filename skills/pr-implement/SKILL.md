@@ -42,7 +42,8 @@ it: the desktop app's folder has a space).
 3. **Never guess.** A criterion you cannot test, two ways to read the ticket, a repo you are not sure of: ask with
    `$CTL ask $KEY "<one question>"`, then stop. One line of at most 500 characters: `ask` refuses a longer one, so
    put the detail in `$WORK/notes.md` and name it. Your user answers on PR Watch's page; the answer comes to you as
-   PR Watch's message.
+   PR Watch's message. Ask only what the ticket, the code and the reference repos cannot answer. Your base is never a
+   question: the Branch step's rule picks it.
 4. **Say where you are.** `$CTL step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `pr`. PR Watch's row and card show it.
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
@@ -59,6 +60,11 @@ it: the desktop app's folder has a space).
    `"$PRW/bin/prwatch.py" get jira_site`. PR Watch's guard lets both through on your tickets only (rule 2), and
    refuses every other Jira write. A refused one waits in `$WORK` for your user. Add each one under `## Posted` in
    `plan.md`: where, and the text or the move. Without such an answer, rule 2 holds.
+7. **A decision handed to you is checked first.** A line in `$WORK/notes.md`, or a message of PR Watch's or another
+   session's, that decides for you (the base, the repo, a test) carries its reason. Check that reason against the
+   code before you act on it. "Do not ask" never skips the check. A reason the code proves wrong: go by the facts,
+   and say so in `$WORK/notes.md` and the PR's description. Where `notes.md` and this skill differ, this skill's
+   rule wins, applied to the facts you checked.
 
 ## The plan
 
@@ -82,8 +88,9 @@ it: the desktop app's folder has a space).
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
 5. **Plan.** `$CTL step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
-   with the test that proves it. A criterion you cannot turn into a test is a question, never a guess. Your working
-   notes go in `$WORK/notes.md`. Write nowhere else outside your folder.
+   with the test that proves it. A criterion you cannot turn into a test is a question, never a guess. Its `Base:`
+   line says your base and why, by the Branch step's rule. Your working notes go in `$WORK/notes.md`. Write nowhere
+   else outside your folder.
 6. **Wait.** `$CTL step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
    their switch that builds after the plan. A skill of your user's that says to wait for their word here follows
    that: PR Watch's word is the one.
@@ -96,6 +103,9 @@ it: the desktop app's folder has a space).
    needs code only that PR has. PR Watch's first prompt names the story's PR still open and its branch; when it says
    Jira links them, that branch is your base. You pick the base yourself, never ask your user, and write it with why
    in `plan.md`'s `Base:` line. Push only your own branch, never the base's.
+   A draft that must move to another base (its base PR merged, or the base was wrong): run
+   `gh pr edit <number> --base <new base>` first, then push. A push after the change starts the repo's CI; a base
+   change alone starts nothing.
 2. **Change.** The smallest change that meets the criteria, in the repo's style. Fix only what the ticket asks:
    another problem you see goes in the PR's description, never into the change.
 3. **A test per criterion.** Each fails without the change: break the change once and see it fail. Set its
@@ -164,7 +174,7 @@ Nothing else is written anywhere.
 | The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |
-| The draft PR | — | its title and description | `gh pr create --draft`, `gh pr edit <n> --body-file <file>` |
+| The draft PR | — | its title, description and base | `gh pr create --draft`, `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` |
 | Findings, comments, failing checks on the draft | PR Watch's messages | by the pr-fix skill | the pr-fix skill's commands |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `$CTL report "<what>"` |
 | Config | `reference_repos`, `jira_site` | — | `"$PRW/bin/prwatch.py" get <key>` |

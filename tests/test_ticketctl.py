@@ -186,6 +186,24 @@ class Skill(unittest.TestCase):
         self.assertNotIn("--base main", self.text)
         self.assertIn("\nBase: main,", self.text, "plan.md says its base and why")
 
+    def test_its_plan_says_its_base_and_it_asks_only_what_nothing_answers(self):
+        """The maintainer, 2026-10-13: "does it depend on 197? if yes then branch, I shouldn't be telling it that"."""
+        self.assertIn("`Base:`\n   line says your base and why", self.text, "the plan, before the build")
+        self.assertIn("Ask only what the ticket, the code and the reference repos cannot answer", self.text)
+        self.assertIn("Your base is never a\n   question", self.text)
+
+    def test_a_decision_handed_down_is_checked_against_the_code(self):
+        """API-4900, 2026-10-13: notes.md said stack on #197, "do not ask again"; main had the test, so #199 moved."""
+        self.assertIn("**A decision handed to you is checked first.**", self.text)
+        self.assertIn('"Do not ask" never skips the check', self.text)
+        self.assertIn("say so in `$WORK/notes.md` and the PR's description", self.text, "a wrong reason, said")
+        self.assertIn("this skill's\n   rule wins, applied to the facts you checked", self.text)
+
+    def test_a_draft_moves_its_base_first_then_pushes(self):
+        """API-4900, #199: pushed, then moved to main, and the repo's CI never ran on the new base."""
+        self.assertIn("`gh pr edit <number> --base <new base>` first, then push", self.text)
+        self.assertIn("a base\n   change alone starts nothing", self.text)
+
     def test_it_stops_on_a_claim(self):
         self.assertIn('"Stop:" (exit 3)', self.text)
         self.assertTrue(ticketctl.STOP.startswith("Stop:"), "the words the skill names")

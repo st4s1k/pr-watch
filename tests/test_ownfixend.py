@@ -356,6 +356,17 @@ class Pull(unittest.TestCase):
         self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["own"], "id-own")
         with open(os.path.join(self.config["state_dir"], "actions.log")) as log:
             self.assertIn("api PR 199: PR Watch's own session pushed 2222222", log.read())
+        kept = json.loads(open(os.path.join(self.config["state_dir"], "rebase", "api.json")).read())["199"]
+        self.assertEqual(kept["pushes"], [["1" * 40, "2" * 40, None, "fix"]],
+                         "the PRs built on it follow it as after pr-watch's own rebase (bin/rebase/stack.py)")
+
+    def test_a_push_your_own_session_made_leaves_the_stack_to_you(self):
+        fixpush.change(self.config["state_dir"], "api", 199, {"offered": "p1"})
+        record = {"head": "1" * 40, "local": {"patch": "p1", "at": "2026-10-07T09:10:00Z"}}
+        with mock.patch.object(pushfixes, "active", return_value=True), \
+                mock.patch.object(takeover, "fixing", return_value=None):
+            self.assertTrue(pushseen.seen(self.config, "api", 199, record, "2" * 40, ["f1"], now=T0))
+        self.assertFalse(os.path.exists(os.path.join(self.config["state_dir"], "rebase", "api.json")))
 
 
 if __name__ == "__main__":

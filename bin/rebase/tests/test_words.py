@@ -64,6 +64,20 @@ class Comment(unittest.TestCase):
         self.assertEqual(words.body(dict(moved, parent=dict(moved["parent"], on=None)), "").splitlines()[0],
                          "Rebased on #73 `1a2b3c4`, which is now on main.", "its sha not on record: only the branch")
 
+    def test_a_pr_built_on_one_pr_watchs_fix_session_pushed_says_its_new_head(self):
+        """Item: "A stack follows a push by PR Watch's own fix session": that PR was not rebased, only pushed."""
+        fixed = dict(RESULT, base="feature/x", after=None, check=None,
+                     parent={"kind": "fixed", "number": 107, "base": None, "on": None})
+        self.assertEqual(words.body(fixed, ""), "Rebased on #107's new head `1a2b3c4`.\nThis PR's diff is unchanged.")
+        self.assertTrue(reviewbody.is_own(words.body(fixed, "")))
+
+    def test_a_conflict_names_the_base_or_the_new_head_of_the_pr_it_is_built_on(self):
+        files = ["A.java", "ATest.java"]
+        self.assertEqual(words.conflict_text("main", "1d428fcaaa", files), "conflicts with main in A.java, ATest.java")
+        for kind in ("moved", "fixed"):
+            self.assertEqual(words.conflict_text("feature/x", "1d428fcaaa", files, {"kind": kind, "number": 107}),
+                             "conflicts with #107's new head 1d428fc: A.java, ATest.java")
+
     def test_a_pr_whose_base_pr_merged_says_merged_not_rebased(self):
         merged = dict(RESULT, main="20b8045aaa", after=None, parent={"kind": "merged", "number": 152})
         self.assertEqual(words.body(merged, "mvn -q verify"),
@@ -152,6 +166,11 @@ class SessionLine(unittest.TestCase):
         self.assertEqual(words.session_line(self.pushed(base="feature/a", main="e" * 40, parent=moved), True),
                          "rebased onto #196 eeeeeee, which is now on main ddddddd, new head 2222222, "
                          "patches unchanged")
+
+    def test_a_pr_built_on_one_a_fix_session_pushed_says_its_new_head(self):
+        fixed = {"kind": "fixed", "number": 107, "base": None, "on": None}
+        self.assertEqual(words.session_line(self.pushed(base="feature/a", main="e" * 40, parent=fixed), True),
+                         "rebased onto #107's new head eeeeeee, new head 2222222, patches unchanged")
 
     def test_a_skip_says_why_and_whose_it_is(self):
         self.assertEqual(words.session_line(self.skipped("conflicts", "conflicts with main in src/X.java"), True),

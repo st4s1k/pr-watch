@@ -127,8 +127,8 @@ def rebase_one(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: 
                parent: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Rebases one PR of yours (pr: {number, head, branch}) on `main` (the sha of origin/<base>) and pushes it; with
     `upstream`, only its own commits after that one (git rebase --onto). parent: why a PR built on another moved, for
-    its comment ({"kind": "merged"|"moved", "number", …}: words.NOTES). review: its private review after the push
-    (step 7). Returns its result."""
+    its comment ({"kind": "merged"|"moved"|"fixed", "number", …}: words.NOTES). review: its private review after the
+    push (step 7). Returns its result."""
     number, head, branch = pr["number"], pr["head"], pr["branch"]
     result = started(host, main, head, base, upstream, parent)
 
@@ -155,7 +155,7 @@ def rebase_one(host: Host, config: Dict[str, Any], repo: Dict[str, Any], where: 
             if not files:                             # not a conflict: signing, a hook, a fetch that failed
                 return skip("rebase", f"the rebase failed: {one_line(err or out, 200)}",
                             detail=one_line(err or out, 600))
-            return dict(skip("conflicts", f"conflicts with {base} in {', '.join(files[:5])}"), files=files[:20])
+            return dict(skip("conflicts", words.conflict_text(base, main, files, parent)), files=files[:20])
         new = git.must(copy, "rev-parse", "HEAD")
         check = check_command(repo)
         if check:

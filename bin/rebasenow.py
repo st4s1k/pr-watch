@@ -12,6 +12,7 @@ import background  # noqa: E402
 import prwatch  # noqa: E402
 import rebasetell  # noqa: E402
 import selfcarry  # noqa: E402
+import stackhand  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 
 
@@ -23,4 +24,5 @@ def main():
 
 if __name__ == "__main__":
     rebasetell.register(prwatch.HOST)                  # each push or skip: one line to the PR's ticket's session
+    stackhand.register(prwatch.HOST)                   # a stacked move's conflict: a change for the PR's session
     main()

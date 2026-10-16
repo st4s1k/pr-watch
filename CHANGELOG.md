@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A stack follows a push by PR Watch's own fix session
+- **Fixed** PR Watch's own fix session may push a PR on Auto-push's word. Your PRs built on it now move
+  with it at the next check. Before, they stayed on its old head, and nothing said so.
+- **Changed** A PR built on another that cannot move says why on its card and in `actions.log`, for example
+  "conflicts with #107's new head 1d428fc: A.java". With its Auto-fix on, PR Watch hands the conflict to the
+  PR's session as a change to make, once per new head.
+- **Changed** The comment on a PR that moved this way says "Rebased on #107's new head `1d428fc`."
+
 ## v1.174.11 · 2026-10-16
 
 ### PR Watch's sessions search with grep and find in Bash

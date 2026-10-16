@@ -7,10 +7,11 @@ in its checkout, someone else's commits, conflicts, a failed check, a push meanw
 Errors), the push with --force-with-lease=<branch>:<the head it read>, its private review carried over when its patches
 are unchanged, and one PR comment ("Rebased on #149 `472b1ff`, which is now on main `20b8045`. This PR's diff is
 unchanged."); then the PRs built on that one, base PRs first. Only pr-watch's own pushes count (kept with the base
-PR's result, results.py): a PR whose base someone else rebased is left alone, and one left behind earlier (its
-private review ran then, or a version before this one) is moved at a later check, onto the base PR's last push by
-pr-watch from the newest head of it the PR holds. One try per (that push, its head), as Auto-rebase's; a PR with
-nothing to do is kept as "current". pushable(): a PR of yours pr-watch may push at all.
+PR's result, results.py), and a push PR Watch's own fix session made on Auto-push's word (results.fix_pushed(): its
+comment "Rebased on #149's new head `472b1ff`."): a PR whose base someone else rebased is left alone, and one left
+behind earlier (its private review ran then, or a version before this one) is moved at a later check, onto the base
+PR's last push by pr-watch from the newest head of it the PR holds. One try per (that push, its head), as
+Auto-rebase's; a PR with nothing to do is kept as "current". pushable(): a PR of yours pr-watch may push at all.
 """
 from __future__ import annotations
 
@@ -67,16 +68,19 @@ def base_first(mine):
 def push_under(mine, pr, kept):
     """pr-watch's last push of the PR this one is built on: {"number", "pushes" (its pushes, oldest first), "head"
     (the head it pushed over), "newHead", "base" (what it was on), "on" (the sha of that base it was put on, while
-    its last result is that push, else None), "current" (its head as `mine` read it)}, or None. From the records
+    its last result is that push, else None), "current" (its head as `mine` read it), "kind" ("fixed" for a push of
+    PR Watch's own fix session, else "moved")}, or None. From the records
     alone (kept: results.results()), no git."""
     under = base_pr(mine, pr)
     last = kept.get(int(under["number"])) if under else None
     pushes = results.pushes(last)
     if not pushes or not under or not last:
         return None
-    old, new, base = pushes[-1]
+    old, new, base, *by = pushes[-1]
+    fixed = by == [results.FIX]
     return {"number": int(under["number"]), "pushes": pushes, "head": old, "newHead": new, "base": base,
-            "on": last.get("main") if last.get("newHead") == new else None, "current": under["head"]}
+            "on": last.get("main") if last.get("newHead") == new and not fixed else None, "current": under["head"],
+            "kind": "fixed" if fixed else "moved"}
 
 
 def tried(last, push, head):
@@ -107,7 +111,7 @@ def holds(where, commit, head):
 def replaced(push):
     """The heads of the base PR that pr-watch's pushes left behind, newest first (not its last push's own)."""
     heads = []
-    for old, new, _ in reversed(push["pushes"]):
+    for old, new, *_ in reversed(push["pushes"]):
         heads += [sha for sha in (new, old) if sha != push["newHead"] and sha not in heads]
     return heads
 
@@ -172,7 +176,7 @@ def move(host, config, repo, where, pr, push, upstream, review):
     """Rebases one PR left behind by `push` from `upstream` onto the push's new head, pushes it and keeps its result:
     (number, result, its actions.log line)."""
     number = int(pr["number"])
-    parent = {"kind": "moved", "number": push["number"], "base": push["base"], "on": push["on"]}
+    parent = {"kind": push["kind"], "number": push["number"], "base": push["base"], "on": push["on"]}
     result = steps.rebase_one(host, config, repo, where, dict(pr, number=number), pr["base"], push["newHead"], review,
                               upstream=upstream, parent=parent)
     return number, result, outcome.record(host, config, repo, number, pr["head"], result)

@@ -64,11 +64,12 @@ def verdict(opened, full):
 # failing checks' comment and section, the conflicts' comment, the old Stale-main note), the triage note's head
 # ("**Triage — head 1a2b3c4.**", bin/triagenote.py), and the comment a rebase posts (bin/rebase/words.py:
 # "Rebased on main 1a2b3c4: new head …", "#12 merged; rebased on main `1a2b3c4`.", "Rebased on #12 `1a2b3c4`, which
-# is now on …").
+# is now on …", "Rebased on #12's new head `1a2b3c4`.").
 MARKED = re.compile(r"<!-- pr-watch:")
 NOTE = re.compile(r"\s*\*\*Triage\b")
 REBASED = re.compile(r"(?:Rebased on \S+ [0-9a-f]{7}(?: after [^\n]*)?: new head [0-9a-f]{7} \(was [0-9a-f]{7}\)\."
-                     r"|#\d+ merged; rebased on \S+ `[0-9a-f]{7}`\.|Rebased on #\d+ `[0-9a-f]{7}`, which is now on )")
+                     r"|#\d+ merged; rebased on \S+ `[0-9a-f]{7}`\.|Rebased on #\d+ `[0-9a-f]{7}`, which is now on "
+                     r"|Rebased on #\d+'s new head `[0-9a-f]{7}`\.)")
 
 
 def is_own(review):

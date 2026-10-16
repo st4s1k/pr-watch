@@ -57,6 +57,8 @@ job per module:
 - `folders.py`: the folder a pass works in: your repo's, or pr-watch's clone and a worktree of it per pass.
 - `passend.py`: a pass's end: its claims, its lock taken off, the end and the begin its session says.
 - `turn.py`: the sessions' turn: the time limit, a session that died, a window that closes, a pass that may wait.
+- `keepgoing.py`: an Opus session that runs alone keeps going: Anthropic's standing paragraph ends its first prompt, and
+  one idle with its steps open is told what is still open, at most twice a task.
 
 DECISIONS.md: "Reviews run in the background", "A review shows on the PR what it did", "A reviewing card lists the
 review's six steps and what it did, live, from the pass's own files", "A review's commands say why, and pr-watch's own
@@ -72,6 +74,7 @@ sessions are held to it", "Each kind of session has its own model and effort", "
   (`send()`); Claude Code's folder and a session's transcript (`claude_defaults()`).
 - From the host: Save's two points, `save.compare` and `save.done` (`register()`).
 - From core, for the sessions' files: `core.tmux` and `core.tools` (the windows, a window's clients, tmux's place),
+  `core.paneinput` (a message typed into a window: `keepgoing.py`),
   `core.commands` (`ps` for the jobs and the rogue processes), `core.installed` (the copy a session's link points at).
 - From the short passes' api: a record's kind and noun (a short pass ends and counts as its own kind of job). From the
   threads' api: your session's messages to the review and what waits for its answer. From the updates' api: a job in

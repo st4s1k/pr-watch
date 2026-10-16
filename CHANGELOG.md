@@ -64,6 +64,16 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** Checks, reviews, rebases and the update check still wait from the first failure, as before. The page
   keeps its last cards meanwhile.
 
+### PR Watch's Opus sessions that run alone keep going when a turn ends with work still owed
+- **Changed** A review or ticket session on Opus now stops less often to report while work is still open. You find
+  fewer sessions sitting idle halfway through.
+- **Added** Its first prompt ends with Anthropic's standing paragraph on how turns end, word for word. This covers a
+  full review, a recheck, your private review and its recheck, and PR Watch's session on a ticket.
+- **Added** If such a session sits idle for 2 minutes with steps still open, PR Watch types one message into its
+  window. The message names what is open and asks it to go on, or to say what blocks it.
+- **Changed** PR Watch sends at most two such messages a task. It sends none while the session waits for your
+  answer, for a prompt, or for a task running in the background. Sessions on Sonnet are unchanged.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

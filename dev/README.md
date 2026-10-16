@@ -93,7 +93,8 @@ Layout:
   a button that moves it on: the model through Claude Code's own list, /config's model row, "default" saying which
   model it is, "default (Opus 5.5)": the one the lane's latest session on the default ran on, else Claude Code's own
   setting, else "not known yet" (`hooks/reader/defaultmodel.ts`); the effort default, by size (S medium, else high) to
-  max; workflows on and off; written to `state/sessions.json`); then the runner's
+  max; workflows on and off; the tools runner's cloud on and off (`specs/cloud-builds.md`); written to
+  `state/sessions.json`); then the runner's
   banner, Stuck (what waits on nobody: a stop, a failed test, a lane out of the watchdog's doctors ("tests job: 3 of 3
   doctors used, next free at 17:09": amber while that lane runs, red while it is stopped or stuck), a channel message to PR Watch's
   review side or this dev session unanswered for 5 min (messages to your own repo sessions are theirs), input typed into a PR Watch session and not sent; one green line when calm), In flight (the journey bar,
@@ -487,6 +488,12 @@ you stopped stays stopped; restart-wait runs in its own tmux session, so the too
 board reloads by itself. Each stage in `state/tools-flight.json`, each step in queue.log ("[tools] "). The watchdog
 starts a tools runner that ended with no word of its own again, and gives one that stopped with a reason a doctor (at
 most 3 in 12 h). Spec: `specs/tools-runner.md`.
+Built in the cloud (2026-10-16, the maintainer: "yes" to building in the cloud until the included cloud credit ends;
+`specs/cloud-builds.md`): with the tools runner's "cloud" on (the SETTINGS card's button, `settings.py tools --cloud`),
+`claude --cloud` builds the item on a branch `cloud/<slug>` (`runner/prompt-cloud.md`), the runner waits for it on
+origin (at most 3 h), takes it into `tools/<slug>` and goes on as for a local READY: its own check, the fix session, the
+landing or the park; the cloud branch is deleted after. No session, or no branch in time: built here, why in queue.log.
+`runner/ts/cloud.ts`, `cloudworld.mjs`; the board's In flight links the session's page.
 
 ## Adding to the queue while the runner works (2026-10-01)
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,

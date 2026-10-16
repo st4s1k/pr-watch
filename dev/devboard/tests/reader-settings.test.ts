@@ -18,8 +18,11 @@ test('what the board wrote, each part checked, the defaults otherwise', async ()
     bugs: { plan: { model: 'x; rm -rf /', effort: 'huge' }, build: { model: 5, effort: ['high'] }, workflows: 'yes' },
     tools: { build: { model: 'sonnet', effort: 'high' } } })
   expect(await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)).toEqual({
-    '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true }, bugs: DEFAULT,
-    tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false } })
+    '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true, cloud: false }, bugs: DEFAULT,
+    tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false, cloud: false } })
+  const cloud = JSON.stringify({ tools: { cloud: true }, bugs: { cloud: 'yes' } })            // on only when true
+  const got = await readSettings(fakeIo({ files: { [FILE]: cloud } }), FILE)
+  expect([got[''].cloud, got.bugs.cloud, got.tools.cloud]).toEqual([false, false, true])
   expect((await readSettings(fakeIo({ files: { [FILE]: 'not json' } }), FILE)).bugs).toEqual(DEFAULT)
 })
 
@@ -27,7 +30,8 @@ test('a lane from before the split (one model, one effort) reads as a plan on Op
   const written = JSON.stringify({ '': { model: 'opus', effort: 'max', workflows: true }, bugs: { model: 'default', effort: 'low' },
     tools: { effort: 'high' } })
   const got = await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)
-  expect(got['']).toEqual({ plan: { model: 'opus', effort: 'by-size' }, build: { model: 'opus', effort: 'by-size' }, workflows: true })
+  expect(got['']).toEqual({ plan: { model: 'opus', effort: 'by-size' }, build: { model: 'opus', effort: 'by-size' }, workflows: true,
+    cloud: false })
   expect(got.bugs.build).toEqual({ model: 'sonnet', effort: 'by-size' })               // "default" there: Sonnet
   expect(got.tools.build).toEqual({ model: 'sonnet', effort: 'by-size' })
   const bad = JSON.stringify({ '': { model: 'x; rm -rf /', effort: 'huge', workflows: true } })    // as settings.py reads it

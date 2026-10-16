@@ -24,6 +24,7 @@ running session runs on.
 
 ## What happens by itself
 
+- Since 2026-10-16 a lane holds "cloud" too (on or off; the tools runner's button: specs/cloud-builds.md).
 - The board writes state/sessions.json ({"": {model, effort, workflows}, "bugs": {...}, "tools": {...}}); the runner
   reads it before each session it starts (build, fix, rebase, doctor, triage by its lane; the tools runner its builds
   and fixes, `settings.py tools`) and passes --model and --effort (none for default); a session already running keeps

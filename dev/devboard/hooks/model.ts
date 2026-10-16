@@ -204,7 +204,7 @@ export type RunnerSession = {
 // is S medium, else high), workflows. "" the runner's, bugs the bug runner's, tools the tools runner's
 export type StageSetting = { model: string; effort: string }
 export type RunStage = 'plan' | 'build'
-export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean }
+export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; cloud: boolean }
 export type Settings = { '': SessionSetting; bugs: SessionSetting; tools: SessionSetting }
 export type Defaults = { '': string; bugs: string; tools?: string }   // which model or effort "default" is, a lane each
 
@@ -252,7 +252,7 @@ export type ErrorCounts = { handled_today: number; in_progress: number; done: nu
 // The tools' own queue (work.md) and the item in flight there (state/tools-flight.json, which whoever builds writes
 // with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
 // min"), `branch` what it is built on, `by` who builds it (runner: the tools runner; hand)
-export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string; by?: string }
+export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string; by?: string; link?: string }
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string }
 // An item that went live: its title, when ("15:30") and its commit

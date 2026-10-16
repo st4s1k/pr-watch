@@ -1,6 +1,6 @@
 #!/usr/bin/python3
-"""settings.py [lane] [--stage plan|build] [--size S|M|L|XL]: the session settings the dev board set for a runner's
-sessions (state/sessions.json, written by the board's runner lines; the maintainer, 2026-10-06: "it's the model and
+"""settings.py [lane] [--stage plan|build] [--size S|M|L|XL] | [lane] --cloud: the session settings the dev board set
+for a runner's sessions (state/sessions.json, written by the board's runner lines; the maintainer, 2026-10-06: "it's the model and
 effort for the spawned sessions for build test and so on"): prints "<model> <effort> <workflows>" for the runner's
 session, which reads it as each session starts (a session already running keeps its own). The lane: "" (the feature
 runner: its builds, fixes, rebases, the watchdog's doctors and the errors loop's triage), bugs (the bug runner) or
@@ -15,9 +15,13 @@ and cheaper"; specs/plan-build-split.md): "plan" (the plan session, the doctors,
              by-size: medium for an S item, high for a larger one (and when --size is not said)
   workflows  on or off: on, the build prompt allows one workflow, for its review step only
 
-Missing, unreadable or not one of those: the stage's default, plan opus by-size, build sonnet by-size, workflows off.
-state/sessions.json: {"": LANE, "bugs": LANE, "tools": LANE}, LANE = {"plan": {"model", "effort"},
-"build": {"model", "effort"}, "workflows": true|false}. A lane from before the split, {"model", "effort",
+  cloud      on or off (--cloud prints it alone): on, the runner's builds run in a cloud session, this Mac checks,
+             merges and releases them (the maintainer, 2026-10-16: "yes" to building in the cloud until the included
+             cloud credit ends; runner/ts/cloud.ts)
+
+Missing, unreadable or not one of those: the stage's default, plan opus by-size, build sonnet by-size, workflows off,
+cloud off. state/sessions.json: {"": LANE, "bugs": LANE, "tools": LANE}, LANE = {"plan": {"model", "effort"},
+"build": {"model", "effort"}, "workflows": true|false, "cloud": true|false}. A lane from before the split, {"model", "effort",
 "workflows"}, reads as plan {opus, by-size} and build {its model, sonnet for "default"; by-size}."""
 import json
 import os
@@ -31,7 +35,7 @@ FILE = paths.state("sessions.json")
 EFFORTS = ("default", "by-size", "low", "medium", "high", "xhigh", "max")
 STAGES = ("plan", "build")
 DEFAULT = {"plan": {"model": "opus", "effort": "by-size"}, "build": {"model": "sonnet", "effort": "by-size"},
-           "workflows": False}
+           "workflows": False, "cloud": False}
 LANES = ("", "bugs", "tools")
 MODEL = re.compile(r"^[A-Za-z0-9._\[\]-]{1,40}$")      # a /config name: no space, nothing a shell would read
 
@@ -51,9 +55,10 @@ def lane(settings, name):
     if "plan" not in got and "build" not in got and ("model" in got or "effort" in got):   # one model for both
         model = got.get("model")
         build = {"model": "sonnet" if model in (None, "default") else model, "effort": "by-size"}
-        return {"plan": dict(DEFAULT["plan"]), "build": stage(build, "build"), "workflows": got.get("workflows") is True}
+        return {"plan": dict(DEFAULT["plan"]), "build": stage(build, "build"), "workflows": got.get("workflows") is True,
+                "cloud": got.get("cloud") is True}
     return {"plan": stage(got.get("plan"), "plan"), "build": stage(got.get("build"), "build"),
-            "workflows": got.get("workflows") is True}
+            "workflows": got.get("workflows") is True, "cloud": got.get("cloud") is True}
 
 
 def read(path=FILE):
@@ -80,6 +85,8 @@ def option(args, flag, allowed, default):
 if __name__ == "__main__":
     args = sys.argv[1:]
     s = read()[next((a for a in args if a in LANES), "")]
+    if "--cloud" in args:
+        sys.exit(print("on" if s["cloud"] else "off"))
     part = s[option(args, "--stage", STAGES, "build")]
     effort = resolved(part["effort"], option(args, "--size", ("S", "M", "L", "XL"), ""))
     if effort == "default" and "--says-default" not in args:        # a runner loop started before 2026-10-07 passes

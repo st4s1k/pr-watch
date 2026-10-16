@@ -13,6 +13,7 @@
 # gets one fix session; still failing, a clash with main, or a session that asks: the item goes under "Waiting for the
 # maintainer", pushed too, its branch kept. Runner files taken by the clone (run-queue.sh, runner/, board/, usage/,
 # hooks/, the board's reader and statefiles.ts): every runner restarts after its item; the board reloads by itself.
+# With the lane's cloud setting on, a cloud session builds it instead (runner/ts/cloud.ts, specs/cloud-builds.md).
 # Each stage in state/tools-flight.json (the board's Tools In flight), each step in queue.log ("[tools] "). It runs in
 # node: this file hands loop to runner/ts/cli.mjs with LANE=tools (runner/ts.sh's run_node): runner/ts/toolsloop.ts
 # (the loop, each item's build), toolsland.ts (the check, the landing, the park), toolsworld.mjs (git, the Python it
@@ -20,5 +21,5 @@
 set -u
 T=$(cd "$(dirname "$0")/.." && pwd)  # the tools root (the live folder): this file is in its runner/
 . "$T/runner/ts.sh"                 # run_node: the runner's command by node
-[ "${1:-}" = loop ] || { sed -n '2,19p' "$0"; exit 2; }
+[ "${1:-}" = loop ] || { sed -n '2,20p' "$0"; exit 2; }
 LANE=tools run_node loop            # one item at a time until STOP-tools; an empty queue waits, never stops

@@ -1,5 +1,6 @@
 // The runners' session settings: a block each under the board's top, a plan line and a build line, each with the model
-// and the effort dropdowns (Claude Code's own list; default, by size, low to max), the build line's workflows a button,
+// and the effort dropdowns (Claude Code's own list; default, by size, low to max), the build line's workflows a button
+// (the tools runner's cloud one too),
 // "default" saying which; a pick shows at once and is written to state/sessions.json, the latest last; Watch says what
 // a running session runs on.
 import { expect } from 'claude-code/testing'
@@ -19,14 +20,15 @@ const BY_SIZE = 'by size (S medium, else high)'
 const now = async (ui: Ui, line: string) => faces((await ui.drawn()) as unknown as Node, 'set-runner-' + line + '-line')
 const written = (calls: Calls) => JSON.parse(calls.writes.filter(([p]) => p === FILE + '.tmp').at(-1)?.[1] || 'null') as Settings | null
 
-const lane = (plan: [string, string], build: [string, string], workflows = false) =>
-  ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows })
+const lane = (plan: [string, string], build: [string, string], workflows = false, cloud = false) =>
+  ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows, cloud })
 
 test('two lines a runner under its name: plan on Opus, build on Sonnet, each by size; the build line has workflows', () => {
   const b = board(RUNNING, 140)
   for (const l of ['runner', 'bugs', 'tools']) {
     expect(faces(b, 'set-' + l + '-plan-line')).toEqual(['model: opus ▾', 'effort: ' + BY_SIZE + ' ▾'])
-    expect(faces(b, 'set-' + l + '-build-line')).toEqual(['model: sonnet ▾', 'effort: ' + BY_SIZE + ' ▾', '[ workflows off ]'])
+    expect(faces(b, 'set-' + l + '-build-line')).toEqual(['model: sonnet ▾', 'effort: ' + BY_SIZE + ' ▾', '[ workflows off ]',
+      ...(l === 'tools' ? ['[ cloud off ]'] : [])])                                  // the app's runners: no cloud yet
   }
   expect(said(must(b, 'set-runner-words'))).toMatch(/^runner +builds, fixes, rebases, doctors, triage run on/)
   expect(said(must(b, 'set-tools-words'))).toMatch(/^tools runner  builds, fixes run on/)
@@ -34,7 +36,10 @@ test('two lines a runner under its name: plan on Opus, build on Sonnet, each by 
   expect(said(must(b, 'set-runner-build-name')).trim()).toBe('build')
   const tools = { ...RUNNING, settings: { tools: lane(['sonnet', 'max'], ['haiku', 'low'], true) } }
   expect(faces(board(tools, 140), 'set-tools-plan-line')).toEqual(['model: sonnet ▾', 'effort: max ▾'])
-  expect(faces(board(tools, 140), 'set-tools-build-line')).toEqual(['model: haiku ▾', 'effort: low ▾', '[ workflows on ]'])
+  expect(faces(board(tools, 140), 'set-tools-build-line')).toEqual(['model: haiku ▾', 'effort: low ▾', '[ workflows on ]', '[ cloud off ]'])
+  const cloud = { ...RUNNING, settings: { tools: lane(['opus', 'high'], ['sonnet', 'high'], false, true) } }
+  expect(faces(board(cloud, 140), 'set-tools-build-line').at(-1)).toBe('[ cloud on ]')
+  for (const cols of [60, 80, 95, 110, 140]) fits(board(cloud, cols), cols)
   expect(faces(board(tools, 140), 'set-runner-build-line')[0]).toBe('model: sonnet ▾')   // a read with no runner's: the default
   const known = { ...RUNNING, default_model: { '': 'Opus 5.5', bugs: 'Opus 5.5 1M' }, default_effort: { '': 'xhigh', bugs: 'high' },
     settings: { bugs: lane(['default', 'default'], ['default', 'default']) } }
@@ -69,6 +74,7 @@ test('the options: the model Claude Code\'s own list, the effort default, by siz
   expect(changed(s, 'build.model', 'opus').build.model).toBe('opus')
   expect(changed(s, 'plan.effort', 'low').plan.effort).toBe('low')
   expect(changed(s, 'workflows').workflows).toBe(true)
+  expect(changed(s, 'cloud')).toEqual({ ...s, cloud: true })                                        // cloud alone
 })
 
 test('a press shows at once; state/sessions.json is written whole after the last of a run of presses', async ($, on) => {
@@ -80,9 +86,10 @@ test('a press shows at once; state/sessions.json is written whole after the last
   expect(written(calls)).toBe(null)
   await ui.press({ key: 'set-bugs-workflows' })
   await pick(ui, 'set-tools-build-effort', 'high')                                      // the tools runner's own build line
+  await ui.press({ key: 'set-tools-cloud' })
   await clock.advance(400)
   expect(written(calls)).toEqual({ '': lane(['opus[1m]', 'by-size'], ['sonnet', 'by-size']),
-    bugs: lane(['opus', 'by-size'], ['sonnet', 'by-size'], true), tools: lane(['opus', 'by-size'], ['sonnet', 'high']) })
+    bugs: lane(['opus', 'by-size'], ['sonnet', 'by-size'], true), tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, true) })
   expect(calls.writes.filter(([p]) => p === FILE + '.tmp')).toHaveLength(1)
   expect(calls.runs).toContainEqual(['/bin/mv', '-f', FILE + '.tmp', FILE])
 })

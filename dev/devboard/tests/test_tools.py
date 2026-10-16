@@ -68,6 +68,19 @@ class Writer(unittest.TestCase):
             self.assertFalse(os.path.exists(path))
             self.assertEqual(run("clear").returncode, 0)                          # nothing to clear: fine
 
+    def test_a_link_is_kept_only_by_the_call_that_names_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "tools-flight.json")
+            run = lambda *a: subprocess.run([sys.executable, os.path.join(TOOLS, "runner", "tools-flight.py"), *a, "--to", path],
+                                            capture_output=True, text=True)
+            run("build", "--item", "In the cloud")
+            self.assertEqual(json.load(open(path))["link"], "")
+            link = "https://claude.ai/code/session_01abc"
+            run("build", "--note", "building in the cloud", "--link", link)
+            self.assertEqual((json.load(open(path))["note"], json.load(open(path))["link"]), ("building in the cloud", link))
+            run("check", "--note", "the runner's own check")
+            self.assertEqual(json.load(open(path))["link"], "")                   # the next stage: no cloud session
+
 
 if __name__ == "__main__":
     unittest.main()

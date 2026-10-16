@@ -5,11 +5,13 @@
 // removals, a groom's drop, a doctor's item) put in work.md and work.md put in order (runner/groom.py), pushed to main
 // alone; then its first item: a fresh worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
 // a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
-// settings; plan.ts), then toolsland.ts's check, landing or park.
+// settings; plan.ts), then toolsland.ts's check, landing or park. With the lane's cloud setting on, a cloud session
+// builds it instead (cloud.ts): its branch taken into the worktree, then the same check, landing or park.
 // An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
 // ToolsWorld, the real one in toolsworld.mjs.
+import { inCloud, cloudPrompt, parkedSays, type CloudWorld } from './cloud.ts'
 import { applyInbox, type InboxWorld } from './inbox.ts'
-import { short, slugOf } from './names.ts'
+import { freeName, short, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
 import { land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
@@ -17,7 +19,7 @@ import { nap, ready } from './waits.ts'
 
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
-export type ToolsWorld = LandWorld & PassWorld & InboxWorld & Pick<PlanWorld, 'planFile'> & {
+export type ToolsWorld = LandWorld & PassWorld & InboxWorld & Pick<PlanWorld, 'planFile'> & CloudWorld & {
   firstItem(): { title: string; text: string }      // the first item of work.md's Queue on main (fetched first): its
                                                     // title and its whole text (tools-work.py first, text); both ''
                                                     // when none
@@ -36,12 +38,8 @@ export type Built = 'built' | 'again' | 'stopping'
 export { slugOf }
 
 // tools/<slug>, or tools/<slug>-2, -3 … when a parked item keeps that branch
-export function freeBranch(w: Pick<ToolsWorld, 'branchExists'>, title: string) {
-  const name = `tools/${slugOf(title)}`
-  let branch = name
-  for (let n = 2; w.branchExists(branch); n++) branch = `${name}-${n}`
-  return branch
-}
+export const freeBranch = (w: Pick<ToolsWorld, 'branchExists'>, title: string) =>
+  freeName('tools', title, (b) => w.branchExists(b))
 
 // The build session's task: runner/prompt-tools.md, then the runner's note
 export const buildPrompt = (prompt: string, wt: string, branch: string, head: string, item: string) =>
@@ -83,6 +81,25 @@ export function unreadSaid(w: ToolsWorld, heard: string) {
   return line
 }
 
+// The item built in a cloud session, its branch taken into the worktree's <branch>, then checked, landed or parked
+// here: true; false when it builds here (the cloud session did not start, its branch did not come, or git could not
+// take it)
+export async function fromCloud(w: ToolsWorld, item: string, branch: string): Promise<boolean> {
+  const got = inCloud(w, item, (cloud) => cloudPrompt(w.prompt(), w.cloudNote(), cloud, item),
+    (link) => w.flight(['build', '--note', 'building in the cloud', '--link', link]))
+  if (!got) return false
+  if (!w.takeCloud(got.branch, got.sha)) {
+    w.say(`  could not take ${got.branch} into ${branch} (see queue.log): the item builds here`)
+    w.dropCloud(got.branch, got.sha)
+    return false
+  }
+  const parked = parkedSays(w.subject(w.head(w.wt)))
+  if (parked) parkItem(w, item, branch, `the cloud session says: ${parked}`)
+  else await land(w, item, branch)
+  w.dropCloud(got.branch, got.sha)
+  return true
+}
+
 // One item, from a fresh worktree to merged or parked
 export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise<Built> {
   const branch = freeBranch(w, item)
@@ -92,6 +109,10 @@ export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise
   }
   w.flight(['build', '--item', item, '--branch', branch, '--by', 'runner'])
   w.say(`start: ${item}`)
+  if (w.cloudOn()) {
+    if (await fromCloud(w, item, branch)) return 'built'
+    w.flight(['build', '--note', 'building here'])
+  }
   const end = await planAndBuild(w, {
     slug: slugOf(item), size: sizeOf(text),
     planTask: (file, wrong) => planPrompt(w.planPrompt(), w.wt, branch, w.head(w.wt), file, wrong, item),

@@ -55,8 +55,9 @@ the ticket's folder for you to post: PR Watch writes nothing to Jira but the one
 Watch watches in your answer, and the session moves there. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
 **Build it**. Once the session starts, the next check moves the ticket from To Do to In Progress: PR Watch's one
-write to Jira (Settings › Tickets › **In Progress when it starts**). Build it tells the session to build. The session
-then opens a draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could
+write to Jira (Settings › Tickets › **In Progress when it starts**). Build it tells the session to build. It picks its
+base itself, never asking you: an open PR's branch whose code the work needs, else main. The session then opens a
+draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
 review, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
 (its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a

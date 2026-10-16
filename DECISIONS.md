@@ -2464,6 +2464,16 @@ shipped is in `CHANGELOG.md`.
   maintainer: "why wait?", then "yes queue it, but I need work done this week". Each subtask keeps its own worktree
   and branch, so the PR before stays as it is while the next one stacks on it or starts from main
   (`bin/tickets/subtasks.py`'s `after_pr()`, `bin/ticketstart.py`'s `base_said()`).
+  Then (2026-10-13) every ticket's session picks its own base, never asking: main, or the branch of an open PR
+  (yours or a teammate's) whose code the change or a criterion's test needs; its draft opens with `--base <that
+  branch>`, and the guard still lets it push only its own branch. The plan's `Base:` line says which and why. A
+  decision handed down (notes.md, a message of PR Watch's or another session's) carries its reason, which the session
+  checks against the code first, "do not ask" or not; a wrong reason is said in notes.md and the PR, and the skill's
+  rule wins, applied to the checked facts. A draft moving to another base changes its base first, then pushes: the
+  push starts the repo's CI, a base change alone does not. Why: API-4900's session asked whether to stack on
+  trading #197 for a test only #197 seemed to have; the maintainer: "it's a choice, a simple one, does it depend on
+  197? if yes then branch, I shouldn't be telling it that". Its notes.md then said stack on #197, "do not ask again",
+  but main had such a test, so #199 opened on the wrong base, was moved to main after its push, and its CI never ran.
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

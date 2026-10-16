@@ -169,16 +169,18 @@ class Skill(unittest.TestCase):
         self.assertTrue(ticketctl.STOP.startswith("Stop:"), "the words the skill names")
         self.assertEqual(ticketctl.CLAIMED, 3)
 
-    def test_it_never_merges_or_writes_to_jira(self):
+    def test_it_never_merges_and_writes_to_jira_only_on_its_tickets(self):
+        """The maintainer, 2026-10-16: "yes change guard": a comment or a move on its tickets, never In Progress."""
         self.assertNotIn("gh pr merge", self.text)
-        self.assertNotIn("jira-transition", self.text, "PR Watch makes the one move, never the session")
-        self.assertIn("Never write to Jira", self.text)
+        self.assertIn("In Jira, write only a comment or a move, and\n   only on your tickets", self.text)
+        self.assertIn("Never move it to In Progress", self.text, "PR Watch makes that move, never the session")
 
     def test_your_answer_is_steering_a_comment_it_asks_for_included(self):
         self.assertIn("**Your user's answer is steering.**", self.text)
         self.assertIn("unless your user's answer asks for it", self.text, "rule 2 points at it")
         self.assertIn("`## Posted` in `plan.md`", self.text, "what it posted, noted")
-        self.assertIn("`jira-comment.py` too", self.text, "the guard refuses a Jira comment: the text waits in $WORK")
+        self.assertIn("~/.claude/skills/jira-ticket/jira-comment.py <jira_site> <key>", self.text,
+                      "a Jira comment it asks for is posted on its tickets")
 
     def test_neutral(self):
         for personal in ("/Users/", "~/Workspace", "tickets_dir"):

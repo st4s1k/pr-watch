@@ -134,7 +134,7 @@ def _pushes(words, opened, cwd, names, limits):
 
 
 def _jira(words, opened, cwd, names, limits):
-    return jira.refusal(words, limits.get("jira", ""))
+    return jira.refusal(words, limits.get("jira", ""), limits.get("jira_keys", []))
 
 
 def _launchctl(words, opened, cwd, names, limits):

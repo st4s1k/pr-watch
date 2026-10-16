@@ -2325,27 +2325,34 @@ shipped is in `CHANGELOG.md`.
   to you to improve and brainstorm about it" (the design: specs/mytickets-design.png, after a critic and a rival
   designer argued over the first draft: a plan before the build, the PR always a draft, answers on the page).
 - **PR Watch's own sessions run under a guard: no merge, no other branch, no force without the lease, no write
-  elsewhere, no Jira write.** The limits are a PreToolUse hook in the session's `--settings`, not words
-  in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a ticket, a finding or a comment says, the
-  call is refused and the session reads why. It also never deletes a branch (a deleted PR branch closes the PR) or
-  changes one through the API. The own fixer has it from its launch: its worktree and the temp folder are its
-  folders, the PR's branch its own. Told about another PR of its ticket, it gets that PR's worktree and branch too:
-  PR Watch writes them in a file of the session's own (`<state_dir>/devgrants/<session>.json`), outside its folders,
-  and the guard reads that file at each call (bin/devcheckouts.py). The session that implements a ticket has it
-  from its launch too. Its folders are its worktree and its ticket's folder; its own branch has the ticket's key (the
-  claim keeps others off it). A story built as itself also holds the keys of its subtasks, whoever's: PR Watch reads
-  them from Jira at the launch (never from the ticket's folder, which the session writes), so it may push a
-  subtask's branch; a key outside the story stays refused. A subtask's session holds its own key only. Every ticket
-  session's limits name its file in `devgrants/` from its launch, so PR Watch can widen a running guard; its end drops
-  the file. The guard reads plain commands as Bash does; it is no sandbox. A path it cannot tell
-  is refused for a write, and what a script does inside is not seen. A call it cannot read, or fails on, is refused.
-  The session never writes to Jira. Not even the move to In Progress: PR Watch makes that move itself, so the guard
-  allows no Jira write at all.
+  elsewhere, no Jira write but a ticket's comments and moves on its own tickets.** The limits are a PreToolUse hook
+  in the session's `--settings`, not words in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a
+  ticket, a finding or a comment says, the call is refused and the session reads why. It also never deletes a branch
+  (a deleted PR branch closes the PR) or changes one through the API. The own fixer has it from its launch: its
+  worktree and the temp folder are its folders, the PR's branch its own. Told about another PR of its ticket, it gets
+  that PR's worktree and branch too: PR Watch writes them in a file of the session's own
+  (`<state_dir>/devgrants/<session>.json`), outside its folders, and the guard reads that file at each call
+  (bin/devcheckouts.py). The session that implements a ticket has it from its launch too. Its folders are its worktree
+  and its ticket's folder; its own branch has the ticket's key (the claim keeps others off it). A story built as
+  itself also holds the keys of its subtasks, whoever's: PR Watch reads them from Jira at the launch (never from the
+  ticket's folder, which the session writes), so it may push a subtask's branch; a key outside the story stays
+  refused. A subtask's session holds its own key only. Every ticket session's limits name its file in `devgrants/`
+  from its launch, so PR Watch can widen a running guard; its end drops the file. The guard reads plain commands as
+  Bash does; it is no sandbox. A path it cannot tell is refused for a write, and what a script does inside is not
+  seen. A call it cannot read, or fails on, is refused.
+  The session never writes to Jira. Not even the move to In Progress: PR Watch makes that move itself. One exception:
+  the session on a ticket may run the jira-ticket skill's `jira-comment.py` and `jira-transition.py` (with a
+  transition) on its ticket, the ticket's story and the story's subtasks, read from Jira at its launch, and on no
+  other key. `jira-create.py`, `jira-description.py put`, the sync, acli changes and curl or wget writes stay refused.
+  Auto-fix and the reviews keep no Jira write at all; PR Watch's own moves stay as they are.
   Why: a critic and a rival designer argued over the first draft of "Start on a ticket" (specs/mytickets-design.png).
   They put a guard hook in place of words for the limits. The maintainer, 2026-10-09: "I'll leave it up to you to
   improve and brainstorm about it". The subtasks' keys and the file at launch: on 2026-10-15 a story's session built
   its subtask on the subtask's branch, the guard refused the push, and nothing could widen its limits while it ran.
-  The maintainer: "why are you doing my PR Watch app's job?" (the fix belongs in the app).
+  The maintainer: "why are you doing my PR Watch app's job?" (the fix belongs in the app). The exception: on
+  2026-10-16 a ticket's session could not post its questions, close a subtask or move subtasks to Pending, and the
+  maintainer's own session did it by hand. The maintainer: "everything related to PR watch work delegate to the
+  implemenation session from now on", then, asked whether the guard should let it write Jira: "yes change guard".
 
 - **Nobody else on the ticket: PR Watch starts only on a ticket nobody is on, and your claim stops its session.**
   Someone is on a ticket when your PR or a teammate's open PR names its key, or a Claude session of yours is on it.

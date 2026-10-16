@@ -1,6 +1,7 @@
 """Start on a story (storystart.py): its one session takes the first of its To Do subtasks of yours, blockers first,
-then Jira's rank, and the others wait for it; a subtask's key stands for its story; a story someone else has works the
-same; Resume goes first, and a Resume refused starts nothing; a story with no subtask open starts as itself. The
+then Jira's rank, and the others wait for it; a subtask's key stands for its story; a teammate's and nobody's
+subtasks are listed only; a story someone else has, or one whose subtasks are all others' or done, starts nothing and
+says so; a ticket with no subtasks starts as itself; Resume goes first, and a Resume refused starts nothing. The
 story's row has Start while a subtask is fresh, Resume on one whose session ended, none while each one runs or waits
 or someone is on it. On the test kit, with fake acts; seconds."""
 import os
@@ -13,8 +14,9 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
-from tickets import api, claims, pick, read, starts, storystart, work  # noqa: E402
-from test_start import REPOS, Setup, row  # noqa: E402
+from tickets import api, claims, family, move, pick, read, starts, storystart, work  # noqa: E402
+from test_flow import FakeFacts  # noqa: E402
+from test_start import REPOS, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 START = {"label": "Start", "act": "start", "primary": False}
 CLAIM = {"claim": {"by": "a terminal", "at": "2026-10-06T09:00:00Z"}}
@@ -35,6 +37,9 @@ class StartAStory(Setup):
     def go(self, kit, key):
         return storystart.start(kit, self.state, lambda config: {}, self.acts, key)
 
+    def buttons(self):
+        return storystart.buttons(self.state, read.kept(self.state), {})
+
     def test_its_session_starts_on_the_first_subtask_by_blockers_then_rank_and_the_others_wait(self):
         kit = self.kit([story(), sub("ABC-11", blockedBy=["ABC-12"]), sub("ABC-12"), sub("ABC-13")], repos=REPOS[:1])
         self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
@@ -53,18 +58,52 @@ class StartAStory(Setup):
         held = starts.kept(self.state)["ABC-1"]
         self.assertEqual((held["key"], held["waiting"]), ("ABC-11", ["ABC-12"]), "the story's first, by rank")
 
-    def test_a_story_someone_else_has_starts_on_your_subtasks(self):
+    def test_a_teammate_s_story_with_your_to_do_subtask_starts_nothing_and_writes_nothing(self):
         kit = self.kit([sub("ABC-11")], repos=REPOS[:1])
         files.write_json(read.path(self.state), dict(read.kept(self.state),
                                                      family=[dict(story(), assignee="Ana Lopes")]))
-        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
-        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-11")
+        for key in ("ABC-1", "ABC-11"):
+            self.assertEqual(self.go(kit, key), (409, {"ok": False, "message": "Story is Ana Lopes's"}))
+        self.assertEqual((starts.kept(self.state), self.acts.launched, self.jira.calls), ({}, [], []))
+        self.assertEqual(self.buttons(), {}, "no Start: the view gives a held unit none")
+        api.follow(kit, self.state, lambda config: {}, self.acts, FakeFacts())   # the check's moves and next ones
+        self.assertEqual((starts.kept(self.state), self.jira.calls), ({}, []), "nothing moved or started")
 
-    def test_a_story_with_no_subtask_open_starts_as_itself(self):
-        kit = self.kit([row("ABC-8", parent="EPIC-1"), sub("ABC-81", story="ABC-8", status="Done", category="done")],
-                       repos=REPOS[:1])
+    def test_only_your_subtask_starts_and_moves_nothing_goes_to_the_teammate_s_or_nobody_s(self):
+        kit = self.kit([story(), sub("ABC-11")], repos=REPOS[:1], jira_answers={
+            move.issue("ABC-11"): TO_DO, move.issue("ABC-11") + "/transitions": TRANSITIONS})
+        files.write_json(read.path(self.state), dict(read.kept(self.state), family=[
+            dict(sub("ABC-12"), assignee="Ana Lopes"), dict(sub("ABC-13"), assignee="")]))
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        held = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((held["key"], "waiting" in held), ("ABC-11", False), "the others are listed only")
+        files.write_json(starts.path(self.state), {"ABC-1": dict(held, state="started", session="s-11")})
+        move.at_start(kit, self.state)
+        self.assertEqual({path.split("/")[5].split("?")[0] for _, path, _ in self.jira.calls}, {"ABC-11"}, "only yours moves")
+        self.assertEqual(self.jira.calls[-1][2], {"transition": {"id": "21"}})
+
+    def test_a_story_whose_subtasks_are_all_others_or_done_starts_nothing_and_says_so(self):
+        for others in ([dict(sub("ABC-12"), assignee="Ana Lopes")], []):
+            kit = self.kit([story(), sub("ABC-11", status="Done", category="done")], repos=REPOS[:1])
+            files.write_json(read.path(self.state), dict(read.kept(self.state), family=others))
+            self.assertEqual(self.go(kit, "ABC-1"), (409, {"ok": False, "message": "No subtask of yours"}))
+            self.assertEqual((starts.kept(self.state), self.acts.launched), ({}, []))
+            self.assertEqual(self.buttons(), {}, "no Start: the view gives a held unit none")
+        kit = self.kit([story()], repos=REPOS[:1])
+        files.write_json(read.path(self.state), dict(read.kept(self.state), family=[
+            dict(sub("ABC-12"), assignee="Ana Lopes"), dict(sub("ABC-13"), assignee="")]))
+        self.assertEqual(self.go(kit, "ABC-1"), (409, {"ok": False, "message": "No subtask of yours"}))
+
+    def test_a_ticket_with_no_subtasks_starts_as_itself(self):
+        kit = self.kit([row("ABC-8", parent="EPIC-1")], repos=REPOS[:1])
+        self.assertEqual(self.buttons(), {})
         self.assertEqual(self.go(kit, "ABC-8"), (200, {"ok": True}))
         self.assertEqual(starts.kept(self.state)["ABC-8"]["key"], "ABC-8")
+
+    def test_while_the_subtasks_are_not_read_a_ticket_with_none_known_starts_nothing(self):
+        kit = self.kit([row("ABC-8", parent="EPIC-1")], repos=REPOS[:1])
+        files.write_json(read.path(self.state), dict(read.kept(self.state), familyUnread=["ABC-8"]))
+        self.assertEqual(self.go(kit, "ABC-8"), (409, {"ok": False, "message": family.UNREAD}))
 
     def test_resume_goes_first_then_the_fresh_ones_wait_for_it(self):
         kit = self.kit([story(), sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12")],

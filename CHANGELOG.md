@@ -35,6 +35,27 @@ shows it before an update and in "What's new". The sections from before the firs
   `actions.log` still says it ran.
 - **Fixed** `pr-watch-ctl.sh ack` with nothing open now exits 0 and says no ack is needed.
 
+### My tickets lists every subtask of a ticket of yours, whoever has it; PR Watch builds only those assigned to you, one at a time
+- **Changed** My tickets now shows every subtask under each ticket of yours, with its assignee and its status. A
+  subtask nobody has says `Nobody`.
+- **Changed** PR Watch builds only the subtasks assigned to you, one at a time, blockers first. Each one gets its own
+  session and its own PR.
+- **Changed** PR Watch starts nothing on a teammate's or nobody's subtask, and writes nothing to it in Jira. To have
+  one built, assign it to yourself in Jira. Once it is in an active sprint, a check in your working hours takes it
+  after the subtask before it.
+- **Changed** A story whose subtasks are all someone else's, or done, starts nothing. Its row says
+  `No subtask of yours`. A ticket with no subtasks still starts as itself.
+- **Changed** A story someone else has is theirs. PR Watch starts and moves nothing of it, and your subtasks of it say
+  `Story is <name>'s`. A subtask whose session already runs goes on to its draft PR.
+- **Added** A ticket of yours in testing stays yours, whoever tests it. It stays on My tickets, and its session is not
+  stopped as reassigned.
+- **Added** Settings › Tickets has `Testing statuses`. A status with `test` or `QA` in its name counts as testing.
+  Name other statuses there, split by commas.
+- **Fixed** A story with no subtask of yours no longer starts as one session for all its subtasks. On a story with
+  seven unassigned subtasks, PR Watch opened one PR for all of them.
+- **Changed** Once a subtask's PR merged, its session stays open while another subtask of yours waits to come next.
+  That one takes it over. With nothing of yours to come next, the session ends.
+
 ### A ticket's session ends once its PR merged
 - **Fixed** PR Watch's session on a ticket now ends once its PR merged. Before, it ran on, and its row
   said "Implementing" for days.

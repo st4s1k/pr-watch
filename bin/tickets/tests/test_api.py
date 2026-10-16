@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, files  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, fields, read, search, starts  # noqa: E402
+from tickets import api, fields, read, search, starts, testing  # noqa: E402
 from tickets.tests.test_start import SITE, FakeActs, row  # noqa: E402
 import typecheck  # noqa: E402
 
@@ -41,8 +41,9 @@ class Contract(unittest.TestCase):
 class Routes(unittest.TestCase):
 
     def kit(self, signed=("me@example.com", "token")):
-        self.jira = fakes.Jira({fields.FIELDS: [], search.SEARCH: {"issues": [{"key": "API-1", "fields": {"summary": "Fix it"}}],
-                                                                    "isLast": True}}, signed=signed)
+        self.jira = fakes.Jira({fields.FIELDS: [], testing.STATUSES: [],
+                                search.SEARCH: {"issues": [{"key": "API-1", "fields": {"summary": "Fix it"}}],
+                                                "isLast": True}}, signed=signed)
         kit = Kit(config={"jira_site": "https://acme.atlassian.net"}, jira=self.jira).plug(api)
         self.addCleanup(kit.close)
         self.asked = []
@@ -56,9 +57,9 @@ class Routes(unittest.TestCase):
         self.assertEqual((status, got["login"], got["count"], self.jira.calls), (200, True, 0, []), "GET never asks Jira")
         status, got = self.table["POST", api.READ]({}, kit.state_dir)
         self.assertEqual((status, got["count"], got["groups"][0]["rows"][0]["now"]["kind"]), (200, 1, "session"))
-        self.assertEqual(len(self.jira.calls), 2)
+        self.assertEqual(len(self.jira.calls), 4, "the fields, the statuses, your tickets, their subtasks")
         self.table["POST", api.READ]({}, kit.state_dir)
-        self.assertEqual(len(self.jira.calls), 2, "the tab opened again within 5 min: the kept read")
+        self.assertEqual(len(self.jira.calls), 4, "the tab opened again within 5 min: the kept read")
         self.assertEqual(self.asked, [kit.state_dir] * 3)
 
     def test_no_login_asks_nothing(self):

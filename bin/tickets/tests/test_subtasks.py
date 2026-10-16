@@ -20,7 +20,10 @@ from test_start import REPOS, SITE, FakeActs, refs, row  # noqa: E402
 HELD = {"key": "ABC-11", "title": "ABC-11's title", "repo": "api", "why": pick.ONLY, "state": "started",
         "at": "2026-10-06T09:00:00Z", "session": "s-11", "tmux": "pr-watch+dev-api-ABC-1", "build": "x",
         "moved": "Moved to In Progress", "waiting": ["ABC-13", "ABC-12"]}
+S42 = {"id": 42, "name": "Sprint 42", "state": "active", "end": "2026-10-14T15:00:00Z"}
+STORY = row("ABC-1", parent="EPIC-1")                  # the story, yours
 LIST = ("pr", "list")                                  # the fake GitHub's answer to the merge look
+ENDED = "ABC-11: PR #201 merged: PR Watch's session on it ended"   # mergedend.py, once nothing of yours comes next
 
 
 def sub(key, blocked=(), status="To Do", category="new"):
@@ -75,7 +78,7 @@ class MergeLook(unittest.TestCase):
 class Next(unittest.TestCase):
 
     def kit(self, answer, rows=None, held=None):
-        rows = rows or [sub("ABC-11"), sub("ABC-12"), sub("ABC-13")]
+        rows = [STORY, *(rows or [sub("ABC-11"), sub("ABC-12"), sub("ABC-13")])]
         kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1]},
                   answers={LIST: answer, ("api", "graphql"): refs()})
         self.addCleanup(kit.close)
@@ -85,8 +88,8 @@ class Next(unittest.TestCase):
         work.step(self.state, "ABC-11", "pr", kit.clock())
         return kit
 
-    def follow(self, kit, on=None):
-        api.follow(kit, self.state, lambda config: on or {}, self.acts, FakeFacts())
+    def follow(self, kit, on=None, hours=True):
+        api.follow(kit, self.state, lambda config: on or {}, self.acts, FakeFacts(hours))
 
     def test_once_its_pr_merged_the_next_in_order_starts_in_a_new_session(self):
         kit = self.kit([pr(201, "MERGED", "abc-11-void")])
@@ -152,6 +155,98 @@ class Next(unittest.TestCase):
         kept = starts.kept(self.state)["ABC-1"]
         self.assertEqual((kept["key"], "waiting" in kept), ("ABC-13", False))
         self.assertEqual(kit.lines[0], "ABC-12: no longer waits for PR Watch's session on ABC-1: Your session is on it")
+
+    def test_one_assigned_to_you_since_is_taken_after_yours(self):
+        kit = self.kit([], held={name: value for name, value in HELD.items() if name != "waiting"})
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-11", "no PR yet: yours goes on")
+        work.step(self.state, "ABC-11", "pr", kit.clock())
+        kit.github.answers[LIST] = [pr(201, "MERGED", "abc-11-void")]
+        files.write_json(read.path(self.state), dict(read.kept(self.state), rows=[STORY, sub("ABC-11"),
+                                                                                  dict(sub("ABC-12"), sprint=S42)]))
+        before = starts.kept(self.state)["ABC-1"]
+        self.follow(kit, hours=False)
+        self.assertEqual((starts.kept(self.state)["ABC-1"], self.acts.launched), (before, []),
+                         "outside the working hours it waits")
+        self.follow(kit)                                  # ABC-12 was a teammate's: now yours
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["after"], "waiting" in kept), ("ABC-12", "ABC-11", False))
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+
+    def test_one_assigned_to_you_since_waits_for_its_sprint_and_github_is_asked_once(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], rows=[sub("ABC-11"), sub("ABC-12")],
+                       held={name: value for name, value in HELD.items() if name != "waiting"})
+        self.follow(kit)
+        self.follow(kit)
+        self.assertEqual((self.acts.launched, self.acts.closed), ([], []), "in the backlog: no sprint yet, it waits")
+        files.write_json(read.path(self.state), dict(read.kept(self.state), rows=[STORY, sub("ABC-11"),
+                                                                                  dict(sub("ABC-12"), sprint=S42)]))
+        claims.claim(self.state, "ABC-12", "a terminal", kit.clock())
+        self.follow(kit)
+        self.follow(kit)
+        self.assertEqual(self.acts.launched, [], "you claimed it")
+        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 1,
+                         "a backlog one asked GitHub nothing; its PR's merge, once found, is kept")
+        claims.unclaim(self.state, "ABC-12")
+        self.follow(kit)
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 1,
+                         "its PR merged: kept, never asked again")
+
+    def test_when_none_that_waited_may_start_its_session_ends_and_github_is_asked_once(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], rows=[sub("ABC-11"),
+                       sub("ABC-12", status="In Review", category="indeterminate")])
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["state"], "ended")
+        self.assertEqual(self.acts.closed, [("s-11", "its PR #201 merged")])
+        self.assertEqual(kit.lines[-1], ENDED)
+        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 1,
+                         "subtasks.py's look is the one mergedend.py reads")
+
+    def test_a_story_not_read_yet_keeps_its_session_only_while_one_of_yours_may_come(self):
+        alone = {name: value for name, value in HELD.items() if name != "waiting"}
+        for rows, ends in (([sub("ABC-11"), sub("ABC-12")], False),
+                           ([sub("ABC-11", "In Review", "indeterminate")], True)):
+            kit = self.kit([pr(201, "MERGED", "abc-11-void")], held=alone)
+            files.write_json(read.path(self.state), dict(read.kept(self.state), rows=rows))   # no story: a stub
+            self.follow(kit)
+            self.assertEqual(starts.kept(self.state)["ABC-1"]["state"] == "ended", ends, rows)
+
+    def test_a_ticket_whose_subtasks_were_not_read_ends(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], rows=[],
+                       held={name: value for name, value in HELD.items() if name != "waiting"})
+        files.write_json(read.path(self.state), dict(read.kept(self.state), rows=[STORY], familyUnread=["ABC-1"]))
+        self.follow(kit)
+        self.assertEqual(kit.lines, [ENDED], "none of yours can come from a family read")
+
+    def test_a_teammate_s_or_nobody_s_subtask_is_never_taken(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], rows=[sub("ABC-11")],
+                       held={name: value for name, value in HELD.items() if name != "waiting"})
+        files.write_json(read.path(self.state), dict(read.kept(self.state), family=[
+            dict(sub("ABC-12"), assignee="Ana Lopes"), dict(sub("ABC-13"), assignee="")]))
+        self.follow(kit)
+        self.assertEqual((self.acts.launched, kit.lines), ([], [ENDED]), "nothing of yours comes next: it ends")
+
+    def test_a_story_reassigned_while_a_subtask_runs_lets_it_go_on_and_starts_no_next(self):
+        kit = self.kit([], rows=[sub("ABC-11"), sub("ABC-12"), sub("ABC-13")])
+        files.write_json(read.path(self.state), dict(read.kept(self.state), rows=[sub("ABC-11"), sub("ABC-12"),
+                         sub("ABC-13")], family=[dict(STORY, assignee="Ana Lopes")]))
+        work.step(self.state, "ABC-11", "build", kit.clock())
+        unmoved = {name: value for name, value in HELD.items() if name != "moved"}
+        files.write_json(starts.path(self.state), {"ABC-1": unmoved})
+        self.follow(kit)
+        self.assertEqual((starts.kept(self.state)["ABC-1"], self.acts.closed), (unmoved, []),
+                         "its session goes on, and is not moved to In Progress under their story")
+        self.assertEqual(kit.jira.calls, [], "nothing written to Jira")
+        files.write_json(starts.path(self.state), {"ABC-1": HELD})
+        work.step(self.state, "ABC-11", "pr", kit.clock())
+        kit.github.answers[LIST] = [pr(201, "MERGED", "abc-11-void")]
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], "waiting" in kept, self.acts.launched), ("ABC-11", False, []))
+        self.assertEqual(sorted(kit.lines), [ENDED,
+            "ABC-12: no longer waits for PR Watch's session on ABC-1: story is Ana Lopes's",
+            "ABC-13: no longer waits for PR Watch's session on ABC-1: story is Ana Lopes's"])
 
     def test_no_jira_login_follows_nothing(self):
         kit = self.kit([pr(201, "MERGED", "abc-11-void")])

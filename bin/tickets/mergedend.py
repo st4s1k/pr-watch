@@ -2,7 +2,8 @@
 "pr" whose draft PR merged (prs.py) ends once the merge is older than a review pass's stay-open time (Settings'
 auto_review.stay_open_minutes), as a pass's window does. Its window closes, its record is kept "ended" with why
 (starts.py), and actions.log says "ABC-11: PR #201 merged: PR Watch's session on it ended". A story whose subtasks wait
-for it is left to subtasks.py: the next one takes its session. A PR still open, closed, or GitHub down: nothing."""
+for it (subtasks.waits(): one in its line, or one assigned to you since that waits for its sprint or the working hours)
+is left to subtasks.py: the next one takes its session. A PR still open, closed, or GitHub down: nothing."""
 from __future__ import annotations
 
 import sys
@@ -12,7 +13,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
 from settings import api as settings  # noqa: E402
-from tickets import pick, prs, start, starts, work  # noqa: E402
+from tickets import prs, read, start, starts, subtasks, work  # noqa: E402
 
 WHY = "its PR #{number} merged"                       # the record's "error", and the window's end
 
@@ -25,24 +26,22 @@ def stay_open(config: dict) -> timedelta:
         return timedelta(minutes=settings.AUTO_DEFAULTS["stay_open_minutes"])
 
 
-def merged(host: Host, config: dict, state_dir: str, record: dict) -> dict | None:
-    """{"number", "state", "mergedAt"} of the record's ticket's PR once it merged, else None."""
-    said = work.record(state_dir, record["key"])
-    if said.get("step") != work.PUSH or said.get("stopped"):
-        return None
-    repo = pick.watched(config, record.get("repo"))
-    found = prs.over(host, repo, record["key"], said.get("stepAt") or "") if repo else None
+def merged(config: dict, state_dir: str, record: dict, reads: prs.Reads) -> dict | None:
+    """{"number", "state", "mergedAt"} of the record's ticket's PR once it merged, else None. reads: this check's looks
+    at GitHub."""
+    found = subtasks.pr_over(config, state_dir, record, reads)
     return found if found and found["state"] == "merged" else None
 
 
-def end(host: Host, state_dir: str, acts: start.Acts) -> None:
-    """Each running session whose ticket's PR merged its stay-open time ago or more ends; one line each."""
-    config, now = start.config_of(host, state_dir), host.clock()
-    stay = stay_open(config)
+def end(host: Host, state_dir: str, acts: start.Acts, reads: prs.Reads | None = None) -> None:
+    """Each running session whose ticket's PR merged its stay-open time ago or more ends, unless a subtask of yours
+    waits for it; one line each. reads: this check's looks at GitHub (prs.Reads), shared with subtasks.follow()."""
+    config, now, reads = start.config_of(host, state_dir), host.clock(), reads or prs.Reads(host)
+    kept, worked, stay = read.kept(state_dir), work.worked(state_dir), stay_open(config)
     for story, record in starts.kept(state_dir).items():
-        if record.get("state") != "started" or record.get("waiting") or not record.get("key"):
+        if record.get("state") != "started" or not record.get("key") or subtasks.waits(kept, story, record, worked):
             continue
-        found = merged(host, config, state_dir, record)
+        found = merged(config, state_dir, record, reads)
         at = _merged_at(found) if found else None
         if not found or (at and now < at + stay):
             continue

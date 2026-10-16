@@ -69,7 +69,8 @@ class Settings(unittest.TestCase):
         self.addCleanup(kit.close)
         api.register(kit)
         self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_ready": False,
-                                                     "build_max_points": 3, "at_once": 1, "in_progress_at_start": True})
+                                                     "build_max_points": 3, "at_once": 1, "in_progress_at_start": True,
+                                                 "testing_statuses": ""})
 
     def test_in_progress_when_it_starts_is_on_unless_it_says_false(self):
         self.assertEqual([flow.moves({"tickets": block}) for block in ({}, {"in_progress_at_start": "no"},

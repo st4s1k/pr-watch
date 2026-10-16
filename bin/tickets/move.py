@@ -5,7 +5,8 @@ moves; to the transition whose target is named In Progress, else the first whose
 status category "indeterminate"). Its words stay in the start's "moved": one move per start, none for Build it, Stop,
 an ended session or a Resume of a start that moved. A Jira call that failed keeps nothing: it shows in the Errors
 panel, and the next check tries again. PR Watch's own code makes the move, never a session or a prompt. Off with
-Settings › Tickets' In Progress when it starts (flow.moves()). One line in actions.log (Activity)."""
+Settings › Tickets' In Progress when it starts (flow.moves()). A subtask of a story that is not yours (family.foreign())
+never moves: its session goes on, but PR Watch writes nothing there. One line in actions.log (Activity)."""
 from __future__ import annotations
 
 import sys
@@ -13,7 +14,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import jira  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import failures, flow, read, search, starts  # noqa: E402
+from tickets import failures, family, flow, read, search, starts  # noqa: E402
 
 DOING = "indeterminate"                                # Jira's status category of the work in progress
 TARGET = "in progress"                                 # the target status preferred, by its name
@@ -51,12 +52,13 @@ def to_in_progress(host: Host, site: str, state_dir: str, key: str) -> str:
 def at_start(host: Host, state_dir: str) -> None:
     """After each check: each start whose session runs and made no move yet moves its ticket (to_in_progress()), its
     words kept in its record's "moved"; a failed Jira call keeps nothing and goes to the Errors panel until a later
-    check moves it. Nothing while Settings' switch is off."""
+    check moves it. Nothing while Settings' switch is off, nor under a story someone else has."""
     config = dict(host.config(), state_dir=state_dir)
     if not flow.moves(config):
         return
+    theirs = family.foreign(read.kept(state_dir))
     for story, record in starts.kept(state_dir).items():
-        if record.get("state") != "started" or "moved" in record:
+        if record.get("state") != "started" or "moved" in record or story in theirs:
             continue
         what = FAILED.format(key=record["key"])
         try:

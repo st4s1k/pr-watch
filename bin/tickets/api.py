@@ -27,8 +27,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, claims, dialog,  # noqa: E402
                      dialogpick, extraprompt, failures, family, fields, flow, instructions, keys, left, mergedend,
-                     move, mysession, own, pick, plan, read, repomove, rules, search, skillload, start, starts, stop,
-                     storystart, subtasks, view, who, work as ticketwork)
+                     move, mysession, own, pick, plan, prs, read, repomove, rules, search, skillload, start, starts,
+                     stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -76,7 +76,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     found = who.facts(state_dir, on(config))
     shown = own.lines(state_dir, found, acts.prompted, flow.on(config, flow.READY), acts.dialog)
     mine = {**autoplan.queued(config, state_dir, kept, found), **shown}
-    menus = mysession.menus(state_dir, [head for head, _ in family.opened(kept)], found, acts.runs)
+    menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
     return dict(view.view(kept, login, found, host.clock(), mine, menus, heads), flow=flow.switches(config))
 
@@ -205,11 +205,12 @@ def rules_lines(state_dir: str, key: str | None, repo: str) -> list:
 def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, facts: Facts) -> None:
     """After each check of the watcher, with a Jira login: the sessions of PR Watch's that ended (start.sweep()),
     then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits
-    for it (subtasks.py), then each session whose ticket's PR merged ends after the stay-open time (mergedend.py), then
-    each start whose session runs moves its ticket to In Progress (move.at_start(), also outside the working hours).
-    Then My tickets' flow, each step while its switch is on and inside the working hours: Build (autobuild.py), Ready
-    (autoready.py), then Plan (autoplan.py). on, acts: as answer()'s; facts: Facts. Never
-    raises: each step that breaks goes to the Errors panel on its own, and the others still run."""
+    for it, or, inside the working hours, one of an active sprint assigned to you since (subtasks.py), then each session
+    whose ticket's PR merged ends after the stay-open time (mergedend.py), then each start whose session runs moves its
+    ticket to In Progress (move.at_start(), also outside the working hours). Then My tickets' flow, each step while its
+    switch is on and inside the working hours: Build (autobuild.py), Ready (autoready.py), then Plan (autoplan.py). on,
+    acts: as answer()'s; facts: Facts. Never raises: each step that breaks goes to the Errors panel on its own, and
+    the others still run."""
     config = dict(host.config(), state_dir=state_dir)
     try:
         if not read.signed(host, config):
@@ -218,8 +219,9 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     except Exception as failure:                          # a broken file, the clock: the next check tries again
         failures.failed(host, state_dir, FOLLOW, failure)
         return
-    for what, step in ((FOLLOW, lambda: subtasks.follow(host, state_dir, on, acts)),
-                       (MERGED, lambda: mergedend.end(host, state_dir, acts)),
+    reads = prs.Reads(host)                               # each ticket's PR asked once this check
+    for what, step in ((FOLLOW, lambda: subtasks.follow(host, state_dir, on, acts, working, reads)),
+                       (MERGED, lambda: mergedend.end(host, state_dir, acts, reads)),
                        (MOVE, lambda: move.at_start(host, state_dir)),
                        (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
                        (BROKE.format(step="Ready"), lambda: autoready.ready(host, state_dir, on, facts, working)),

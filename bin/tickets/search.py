@@ -1,20 +1,24 @@
 """Your Jira tickets: every issue assigned to you, done or not, in Jira's rank, read through /rest/api/3/search/jql (the
 old /search is retired) page by page with its nextPageToken: every one, cut only at a hard limit of PAGES pages. Each
 issue becomes one row of facts (row()); the tab's words are view.py's. What acts on a ticket (Plan, Build, Start)
-takes the ones not done (not_done()). One more search reads the stories of your open subtasks and all their subtasks,
-with whose each one is (family()): the tab draws a story's subtasks under it, for the grouping only. subtasks() reads
-one story's subtasks, whoever's, for the guard of PR Watch's session on it (bin/ticketstart.py)."""
+takes the ones not done (not_done()). More searches, one per CHUNK tickets, read the stories of your open subtasks
+and the subtasks of those and of your open tickets, whoever's, with whose each one is (family()): the tab draws every subtask under its
+ticket, and family.py tells from them what may start. subtasks() reads one story's subtasks, whoever's, for the guard
+of PR Watch's session on it (bin/ticketstart.py). My tickets' own search is testing.jql(): your tickets in testing
+stay yours."""
 from __future__ import annotations
 
 import sys
 from datetime import datetime, timezone
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import jira  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import keys  # noqa: E402
 
-JQL = "assignee = currentUser() ORDER BY Rank ASC"
-FAMILY = "key in ({keys}) OR parent in ({keys}) ORDER BY Rank ASC"   # stories and their subtasks
+FAMILY = "{stories}(parent in ({parents}) AND issuetype in subTaskIssueTypes()) ORDER BY Rank ASC"   # and subtasks
+STORIES = "key in ({keys}) OR "                       # FAMILY's stories of your open subtasks
+CHUNK = 100                                            # tickets per FAMILY search: a JQL of bounded length
 SUBTASKS = "parent = {key} ORDER BY Rank ASC"          # one story's subtasks
 SEARCH = "/rest/api/3/search/jql"
 PAGE = 100                                             # issues per page: Jira's most
@@ -27,8 +31,8 @@ TODO = "new"                                           # a status category: not 
 PROGRESS = "indeterminate"                             # a status category: started (In Progress, In Review)
 
 
-def issues(host: Host, site: str, ids: dict, jql: str = JQL, more: tuple = ()) -> list:
-    """Every issue of yours (or of `jql`), in rank order, with the fields a row needs and `more`. Raises core/jira.py's
+def issues(host: Host, site: str, ids: dict, jql: str, more: tuple = ()) -> list:
+    """Every issue of `jql` (My tickets': testing.jql()), in rank order, with the fields a row needs and `more`. Raises core/jira.py's
     Failed."""
     wanted = list(BASE) + list(more) + ([ids["sprint"]] if ids.get("sprint") else []) + list(ids.get("points") or [])
     found, token = [], None
@@ -130,15 +134,29 @@ def stories(rows: list) -> list:
     return list(dict.fromkeys(story(row) for row in not_done(rows) if story(row)))
 
 
-def family(host: Host, site: str, ids: dict, rows: list) -> list:
-    """The stories of your open subtasks and their subtasks that are not yours, as rows (row()) with "assignee", whose
-    it is ("" for nobody): one search, every page; [] with no subtask of yours open. Raises core/jira.py's Failed."""
-    keys, yours = stories(rows), {one["key"] for one in rows}
-    if not keys:
-        return []
-    found = issues(host, site, ids, FAMILY.format(keys=", ".join(keys)), ("assignee",))
+def parents(rows: list) -> list:
+    """The keys whose subtasks family() reads: the stories of your open subtasks, then your tickets not done that are
+    no subtask, each once, in rank order."""
+    return list(dict.fromkeys([*stories(rows), *(row["key"] for row in not_done(rows) if not row.get("subtask"))]))
+
+
+def family(host: Host, site: str, ids: dict, rows: list) -> tuple:
+    """(rows, unread, failure): the stories of your open subtasks, and the subtasks of those and of your tickets not
+    done, that are not yours, as rows (row()) with "assignee", whose it is ("" for nobody), a search per CHUNK tickets,
+    every page; unread: the keys of parents() whose search failed (a key Jira refuses fails its own CHUNK only), and
+    the first failure (core/jira.py's Failed), None when all were read."""
+    wanted, asked, yours = set(stories(rows)), parents(rows), {one["key"] for one in rows}
+    found, unread, failure = [], [], None
+    for at in range(0, len(asked), CHUNK):
+        part = asked[at:at + CHUNK]
+        heads = [key for key in part if key in wanted]
+        jql = FAMILY.format(stories=STORIES.format(keys=", ".join(heads)) if heads else "", parents=", ".join(part))
+        try:
+            found += issues(host, site, ids, jql, ("assignee",))
+        except jira.Failed as failed:
+            unread, failure = unread + part, failure or failed
     return [dict(row(issue, site, ids), assignee=((issue.get("fields") or {}).get("assignee") or {}).get("displayName")
-                 or "") for issue in found if issue["key"] not in yours]
+                 or "") for issue in found if issue["key"] not in yours], unread, failure
 
 
 def subtasks(host: Host, site: str, key: str) -> list:

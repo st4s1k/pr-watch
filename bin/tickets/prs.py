@@ -31,13 +31,13 @@ def _opened_after(pr: dict, since: str) -> bool:
 
 
 def over(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
-    """{"number", "state": "merged" or "closed"} of the newest PR of yours whose branch names `key`, opened after
-    `since` (the step "pr"'s time), once it is no longer open; None while it is open, when there is none, or when
-    GitHub did not answer (the next check asks again). repo: a watched repo of the config ({name, repo:
-    "owner/name", host})."""
+    """{"number", "state": "merged" or "closed", and "mergedAt" when GitHub gives it} of the newest PR of yours whose
+    branch names `key`, opened after `since` (the step "pr"'s time), once it is no longer open; None while it is open,
+    when there is none, or when GitHub did not answer (the next check asks again). repo: a watched repo of the config
+    ({name, repo: "owner/name", host})."""
     try:
         listed = host.github.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--author", "@me", "--state", "all",
-                                "--search", key, "--json", "number,state,headRefName,createdAt",
+                                "--search", key, "--json", "number,state,headRefName,createdAt,mergedAt",
                                 "--limit", str(LISTED)) or []
     except Exception:                                     # GitHub did not answer: the next check asks again
         return None
@@ -47,4 +47,7 @@ def over(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
         return None
     newest = max(mine, key=lambda pr: int(pr["number"]))
     state = (newest.get("state") or "").lower()
-    return {"number": int(newest["number"]), "state": state} if state in OVER else None
+    if state not in OVER:
+        return None
+    return {"number": int(newest["number"]), "state": state,
+            **({"mergedAt": newest["mergedAt"]} if newest.get("mergedAt") else {})}

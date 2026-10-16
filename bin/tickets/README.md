@@ -21,9 +21,11 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 
 - From core: `core.jira` through the host (`login`, `call`; the fake in tests), `core.files` (files written whole),
   `core.clock` (stamps, "14:41", "Tue 14 Oct"), `core.log` (`one_line`).
+- From settings: `AUTO_DEFAULTS` (a review pass's stay-open time, when the config has none).
 - From the host: `check` (after each check of the watcher), `jira` (the reads, the move once a session starts, and the
   look before the push), `github` (`gh`: the branches on origin, and whether a subtask's PR is over), `log`
-  (actions.log: Start, Build it, the move, a session that ended, a stop before the push, the next subtask), `report` /
+  (actions.log: Start, Build it, the move, a session that ended or whose PR merged, a stop before the push, the next
+  subtask), `report` /
   `recovered` (the Errors panel, sources "Jira" and "My tickets").
 - From the dashboard, for the tab: `on(config)`, who is on each ticket from its side, `{key: {kind: what}}`: `"pr":
   {repo, number}` for your PR that names the key, `"session": its name` for a Claude session of yours on it,
@@ -51,7 +53,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
 | `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card), `POST /api/tickets/choose` (`{"key", "id", "question", "choice"}`: a choice of the dialog in its window, `dialogpick.py`) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
 | `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
-| `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then My tickets' flow inside the working hours, Build, Ready, then Plan (`autobuild.py`, `autoready.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
+| `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then each session whose PR merged ends after the stay-open time (`mergedend.py`); then My tickets' flow inside the working hours, Build, Ready, then Plan (`autobuild.py`, `autoready.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`). It clears a question this run of the session asked, never one asked before its start |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
@@ -194,6 +196,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   starts in a new session in the same worktree, as the guard names one ticket; the one before ends first. A waiting
   one that is no longer To Do, yours, or free drops out, with why in Activity. A session that ended before its PR
   holds nothing: Start on another subtask starts it, and the rest still wait.
+- **Its PR merged, its session ends** (`mergedend.py`): after each check, a running session at step `pr` whose draft
+  PR merged ends once the merge is older than a review pass's stay-open time (`auto_review.stay_open_minutes`,
+  default 30). Its window closes, its record is "ended" with "its PR #201 merged", and Activity says "ABC-11: PR
+  #201 merged: PR Watch's session on it ended". One with subtasks waiting is left to the next subtask, above.
 - **Before the push** (`step <KEY> pr`), Jira is asked whether the ticket is still yours (`left.py`). Reassigned,
   moved to Done, or out of the active sprint it was in at its start: the session stops there, its branch, worktree
   and plan stay, and the row says "Stopped before the push: reassigned to Ana". Jira down or no login: the kept read

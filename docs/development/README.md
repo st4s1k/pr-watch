@@ -22,6 +22,10 @@ TEST_JOBS=1 tests/run.sh          # one job at a time
 - **Side by side**: each test class runs in parts of 6 tests (12 for a class with a shared `setUpClass`, which runs
   once per part), one job per part, as many jobs at once as the Mac has CPU cores minus one (`TEST_JOBS` sets another
   number). Each job's output comes whole, in a fixed order; a failed one's at the end.
+- **Classes that only read**: a class whose tests only read (`ReadOnly`, `tests/readonly.py`) makes its sandbox and
+  starts its dashboard once in `setUpClass` and runs as one part. After each of its tests, the sandbox's files and the
+  changes the fakes were asked for must be as they were: a test that writes fails, naming what it changed, and goes in
+  a class with a sandbox per test.
 - **Compiled once**: Python modules are compiled once at the start of a run, into a folder of the run that every test
   process reads (`tests/bytecode.py`). Each sandbox has a fresh HOME, and Apple's python3 keeps its bytecode cache
   in HOME: without the shared folder, each process compiled everything it imported again.

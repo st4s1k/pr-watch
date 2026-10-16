@@ -11,6 +11,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
 import browser  # noqa: E402
 import test_components  # noqa: E402  (its long bands' fixture, LONG)
+from readonly import ReadOnly  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 LONG = test_components.Components.LONG                  # setLong(): six PRs in Author's turn, one line each
@@ -32,14 +33,14 @@ def is_card(id_):
 
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
-class Carets(unittest.TestCase):
+class Carets(ReadOnly):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
         cls.addClassCleanup(cls.box.close)
         installed = cls.box.install()
         assert installed.returncode == 0, installed.stdout + installed.stderr
-        _, cls.base, cls.token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        cls.serve(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
 
     def page(self, path, ready):
         page = browser.Browser(self.box)

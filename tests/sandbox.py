@@ -263,6 +263,12 @@ class Sandbox:
             raise RuntimeError(f"server did not print its URL: {line!r}")
         return proc, found.group(1), found.group(2)
 
+    def serve(self, *args, env=None):
+        """start_server(), then its own start waited out (settled()): (process, base URL, token, the page's URL)."""
+        proc, base, token = self.start_server(*args, env=env)
+        self.settled(base, token)
+        return proc, base, token, f"{base}/?t={token}"
+
     @staticmethod
     def settled(base, token, quiet=2):
         """Waits until a server's own start is over (the marks it tidies): its event stream says nothing for `quiet`

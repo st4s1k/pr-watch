@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.174.7 · 2026-10-16
 
+### A test class that only reads starts its dashboard once
+- **Changed** Nothing changes for you, only the tests. A test class whose tests only read now shares one sandbox
+  and one dashboard (`ReadOnly`, `tests/readonly.py`). `tests/run.sh` runs that class as one part.
+- **Changed** After each test of such a class, the sandbox's files and the changes asked of the fakes must be as
+  they were. A test that writes fails and names each change, such as `made: state/ui.json` or
+  `mutations.log: POST repos/acme/api/issues/209/comments`.
+- **Changed** `test_carets.Carets`, `test_components.Components`, `test_native.Page` and `test_server.Dashboard`
+  are such classes now. Their four tests that write moved to classes with a sandbox per test.
+
 ### Ready asks a reviewer, and a push asks again whoever it lost
 - **Added** Ask for reviewers: when GitHub asked nobody on a PR Ready marked ready, PR Watch asks one recent reviewer.
   Reviewers of the repo's last 30 days take turns. A bot or you is never asked.

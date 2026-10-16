@@ -14,6 +14,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 import browser  # noqa: E402
+from readonly import ReadOnly  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
 with open(os.path.join(REPO, "dashboard", "theme.js"), encoding="utf-8") as source:   # every family and mode, Autos too
@@ -82,14 +83,14 @@ MERGED_PAGE = """window.posted = []; window.realPost = api.post; window.realLoad
 
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
-class Components(unittest.TestCase):
+class Components(ReadOnly):
     @classmethod
     def setUpClass(cls):
         cls.box = Sandbox()
         cls.addClassCleanup(cls.box.close)
         installed = cls.box.install()
         assert installed.returncode == 0, installed.stdout + installed.stderr
-        _, cls.base, cls.token = cls.box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        cls.serve(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
 
     # opens the row of the Open part (ui/mineopen/) that holds what q finds, and the settled fold around it
     OPEN_ROW = ("(q => { const e = document.querySelector(q), f = e && e.closest('.mofold'), i = e && e.closest('.moitem');"
@@ -304,30 +305,6 @@ class Components(unittest.TestCase):
         self.assertEqual(page.js(layout), [1, "none"], "the gallery's 340 px: one column")
         page.js("document.querySelectorAll('.gstate').forEach(f => f.style.width = '720px'); 0")
         self.assertEqual(page.js(layout), [2, "flex"], "with room: two columns, the captions")
-
-    def test_the_repos_list_renders_only_its_own_changes_and_a_refused_switch_goes_back(self):
-        """The Repos list is the first component: the page's read puts its slice in the store; an unchanged slice
-        renders nothing, a changed one only the list; a switch the server refuses shows the server's state again."""
-        page = self.dashboard()
-        name = page.js("document.querySelector('#repoList input[data-auto-repo]').dataset.autoRepo")
-        box = f"document.querySelector('#repoList input[data-auto-repo=\"{name}\"]')"
-        repo = f"state.repos.find(r => r.name === {name!r})"
-        # one call each: the page's own read cannot come in between
-        self.assertEqual(page.js(f"window.draws = 0; store.subscribe('repos', () => draws++); draws = 0; render(); render();"
-                                 f" const same = draws; {repo}.autoReview = false; render();"
-                                 f" const changed = draws, shown = {box}.checked; {repo}.autoReview = true; render();"
-                                 f" [same, changed, shown, draws]"), [0, 1, False, 2],
-                         "the same slice renders nothing; a changed one renders, at once (a test reads the new DOM)")
-        page.js("window.realPost = api.post; api.post = async () => ({ok: false, message: 'refused'}); 0")
-        self.addCleanup(lambda: page.js("api.post = realPost; 0"))
-        before = page.js(f"{box}.focus(); draws")
-        page.click(f'#repoList input[data-auto-repo="{name}"]')
-        page.wait(f"draws > {before} && {box}.checked === true")
-        self.assertEqual(page.js("document.activeElement.dataset.autoRepo"), name, "the switch keeps the focus")
-        page.js("api.post = realPost; 0")
-        page.click(f'#repoList input[data-auto-repo="{name}"]')
-        page.wait(f"{repo}.autoReview === false")
-        self.assertFalse(page.js(f"{box}.checked"))
 
     def test_the_repos_slice(self):
         """The rows the list shows: one repo's tab or all, the ones with an error first, "as of" only when stale."""
@@ -3744,6 +3721,45 @@ class Components(unittest.TestCase):
                                              " {open: r.open + 1})))"), 16)
         panel = self.page("/panel", "!!state && document.body.classList.contains('panel')")
         self.assertLessEqual(self.best(panel, "render()"), 80)
+
+
+@unittest.skipUnless(browser.available(), "Google Chrome is not installed")
+class ReposSwitch(unittest.TestCase):
+    """The Repos list's switch as Components draws it, in a sandbox of its own: its press saves the repo's Automatic
+    review, and a Components test after it would read it."""
+
+    def setUp(self):
+        self.box = Sandbox()
+        self.addCleanup(self.box.close)
+        installed = self.box.install()
+        self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
+        _, self.base, self.token, _ = self.box.serve(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+
+    page, dashboard = Components.page, Components.dashboard
+
+    def test_the_repos_list_renders_only_its_own_changes_and_a_refused_switch_goes_back(self):
+        """The Repos list is the first component: the page's read puts its slice in the store; an unchanged slice
+        renders nothing, a changed one only the list; a switch the server refuses shows the server's state again."""
+        page = self.dashboard()
+        name = page.js("document.querySelector('#repoList input[data-auto-repo]').dataset.autoRepo")
+        box = f"document.querySelector('#repoList input[data-auto-repo=\"{name}\"]')"
+        repo = f"state.repos.find(r => r.name === {name!r})"
+        # one call each: the page's own read cannot come in between
+        self.assertEqual(page.js(f"window.draws = 0; store.subscribe('repos', () => draws++); draws = 0; render(); render();"
+                                 f" const same = draws; {repo}.autoReview = false; render();"
+                                 f" const changed = draws, shown = {box}.checked; {repo}.autoReview = true; render();"
+                                 f" [same, changed, shown, draws]"), [0, 1, False, 2],
+                         "the same slice renders nothing; a changed one renders, at once (a test reads the new DOM)")
+        page.js("window.realPost = api.post; api.post = async () => ({ok: false, message: 'refused'}); 0")
+        self.addCleanup(lambda: page.js("api.post = realPost; 0"))
+        before = page.js(f"{box}.focus(); draws")
+        page.click(f'#repoList input[data-auto-repo="{name}"]')
+        page.wait(f"draws > {before} && {box}.checked === true")
+        self.assertEqual(page.js("document.activeElement.dataset.autoRepo"), name, "the switch keeps the focus")
+        page.js("api.post = realPost; 0")
+        page.click(f'#repoList input[data-auto-repo="{name}"]')
+        page.wait(f"{repo}.autoReview === false")
+        self.assertFalse(page.js(f"{box}.checked"))
 
 
 if __name__ == "__main__":

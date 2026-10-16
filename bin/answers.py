@@ -80,9 +80,10 @@ def answer(config, repo_name, number, word, said, why, who, now=None):
         return 1, f"PR Watch told another session about {repo_name} #{number}, not this one: claim it first " \
                   f"({devtell.ctl('claim', repo_name, number)})"
     ids = ids_of(config, repo_name, number, said, word)
-    if not ids:
-        refusal = f"nothing told by that name ({said})" if ids is None else "nothing open to answer"
-        return 1, f"{repo_name} #{number}: {refusal}; known: {', '.join(known(config, repo_name, number)) or 'none'}"
+    if not ids:                                           # nothing open: an ack of a clean report is no error
+        code, refusal = (1, f"nothing told by that name ({said})") if ids is None else \
+            (0 if word == thread.ACK else 1, "nothing open, no ack needed")
+        return code, f"{repo_name} #{number}: {refusal}; known: {', '.join(known(config, repo_name, number)) or 'none'}"
     if word == thread.NOT_MINE and not why.strip():
         return 1, "say why it is not yours, in one line: the person reads it on the card"
     now = now or prwatch.clock()

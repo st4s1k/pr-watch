@@ -224,7 +224,7 @@ def message_text(message):
 
 
 KIND_TOPICS = {thread.COMMENT: {thread.COMMENT}, thread.CHECK: {thread.CHECK},   # a kind about itself, whatever its ids
-               thread.REBASE: set()}                   # a rebase or its skip: nothing to answer
+               thread.REBASE: set(), thread.CLEAR: set()}   # a rebase or its skip, a clean review: nothing to answer
 
 
 def topics(message):
@@ -244,7 +244,7 @@ def carried(repo_name, number, branch, messages, auto, push=False, intro="", fix
     check (its own word, CHECK_ANSWER; only those: no finding's line either). Each ends with the protocol (fixer: to
     PR Watch's own fixer, protocol()). intro: for a session not told about the PR before (opening())."""
     kinds, about = {one.get("kind") for one in messages}, set().union(*(topics(one) for one in messages))
-    if not about:                                       # pr-watch's rebase lines alone: one line, no answer asked
+    if not about:                                       # pr-watch's lines that ask nothing alone: one line, no answer
         return opening(f"{head(repo_name, number, branch)}: " + "; ".join(one["text"] for one in messages), intro)
     alone = thread.PUSH in kinds or not auto and kinds == {thread.SETTLE}
     findings = FINDINGS in about

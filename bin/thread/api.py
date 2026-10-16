@@ -9,7 +9,7 @@ from thread import answers, record  # noqa: E402
 YOU, REVIEW, PR_WATCH, AGAIN = record.YOU, record.REVIEW, record.PR_WATCH, record.AGAIN
 REPLY, RESULT, MARK, SETTLE, PUSH, ASKED = (record.REPLY, record.RESULT, record.MARK, record.SETTLE, record.PUSH,
                                            record.ASKED)
-COMMENT, NUDGE, CHECK, REBASE = record.COMMENT, record.NUDGE, record.CHECK, record.REBASE
+COMMENT, NUDGE, CHECK, REBASE, CLEAR = record.COMMENT, record.NUDGE, record.CHECK, record.REBASE, record.CLEAR
 path, key_of, pr_of, read, of = record.path, record.key_of, record.pr_of, record.read, record.of
 say, asks, threads, waiting = record.say, record.asks, record.threads, record.waiting   # what is said
 asker, questions = record.asker, record.questions

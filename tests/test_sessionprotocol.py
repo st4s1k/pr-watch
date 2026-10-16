@@ -392,14 +392,15 @@ class Protocol(Setup):
         self.assertEqual((code, said), (0, "c14701: yours; the card says you are on it"))
         self.assertEqual(list(self.answers()), ["c14701"], "f1 and f2 untouched")
 
-    def test_an_ack_with_no_id_and_nothing_open_is_refused_and_lists_the_known_ids(self):
+    def test_an_ack_with_no_id_and_nothing_open_is_no_error_and_lists_the_known_ids(self):
+        """An ack of a report with nothing open (bin/threadsays.py) exited 1, and its session spent a round on it."""
         self.told(["f1", "f2"])
         self.settle_findings()
         self.comment(T0 + 5 * MIN)
         teamcomments.say(self.config["state_dir"], "api#199", "T1", teamcomments.FIXED, "renamed it back", "",
                          "2026-10-08T15:00:00Z", seen=14701)   # the session's word on it: no longer open
         code, said = answers.answer(self.config, "api", 199, thread.ACK, "all", "", who("API-12"), T0 + 10 * MIN)
-        self.assertEqual((code, said), (1, "api #199: nothing open to answer; known: f1, f2"))
+        self.assertEqual((code, said), (0, "api #199: nothing open, no ack needed; known: f1, f2"))
         self.assertEqual(self.answers(), {}, "nothing written")
         self.assertNotIn("c14701", self.owners(), "a comment the session said fixed shows its word, not an owner")
         code, said = answers.answer(self.config, "api", 199, thread.NOT_MINE, "", "#199 is API-7's PR",

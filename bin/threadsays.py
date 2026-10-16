@@ -19,8 +19,9 @@ SOURCE = "my PRs"                                      # in the Errors panel
 
 def reviewed(config, repo_name, number, record, now=None):
     """A private review recorded `record`: with the PR's Auto-fix on, its result goes to your side, as pr-watch → you:
-    what is new, fixed and still open, by id (the new ones in its words). Never raises: the review is recorded
-    already, and its pass must end."""
+    what is new, fixed and still open, by id (the new ones in its words). With nothing open it is one line that asks no
+    answer (thread.CLEAR), and a pass at the same head after one told so, with nothing fixed since, tells nothing
+    (told_clear()). Never raises: the review is recorded already, and its pass must end."""
     try:
         if not myprs.auto_fix_on(config, repo_name, number):
             return
@@ -28,18 +29,40 @@ def reviewed(config, repo_name, number, record, now=None):
         new = [item for item in findings if item.get("since") == "new"]
         left = [item for item in findings if item.get("since") != "new"]
         fixed = record.get("fixed") or [] if record.get("previousHead") else []
-        parts = [findingwords.by_id(new)] if new else []
-        parts += [f"Still open: {', '.join(str(item.get('id')) for item in left)}"] if left else []
-        parts += [f"Fixed: {', '.join(str(item.get('id')) for item in fixed)}"] if fixed else []
-        head = str(record.get("head") or "")[:7]
-        text = (f"private review at {head}: {len(new)} new, {len(fixed)} fixed, {len(left)} still open\n\n"
-                + ("\n\n".join(parts) or "Nothing left open."))
-        thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU,
-                   [str(item.get("id")) for item in new], text, now or prwatch.clock(), kind=thread.RESULT)
+        head, state_dir = str(record.get("head") or "")[:7], config["state_dir"]
+        counts = f"private review at {head}: {len(new)} new, {len(fixed)} fixed, {len(left)} still open"
+        if findings:
+            parts = [findingwords.by_id(new)] if new else []
+            parts += [f"Still open: {ids_of(left)}"] if left else []
+            parts += [f"Fixed: {ids_of(fixed)}"] if fixed else []
+            thread.say(state_dir, repo_name, number, thread.PR_WATCH, thread.YOU, [str(item.get("id")) for item in new],
+                       f"{counts}\n\n" + "\n\n".join(parts), now or prwatch.clock(), kind=thread.RESULT)
+        elif not fixed and told_clear(state_dir, repo_name, number, head):
+            prwatch.log_action(state_dir, f"{repo_name} PR {number}: private review at {head}: nothing new, nothing "
+                                          "fixed, nothing open, as told before: your session is not told again")
+        else:
+            thread.say(state_dir, repo_name, number, thread.PR_WATCH, thread.YOU, [],
+                       f"{counts}." + (f" Fixed: {ids_of(fixed)}." if fixed else "") + f" {CLEAR}",
+                       now or prwatch.clock(), kind=thread.CLEAR, head=head)
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: the private review's result did not go to your "
                        f"session: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                        state_dir=config["state_dir"])
+
+
+CLEAR = "Nothing left open: no answer needed."         # a clean review's line ends so: it asks no ack
+
+
+def ids_of(items):
+    """"f1, f2": the findings' ids, as a result names them."""
+    return ", ".join(str(item.get("id")) for item in items)
+
+
+def told_clear(state_dir, repo_name, number, head):
+    """True when the last review result your side was told is a clean one (thread.CLEAR) at this head."""
+    results = [one for one in thread.of(state_dir, repo_name, number).get("log") or []
+               if one.get("to") == thread.YOU and one.get("kind") in (thread.RESULT, thread.CLEAR)]
+    return bool(results) and results[-1].get("kind") == thread.CLEAR and results[-1].get("head") == head
 
 
 def marked(config, repo_name, number, finding, mark, now=None):

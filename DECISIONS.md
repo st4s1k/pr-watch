@@ -2529,8 +2529,10 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-16) a story built as itself, whose session works its subtasks one after another and reports under
   each subtask's key (`bin/tickets/storywork.py`): its row says the newest step among them ("ABC-12 · Plan"); with a
   question open on any of them, "Waits for you · 2" in amber, and the card shows each question under its key with
-  its box, the answer going to the story's session. A step clears only a question its own run asked: one asked
-  before the session's start stays. Claude Code's own question dialog open in its window (AskUserQuestion, read from
+  its box, the answer going to the story's session. A step never clears a question: only your answer takes it, or
+  the session's `pr-watch-ctl.sh unask <KEY> "<why>"` for one answered elsewhere, logged as "<KEY> took back its
+  question: <why>" (the maintainer, 2026-10-16: "yes"; a session had cleared its question with `step <KEY> pr`, as a
+  step wiped any open question). Claude Code's own question dialog open in its window (AskUserQuestion, read from
   its transcript) shows on the card with a button per choice; a click presses the keys that pick it there (Down,
   Enter), and the row says "Waits for you" in amber. A question of several choices has no buttons. The card's part
   is not in the page (`ui/ticketcard/` loads with the tab): `dashboard_bytes` unchanged. Why: on 2026-10-16 a story's

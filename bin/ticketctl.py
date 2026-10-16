@@ -4,10 +4,12 @@
 
     pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr   the step it starts
     pr-watch-ctl.sh ask <KEY> "<question>"                        one question for you; it then waits for your answer
+    pr-watch-ctl.sh unask <KEY> "<why>"                           it takes its open question back, answered elsewhere
     pr-watch-ctl.sh repo <KEY> <repo>                             your user named another watched repo: PR Watch ends
                                                                   this session and starts one there (tickets/repomove.py)
 
-Prints what was kept or done; a key, a step, a question or a repo that is not one: exit 2 and why. A ticket your user claimed
+Prints what was kept or done; a key, a step, a question, a why or a repo that is not one, or unask with no open
+question: exit 2 and why. A ticket your user claimed
 (pr-watch-ctl.sh claim-ticket): exit 3, nothing kept, and the words that tell the session to stop there. So too
 for `step <KEY> pr` on a ticket that left your user since the start, reassigned, Done or out of its sprint: Jira is
 asked first, and the session stops before the push.
@@ -25,7 +27,8 @@ import prwatch  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 SAID = {"step": lambda key, words: f"{key}: step {words}",
-        "ask": lambda key, words: f"{key}: asked; wait for the answer, PR Watch brings it"}
+        "ask": lambda key, words: f"{key}: asked; wait for the answer, PR Watch brings it",
+        "unask": lambda key, words: f"{key}: question taken back"}
 REPO = "repo"                                          # the move to the repo your user named
 CLAIMED = 3                                            # the exit of a ticket your user claimed: the session stops
 STOP = ("Stop: your user claimed {key} ({by}). Run nothing more for it: leave your branch, your folder and the plan as "
@@ -35,7 +38,7 @@ LEFT = ("Stop: {key} is no longer your user's to push: {why}. Push nothing and r
 
 
 def run(state_dir, args, at, acts=None):
-    """(exit code, what to print) for step, ask or repo and their two arguments. acts: what starts the moved session
+    """(exit code, what to print) for step, ask, unask or repo and their two arguments. acts: what starts the moved session
     (bin/ticketstart.py's ACTS by default)."""
     if len(args) != 3 or args[0] not in (*SAID, REPO):
         return 2, __doc__

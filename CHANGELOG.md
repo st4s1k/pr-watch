@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's session takes back a question answered elsewhere
+- **Added** A ticket's session can take back its question once it was answered elsewhere:
+  `pr-watch-ctl.sh unask <KEY> "<why>"`. The question leaves the card, and the log says
+  "<KEY> took back its question: <why>". With no open question, `unask` says so.
+- **Fixed** A step the session reports no longer drops a question you have not answered. Before, any
+  `step` cleared it, so a session could wipe its own question with `step <KEY> pr`.
+- **Changed** The pr-implement and pr-fix skills name `unask` for a question answered elsewhere.
+
 ## v1.174.6 · 2026-10-16
 
 ### PR Watch's session on a ticket picks its own base and never asks you

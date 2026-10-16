@@ -41,7 +41,7 @@ cannot read, or fails on, is refused.
 | Name | What it does | Who calls it |
 |---|---|---|
 | `limits(folders, branches, keys, jira_site, more, ctl_words, jira_keys)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name; `more`: the file of what PR Watch gives it after its launch; `ctl_words`: the only words of `pr-watch-ctl.sh` it may run (none: every word); `jira_keys`: the keys it comments on and moves in Jira (none: no Jira write) | `bin/devhands.py`, `bin/ticketstart.py` |
-| `grown(limits)` | the limits with the folder and branch of each entry of their `more` file, and the words its entry `NOW` names (what the running release gives the session, `bin/sessiongrants.py`), read at each call | `bin/sessionguard.py` |
+| `grown(limits)` | the limits with the folder and branch of each entry of their `more` file, and the words and the ticket's Jira keys its entry `NOW` names (what the running release gives the session, `bin/sessiongrants.py`), read at each call | `bin/sessionguard.py` |
 | `settings(limits)` | the `--settings` JSON for the launch: one PreToolUse hook that runs `bin/sessionguard.py` with the limits | `bin/devhands.py` |
 | `check(call, limits, env)` | why one tool call is refused, `""` when it may run | `bin/sessionguard.py` |
 | `HOOK`, `MATCHER`, `GUARD` | the hook's path, the tools it guards, the start of every refusal | the tests |

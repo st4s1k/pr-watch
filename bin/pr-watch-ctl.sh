@@ -21,6 +21,10 @@
 #                                        Auto-push (bin/fixpush/); off, the settled fixes stay staged for your push
 #                   auto-merge-on | auto-merge-off       Merge (bin/automerge/, off by default): each PR of yours
 #                                        into main is merged once approved and green, with nothing open on its card
+#                   switches <repo> <pr> [--json]        that PR's switches (bin/prswitches.py), read only: one
+#                                        line each, its own value and the Enable switch that holds it ("Auto-push
+#                                        on, but Enable Auto-push is off"); --json: one object for a script; a PR
+#                                        not yours, not open or not read: one line why, exit 1
 #                   mine-review-on | mine-review-off     My PRs' Auto review (bin/minereview.py): your PRs' private
 #                                        reviews start by themselves; off, only Review now starts one
 #                   ticket-plan-on | ticket-plan-off     My tickets' Plan, Build and Ready (bin/tickets/flow.py, off
@@ -114,6 +118,7 @@ status() {
   "$PY" "$HERE/update.py" summary 2>/dev/null || true
   echo "Notifications: $(on_off .pr-watchd.no-notify)"
   "$PY" "$HERE/prwatch.py" auto-review
+  "$PY" -B "$HERE/prswitches.py" status
   "$PY" "$HERE/background.py" list
   echo
   echo "Repos:"
@@ -232,6 +237,7 @@ case "$1" in
   auto-push-off)   "$PY" "$HERE/prwatch.py" set-auto-push false ;;
   auto-merge-on)   "$PY" "$HERE/prwatch.py" set-auto-merge true && check_soon ;;
   auto-merge-off)  "$PY" "$HERE/prwatch.py" set-auto-merge false ;;
+  switches)        shift; "$PY" -B "$HERE/prswitches.py" "$@" ;;
   mine-review-on)  "$PY" "$HERE/prwatch.py" set-mine-review true && check_soon ;;
   mine-review-off) "$PY" "$HERE/prwatch.py" set-mine-review false ;;
   ticket-plan-on|ticket-build-on|ticket-ready-on)       "$PY" "$HERE/prwatch.py" "set-${1%-on}" true && check_soon ;;
@@ -262,6 +268,7 @@ case "$1" in
                echo "       $me shutdown | power-on    off: no checks, reviews or updates, also after a restart"
                echo "       $me notify-on | notify-off"
                echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>|on|off"
+               echo "       $me switches <repo> <pr> [--json]   that PR's switches, read only (Auto-fix, Auto-push, Auto-merge, ...)"
                echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"
                echo "       $me review-now <repo> <pr>     puts that PR in the queue for a background review"
                echo "       $me review-mine <repo> <pr>    a private review of your own PR (nothing on GitHub)"

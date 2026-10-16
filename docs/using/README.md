@@ -162,6 +162,7 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 | Set the working hours | `pr-watch-ctl.sh auto-review-hours 08:00 19:00` |
 | Review one PR now | `pr-watch-ctl.sh review-now web 77` |
 | Review your own PR in private | `pr-watch-ctl.sh review-mine web 78` |
+| See one PR's switches | `pr-watch-ctl.sh switches web 78` (`--json`: one object for a script) |
 | Put the review queue in your order | `pr-watch-ctl.sh queue-order <repo> <pr> ...` (`reset`: the automatic order) |
 | Stop a background review | `pr-watch-ctl.sh review-stop web 77` |
 | Read the logs | `pr-watch-ctl.sh events` / `log` |

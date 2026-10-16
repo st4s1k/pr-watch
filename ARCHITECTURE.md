@@ -301,6 +301,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/pr-watchd.py` | the host | wave 3 (the watcher) |
 | `bin/preparing.py` | `bin/reviews/` | reviews, the rest |
 | `bin/promptwait.py` | `bin/devsession/` | the dev session |
+| `bin/prswitches.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/prwatch.py` | the host | every move-out takes its part |
 | `bin/pullnote.py` | `bin/fixpush/` | Auto-push, the rest |
 | `bin/pushfixes.py` | `bin/fixpush/` | Auto-push, the rest |

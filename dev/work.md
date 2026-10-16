@@ -60,25 +60,28 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-7. **The Sessions card opens, lists, ends and names every session.** *(M · feature)* The maintainer, 2026-10-15: "I want
-   normal, descriptive names/suffixes" (over pr-watch-ef and pr-watch-e0), "I wanna be able to hover and open on these
-   as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up", then
-   "Yes, build it" to this: (1) each row of "Your pr-watch sessions" lights under the pointer and a click opens it live
-   in a Ghostty window, as a runner's row does (register.tsx sessionScript and openSession, runner/follow.py by pid);
-   (2) "+ N other Claude sessions on this Mac" becomes a fold (a blue › with words, folds.ts) that lists them the same
-   way: name, folder, state, age; (3) End on each row asks first, as a runner's End does (prompts.ts endQuestion), and
-   ends only that pid while it is still that session (the agreed live rule: pid runs, its start matches the record);
-   (4) Clean up on the card's title ends every idle session whose name was not given by hand, after one question that
-   lists them; (5) the runners start their sessions named by job with `claude --name`: pr-watch-build, pr-watch-bugfix,
-   pr-watch-tools, pr-watch-docs, pr-watch-triage, pr-watch-doctor (runner/ts/session.ts claudeArgs; the label the
-   runner already passes picks the name); (6) a session whose name Claude Code made up (nameSource "derived", like
-   pr-watch-e0) shows the first words of its first request in place of that name, from its transcript
-   (~/.claude/projects/<folder>/<sessionId>.jsonl, the first user message, cut to the row). Sessions come from Claude
-   Code's session records (hooks/reader/sessions.ts liveRecords). Every line fits from 60 to 140 columns. Tests: each of
-   the six; End never kills a pid whose record no longer matches; Clean up never lists a session named by hand or a
-   busy one. Docs: README's devboard part and specs/devboard.md's Sessions part. Board version: minor.
+7. **The app's queue and bug runners build their items in a cloud session, as the tools runner does.** *(M · feature)*
+   The tools runner does it since 5c78b9a9 (runner/ts/cloud.ts, cloudworld.mjs; specs/cloud-builds.md). The app's two
+   runners (dev/run-queue.sh) have the cloud setting in state/sessions.json but do not read it ("Left" in the spec).
+   The maintainer, 2026-10-16: "yes" to the runners building in the cloud until the included credit expires
+   (November 5). Expected: with a lane's setting on, its build starts `claude --cloud` from pr-watch-work/cloud,
+   waits for cloud/<slug> on the github.com copy, then checks, merges and releases as a local build does; the board's
+   SETTINGS card gets the cloud switch for both lanes. Tests: as the tools runner's (cloud.test.mjs,
+   cloudworld.test.mjs) for each lane.
+8. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
+   Pinned: right after "The tools runner builds its items in a cloud session; this Mac checks, merges and releases them."
+   The maintainer, 2026-10-16: "yes". The cloud trial's report: on unchanged main on Linux, the type check cannot run
+   (devboard/tsconfig.json extends .claude-plugin/types/, which the Linux Claude Code install does not have), 24
+   Python tests fail (the screenshot and mockup tests, the check.sh tests, test_usagetenths, one test_testsjob, one
+   test_toolsrunner), 4 runner tests fail (one tests-job sleep test, three worktree-lock tests), and a
+   node-compile-cache folder left in the temp folder fails the readers part. The full check takes 8.5 minutes, so a
+   cloud build spends 17 minutes on a baseline run and its own.
+   Expected: devboard/check.sh passes on unchanged main in a Linux cloud session. The mod types come from the repo or
+   are fetched; a test that needs macOS (osascript, Ghostty, screenshots) is skipped on Linux and says so in one line;
+   the temp-folder check ignores Node's compile cache.
+   Tests: check.sh in a Linux cloud session on main says ALL BOARD CHECKS PASSED; on this Mac the same tests still run.
 
-8. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+9. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -100,19 +103,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-9. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
-   The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
-   then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
-   mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
-   Auto has no number box. It learns the maintainer's average work day from the last 4 weeks of logs: their own
-   sessions and PR Watch's, never the runners' (usage/builds.py tells those), in % of the week (7.6 % on 2026-10-15),
-   worked out again once a day. It keeps that × the work days left (the work days rule of "Builds may use"); the
-   rest is the builds' even line from now to the reset, as the budget's line; builds wait above it. The menu row:
-   "auto · keeps your 7.6 % a work day, the rest evenly"; the card's line: "you use about 7.6 % a work day · Thu, Fri
-   left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly". gate.json "mode": "auto".
-   Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;
-   the even line; a week with nothing left for builds says "builds wait until Mon 08:00".
-   Pinned: after "Builds may use: one dropdown holds every usage control"
+10. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
+    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
+    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
+    Auto has no number box. It learns the maintainer's average work day from the last 4 weeks of logs: their own
+    sessions and PR Watch's, never the runners' (usage/builds.py tells those), in % of the week (7.6 % on 2026-10-15),
+    worked out again once a day. It keeps that × the work days left (the work days rule of "Builds may use"); the
+    rest is the builds' even line from now to the reset, as the budget's line; builds wait above it. The menu row:
+    "auto · keeps your 7.6 % a work day, the rest evenly"; the card's line: "you use about 7.6 % a work day · Thu, Fri
+    left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly". gate.json "mode": "auto".
+    Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;
+    the even line; a week with nothing left for builds says "builds wait until Mon 08:00".
+    Pinned: after "Builds may use: one dropdown holds every usage control"
+
 
 
 

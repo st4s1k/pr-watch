@@ -39,8 +39,8 @@ also says the newest step among them, *"ABC-12 · Plan"*. When the session asks 
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
 shows the steps, the repo and why, and the criteria.
 Its buttons are **Open terminal** (on the Mac), **Open in Jira** and **Stop**. Stop keeps the branch, the worktree
-and the plan for **Resume**. PR Watch reads Jira after a check, at most every 5 minutes, and when you open the tab.
-It needs the Jira login of Settings, **Jira & references**; without it the tab says *"Connect Jira to see your
+and the plan for **Resume**. PR Watch reads Jira at each check, without making the check wait, and when you open the
+tab. It needs the Jira login of Settings, **Jira & references**; without it the tab says *"Connect Jira to see your
 tickets."* The check after each read looks for branches with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>`
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
 step; `unclaim-ticket <KEY>` lets it go.

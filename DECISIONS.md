@@ -2273,7 +2273,9 @@ shipped is in `CHANGELOG.md`.
 - **My tickets: your Jira tickets, one line each, grouped by where the work is.** A tab after My PRs
   (`#my-tickets`), never in the menu-bar panel, across both columns of the page: a ticket's line needs the room. Jira's
   `assignee = currentUser() AND statusCategory != Done`, through `/rest/api/3/search/jql` with `nextPageToken`, every
-  ticket. Read at a check, at most every 5 min, and at once when the tab opens with an older read; one read kept in
+  ticket. Read at each check, in a process of its own the check never waits for, one read at a time (two checks within
+  30 s read once; a read still running after 2 min is taken over), and at once when the tab opens with a read older
+  than one check; one read kept in
   the state folder, the tab draws it. Field ids found by schema once a day (sprint `gh-sprint`; points
   `jsw-story-points` or the number field named "Story Points"); a field not found hides its column. A heading per
   active sprint, "Sprint 42 · ends Wed 14 Oct · 9"; a closed sprint does not count; then the fold "Later · Sprint 43
@@ -2310,6 +2312,9 @@ shipped is in `CHANGELOG.md`.
   read's `family`): it groups only, nothing acts on it. A Done subtask whose story was not read sits under a row made
   from its parent field. The counts count your tickets. Why: the maintainer, 2026-10-12: "tickets must be grouped by
   parent ticket in my tickets", then "Queue it" to this shape.
+  Then (2026-10-16) Jira is read at each check, not every 5 min: a new ticket shows within a minute. Why: the
+  maintainer, 2026-10-13, on a new ticket assigned to them that took minutes to show: "just make it a part of check
+  job", then "make sure requests are async, to avoid long executions of check".
 - **My tickets colours a status by Jira's kind of status, with a dot before it, and a priority by Jira's arrow.**
   The status category, not the name, so any team's names work: new grey, started blue (a name with "review" purple,
   one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the text's

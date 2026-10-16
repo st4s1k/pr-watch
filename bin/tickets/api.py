@@ -2,7 +2,7 @@
 Start and Build it: PR Watch's own session on a ticket, and its card's Send, choice and Stop (README.md beside it: what
 it takes, what it gives, the files it owns). Its one Jira write: once that session runs, the next check moves the ticket
 from To Do to In Progress (move.py).
-register(host) reads Jira after each check of the watcher, when due (read.py); routes(host, on, acts) are the tab's
+register(host) reads Jira after each check, in its own process (read.py); routes(host, on, acts) are the tab's
 addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
 (`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
 hooks it): a story's next subtask (subtasks.py), the Jira move of each start whose session runs (move.at_start()),
@@ -59,7 +59,8 @@ Gone = extraprompt.Gone                                # extra() with an instruc
 
 
 def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, fresh: bool = False) -> dict:
-    """The tab's answer (view.view()): the kept read, or with `fresh` Jira read first when it is due (the tab opened).
+    """The tab's answer (view.view()): the kept read, or with `fresh` Jira read first when it is older than one check
+    (the tab opened: read.opened()).
     on(config) -> {key: {kind: what}}, who is on each ticket from the dashboard's side (who.py), asked only with a
     Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep()). While Plan is on, the
     tickets it starts next say "Queued · 1st" (autoplan.queued()). "flow": the stepper's three switches
@@ -67,7 +68,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     ticket's of its own, never a subtask's; a story's Start or Resume (storystart.buttons())."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
-    kept = read.fresh(host, config, state_dir) if fresh else read.kept(state_dir)
+    kept = read.opened(host, config, state_dir) if fresh else read.kept(state_dir)
     if kept.get("site") != read.site_of(config):
         kept = {}                                         # another site's read: none of yours
     if not login:
@@ -107,7 +108,7 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
 def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     """{(method, path): handler(request, state_dir) -> (status, answer)}:
         GET  /api/tickets         the tab's answer from the kept read
-        POST /api/tickets/read    the same, Jira read first when its read is EVERY s old: the tab opened
+        POST /api/tickets/read    the same, Jira read first when its read is older than one check: the tab opened
         POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it, a story's subtasks
                                   one at a time (storystart.start())
         POST /api/tickets/build   Build it on {"key"}: its session told
@@ -309,8 +310,8 @@ def open_dialog(transcript: str | None) -> dict | None:
 
 def register(host: Host) -> None:
     """Its block of config.json, "tickets" (My tickets' flow: flow.DEFAULTS). Reads Jira after each check of the
-    watcher, when due and logged in; then, after a read that worked, looks for the branches on origin that name its
-    tickets."""
+    watcher, logged in, in a process of its own (read.at_check()); then, at the first check after a read that worked,
+    looks for the branches on origin that name its tickets."""
     host.on("settings", lambda: {flow.BLOCK: dict(flow.DEFAULTS)})
-    host.on("check", lambda config, state_dir, at: read.fresh(host, config, state_dir))
+    host.on("check", lambda config, state_dir, at: read.at_check(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: branches.fresh(host, config, state_dir))

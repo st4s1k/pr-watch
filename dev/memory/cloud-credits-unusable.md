@@ -1,6 +1,6 @@
 ---
 name: cloud-credits-unusable
-description: "The $250 cloud session credit (expires 2026-11-05) can't serve pr-watch builds; trial dropped 2026-10-10"
+description: "$250 cloud credit (expires 2026-11-05): $77 left on 2026-10-17, ~$15 a build; at $0 cloud bills the plan"
 metadata:
   node_type: memory
   type: project
@@ -22,3 +22,7 @@ and not taken.
 blockers.
 
 2026-10-15: the git host changed for pr-watch itself: the private github.com copy (st4s1k/pr-watch, [[personal-github-copy]]) now exists, so a cloud session can clone it and push a branch there. Team repos (GHES) still can't. The maintainer asked again ("can we use it for the queues?"); offered: cloud builds push a branch to the copy, the local runner checks, merges and releases.
+
+2026-10-17: cloud builds ran since 2026-10-15 (cloud-item.sh, [[cloud-group]]). Credit left: $77 of $250 (~$173 in
+about two days, ~$15 a build). At $0 cloud sessions bill the plan's usage. **How to apply now:** spend the rest on
+M/L items only, ~5 builds; stop starting cloud builds before it runs out, unless the maintainer says otherwise.

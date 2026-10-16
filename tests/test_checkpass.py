@@ -23,6 +23,7 @@ import checkpass  # noqa: E402
 import checkread  # noqa: E402
 import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
+import searchreads  # noqa: E402
 import launches  # noqa: E402
 import passfolder  # noqa: E402
 import permrules  # noqa: E402
@@ -501,7 +502,7 @@ class Reads(unittest.TestCase):
         with mock.patch.object(prwatch, "gh_text", side_effect=lambda host, *args, **kw: logs[args[-1]]) as gh:
             said = checkread.READS["checks-log"](API, ["405400", "--whole"], own)
         path = os.path.join(own, "logs", "run-405400.log")
-        self.assertEqual(said, f"run 405400 has no failed log: its whole log (2 lines) is in {path}: Read and Grep it "
+        self.assertEqual(said, f"run 405400 has no failed log: its whole log (2 lines) is in {path}: Read and grep it "
                                "there.")
         with open(path, encoding="utf-8") as saved:
             self.assertIn("checkout_p99_ms=850", saved.read())
@@ -522,7 +523,7 @@ class Reads(unittest.TestCase):
         with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
             said = checkread.READS["checks-log"](API, ["405537", "--attempt", "2", "--whole"], own)
         path = os.path.join(own, "logs", "run-405537-attempt-2.log")
-        self.assertEqual(said, f"run 405537 attempt 2's whole failed log (2 lines) is in {path}: Read and Grep it "
+        self.assertEqual(said, f"run 405537 attempt 2's whole failed log (2 lines) is in {path}: Read and grep it "
                                "there.")
         self.assertEqual(gh.call_args.args, ("github.com", "run", "view", "405537", "-R", "acme/api", "--attempt",
                                              "2", "--log-failed"))
@@ -558,7 +559,7 @@ class Reads(unittest.TestCase):
         with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
             said = checkread.READS["checks-log"](API, ["405552", "--whole"], own)
         path = os.path.join(own, "logs", "run-405552.log")
-        self.assertEqual(said, f"run 405552's whole failed log (2 lines) is in {path}: Read and Grep it there.")
+        self.assertEqual(said, f"run 405552's whole failed log (2 lines) is in {path}: Read and grep it there.")
         with open(path, encoding="utf-8") as saved:
             self.assertEqual(saved.read(), log + "\n", "the whole log as gh prints it: its time stamps too")
         self.assertEqual(gh.call_args.args, ("github.com", "run", "view", "405552", "-R", "acme/api", "--log-failed"))
@@ -717,7 +718,7 @@ class Session(unittest.TestCase):
         for private in (False, True):
             text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
                                     "/h")
-            self.assertIn("A run's whole failed log, saved in a file of your own folder to Read and Grep: "
+            self.assertIn("A run's whole failed log, saved in a file of your own folder to Read and grep: "
                           "/h/watch-prs.py checks-log api 74 s1 <run> --whole (it prints the file's path; not gh run "
                           "view).", text)
             self.assertNotIn("--log-failed", text, "one spelling for a whole log")
@@ -732,16 +733,19 @@ class Session(unittest.TestCase):
             self.assertFalse(fits(*wrong), wrong)
 
     def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file_and_gh_s_browser(self):
-        """git's reads come with the private review's refusals (bin/gitreads.py), passed at its launch with gh's --web;
-        a conflict pass, which has git's reads but no gh, gets git's refusals only."""
+        """git's reads come with the private review's refusals (bin/gitreads.py), passed at its launch with gh's --web
+        and grep's, rg's and find's (bin/searchreads.py); a conflict pass, which has git's reads but no gh, gets git's
+        and the search refusals only."""
         denied = checkpass.denied_tools(background.spelled)
         self.assertEqual(shortpass.launch_flags(checkpass, background.spelled), ["--disallowedTools", *denied])
         self.assertEqual(denied[:len(gitreads.denied())], gitreads.denied())
         self.assertIn("Bash(git *--output*)", denied, "quoted too: no space before the option")
-        self.assertEqual(denied[len(gitreads.denied()):], ghbrowser.denied(), "the private review's --web refusals")
+        self.assertEqual(denied[len(gitreads.denied()):-len(searchreads.denied())], ghbrowser.denied(),
+                         "the private review's --web refusals")
+        self.assertEqual(denied[-len(searchreads.denied()):], searchreads.denied(), "grep's, rg's and find's")
         conflict = shortpass.module({"conflict": {"files": ["a.py"]}})
         self.assertEqual(shortpass.launch_flags(conflict, background.spelled),
-                         ["--disallowedTools", *gitreads.denied()])
+                         ["--disallowedTools", *gitreads.denied(), *searchreads.denied()])
 
     def test_its_commands_on_the_list_are_the_ones_watch_prs_runs_and_each_read_checks_its_arguments(self):
         self.assertEqual([(shortpasses.command_of(name) or ("none",))[0] for name in checkpass.COMMANDS],
@@ -792,7 +796,7 @@ class Session(unittest.TestCase):
             text = checkpass.prompt({"state_dir": "/s"}, API, 74, "s1", "pr-watch-api-74", "/s/own", private, 20, 30,
                                     "/h")
             for said in ("a timing test (a measured number against a limit",
-                         "the same number in main's earlier runs' logs (checks-log <run> --whole, then Grep its name; "
+                         "the same number in main's earlier runs' logs (checks-log <run> --whole, then grep its name; "
                          "a green run's is its whole log)",
                          'the verdict is "slower since <commit>", the first commit it climbed at, with the numbers '
                          "(850 → 5090 ms): a re-run stays red",

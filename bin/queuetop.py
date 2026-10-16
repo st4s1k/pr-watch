@@ -153,9 +153,9 @@ def review_tools(config, own, here, spelled):
     return reviewtools.allowed_tools(config, own, here, spelled)
 
 
-def review_flags():
+def review_flags(config):
     import reviewtools
-    return reviewtools.launch_flags()
+    return reviewtools.launch_flags(config)
 
 
 def spec_sites():

@@ -18,6 +18,7 @@ import buildcommands  # noqa: E402
 import ghbrowser  # noqa: E402
 import gitreads  # noqa: E402
 import jobfiles  # noqa: E402
+import searchreads  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 
 # Agent: a long wait (a CI run, a teammate, a rebase check) goes to a background agent, held to this same list, so PR
@@ -81,21 +82,23 @@ def writes(folders):
 
 
 def allowed_tools(here, spelled, folders, starts):
-    """The session's whole list: TOOLS and SKILLS, the build and test commands of `starts` (buildcommands.of()), git's
-    reads and GIT, GH, PR Watch's command and scripts in `here` (scripts()), and writing only in `folders`. A path is
-    on it as `spelled` gives it, and double-quoted."""
+    """The session's whole list: TOOLS and SKILLS, the build and test commands of `starts` (buildcommands.of()), grep,
+    rg and find (bin/searchreads.py), git's reads and GIT, GH, PR Watch's command and scripts in `here` (scripts()),
+    and writing only in `folders`. A path is on it as `spelled` gives it, and double-quoted."""
     spelled = quoted_too(spelled)
-    return (list(TOOLS) + [f"Skill({skill})" for skill in SKILLS] + commands(starts) + gitreads.allowed()
+    return (list(TOOLS) + [f"Skill({skill})" for skill in SKILLS] + commands(starts) + searchreads.allowed()
+            + gitreads.allowed()
             + [f"Bash({rule})" for rule in GIT + GH] + scripts(here, spelled) + writes(folders))
 
 
 def denied_tools(spelled, starts):
     """What it may never run, also after an allowed start: a build step that ships (buildcommands.NEVER), a gh write's
-    option of GH_NEVER, git's options that run a command or write a file, gh's --web (-w), which opens the person's
-    browser, and the ticket's fetch into a file (a second argument)."""
+    option of GH_NEVER, git's, grep's, rg's and find's options that run a command or write a file
+    (bin/searchreads.py), gh's --web (-w), which opens the person's browser, and the ticket's fetch into a file (a
+    second argument)."""
     return ([rule for start in starts for word in buildcommands.NEVER for rule in as_word(start, word)]
             + [rule for start, options in GH_NEVER.items() for option in options for rule in as_word(start, option)]
-            + gitreads.denied() + ghbrowser.denied()
+            + gitreads.denied() + searchreads.denied() + ghbrowser.denied()
             + [f"Bash({start} * *)" for start in myprs.fetch_starts(quoted_too(spelled))])
 
 

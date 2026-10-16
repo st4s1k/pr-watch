@@ -76,10 +76,10 @@ class PassFolder(unittest.TestCase):
         path = self.copy(74)
         self.assertEqual(path, os.path.join(self.state, "checkouts", ".passes", "api-74"))
         self.assertEqual(git(path, "rev-parse", "HEAD"), self.head)
-        self.assertEqual(read(os.path.join(path, "app.py")), "the PR's\n", "Read and Grep there show the PR's files")
+        self.assertEqual(read(os.path.join(path, "app.py")), "the PR's\n", "Read and grep there show the PR's files")
         self.assertEqual(git(self.clone, "rev-parse", "HEAD"), self.old, "the clone's own files stay as they are")
         self.assertEqual(passfolder.line(path, self.head, 74),
-                         f"folder: {path}, at the PR's head {self.head[:7]}, so Read and Grep there show the PR's "
+                         f"folder: {path}, at the PR's head {self.head[:7]}, so Read and grep there show the PR's "
                          "files")
 
     def test_a_head_that_cannot_be_fetched_leaves_the_folder_at_main_and_its_line_says_so(self):
@@ -87,7 +87,7 @@ class PassFolder(unittest.TestCase):
         self.assertEqual(git(path, "rev-parse", "HEAD"), self.main, "today's main, not the clone's day")
         said = passfolder.line(path, self.head, 75)
         self.assertEqual(said, f"folder: {path}, at {self.main[:7]}, not the PR's head {self.head[:7]}, so Read and "
-                               "Grep there show other files than the PR's. Read the PR's changes with gh pr diff 75")
+                               "grep there show other files than the PR's. Read the PR's changes with gh pr diff 75")
 
     def test_a_reopened_sessions_folder_comes_back_at_its_head_else_where_a_new_pass_begins(self):
         path = os.path.join(self.state, "checkouts", ".passes", "api-74")

@@ -13,6 +13,7 @@ from typing import Any, Callable, Collection, Dict, Iterable, List, Mapping, Opt
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import commands  # noqa: E402
 from reviews import calls as callrules  # noqa: E402
+from reviews.searchcalls import bash_search  # noqa: E402
 from reviews.steps import REVIEW_STEPS, coloured, plural  # noqa: E402
 
 Call = Tuple[str, Dict[str, Any], str, Any]            # (tool name, its input, the session's folder, its id)
@@ -135,6 +136,24 @@ def described(said: str, roots: Collection[str]) -> Tuple[str, str]:
     return plain(what, roots), plain(why, roots)
 
 
+def searched(name: str, given: Mapping[str, Any], roots: Collection[str]) -> Tuple[str, str]:
+    """The row of the Grep or Glob tool's call `given`, or of the Bash search that stands for it (bash_search(): a
+    folder relative to the session's, the checkout's top); a search of this Mac's other folders is review notes."""
+    pattern, folder = str(given.get("pattern") or ""), str(given.get("path") or "")
+    if folder and not os.path.isabs(folder) and not folder.startswith("~"):
+        inner = os.path.normpath(folder)
+        where: Optional[str] = None if inner.startswith("..") else "" if inner == "." else inner
+        outside = where is None
+    else:
+        where = repo_path(folder, roots) if folder else ""
+        outside = where is None and os.path.normpath(folder) not in roots
+    if outside or LOCAL_PATH.search(pattern) or HOME in pattern:
+        return BOOK, "review notes"
+    verb = "searched the code" if name == "Grep" else "looked for files"
+    what = f'{verb} {"for" if name == "Grep" else "named"} "{pattern[:60]}"' if pattern else verb
+    return "search", what + (f" in {where}" if where else "")
+
+
 def posted(command: str) -> Optional[str]:
     """What a command that writes on GitHub posted, in fixed words (never the text it posted: a finding's text
     belongs on its line)."""
@@ -182,12 +201,7 @@ def act(name: str, given: Mapping[str, Any], roots: Collection[str]) -> Optional
             return "check", "read a long command output again"
         return BOOK, "review notes"
     if name in ("Grep", "Glob"):
-        pattern, folder = str(given.get("pattern") or ""), given.get("path") or ""
-        where = repo_path(folder, roots) if folder else ""
-        if where is None and os.path.normpath(folder) not in roots or LOCAL_PATH.search(pattern) or HOME in pattern:
-            return BOOK, "review notes"
-        verb = "searched the code for" if name == "Grep" else "looked for files named"
-        return "search", f'{verb} "{pattern[:60]}"' + (f" in {where}" if where else "")
+        return searched(name, given, roots)
     if name in ("Agent", "Task"):
         said = str(given.get("description") or "").strip()
         if not said or FINDING_CHECK.search(said):
@@ -216,6 +230,9 @@ def act(name: str, given: Mapping[str, Any], roots: Collection[str]) -> Optional
                           (r"pr-watch-ctl\.sh['\"]?\s+(?!reply\b)\S", "session")):
         if re.search(pattern, command):
             return BOOK, what
+    search = bash_search(command)
+    if search:
+        return searched(*search, roots)
     if re.search(r"watch-prs\.py['\"]?\s+threads\b", command):
         return "check", "read the review threads"
     if re.search(r"\bthreadreply\.py['\"]?\s|pr-watch-ctl\.sh['\"]?\s+reply\b", command):

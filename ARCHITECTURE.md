@@ -328,6 +328,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/reviewtools.py` | `bin/guard/` | the guard, the rest |
 | `bin/rogue.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/scanreport.py` | `bin/failingchecks/` | failing checks, the rest |
+| `bin/searchreads.py` | `bin/guard/` | the guard, the rest |
 | `bin/selfcarry.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfmark.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfnews.py` | `bin/myprs/` | My PRs, the rest |

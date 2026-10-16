@@ -135,7 +135,8 @@ class PrivateReview(unittest.TestCase):
         refs = shlex.quote(os.path.join(APP, "refs.py"))
         said = " ".join(prompt.split())
         for words in ("gh pr view, diff, checks and list, gh run view and list", "no git -C: git runs here",
-                      "not git grep or a Bash grep: the Grep tool (also for the ticket and the review records)",
+                      "not git grep: search with grep or rg in Bash (or the Grep tool where there is one), ticket and "
+                      "records too, find files with find (or Glob)",
                       f"the reference repos only through {refs} (sync first",
                       "a backslash before a space (quote that argument)"):
             self.assertIn(words, said)
@@ -306,15 +307,20 @@ class KeptOff(unittest.TestCase):
                 background.refused(config, record)
         return {call.kwargs["detail"]: (call.args[1], call.kwargs["fix_hint"]) for call in report.call_args_list}
 
-    def test_a_refused_git_grep_or_bash_grep_is_info_that_names_the_grep_tool(self):
+    def test_a_refused_git_grep_is_info_that_names_the_grep_tool(self):
         hint = "Nothing to add to the list: the Grep tool does the same. The session went on without it, or found " \
                "another way."
-        self.assertEqual(self.told(self.GIT_GREP, self.GREP),
-                         {self.GIT_GREP: ("info", hint), self.GREP: ("info", hint)})
+        self.assertEqual(self.told(self.GIT_GREP), {self.GIT_GREP: ("info", hint)})
 
-    def test_a_refused_cat_ls_or_find_names_the_tool_that_does_the_same(self):
-        steps = {"cat /Users/me/tickets/api/ABC-7.xml": "Read", "ls -la /Users/me/tickets/api": "Glob",
-                 "find . -name '*.md'": "Glob"}
+    def test_a_refused_bash_grep_or_find_is_a_gap_now_that_they_are_on_every_list(self):
+        """Errors 02322f97c03b (2026-10-16): Claude Code 2.1.301 has no Grep or Glob tool, so a grep or find in Bash
+        is how a session searches (bin/searchreads.py); one refused is a gap, its hint asks for it."""
+        gap = refusals.HINT.format(what="private review")
+        self.assertEqual(self.told(self.GREP, "find . -name '*.md'"),
+                         {self.GREP: ("warning", gap), "find . -name '*.md'": ("warning", gap)})
+
+    def test_a_refused_cat_or_ls_names_the_tool_that_does_the_same(self):
+        steps = {"cat /Users/me/tickets/api/ABC-7.xml": "Read", "ls -la /Users/me/tickets/api": "Glob"}
         self.assertEqual(self.told(*steps), {step: ("info", refusals.KEPT_OFF_HINT.format(tool=tool))
                                              for step, tool in steps.items()})
 

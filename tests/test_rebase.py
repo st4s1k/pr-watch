@@ -405,7 +405,7 @@ class KeepsReview(unittest.TestCase):
         started = self.box.run(["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py"), "self-start", "api",
                                 "199", "session-a"])
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
-        self.assertIn(f"folder: {self.mine}, at the PR's head {self.head[:7]}, so Read and Grep there show the PR's "
+        self.assertIn(f"folder: {self.mine}, at the PR's head {self.head[:7]}, so Read and grep there show the PR's "
                       "files\n", started.stdout)
 
     def test_self_start_keeps_the_base_commit_the_review_reads_against(self):

@@ -1,4 +1,4 @@
-"""A pass's own folder (background.own_copy()) starts at its PR's head, so Read and Grep there show the PR's files. The
+"""A pass's own folder (background.own_copy()) starts at its PR's head, so Read and grep there show the PR's files. The
 fetch of pr-watch's clone moves only origin's branches, never the clone's own commit: a folder made there would hold
 the files of the day the clone was made (a review read b137ffa, a main 12 days old, for a PR at 3e9589c). The head is
 fetched from refs/pull/<n>/head (core/git.py's fetch_head(), as checks-start and the conflict pass do); when it cannot
@@ -56,8 +56,8 @@ def line(folder, head, number):
     except (RuntimeError, OSError):
         at = ""
     if at == head:
-        return f"folder: {folder}, at the PR's head {head[:7]}, so Read and Grep there show the PR's files"
-    return (f"folder: {folder}, at {at[:7] or 'no commit'}, not the PR's head {head[:7]}, so Read and Grep there show "
+        return f"folder: {folder}, at the PR's head {head[:7]}, so Read and grep there show the PR's files"
+    return (f"folder: {folder}, at {at[:7] or 'no commit'}, not the PR's head {head[:7]}, so Read and grep there show "
             f"other files than the PR's. Read the PR's changes with gh pr diff {int(number)}")
 
 

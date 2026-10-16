@@ -106,7 +106,7 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
         config, repo["name"], spelled, here, number) if private \
         else top.review_tools(config, own, here, spelled)
     never = shortpasses.launch_flags(pass_kind, spelled) if pass_kind \
-        else top.private_flags(config, repo["name"], spelled) if private else top.review_flags()
+        else top.private_flags(config, repo["name"], spelled) if private else top.review_flags(config)
     done = tmux.run(
         "new-session", "-d", "-s", name, "-c", where, *session_env(top, name, claude, repo["host"]),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,

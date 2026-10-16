@@ -70,6 +70,9 @@ test('a record with no item, or no file, is nothing in flight', async () => {
   const f = toolsFlight(NOW, { item: 'x.', stage: 'check', since: ago(3), branch: 'b', size: 'S', kind: 'polish' })!
   expect([f.item, f.branch, f.since.slice(-5)]).toEqual(['x', 'b', '3 min'])
   expect(f.by).toBe('runner')                                               // who builds it: the tools runner unless said
+  expect(f.link).toBe('')
+  const link = 'https://claude.ai/code/session_01abc'
+  expect(toolsFlight(NOW, { item: 'x.', stage: 'build', since: ago(3), note: 'building in the cloud', link })!.link).toBe(link)
 })
 
 const proc = (pid: string, ppid: string, secs: number, command: string): Proc => ({ pid, ppid, secs, command })

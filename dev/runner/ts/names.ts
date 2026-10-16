@@ -7,6 +7,15 @@ export const short = (sha: string) => sha.slice(0, 7)
 export const slugOf = (title: string) =>
   title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 40).replace(/-+$/, '')
 
+// <prefix>/<slug of title>, or -2, -3 … after it while <taken> says that name is taken (a parked item's branch, an
+// earlier cloud try's)
+export function freeName(prefix: string, title: string, taken: (name: string) => boolean) {
+  const name = `${prefix}/${slugOf(title)}`
+  let free = name
+  for (let n = 2; taken(free); n++) free = `${name}-${n}`
+  return free
+}
+
 // A folder's name, as the prompts name it (../<name>): what follows its last /
 export const nameOf = (dir: string) => dir.slice(dir.lastIndexOf('/') + 1)
 // A work folder as a session in the clone names it: ../pr-watch-work/<name> (the runner's fillPrompt puts the full

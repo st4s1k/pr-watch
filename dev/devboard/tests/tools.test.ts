@@ -4,8 +4,9 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { journeyShape, nowAt } from '../hooks/journey.ts'
+import { textOf } from '../hooks/layout.ts'
 import { RUNNING, SHIPPING, TOOLS_BUILDING, TOOLS_HELD } from './fixtures.ts'
-import { blocks, board, clickTitle, drawBoard, find, findAll, has, isCard, keyOf, labels, must, opened, said, stubs, texts } from './kit.tsx'
+import { blocks, board, clickTitle, drawBoard, find, findAll, fits, has, isCard, keyOf, labels, must, opened, said, stubs, texts } from './kit.tsx'
 
 const WITH = { ...SHIPPING, tools: TOOLS_BUILDING }
 
@@ -55,6 +56,21 @@ test('their In flight names the work.md item, its size and kind and its stage, n
   expect(drawBoard(WITH, 140).moving.filter((m) => /tools/.test(m.key))).toEqual([])        // folded: nothing of it moves
   const wide = must(board(WITH, 140, { tools: true }), 'tf-stages')                         // wide: a card per stage
   expect(blocks(wide).map((c) => [keyOf(c), c.props?.width])).toEqual(['Build', 'Check', 'Merge', 'Live'].map((x) => ['st-tools-' + x, 32]))
+})
+
+test('built in a cloud session: its build says so, its meta line links the session\'s page', () => {
+  const link = 'https://claude.ai/code/session_01abc'
+  const flight = { ...TOOLS_BUILDING.flight!, note: 'building in the cloud', link }
+  fits(board({ ...RUNNING, tools: { ...TOOLS_BUILDING, flight } }, 60, { tools: true }), 60)   // narrow: cut, as any line
+  for (const cols of [95, 140]) {
+    const b = board({ ...RUNNING, tools: { ...TOOLS_BUILDING, flight } }, cols, { tools: true })
+    fits(b, cols)
+    const meta = must(must(b, 'tools-flight'), 'tf-meta')
+    expect(said(meta)).toBe('M · feature   building since 00:14 · 12 min   cloud session')
+    expect(findAll(meta, 'Link').map((l) => [textOf(l), l.props?.href])).toEqual([['cloud session', link]])
+  }
+  const plain = must(must(board(WITH, 95, { tools: true }), 'tools-flight'), 'tf-meta')   // no link: no words for it
+  expect(said(plain)).toBe('M · feature   building since 00:14 · 12 min')
 })
 
 test('a stage that waits for the maintainer is held: its mark, its words, now at its start; nothing moves', () => {

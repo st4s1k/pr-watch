@@ -67,6 +67,25 @@ class Line(unittest.TestCase):
             self.assertEqual(run("tools", "--stage", "plan"), "opus high on\n")
             self.assertEqual(run("bugs", "--stage", "build"), "sonnet high off\n")      # "default" there: Sonnet
 
+    def test_the_cloud_setting_is_each_runners_own_and_off_unless_set_on(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "sessions.json")
+            self.assertFalse(S.read(path)["tools"]["cloud"])                  # nothing written: off
+            write(path, json.dumps({"tools": {"build": {"model": "sonnet", "effort": "high"}, "cloud": True},
+                                    "bugs": {"cloud": "yes"}, "": {"model": "opus", "cloud": True}}))
+            got = S.read(path)
+            self.assertEqual([got[lane]["cloud"] for lane in ("", "bugs", "tools")], [True, False, True])
+        with tempfile.TemporaryDirectory() as d:                    # the runner's way: --cloud prints on or off alone
+            os.makedirs(os.path.join(d, "runner"))
+            for name in ("settings.py", "paths.py"):
+                shutil.copy(os.path.join(TOOLS, "runner", name), os.path.join(d, "runner", name))
+            run = lambda *a: subprocess.run([sys.executable, os.path.join(d, "runner", "settings.py"), *a],
+                                            capture_output=True, text=True)
+            self.assertEqual((run("tools", "--cloud").stdout, run("tools", "--cloud").returncode), ("off\n", 0))
+            write(os.path.join(d, "state", "sessions.json"), json.dumps({"tools": {"cloud": True}}))
+            self.assertEqual(run("tools", "--cloud").stdout, "on\n")
+            self.assertEqual(run("bugs", "--cloud").stdout, "off\n")              # another lane: its own
+
 
 class Read(unittest.TestCase):
     def test_what_the_board_wrote_each_part_checked_the_defaults_otherwise(self):
@@ -80,10 +99,10 @@ class Read(unittest.TestCase):
                                     "tools": {"build": {"model": "sonnet", "effort": "high"}}}))
             got = S.read(path)
             self.assertEqual(got[""], {"plan": {"model": "opus[1m]", "effort": "max"},
-                                       "build": {"model": "haiku", "effort": "low"}, "workflows": True})
+                                       "build": {"model": "haiku", "effort": "low"}, "workflows": True, "cloud": False})
             self.assertEqual(got["bugs"], S.DEFAULT)                  # each bad part is its stage's default
             self.assertEqual(got["tools"], {"plan": S.DEFAULT["plan"], "build": {"model": "sonnet", "effort": "high"},
-                                            "workflows": False})
+                                            "workflows": False, "cloud": False})
             write(path, "not json")
             self.assertEqual(S.read(path)["bugs"], S.DEFAULT)
 
@@ -95,11 +114,12 @@ class Read(unittest.TestCase):
                                     "x": {"workflows": True}}))
             got = S.read(path)
             self.assertEqual(got[""], {"plan": {"model": "opus", "effort": "by-size"},
-                                       "build": {"model": "opus", "effort": "by-size"}, "workflows": True})
+                                       "build": {"model": "opus", "effort": "by-size"}, "workflows": True,
+                                       "cloud": False})
             self.assertEqual(got["bugs"]["build"], {"model": "sonnet", "effort": "by-size"})
             self.assertEqual(got["tools"]["build"], {"model": "sonnet", "effort": "by-size"})
             write(path, json.dumps({"": {"model": "x; rm -rf /", "effort": "huge", "workflows": True}}))
-            self.assertEqual(S.read(path)[""], {"plan": S.DEFAULT["plan"], "build": S.DEFAULT["build"], "workflows": True})
+            self.assertEqual(S.read(path)[""], {**S.DEFAULT, "workflows": True})
             self.assertEqual(S.resolved("by-size", "S"), "medium")
             self.assertEqual(S.resolved("by-size", "M"), "high")
             self.assertEqual(S.resolved("by-size", ""), "high")

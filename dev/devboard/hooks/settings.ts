@@ -1,7 +1,8 @@
 // The runners' session settings (specs/session-settings.md, specs/plan-build-split.md): per runner (the runner, the bug
 // runner, the tools runner) two lines, plan and build, each with its sessions' model (Claude Code's own list, /config's
-// model row, never typed in) and effort (default, by size, low to max), and workflows (on or off, the build line's).
-// A pick from the board's model or effort dropdown of either line, or a press on workflows, shows at
+// model row, never typed in) and effort (default, by size, low to max), and workflows (on or off, the build line's);
+// the tools runner's build line has cloud too (on or off: its builds in a cloud session, runner/ts/cloud.ts).
+// A pick from the board's model or effort dropdown of either line, or a press on workflows or cloud, shows at
 // once; settingsio.ts writes state/sessions.json SETTINGS_MS after the last of a run of presses, whole, the latest
 // last; runner/settings.py reads it as each session starts. Pure, no $.
 import type { BoardData, SessionSetting, Settings, RunStage, StageSetting } from './model.ts'
@@ -9,7 +10,10 @@ import type { BoardData, SessionSetting, Settings, RunStage, StageSetting } from
 export type Lane = '' | 'bugs' | 'tools'
 export const LANES: Lane[] = ['', 'bugs', 'tools']
 export const STAGES: RunStage[] = ['plan', 'build']
-export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows'
+export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows' | 'cloud'
+// The runners whose builds can run in a cloud session (the maintainer, 2026-10-16: "yes" to building in the cloud until
+// the included cloud credit ends): the tools runner's; the app's two runners do not yet
+export const CLOUD_LANES: Lane[] = ['tools']
 
 // "by-size" is stored; the board says "by size (S medium, else high)"
 export const EFFORTS = ['default', 'by-size', 'low', 'medium', 'high', 'xhigh', 'max']
@@ -18,7 +22,7 @@ export const BY_SIZE = 'by size (S medium, else high)'
 // can be good with a good plan, and faster and cheaper", "choose apropriate efforts")
 export const DEFAULT_STAGE: Record<RunStage, StageSetting> = { plan: { model: 'opus', effort: 'by-size' },
   build: { model: 'sonnet', effort: 'by-size' } }
-export const DEFAULT: SessionSetting = { plan: DEFAULT_STAGE.plan, build: DEFAULT_STAGE.build, workflows: false }
+export const DEFAULT: SessionSetting = { plan: DEFAULT_STAGE.plan, build: DEFAULT_STAGE.build, workflows: false, cloud: false }
 export const SETTINGS_MS = 300
 
 // What the board shows: the read's settings, else the defaults
@@ -35,9 +39,10 @@ export function options(part: 'model' | 'effort', models: string[], now: string,
       : value === 'by-size' ? { value, label: BY_SIZE } : { value })
 }
 
-// One part set: a line's model or effort to the value picked, workflows on and off
+// One part set: a line's model or effort to the value picked, workflows or cloud on and off
 export function changed(s: SessionSetting, part: Part, value?: string): SessionSetting {
   if (part === 'workflows') return { ...s, workflows: !s.workflows }
+  if (part === 'cloud') return { ...s, cloud: !s.cloud }
   const [stage, key] = part.split('.') as [RunStage, 'model' | 'effort']
   return value ? { ...s, [stage]: { ...s[stage], [key]: value } } : s
 }

@@ -5,7 +5,7 @@
 // configurable for that common in flight component, template design pattern or something like that"): a new lane is a
 // new entry here, no new component. Pure, no $.
 import type { BoardData, Flight, Tone } from './model.ts'
-import { releaseLink } from './links.ts'
+import { pageLink, releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
 import { buildWait, lockSaid, NOTHING } from './runnerwait.ts'
@@ -106,13 +106,15 @@ function lastDone(d: BoardData): Said[] {
   return last ? [{ key: 'last', segs: [{ t: 'Last done ', d: true }, { t: last.title, b: true }], end: [{ t: ' · ' + last.time, d: true }] }] : []
 }
 
-// The tools': work.md's item (never the branch it is built on), who builds it, its stage since when
+// The tools': work.md's item (never the branch it is built on), who builds it, its stage since when; built in a cloud
+// session, that session's page on ⌘Click (runner/ts/cloud.ts)
 function readTools(d: BoardData): LaneState {
   const f = d.tools?.flight
   const foot = lastDone(d)
   if (!f) return { flight: null, word: 'work.md', idle: [{ key: 'none', segs: [{ t: 'Nothing builds now.', c: 'inactive' }] }], foot }
   return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
-    status: [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : [])] }
+    status: [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : []),
+      ...(pageLink(f.link) ? [{ t: '   ' }, { t: 'cloud session', c: 'permission' as const, href: pageLink(f.link) }] : [])] }
 }
 
 export const TOOLS_LANE: LaneDef = {

@@ -19,6 +19,7 @@ job per module:
 - `workflows.py`: the lock's tables of the workflows attached to a pass.
 - `passcard.py`: what the reviewing card reads of a pass's files, never GitHub.
 - `actions.py`: what the review did, in plain words, per step, from the session's own log.
+- `searchcalls.py`: a grep, rg or find run in Bash, read as the Grep or Glob tool call it stands for, for `actions.py`.
 - `passmark.py`: a PR's mark: what is news since the last pass, what a pass's end records.
 - `calls.py`: a session's tool calls judged: the why each description gives, the hook that refuses one without it,
   a call that changes something.

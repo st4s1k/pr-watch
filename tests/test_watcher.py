@@ -18,6 +18,7 @@ from sandbox import Sandbox, set_clock  # noqa: E402
 
 CYCLE = ["/usr/bin/python3", os.path.join(REPO, "bin", "pr-watchd.py")]
 CARDS_CHECKS = "statusCheckRollup"                     # in the cards' query of a PR's checks (bin/cardread.py), not the look's
+TEAMMATES_READ = "comments(last: 100) { nodes { id databaseId url createdAt body isMinimized"   # bin/teamcomments/read.py
 WATCH = ["/usr/bin/python3", os.path.join(REPO, "bin", "watch-prs.py")]
 
 
@@ -882,9 +883,11 @@ class Tidy(unittest.TestCase):
         self.assertEqual(json.loads(self.box.state_file(".pr-watchd.tidied")), {"round": "2", "left": []})
         self.assertEqual([name for name in ("unblocked.json", "guard-notes.json", ".pr-watchd.no-block")
                           if os.path.exists(os.path.join(self.box.state, name))], [])
-        # each check asks again for the cards' checks and the merged PRs (bin/merged/): not counted
+        # each check asks again for the cards' checks, the merged PRs (bin/merged/) and the teammates' comments of a
+        # PR whose card has no updated time (bin/teamcomments/read.py due()): not counted
         queries = lambda: [c for c in self.box.calls() if c["args"][:2] == ["api", "graphql"]
-                           and not any(word in " ".join(c["args"]) for word in (CARDS_CHECKS, "search(query:"))]
+                           and not any(word in " ".join(c["args"])
+                                       for word in (CARDS_CHECKS, "search(query:", TEAMMATES_READ))]
         before = len(queries())
         self.box.repo("acme/web", lambda r: r["reviews"]["77"].append(
             {"id": 7, "user": {"login": "octo-reviewer"}, "state": "DISMISSED", "body": STALE_77,

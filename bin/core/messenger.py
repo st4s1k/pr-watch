@@ -1,7 +1,8 @@
 """pr-watch's messenger: one message to one of your Claude sessions, through Claude Code's session messaging. One
 short `claude -p` run sends it with a fixed prompt and prints SENT, HELD and Claude Code's notice (a message held for
 an approval: the two sides run in different permission modes), or FAILED and why. It sends to the session's own socket
-(`uds:<socket>`, of the newest process of its id), never to a name: a name ListAgents may not show,
+(`uds:<socket>`, of the newest process of its id), in the told session's permission mode when PR Watch started it
+(core/ownmodes.py: then Claude Code holds nothing), else in don't-ask (MODE), never to a name: a name ListAgents may not show,
 or one two sessions share, reached the wrong one (the maintainer, 2026-10-08: "I don't see a robust communication
 protocol between review and dev sessions"). A session with no process left is not sent to: "the session is gone",
 the status "not reached"; any other trouble is "failed". It has SendMessage and nothing else (ToolSearch loads it when
@@ -22,6 +23,7 @@ from core import commands, log, tools  # noqa: E402
 
 SEND_LIMIT = 120                                       # s a send may take
 TOOLS = ("SendMessage", "ToolSearch")                  # all the messenger has
+MODE = "dontAsk"                                       # its permission mode, to a session of yours
 GONE = "the session is gone: no process of it runs"
 UNREACHED = "not reached"                              # no process of the session runs: GONE
 MISSED = ("failed", UNREACHED)                         # a message that did not go
@@ -71,10 +73,11 @@ def socket_of(target: Session, listed: Sessions, found: Optional[List[Session]] 
 
 
 def send(target: Session, text: str, folder: str, listed: Sessions, flags: Sequence[str] = (),
-         found: Optional[List[Session]] = None) -> Tuple[str, str]:
+         found: Optional[List[Session]] = None, mode: str = MODE) -> Tuple[str, str]:
     """The message to the session (target: {name, session, cwd}, e.g. a row of bin/ticketsession.py's chosen()), by
-    one `claude -p` run in `folder` (the state folder) to its socket, with the model's `flags`: (status, notice).
-    listed: Claude Code's session list (found: its rows, read when not given)."""
+    one `claude -p` run in `folder` (the state folder) to its socket, with the model's `flags`, in permission `mode`
+    (the told session's own, so Claude Code does not hold it): (status, notice). listed: Claude Code's session list
+    (found: its rows, read when not given)."""
     socket = socket_of(target, listed, found)
     if not socket:
         return UNREACHED, GONE
@@ -83,7 +86,7 @@ def send(target: Session, text: str, folder: str, listed: Sessions, flags: Seque
         return "failed", "Claude Code is not installed"
     done = commands.outside([claude, "-p", PROMPT.format(socket=socket, name=target["name"] or "an unnamed session",
                                                          session=target["session"], cwd=target["cwd"], message=text),
-                             "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", "dontAsk",
+                             "--tools", ",".join(TOOLS), "--allowedTools", *TOOLS, "--permission-mode", mode,
                              "--strict-mcp-config", "--safe-mode", *flags], timeout=SEND_LIMIT, cwd=folder,
                             stdin=subprocess.DEVNULL)
     return verdict(done)

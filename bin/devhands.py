@@ -19,7 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import sessionenv, tmux, tools  # noqa: E402
+from core import ownmodes, sessionenv, tmux, tools  # noqa: E402
 import buildcommands  # noqa: E402
 from core.git import clone_folder, credentials  # noqa: E402
 import firstprompt  # noqa: E402
@@ -66,7 +66,9 @@ def grants_path(config, session):
 
 
 def drop_grants(config, session):
-    """What the session was given after its launch goes (it ended), its lock file with it."""
+    """What the session was given after its launch goes (it ended), its lock file with it, and the mode it was
+    launched in (core/ownmodes.py)."""
+    ownmodes.drop(config["state_dir"], session)
     for path in (grants_path(config, session), grants_path(config, session) + ".lock"):
         try:
             os.remove(path)
@@ -227,20 +229,24 @@ class Hands:
         added to its system prompt (bin/tickets/skillload.py: its skills), "" for none. resume: the session
         `session` already exists, so it goes on in the same conversation (`--resume`, its name kept) with `text` its
         next message, on the new flags: the window it ran in is replaced. The window stays after it ends, for how it
-        ended (the starters' ended())."""
+        ended (the starters' ended()). Its permission mode is kept for the messenger (core/ownmodes.py), so PR
+        Watch's messages to it are never held for a click in its window."""
         import background
         claude, env = tools.find("claude"), auth(where, repo)
+        rules = ticket_rules() if rules is None else rules
         who = ["--resume", session] if resume else ["--session-id", session, "--name", name]
         command, settings = firstprompt.command(config, session, claude, text), guard.settings(limits)
         if tmux.server_of(window):                        # last: the window a check looks at is gone for no longer
             tmux.kill(window)
+        ownmodes.keep(config["state_dir"], session, rules)
         done = tmux.run("new-session", "-d", "-s", window, "-c", where, "-e",
                                f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
-                               *command, *who, *(ticket_rules() if rules is None else rules), *flags,
+                               *command, *who, *rules, *flags,
                                *(["--append-system-prompt-file", system] if system else []),
                                "--settings", settings,
                                ";", "set-option", "-w", "-t", f"={window}:", "remain-on-exit", "on")
         if done.returncode != 0:
             firstprompt.drop(config, session)
+            ownmodes.drop(config["state_dir"], session)
             raise Refused("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 160))

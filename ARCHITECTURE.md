@@ -20,7 +20,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
      · sidebyside · checkstate · reviewdecision · sessionfile · caller · tools · tmux · sessionenv · paneinput
-     · messenger · host · fakes
+     · messenger · ownmodes · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -55,7 +55,8 @@ import that goes up, into a feature's insides, or round in a circle.
 | `tmux.py` | tmux on pr-watch's own server (`-L pr-watch`), from your home folder: one call (`run`), the server a session runs on, how it ended, alive, kill (also on the default server an older version used), the attach command | `fakes.Tmux`, in place of `tmux.run` |
 | `sessionenv.py` | a background session's environment: tmux's `-e` pairs (its name, the config file the top gives, its PATH, no bytecode, gh opening no page), and a spawned process's without a session's marks | none: plain values |
 | `paneinput.py` | a message typed into a Claude Code window and seen sent: one bracketed paste, Enter once it shows, sent once the input line no longer holds it or the session's log got it | `fakes.Tmux`; a test patches `paneinput.screen` |
-| `messenger.py` | one message to one of your Claude sessions, to its own socket, by one short `claude -p` run; Claude Code's session list and the model's flags come in as arguments (`reviews.send` wires both) | a test sets `PR_WATCH_CLAUDE` to a script of its own, or patches `reviews.send` |
+| `messenger.py` | one message to one of your Claude sessions, to its own socket, by one short `claude -p` run; Claude Code's session list, the model's flags and the told session's permission mode come in as arguments (`reviews.send` wires them) | a test sets `PR_WATCH_CLAUDE` to a script of its own, or patches `reviews.send` |
+| `ownmodes.py` | the permission mode each session PR Watch started runs in, kept at its launch (`<state_dir>/sessionmodes/<id>`), so the messenger runs in it and Claude Code holds no message to it | none: a test gives its own state folder |
 | `caller.py` | the Claude session that runs a pr-watch command, found by its process (`who`); Claude Code's session list comes in as an argument (`Sessions`: `bin/health/`'s api) | none: a test gives its own process table and session list |
 | `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), the app's own folder (`APP_SUPPORT`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values; a test names its config with `PR_WATCH_CONFIG` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |

@@ -21,7 +21,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
-from core import tmux, tools  # noqa: E402
+from core import ownmodes, tmux, tools  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
@@ -398,11 +398,13 @@ class Guard(unittest.TestCase):
 
     CONFIG, WHERE = {"state_dir": "/state", "jira_site": "https://acme.atlassian.net/"}, "/state/checkouts/.dev/api-199"
 
-    def launched(self, flags=(), text="Fix the findings.", rules=None, system="", resume=False):
+    def launched(self, flags=(), text="Fix the findings.", rules=None, system="", resume=False, state=None):
         """The arguments tmux starts the session with, nothing started; its prompt in a file in a state folder of its
-        own (bin/firstprompt.py). `rules`: its permission flags, as a session you open without."""
-        started, state = subprocess.CompletedProcess([], 0, "", ""), tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, state, True)
+        own (bin/firstprompt.py), or in `state`. `rules`: its permission flags, as a session you open without."""
+        started = subprocess.CompletedProcess([], 0, "", "")
+        if state is None:
+            state = tempfile.mkdtemp()
+            self.addCleanup(shutil.rmtree, state, True)
         with mock.patch.object(tmux, "server_of", return_value=None), \
                 mock.patch.object(tools, "find", return_value="/bin/claude"), \
                 mock.patch.object(background, "pane_path", return_value="/bin"), \
@@ -421,6 +423,20 @@ class Guard(unittest.TestCase):
                          ("s1", False, False))
         self.assertEqual(args[args.index("--model") + 1:args.index("--model") + 4], ["sonnet", "--effort", "high"])
         self.assertIn("--session-id", self.launched(("--model", "opus")), "a new session names its id")
+
+    def test_its_launch_keeps_its_mode_for_the_messenger_and_its_end_drops_it(self):
+        """Item "PR Watch's messages to its own sessions are never held for approval in their window": the messenger
+        runs in the mode the session was started in (core/ownmodes.py), so Claude Code does not hold PR Watch's
+        message for a click: auto for a ticket's session, don't-ask for Auto-fix's."""
+        state = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, state, True)
+        self.launched(("--model", "opus"), state=state)
+        self.assertEqual(ownmodes.of(state, "s1"), "auto", "the session on a ticket")
+        limits = devhands.pr_limits(self.CONFIG, self.WHERE, RETRY)
+        self.launched(rules=devhands.pr_rules(self.CONFIG, self.WHERE, limits), state=state)
+        self.assertEqual(ownmodes.of(state, "s1"), "dontAsk", "Auto-fix's, its fixed list")
+        devhands.drop_grants({"state_dir": state}, "s1")
+        self.assertIsNone(ownmodes.of(state, "s1"), "an ended session's mode goes with it")
 
     def test_a_system_prompt_file_goes_to_claude_code_and_none_adds_no_flag(self):
         args = self.launched(system="/state/tickets/ABC-1/skills.md")

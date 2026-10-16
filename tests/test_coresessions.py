@@ -14,10 +14,10 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
-from core import fakes, messenger, paneinput, sessionenv, tmux, tools  # noqa: E402
+from core import fakes, messenger, ownmodes, paneinput, sessionenv, tmux, tools  # noqa: E402
 import typecheck  # noqa: E402
 
-MOVED = (messenger, paneinput, sessionenv, tmux, tools)
+MOVED = (messenger, ownmodes, paneinput, sessionenv, tmux, tools)
 OLD_NAMES = ("tool", "server_of", "dead", "alive", "kill", "attach_command", "SERVER", "OLD_SERVER", "TOOL_DIRS")
 
 
@@ -121,6 +121,51 @@ class Messenger(unittest.TestCase):
             with mock.patch.object(tools, "find", return_value=None):
                 self.assertEqual(messenger.send({"session": "s-1", "name": "API-1", "cwd": "/w"}, "hi", folder,
                                                 listed), ("failed", "Claude Code is not installed"))
+
+
+    def run_in(self, *mode):
+        """The flags of the messenger's `claude -p` run, `mode` its permission mode when given, nothing started."""
+        listed = mock.Mock(newest=lambda session, found: {"socket": "/s/1.sock"}, sessions=lambda: [])
+        done = mock.Mock(stdout="SENT", stderr="", returncode=0)
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(tools, "find", return_value="/bin/claude"), \
+                mock.patch.object(messenger.commands, "outside", return_value=done) as run:
+            self.assertEqual(messenger.send({"session": "s-1", "name": "API-1", "cwd": "/w"}, "hi", folder, listed, (),
+                                            None, *mode), ("sent", ""))
+        args = run.call_args.args[0]
+        return args[args.index("--permission-mode") + 1], args.count("--permission-mode")
+
+    def test_it_runs_in_the_told_sessions_mode_and_dont_ask_without_one(self):
+        """Item "PR Watch's messages to its own sessions are never held for approval in their window": Claude Code
+        holds a message only between sessions in different modes, so the messenger runs in the told session's."""
+        self.assertEqual(self.run_in("auto"), ("auto", 1), "a ticket's session: auto mode")
+        self.assertEqual(self.run_in(), ("dontAsk", 1), "a session of yours: as before, so it may still be held")
+
+
+class OwnModes(unittest.TestCase):
+    """The mode each session PR Watch started runs in, kept at its launch (core/ownmodes.py)."""
+
+    def test_a_kept_mode_is_read_back_by_session_and_goes_with_it(self):
+        with tempfile.TemporaryDirectory() as state:
+            ownmodes.keep(state, "s-1", ["--model", "opus", "--permission-mode", "auto", "--allowedTools", "x"])
+            ownmodes.keep(state, "s-2", ["--permission-mode", "dontAsk"])
+            self.assertEqual((ownmodes.of(state, "s-1"), ownmodes.of(state, "s-2")), ("auto", "dontAsk"))
+            self.assertIsNone(ownmodes.of(state, "s-3"), "a session of yours: none kept")
+            self.assertIsNone(ownmodes.of(state, None))
+            ownmodes.drop(state, "s-1")
+            self.assertIsNone(ownmodes.of(state, "s-1"))
+            ownmodes.drop(state, "s-1")                   # twice: no fault
+
+    def test_only_a_mode_it_knows_is_kept_or_read(self):
+        """A mode file is a flag of the messenger's run: never one that skips Claude Code's checks, never a path."""
+        with tempfile.TemporaryDirectory() as state:
+            ownmodes.keep(state, "s-1", ["--permission-mode", "bypassPermissions"])
+            ownmodes.keep(state, "s-2", ["--model", "opus"])
+            ownmodes.keep(state, "../s-3", ["--permission-mode", "auto"])
+            self.assertEqual([ownmodes.of(state, sid) for sid in ("s-1", "s-2", "../s-3")], [None, None, None])
+            os.makedirs(os.path.join(state, ownmodes.FOLDER), exist_ok=True)
+            with open(os.path.join(state, ownmodes.FOLDER, "s-4"), "w") as kept:
+                kept.write("--dangerously-skip-permissions")
+            self.assertIsNone(ownmodes.of(state, "s-4"))
 
 
 if __name__ == "__main__":

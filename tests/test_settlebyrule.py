@@ -11,7 +11,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 SECTION = "## What a rule settles, and the one thing you ask"
 RULES = ("**The repo:**", "**The base:**", "**An unclear criterion:**", "**The ticket and the architecture differ:**",
          "**A Phase 2 item in the ticket:**", "**Out of the ticket's scope:**", "**Blocked on another ticket:**",
-         "**A teammate's comment outside the ticket:**", "**A harmless style ask:**", "**A dispute about behaviour:**",
+         "**A teammate's comment outside the ticket:**", "**A harmless style ask:**",
+         "**An optional comment on an approved PR:**", "**A dispute about behaviour:**",
          "**3 rounds with the review and no agreement:**")
 TICKET_WINS = "The ticket wins when it contradicts an ADR or the OpenAPI — flag the conflict, do not stall."
 
@@ -88,6 +89,22 @@ class SettleByRule(unittest.TestCase):
         self.assertIn("Where the record differs from the ticket, the ticket wins, flagged", text)
         self.assertIn('An ask that changes what the ticket asks is "not changed", the reply naming the ticket\'s line',
                       text)
+
+    def test_an_optional_comment_on_an_approved_pr_is_done_when_small_else_answered_never_skipped(self):
+        """The maintainer, 2026-10-16: "sometimes devs approve and leave comments at the same time, first address the
+        comments then the approve, some optional fixes might be worth implementing and asking for a re-approve"."""
+        for name in ("pr-implement", "pr-fix"):
+            rule = next((one for one in bullets(name) if one.startswith("**An optional comment on an approved PR:**")),
+                        "")
+            for word in ('"nit"', '"optional"', '"could"', '"consider"'):
+                self.assertIn(word, rule, f"{name}: the words that make a comment optional")
+            self.assertIn("small and inside the ticket", rule, name)
+            self.assertIn("folded into the one commit and pushed as any fix", rule, name)
+            self.assertIn("Ask again asks the reviewer again, and Merge waits for it", rule, name)
+            self.assertIn('`"not changed"`', rule, f"{name}: the reply that says why not")
+            self.assertIn("the follow-up named", rule, name)
+            self.assertIn("the approval stands", rule, name)
+            self.assertIn("Never skipped without a reply", rule, name)
 
     def test_the_third_round_answers_with_the_rule_that_settles_it(self):
         text = flat(skill("pr-fix"))

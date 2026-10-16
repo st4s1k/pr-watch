@@ -4,7 +4,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { Settings } from '../hooks/model.ts'
-import { defaults, name } from '../hooks/reader/defaultmodel.ts'
+import { defaults, name, versions } from '../hooks/reader/defaultmodel.ts'
 import { DEFAULT } from '../hooks/settings.ts'
 import { fakeIo, HOME, TOOLS } from './world.ts'
 
@@ -94,4 +94,43 @@ test('no model known, no effort known', async () => {
   const files = { [SETTINGS_JSON]: JSON.stringify({ effortLevel: 'high' }) }                          // for which model?
   expect(await efforts(files)).toEqual({ '': '', bugs: '', tools: '' })
   expect((await efforts(files, set({ '': 'sonnet' })))['']).toBe('')
+})
+
+// Each alias's version for the model rows: a session first, then Claude Code's cache, else absent
+const cache = (rows: unknown) => JSON.stringify({ additionalModelOptionsCache: rows })
+const CACHE = cache([{ value: 'fable', label: 'Fable', description: 'Fable 5.1 · Most capable for your hardest and longest-running tasks' },
+  { value: 'sonnet', label: 'Sonnet', description: 'Sonnet 5.4 · Efficient for routine tasks' }])
+const seen = (files: Record<string, string>) => versions(world(files), SESSIONS)
+
+test("each alias's version: the newest session on it wins over the table", async () => {
+  const files: Record<string, string> = {}
+  answer(files, '20261016-010000', 'sonnet · high · workflows off', 'runner', 'claude-sonnet-4-5')
+  answer(files, '20261016-020000', 'sonnet · high · workflows off', 'bugs', 'claude-sonnet-5-5')
+  answer(files, '20261016-030000', 'opus[1m] · high · workflows off', 'runner', 'claude-opus-5-5[1m]')
+  answer(files, '20261016-040000', 'default · high · workflows off', 'runner', 'claude-haiku-4-5')          // the default: no alias
+  expect(await seen(files)).toEqual({ sonnet: { version: 'Sonnet 5.5' } })
+  answer(files, '20261016-050000', 'opus · high · workflows off', 'tools', 'claude-opus-5-5[1m]')            // " 1M" is dropped
+  expect((await seen(files)).opus).toEqual({ version: 'Opus 5.5' })
+})
+
+test("the cache's Fable line is used; the home's or the config folder's", async () => {
+  const found = { fable: { version: 'Fable 5.1', line: 'Most capable for your hardest and longest-running tasks' },
+    sonnet: { version: 'Sonnet 5.4', line: 'Efficient for routine tasks' } }
+  expect(await seen({ [CLAUDE + '/.claude.json']: CACHE })).toEqual(found)
+  const home = fakeIo({ files: { [HOME + '/.claude.json']: CACHE }, env: {} })
+  expect(await versions(home, SESSIONS)).toEqual(found)
+})
+
+test('a session beats the cache', async () => {
+  const files: Record<string, string> = { [CLAUDE + '/.claude.json']: CACHE }
+  answer(files, '20261016-010000', 'sonnet · high · workflows off', 'runner', 'claude-sonnet-5-5')
+  expect(((await seen(files)).sonnet)?.version).toBe('Sonnet 5.5')
+  expect((await seen(files)).fable?.version).toBe('Fable 5.1')                                              // the rest from the cache
+})
+
+test('a bad .claude.json, or none: nothing', async () => {
+  expect(await seen({})).toEqual({})
+  expect(await seen({ [CLAUDE + '/.claude.json']: 'not json' })).toEqual({})
+  expect(await seen({ [CLAUDE + '/.claude.json']: cache('nope') })).toEqual({})
+  expect(await seen({ [CLAUDE + '/.claude.json']: cache([1, { label: 5 }, { label: 'Opus' }]) })).toEqual({})
 })

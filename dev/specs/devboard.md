@@ -351,7 +351,7 @@ never an older build's (2026-10-15: "Build 216 min · 03:19 – 06:55" on a hand
 
 The runners' session settings (specs/session-settings.md), a line each in the RUNNERS card's SETTINGS card: the runner's sessions,
 the bug runner's and the tools runner's: the model and the effort dropdowns (drawn shut as "effort: default (xhigh)
-▾"; the model from Claude Code's own list, /config's model row, never typed in; the effort default, low, medium,
+▾"; the model from /model's five rows with their version and line (`hooks/models.ts`); the effort default, low, medium,
 high, xhigh, max; "default" saying which: "default (Opus 5.5)", "default (xhigh)", `hooks/reader/defaultmodel.ts`),
 workflows a button, on and off; shown at once and written to `state/sessions.json` after the last of a run of picks.
 Narrow: the labels go, then the dropdowns take a line of their own. Watch's header says what the running session

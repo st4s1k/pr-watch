@@ -14,9 +14,12 @@ triage).
 One line in the RUNNERS card's SETTINGS card (since 2026-10-13; under the board's top before), per runner (the runner, the bug runner, the tools runner: specs/tools-runner.md): "runner … model: default (Opus 5.5) ▾ effort: default (xhigh) ▾
 [ workflows off ]", the model and the effort dropdowns (the board's own since 2026-10-10, specs/devboard.md: a click
 opens the list over the board, a click on an option picks it; 2026-10-07, the maintainer: "I hoped the pickers for
-the model and effor would be dropdowns"), workflows a button. Model: Claude Code's own list,
-read live from its config row `model` (`$.config.list()`: default, opus, sonnet, haiku, fable, best, opusplan and the
-[1m] ones on 2026-10-06), never typed in. Effort: default, low, medium, high, xhigh, max (`claude --help`; "default":
+the model and effor would be dropdowns"), workflows a button. Model: what /model shows (the
+maintainer, 2026-10-15): five rows, Default, Opus, Fable, Sonnet, Haiku, each with its version and its line ("Fable
+5.1 · Most capable for your hardest and longest-running tasks"; shut, "model: Fable · Fable 5.1 ▾"); the version and the
+line from the newest session that ran on the alias, then from Claude Code's cache of /model in `.claude.json`, then
+from the board's own table (`hooks/models.ts`). best, opusplan and the [1m] ones are gone; a value set by hand shows as
+it is. Effort: default, low, medium, high, xhigh, max (`claude --help`; "default":
 no --effort, Claude Code's own, "why isn't the effort showing default as well?"). "default" names which, known, not
 guessed: what the latest such session's init event said, else Claude Code's settings (modelSettings.<model>.effortLevel,
 then effortLevel). Workflows: on or off. Watch's header names what the

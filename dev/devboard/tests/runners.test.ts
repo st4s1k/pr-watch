@@ -85,7 +85,7 @@ test('Start on the RUNNERS card starts the runners again', async ($, on) => {
 })
 
 test('a SETTINGS dropdown still opens over the board and saves its pick', async ($, on) => {
-  const { calls, clock } = stubs(on, [SHIPPING], { models: ['default', 'opus', 'sonnet'] })
+  const { calls, clock } = stubs(on, [SHIPPING])
   const ui = await opened($, 120)
   await ui.press({ key: 'set-runner-build-model' })
   expect(await ui.find({ key: 'set-runner-build-model:opus' })).toBeDefined()           // its list, open

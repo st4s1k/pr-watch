@@ -1,5 +1,6 @@
 // What the reader (reader/progress.ts) gives the board and /progress: the runners' state, typed. A field a read from
 // an older board may lack is optional here.
+import type { Versions } from './models.ts'
 import type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem } from './queuemodel.ts'
 
 export type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem }
@@ -303,4 +304,5 @@ export type BoardData = {
   settings?: Partial<Settings> | null
   default_model?: Defaults | null    // which model "default" is, in words ("Opus 5.5"); "" not known yet
   default_effort?: Defaults | null   // which effort "default" is ("xhigh"), for the lane's model; "" not known yet
+  model_versions?: Versions | null   // each alias's version and line, known not guessed (reader/defaultmodel.ts)
 }

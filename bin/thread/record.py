@@ -43,7 +43,8 @@ NUDGE = "nudge"                                        # an item told and not an
 CHECK = "check"                                        # a failing check of your PR, for your session (bin/checktell.py)
 REBASE = "rebase"                                      # pr-watch rebased the PR or skipped it (bin/rebasetell.py)
 CLEAR = "clear"                                        # a private review's result with nothing open (bin/threadsays.py)
-ASKED = (REPLY, SETTLE, NUDGE)                         # what goes to your session also with its Auto-fix off
+CHANGE = "change"                                      # a change the ticket's session hands the fix session (bin/handed/)
+ASKED = (REPLY, SETTLE, NUDGE, CHANGE)                 # what goes to your session also with its Auto-fix off
 ASKS = (r"\?", r"\bfixed\b", r"\bplease\b", r"\bcan you\b", r"\bcould you\b")   # a message that waits for an answer
 AGAIN = timedelta(minutes=10)                          # a run that said nothing by then (its process died): again
 

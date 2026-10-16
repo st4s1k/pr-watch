@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 import devtell  # noqa: E402
 import prwatch  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from handed import api as handed  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -44,13 +45,16 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
             return False
         now = now or prwatch.clock()
         comments = teamcomments.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
-        labels = [one for one in comments["fixed"] if one not in comments["unread"]]
+        changes = handed.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
+        labels = [one for one in comments["fixed"] if one not in comments["unread"]] \
+            + [one for one in changes["fixed"] if one not in changes["unread"]]
         ids, own = [*done, *labels], takeover.fixing(config, repo_name, number)
         fixpush.change(state_dir, repo_name, number, {"pushed": {"sha": head, "ids": ids, "from": record["head"],
                                                                  "at": fixpush.stamp(now),
                                                                  **({"own": own["session"]} if own else {})},
                                                       "held": None})
         teamcomments.pushed(state_dir, repo_name, number, labels, head)
+        handed.pushed(state_dir, repo_name, number, labels, head)
         waiting = teamcomments.replies(state_dir, repo_name, number)
         still = teamcomments.unanswered(host, state_dir, config, thread.key_of(repo_name, number), waiting)
         drafted = [teamcomments.label(one) for one in still]

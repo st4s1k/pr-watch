@@ -948,6 +948,16 @@ shipped is in `CHANGELOG.md`.
   Then, on its skill: "PR watch should use it's own version of ticket-workflow when fixing stuff, my current ticket
   workflow is hardly coupled with my filestructure and my local skills, a set of rules of where to look, what to
   check and so on, like a stripped down version of ticket-workflow".
+- **A change the ticket's session hands a fix session goes through PR Watch and gets its push word.** `pr-watch-ctl.sh
+  change <repo> <pr> "<what>" [--why <link>]` (bin/handchange.py, bin/handed/) keeps it as h1, h2, … and tells the
+  PR's fix session at once, with Auto-fix on or off. The card lists it as an open item of that session (Nobody yet
+  with none). The fix session stages it and runs `change-done <repo> <pr> <h-id> "<what it did>" [--folder <path>]`:
+  the review reads that local work, as a teammate's comment fixed. Auto-push holds while one is not done, waits for
+  the review's read, then gives the same word to push, also with no finding fixed. A word relayed by another session
+  still never moves a fix session. The dashboard grows 1.9 KB for the card's item and its gallery state: `dashboard_bytes` raised.
+  Why: the maintainer, 2026-10-16, on a fix session that staged the architect's answer the story's session sent it,
+  tests green, and waited: PR Watch's word came only after a finding or a teammate's comment settled, and the only
+  way round was to mark a teammate's comment fixed.
   How it takes a PR from your session (bin/takeover.py). Your session on the ticket was seen gone: after the same 10
   min in which a session may claim it. Or an item told to it since it has the ticket, open now, has had no reply, ack
   or not-mine for 10 min. The clock's reminder is not sent then: it would wake the session the PR is taken from. A

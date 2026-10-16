@@ -77,6 +77,11 @@ TEAMMATE = ("A message \"on GitHub\" is a teammate's comment on the PR, not one 
             "only place the review reads; your call: only your user can decide it (say why); not changed: say why. A "
             "--reply shows under the comment on the My PRs card, with Post, until a reply of yours is on GitHub. "
             "{threads}{post}")
+# a change the ticket's session handed you (bin/handed/): what to do with it and the command that says it is done
+HANDED = ("A message that \"hands you a change\" comes from the ticket's session through PR Watch, not from the review: "
+          "make the change in this checkout, run the repo's tests and stage it (git add); {ends} Then say it is done, "
+          "one command each: {command} <h-id> \"<what you did, one line>\" [--folder <your worktree> | --diff "
+          "<file>]: the review reads it there, and it shows as done on the My PRs card.")
 # the replies you drafted; True: the PR's Auto-push on, pr-watch says when to post a fix's after your session's push
 POSTS = {False: "",
          True: " Once your push is seen, pr-watch tells you to post the replies you drafted to the comments it fixed."}
@@ -178,6 +183,12 @@ def command(repo_name, number):
     return ctl("reply", repo_name, number)
 
 
+def change_command(repo_name, number):
+    """The fix session's word that a handed change is done, as it runs it: `<pr-watch-ctl.sh> change-done <repo> <pr>`,
+    then the change's id and what it did (bin/handchange.py)."""
+    return ctl("change-done", repo_name, number)
+
+
 def comment_command(repo_name, number):
     """Your session's word on a teammate's comment, as it runs it: `<pr-watch-ctl.sh> comment <repo> <pr>`, then the
     comment's label, the word and why (bin/commentreport.py)."""
@@ -225,7 +236,7 @@ def message_text(message):
 
 
 KIND_TOPICS = {thread.COMMENT: {thread.COMMENT}, thread.CHECK: {thread.CHECK},   # a kind about itself, whatever its ids
-               thread.REBASE: set(), thread.CLEAR: set()}   # a rebase or its skip, a clean review: nothing to answer
+               thread.CHANGE: {thread.CHANGE}, thread.REBASE: set(), thread.CLEAR: set()}   # a rebase or its skip, a clean review: nothing to answer
 
 
 def topics(message):
@@ -253,7 +264,9 @@ def carried(repo_name, number, branch, messages, auto, push=False, intro="", fix
                                 threads=fixpush.THREADS, post=POSTS[push])] if thread.COMMENT in about else []
     checks = [CHECK_ANSWER.format(command=command(repo_name, number), ends=findingwords.ENDS[push])] \
         if thread.CHECK in about else []
-    ends = ([findingwords.ask(auto, push)] if findings and not alone else []) + teammate \
+    handed = [HANDED.format(command=change_command(repo_name, number), ends=findingwords.ENDS[push])] \
+        if thread.CHANGE in about else []
+    ends = ([findingwords.ask(auto, push)] if findings and not alone else []) + teammate + handed \
         + ([ANSWER.format(command=command(repo_name, number))] if findings else []) + checks \
         + [protocol(repo_name, number, fixer)]
     return (opening(f"{head(repo_name, number, branch)}: {len(messages)} new message{'' if len(messages) == 1 else 's'}"

@@ -10,8 +10,9 @@
 // already is (mineMove.picks(): one menu a card); its group also says how it got the PR and, behind a fold with
 // words, the others on the ticket. A row opens under itself (a click, or Enter on its caret: a button with
 // aria-expanded) to the item in full (BODIES: ui/findings/: its text, owner, newest 3 replies, then where, Send to my
-// session, its status menu and Copy as prompt, its fix behind a fold; ui/teamcomments/ the same, no Send; ui/ci/,
-// ui/rebase/), kept as you left it; one that waits for your call starts open, as does one whose owner line holds
+// session, its status menu and Copy as prompt, its fix behind a fold; ui/teamcomments/ the same, no Send; a handed
+// change: what, who handed it and why, what the fix session did; ui/ci/, ui/rebase/), kept as you left it; one that
+// waits for your call starts open, as does one whose owner line holds
 // Start a new one. Its name mineGroups: the page's mineOpen() says whether a card is open. Settled items
 // fold into one line that names each: "2 settled: f5 fixed, f6 not relevant". mount() draws the session's menu
 // after the cards are drawn, bind() the rows and folds. The page's esc, ICON, mineState and htmPreact; a view gives
@@ -23,9 +24,15 @@ const mineGroups = (() => {
   const BODIES = {                                      // what a row opens to, by its kind: the whole item
     finding: (pr, i) => findingsUi.one(pr, i.item),
     comment: (pr, i, v) => teamUi.one(pr, i.item, v.when, ICON.robot, v),
+    change: (pr, i, v) => handed(i.item, v),
     check: (pr, i, v) => ciUi.one(pr, i.item, v.when, ICON.robot),
     conflict: pr => rebaseUi.line(pr),
   };
+
+  const why = text => /^https?:\/\//.test(text) ? `<a href="${esc(text)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
+  const handed = (h, v) => `<div>${esc(h.what)}</div><div class="meta">handed by ${esc(h.by)}, ${esc(v.when(h.at))}${
+    h.why ? ` · ${why(h.why)}` : ""}${h.done ? ` · done ${esc(v.when(h.done.at))}: ${esc(h.done.did)}${
+    h.done.pushed ? ` · pushed ${esc(h.done.pushed.slice(0, 7))}` : ""}` : ""}</div>`;
 
   // your call, and Start a new one (ui/owner/: nobody claimed it), have no other place on the card: open at first
   const startsOpen = i => i.call || !!i.owner && i.owner.acts === "nobody";
@@ -118,6 +125,12 @@ const mineGroups = (() => {
   const conflict = {repo: "api", number: 12, current: true, behindMain: {branch: "main", conflicts: true, main: "abc1234"},
     conflict: {files: ["src/Orders.java", "src/Limits.java"]}, ci: {state: "red", passed: 4, failing: [{name: "lint", required: false}]},
     review: {findings: [f("f1", "major", "The timeout is not passed on.", "src/Client.java", 12)]}, thread: null};
+  const handing = {repo: "api", number: 107, current: true, ci: {state: "green", passed: 10, failing: []},   // the story's session handed it
+    review: {findings: [f("f1", "minor", "A name is unclear.", "src/Name.java", 3, {mark: "not relevant"})]},
+    thread: {tell: tell({number: 107, name: "API-14-api", told: {at: ago(5), status: "delivered"}}), owners: {}},
+    handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
+      at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
+      done: {did: "renamed it", at: ago(30), pushed: "4a1b2c3d"}}]};
   function draw(el, pr) {                               // in an opened card's Open part
     el.innerHTML = `<div class="band mine"><div class="card minecard open"><div class="mparts"><div class="mpart" data-part="open">`
       + `<div class="mpname">Open ${mineItems.open(pr).length}</div><div class="mpbody">${html(pr, {view, bodies: {}})}</div></div></div></div></div>`;
@@ -125,5 +138,6 @@ const mineGroups = (() => {
   }
   return Object.assign(part("mineopen", {draw, frame: "panel mineopen-frame", states: {
     "one owner, stuck": one, "three owners": three, "a review running": running, "clean and approved": clean, "conflicts": conflict,
+    "a handed change": handing,
   }}), {html, bind, mount});
 })();

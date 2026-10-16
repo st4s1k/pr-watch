@@ -246,6 +246,23 @@ row, its name after its switch; every phone keeps the row.
 - Read at each check, only for a PR whose updated time moved on GitHub (a quiet PR costs no read), and every 10 minutes
   for one with a comment not resolved or a change request: GitHub's updated time does not count a resolve.
 
+## A change handed to the fix session
+
+When the ticket's session (or any session) gets an answer a PR needs, such as an architect's call, it hands that PR's
+fix session the change through PR Watch, never as its own message: `pr-watch-ctl.sh change <repo> <pr> "<what>"
+[--why <link>]`. It prints the change's id (`h1`).
+
+- **On the card** it is an open item under the session it went to, *"h1 Drop the lock's timer · handed"*: opened, what
+  to change, who handed it, the link, and what the fix session did. It counts in **Open**. With no session to take it
+  yet, it is under **Nobody yet**.
+- **The fix session** is told it at once, with Auto-fix on or off. It makes the change, runs the tests, stages it,
+  then says it is done in its worktree: `pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what it did>"
+  [--folder <path> | --diff <file>]`. The review reads that local work again, as it does a teammate's comment fixed.
+- **Auto-push** waits for every handed change as for every finding: one not done holds the push (*"h1 waits for the
+  fix session to say it is done"*). Once it is done and read, the fix session gets the same word to push, also with
+  no finding fixed, and the push names it: *"h1: handed by ABC-10 · Implementing: Drop the lock's timer"*. The
+  card then says *"pushed"* for it.
+
 ## Findings reach your session by themselves, PR by PR
 
 pr-watch tells your PR's ticket's Claude session its findings, and carries what that session and the review say

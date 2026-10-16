@@ -1,0 +1,41 @@
+# handed
+
+A change the ticket's session hands the PR's fix session through PR Watch, so the fix session gets PR Watch's own
+word to push it. A word relayed by another session never moves a fix session: only PR Watch's counts.
+
+- `pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link>]` (`bin/handchange.py`): kept as open, with the
+  session that ran it (`TERMINAL` from a terminal), and told to the PR's fix session as a message of its threads
+  (kind `change`, sent with Auto-fix on or off: `thread.ASKED`). Its id is `h1`, `h2`, … per PR.
+- The card lists it among the open items (`dashboard/ui/mineitems/`, kind `change`), under the session told
+  (`dashboard/ui/mineowners/`), else under Nobody yet; settled as "done", then "pushed".
+- `pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what it did>" [--folder <path> | --diff <file>|-]`: the fix
+  session staged it there, checked as a teammate's comment's fix is (`bin/fixplace.py`); it goes to the review as
+  "fixed locally" with that place, once per head the review is at (`handchange.ask_review()`, again at each carry
+  turn: one done while the review was behind goes once it reaches that head).
+- Auto-push (`bin/pushready.py`): a change not done holds the push; one done after the review's last read waits for
+  that read; the rest go with the findings' fixes, named "handed by <session>: <what>". The push seen
+  (`bin/pushseen.py`) marks each one pushed.
+
+## What it gives
+
+| Name | What it does |
+|---|---|
+| `of(state_dir, repo, number)` | the PR's changes, `{id: change}` |
+| `add`, `done`, `mark` | one handed (its id); the fix session's word; fields of its `done` set |
+| `flow(state_dir, repo, number, head, since)` | `{"open", "fixed", "unread"}`: what Auto-push waits for |
+| `unasked(state_dir, repo, number, head)` | the ones done the review was not asked to read at its head |
+| `fixes`, `pushed` | each one done in a few words for the push's message; the ones the push carried |
+| `card(state_dir, repo, number)` | the card's list |
+
+## The file it owns
+
+- `<state_dir>/handed/changes.json` (and its `.lock`): `{"<repo>#<n>": {"h1": {what, why, by, at, done: {did, at,
+  head, folder | diff, asked, pushed}}}}`. A diff goes once the review is asked to read it.
+
+## Its parts
+
+| File | Job |
+|---|---|
+| `api.py` | the names others may use |
+| `store.py` | the file |
+| `settled.py` | where each change stands, and the card's list |

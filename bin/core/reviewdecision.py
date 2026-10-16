@@ -1,6 +1,6 @@
 """Which of a reviewer's reviews GitHub counts in a PR's review decision: the latest decisive one (an approval, a
 change request or a dismissal; a comment changes nothing). A dismissed review counts too: what it covered does not
-come back.
+come back. latest(): each person's latest review from gh's JSON, also when GitHub leaves latestReviews empty.
 
 Why: end-pass said "already approved at this head" on a PR that asked for a review. The pass's own lock, dismissed
 after an earlier approval at that head, was the latest that counted, and the approval no longer did."""
@@ -30,3 +30,21 @@ def dropped_by(reviews: Iterable[Review], login: str, lock: Union[int, str], hea
         return None
     before = mine[-2]
     return before if before["state"] == "APPROVED" and before.get("commit_id") == head else None
+
+
+def latest(pr: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """gh's latestReviews of `pr`, with each reviewer it leaves out taken from its reviews: their last decisive review,
+    else their last one (gh's shape: author {login}, state, commit {oid}, submittedAt).
+    Why: GitHub Enterprise gave billing #113 an empty latestReviews while its reviews held quinn-bell's approval of
+    the head (2026-10-16), so Merge waited for an approval it had and Ready asked quinn-bell to review again."""
+    kept = [r for r in pr.get("latestReviews") or [] if isinstance(r, dict)]
+    seen = {(r.get("author") or {}).get("login") for r in kept}
+    last: Dict[str, Dict[str, Any]] = {}
+    for review in sorted((r for r in pr.get("reviews") or [] if isinstance(r, dict)),
+                         key=lambda r: r.get("submittedAt") or ""):
+        login = (review.get("author") or {}).get("login")
+        if not login or login in seen or review.get("state") == "PENDING":
+            continue
+        if review.get("state") in DECISIVE or (last.get(login) or {}).get("state") not in DECISIVE:
+            last[login] = review
+    return kept + list(last.values())

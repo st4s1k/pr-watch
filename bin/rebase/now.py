@@ -24,7 +24,7 @@ import traceback
 from typing import Any, Callable, Dict, List, Set
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import files, git, github  # noqa: E402
+from core import files, git, github, reviewdecision  # noqa: E402
 from core.clock import STAMP  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.log import one_line  # noqa: E402
@@ -74,7 +74,8 @@ def parse(config, keys):
 
 def view(host, repo, number):
     return host.github.gh(repo["host"], "pr", "view", str(number), "-R", repo["repo"], "--json",
-                          "state,author,headRefOid,headRefName,baseRefName,isCrossRepository,latestReviews") or {}
+                          "state,author,headRefOid,headRefName,baseRefName,isCrossRepository,latestReviews,"
+                          "reviews") or {}
 
 
 def refusal(repo, pr, base, busy, push=None):
@@ -106,7 +107,7 @@ def facts(host, config, repo, number, listed, sessions):
     behind = host.github.gh(repo["host"], "api",
                             f"repos/{repo['repo']}/compare/{main}...{pr['headRefOid']}?per_page=1",
                             "--jq", "{behind: .behind_by}")["behind"]
-    approved: Set[Any] = {(r.get("author") or {}).get("login") for r in pr.get("latestReviews") or []
+    approved: Set[Any] = {(r.get("author") or {}).get("login") for r in reviewdecision.latest(pr)
                           if r.get("state") == "APPROVED"}
     approvals = sorted(approved - {None})
     return {"key": f"{repo['name']}#{number}", "repo": repo["name"], "number": number, "branch": pr["headRefName"],

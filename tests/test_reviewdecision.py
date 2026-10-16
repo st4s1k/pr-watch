@@ -52,5 +52,27 @@ class Dropped(unittest.TestCase):
             self.assertIsNone(reviewdecision.dropped_by(reviews, "octo", 2, "2150000"), why)
 
 
+def gh(login, state, minute=0, commit="b687840"):
+    return {"author": {"login": login}, "state": state, "commit": {"oid": commit},
+            "submittedAt": f"2026-10-16T13:{minute:02}:05Z"}
+
+
+class Latest(unittest.TestCase):
+
+    def test_an_empty_latest_reviews_takes_each_reviewer_s_last_decisive_review_from_reviews(self):
+        """Bug (2026-10-16): GitHub Enterprise left billing #113's latestReviews empty, its reviews held an approval
+        of the head, and Merge waited for it."""
+        pr = {"latestReviews": [], "reviews": [gh("quinn-bell", "COMMENTED"), gh("quinn-bell", "APPROVED", 1),
+                                               gh("quinn-bell", "COMMENTED", 2), gh("lena", "PENDING", 3)]}
+        self.assertEqual([(r["author"]["login"], r["state"]) for r in reviewdecision.latest(pr)],
+                         [("quinn-bell", "APPROVED")])
+
+    def test_latest_reviews_wins_for_a_reviewer_it_names_and_a_commenter_only_keeps_the_comment(self):
+        pr = {"latestReviews": [gh("octo", "CHANGES_REQUESTED", 5)],
+              "reviews": [gh("octo", "APPROVED", 1), gh("lena", "COMMENTED", 2)]}
+        self.assertEqual([(r["author"]["login"], r["state"]) for r in reviewdecision.latest(pr)],
+                         [("octo", "CHANGES_REQUESTED"), ("lena", "COMMENTED")])
+
+
 if __name__ == "__main__":
     unittest.main()

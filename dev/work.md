@@ -10,24 +10,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Commits to dev/ get the personal and company strings check that PR Watch's tests run.** *(S · bug)*
-   2026-10-15: nine dev/ files gained strings that tests/run.sh refuses: a test process id of the user id, a company
-   word in the name-check tests and their docs, a login in a memory note, a host name in the notes. No tools check
-   runs that check, so it showed only when an app item's test_docs ran: item a18b80f waited for a fix session, which
-   made them neutral.
-   Expected: the check's pattern and exemptions live in one script that tests/run.sh calls; the tools' check runs it
-   before a tools item merges, and a pre-commit hook that dev/setup.sh installs runs it on every commit, so the
-   dev/notes and dev/memory commits get it too. A refused commit names the file and the line.
-   Tests: a tools item that adds the user id as a test process id fails the tools' check; a notes commit with the host
-   name is refused by the hook; a clean commit passes both.
-2. **A build whose last line is the READY line in backticks counts as "no result line", and the runner stops.** *(S · bug)* The build session finished and wrote `READY <sha> <title>` wrapped in backticks. The runner looks for lines that start with READY, found none, and stopped with "the build session did not finish" (bug runner, 2026-10-15 23:08, session 20261015-225852-build). Example: the result line "`READY 7bd719bb… With one PR waiting…`" is skipped. Strip a leading and trailing backtick (and "**") from each answer line before matching. Tools item: the parser is `resultOf` in dev/runner/ts/session.ts.
+1. **A build whose last line is the READY line in backticks counts as "no result line", and the runner stops.** *(S · bug)* The build session finished and wrote `READY <sha> <title>` wrapped in backticks. The runner looks for lines that start with READY, found none, and stopped with "the build session did not finish" (bug runner, 2026-10-15 23:08, session 20261015-225852-build). Example: the result line "`READY 7bd719bb… With one PR waiting…`" is skipped. Strip a leading and trailing backtick (and "**") from each answer line before matching. Tools item: the parser is `resultOf` in dev/runner/ts/session.ts.
 
-3. **A push of only design documents (dev/specs/) is no Tools release on the Released card.** *(S · polish)* The maintainer, 2026-10-15, seeing "Tools 21:42 · Spec: each runner plans on Opus and builds on Sonnet" under Released, asked "where is it visible, configurable?": it read as shipped, but only the spec had been pushed. To "leave design-only pushes out of Released, as queue and notes pushes are": "ok".
+2. **A push of only design documents (dev/specs/) is no Tools release on the Released card.** *(S · polish)* The maintainer, 2026-10-15, seeing "Tools 21:42 · Spec: each runner plans on Opus and builds on Sonnet" under Released, asked "where is it visible, configurable?": it read as shipped, but only the spec had been pushed. To "leave design-only pushes out of Released, as queue and notes pushes are": "ok".
    Where: dev/devboard/hooks/reader/boardreleases.ts. Beside SKIP (which reads the subject), a commit whose files all sit under dev/specs/ is none; its files are already read per commit (`const [head = '', ...files] = block.split('\n')`). A commit that changes a spec and code still counts as "Tools". The comment at the file's top names specs beside queue, memory and notes.
    Test: in the reader's test, a commit touching only dev/specs/x.md gives no release; one touching dev/specs/x.md and dev/runner/ts/a.ts gives "Tools".
-4. **The board's model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku, each with its version and its line.** *(M · feature)* The maintainer, 2026-10-15, showing /model beside the board's list (default (Opus 5.5), sonnet, opus, haiku, fable, best, sonnet[1m], opus[1m], fable[1m], opusplan): "why are not these models used in dropdowns for board and app? as in /model command", then "queue both". Today the list is Claude Code's config options (hooks/register.tsx: `$.config.list()`'s `model` row), short names with no versions; only default gets one (hooks/reader/defaultmodel.ts). What you'll see in each runner's model dropdown: five rows in /model's order, "Default (recommended)", "Opus", "Fable", "Sonnet", "Haiku", each with "Opus 5.5 · Best for everyday, complex tasks" and so on after it, dim; the box shows the name and its version ("Opus · Opus 5.5"); best, opusplan and the [1m] ones are gone. Each version, known not guessed: what the latest session on that alias ran with (defaultmodel.ts's way, for every alias), then ~/.claude.json's `additionalModelOptionsCache` (Fable's label and line), then a small table in the board's code. A runner set by hand to a value not on the list keeps it, shown as it is. Where: hooks/register.tsx, hooks/reader/defaultmodel.ts, the runners' settings component (hooks/components/SessionSettings.tsx), devboard/.claude-plugin/plugin.json's version (minor). Test: the list holds the five in order with versions; a session's model id wins over the table; the cache's Fable line is used; a hand-set value outside the list still shows.
+3. **The board's model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku, each with its version and its line.** *(M · feature)* The maintainer, 2026-10-15, showing /model beside the board's list (default (Opus 5.5), sonnet, opus, haiku, fable, best, sonnet[1m], opus[1m], fable[1m], opusplan): "why are not these models used in dropdowns for board and app? as in /model command", then "queue both". Today the list is Claude Code's config options (hooks/register.tsx: `$.config.list()`'s `model` row), short names with no versions; only default gets one (hooks/reader/defaultmodel.ts). What you'll see in each runner's model dropdown: five rows in /model's order, "Default (recommended)", "Opus", "Fable", "Sonnet", "Haiku", each with "Opus 5.5 · Best for everyday, complex tasks" and so on after it, dim; the box shows the name and its version ("Opus · Opus 5.5"); best, opusplan and the [1m] ones are gone. Each version, known not guessed: what the latest session on that alias ran with (defaultmodel.ts's way, for every alias), then ~/.claude.json's `additionalModelOptionsCache` (Fable's label and line), then a small table in the board's code. A runner set by hand to a value not on the list keeps it, shown as it is. Where: hooks/register.tsx, hooks/reader/defaultmodel.ts, the runners' settings component (hooks/components/SessionSettings.tsx), devboard/.claude-plugin/plugin.json's version (minor). Test: the list holds the five in order with versions; a session's model id wins over the table; the cache's Fable line is used; a hand-set value outside the list still shows.
    Confirmed: the maintainer, 2026-10-15: "queue both".
-5. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
+4. **Every dev board card is one Card that owns its title line and its fold; folded, the title line says the card's status.** *(M · feature)*
    The maintainer, 2026-10-13: "give the card component with the collapsing arrow ... another thing, what to display
    when the card is collapsed, and improve devboard overall to do that", then, told folding is spread out, "also Card
    should contain title and info or something", "ok" to naming it status, "and it shows only when folded", one line
@@ -59,7 +49,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-6. **The app's queue and bug runners build their items in a cloud session, as the tools runner does.** *(M · feature)*
+5. **The app's queue and bug runners build their items in a cloud session, as the tools runner does.** *(M · feature)*
    The tools runner does it since 5c78b9a9 (runner/ts/cloud.ts, cloudworld.mjs; specs/cloud-builds.md). The app's two
    runners (dev/run-queue.sh) have the cloud setting in state/sessions.json but do not read it ("Left" in the spec).
    The maintainer, 2026-10-16: "yes" to the runners building in the cloud until the included credit expires
@@ -67,7 +57,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    waits for cloud/<slug> on the github.com copy, then checks, merges and releases as a local build does; the board's
    SETTINGS card gets the cloud switch for both lanes. Tests: as the tools runner's (cloud.test.mjs,
    cloudworld.test.mjs) for each lane.
-7. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
+6. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
    Pinned: right after "The tools runner builds its items in a cloud session; this Mac checks, merges and releases them."
    The maintainer, 2026-10-16: "yes". The cloud trial's report: on unchanged main on Linux, the type check cannot run
    (devboard/tsconfig.json extends .claude-plugin/types/, which the Linux Claude Code install does not have), 24
@@ -80,7 +70,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the temp-folder check ignores Node's compile cache.
    Tests: check.sh in a Linux cloud session on main says ALL BOARD CHECKS PASSED; on this Mac the same tests still run.
 
-8. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+7. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -102,7 +92,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-9. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+8. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1054,3 +1044,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
 - **The TEST FIRST note tells a move-out to test once, after the move, as runner/prompt.md already does.** *(S · bug)*
   c079f22: The TEST FIRST note now tells a move-out to run its covering tests once, after the move, and to run a failing
   one again alone on the base commit. The old 'before and after' is gone. Live at the runners' restart.
+- **Commits to dev/ get the personal and company strings check that PR Watch's tests run.** *(S · bug)* 7df6af8: The
+  check's pattern and exemptions now live in one script, tests/strings.sh, which tests/run.sh calls as before. The
+  tools' check (devboard/check.sh) has a new "strings" part that runs it, and a pre-commit hook
+  (dev/git-hooks/pre-commit, set by dev/setup.sh githooks) runs it on the staged files of every commit, notes and memory
+  too; a refused commit names the file and the line. Live at the runners' restart; the hook is live in a clone after
+  setup.sh githooks has run (already set where core.hooksPath is dev/git-hooks).

@@ -1,7 +1,7 @@
 """A ticket PR Watch's own session works on (Start on My tickets): its folder <state_dir>/tickets/<KEY>/. The session
-reports there with two commands (bin/ticketctl.py: pr-watch-ctl.sh step and ask), kept in session.json: {"step",
-"stepAt", "question", "askedAt"}; a new step clears the question, which it asked before it moved on, but not one asked
-before its session's start (starts.py's "at"): a session started again never heard it, and it still waits for you.
+reports there with three commands (bin/ticketctl.py: pr-watch-ctl.sh step, ask and unask), kept in session.json:
+{"step", "stepAt", "question", "askedAt"}; a step leaves an open question as it is: it waits for your answer, or for
+the session to take it back (unask(), with why, one line in actions.log) once it was answered elsewhere.
 Your answer on the ticket's card (answer.py) takes the question's place: "asked" (the question), "answer", "answeredAt",
 and "answerHeld" while Claude Code holds it for your approval, until its next step or question. A ticket that left you
 before the push (left.py) adds "stopped" (why) and "stoppedAt", until a next step. Its plan is plan.md
@@ -17,8 +17,8 @@ from datetime import datetime
 from typing import Callable, Union
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, files  # noqa: E402
-from tickets import claims, fields, keys, plan, read, starts  # noqa: E402
+from core import clock, files, log  # noqa: E402
+from tickets import claims, fields, keys, plan, read  # noqa: E402
 
 RECORD = "session.json"
 # where the session is, in order: "planned" says the plan is written and it waits for Build it
@@ -45,30 +45,16 @@ def worked(state_dir: str) -> set:
 
 
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
-    """The session starts step `name`: kept with its time; a question this run of it asked goes (it moved on), so
-    does a stop. A question asked before the run's start stays: it waits for your answer. Claimed when you claimed the
-    ticket."""
+    """The session starts step `name`: kept with its time; a stop and your answer go (it moved on), an open question
+    stays: it waits for your answer or unask(). Claimed when you claimed the ticket."""
     if name not in STEPS:
         raise ValueError(f"{name!r} is no step: one of {', '.join(STEPS)}")
-    since = run_start(state_dir, key)
-
-    def change(kept: dict) -> dict:
-        before = bool(since and kept.get("askedAt") and kept["askedAt"] < since)
-        asked = {} if before else {"question": None, "askedAt": None}
-        return {"step": name, "stepAt": at.strftime(clock.STAMP), **asked, "stopped": None, "stoppedAt": None,
-                **ANSWERED}
-    return _change(state_dir, key, change)
-
-
-def run_start(state_dir: str, key: str) -> str | None:
-    """When the run of PR Watch's session that reports on ticket `key` started, or Start was pressed for it while it
-    starts (starts.holding()); None with none."""
-    _, record = starts.holding(state_dir, key, read.story_of(state_dir, key))
-    return record.get("at") if record and record.get("state") in starts.RUNNING else None
+    return _change(state_dir, key, {"step": name, "stepAt": at.strftime(clock.STAMP), "stopped": None,
+                                    "stoppedAt": None, **ANSWERED})
 
 
 def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
-    """The session asks you one question and waits: kept with its time, until its next step or your answer. Claimed
+    """The session asks you one question and waits: kept with its time, until your answer or its unask(). Claimed
     when you claimed the ticket."""
     question = " ".join((question or "").split())
     if not question or len(question) > LONGEST:
@@ -76,10 +62,25 @@ def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
     return _change(state_dir, key, {"question": question, "askedAt": at.strftime(clock.STAMP), **ANSWERED})
 
 
+def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
+    """The session takes back its open question, answered elsewhere: it goes from the card, and actions.log says
+    "<KEY> took back its question: <why>". ValueError with no open question or no why. Claimed when you claimed the
+    ticket."""
+    why = " ".join((why or "").split())
+    if not why or len(why) > LONGEST:
+        raise ValueError(f"why is one line of 1 to {LONGEST} characters")
+    _hold(state_dir, key)
+    kept = _write(state_dir, key, {"question": None, "askedAt": None}, when=lambda kept: bool(kept.get("question")))
+    if kept is None:
+        raise ValueError(f"{key} has no open question to take back")
+    log.log_action(state_dir, f"{key} took back its question: {why}")
+    return kept
+
+
 def answered(state_dir: str, key: str, question: str, text: str, at: datetime, held: str = "") -> bool:
     """You answered `question` on the ticket's card, `text` told to its session (held: Claude Code's notice while it
     holds the message for your approval): kept in the question's place. False, nothing kept, when the session moved
-    on meanwhile (a next step or another question)."""
+    on meanwhile (another question, or it took it back)."""
     return _write(state_dir, key, {"question": None, "askedAt": None, "asked": question, "answer": text,
                                    "answeredAt": at.strftime(clock.STAMP), "answerHeld": held or None},
                   when=lambda kept: kept.get("question") == question) is not None
@@ -115,8 +116,12 @@ def record(state_dir: str, key: str) -> dict:
 
 
 def _change(state_dir: str, key: str, change: Change) -> dict:
+    _hold(state_dir, key)
+    return _write(state_dir, key, change) or {}
+
+
+def _hold(state_dir: str, key: str) -> None:
     claims.hold(state_dir, key, read.story_of(state_dir, key))   # yours: nothing more of its session is kept
-    return _write(state_dir, key, change)
 
 
 def _write(state_dir: str, key: str, change: Change, when=lambda kept: True) -> dict | None:

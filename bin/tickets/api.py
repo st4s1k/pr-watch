@@ -7,7 +7,7 @@ addresses, wired by the dashboard with what is on each ticket from its side (`on
 (`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
 hooks it): a story's next subtask (subtasks.py), the Jira move of each start whose session runs (move.at_start()),
 then My tickets' flow, Plan, Build and Ready by themselves (flow.py: the switches; `facts`: flow.Facts); step(),
-ask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), through
+ask(), unask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), through
 pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left you (left.py); move_repo()
 moves it to the repo your user named (repomove.py); open_dialog() reads Claude Code's question dialog open in its
 window from its transcript (dialog.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py);
@@ -265,6 +265,12 @@ def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
     """That session asks you `question` and waits; ValueError for a key that is none or a question that is no line,
     Claimed for a ticket you claimed."""
     return ticketwork.ask(state_dir, key, question, at)
+
+
+def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
+    """That session takes back its open question, answered elsewhere, with `why` (actions.log); ValueError for a key
+    that is none, no open question or no why, Claimed for a ticket you claimed."""
+    return ticketwork.unask(state_dir, key, why, at)
 
 
 def move_repo(host: Host, state_dir: str, acts: Acts, key: str, repo: str) -> str:

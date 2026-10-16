@@ -24,6 +24,7 @@ class Send(Setup):
         files.write_json(starts.path(self.state), {"ABC-8": {
             "key": "ABC-8", "repo": "api", "state": state, "session": "s1", "name": "ABC-8 · Implementing",
             "tmux": "pr-watch+dev-api-ABC-8", "where": "/w"}})
+        files.write_json(os.path.join(work.folder(self.state, "ABC-8"), work.RECORD), {})   # a step keeps a question
         work.step(self.state, "ABC-8", "plan", kit.clock())
         if question:
             work.ask(self.state, "ABC-8", question, kit.clock())

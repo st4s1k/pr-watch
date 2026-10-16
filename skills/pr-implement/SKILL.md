@@ -43,7 +43,8 @@ it: the desktop app's folder has a space).
    `$CTL ask $KEY "<one question>"`, then stop. One line of at most 500 characters: `ask` refuses a longer one, so
    put the detail in `$WORK/notes.md` and name it. Your user answers on PR Watch's page; the answer comes to you as
    PR Watch's message. Ask only what the ticket, the code and the reference repos cannot answer. Your base is never a
-   question: the Branch step's rule picks it.
+   question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
+   it in the session): take it back with `$CTL unask $KEY "<why>"`. A step never clears it.
 4. **Say where you are.** `$CTL step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `pr`. PR Watch's row and card show it.
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
@@ -189,6 +190,7 @@ Nothing else is written anywhere.
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py" <jar> [<entry>]` |
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr` |
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `$CTL ask $KEY "<question>"` |
+| Your question, answered elsewhere | — | taken back from the card, with why | `$CTL unask $KEY "<why>"` |
 | The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |

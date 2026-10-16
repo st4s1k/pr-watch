@@ -59,6 +59,16 @@ class Commands(unittest.TestCase):
         self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
                          ("plan", "Which repo: api or web?", "2026-10-09T14:41:00Z"))
 
+    def test_unask_through_pr_watch_ctl_takes_the_question_back_and_says_when_none_is_open(self):
+        self.ctl("ask", "ABC-7", "Post the comment on ABC-9?")
+        done = self.ctl("unask", "ABC-7", "your user had it posted")
+        self.assertEqual((done.returncode, done.stdout), (0, "ABC-7: question taken back\n"), done.stderr)
+        self.assertNotIn("question", tickets.work(self.state, "ABC-7"))
+        with open(os.path.join(self.state, "actions.log")) as log:
+            self.assertIn("ABC-7 took back its question: your user had it posted", log.read())
+        done = self.ctl("unask", "ABC-7", "again")
+        self.assertEqual((done.returncode, done.stdout), (2, "ABC-7 has no open question to take back\n"))
+
     def test_a_wrong_word_exits_2_with_why_and_keeps_nothing(self):
         for words, why in ((("step", "abc-7", "plan"), "no Jira key"), (("step", "ABC-7", "review"), "no step"),
                            (("ask", "ABC-7", ""), "one line"), (("step", "ABC-7"), "usage"),
@@ -117,6 +127,7 @@ class Commands(unittest.TestCase):
         done = self.ctl("nothing-such")
         self.assertEqual(done.returncode, 2)
         self.assertIn("step <KEY> read|plan|planned|build|test|pr | ask <KEY>", done.stdout)
+        self.assertIn('unask <KEY> "<why>"', done.stdout)
         self.assertIn("repo <KEY> <repo>", done.stdout)
         self.assertIn("claim-ticket <KEY> | unclaim-ticket <KEY>", done.stdout)
 
@@ -172,6 +183,9 @@ class Skill(unittest.TestCase):
         for step in tickets.STEPS:
             self.assertIn(f"$CTL step $KEY {step}`", self.text, step)
         self.assertIn('$CTL ask $KEY "<one question>"', self.text)
+        self.assertIn('`$CTL unask $KEY "<why>"`', self.text, "a question answered elsewhere is taken back")
+        with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md")) as fix:
+            self.assertIn('`$CTL unask <KEY> "<why>"`', fix.read(), "so too from a fix of its draft PR")
         self.assertIn("`$CTL repo $KEY <repo>`, then stop", self.text, "the repo your user names")
         for part in ('"$PRW/bin/refs.py" sync', '"$PRW/bin/prwatch.py" repos', "$WORK/plan.md", "$WORK/notes.md",
                      "gh pr create --draft", "git push -u origin HEAD:<your branch>", "the jira-ticket skill",

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.174.11 · 2026-10-16
 
 ### PR Watch's sessions search with grep and find in Bash
 - **Fixed** PR Watch's sessions can search the code again on Claude Code 2.1.301, which has no Grep or Glob

@@ -733,14 +733,15 @@ class Session(unittest.TestCase):
 
     def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file_and_gh_s_browser(self):
         """git's reads come with the private review's refusals (bin/gitreads.py), passed at its launch with gh's --web;
-        a conflict pass, which has no git, gets no flag."""
+        a conflict pass, which has git's reads but no gh, gets git's refusals only."""
         denied = checkpass.denied_tools(background.spelled)
         self.assertEqual(shortpass.launch_flags(checkpass, background.spelled), ["--disallowedTools", *denied])
         self.assertEqual(denied[:len(gitreads.denied())], gitreads.denied())
         self.assertIn("Bash(git *--output*)", denied, "quoted too: no space before the option")
         self.assertEqual(denied[len(gitreads.denied()):], ghbrowser.denied(), "the private review's --web refusals")
         conflict = shortpass.module({"conflict": {"files": ["a.py"]}})
-        self.assertEqual(shortpass.launch_flags(conflict, background.spelled), [])
+        self.assertEqual(shortpass.launch_flags(conflict, background.spelled),
+                         ["--disallowedTools", *gitreads.denied()])
 
     def test_its_commands_on_the_list_are_the_ones_watch_prs_runs_and_each_read_checks_its_arguments(self):
         self.assertEqual([(shortpasses.command_of(name) or ("none",))[0] for name in checkpass.COMMANDS],

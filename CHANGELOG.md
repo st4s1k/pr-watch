@@ -17,6 +17,12 @@ shows it before an update and in "What's new". The sections from before the firs
   the next `step <KEY> pr` that passes.
 - **Changed** A session started before this fix learns its subtasks' owners at its next Resume.
 
+### A conflict pass may run its trial merge
+- **Fixed** A conflict pass no longer stops on "a step was refused" in Errors when it checks which files clash.
+  Its `git merge-tree --write-tree` was missing from its list of git reads.
+- **Fixed** `git merge-tree` is now on that list for every pass with git's reads. It writes only git objects, never
+  a branch or a file. The options that run a command or write a file stay refused.
+
 ### A ticket's session posts its Jira comments and moves its own tickets
 - **Changed** PR Watch's session on a ticket may now comment on and move its ticket, the ticket's story and the
   story's subtasks. Before, the guard refused every Jira write, so you posted its questions by hand.

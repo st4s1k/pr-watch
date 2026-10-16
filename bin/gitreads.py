@@ -1,10 +1,11 @@
 """git's reading commands on a background session's allowed list, and the options it may never run. git runs in the
-session's folder, so no -C: its prompt says so. Used by the private review (bin/selfreview.py) and the failing-check
-pass (bin/checkpass.py)."""
+session's folder, so no -C: its prompt says so. Used by the private review (bin/selfreview.py), the failing-check
+pass (bin/checkpass.py) and the conflict pass (bin/rebase/conflictpass.py)."""
 
 # git grep is not one of them: its -O<pager> runs a command, also bundled (-nO<pager>), which no denied rule can catch
+# git merge-tree --write-tree writes objects only, no ref or file: the conflict pass reads which files clash with it
 READS = ("diff", "log", "show", "status", "blame", "rev-parse", "merge-base", "ls-files", "ls-tree", "cat-file",
-         "range-diff")
+         "range-diff", "merge-tree")
 # git options that run a command or write a file: refused even after an allowed start (`git diff --output=~/x`)
 DENIED = ("--output", "--upload-pack", "--open-files-in-pager", "--ext-diff", "--textconv")
 

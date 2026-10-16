@@ -13,8 +13,8 @@
 // what the status already has: the session told (pr.thread.tell), each item's owner (pr.thread.owners, ui/owner/),
 // your calls (ui/needsyou/), the checks (ui/ci/). The card leaves an empty .mmove, then the push of the fixes
 // (ui/autofix/) and how a session claims a PR (ui/telling/) under it (slot()); mount() draws the sentence. The
-// page's esc, openTerminal and mineState; a view gives {when, seconds, span, local}, the page's own unless given
-// (ownerUi.view()). sessionTone() is the session's own state in the sentence's tone, for the strip (ui/minestrip/).
+// page's esc, openTerminal and mineState; a view: {when, seconds, span, local}, else ownerUi.view(). Words in a
+// span: Preact put fewer after the action. sessionTone(): the session's state in its tone, for ui/minestrip/.
 // row() is the closed row's word, colour and line, as the sentence says them (the maintainer, 2026-10-13: the
 // accepted picture's #194 row "Your move · 1 failing check", "API-7 on 2 items" under it, where it said "2 findings"
 // in red, "waits for API-7"): a session stuck red, "4 findings · stuck 49 min", "waits for API-12"; a move of yours
@@ -119,7 +119,7 @@ const mineMove = (() => {
       : html`<b class=${"mmwho" + (said.tone ? " " + said.tone : "")}>${pick(w.pick, t ? tellingUi.hover(t) : "")}</b>`;
     const under = !!t && said.words.some(w => typeof w !== "string") && !mineOwners.told(pr, view);   // else in its group
     const facts = under ? tellingUi.facts(t, view, said.timed) : [], also = under && tellingUi.also(t), key = keyOf(pr);
-    return html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}${said.words.map(part)}${act && html` <button
+    return html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
       type="button" class="linkbtn mmact" title=${act.title} onClick=${onTerm}>${
       act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside}</span>`}</p>${
       facts.length > 0 && html`<div class="mmfacts">${facts.join(" · ")}</div>`}${

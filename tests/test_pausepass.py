@@ -24,11 +24,17 @@ PAUSEPASS = os.path.join(REPO, "bin", "pausepass.py")
 
 
 class Paused(unittest.TestCase):
-    """api #215 (2 lines) is new in the fixture: the first check starts its pass; one PR-review worker."""
-    setUp, cycle, set_clock, sessions, started, closed, new_pr, stop, queued, said, review_now, dismissals = (
-        getattr(sessions_tests.Background, name) for name in ("setUp", "cycle", "set_clock", "sessions", "started",
-                                                              "closed", "new_pr", "stop", "queued", "said",
-                                                              "review_now", "dismissals"))
+    """api #215 (2 lines) is new in the fixture: the first check starts its pass; one PR-review worker. api's remote
+    has a commit, so each pass gets its own folder, as on a real repo: a paused pass holds its folder, and with no
+    commit to make a folder of every pass would share pr-watch's clone, the next waiting for it."""
+    cycle, set_clock, sessions, started, closed, new_pr, stop, queued, said, review_now, dismissals = (
+        getattr(sessions_tests.Background, name) for name in ("cycle", "set_clock", "sessions", "started", "closed",
+                                                              "new_pr", "stop", "queued", "said", "review_now",
+                                                              "dismissals"))
+
+    def setUp(self):
+        sessions_tests.Background.setUp(self)
+        self.box.reference_repo("acme/api", {"README.md": "api\n"})
 
     def in_bin(self, code, **env):
         """Python in the sandbox with bin/ on its path and the sandbox's clock: what it prints."""

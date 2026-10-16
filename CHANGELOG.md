@@ -6,42 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## v1.175.0 · 2026-10-17
-
-### A question on My tickets that names a draft shows the draft's text in a fold, with Copy
-- **Added** A question on a ticket's card that names a draft, such as `jira-comment-ABC-1.md`, now shows a fold under
-  it: "Draft · <file name>". Open, it shows the draft's text and **Copy**.
-- **Changed** The question names the draft by its file name, not by its path. A draft that is gone says "Draft not
-  found".
-- **Added** `GET /api/tickets/draft` gives a draft's text, only from inside that ticket's folder.
-
-### Your answer on My tickets reaches a live, idle ticket session: a send that times out is tried again, and never lost
-- **Fixed** Your answer on a ticket's card now reaches its session even when the first send times out. PR Watch tries
-  again after 20 s, then types it into the session's window.
-- **Fixed** One answer arrives once. Before, a send that timed out could still land, so pressing **Send** again gave
-  the session the same answer up to three times.
-- **Fixed** PR Watch's prompt hook (`bin/threadhint.py`) now ends within 4 s. Before, a stalled read held the prompt
-  for minutes.
-- **Changed** An answer that did not go stays in the box, also after a reload. A session that is gone says to press
-  **Resume**, and Errors records each failed send with its socket and wait.
-
-### A private review can search the ticket in tickets_dir: its folders include tickets_dir, not only its record folder
-- **Fixed** A private review's passes can now run `rg`, `grep` and `find` on the ticket in `tickets_dir`. Before,
-  don't-ask mode refused them, because only the pass's record folder was one of its folders.
-- **Changed** A private pass now gets `tickets_dir` with `--add-dir` when the folder exists, as the public review
-  does. It still cannot write there.
-
-### A running ticket session gets the guard's new rights after an update, without a restart
-- **Fixed** A ticket's session that started before an update can now comment on and move its ticket, its story and
-  the story's subtasks in Jira. Before, its guard kept the Jira keys of its launch, often none.
-- **Changed** At each check, PR Watch writes the ticket's family keys into the session's grants file. The family
-  comes from the subtasks its start kept and from My tickets' last Jira read.
-
-### A running fix session gets the new pr-watch-ctl words after an update, without a restart
-- **Fixed** A fix session that started before an update now runs the `pr-watch-ctl.sh` words the update adds, such as
-  `change-done`. Before, its guard kept the words of its launch and refused the new ones.
-- **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
-  (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
+## Unreleased
 
 ### Shut down with a review running answers again
 - **Fixed** **Shut down** with **Stop it** now says which review it stopped. Before, it stopped the review but the
@@ -109,6 +74,43 @@ shows it before an update and in "What's new". The sections from before the firs
   v1.173.2, which gave a conflict pass git's reads. It still said the pass has no git at all.
 - **Changed** The test now checks the pass gets exactly git's reads and refuses their unsafe options. It still checks
   the pass has no `gh` and cannot push, commit, reset or check out.
+
+## v1.175.0 · 2026-10-17
+
+### A question on My tickets that names a draft shows the draft's text in a fold, with Copy
+- **Added** A question on a ticket's card that names a draft, such as `jira-comment-ABC-1.md`, now shows a fold under
+  it: "Draft · <file name>". Open, it shows the draft's text and **Copy**.
+- **Changed** The question names the draft by its file name, not by its path. A draft that is gone says "Draft not
+  found".
+- **Added** `GET /api/tickets/draft` gives a draft's text, only from inside that ticket's folder.
+
+### Your answer on My tickets reaches a live, idle ticket session: a send that times out is tried again, and never lost
+- **Fixed** Your answer on a ticket's card now reaches its session even when the first send times out. PR Watch tries
+  again after 20 s, then types it into the session's window.
+- **Fixed** One answer arrives once. Before, a send that timed out could still land, so pressing **Send** again gave
+  the session the same answer up to three times.
+- **Fixed** PR Watch's prompt hook (`bin/threadhint.py`) now ends within 4 s. Before, a stalled read held the prompt
+  for minutes.
+- **Changed** An answer that did not go stays in the box, also after a reload. A session that is gone says to press
+  **Resume**, and Errors records each failed send with its socket and wait.
+
+### A private review can search the ticket in tickets_dir: its folders include tickets_dir, not only its record folder
+- **Fixed** A private review's passes can now run `rg`, `grep` and `find` on the ticket in `tickets_dir`. Before,
+  don't-ask mode refused them, because only the pass's record folder was one of its folders.
+- **Changed** A private pass now gets `tickets_dir` with `--add-dir` when the folder exists, as the public review
+  does. It still cannot write there.
+
+### A running ticket session gets the guard's new rights after an update, without a restart
+- **Fixed** A ticket's session that started before an update can now comment on and move its ticket, its story and
+  the story's subtasks in Jira. Before, its guard kept the Jira keys of its launch, often none.
+- **Changed** At each check, PR Watch writes the ticket's family keys into the session's grants file. The family
+  comes from the subtasks its start kept and from My tickets' last Jira read.
+
+### A running fix session gets the new pr-watch-ctl words after an update, without a restart
+- **Fixed** A fix session that started before an update now runs the `pr-watch-ctl.sh` words the update adds, such as
+  `change-done`. Before, its guard kept the words of its launch and refused the new ones.
+- **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
+  (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
 ## v1.174.13 · 2026-10-17
 

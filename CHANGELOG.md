@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Auto-fix starts its session however many repos you watch
+- **Fixed** Auto-fix no longer fails with "tmux: command too long". With many watched repos, the list of commands
+  its session may run grew past what tmux takes in one command. That list now goes in the session's settings file.
+- **Changed** The same holds for every review session PR Watch starts.
+
 ### PR Watch's sessions settle what rules can answer and ask only what blocks
 - **Changed** A ticket's session and a fix session ask you less. They settle most choices by one shared list of
   rules, and say each choice with its reason in `plan.md`, the reply or the PR.

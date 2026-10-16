@@ -28,6 +28,7 @@ import background  # noqa: E402
 import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
+import permrules  # noqa: E402
 import devtell  # noqa: E402
 import jobfiles  # noqa: E402
 import launches  # noqa: E402
@@ -449,7 +450,8 @@ class Guard(unittest.TestCase):
         self.assertEqual(args[args.index("--permission-mode") + 1], "dontAsk", "its fixed list, not your settings")
         self.assertEqual(args.count("--permission-mode"), 1)
         self.assertNotIn("Skill(pr-implement)", args, "never the ticket session's auto mode and skills")
-        hooks = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"]
+        with open(args[args.index("--settings") + 1]) as file:
+            hooks = json.load(file)["hooks"]["PreToolUse"]
         self.assertEqual([hook["matcher"] for hook in hooks], [guard.MATCHER])
         program, limits = shlex.split(hooks[0]["hooks"][0]["command"])
         self.assertEqual(program, guard.HOOK)
@@ -469,25 +471,34 @@ class Guard(unittest.TestCase):
         args = self.launched(("--model", "opus"))
         self.assertEqual(args[args.index("--permission-mode") + 1], "auto")
         self.assertEqual(args.count("--permission-mode"), 1)
-        start = args.index("--allowedTools") + 1
-        rules = args[start:next(at for at in range(start, len(args)) if args[at].startswith("--"))]
+        rules = permrules.launched(args)
+        self.assertEqual(rules["deny"], [], "no fixed list: auto mode's own check")
+        rules = rules["allow"]
         self.assertEqual(rules[:4], ["Skill(pr-implement)", "Skill(pr-fix)", "Skill(check-reference)",
                                      "Skill(writing-std)"])
         self.assertEqual(rules[4:], jobfiles.ctl_tools(devhands.HERE, background.spelled), "PR Watch's command")
-        self.assertNotIn("--disallowedTools", args, "no fixed list: auto mode's own check")
 
     def test_its_launch_allows_pr_watch_ctl_as_each_message_spells_it(self):
         """Bug (2026-10-09): an Auto-fix session sat 49 min on a permission prompt for `pr-watch-ctl.sh ack`, though
         the user's settings allowed it. Every session PR Watch starts on code may run it, whatever they say: Auto-fix's
         fixed list has it too (tests/test_fixtools.py)."""
         args = self.launched(("--model", "opus"))
-        start = args.index("--allowedTools") + 1
-        end = next(at for at in range(start, len(args)) if args[at].startswith("--"))
-        rules, command = args[start:end], devtell.ctl("ack", "api", 199)
-        self.assertEqual(args[end], "--model", "the list ends before its other flags")
+        rules, command = permrules.launched(args)["allow"], devtell.ctl("ack", "api", 199)
+        self.assertNotIn("--allowedTools", args, "the list is in the settings file, off tmux's command")
         self.assertTrue(any(command.startswith(rule[len("Bash("):-len(" *)")] + " ") for rule in rules), rules)
         self.assertEqual(guard.check({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": self.WHERE},
                                      devhands.pr_limits(self.CONFIG, self.WHERE, RETRY)), "", "the guard lets it go")
+
+    def test_a_list_too_long_for_tmux_leaves_its_command_short(self):
+        """Bug (2026-10-16): "Auto-fix could not start API-4664's session: tmux: command too long". Auto-fix's list
+        came to 15 KB (9 repos' build commands, each twice more behind rtk's prefixes), past tmux's 16 KB."""
+        many = ["--permission-mode", "dontAsk", "--allowedTools", *[f"Bash(build-{n} *)" for n in range(2000)],
+                "--disallowedTools", "Bash(git push --force *)", "--add-dir", "/tmp/a"]
+        args = self.launched(rules=many)
+        self.assertLess(sum(len(arg) + 1 for arg in args), 4000)
+        rules = permrules.launched(args)
+        self.assertEqual((len(rules["allow"]), rules["deny"]), (2000, ["Bash(git push --force *)"]))
+        self.assertEqual(args[args.index("--add-dir") + 1], "/tmp/a", "its other flags stay")
 
     def test_the_apps_folder_with_a_space_is_allowed_in_both_quotes(self):
         folder = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"

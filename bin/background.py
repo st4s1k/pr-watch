@@ -155,7 +155,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
-from core import sessionenv, tmux, tools  # noqa: E402
+from core import launchsettings, sessionenv, tmux, tools  # noqa: E402
 from core.files import locked  # noqa: E402
 import firstprompt  # noqa: E402
 from health import api as health  # noqa: E402
@@ -423,8 +423,8 @@ def reopen(config, repo_name, number, now=None, first=None):
         done = tmux.run(
             "new-session", "-d", "-s", name, "-c", record["where"], *session_env(name, claude, repo["host"]),
             *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
-            "--permission-mode", "dontAsk", "--settings", reviews.hook_settings(here), *flags,
-            *reviews.twinned(["--allowedTools", *allowed, *never], pane_path(claude)))
+            "--permission-mode", "dontAsk", *flags, *launchsettings.args(config["state_dir"], reviews.hook_settings(
+                here), reviews.twinned(["--allowedTools", *allowed, *never], pane_path(claude))))
         if done.returncode != 0:
             raise Nothing("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     except BaseException:

@@ -23,7 +23,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import shortpass  # noqa: E402
-from core import paneinput, sessionfile, tmux, tools  # noqa: E402
+from core import launchsettings, paneinput, sessionfile, tmux, tools  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -166,10 +166,9 @@ def fresh_session(config, repo_name, number, prompt, now=None):
         "new-session", "-d", "-s", name, "-c", where, *background.session_env(name, claude, repo["host"]),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"review {repo_name} #{int(number)} · answers", "--permission-mode", "dontAsk",
-        "--settings", reviews.hook_settings(here), *flags,
-        *reviews.twinned(["--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
-                         *selfreview.launch_flags(config, repo_name, background.spelled)],
-                         background.pane_path(claude)))
+        *flags, *launchsettings.args(config["state_dir"], reviews.hook_settings(here), reviews.twinned(
+            ["--allowedTools", *selfreview.allowed_tools(config, repo_name, background.spelled, here),
+             *selfreview.launch_flags(config, repo_name, background.spelled)], background.pane_path(claude))))
     if done.returncode != 0:
         raise RuntimeError("tmux: " + prwatch.one_line(done.stderr or done.stdout or f"exit {done.returncode}", 200))
     path = background.home(config, "reopened.json")

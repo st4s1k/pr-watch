@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import sessionenv, tmux, tools  # noqa: E402
+from core import launchsettings, sessionenv, tmux, tools  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -111,8 +111,9 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
         "new-session", "-d", "-s", name, "-c", where, *session_env(top, name, claude, repo["host"]),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
-        "--permission-mode", "dontAsk", "--settings", calls.hook_settings(here), *flags,
-        *hookrewrites.twinned(["--allowedTools", *allowed, *never], pane_path(top, claude)),
+        "--permission-mode", "dontAsk", *flags,
+        *launchsettings.args(config["state_dir"], calls.hook_settings(here),
+                             hookrewrites.twinned(["--allowedTools", *allowed, *never], pane_path(top, claude))),
         ";", "set-option", "-w", "-t", f"={name}:", "remain-on-exit", "on")   # in the same call: before
     # claude can end; a session that ends keeps its last screen and exit status for the turn (turn.last_screen())
     if done.returncode != 0:

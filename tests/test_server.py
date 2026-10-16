@@ -27,6 +27,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import prwatch  # noqa: E402
 from readonly import ReadOnly  # noqa: E402
+import permrules  # noqa: E402
 from sandbox import Sandbox, set_clock  # noqa: E402
 
 
@@ -3309,7 +3310,7 @@ class Terminal(unittest.TestCase):
         args = started["args"]
         self.assertEqual(args[args.index("-c") + 1], self.box.home, "in its own folder: Claude Code finds it there")
         self.assertEqual(args[args.index("--resume") + 1], "s-old")
-        self.assertIn("Edit", json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"][0]["matcher"])
+        self.assertIn("Edit", permrules.settings(args)["hooks"]["PreToolUse"][0]["matcher"])
         self.assertEqual(started["server"], "pr-watch")
         conn.close()
         reopened = json.loads(self.box.state_file("background/reopened.json"))

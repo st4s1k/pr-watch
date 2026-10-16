@@ -3324,6 +3324,19 @@ class Components(ReadOnly):
                          [False, ["you", "main", "Conflicts with main", "a.py", True]], "a conflict: an open row of yours, its line inside")
         self.assertEqual(page.errors(), [])
 
+    def test_a_handed_change_is_an_open_item_of_the_fix_session_until_it_is_done(self):
+        """Item: "A change a ticket's session sends a fix session gets PR Watch's push word": the change shows on the
+        card as an open item owned by the session told, "handed" where a finding has its file; done and pushed, it
+        folds with the settled ones."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        state = "document.querySelector('.gstate[data-state=\"a handed change\"]')"
+        self.assertEqual(page.js(f"[...{state}.querySelectorAll('.mogroup')].map(g => [g.dataset.group, [...g.querySelectorAll('.moitem')]"
+                                 ".map(i => [i.querySelector('.momk').className, i.querySelector('.moref').textContent,"
+                                 " i.querySelector('.motitle').textContent, i.querySelector('.mowhere').textContent])])"),
+                         [["s:API-14", [["momk comment", "h1", "Drop the lock's timer: the lock waits with no timeout", "handed"]]]])
+        self.assertEqual(page.js(f"{state}.querySelector('.mpbody > .mofold > summary').textContent"),
+                         "2 settled: f1 not relevant, h2 pushed")
+
     def test_an_opened_row_shows_the_item_in_full_its_owner_its_replies_its_row_and_its_fix(self):
         """Item: "My PRs' opened card says whose move it is", part 3 (specs/mycard-owners.md). A row opens under itself
         on a click, or on Enter (its caret is a button with aria-expanded): what is wrong in full, its owner line, the

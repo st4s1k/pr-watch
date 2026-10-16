@@ -1,0 +1,149 @@
+#!/usr/bin/python3
+"""A change the ticket's session hands the PR's fix session, through PR Watch (bin/handed/):
+
+    pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link or a few words>]    hands it; prints its id (h1)
+    pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what you did>" [--folder <path> | --diff <file>|-]
+
+change: the session that runs it (the ticket's, or any) hands the PR's fix session a change to make, as an architect's
+answer asks; the fix session is told it as a message of the PR's threads (kind "change"), with Auto-fix on or off, and
+the change shows on the PR's My PRs card as an open item of that session. change-done: the fix session staged it,
+in the folder --folder names, or the diff --diff sends, or with neither the folder the command runs in, checked now
+as a teammate's comment's fix is (bin/fixplace.py); it goes to the review as "fixed locally" with that place, so the
+review reads that local work again, and with Auto-push on the fix session is told to push it with the findings'
+fixes once everything is settled (bin/pushready.py): a change not done holds that word. Run in a window pr-watch
+started for a review, both refuse. Exit 1 and why for a PR that is not one of your open PRs, a change it does not
+know, and for a session while one Auto-fix started has the PR (bin/takeover.py).
+
+Why: the maintainer, 2026-10-16, on a fix session that staged an architect's answer the story's session sent it, its
+tests green, then waited: PR Watch's word to push came only after a finding or a teammate's comment was settled, and a
+word relayed by another session rightly did not move it.
+"""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+from core import caller  # noqa: E402
+from health import api as health  # noqa: E402
+import commentreport  # noqa: E402
+import devtell  # noqa: E402
+import fixplace  # noqa: E402
+import prwatch  # noqa: E402
+import selfreview  # noqa: E402
+import takeover  # noqa: E402
+import threadcarry  # noqa: E402
+from handed import api as handed  # noqa: E402
+from thread import api as thread  # noqa: E402
+
+TERMINAL = "a terminal"                                # who handed it, when no Claude session ran the command
+HANDED = "{id} · {by} hands you a change{why}:\n{what}"
+READ_IT = ("fixed locally {id}, a change {by} handed (not one of your findings): {what}. Done: {did}. It is staged "
+           "with the rest: read the local work again before the push.")
+DONE = "{id}: done, staged · on its My PRs card; the review reads your local work again"
+NOT_MINE = "{repo} #{pr}: not one of your open PRs at the last check"
+
+
+def hand(config, repo_name, number, what, why, by, now=None):
+    """The change kept as open and told to the PR's fix session: (exit code, what to print)."""
+    what, why, now = " ".join(str(what).split()), " ".join(str(why or "").split()), now or prwatch.clock()
+    if not what:
+        return 1, "say what to change"
+    if not commentreport.card_pr(config, repo_name, number):
+        return 1, NOT_MINE.format(repo=repo_name, pr=int(number))
+    change_id = handed.add(config["state_dir"], repo_name, number, what, why, by, now.strftime(prwatch.STAMP))
+    thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [change_id],
+               HANDED.format(id=change_id, by=by, why=f" ({why})" if why else "", what=what), now,
+               kind=thread.CHANGE, who=by)
+    prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {by} handed {change_id} to "
+                                            f"{devtell.who(config, repo_name, number)}: {prwatch.one_line(what, 160)}")
+    return 0, f"{change_id}: handed to the PR's fix session · on its My PRs card until it is done"
+
+
+def ask_review(config, repo_name, number, now):
+    """Each change done on the head the PR's private review is at, the review not asked yet at that head: told to the
+    review as "fixed locally", with its folder or diff, so it reads that local work before the push (one done while
+    the review was behind waits for it to reach that head). Returns how many."""
+    review = selfreview.read(config, repo_name, number) or {}
+    asks = handed.unasked(config["state_dir"], repo_name, number, review.get("head")) if review else []
+    for change_id, change in asks:
+        done = change["done"]
+        thread.say(config["state_dir"], repo_name, number, thread.YOU, thread.REVIEW, [], READ_IT.format(
+            id=change_id, by=change.get("by"), what=change.get("what"), did=done.get("did")), now,
+            who=devtell.who(config, repo_name, number), diff=done.get("diff") or "", folder=done.get("folder") or "")
+        handed.mark(config["state_dir"], repo_name, number, change_id, asked=review["head"], diff=None)
+    return len(asks)
+
+
+def ask_reviews(config, now, numbers):
+    """The carry's turn: ask_review() for each PR of `numbers` [(repo name, number)]. Returns how many."""
+    return sum(ask_review(config, repo_name, number, now) for repo_name, number in numbers if repo_name)
+
+
+def finish(config, repo_name, number, change_id, did, now=None, session=None, diff=None, folder=None, here=None):
+    """The fix session's word that it staged the change, where, told to the review: (exit code, what to print).
+    session, diff, folder, here: as commentreport.report() takes them."""
+    state_dir, now = config["state_dir"], now or prwatch.clock()
+    taken = session and takeover.refusal(config, repo_name, number, session)
+    if taken:
+        return 1, taken
+    if not did.strip():
+        return 1, "say what you did, in one line"
+    if fixplace.empty(diff):
+        return 1, fixplace.EMPTY
+    changes = handed.of(state_dir, repo_name, number)
+    if change_id not in changes:
+        return 1, f"{repo_name} #{number}: no handed change {change_id}; its changes: {', '.join(changes) or 'none'}"
+    review, pr = selfreview.read(config, repo_name, number) or {}, commentreport.card_pr(config, repo_name, number)
+    head = pr.get("head") or review.get("head")
+    kept, refused = commentreport.fix_place(config, repo_name, head, review, pr.get("branch") or review.get("branch"),
+                                            diff, folder, here)
+    if refused:
+        return 1, f"{repo_name} #{number}: nothing sent: {refused}"
+    handed.done(state_dir, repo_name, number, change_id, " ".join(did.split()), now.strftime(prwatch.STAMP), head,
+                folder=kept, diff=diff)
+    prwatch.log_action(state_dir, f"{repo_name} PR {number}: {devtell.who(config, repo_name, number)} did "
+                                  f"{change_id}: {prwatch.one_line(did, 160)}")
+    ask_review(config, repo_name, number, now)            # the review reads it before the fix session pushes it
+    return 0, DONE.format(id=change_id)
+
+
+def parsed(args):
+    """("change"|"change-done", the other arguments, --why, --diff's file, --folder) or None for a usage error."""
+    if not args or args[0] not in ("change", "change-done"):
+        return None
+    word, rest = args[0], args[1:]
+    rest, why = fixplace.split_option(rest, "--why")
+    split = fixplace.split(rest) if word == "change-done" else (rest, None, None)
+    if not split or why == "" or (word == "change-done" and why is not None):
+        return None
+    rest, diff_file, folder = split
+    if len(rest) != (3 if word == "change" else 4) or not rest[1].isdigit():
+        return None
+    return word, rest, why, diff_file, folder
+
+
+def main():
+    found = parsed(sys.argv[1:])
+    if not found:
+        sys.exit(__doc__)
+    if os.environ.get("PR_WATCH_BACKGROUND"):
+        sys.exit("pr-watch: a handed change is between the ticket's sessions, not the review's")
+    word, args, why, diff_file, folder = found
+    config = prwatch.load()
+    repo = prwatch.find_repo(config, args[0])
+    session = caller.who(health)
+    number = int(args[1])
+    if word == "change":
+        code, said = hand(config, repo["name"], number, args[2], why, (session or {}).get("name") or TERMINAL)
+    else:
+        code, said = finish(config, repo["name"], number, args[2], args[3], session=(session or {}).get("session"),
+                            diff=fixplace.diff_named(diff_file), folder=folder, here=os.getcwd())
+    print(said)
+    if code == 0 and thread.claim(config["state_dir"], repo["name"], number, prwatch.clock()):
+        threadcarry.spawn(repo["name"], number)          # given now; one run already on it: the next turn gives it
+    sys.exit(code)
+
+
+if __name__ == "__main__":
+    main()

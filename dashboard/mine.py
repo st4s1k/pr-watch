@@ -31,6 +31,7 @@ import threadsays  # noqa: E402
 import waitmark  # noqa: E402
 from automerge import api as automerge  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from handed import api as handedchanges  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from waits import api as waits  # noqa: E402
@@ -79,7 +80,8 @@ def cards(config, repos, sessions, past):
     waits for your call (bin/needsyou.py: of the review of its head alone, and the comments left to you) and its
     teammates' open comments with your session's word on each and change requests ("fromReviewers":
     bin/teamcomments/, read by the check), Merge's line while it is on ("merge": bin/automerge/, its facts
-    bin/mergefacts.py), and its story's wait mark ("wait": bin/waitmark.py). past(repo name, number): the card's
+    bin/mergefacts.py), its story's wait mark ("wait": bin/waitmark.py) and the changes the ticket's session handed its
+    fix session ("handed": bin/handed/). past(repo name, number): the card's
     closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
     found, hands = [], hands_over(config, sessions["active"])
@@ -127,7 +129,8 @@ def cards(config, repos, sessions, past):
                               settle=pushfixes.top(debates, push), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
-                              activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait))
+                              activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait,
+                              handed=handedchanges.card(config["state_dir"], repo["name"], pr["number"])))
     return found
 
 

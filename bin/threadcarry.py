@@ -42,6 +42,7 @@ import devintro  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
+import handchange  # noqa: E402
 from health import api as health  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
@@ -99,6 +100,7 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
         for key in myprs.auto_fixes(config):              # all settled: your side is told to push them
             pushfixes.offer(config, *thread.pr_of(key), now)
         teamcarry.due(config, now, takes)                 # a teammate's new comment: to your side, Auto-fix on
+        handchange.ask_reviews(config, now, map(thread.pr_of, myprs.auto_fixes(config)))   # a change done, read
         fixing, tells, threads = myprs.auto_fixes(config), devtell.read(config), thread.read(config["state_dir"])
         for key in keys(config, fixing, tells):
             repo_name, number = thread.pr_of(key)

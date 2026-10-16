@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A change the ticket's session hands a fix session gets PR Watch's push word
+- **Added** A ticket's session can hand a PR's fix session a change through PR Watch:
+  `pr-watch-ctl.sh change <repo> <pr> "<what>" [--why <link>]`. The fix session is told at once, with Auto-fix on
+  or off.
+- **Added** The change shows on the PR's My PRs card as an open item of that session, `h1 … handed`. It counts in
+  Open and folds with the settled ones once done.
+- **Added** The fix session says it is done with
+  `pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what it did>" [--folder <path>]`. The review then reads its
+  worktree, as for a teammate's comment fixed.
+- **Fixed** A fix session that staged a change from the ticket's session waited for a push word that never came.
+  Auto-push now holds while a handed change is not done, then gives the same word to push, also with no finding
+  fixed.
+
 ## v1.174.9 · 2026-10-16
 
 ### Auto-fix starts its session however many repos you watch

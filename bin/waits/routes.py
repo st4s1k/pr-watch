@@ -1,6 +1,7 @@
 """The wait mark's addresses on the dashboard (the host's routes point), for a My PRs card:
-    POST /api/waits/set     {"ticket" (the card's), "repo", "pr", "who", "what", "link" ("" for none)}: the form of
-                            its ⋯ menu's "Waits for someone…" (the Mac only, on the page)
+    POST /api/waits/set     {"ticket" (the card's), "repo", "pr", "who", "what", "link" ("" for none), "story" (true:
+                            every PR of the ticket; else this PR and the ones on it)}: the form of its ⋯ menu's
+                            "Waits for someone…" (the Mac only, on the page)
     POST /api/waits/clear   {"ticket", "repo", "pr"}: Clear on the mark's line (the phone too)
 Each one line in actions.log, as the command's (bin/waitmark.py)."""
 import sys
@@ -34,7 +35,9 @@ def setter(host: Any) -> Callable[[Dict[str, Any], str], Answer]:
         mark, wrong = marks.put(state_dir, host.log, place, ticket, request, YOU, host.clock().strftime(clock.STAMP))
         if not mark:
             return 400, {"ok": False, "message": wrong}
-        return 200, {"ok": True, "message": f"{ticket} waits for {mark['who']}: Merge holds its PRs until you clear it"}
+        held = f"{ticket} waits for {mark['who']}: Merge holds its PRs" if not mark.get("pr") \
+            else f"{place[0]} #{place[1]} and the PRs on it wait for {mark['who']}: Merge holds them"
+        return 200, {"ok": True, "message": f"{held} until you clear it"}
     return handler
 
 

@@ -65,9 +65,9 @@
 #                   claim <repo> <pr> | unclaim <repo> <pr>   the Claude session that runs it takes the PR (its ticket
 #                                        in that repo) or lets it go (bin/claims.py): PR Watch tells the session that
 #                                        claimed it
-#                   wait <repo> <pr> "<who>" "<what>" [--link <url>] | unwait <repo> <pr>   the PR's ticket waits
-#                                        for someone outside GitHub (bin/waitmark.py): every PR of it amber, Merge holds
-#                                        them until unwait
+#                   wait <repo> <pr> "<who>" "<what>" [--link <url>] [--story] | unwait <repo> <pr>   the PR waits
+#                                        for someone outside GitHub (bin/waitmark.py): it and the PRs stacked on it
+#                                        (--story: every PR of its ticket) amber, Merge holds them until unwait
 #                   ack <repo> <pr> [<id>,...|all]       that session is on the items PR Watch told it (bin/answers.py)
 #                   not-mine <repo> <pr> "<why>" [<id>,...|all]   they are not its: its words go on the card, and
 #                                        nothing more about the PR goes to it
@@ -279,7 +279,7 @@ case "$1" in
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"] [--folder <path> | --diff <file>|-]   about a teammate's comment"
                echo "       $me post-replies <repo> <pr>  posts the replies to the comments your push fixed"
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
-               echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] | unwait <repo> <pr>   the PR's story waits for someone: Merge holds"
+               echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] [--story] | unwait <repo> <pr>   the PR and the ones on it (--story: its story) wait for someone: Merge holds"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
                echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\" | unask <KEY> \"<why>\"   PR Watch's own session on a ticket"
                echo "       $me repo <KEY> <repo>   that session moves to the watched repo you named"

@@ -1,20 +1,26 @@
 #!/usr/bin/python3
-"""A story waits for someone outside GitHub: a mark on the PR's ticket (bin/waits/), set by any session or tool:
+"""A PR waits for someone outside GitHub: a mark on the PR's ticket (bin/waits/), set by any session or tool:
 
-    pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>]   every PR of the ticket waits for them
+    pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>]   that PR and the PRs on it wait for them
+    pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" --story          every PR of the ticket waits for them
     pr-watch-ctl.sh unwait <repo> <pr>                                 the mark goes
 
-The ticket is the PR's story (bin/ticketsession.py of_pr()), in every repo; a PR with no ticket is its own. While Jira
-is still asked for a subtask's story, wait and unwait are refused (a mark kept under the subtask would cover that PR
-alone; the story's is not found by it) and the card offers no form. While the mark is set, every PR of yours on the
-ticket shows "Waits for Lena" in amber on My PRs and the panel, and Merge holds them ("held: waits for Lena"); Review,
-Fix and Push go on. Each command is one line in actions.log. A PR that is not one of your open PRs at the last check:
-exit 1 and why. A mark goes when it is cleared (the command, Clear on the card), or once no open PR of yours is on its
-ticket (forget()).
+The ticket is the PR's story (bin/ticketsession.py of_pr()), in every repo; a PR with no ticket is its own. One mark
+per ticket: a new wait replaces it. Without --story it holds the PR it names and every open PR of yours stacked on it
+(its base chain reaches the PR, bin/waits/ holds()); with --story, or a mark kept from before 2026-10-16, every PR of
+yours on the ticket. While Jira is still asked for a subtask's story, wait and unwait are refused (a mark kept under
+the subtask would cover that PR alone; the story's is not found by it) and the card offers no form. A held PR shows
+"Waits for Lena" in amber on My PRs and the panel, and Merge holds it ("held: waits for Lena"); the story's other PRs
+go on, and Review, Fix and Push go on. Each command is one line in actions.log. A PR that is not one of your open PRs
+at the last check: exit 1 and why. A mark goes when it is cleared (the command, Clear on the card), once no open PR
+of yours is on its ticket, or once the PR it names is not open (forget()).
 
 Why: the maintainer, 2026-10-12, on three PRs of one story green "Nothing open · waits for an approval" with Merge
 on, while a question to a teammate on Slack was open: "we are waiting on something to be clarified, but the UI shows
-green and ready for approvals, how shall we handle this case to be more visible?", then "queue the mark".
+green and ready for approvals, how shall we handle this case to be more visible?", then "queue the mark". Then
+2026-10-16, on a wait for one PR's question that held a green, approved PR of the same story that the question did
+not touch, and unwait lifting the PR's hold with it: "yes on the narrower wait" (the PR and its stack; --story for
+all).
 """
 import os
 import sys
@@ -47,33 +53,47 @@ def facts_of(config, repo_name, number, facts):
     return selfreview.read(config, repo_name, number) or facts
 
 
+def mine_in(config, repo_name):
+    """Your open PRs in the repo on the cards of the last check."""
+    return (cardread.load(config)["repos"].get(repo_name) or {}).get("mine") or []
+
+
+def holding(config, marks, repo_name, number, keys):
+    """(ticket, mark) on the PR's ticket keys when it holds the PR (waits.holds()), else None."""
+    found = waits.of(marks, keys)
+    held = found and (not found[1].get("pr") or waits.holds(found[1], repo_name, number, mine_in(config, repo_name)))
+    return found if held else None
+
+
 def card(config, marks, repo_name, number, review):
-    """A My PRs card's "wait" (waits.card()): its ticket, and the mark on it or None. marks: waits.read()."""
+    """A My PRs card's "wait" (waits.card()): its ticket, and the mark holding it or None. marks: waits.read()."""
     key, keys = ticket(config, repo_name, number, review)
-    return waits.card(key, waits.of(marks, keys))
+    return waits.card(key, holding(config, marks, repo_name, number, keys))
 
 
 def who(config, repo_name, number, review):
     """Who the PR waits for, or None: Merge's facts (bin/mergefacts.py). No mark at all: no ticket is looked up."""
     marks = waits.read(config["state_dir"])
-    found = marks and waits.of(marks, ticket(config, repo_name, number, review)[1])
+    found = marks and holding(config, marks, repo_name, number, ticket(config, repo_name, number, review)[1])
     return found[1]["who"] if found else None
 
 
 def yours(config, repo_name, number):
     """The PR's facts on the cards of the last check, when it is one of your open PRs there; else None."""
-    cards = (cardread.load(config)["repos"].get(repo_name) or {}).get("mine") or []
-    return next((pr for pr in cards if pr.get("number") == number), None)
+    return next((pr for pr in mine_in(config, repo_name) if pr.get("number") == number), None)
 
 
-def prs_of(config, keys):
-    """"api #195 #196, web #12": your open PRs at the last check whose ticket goes by one of keys."""
-    found = {}
+def prs_of(config, keys, mark):
+    """("api #195 #196, web #12", how many): your open PRs at the last check whose ticket goes by one of keys and
+    that the mark holds."""
+    found, count = {}, 0
     for name, cards in sorted(cardread.load(config)["repos"].items()):
         for pr in cards.get("mine") or []:
-            if set(keys) & set(ticket(config, name, pr["number"], facts_of(config, name, pr["number"], pr))[1]):
+            if set(keys) & set(ticket(config, name, pr["number"], facts_of(config, name, pr["number"], pr))[1]) \
+                    and waits.holds(mark, name, pr["number"], cards.get("mine") or []):
                 found.setdefault(name, []).append(f"#{pr['number']}")
-    return ", ".join(f"{name} {' '.join(numbers)}" for name, numbers in found.items())
+                count += 1
+    return ", ".join(f"{name} {' '.join(numbers)}" for name, numbers in found.items()), count
 
 
 def unknown(own):
@@ -83,8 +103,8 @@ def unknown(own):
 
 
 def wait(config, repo_name, number, facts, said, by, now=None):
-    """(exit code, what to print): the PR's ticket waits for said["who"]: said["what"] (said["link"]: "" for none).
-    by: who ran it (a session's name); its actions.log line names the command too."""
+    """(exit code, what to print): the PR's ticket waits for said["who"]: said["what"] (said["link"]: "" for none),
+    holding the PR and the PRs on it, or with said["story"] every PR of the ticket. by: who ran it (a session's name); its actions.log line names the command too."""
     key, keys = ticket(config, repo_name, number, facts_of(config, repo_name, number, facts))
     if not key:
         return unknown(keys[0])
@@ -93,8 +113,10 @@ def wait(config, repo_name, number, facts, said, by, now=None):
                             key, said, by, at)
     if not mark:
         return 1, wrong
-    return 0, (f"{key} waits for {mark['who']}: {prs_of(config, keys) or f'{repo_name} #{number}'} hold their merge "
-               f"until `pr-watch-ctl.sh unwait {repo_name} {number}`. Review, Fix and Push go on.")
+    held, count = prs_of(config, keys, mark)
+    return 0, (f"{key} waits for {mark['who']}: {held or f'{repo_name} #{number}'} "
+               f"{'hold their' if count > 1 else 'holds its'} merge until `pr-watch-ctl.sh unwait {repo_name} {number}`. "
+               "Review, Fix and Push go on.")
 
 
 def unwait(config, repo_name, number, facts, by):
@@ -110,9 +132,9 @@ def unwait(config, repo_name, number, facts, by):
 
 
 def forget(config, read):
-    """The marks of tickets no open PR of yours is on go (read: every repo, as the last read has it, each with
-    "mine"; None when one was not read well). Nothing goes while Jira is asked for an open PR's story: its mark may
-    be that one. Returns what to log."""
+    """The marks of tickets no open PR of yours is on go, and those set on a PR that is not open (read: every repo,
+    as the last read has it, each with "mine"; None when one was not read well). Nothing goes while Jira is asked for
+    an open PR's story: its mark may be that one. Returns what to log."""
     marks = waits.read(config["state_dir"])
     if not marks or read is None:
         return []
@@ -120,19 +142,23 @@ def forget(config, read):
                for repo in read for pr in repo["mine"] or []]
     if any(key is None for key, _ in tickets):
         return []
-    return [f"{gone}: no open PR of yours is on it, its wait mark cleared"
-            for gone in waits.forget(config["state_dir"], {one for _, keys in tickets for one in keys})]
+    open_keys = {one for _, keys in tickets for one in keys}
+    open_prs = {f"{repo['name']}#{pr['number']}" for repo in read for pr in repo["mine"] or []}
+    return [f"{gone}: no open PR of yours is on it, its wait mark cleared" if gone not in open_keys
+            else f"{gone}: {marks[gone]['pr'].replace('#', ' #')} is not open, its wait mark cleared"
+            for gone in waits.forget(config["state_dir"], open_keys, open_prs)]
 
 
 def parsed(args):
-    """(word, repo, number, {who, what, link}) of the command line, or None."""
-    link = ""
+    """(word, repo, number, {who, what, link, story}) of the command line, or None."""
+    link, story = "", "--story" in args[5:]
+    args = args[:5] + [arg for arg in args[5:] if arg != "--story"]
     if len(args) >= 2 and args[-2] == "--link":
         args, link = args[:-2], args[-1]
     if len(args) == 3 and args[0] == "unwait" and args[2].isdigit():
         return args[0], args[1], int(args[2]), {}
     if len(args) == 5 and args[0] == "wait" and args[2].isdigit():
-        return args[0], args[1], int(args[2]), {"who": args[3], "what": args[4], "link": link}
+        return args[0], args[1], int(args[2]), {"who": args[3], "what": args[4], "link": link, "story": story}
     return None
 
 

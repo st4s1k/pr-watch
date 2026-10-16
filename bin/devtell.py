@@ -62,7 +62,8 @@ PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking i
 # the protocol's end for a session of yours: PR Watch's own fixer may not run wait and unwait (bin/fixtools.py
 # CTL_WORDS), so a message to it leaves this out
 WAITS = (" When the work waits for an answer from someone outside GitHub (on Slack, in Jira), {wait} \"<who>\" "
-         "\"<what>\" [--link <url>] marks every PR of the story: Merge holds them until {unwait}.")
+         "\"<what>\" [--link <url>] holds this PR and the PRs stacked on it (add --story for every PR of the story): "
+         "Merge holds them until {unwait}.")
 STOP = "{head}: pr-watch stops telling you about this PR (Stop telling on its My PRs card; Tell again there resumes)."
 REPORTED = "{ticket} review of #{pr} reported: {text} (record {id})"   # a private review's report (bin/reporttell.py)
 REPORT_ANSWER = " Answer {name}, the ticket's session, never the review: a review ends with its pass."

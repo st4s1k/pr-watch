@@ -5,11 +5,11 @@ terminal's on the ticket's card). ACTS' mine is Start in my session's: your own 
 (bin/ticketmine.py).
 
 The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
-never your checkout; a Resume takes up the one there), in a window on PR Watch's tmux server
-(pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its draft PR opens, the PR's card finds it as the
-ticket's dev session (bin/ticketsession.py), so no second one starts there. It follows PR Watch's skill pr-implement
-(reads, plans, asks you, waits for Build it), with the model of Settings › Reviews › Model per review's "Planning a
-ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names another model or effort, its window
+or <repo>-<KEY> for a story's subtask that came after another; never your checkout; a Resume takes up the one there),
+in a window on PR Watch's tmux server (pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its draft
+PR opens, the PR's card finds it as the ticket's dev session (bin/ticketsession.py), so no second one starts there.
+It follows PR Watch's skill pr-implement (reads, plans, asks you, waits for Build it), with the model of Settings ›
+Reviews › Model per review's "Planning a ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names another model or effort, its window
 starts again in the same conversation (`--resume`) on that row's, Build it its first message (Acts.switch()); and
 PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
 folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name (a story
@@ -18,8 +18,10 @@ Jira only a comment or a move on its ticket, its story and the story's subtasks 
 drops. Your instructions (Settings › Tickets) come on top of the skill: written to the
 ticket's folder as instructions.md at each start, the first prompt names that file; one whose file is gone stops the
 start, and the row says which (bin/tickets/extraprompt.py). Its start and end are lines in sessions.log (Activity's models of the week), its
-end written here (ended(), close()), as no review record holds it. A story's next subtask, once the one before is
-over, gets a new session in the same worktree (bin/tickets/subtasks.py): the guard's limits name one subtask.
+end written here (ended(), close()), as no review record holds it. A story's next subtask, once the PR of the one
+before is open (bin/tickets/subtasks.py), gets a new session in a worktree of its own, as the guard's limits name one
+subtask; its first prompt names that PR and its branch: the base when Jira says it needs it, else the session's
+choice (base_said()).
 A session your user named another repo for (`pr-watch-ctl.sh repo`, bin/tickets/repomove.py) moves: its start ends
 the old session, removes its worktree when it holds no work of its own, and starts in the named repo, its first prompt
 a Resume that says why and to read the notes first. register(host) gives the watcher's check that turn
@@ -61,9 +63,12 @@ GO_ON = ("A session of pr-watch's worked on it before: its plan is $WORK/plan.md
          "branch may be in your worktree. Go on from where they stop.")
 BUILT = " Your user said Build it before: go on with the build."
 WAIT = " Build only on pr-watch's word Build it."
-AFTER = (" The story's subtask {after} came before it: your worktree may still hold its branch and its changes. If "
-         "`git status` shows changes, keep them first with `git stash push -u -m {after}`. Then start yours from a "
-         "fresh origin/main.")
+AFTER = " The story's subtask {after} came before it, in a worktree of its own: yours is at origin's main."
+STACKED = (" {after}'s PR #{number} is open, on {branch}, and Jira says {key} needs {after}: your base is {branch}. "
+           "Branch from origin/{branch} and open your draft with `--base {branch}`.")
+MAY_STACK = (" {after}'s PR #{number} is still open, on {branch}. When your change needs code only that PR has, your "
+             "base is {branch}: branch from origin/{branch} and open your draft with `--base {branch}`. Else it is "
+             "main. Your plan says which and why.")
 MOVED = "Resume: your user named {repo} as the repo for it, so pr-watch moved its session here from {old}."
 NOTES_FIRST = ("A session of pr-watch's began it in {old}: read its notes, $WORK/notes.md, first. Its plan was for {old} "
                "and is gone. ")
@@ -86,8 +91,11 @@ def window_name(repo_name, story):
     return f"{devhands.PREFIX}{repo_name}-{story}"
 
 
-def worktree_path(config, repo_name, story):
-    return os.path.join(config["state_dir"], "checkouts", devhands.DEV, f"{repo_name}-{story}")
+def worktree_path(config, repo_name, story, held=None):
+    """The story's worktree; one of its own for a subtask that came after another (held["after"]): the PR before
+    may still be open, its worktree on its branch."""
+    unit = held["key"] if held and held.get("after") else story
+    return os.path.join(config["state_dir"], "checkouts", devhands.DEV, f"{repo_name}-{unit}")
 
 
 def session_name(story):
@@ -101,7 +109,7 @@ def first_prompt(config, story, held, where, extra=""):
     key, folder = held["key"], tickets.folder(config["state_dir"], held["key"])
     again = os.path.exists(os.path.join(folder, tickets.PLAN))
     now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
-    now += AFTER.format(after=held["after"]) if held.get("after") else ""
+    now += base_said(held)
     now += f" {extra}" if extra else ""
     pressed = STARTED_BY.get("Resume" if again else held.get("auto") or "Start", STARTED_BY["Start"])
     moved = held.get("from")
@@ -110,6 +118,18 @@ def first_prompt(config, story, held, where, extra=""):
     return INTRO.format(key=key, title=held.get("title") or "", story=f", a subtask of {story}" if story != key else "",
                         pressed=pressed, repo=held["repo"], why=held.get("why") or "",
                         where=where, folder=folder, skill=SKILL, prw=prwatch.REPO_DIR, now=now)
+
+
+def base_said(held):
+    """What the first prompt says of the subtask that came before (held["after"]) and of the base: its PR still
+    open ("afterPr") is the base when Jira links them, else the session's choice; "" for the story's first."""
+    if not held.get("after"):
+        return ""
+    said, pr = AFTER.format(after=held["after"]), held.get("afterPr")
+    if pr:
+        said += (STACKED if pr.get("linked") else MAY_STACK).format(after=held["after"], key=held["key"],
+                                                                     number=pr["number"], branch=pr["branch"])
+    return said
 
 
 def spawn(config, story):
@@ -220,7 +240,7 @@ def begin(config, story, held, now, hands):
     except tickets.Gone as gone:                          # read fresh at each start: no start without it
         raise devhands.Refused(str(gone)) from None
     system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
-    where = hands.at_main(config, repo, worktree_path(config, repo["name"], story))
+    where = hands.at_main(config, repo, worktree_path(config, repo["name"], story, held))
     session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
     subtasks = story_subtasks(config, held["key"], story, hands)
     keys = story_keys(held["key"], story, subtasks)
@@ -305,7 +325,7 @@ class Acts:
         return how
 
     def close(self, config, record, why):
-        """Its session ends, `why` its end in sessions.log: the story's next subtask takes its worktree, which stays."""
+        """Its session ends, `why` its end in sessions.log: its worktree stays, for its PR's branch and a Resume."""
         tmux.kill(record["tmux"])
         reviews.session_ended(config, {"tmux": record["tmux"]}, why)
         drop_grants(config, record)

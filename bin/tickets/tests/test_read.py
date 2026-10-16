@@ -243,6 +243,14 @@ class Read(Reading, unittest.TestCase):
                          {"title": "Retry the call", "status": "In Progress", "category": "indeterminate", "type": "Story",
                           "priority": "High", "parent": {"key": "API-1", "title": "Payouts"}, "blockedBy": ["API-8"]})
 
+    def test_a_row_names_the_open_tickets_it_depends_on(self):
+        depends = {"name": "Dependency", "inward": "is depended on by", "outward": "Depends on"}
+        links = [{"type": depends, "outwardIssue": {"key": "API-8", "fields": {"status": {"statusCategory": {"key": "new"}}}}},
+                 {"type": depends, "outwardIssue": {"key": "API-9", "fields": {"status": {"statusCategory": {"key": "done"}}}}},
+                 {"type": depends, "inwardIssue": {"key": "API-10", "fields": {}}}]
+        row = self.check(self.kit([issue("API-5", issuelinks=links)]))["rows"][0]
+        self.assertEqual((row["dependsOn"], row["blockedBy"]), (["API-8"], []))
+
     def test_a_row_names_its_jira_components_for_starts_pick_of_a_repo(self):
         orders, trading = {"id": "10001", "name": "Orders"}, {"id": "10002", "name": "Trading"}
         kit = self.kit([issue("API-5", components=[orders, trading]), issue("API-6"), issue("API-7", components=[])])

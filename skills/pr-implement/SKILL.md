@@ -90,8 +90,12 @@ it: the desktop app's folder has a space).
 
 ## The build, on PR Watch's word
 
-1. **Branch.** `$CTL step $KEY build`. `git fetch origin`, then a new branch from origin/main, named as the repo
-   names its branches, with the key in it, or as your user's instructions say.
+1. **Branch.** `$CTL step $KEY build`. `git fetch origin`, then a new branch from your base, named as the repo
+   names its branches, with the key in it, or as your user's instructions say. Your base is origin/main, or the
+   branch of an open PR your change needs: the ticket depends on it in Jira, or the change or a criterion's test
+   needs code only that PR has. PR Watch's first prompt names the story's PR still open and its branch; when it says
+   Jira links them, that branch is your base. You pick the base yourself, never ask your user, and write it with why
+   in `plan.md`'s `Base:` line. Push only your own branch, never the base's.
 2. **Change.** The smallest change that meets the criteria, in the repo's style. Fix only what the ticket asks:
    another problem you see goes in the PR's description, never into the change.
 3. **A test per criterion.** Each fails without the change: break the change once and see it fail. Set its
@@ -105,9 +109,9 @@ it: the desktop app's folder has a space).
    someone runs those tests first.
 5. **Draft PR.** `$CTL step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
    branch only:
-   `git push -u origin HEAD:<your branch>`. Then `gh pr create --draft --base main --head <your branch> --title
-   "[$KEY] <summary>" --body-file <file>`, or the title shape the repo's merged PRs use. The description: what, why,
-   how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
+   `git push -u origin HEAD:<your branch>`. Then
+   `gh pr create --draft --base <your base> --head <your branch> --title "[$KEY] <summary>" --body-file <file>`,
+   or the title shape the repo's merged PRs use. The description: what, why, how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
    that instead. No Claude or AI line, footer or trailer in the commit message or the
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
    Check the last line of both before you push and create. The same in each reply and push note.
@@ -129,6 +133,7 @@ PR Watch reads this file for the row and the card: keep the shape. A status is o
 
 Repo: api
 Why this repo: the parent's other PRs are there
+Base: main, nothing it needs is only in an open PR
 Also needs: a PR in web: the order page's Cancel button
 Tests not run here: the database is not reachable
 Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
@@ -158,7 +163,7 @@ Nothing else is written anywhere.
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `$CTL ask $KEY "<question>"` |
 | The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
-| The branch | origin/main | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |
+| The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |
 | The draft PR | — | its title and description | `gh pr create --draft`, `gh pr edit <n> --body-file <file>` |
 | Findings, comments, failing checks on the draft | PR Watch's messages | by the pr-fix skill | the pr-fix skill's commands |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `$CTL report "<what>"` |

@@ -177,6 +177,15 @@ class Skill(unittest.TestCase):
             self.assertIn(part, self.text)
         self.assertNotIn("jira-sync", self.text, "its sync writes a WORK.md in your own ticket folders")
 
+    def test_it_bases_its_branch_on_an_open_pr_it_needs_else_main_and_never_asks(self):
+        """The maintainer, 2026-10-15: "why wait?": a story's next subtask stacks on the PR before it when it needs it."""
+        self.assertIn("Your base is origin/main, or the\n   branch of an open PR your change needs", self.text)
+        self.assertIn("when it says\n   Jira links them, that branch is your base", self.text)
+        self.assertIn("never ask your user", self.text)
+        self.assertIn("gh pr create --draft --base <your base>", self.text)
+        self.assertNotIn("--base main", self.text)
+        self.assertIn("\nBase: main,", self.text, "plan.md says its base and why")
+
     def test_it_stops_on_a_claim(self):
         self.assertIn('"Stop:" (exit 3)', self.text)
         self.assertTrue(ticketctl.STOP.startswith("Stop:"), "the words the skill names")

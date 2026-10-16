@@ -128,6 +128,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_sessions fails on v1.172.4: 2 tests
+- **Fixed** Nothing changes for you, only two tests. One pushed a PR never reviewed, whose push is no news. It now
+  marks the PR reviewed first, as its sibling test does.
+- **Fixed** The other expected a PR's settings without `pass_level`. Since v1.119.0 they name it, and Automatic
+  review's reason follows the level that wins.
+
 ### test_sessionprotocol.Protocol.test_a_reply_names_the_session_that_ran_it_never_the_one_told fails on v1.172.4
 - **Fixed** Nothing changes for you, only a test. It still passed the session's name as `name=`, which became
   `session=` on 2026-10-08. It now passes the session the way a reply gets it.

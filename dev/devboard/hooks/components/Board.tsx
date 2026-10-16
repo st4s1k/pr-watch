@@ -45,7 +45,7 @@ export const WIDE = 110
 // list (/config's model row), for the runners' model dropdowns, the version the board just updated to, and each queue's
 // pause here under the pointer
 export type BoardView = { toggles: Record<Toggle, boolean>; tops: Record<ListKey, number>; selected: ListKey | null; picks: Picks; notes: Note[]
-  chart: Chart; models: string[]; updated?: string; previews?: Previews }
+  chart: Chart; updated?: string; previews?: Previews }
 
 // What the board's buttons do
 export type BoardActions = {
@@ -138,7 +138,7 @@ export function Board(p: BoardProps) {
   return (
     <Stack key="board">
       {top}
-      <Runners data={d} width={cols} models={view.models} on={on} />
+      <Runners data={d} width={cols} on={on} />
       <Banner data={d} width={cols} />
       <Stuck rows={d.stuck || []} width={cols} />
       <Notifications notes={view.notes} width={cols} onDismiss={on.dismiss} />

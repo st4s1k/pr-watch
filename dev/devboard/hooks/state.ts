@@ -57,7 +57,6 @@ export const look = {
   pulsing: false,                     // an In flight card's border pulses: tick draws the pane again
   pictures: false,                    // the terminal draws pictures (terminal.ts: Ghostty)
   blocks: false,                      // and block bars: Ghostty, also where Claude Code draws no pictures
-  models: [] as string[],             // Claude Code's own model list (/config's model row), for the runners' settings
 }
 
 // What the person did with it: what its buttons opened, the cards folded (kept across reloads: foldsio.ts), each list's

@@ -82,7 +82,6 @@ async function read($: EngineInterface) {
     if (theme) look.theme = String(theme.value)
     const motion = rows.find((r) => /reduc\w*motion/i.test(r.key))
     look.reducedMotion = !!(motion && motion.value === true)
-    look.models = [...(rows.find((r) => r.key === 'model')?.options || [])]   // Claude Code's own list, never typed in
   } catch (err) {
     // the theme stays as it was
   }
@@ -338,12 +337,12 @@ export function register(on: On) {
     view.bodyRows = e.props?.scroll?.bodyRows || view.bodyRows
     const context: Drawing = { el: $.ui.resolve(e) as Elements['terminal'], terminal: e.surface === 'terminal',
       palette: paletteFor(look.theme), frame: look.reducedMotion ? 0 : look.frame, moves: e.surface === 'terminal' && !look.reducedMotion,
-      pictures: look.pictures, blocks: look.blocks, moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null }, folds: view.folds }
+      pictures: look.pictures, blocks: look.blocks, moving: [], pulsing: false, dropdowns: { open: view.open?.id ?? null, onOpen: openDropdown, list: null, room: cols - 2 * PAD.x }, folds: view.folds }
     const width = cols - 2 * PAD.x
     const laid = laidFor(width, context, () => drawWith(context, () => asking.held ? <TakeOver held={asking.held} home={asking.home}
       data={board.data} problem={board.problem} width={width} on={{ yes: () => takeOver($), no: () => keepThere($) }} /> : <Board data={board.data} width={width} problem={board.problem}
       on={actions($)} view={{ toggles: view.toggles, tops: view.tops, selected: view.selected, picks: view.picks, previews: view.previews, notes: board.notes,
-        chart: view.chart, models: look.models, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
+        chart: view.chart, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
     look.moving = laid.moving
     look.pulsing = laid.pulsing
     return drawWith(context, () => <Pane board={laid.board} width={cols} offset={view.paneOffset} list={laid.list}

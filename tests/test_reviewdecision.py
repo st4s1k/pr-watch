@@ -60,12 +60,12 @@ def gh(login, state, minute=0, commit="b687840"):
 class Latest(unittest.TestCase):
 
     def test_an_empty_latest_reviews_takes_each_reviewer_s_last_decisive_review_from_reviews(self):
-        """Bug (2026-10-16): GitHub Enterprise left billing #113's latestReviews empty, its reviews held an approval
+        """Bug (2026-10-16): GitHub Enterprise left a PR's latestReviews empty, its reviews held an approval
         of the head, and Merge waited for it."""
-        pr = {"latestReviews": [], "reviews": [gh("quinn-bell", "COMMENTED"), gh("quinn-bell", "APPROVED", 1),
-                                               gh("quinn-bell", "COMMENTED", 2), gh("lena", "PENDING", 3)]}
+        pr = {"latestReviews": [], "reviews": [gh("ana", "COMMENTED"), gh("ana", "APPROVED", 1),
+                                               gh("ana", "COMMENTED", 2), gh("lena", "PENDING", 3)]}
         self.assertEqual([(r["author"]["login"], r["state"]) for r in reviewdecision.latest(pr)],
-                         [("quinn-bell", "APPROVED")])
+                         [("ana", "APPROVED")])
 
     def test_latest_reviews_wins_for_a_reviewer_it_names_and_a_commenter_only_keeps_the_comment(self):
         pr = {"latestReviews": [gh("octo", "CHANGES_REQUESTED", 5)],

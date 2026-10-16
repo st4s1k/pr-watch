@@ -35,8 +35,8 @@ def dropped_by(reviews: Iterable[Review], login: str, lock: Union[int, str], hea
 def latest(pr: Dict[str, Any]) -> List[Dict[str, Any]]:
     """gh's latestReviews of `pr`, with each reviewer it leaves out taken from its reviews: their last decisive review,
     else their last one (gh's shape: author {login}, state, commit {oid}, submittedAt).
-    Why: GitHub Enterprise gave billing #113 an empty latestReviews while its reviews held quinn-bell's approval of
-    the head (2026-10-16), so Merge waited for an approval it had and Ready asked quinn-bell to review again."""
+    Why: GitHub Enterprise gave a PR an empty latestReviews while its reviews held a teammate's approval of
+    the head (2026-10-16), so Merge waited for an approval it had and Ready asked them to review again."""
     kept = [r for r in pr.get("latestReviews") or [] if isinstance(r, dict)]
     seen = {(r.get("author") or {}).get("login") for r in kept}
     last: Dict[str, Dict[str, Any]] = {}

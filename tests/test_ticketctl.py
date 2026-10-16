@@ -235,8 +235,27 @@ class Skill(unittest.TestCase):
         self.assertIn("**Your user's answer is steering.**", self.text)
         self.assertIn("unless your user's answer asks for it", self.text, "rule 2 points at it")
         self.assertIn("`## Posted` in `plan.md`", self.text, "what it posted, noted")
-        self.assertIn("~/.claude/skills/jira-ticket/jira-comment.py <jira_site> <key>", self.text,
+        self.assertIn("~/.claude/skills/jira-ticket/jira-comment.py <jira_site> <target>", self.text,
                       "a Jira comment it asks for is posted on its tickets")
+
+    def test_a_jira_comment_about_a_subtask_goes_on_its_story_the_subtask_named_first(self):
+        """The maintainer, 2026-10-15: "comments should be posted in main ticket, not subtasks, nobody reads subtasks
+        except devs"."""
+        rule = self.flat.split("**Your user's answer is steering.**", 1)[1].split("7. **", 1)[0]
+        self.assertIn("A Jira comment goes on `<target>`: the story's key for a subtask, else `$KEY`", rule)
+        self.assertIn("Write it to `$WORK/jira-comment-<target>.md`", rule)
+        self.assertIn("jira-comment.py <jira_site> <target> $WORK/jira-comment-<target>.md", rule)
+        self.assertIn('its first words name the subtask ("<subtask key>: …")', rule)
+        self.assertIn("`## Posted` names `<target>`", rule)
+        self.assertNotIn("jira-comment-<key>.md", self.text, "never the subtask's own key for a comment")
+        row = next(line for line in self.text.splitlines() if line.startswith("| A comment or a move your user"))
+        self.assertIn("a Jira comment on the story, for a subtask", row)
+
+    def test_a_ticket_with_no_story_keeps_its_own_key_for_a_comment_and_a_move(self):
+        rule = self.flat.split("**Your user's answer is steering.**", 1)[1].split("7. **", 1)[0]
+        self.assertIn("else `$KEY`", rule, "a lone ticket's comment stays on it")
+        self.assertIn("`jira-transition.py <jira_site> <key>` beside it lists the transitions", rule,
+                      "a move stays on the ticket it moves")
 
     def build(self):
         """The skill's Build section, up to the plan's shape, its prose on one line."""

@@ -38,6 +38,11 @@ def put(state_dir, key, record):
 
 def forget(state_dir, repo_name, open_numbers):
     """The records of that repo's PRs no longer open go."""
-    gone = [key for key in of(state_dir) if key.rsplit("#", 1)[0] == repo_name
+    forget_in(path(state_dir), repo_name, open_numbers)
+
+
+def forget_in(table_path, repo_name, open_numbers):
+    """In a file of {"<repo>#<number>": ...} (this one, approval.py's), that repo's PRs no longer open go."""
+    gone = [key for key in files.read_tables(table_path) if key.rsplit("#", 1)[0] == repo_name
             and int(key.rsplit("#", 1)[1]) not in open_numbers]
-    files.drop_keys(path(state_dir), gone)
+    files.drop_keys(table_path, gone)

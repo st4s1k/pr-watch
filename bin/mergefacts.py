@@ -16,6 +16,7 @@ import needsyou  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import waitmark  # noqa: E402
+from automerge import api as automerge  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 
@@ -38,16 +39,28 @@ def behind(pr):
     return count if isinstance(count, int) else None
 
 
-def of(pr, record, calls, team, busy, pushed, waiting=None):
+def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=()):
     """The card's facts for automerge's rules: pr as the check read it, with the counts of what is open on it.
-    waiting: who its story waits for (waitmark.who()), or None."""
+    waiting: who its story waits for (waitmark.who()), or None; same_as: the earlier heads a person approved that
+    this head only rebased (automerge's compare)."""
     found, local = findingwords.open_findings(record), [f for f in (record or {}).get("findings") or []
                                                         if isinstance(f, dict) and f.get("mark") == selfreview.LOCALLY]
     of_head = bool(record) and selfreview.current(record, pr.get("head") or "")   # an edit since keeps them
     comments = [t for t in (team or {}).get("threads") or [] if not t.get("mark") and not t.get("answered")]
     return dict(pr, findings=len(found) if of_head else 0, local=len(local) if of_head else 0,
                 stale=bool(found or local) and not of_head, calls=len(calls or []), comments=len(comments),
-                reviewing=busy, rebased=pushed, behind=behind(pr), waitsFor=waiting)
+                reviewing=busy, rebased=pushed, behind=behind(pr), waitsFor=waiting, sameAs=list(same_as))
+
+
+def same_as(config, repo, pr):
+    """The earlier heads a person approved that the head only rebased: compared in pr-watch's clone (git range-diff,
+    bin/rebase/), once per head, only while GitHub says approved."""
+    if pr.get("reviewDecision") != "APPROVED":
+        return []
+    head = pr.get("head") or ""
+    return automerge.compare_approvals(
+        config["state_dir"], f"{repo['name']}#{pr['number']}", pr,
+        lambda old: bool(rebase.same_patches(prwatch.HOST, config, repo, pr["number"], old, None, head)))
 
 
 def read(config, repo, pr, sessions):
@@ -60,4 +73,4 @@ def read(config, repo, pr, sessions):
     return dict(of(pr, record, needsyou.of(config, name, number, record, head, current),
                    teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
                    rebased(rebase.results(prwatch.HOST, config, name).get(int(number)), head),
-                   waitmark.who(config, name, number, review or pr)), reviewed=current)
+                   waitmark.who(config, name, number, review or pr), same_as(config, repo, pr)), reviewed=current)

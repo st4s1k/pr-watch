@@ -19,16 +19,17 @@ from automerge import api  # noqa: E402
 NOW = "2026-10-07T16:00:00Z"
 REPO_ENTRY = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 HEAD = "7" * 40
+OLD = "5" * 40                                         # an earlier head of the PR
 MERGE = ("pr", "merge")
 
 
 def ready(number=73, **changes):
-    """A PR of yours into main with nothing to wait for: approved, green, mergeable, current with main (the compare
-    says it lacks none of main's commits), nothing open on its card."""
+    """A PR of yours into main with nothing to wait for: approved (by a person, at its head), green, mergeable, current
+    with main (the compare says it lacks none of main's commits), nothing open on its card."""
     return dict({"number": number, "head": HEAD, "title": "Add the export", "url": f"https://github.com/acme/api/pull/{number}",
                  "base": "main", "draft": False, "reviewDecision": "APPROVED", "ci": {"state": "green"}, "staleMain": None,
                  "mergeable": "MERGEABLE", "findings": 0, "calls": 0, "comments": 0, "reviewing": False,
-                 "rebased": False, "behind": 0}, **changes)
+                 "rebased": False, "behind": 0, "approvedAt": [HEAD]}, **changes)
 
 
 class Waits(unittest.TestCase):
@@ -129,6 +130,65 @@ class Waits(unittest.TestCase):
                          "no compare is asked while Stale main is green")
 
 
+def approved(oid, body="", state="APPROVED", login="lena"):
+    """One reviewer's latest review as gh's latestReviews has it."""
+    return {"author": {"login": login}, "state": state, "body": body, "commit": {"oid": oid}}
+
+
+class Approval(unittest.TestCase):
+    """Merge merges only code a person saw: an approval counts at the head, or at an earlier head the head only
+    rebased; never PR Watch's own (approval.py)."""
+
+    def setUp(self):
+        self.kit = Kit(at=NOW, config={"repos": [REPO_ENTRY], "me": "me", "auto_merge": {"on": True}}).plug(api)
+        self.addCleanup(self.kit.close)
+
+    def test_an_approval_at_the_head_merges(self):
+        self.assertEqual(api.waits(ready(approvedAt=api.approvals([approved(HEAD)])), "main")[0], "ready")
+
+    def test_an_approval_at_an_older_head_with_a_fix_pushed_since_waits(self):
+        pr = ready(approvedAt=api.approvals([approved(OLD)]))
+        self.assertEqual(api.waits(pr, "main"), ("waits", "waits for an approval of the new commit"),
+                         "GitHub still says approved: the repo keeps approvals after a push")
+        self.assertEqual(api.compare_approvals(self.kit.state_dir, "api#73", pr, lambda old: False), [])
+        self.assertEqual(api.waits(ready(approvedAt=[OLD], sameAs=[]), "main")[1], "waits for an approval of the new commit")
+
+    def test_an_approval_at_an_older_head_with_only_a_rebase_since_merges(self):
+        pr = ready(approvedAt=[OLD])
+        self.assertEqual(api.compare_approvals(self.kit.state_dir, "api#73", pr, lambda old: old == OLD), [OLD])
+        same = api.same_as(api.compared(self.kit.state_dir), "api#73", HEAD)
+        self.assertEqual(api.waits(dict(pr, sameAs=same), "main")[0], "ready", "a rebase only: the same changes")
+        self.assertEqual(api.same_as(api.compared(self.kit.state_dir), "api#73", "9" * 40), [],
+                         "a push since: compared again")
+
+    def test_pr_watch_s_own_approval_does_not_count(self):
+        own = approved(HEAD, body="Reviewed: nothing outstanding, ready for approval.")
+        self.assertEqual(api.approvals([own]), [])
+        self.assertEqual(api.waits(ready(approvedAt=api.approvals([own])), "main"), ("waits", "waits for an approval"))
+        self.assertEqual(api.approvals([own, approved(HEAD, login="sam"), approved(OLD, state="COMMENTED")]), [HEAD],
+                         "a person's approval beside it counts; a comment is no approval")
+
+    def test_the_compare_runs_once_per_head_and_again_after_a_failure(self):
+        asked = []
+
+        def same(old):
+            asked.append(old)
+            if len(asked) == 1:
+                raise RuntimeError("git fetch failed")
+            return True
+
+        pr = ready(approvedAt=[OLD])
+        self.assertEqual(api.compare_approvals(self.kit.state_dir, "api#73", pr, same), [], "it failed: it waits")
+        self.assertEqual(api.compare_approvals(self.kit.state_dir, "api#73", pr, same), [OLD])
+        self.assertEqual(api.compare_approvals(self.kit.state_dir, "api#73", pr, same), [OLD])
+        self.assertEqual(asked, [OLD, OLD], "kept once known")
+        self.assertEqual(api.compare_approvals(self.kit.state_dir, "api#74", ready(74, approvedAt=[OLD, HEAD]), same),
+                         [], "approved at its head too: nothing to compare")
+        self.assertEqual(asked, [OLD, OLD])
+        api.run(self.kit, self.kit.config(), REPO_ENTRY, [], "main")
+        self.assertEqual(api.compared(self.kit.state_dir), {}, "a PR no longer open is forgotten")
+
+
 class Merge(unittest.TestCase):
 
     def kit(self, answer="", method=None, on=True):
@@ -210,7 +270,7 @@ class Merge(unittest.TestCase):
         self.assertEqual(len(self.merges(kit)), 2, "then left until the head moves")
         self.assertEqual(kit.messages, [], "a refusal does not notify: the card says it")
         kit.github.answers[MERGE] = ""
-        moved = ready(head="8" * 40)
+        moved = ready(head="8" * 40, approvedAt=["8" * 40])   # approved again at the new head
         self.assertEqual(self.line(kit, moved), {"kind": "ready", "text": "merges when approved and green"},
                          "a push starts again")
         self.run_once(kit, moved)

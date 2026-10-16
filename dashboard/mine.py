@@ -89,6 +89,7 @@ def cards(config, repos, sessions, past):
     team = (teamcomments.found(config["state_dir"]), teamcomments.marked(config["state_dir"]),   # read once, not
             teamcomments.words(config["state_dir"]))                                       # per card
     merges = automerge.records(config["state_dir"]) if automerge.on(config) else {}
+    rebased_since = automerge.compared(config["state_dir"]) if automerge.on(config) else {}   # approvals' compares
     marks = waits.read(config["state_dir"])
     for repo in repos:
         records = selfreview.records(config, repo["name"])
@@ -114,7 +115,7 @@ def cards(config, repos, sessions, past):
             wait = waitmark.card(config, marks, repo["name"], pr["number"], records.get(pr["number"]) or pr)
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
-                                  (wait["mark"] or {}).get("who"))
+                                  (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]))
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),

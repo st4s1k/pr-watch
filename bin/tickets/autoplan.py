@@ -42,9 +42,9 @@ def busy(state_dir: str) -> int:
 
 
 def failed(state_dir: str, kept: dict) -> tuple:
-    """(story, record) of a session Plan started that could not start, on a ticket still among your open ones in the
-    Jira read `kept`; ("", {}) for none."""
-    keys = {row["key"] for row in search.not_done(kept.get("rows") or [])}
+    """(story, record) of a session Plan started that could not start, on a ticket PR Watch may still start in the
+    Jira read `kept` (family.opened(): not under someone else's story); ("", {}) for none."""
+    keys = {row["key"] for head, left in family.opened(kept) for row in left or [head]}
     return next(((story, record) for story, record in starts.kept(state_dir).items() if record.get("auto") == AUTO
                  and record.get("state") == "failed" and record.get("key") in keys), ("", {}))
 

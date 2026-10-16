@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, files, jira  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, fields, read, search  # noqa: E402
+from tickets import api, family, fields, read, search, testing  # noqa: E402
 from tickets.tests.test_start import FakeActs  # noqa: E402
 
 SITE = "https://acme.atlassian.net"
@@ -47,10 +47,18 @@ def pages(*parts):
     return answer
 
 
+def mine(body):
+    """True for My tickets' own search (testing.jql()), not the family's."""
+    return body["jql"].startswith(testing.MINE)
+
+
 class Read(unittest.TestCase):
 
-    def kit(self, *parts, listed=FIELDS, signed=("me@example.com", "token")):
-        self.jira = fakes.Jira({fields.FIELDS: listed, search.SEARCH: pages(*(parts or ([],)))}, signed=signed)
+    def kit(self, *parts, listed=FIELDS, signed=("me@example.com", "token"), statuses=()):
+        def answer(body):                                 # your tickets' pages; the family search finds none
+            return pages(*(parts or ([],)))(body) if mine(body) else {"issues": [], "isLast": True}
+        self.jira = fakes.Jira({fields.FIELDS: listed, search.SEARCH: answer, testing.STATUSES: list(statuses)},
+                               signed=signed)
         kit = Kit(config={"jira_site": SITE + "/"}, jira=self.jira).plug(api)
         self.addCleanup(kit.close)
         return kit
@@ -60,7 +68,8 @@ class Read(unittest.TestCase):
         return read.kept(kit.state_dir)
 
     def paths(self):
-        return [path for _, path, _ in self.jira.calls]
+        """The calls' paths, but the statuses' and the family search's (their own tests)."""
+        return [path for _, path, body in self.jira.calls if path != testing.STATUSES and (body is None or mine(body))]
 
     def test_the_field_ids_are_found_by_their_schema_never_by_a_name(self):
         self.assertEqual(fields.found(FIELDS), {"sprint": SPRINT, "points": [POINTS, NUMBER]})
@@ -71,14 +80,15 @@ class Read(unittest.TestCase):
         kept = self.check(kit)
         self.assertEqual([row["key"] for row in kept["rows"]], ["API-3", "API-1", "API-2"], "Jira's rank, every page")
         self.assertEqual(self.paths(), [fields.FIELDS, search.SEARCH, search.SEARCH])
-        bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH]
+        bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH and mine(body)]
         self.assertEqual([body.get("nextPageToken") for body in bodies], [None, "p1"])
         self.assertEqual(bodies[0]["jql"], "assignee = currentUser() ORDER BY Rank ASC", "Done tickets too")
         self.assertTrue({SPRINT, POINTS, NUMBER, "summary", "status", "priority", "parent", "issuelinks",
                          "components"} <= set(bodies[0]["fields"]))
         self.assertEqual((kept["site"], kept["at"], kept["sprints"], kept["points"]), (SITE, kit.clock.stamp(), True, True))
         self.assertEqual(kept["rows"][0]["url"], SITE + "/browse/API-3")
-        self.assertEqual(sorted(kit.files()), ["tickets/fields.json", "tickets/read.json", "tickets/read.json.lock"])
+        self.assertEqual(sorted(kit.files()), ["tickets/fields.json", "tickets/read.json", "tickets/read.json.lock",
+                                               "tickets/statuses.json"])
 
     def test_it_reads_at_most_every_five_minutes_and_the_fields_once_a_day(self):
         kit = self.kit([issue("API-1")])
@@ -103,21 +113,63 @@ class Read(unittest.TestCase):
                   issue("API-5", assignee=None, **sub("API-1"))]
 
         def answer(body):                                 # yours, then the family's two pages
-            if body["jql"] == search.JQL:
+            if body["jql"] == testing.jql([]):
                 return {"issues": mine, "isLast": True}
             return pages(family[:2], family[2:])(body)
-        self.jira = fakes.Jira({fields.FIELDS: FIELDS, search.SEARCH: answer})
+        self.jira = fakes.Jira({fields.FIELDS: FIELDS, search.SEARCH: answer, testing.STATUSES: []})
         kit = Kit(config={"jira_site": SITE + "/"}, jira=self.jira).plug(api)
         self.addCleanup(kit.close)
         kept = self.check(kit)
         bodies = [body for _, path, body in self.jira.calls if path == search.SEARCH]
-        asked = "key in (API-1) OR parent in (API-1) ORDER BY Rank ASC"
-        self.assertEqual([body["jql"] for body in bodies], [search.JQL, asked, asked],
-                         "every page; a Done subtask's story is not asked")
+        asked = "key in (API-1) OR (parent in (API-1, API-4) AND issuetype in subTaskIssueTypes()) ORDER BY Rank ASC"
+        self.assertEqual([body["jql"] for body in bodies], [testing.jql([]), asked, asked],
+                         "every page; a Done subtask's story is not asked; your open ticket's subtasks are")
         self.assertIn("assignee", bodies[1]["fields"])
         self.assertEqual([(row["key"], row["assignee"]) for row in kept["family"]],
                          [("API-1", "Ana Lopes"), ("API-5", "")], "yours not twice")
         self.assertEqual([row["key"] for row in kept["rows"]], ["API-2", "API-3", "API-4"])
+
+    def test_the_subtasks_of_many_tickets_are_read_a_hundred_tickets_a_search(self):
+        kit = self.kit([issue(f"API-{at}") for at in range(1, 151)])
+        self.check(kit)
+        asked = [body["jql"] for _, path, body in self.jira.calls if path == search.SEARCH and not mine(body)]
+        self.assertEqual([one.count("API-") for one in asked], [100, 50])
+        self.assertTrue(asked[0].startswith("(parent in (API-1, API-2, "), asked[0])
+
+    def test_a_family_search_that_fails_holds_only_the_tickets_it_asked_for(self):
+        def answer(body):
+            if mine(body):
+                return {"issues": [issue(f"API-{at}") for at in range(1, 151)], "isLast": True}
+            if "API-1," in body["jql"]:
+                raise jira.Failed(400, "HTTP 400: an issue does not exist or you do not have permission to see it")
+            return {"issues": [], "isLast": True}
+        kit = self.kit()
+        self.jira.answers[search.SEARCH] = answer
+        kept = self.check(kit)
+        self.assertEqual((len(kept["familyUnread"]), kept["familyUnread"][0], "failedAt" in kept), (100, "API-1", False))
+        self.assertEqual(set(family.held(kept)), set(kept["familyUnread"]), "the other 50 may start as themselves")
+
+    def test_your_tickets_in_testing_stay_on_my_tickets_whoever_has_them(self):
+        statuses = [{"name": "To Do"}, {"name": "In Testing"}, {"name": "Ready for QA"}, {"name": "Verify"},
+                    {"name": "Aquarium"}]
+        kit = self.kit([issue("API-1")], statuses=statuses)
+        kit.settings_now["tickets"] = {"testing_statuses": "verify, UAT"}
+        self.check(kit)
+        [jql] = [body["jql"] for _, path, body in self.jira.calls if path == search.SEARCH and mine(body)]
+        self.assertEqual(jql, 'assignee = currentUser() OR (assignee was currentUser() AND status in ("In Testing", '
+                              '"Ready for QA", "Verify")) ORDER BY Rank ASC',
+                         "a status named in Settings too, as Jira spells it; UAT, which Jira has not, stays out")
+        kit.clock.move(minutes=5)
+        self.check(kit)
+        self.assertEqual([path for _, path, _ in self.jira.calls].count(testing.STATUSES), 1, "once a day")
+
+    def test_a_status_name_of_testing(self):
+        config = {"tickets": {"testing_statuses": "Verify , uat"}}
+        self.assertEqual([name for name in ("In Testing", "Ready for QA", "QA", "Tested", "UAT", "Verify", "In Progress",
+                                            "Aquarium", "Done", "") if testing.named(name, config)],
+                         ["In Testing", "Ready for QA", "QA", "Tested", "UAT", "Verify"])
+        self.assertEqual(testing.jql(['Say "hi"']), 'assignee = currentUser() OR (assignee was currentUser() AND '
+                                                    'status in ("Say \\"hi\\"")) ORDER BY Rank ASC')
 
     def test_a_time_that_does_not_read_is_due(self):
         kit = self.kit([issue("API-1")])
@@ -213,7 +265,7 @@ class Read(unittest.TestCase):
         family = {"issues": [issue("API-1", assignee={"displayName": "Ana Lopes"})], "isLast": True}
 
         def answer(body):
-            return {"issues": [issue("API-2", **sub)], "isLast": True} if body["jql"] == search.JQL else family
+            return {"issues": [issue("API-2", **sub)], "isLast": True} if body["jql"] == testing.jql([]) else family
         kit = self.kit()
         self.jira.answers[search.SEARCH] = answer
         self.assertEqual([row["key"] for row in self.check(kit)["family"]], ["API-1"])
@@ -221,11 +273,15 @@ class Read(unittest.TestCase):
         kit.clock.move(minutes=5)
         kept = self.check(kit)
         self.assertEqual(([row["key"] for row in kept["rows"]], [row["key"] for row in kept["family"]],
-                          "failedAt" in kept, kept["at"]), (["API-2"], ["API-1"], False, kit.clock.stamp()),
-                         "the rows are read: only the grouping keeps its last")
+                          "failedAt" in kept, kept["at"], kept["familyUnread"]),
+                         (["API-2"], ["API-1"], False, kit.clock.stamp(), ["API-1"]),
+                         "the rows are read: the family keeps its last, and says it failed")
         reported = [args for kind, args, _ in kit.reported if kind == "report"]
         self.assertEqual([args[:2] for args in reported], [("Jira", "warning")])
         self.assertTrue(reported[0][2].startswith(read.FAMILY + ": HTTP 400"), reported)
+        family = {"issues": [], "isLast": True}
+        kit.clock.move(minutes=5)
+        self.assertNotIn("familyUnread", self.check(kit), "it works again")
 
     def test_a_refused_login_says_so(self):
         kit = self.kit()

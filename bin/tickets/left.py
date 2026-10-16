@@ -2,7 +2,9 @@
 you since it started. Left: reassigned (or unassigned), moved to Done, or out of the active sprint it was in at its
 start (starts.py's "sprint"). A subtask that was not yours when its story's session began on it (starts.py's
 "theirs": its infra owner keeps it, say) is not reassigned: its story's assignee is asked instead, so it is left once
-the story left you, Done or out of its sprint as any. Jira is asked then, the ticket (with its story, for one of
+the story left you, Done or out of its sprint as any. One in a testing status (testing.py), whoever has it, is still
+yours, not reassigned: the maintainer, 2026-10-15, "it may be assigned to a tester, but it is still my
+responsibility". Jira is asked then, the ticket (with its story, for one of
 "theirs") and who you are: two reads. A Jira that does not answer, or no login: the kept read decides, so a ticket it
 no longer has (for one of "theirs": its story), or has Done, is left. A ticket that left you
 keeps why in its folder (work.stop()), the row says it, and actions.log has one line; its branch, worktree and plan
@@ -13,7 +15,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import fields, keys, move, read, search, starts, work  # noqa: E402
+from tickets import fields, keys, move, read, search, starts, testing, work  # noqa: E402
 
 ME = "/rest/api/3/myself"
 GONE = "no longer among your open tickets"            # what the kept read says of a ticket it lost
@@ -56,12 +58,16 @@ def theirs_of(state_dir: str, key: str, story: str | None) -> str | None:
     return held if held != key and key in ((record or {}).get("theirs") or []) else None
 
 
-def said(issue: dict, me: str | None, sprint_id: str | None, record: dict, story: dict | None = None) -> str:
+def said(issue: dict, me: str | None, sprint_id: str | None, record: dict, story: dict | None = None,
+         config: dict | None = None) -> str:
     """Why the ticket left you, from Jira's fields of it (assignee, status, the sprint field) and your account id;
     "" while it is yours. story: its story's fields, for a ticket that was not yours at the start (theirs_of()):
-    the story's assignee is the one asked."""
-    assignee = (issue if story is None else story).get("assignee") or {}
-    if me and assignee.get("accountId") != me:
+    the story's assignee is the one asked. One in a testing status (testing.named(), by `config`) is not
+    reassigned."""
+    asked = issue if story is None else story
+    assignee = asked.get("assignee") or {}
+    tested = testing.named((asked.get("status") or {}).get("name"), config or {})
+    if me and assignee.get("accountId") != me and not tested:
         return f"reassigned to {assignee['displayName']}" if assignee.get("displayName") else \
             "reassigned" if assignee else "unassigned"
     if search.category(issue) == search.DONE:
@@ -110,7 +116,7 @@ def why(host: Host, config: dict, state_dir: str, key: str, record: dict, story:
         me = host.jira.call(site, ME).get("accountId")
     except Exception:                                     # Jira down, the login refused, a full disk: the kept read
         return from_kept(state_dir, key, record, story)
-    return said(issue, me, ids.get("sprint"), record, its_story)
+    return said(issue, me, ids.get("sprint"), record, its_story, config)
 
 
 def check(host: Host, state_dir: str, key: str) -> None:

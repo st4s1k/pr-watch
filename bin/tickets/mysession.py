@@ -91,7 +91,7 @@ def why_not(running: dict, found: dict, key: str, story: str | None) -> str:
 
 def menus(state_dir: str, rows: list, found: dict, runs: Callable[[dict], bool], at: str | None = None) -> dict:
     """{key: [{"label", "act"}]}: the menu of each row of `rows`, the stories and the tickets of their own
-    (family.opened()), never a subtask's. Open terminal while the session Start in my session opened on it runs
+    (family.listed()), never a subtask's. Open terminal while the session Start in my session opened on it runs
     (runs(record): acts.runs); else, with a skill picked and installed, Start in my session where why_not() says
     nothing."""
     picked, opened, running, items = skill(state_dir), kept(state_dir), starts.kept(state_dir), {}
@@ -110,15 +110,15 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: starting
     "message": why, in the row's words}). The claim comes first, so PR Watch starts nothing there meanwhile, then a
     second look at PR Watch's sessions (one may have started just before it); a claim it made goes again when the
     session does not open."""
-    config, now = dict(host.config(), state_dir=state_dir), host.clock()
-    picked = skill(state_dir)
+    config: dict = dict(host.config(), state_dir=state_dir)
+    now, picked = host.clock(), skill(state_dir)
     if not picked:
         return 409, {"ok": False, "message": PICK_FIRST}
     gone = instructions.gone(state_dir, {"kind": "skill", "value": picked})
     if gone:
         return 409, {"ok": False, "message": gone[0].upper() + gone[1:]}
     row, rows = starting.row_of(state_dir, key)
-    head, left = family.of(read.kept(state_dir), key)     # a story of your subtasks, yours or someone else's
+    head, left = family.of(read.kept(state_dir), key, family.listed)   # a story of your subtasks, whoever's
     row = row or head
     if not read.signed(host, config) or not row:
         return 404, {"ok": False, "message": starting.missing(key, rows)}

@@ -99,10 +99,16 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, family, sprints, points, triedAt}`,
   and while the last try failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
   it had; the tab greys them under "Jira did not answer at 14:46". A row: `{key, title, url, status, category, type,
-  subtask, priority, parent, points, sprint, blockedBy, components}`, in Jira's rank. `family`: the stories of your open subtasks
-  and their other subtasks, with `assignee`, whose each one is: one more search, `key in (…) OR parent in (…)`, every
-  page, only when a subtask of yours is open (`search.family()`). It is for the grouping only: nothing acts on it. A
-  search that fails keeps the last one, with a warning in the Errors panel.
+  subtask, priority, parent, points, sprint, blockedBy, components}`, in Jira's rank: your tickets, and those you had
+  that are in a testing status now (`testing.jql()`). `family`: the stories of your open subtasks and the subtasks of
+  those and of your open tickets, not yours, with `assignee`, whose each one is: a search per 100 tickets, `key in (…)
+  OR (parent in (…) AND issuetype in subTaskIssueTypes())`, every page (`search.family()`). The tab lists them;
+  `family.py` tells from them what may start; nothing writes to them. A search that fails keeps the last one, with a
+  warning in the Errors panel, and names its tickets in `familyUnread`: one of them with no subtask known starts
+  nothing meanwhile.
+- `<state_dir>/tickets/statuses.json`: Jira's status names, read once a day from `/rest/api/3/status`:
+  `{at, site, names}`; those with "test" or "QA" in their name, and those Settings › Tickets' Testing statuses
+  names, are the testing statuses (`testing.py`). A name in Settings that Jira has no status of is left out.
 - `<state_dir>/tickets/fields.json`: the ids of the sprint and story points fields, read once a day from
   `/rest/api/3/field` by their schema, never by a name: `{at, site, sprint, points}`.
 - `<state_dir>/tickets/<KEY>/`: a ticket PR Watch's own session works on (`work.py`; the session follows
@@ -124,7 +130,9 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   session ran. Build it adds `build` (when, kept before the message goes; `builtFor`: the subtask whose plan it was, for
   a story built as itself) and, while Claude Code holds the message for your approval, `held` (its notice). `sprint`:
   the active sprint the ticket was in at its start. `waiting`: the story's other subtasks you pressed Start on while
-  this one holds the story; `after`: the subtask this one came after. `auto`: `plan` when the flow's Plan started it,
+  this one holds the story; `after`: the subtask this one came after.
+  `over`: why its ticket is over ("ABC-11: its PR #201 merged"), kept
+  while the next one may not start yet, so GitHub is asked once. `auto`: `plan` when the flow's Plan started it,
   not your Start (your Start on a failed one keeps it, so Plan still waits); `byPlan`: the waiting ones Plan put there,
   which get `auto` when they start. `ready`: when the flow's Ready marked its draft PR ready for review. `subtasks`: a
   story built as itself, its subtasks' keys its guard took at the launch; their steps and questions are its session's
@@ -165,8 +173,11 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - **A story and its subtasks go together** (`family.py`): the story's row, then its subtasks under it, titles
   indented, folded by the caret before the story's title. They show at first in an active sprint (and in the one
   list of a read with no sprint field), folded elsewhere; one you open or fold stays so while the page stays loaded.
-  Under the story: your subtasks, then its other subtasks, grey, each saying whose it is ("Ana Lopes"): PR Watch
-  skips them. A story someone else has is grey too and still holds your subtasks. A story goes where its row goes;
+  Every ticket of yours shows all its subtasks: yours, then the others, grey, each saying whose it is ("Ana Lopes",
+  "Nobody"): PR Watch starts nothing on them and writes nothing to them. Only yours start, one at a time; a ticket
+  with no subtasks starts as itself; a story with subtasks, none yours and open, says "No subtask of yours" and starts
+  nothing. A story someone else has is grey too and still holds your subtasks, each saying "Story is Ana Lopes's":
+  nothing of it starts, but a subtask whose session runs goes on to its PR. A story goes where its row goes;
   it counts as started when any of its rows of yours did. A Done subtask whose story was not read sits under a row
   made from its parent field. The counts count your tickets.
 - In a group: tickets that ask you, then running (both from item 2 on), then with a PR, then the rest in Jira's rank.
@@ -201,7 +212,10 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - **Its PR merged, its session ends** (`mergedend.py`): after each check, a running session at step `pr` whose draft
   PR merged ends once the merge is older than a review pass's stay-open time (`auto_review.stay_open_minutes`,
   default 30). Its window closes, its record is "ended" with "its PR #201 merged", and Activity says "ABC-11: PR
-  #201 merged: PR Watch's session on it ended". One with subtasks waiting is left to the next subtask, above.
+  #201 merged: PR Watch's session on it ended". One with a subtask of yours to come is left to the next subtask,
+  above (`subtasks.waits()`): one waiting in line, or one assigned to you since that waits for its sprint or the
+  working hours. A story someone else has, or with nothing of yours to come, ends. GitHub is asked once per check
+  for a PR's merge: both steps share the read (`prs.Reads`).
 - **Before the push** (`step <KEY> pr`), Jira is asked whether the ticket is still yours (`left.py`). Reassigned,
   moved to Done, or out of the active sprint it was in at its start: the session stops there, its branch, worktree
   and plan stay, and the row says "Stopped before the push: reassigned to Ana". Jira down or no login: the kept read

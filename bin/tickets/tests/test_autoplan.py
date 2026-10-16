@@ -33,7 +33,11 @@ class Plan(Setup):
         self.kit_ = self.kit([inside("ABC-7"), inside("ABC-8")], repos=REPOS[:1])
 
     def rows(self, *rows):
-        files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE, "rows": list(rows)})
+        """The read's rows; the story ABC-1, yours, after them when a subtask of it is among them and it is not."""
+        story = [dict(inside("ABC-1"), parent=None)] if any(one.get("parent") == STORY for one in rows) and \
+            not any(one["key"] == "ABC-1" for one in rows) else []
+        files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE,
+                                                 "rows": [*rows, *story]})
 
     def flow(self, at_once=1, plan_on=True):
         self.kit_.settings_now["tickets"] = {"auto_plan": plan_on, "at_once": at_once}
@@ -172,11 +176,18 @@ class Plan(Setup):
         self.assertEqual(self.acts.launched, [(self.state, "ABC-1")], "the read holds Done tickets: ABC-11 is over")
         self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
 
-    def test_a_story_whose_subtask_of_yours_is_done_is_planned_as_itself(self):
-        self.rows(dict(inside("ABC-1")), sub("ABC-12", status="Done", category="done"))
+    def test_a_story_whose_subtasks_of_yours_are_done_is_never_planned_as_itself(self):
+        self.rows(dict(inside("ABC-1"), parent=None), sub("ABC-12", status="Done", category="done"))
         self.flow()
         self.plan()
-        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-1")
+        self.assertNotIn("ABC-1", starts.kept(self.state), "it has subtasks, none of them yours and open")
+
+    def test_your_subtask_of_someone_else_s_story_is_never_planned(self):
+        files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE, "rows": [sub("ABC-12")],
+                                                 "family": [dict(inside("ABC-1"), parent=None, assignee="Ana Lopes")]})
+        self.flow()
+        self.plan()
+        self.assertEqual((starts.kept(self.state), self.acts.launched, self.queued()), ({}, [], {}))
 
     def test_a_start_of_its_that_failed_holds_it_and_is_tried_again_an_hour_later(self):
         self.flow()

@@ -5,7 +5,9 @@ a ticket of up to `build_max_points` points (autobuild.py). Ready (`auto_ready`)
 is into main with its checks passed and My PRs' private review leaves nothing open (autoready.py). `at_once`, 1 to
 4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
 only: it is automatic work. In Progress when it starts (`in_progress_at_start`, on by default): once a start's
-session runs, the next check moves its ticket from To Do to In Progress (move.at_start(), moves()).
+session runs, the next check moves its ticket from To Do to In Progress (move.at_start(), moves()). Testing statuses
+(`testing_statuses`, none by default): the names, split by commas, of statuses that count as testing besides those
+with "test" or "QA" in their name (testing.py).
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them), the two
 numbers and In Progress when it starts are in Settings › Tickets (RULES). What the plugin cannot read itself comes
 from the top (Facts)."""
@@ -19,7 +21,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 BLOCK = "tickets"                                      # its block of config.json
 MOVE = "in_progress_at_start"                         # Settings › Tickets' In Progress when it starts
 DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_ready": False, "build_max_points": 3, "at_once": 1,
-            MOVE: True}
+            MOVE: True, "testing_statuses": ""}
 PLAN, BUILD, READY = "auto_plan", "auto_build", "auto_ready"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
 NAMES = {"plan": PLAN, "build": BUILD, "ready": READY}   # the page's names of the switches, in the flow's order
@@ -43,7 +45,8 @@ class Facts(Protocol):
 
 
 def block(config: dict) -> dict:
-    return config.get(BLOCK) if isinstance(config.get(BLOCK), dict) else {}
+    found = config.get(BLOCK)
+    return found if isinstance(found, dict) else {}
 
 
 def on(config: dict, switch: str) -> bool:

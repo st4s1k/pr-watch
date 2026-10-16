@@ -1,9 +1,12 @@
 """A story's subtasks, one at a time: PR Watch's session on a story does the subtasks you pressed Start on in order,
 one draft PR each (Start on another one waits: start.py). After each check of the watcher (follow()), the story's
 ticket is over once its PR merged or closed (prs.py), or once it left you before the push (left.py, its "stopped").
-Then the first of those that wait (order.py: blockers first, then Jira's rank) that is still a To Do ticket of yours
-that nobody is on starts in the story's worktree. A new session takes it, as the guard's limits name one ticket's key
-and folder: the one before ends first. One that may not start any more drops out, with why in actions.log."""
+Then the first of those that wait (order.py: blockers first, then Jira's rank), then, inside the working hours, of the
+story's To Do subtasks of an active sprint assigned to you since (assigned_since(): "the next check takes it"), that is
+still a To Do ticket of yours that nobody is on starts in the story's worktree. A new session takes it, as the guard's
+limits name one ticket's key and folder: the one before ends first. One that may not start any more drops out, with
+why in actions.log; so do all of them once the story is someone else's (family.held()): the session running goes on to
+its PR, the next one never starts. While one of yours waits (waits()), mergedend.py leaves the session to this."""
 from __future__ import annotations
 
 import sys
@@ -12,27 +15,38 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import clonefiles, order, pick, prs, read, search, start, starts, who, work  # noqa: E402
+from tickets import (clonefiles, family, order, pick, prs, read, search, start, starts, storystart, who,  # noqa: E402
+                     work)
 
 SAID = {"merged": "its PR #{number} merged", "closed": "its PR #{number} closed"}
 
 
-def over(host: Host, config: dict, state_dir: str, record: dict) -> str:
+def pr_over(config: dict, state_dir: str, record: dict, reads: prs.Reads) -> dict | None:
+    """prs.over()'s answer on the draft PR of the record's ticket, from this check's looks at GitHub (reads); None
+    before its step "pr", once it stopped, or with its repo no longer watched. mergedend.py reads it too."""
+    said = work.record(state_dir, record["key"])
+    if said.get("step") != work.PUSH or said.get("stopped"):
+        return None
+    repo = pick.watched(config, record.get("repo"))
+    return reads.over(repo, record["key"], said.get("stepAt") or "") if repo else None
+
+
+def over(config: dict, state_dir: str, record: dict, reads: prs.Reads) -> str:
     """Why the record's ticket is over, so the story's next subtask may start ("ABC-11: its PR #201 merged"); "" while
-    it is not."""
+    it is not. reads: this check's looks at GitHub."""
     said, key = work.record(state_dir, record["key"]), record["key"]
     if said.get("stopped"):
         return f"{key}: {said['stopped']}"
-    if said.get("step") != "pr":
-        return ""
-    repo = pick.watched(config, record.get("repo"))
-    found = prs.over(host, repo, key, said.get("stepAt") or "") if repo else None
+    found = pr_over(config, state_dir, record, reads)
     return f"{key}: {SAID[found['state']].format(number=found['number'])}" if found else ""
 
 
-def refusal(host: Host, config: dict, state_dir: str, found: dict, key: str, rows: list) -> tuple:
-    """(row, "") for a waiting ticket that may start now, else (row or None, why not)."""
+def refusal(host: Host, config: dict, state_dir: str, found: dict, key: str, rows: list, held: str = "") -> tuple:
+    """(row, "") for a waiting ticket that may start now, else (row or None, why not). held: why its story starts
+    nothing (family.held()), "" while it may."""
     row = next((one for one in rows if one.get("key") == key), None)
+    if held:
+        return row, held[0].lower() + held[1:]
     if not row:
         return None, "no longer among your open tickets"
     if row.get("category") != search.TODO:
@@ -40,31 +54,60 @@ def refusal(host: Host, config: dict, state_dir: str, found: dict, key: str, row
     return row, start.nobody_on(host, config, state_dir, found, key, row)
 
 
+def assigned_since(kept: dict, story: str, record: dict, worked: set) -> list:
+    """The story's To Do subtasks of yours in an active sprint that no session of PR Watch's had and none waits for:
+    assigned to you since its start (storystart.todo()), in rank order; [] for a ticket with no subtasks. A backlog
+    one waits for its sprint, as Plan's do."""
+    _, left = family.of(kept, story)
+    active = [row for row in left if (row.get("sprint") or {}).get("state") == "active"]
+    return order.ordered(storystart.todo(record, active, worked), kept.get("rows") or [])
+
+
+def waits(kept: dict, story: str, record: dict, worked: set) -> bool:
+    """Whether a subtask of yours will come after the story's session (mergedend.py ends it only when none will): one
+    in its line ("waiting"), or one assigned to you since (storystart.todo()) that a check takes once its sprint is
+    active and the working hours come. None comes once the story starts nothing (family.held()), but while it is not
+    read yet (NOT_READ) one of yours still may: the next read tells whose it is."""
+    held = family.held(kept).get(story) or ""
+    if held and held != family.NOT_READ:
+        return False
+    _, left = family.of(kept, story, family.listed)    # opened() leaves a story not read yet out
+    return bool(record.get("waiting") or storystart.todo(record, left, worked))
+
+
 def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict, on: Callable[[dict], dict],
-              acts: start.Acts, why: str) -> None:
-    """The first waiting subtask that may start takes the story's worktree; those that may not drop out."""
-    rows = read.kept(state_dir).get("rows") or []
-    found, waiting = who.facts(state_dir, on(config)), order.ordered(record["waiting"], rows)
+              acts: start.Acts, why: str, later: list) -> None:
+    """The first waiting subtask that may start takes the story's worktree, else the first of `later`
+    (assigned_since()); the waiting ones that may not drop out, the later ones stay as they are."""
+    kept = read.kept(state_dir)
+    rows, held = kept.get("rows") or [], family.held(kept).get(story) or ""
+    if held == family.NOT_READ:
+        return                                            # the story is not read yet: the next read tells whose it is
+    found, waiting = who.facts(state_dir, on(config)), order.ordered(record.get("waiting") or [], rows)
     watched = [repo["name"] for repo in config.get("repos") or []]
     chosen, dropped = None, []
-    for key in waiting:
-        row, said = refusal(host, config, state_dir, found, key, rows)
+    for key in [*waiting, *later]:
+        row, said = refusal(host, config, state_dir, found, key, rows, held)
         if said:
-            dropped.append((key, said))
+            dropped += [(key, said)] if key in waiting else []
             continue
         try:
             repo, because = pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
         except ValueError as failure:
-            dropped.append((key, str(failure)))
+            dropped += [(key, str(failure))] if key in waiting else []
             continue
         planned = record.get("byPlan") or []             # the ones My tickets' Plan put in line
         chosen = {"key": key, "title": row.get("title") or "", "repo": repo, "why": because, "state": "starting",
                   "at": host.clock().strftime(clock.STAMP), "after": record["key"], **start.sprint_of(row),
                   **({"auto": start.BY_PLAN} if key in planned else {})}
-        rest = waiting[waiting.index(key) + 1:]
+        rest = waiting[waiting.index(key) + 1:] if key in waiting else []
         chosen.update({"waiting": rest} if rest else {})
         chosen.update({"byPlan": [one for one in planned if one in rest]} if set(planned) & set(rest) else {})
         break
+    if not chosen and not dropped:                        # nothing may start yet: the record keeps why it is over,
+        if record.get("over") != why:                    # so later checks ask GitHub no more
+            starts.settle(state_dir, story, record, dict(record, over=why))
+        return
     if not starts.settle(state_dir, story, record, chosen or {name: value for name, value in record.items()
                                                               if name not in ("waiting", "byPlan")}):
         return                                            # changed meanwhile: the next check looks again
@@ -79,13 +122,20 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
                         f"({chosen['why']})")
 
 
-def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.Acts) -> None:
+def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.Acts, working: bool = True,
+           reads: prs.Reads | None = None) -> None:
     """After each check: the sessions that ended (start.sweep()), then each story whose ticket is over takes its next
-    subtask. on(config): who is on each ticket from the dashboard's side, asked only when one may start."""
+    subtask, one that waits or, inside the working hours (working), one assigned to you since (assigned_since()).
+    on(config): who is on each ticket from the dashboard's side, asked only when one may start; reads: this check's
+    looks at GitHub (prs.Reads), shared with the steps after."""
     start.sweep(host, state_dir, acts)
-    config = start.config_of(host, state_dir)
+    reads = reads or prs.Reads(host)
+    config, kept, worked = start.config_of(host, state_dir), read.kept(state_dir), work.worked(state_dir)
     for story, record in starts.kept(state_dir).items():
-        if record.get("waiting") and record.get("key") and record.get("state") != "starting":
-            why = over(host, config, state_dir, record)
+        if not record.get("key") or record.get("state") == "starting":
+            continue
+        later = assigned_since(kept, story, record, worked) if working else []
+        if record.get("waiting") or later:
+            why = record.get("over") or over(config, state_dir, record, reads)   # kept once found (take_next())
             if why:
-                take_next(host, config, state_dir, story, record, on, acts, why)
+                take_next(host, config, state_dir, story, record, on, acts, why, later)

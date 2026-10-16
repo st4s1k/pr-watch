@@ -112,6 +112,15 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### test_writingstd fails on v1.172.4: 3 tests
+- **Fixed** Nothing changes for you, only three tests of the `writing-std` skill.
+- **Fixed** The setup's line for each skill moved from `bin/setup.py` to `bin/skillfiles.py`, so the test reads it
+  there.
+- **Fixed** A rule of the skill now wraps onto two lines, so the test reads the skill's text with the line breaks
+  taken out.
+- **Fixed** Two rules taken from `simple-message` got new words in later learned rules. Slack is "compact and
+  plain" now, and a decision links its source, not only a Slack message. The test checks the new words.
+
 ### test_watcher.Tidy.test_the_watcher_sweeps_once_after_an_update fails on v1.172.4
 - **Fixed** Nothing changes for you, only a test. The test counts the watcher's GitHub reads to see that the sweep
   runs once. It also counted the read of teammates' comments, which reads a PR at each check when its card has no

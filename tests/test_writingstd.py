@@ -49,7 +49,7 @@ SIMPLE_MESSAGE_BOLD = (                                        # every bold rule
     "No colons as connectors; write whole sentences joined by words.",
     "Only ask what the reader must decide.",
     "Cite the architecture as named links.",
-    "Slack is compact and casual.",
+    "Slack is compact and plain",                             # was "casual": see "Slack is plain sentences"
     "Every line of a reply says what it answers and what happens next.",
     "Literal names and values in a Jira comment go in backticks, not double quotes.",
     "A Jira comment that reports a difference is labelled lines, not paragraphs.",
@@ -62,7 +62,7 @@ SIMPLE_MESSAGE_BOLD = (                                        # every bold rule
     "When our work overlaps a colleague's, state the plan, don't ask for permission.",
     "On someone else's PR, write only what the author must change.",
     "A link written as `#N` opens that PR.",
-    "A Jira comment that names a Slack decision links the Slack message.",
+    "A Jira comment or ticket body that names a decision links its source, on the line that names it.",   # any source
     "Write the draft in the colleague's language, and talk to the maintainer in English.",
 )
 MOVED_TO_JIRA_TICKET = "A story's status comment uses the status template."   # simple-message's, a Jira detail
@@ -186,7 +186,7 @@ class Skills(unittest.TestCase):
         self.assertIn(RULE_11[0], text)
         self.assertIn(BLUNT, text)
         self.assertIn("Always write the result **to a file** so it can be copied, and say the path.", text)
-        self.assertIn("Every text an app or a tool shows or prints follows these too", text)
+        self.assertIn("Every text an app or a tool shows or prints follows these too", " ".join(text.split()))
         self.assertIn("a system's own words", text)
         self.assertFalse(os.path.exists(os.path.join(SKILLS, "writing-std", "config.sh")),
                          "no config.sh: it reads nothing of the pr-watch config")
@@ -264,7 +264,7 @@ class Skills(unittest.TestCase):
         self.assertEqual(named, [])
 
     def test_setup_and_the_reviews_page_name_writing_std(self):
-        self.assertIn('"writing-std": "', read("bin", "setup.py"), "its line in the setup's Check step")
+        self.assertIn('"writing-std": "', read("bin", "skillfiles.py"), "its line in the setup's Check step")
         self.assertIn("| `writing-std` |", read("docs", "reviews", "README.md"))
 
 

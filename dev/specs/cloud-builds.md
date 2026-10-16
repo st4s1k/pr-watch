@@ -23,7 +23,10 @@ started 18 commits behind main: two clashes, fixed by hand, then all five board 
    runner/prompt-cloud.md (its branch, push it once, never main, no PR, Linux, no commit trailer, a PARKED answer
    pushed as a commit titled "PARKED <why>"), then the item. Its branch: cloud/<slug>, or cloud/<slug>-2 … when origin
    has that one already.
-2. Every 2 min, `git ls-remote origin cloud/<slug>`, for at most 3 h.
+2. Every 2 min, `git ls-remote <remote> cloud/<slug>`, for at most 3 h. <remote> is the github.com copy named
+   `personal` when the clone has one (a cloud session cannot reach GitHub Enterprise, origin's fetch here), else origin.
+   `claude --cloud` then starts in pr-watch-work/cloud, a clone of that copy brought to its main each time, because the
+   cloud session takes its repo from the folder's origin.
 3. The branch came: fetched into tools/<slug> in the worktree. Its top commit titled "PARKED …": the item parks with
    those words. Else the runner's own check, as a local build that ended READY: rebased on current main (a clash in the
    board's version line settled, any other clash parks), `devboard/check.sh --no-update` in full, one fix session here

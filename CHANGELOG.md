@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## v1.174.7 · 2026-10-16
+## Unreleased
 
 ### A test class that only reads starts its dashboard once
 - **Changed** Nothing changes for you, only the tests. A test class whose tests only read now shares one sandbox
@@ -16,6 +16,8 @@ shows it before an update and in "What's new". The sections from before the firs
   `mutations.log: POST repos/acme/api/issues/209/comments`.
 - **Changed** `test_carets.Carets`, `test_components.Components`, `test_native.Page` and `test_server.Dashboard`
   are such classes now. Their four tests that write moved to classes with a sandbox per test.
+
+## v1.174.7 · 2026-10-16
 
 ### Ready asks a reviewer, and a push asks again whoever it lost
 - **Added** Ask for reviewers: when GitHub asked nobody on a PR Ready marked ready, PR Watch asks one recent reviewer.

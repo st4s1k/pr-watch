@@ -48,7 +48,7 @@ ISSUES = [issue("API-8", "Name the export by date", "To Do", [S42], 2, "Medium")
           issue("API-9", "Audit log for limits", "To Do", [S43], 5, "Low"),
           issue("API-10", "Clean the old flags", "In Review", [S41], None, "Medium", category="indeterminate"),
           issue("API-6", "Name the old export", "Done", [S41], 1, "Low", category="done")]
-ANSWERS = {"/rest/api/3/field": FIELDS, "/rest/api/3/search/jql": {"issues": ISSUES, "isLast": True}}
+ANSWERS = {"/rest/api/3/field": FIELDS, "/rest/api/3/status": [], "/rest/api/3/search/jql": {"issues": ISSUES, "isLast": True}}
 READY = "document.querySelectorAll('.band.tickets .tkrow').length > 0"
 ROWS = "[...document.querySelectorAll('.band.tickets .tkrow')].map(row => row.dataset.key)"
 
@@ -138,7 +138,9 @@ class MyTickets(unittest.TestCase):
         page.click('.tkrow[data-key="API-7"] .why a')
         page.wait("tab === ':mine'")
         self.assertEqual(page.js("location.hash"), "#my-prs/api/199", "the PR's card on My PRs")
-        self.assertEqual([path for _, path, _, _ in StandIn.heard], ["/rest/api/3/field", "/rest/api/3/search/jql"])
+        self.assertEqual([path for _, path, _, _ in StandIn.heard], ["/rest/api/3/field", "/rest/api/3/status",
+                                                                     "/rest/api/3/search/jql", "/rest/api/3/search/jql"],
+                         "the fields, the statuses, your tickets, their subtasks")
         self.assertEqual(page.errors(), [])
 
     def test_the_flow_at_the_top_turns_its_switches_into_config_json_and_settings_log(self):

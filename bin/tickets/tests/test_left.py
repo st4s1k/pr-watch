@@ -62,6 +62,17 @@ class Jira(Setup):
         for answer, said in cases:
             self.assertEqual(self.why(self.kit(answer, {"sprint": "Sprint 42"})), said, said)
 
+    def test_in_testing_with_a_tester_it_is_still_yours_in_to_do_with_a_teammate_it_is_theirs(self):
+        tester = {"accountId": "tom-3", "displayName": "Tom Tester"}
+        self.assertEqual(self.why(self.kit(issue(tester, status="In Testing"))), "", "a tester has it: still yours")
+        self.assertEqual(self.why(self.kit(issue(tester, status="Ready for QA"))), "")
+        self.assertEqual(self.why(self.kit(issue(tester, category="new", status="To Do"))),
+                         "reassigned to Tom Tester")
+        kit = self.kit(issue(tester, status="Verify"))
+        self.assertEqual(self.why(kit), "reassigned to Tom Tester")
+        kit.settings_now["tickets"] = {"testing_statuses": "Verify"}
+        self.assertEqual(self.why(kit), "", "a status named in Settings counts as testing")
+
     def test_it_asks_jira_for_the_ticket_and_who_you_are(self):
         kit = self.kit(issue())
         self.why(kit)

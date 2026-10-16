@@ -2,9 +2,10 @@
 no Start of its own; the story's row has it (buttons()). Start on a story (start()) asks start.start() for each of its
 To Do subtasks of yours, blockers first, then Jira's rank (order.py): the first that nobody is on starts the story's
 session, the others wait for its PR, as before (start.py, subtasks.py). Resume goes first: a session of the story's
-that ended, or could not start, on a subtask still open starts again; refused, nothing else starts. A story with no
-subtask of yours open, or a ticket that is no story, starts as itself. My tickets' Plan starts a story the same way,
-on the subtasks it may take (autoplan.py), and never resumes: a session that ended is yours to Resume."""
+that ended, or could not start, on a subtask still open starts again; refused, nothing else starts. A ticket of yours
+with no subtasks at all starts as itself; a story with subtasks, none of them yours and open, or a story someone else
+has, starts nothing: its row has no Start (family.held()). My tickets' Plan starts a story the same way, on the
+subtasks it may take (autoplan.py), and never resumes: a session that ended is yours to Resume."""
 from __future__ import annotations
 
 import sys
@@ -37,8 +38,8 @@ def todo(held: dict, left: list, worked: set) -> list:
 def buttons(state_dir: str, kept: dict, found: dict) -> dict:
     """{story: its row's button or None} of each story with a subtask of yours open: Resume (Start for one that could
     not start) on the session that ended on one of them (again()); else Start while one of todo() has nobody on it,
-    nor on the story by its claim, session or WORK.md (who.FROM_STORY). kept: the Jira read (read.kept()); found:
-    who.facts()."""
+    nor on the story by its claim, session or WORK.md (who.FROM_STORY). A unit that starts nothing (family.held()) has
+    none here, and the view gives it none. kept: the Jira read (read.kept()); found: who.facts()."""
     held, worked, shown = starts.kept(state_dir), work.worked(state_dir), {}
     for head, left in family.opened(kept):
         if not left:
@@ -63,8 +64,11 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.A
     mine = next((row for row in rows if row.get("key") == key), None)
     story = (search.story(mine) if mine else None) or key
     _, left = family.of(kept, story)
+    why = family.held(kept).get(story)
+    if why:
+        return 409, single.no(why)                        # someone else's story, or none of its subtasks yours
     if not left:
-        return single.start(host, state_dir, on, acts, key, auto)   # no story, or one with no subtask of yours open
+        return single.start(host, state_dir, on, acts, key, auto)   # a ticket with no subtasks: as itself
     held = starts.kept(state_dir).get(story) or {}
     first = "" if auto else again(held, left)
     if first:
@@ -75,6 +79,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.A
     answers = [single.start(host, state_dir, on, acts, one, auto) for one in order.ordered(fresh, rows)]
     if first:
         return 200, {"ok": True}
+    if not answers and held.get("state") in starts.RUNNING:
+        return 409, single.no(f"PR Watch's session is on {story} already")
     if not answers:
         return 409, single.no(f"{story} has no subtask of yours to start")
     return next((answer for answer in answers if answer[0] == 200), answers[0])

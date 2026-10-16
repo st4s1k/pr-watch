@@ -2304,7 +2304,8 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-12) a story's subtasks sit under its row, titles indented, folded by the caret before its title: open
   in an active sprint, folded elsewhere. The story goes where its row goes, and counts as started when any of its
   rows of yours did. A story someone else has still holds your subtasks, its row grey with whose it is; its other
-  subtasks follow yours, grey with whose, and PR Watch skips them. The read adds one search for this,
+  subtasks follow yours, grey with whose, and PR Watch skips them (since 2026-10-15 every ticket's subtasks show, and
+  someone else's story starts nothing: "Start on a ticket", Then 2026-10-15). The read adds one search for this,
   `key in (…) OR parent in (…)`, every page, over the stories of your open subtasks (`search.family()`, kept as the
   read's `family`): it groups only, nothing acts on it. A Done subtask whose story was not read sits under a row made
   from its parent field. The counts count your tickets. Why: the maintainer, 2026-10-12: "tickets must be grouped by
@@ -2407,8 +2408,9 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-12) Start takes the story. Start, Resume and the ⋯ menu are on the story's row, never a subtask's;
   a subtask's row shows its own state and keeps Build it. Start on a story starts its session on the first of its To
   Do subtasks of yours (blockers first, then Jira's rank), and the others wait, as above (`bin/tickets/storystart.py`).
-  Resume goes first: a session of the story's that ended, or could not start, on a subtask still open. A story with
-  no subtask of yours open, or a ticket that is no story, starts as itself. Start in my session on a story says
+  Resume goes first: a session of the story's that ended, or could not start, on a subtask still open. A ticket of
+  yours with no subtasks at all starts as itself; a story with subtasks, none of them yours and open, starts nothing,
+  its row "No subtask of yours" (Then, 2026-10-15, below). Start in my session on a story says
   "let's work on <STORY>", in the repo its subtasks point to. Why: the maintainer, 2026-10-12: "when I auto-start
   wokring on a ticket, its the parent, subtasks go along with it". Then (2026-10-13) a ticket "[Trading] …Test waits
   for the messages it publishes", with no PR of its parent yet, started in the first repo; its session found the test
@@ -2418,6 +2420,34 @@ shipped is in `CHANGELOG.md`.
   planning that is already progress, we started work on it, spending time on it, it is ours and we need to signal
   that". Then, 2026-10-15: "make sure it's automated and not some prompting, I need robustness". The switch and its
   tour stop add about 0.5 KB to the page (`dashboard_bytes` raised by that much).
+  Then (2026-10-15) plain rules, in code (`bin/tickets/family.py`'s `held()` and `opened()`): every ticket on My
+  tickets lists all its subtasks under it, each with its assignee ("Nobody" for none) and its status; the read's
+  family search reads the subtasks of each open ticket of yours too (`search.family()`, 100 tickets a search). A
+  subtask assigned to you is built: one at a time, blockers first, then Jira's rank, each in its own session whose
+  guard holds its key, folder and branch, one PR each. A teammate's or nobody's subtask is listed only: PR Watch starts
+  nothing on it and writes nothing to it; assigned to you in Jira, the next check takes it once the story's session is
+  done with the one before (`subtasks.assigned_since()`), inside the working hours and once it is in an active sprint,
+  as Plan's starts. A story with subtasks, none of them yours and open, starts nothing. A
+  story someone else has is theirs: PR Watch writes nothing to it or any of its subtasks, even yours, and your
+  subtasks of it say "Story is Ana Lopes's"; a subtask whose session already runs goes on to its draft PR, and the next
+  one never starts, nor is it moved to In Progress there. A story not read yet starts nothing until the next read.
+  While the family search of a ticket fails (a search per 100 tickets), that ticket starts nothing when it has no
+  subtask known ("Its subtasks not read from Jira yet"), as it may have some. In testing it
+  stays yours: a ticket of yours in a testing status (its name has "test" or "QA", or Settings › Tickets' Testing
+  statuses, `tickets.testing_statuses`, names it; a name Jira has no status of is left out), whoever has it, is still on My tickets (the search: `assignee =
+  currentUser() OR (assignee was currentUser() AND status in (…))`, Jira's status names read once a day,
+  `bin/tickets/testing.py`) and never "reassigned" before the push (`left.py`). Start in my session, your own
+  session, still shows on every unit of yours (`family.listed()`). The field and its tour stop add 373 bytes to the
+  page (`dashboard_bytes` raised by that). Why: on API-4664, the maintainer's, with its seven subtasks unassigned and
+  Open, PR Watch started the story as itself, one PR for seven subtasks, and its subtasks were missing from My
+  tickets. The maintainer, 2026-10-15: "basically any ticket in my tickets should list all it's subtasks, even if
+  the're not mine, but implement only mine, simple and straightforward, even codable with if statements", replacing
+  their words of the same day ("all the relevant subtasks are assined to me", "subtasks need AI to decide if the
+  ticket is for me or devops"): no AI answer, no Jira assign. "if a ticket (parent) is assigned to someone else, don't
+  touch it, now it's someone elses responsibility, even if subtasks ans statuses are mine", "show them"; a running one
+  goes on: "it can happen, a ticket can be reassigned", "but only if it is not currently in progress". "unless the
+  ticket is in testing, it may be assigned to a tester, but it is still my responsibility". "make sure it's automated
+  and not some prompting, I need robustness".
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

@@ -14,7 +14,9 @@ the parent and the type), status and its tone, points, priority, and what happen
 (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it"; "Branch
 ABC-123-void on origin"), else Start on a To Do ticket. A subtask's row has no Start or Resume: its story's row has
 them (storystart.py). A row that is someone else's (a story of your subtasks, or its other subtasks) is grey and
-says whose it is (THEIRS). A row's ⋯ menu: Start in my session, or Open terminal on the session it opened
+says whose it is (THEIRS), "Nobody" for none. A unit that starts nothing says why, with nothing else to say
+(family.held(), HELD): a story of yours on its row, "No subtask of yours"; your subtasks of someone else's story on
+theirs, "Story is Ana Lopes's". A row's ⋯ menu: Start in my session, or Open terminal on the session it opened
 (mysession.py), never a subtask's. A Done ticket's row has neither Start nor a menu."""
 from __future__ import annotations
 
@@ -39,6 +41,8 @@ STARTED = {"pr", "session", "claim", "work", "asks", "running", "stopped"}
 KINDS = ("active", "started", "future", "backlog", "past", "done")   # the groups, top to bottom
 DONE_PLACES = {"past", "done"}                         # groups of Done tickets: they count them, the others the open
 THEIRS = {"kind": "theirs", "tone": "", "title": "Not yours: PR Watch leaves it alone"}   # a row someone else's
+NOBODY = "Nobody"                                      # THEIRS' words for a ticket nobody has
+HELD = {"kind": "held", "tone": "", "title": "PR Watch starts nothing here"}   # a unit that starts nothing: why
 NAMED = {"started": ("Started, no sprint", False), "backlog": ("Backlog", True), "done": ("Done, no sprint", True)}
 SPRINTS = {   # a sprint's group: the row's sprint that names it ("of"), the word before its date and which date, the
     # newest first (else the soonest), folded, and its Done tickets in a fold under it
@@ -131,7 +135,7 @@ def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, m
 def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None) -> dict:
     """The grey row of a ticket someone else's: whose it is (THEIRS), or "Queued · 1st" on a story Plan starts next
     (mine); a story of your subtasks keeps its Start or Resume (heads) and its menu."""
-    whose = None if row.get("stub") else dict(THEIRS, text=row.get("assignee") or "Unassigned")   # a story not read
+    whose = None if row.get("stub") else dict(THEIRS, text=row.get("assignee") or NOBODY)   # a story not read
     said = dict(mine) if mine else whose
     act = None if mine else (heads or {}).get(row["key"])
     return dict(drawn(row, said, act, None, menu), theirs=True)
@@ -211,10 +215,10 @@ def place(kind: str, sprint: dict) -> tuple:
 
 
 def story_line(unit: tuple, lines: dict, unfolded: bool) -> dict:
-    """A unit's line: a story's with "subtasks" (yours ordered(), then the others) and "open" (unfolded: its subtasks
-    show at first); a ticket of its own, its line."""
+    """A unit's line: a ticket's with subtasks, whoever's, has "subtasks" (yours ordered(), then the others) and "open"
+    (unfolded: its subtasks show at first); a ticket with none, its line."""
     head, yours, others = unit
-    if not yours:
+    if not yours and not others:
         return lines[head["key"]]
     return dict(lines[head["key"]], subtasks=ordered([lines[row["key"]] for row in yours]) +
                 [lines[row["key"]] for row in others], open=unfolded)
@@ -296,6 +300,17 @@ def note(read: dict, login: bool, now: datetime) -> str:
     return "Reading Jira…"
 
 
+def said_held(read: dict, units: list, lines: dict) -> None:
+    """Each unit that starts nothing says why (family.held(), HELD) where nothing else is said: on its story's row, or,
+    for someone else's story, on your subtasks of it not done."""
+    stopped = family.held(read)
+    for head, yours, _ in units:
+        why = stopped.get(head["key"])
+        for one in (search.not_done(yours) if family.whose(read, head) else [head]) if why else []:
+            if not lines[one["key"]]["now"]:
+                lines[one["key"]]["now"] = dict(HELD, text=why)
+
+
 def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None, menus: dict | None = None,
          heads: dict | None = None) -> dict:
     """The tab's answer: {"login", "note", "stale" (the rows are an older read's), "refused", "count" (the tickets not
@@ -304,12 +319,14 @@ def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = N
     sessions are on; menus: {key: its row's menu} (mysession.menus()); heads: {story: its Start or Resume or None}
     (storystart.buttons())."""
     read, mine, menus, heads = (read, mine or {}, menus or {}, heads or {}) if login else ({}, {}, {}, {})
+    heads = {**heads, **dict.fromkeys(family.held(read))}   # a unit that starts nothing has no Start
     rows, units = read.get("rows") or [], family.units(read)
     lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now, mine.get(one["key"]),
                               menus.get(one["key"]), heads) for one in rows}
     for head, _, others in units:                         # the rows someone else's: a story, its other subtasks
         lines.update({one["key"]: theirs(one, mine.get(one["key"]), menus.get(one["key"]), heads)
                       for one in [head, *others] if one["key"] not in lines})
+    said_held(read, units, lines)
     return {"login": login, "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),
             "refused": bool(read.get("refused")), "count": len(search.not_done(rows)),
             "points": bool(read.get("points")), "groups": groups(units, read, lines, now)}

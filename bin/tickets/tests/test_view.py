@@ -241,10 +241,30 @@ class View(unittest.TestCase):
                          ("A-1", True, "Ana Lopes", "theirs", None))
         self.assertEqual([(one["key"], one.get("theirs", False), (one["now"] or {}).get("text"), one["button"])
                           for one in head["subtasks"]],
-                         [("A-2", False, None, None), ("A-3", False, None, None), ("A-5", True, "Ana Lopes", None),
-                          ("A-6", True, "Unassigned", None)], "yours first, theirs grey and skipped")
+                         [("A-2", False, "Story is Ana Lopes's", None), ("A-3", False, "Story is Ana Lopes's", None),
+                          ("A-5", True, "Ana Lopes", None), ("A-6", True, "Nobody", None)],
+                         "yours first, saying whose the story is; theirs grey and skipped")
         self.assertEqual((found["count"], found["groups"][0]["note"]), (2, "ends Wed 14 Oct · 2"),
                          "theirs not counted")
+
+    def test_a_story_of_yours_lists_every_subtask_with_its_assignee_and_status(self):
+        story = {"key": "A-1", "title": "The story"}
+        family = [dict(sub("A-5", story, S42, status="In Progress"), category="indeterminate", assignee="Ana Lopes"),
+                  dict(sub("A-6", story, S42), assignee="")]
+        head = self.answer(kept(row("A-1", S42), sub("A-2", story, S42), family=family))["groups"][0]["rows"][0]
+        self.assertEqual([(one["key"], one.get("theirs", False), (one["now"] or {}).get("text"), one["status"])
+                          for one in head["subtasks"]],
+                         [("A-2", False, None, "To Do"), ("A-5", True, "Ana Lopes", "In Progress"),
+                          ("A-6", True, "Nobody", "To Do")])
+
+    def test_a_ticket_s_subtasks_none_of_them_yours_show_under_it_and_its_row_says_no_subtask_of_yours(self):
+        story = {"key": "A-1", "title": "The story"}
+        family = [dict(sub("A-5", story, S42), assignee="Ana Lopes"), dict(sub("A-6", story, S42), assignee="")]
+        head = self.answer(kept(row("A-1", S42), family=family))["groups"][0]["rows"][0]
+        self.assertEqual((head["now"]["text"], head["button"], [one["key"] for one in head["subtasks"]]),
+                         ("No subtask of yours", None, ["A-5", "A-6"]))
+        lone = self.answer(kept(row("A-8", S42)))["groups"][0]["rows"][0]
+        self.assertEqual((lone["now"], lone["button"]["label"]), (None, "Start"), "no subtasks: as itself")
 
     def test_no_start_on_a_subtask_s_row_the_story_s_row_has_it(self):
         story = {"key": "A-1", "title": "The story"}
@@ -260,7 +280,8 @@ class View(unittest.TestCase):
         nothing = view.view(kept(*rows), True, {}, NOW, None, None, {"A-1": None})["groups"][0]["rows"][0]
         self.assertIsNone(nothing["button"], "every subtask held or waiting: no Start")
         alone = self.answer(kept(row("A-1", S42), done("A-2", S42) | {"subtask": True, "parent": story}))
-        self.assertEqual(alone["groups"][0]["rows"][0]["button"]["label"], "Start", "no subtask open: as itself")
+        self.assertEqual((alone["groups"][0]["rows"][0]["button"], alone["groups"][0]["rows"][0]["now"]["text"]),
+                         (None, "No subtask of yours"), "no subtask open: nothing starts")
 
     def test_a_done_subtask_whose_story_was_not_read_sits_under_a_row_made_from_its_parent(self):
         story = {"key": "A-1", "title": "The story"}

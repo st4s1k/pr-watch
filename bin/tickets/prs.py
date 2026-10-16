@@ -1,8 +1,8 @@
 """Whether the draft PR of PR Watch's session on a ticket is over, merged or closed: then the story's next subtask may
-start (subtasks.py). One GitHub read: your PRs in the ticket's repo that GitHub's search finds for the key, kept when
-their branch names the key (the guard lets the session push only to such a branch) and they were opened after the
-session's step "pr" (an hour's leeway for the Mac's clock), the newest counted: an old PR for a reopened ticket is no
-answer."""
+start (subtasks.py), and once merged its session ends (mergedend.py). One GitHub read per check, shared by both (Reads):
+your PRs in the ticket's repo that GitHub's search finds for the key, kept when their branch names the key (the guard
+lets the session push only to such a branch) and they were opened after the session's step "pr" (an hour's leeway for
+the Mac's clock), the newest counted: an old PR for a reopened ticket is no answer."""
 from __future__ import annotations
 
 import sys
@@ -51,3 +51,18 @@ def over(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
         return None
     return {"number": int(newest["number"]), "state": state,
             **({"mergedAt": newest["mergedAt"]} if newest.get("mergedAt") else {})}
+
+
+class Reads:
+    """One check's looks at GitHub: each ticket's PR asked once (over()), its answer shared by the steps that ask after
+    it (subtasks.py, then mergedend.py)."""
+
+    def __init__(self, host: Host):
+        self.host, self.answers = host, {}
+
+    def over(self, repo: dict, key: str, since: str = "") -> dict | None:
+        """over()'s answer, from GitHub the first time this check asks it."""
+        asked = (repo["host"], repo["repo"], key, since)
+        if asked not in self.answers:
+            self.answers[asked] = over(self.host, repo, key, since)
+        return self.answers[asked]

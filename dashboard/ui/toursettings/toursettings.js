@@ -54,6 +54,7 @@ const tourSettingsChapter = (() => {
     ...section("tickets", "Tickets.", "What happens to your Jira tickets by itself.", [
       ["#instrField", "Your instructions.", "Your own files, skills and text, on top of PR Watch's own skill."],
       [field("tickets.in_progress_at_start"), "In Progress at start.", "PR Watch moves a ticket to In Progress once its session on it starts."],
+      [field("tickets.testing_statuses"), "Testing statuses.", "A ticket of yours in these stays yours, whoever tests it."],
       [field("tickets.build_max_points"), "Build up to.", "Build builds a plan by itself only for tickets of up to these points."],
       [field("tickets.at_once"), "Sessions at once.", "How many tickets PR Watch plans or builds at the same time, 1 to 4."],
       ["#mySessionField", "Start in my session.", "Pick a skill: a ticket's ⋯ menu then opens your own session with it."]]),

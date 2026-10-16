@@ -19,3 +19,17 @@ def one(command, pattern):
 def runs(command, allowed, denied):
     """True when the `allowed` rules let `command` through and no `denied` one refuses it."""
     return matches(command, allowed) and not matches(command, denied)
+
+
+def settings(args):
+    """The --settings of a launch's tmux `args`, read from its file (bin/core/launchsettings.py)."""
+    import json
+    with open(args[args.index("--settings") + 1]) as file:
+        return json.load(file)
+
+
+def launched(args):
+    """The allowed and refused rules of a launch's tmux `args`: its settings' permissions, as {"allow": [...],
+    "deny": [...]}."""
+    permissions = settings(args).get("permissions") or {}
+    return {"allow": permissions.get("allow") or [], "deny": permissions.get("deny") or []}

@@ -820,9 +820,7 @@ class Launch(Base):
                                     self.state, datetime(2026, 10, 7, 8, 0, tzinfo=timezone.utc), "s-1",
                                     os.path.join(self.state, "bin"))
         self.assertTrue(args[args.index(launches.CLAUDE) + 1].startswith("Investigate the failing checks of PR 12 "))
-        self.assertLess(args.index("--allowedTools"), args.index("--disallowedTools"))
-        self.assertEqual(args[args.index("--disallowedTools") + 1:args.index(";")],
-                         checkpass.denied_tools(background.spelled))
+        self.assertEqual(permrules.launched(args)["deny"], checkpass.denied_tools(background.spelled))
 
 
 class Commands(unittest.TestCase):

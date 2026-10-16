@@ -225,8 +225,7 @@ class FullReview(unittest.TestCase):
             args = launches.new_session(config, API, {"pr": 215}, state,
                                         datetime(2026, 10, 9, 8, 0, tzinfo=timezone.utc), SESSION, APP,
                                         claude_dir=claude)
-        allowed = args[args.index("--allowedTools") + 1:args.index("--disallowedTools")]
-        denied = args[args.index("--disallowedTools") + 1:args.index(";")]
+            allowed, denied = permrules.launched(args)["allow"], permrules.launched(args)["deny"]
         for command in ("rtk git status", "rtk git diff origin/main...origin/API-1 -- pom.xml", "rtk gh pr diff 215",
                         "rtk ~/.claude/skills/jira-ticket/jira-fetch.sh API-1"):
             with self.subTest(command=command):
@@ -243,9 +242,9 @@ class FullReview(unittest.TestCase):
             config = {"state_dir": state, "tickets_dir": "/Users/me/tickets", "auto_review": {}}
             args = launches.new_session(config, API, {"pr": 215}, state,
                                         datetime(2026, 10, 9, 8, 0, tzinfo=timezone.utc), SESSION, APP)
+            denied = permrules.launched(args)["deny"]
         self.assertTrue(args[args.index(launches.CLAUDE) + 1].startswith("Review PR 215 of acme/api "))
-        self.assertLess(args.index("--allowedTools"), args.index("--disallowedTools"))
-        self.assertEqual(args[args.index("--disallowedTools") + 1:args.index(";")], reviewtools.denied_tools())
+        self.assertEqual(denied, reviewtools.denied_tools())
         self.assertEqual(args[args.index("GH_BROWSER=true") - 1], "-e")
         self.assertLess(args.index("GH_BROWSER=true"), args.index(launches.CLAUDE), "the session's environment")
 

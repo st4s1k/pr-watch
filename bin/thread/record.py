@@ -17,8 +17,9 @@ PR_WATCH (your session's word on a failing check: kept for the card, given to no
 (or teammates' comments, c<id>, or failing checks, check:<name>); kind: REPLY (said with the reply command: shown under
 each finding it names), RESULT (a private review's result), MARK (a mark set on the card), SETTLE (a debate gone to the
 person, or the person's pick: bin/settle/), COMMENT (a teammate's comment on GitHub, told with the PR's Auto-fix on:
-bin/teamcarry.py), CHECK (a failing check of your PR), NUDGE (an item that waits for an answer: bin/answerclock.py)
-or REBASE (pr-watch rebased the PR, or skipped it: bin/rebasetell.py; it asks no answer);
+bin/teamcarry.py), CHECK (a failing check of your PR), NUDGE (an item that waits for an answer: bin/answerclock.py),
+REBASE (pr-watch rebased the PR, or skipped it: bin/rebasetell.py; it asks no answer) or CLEAR (a private review's result
+with nothing open, keeping the "head" it reviewed: it asks no answer, bin/threadsays.py);
 who: the name the card shows for its sender, the session that ran the command (bin/core/caller.py). A reply of your side
 keeps "session", the id of that session when known; the review's answer to it keeps that id as "for" (asker()), and
 "went" once it went to that session (bin/threadsender.py): due() passes it. What your session answered per item
@@ -41,6 +42,7 @@ PUSH = "push"                                          # Auto-push's: push the s
 NUDGE = "nudge"                                        # an item told and not answered for 10 min (bin/answerclock.py)
 CHECK = "check"                                        # a failing check of your PR, for your session (bin/checktell.py)
 REBASE = "rebase"                                      # pr-watch rebased the PR or skipped it (bin/rebasetell.py)
+CLEAR = "clear"                                        # a private review's result with nothing open (bin/threadsays.py)
 ASKED = (REPLY, SETTLE, NUDGE)                         # what goes to your session also with its Auto-fix off
 ASKS = (r"\?", r"\bfixed\b", r"\bplease\b", r"\bcan you\b", r"\bcould you\b")   # a message that waits for an answer
 AGAIN = timedelta(minutes=10)                          # a run that said nothing by then (its process died): again
@@ -92,14 +94,16 @@ def stamp(moment):
 # ---------- what is said ----------
 
 def say(state_dir, repo_name, number, sender, to, ids, text, at, kind=REPLY, who=None, diff="", session="",
-        goes_to="", folder=""):
+        goes_to="", folder="", head=""):
     """One message at the end of the PR's threads, with the diff it came with (kept apart from its text) or the folder
-    it names for its fix, the session that sent it and the one its answer goes to, when known; returns it."""
+    it names for its fix, the session that sent it and the one its answer goes to, when known, or the head a review's
+    result is of; returns it."""
     message = {"at": stamp(at), "from": sender, "to": to, "ids": [str(one) for one in ids], "text": str(text).strip(),
                "kind": kind, "who": who or sender}
     if str(diff or "").strip():
         message["diff"] = str(diff).strip("\n")
-    message.update({key: value for key, value in (("session", session), ("for", goes_to), ("folder", folder)) if value})
+    message.update({key: value for key, value in (("session", session), ("for", goes_to), ("folder", folder),
+                                                  ("head", head)) if value})
     change(state_dir, repo_name, number, lambda entry: entry.setdefault("log", []).append(message))
     return message
 

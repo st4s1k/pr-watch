@@ -210,6 +210,47 @@ class Carry(unittest.TestCase):
         self.assertIn("f3", thread.unanswered(thread.of(self.config["state_dir"], "api", 199)), "a new one waits too")
         self.assertEqual(thread.threads(thread.of(self.config["state_dir"], "api", 199)), {},
                          "a result and a mark are no reply under a finding")
+        self.assertIn(devtell.ctl("ack", "api", 199), text, "a report with something open still asks for its ack")
+
+    def nothing_open(self):
+        """The review at the same head found the PR clean: every finding fixed (selfreview's record of it)."""
+        self.review.update(findings=[], fixed=[{"id": "f1"}, {"id": "f2"}], previousHead="0" * 40)
+        self.save_review()
+
+    def test_a_report_with_nothing_open_is_one_plain_line_and_asks_for_no_ack(self):
+        """Seen on a PR whose review found nothing left: "Nothing left open." came with "Answer this message within 10
+        minutes", and the session's ack was refused: nothing open to answer. It cost the session a round."""
+        self.run_once()
+        self.nothing_open()
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.assertEqual(self.sent[1][1], "pr-watch, api #199 (feature/retry): private review at 1111111: 0 new, "
+                                          "2 fixed, 0 still open. Fixed: f1, f2. Nothing left open: no answer needed.")
+        entry = thread.of(self.config["state_dir"], "api", 199)
+        self.assertEqual({one: at for one, at in thread.owed(entry).items() if one not in ("f1", "f2")}, {},
+                         "no ack clock started for it")
+
+    def test_a_second_pass_at_the_same_head_with_nothing_new_tells_the_session_nothing(self):
+        """Seen on a PR reviewed again at the same head (its title and description), no push between: the same "0
+        new, 0 fixed, 0 still open" went to its session a second time, and the session spent a round on it."""
+        self.run_once()
+        self.nothing_open()
+        threadsays.reviewed(self.config, "api", 199, self.review, T0)
+        self.run_once(T0 + timedelta(minutes=1))
+        self.review.update(fixed=[], previousHead="1" * 40)       # the same head again: nothing fixed since
+        self.save_review()
+        with mock.patch.object(threadsays.prwatch, "log_action") as logged:
+            threadsays.reviewed(self.config, "api", 199, self.review, T0 + timedelta(minutes=40))
+        self.assertEqual(logged.call_args[0][1], "api PR 199: private review at 1111111: nothing new, nothing fixed, "
+                                                 "nothing open, as told before: your session is not told again")
+        self.run_once(T0 + timedelta(minutes=41))
+        self.assertEqual(len(self.sent), 2, "nothing more told")
+        self.review["findings"] = [{"id": "f4", "file": "a.py", "line": 1, "problem": "New.", "fix": "", "since": "new"}]
+        self.save_review()
+        threadsays.reviewed(self.config, "api", 199, self.review, T0 + timedelta(minutes=50))
+        self.run_once(T0 + timedelta(minutes=51))
+        self.assertIn("1 new, 0 fixed, 0 still open", self.sent[2][1], "something new is told")
+        self.assertIn(devtell.ctl("ack", "api", 199), self.sent[2][1])
 
     def test_auto_fix_off_tells_nothing_by_itself_and_a_send_press_still_goes(self):
         self.config["auto_fix"] = {"on": False}

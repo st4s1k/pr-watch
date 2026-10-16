@@ -43,6 +43,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### A test of a held push names the folder as git does
+- **Fixed** Nothing changes for you, only a test. `test_a_checkout_on_another_branch_holds_it` failed on the Mac. It
+  expected the checkout's path as the test made it, under `/var/folders`.
+- **Changed** The message names the folder git reports, under `/private/var/folders`. The test now expects that real
+  path.
+
 ### Four tests of pausing a review pass again
 - **Fixed** Nothing changes for you, only tests. Four tests of `test_pausepass.Paused` failed: after a pause, the next
   PR never started.

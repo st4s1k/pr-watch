@@ -270,7 +270,8 @@ class ThePush(Base):
         git(self.clone, "checkout", "-q", "-b", "elsewhere")
         self.assertFalse(pushfixes.offer(self.config, "api", 199, T0))
         line = pushfixes.card(self.config, "api", 199, self.record(), self.head)["line"]
-        self.assertEqual(line, {"text": f"not pushed: {self.clone} is not on the PR's branch {BRANCH} any more",
+        folder = os.path.realpath(self.clone)             # git's top folder: on the Mac /private/var/folders/…
+        self.assertEqual(line, {"text": f"not pushed: {folder} is not on the PR's branch {BRANCH} any more",
                                 "needs": True})
 
     def test_a_fix_read_from_the_diff_sent_with_the_reply_has_no_checkout_to_hold_it(self):

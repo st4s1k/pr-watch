@@ -1,7 +1,8 @@
 """The pause's file, <state_dir>/paused.json: while paused {"since", "triedAt" (the last health check), "sinceAwake"
-(the Mac's awake clock at its start), "waitingFor" (["GitHub"], ["Claude"] or both), "groups" (the records it wrote:
-one per place it cannot reach)}; between two pauses "pausedAwake", the awake seconds of the pauses so far (a
-review's time limit leaves them out), and "endedAt", when the last one ended."""
+(the Mac's awake clock at its start), "waitingFor" (["GitHub"], ["Claude"] or both), "groups" (the records it stands
+for: one per place it cannot reach), "held" (those records' fields, kept until the pause is SHOWN_AFTER old)};
+between two pauses "pausedAwake", the awake seconds of the pauses so far (a review's time limit leaves them out),
+"endedAt", when the last one ended, and "lastSince", when it began."""
 import json
 import os
 import sys
@@ -11,6 +12,7 @@ from core import clock, files  # noqa: E402
 
 FILE = "paused.json"
 EVERY = float(os.environ.get("PR_WATCH_PAUSE_SECONDS") or 30)   # the health check while paused: it costs a gh call
+SHOWN_AFTER = 60                                       # seconds: a shorter drop shows nothing (the maintainer, 2026-10-15)
 
 
 def path(state_dir):
@@ -32,8 +34,35 @@ def on(state_dir):
 
 def current(state_dir):
     """{"since", "waitingFor"} while paused, else None."""
-    found = read(state_dir)
+    return said(read(state_dir))
+
+
+def said(found):
     return {"since": found["since"], "waitingFor": list(found.get("waitingFor") or [])} if found.get("since") else None
+
+
+def age(found, now):
+    """The seconds since the pause in `found` began, None when there is none."""
+    return clock.since(found.get("since"), now) if found.get("since") else None
+
+
+def shown(state_dir, now):
+    """{"since", "waitingFor"} once the pause is SHOWN_AFTER old, else None: a shorter drop shows nothing. The
+    maintainer, 2026-10-15: "AGAIN I just got my laptop out of the backpack"."""
+    found = read(state_dir)
+    return said(found) if (age(found, now) or 0) >= SHOWN_AFTER else None
+
+
+def unseen(state_dir, now, checked_at):
+    """True while a drop shows nothing: the pause is under SHOWN_AFTER old, or the last one ended before it was and no
+    check finished since its end (checked_at: when the last check finished). Its failures stay off the page."""
+    found = read(state_dir)
+    if found.get("since"):
+        return (age(found, now) or 0) < SHOWN_AFTER
+    ended_at, began = found.get("endedAt"), found.get("lastSince")
+    if not ended_at or not began or (checked_at or "") > ended_at:
+        return False
+    return (clock.since(began, clock.parse_stamp(ended_at)) or 0) < SHOWN_AFTER
 
 
 def change(state_dir, edit):
@@ -63,6 +92,29 @@ def begin(state_dir, what, group, at):
     return said["began"], said["first"]
 
 
+def hold(state_dir, record):
+    """Keeps a record's fields until the pause is SHOWN_AFTER old (take_held)."""
+    def edit(found):
+        if not found.get("since"):
+            return False
+        found["held"] = list(found.get("held") or []) + [record]
+        return True
+    change(state_dir, edit)
+
+
+def take_held(state_dir, now):
+    """The records held (hold), once the pause is SHOWN_AFTER old: each given once. Else none."""
+    said = {"held": []}
+
+    def edit(found):
+        if not found.get("held") or (age(found, now) or 0) < SHOWN_AFTER:
+            return False
+        said["held"] = found.pop("held")
+        return True
+    change(state_dir, edit)
+    return said["held"]
+
+
 def due(state_dir, now):
     """True while paused when the last health check is EVERY seconds old: the next one is due."""
     found = read(state_dir)
@@ -85,8 +137,8 @@ def tried(state_dir, at, failing):
 
 
 def end(state_dir, at):
-    """Ends the pause at `at` (a stamp); its awake seconds join pausedAwake. Returns what it was ({since, waitingFor,
-    groups}), None when there was none."""
+    """Ends the pause at `at` (a stamp); its awake seconds join pausedAwake, and the records it still held go. Returns
+    what it was ({since, waitingFor, groups}), None when there was none."""
     said = {}
 
     def edit(found):
@@ -95,7 +147,7 @@ def end(state_dir, at):
         said["was"] = {key: found.get(key) for key in ("since", "waitingFor", "groups")}
         total = paused_awake_of(found)
         found.clear()
-        found.update(pausedAwake=total, endedAt=at)
+        found.update(pausedAwake=total, endedAt=at, lastSince=said["was"]["since"])
         return True
     change(state_dir, edit)
     return said.get("was")

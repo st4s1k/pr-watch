@@ -168,10 +168,16 @@ shipped is in `CHANGELOG.md`.
   them) ends the pause, closes those records and starts a check at once. A review the drop cut off is paused as Pause
   pauses one and goes on first, in its own session; its lock on others' PRs says "paused: no network". Time the Mac
   sleeps or PR Watch is paused does not count toward a review's time limit. There is no Pause button: Manual stays
-  the only off switch. This extends the two rules above: their record is now the pause's one record.
+  the only off switch. This extends the two rules above: their record is now the pause's one record. What shows and
+  the record wait until the pause is a minute old (from its "since"): the header line, the amber banner, the cover,
+  the menu-bar panel's line and icon, Health's lines and the info record in Errors. A drop under a minute shows
+  nothing and leaves only its actions.log lines; the pause itself still begins at the first failure.
   Why: the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
   "resumed automatically if healthcheck is green", "operations that don't require claude let them finish", "what if
   mac goes to sleep". errors.log after a few VPN drops held 1666 "Can't reach" hits and one record per repo and path.
+  2026-10-15, after 37 s and 45 s VPN drops each showed the banner, the cover and a record: "AGAIN I just got my
+  laptop out of the backpack", then "ok" to: show "Can't reach GitHub" only once a drop has lasted a minute; a
+  shorter one shows nothing.
 - **A comment of yours that someone else resolves is a change: the PR needs a pass.** The card says who
   resolved which file's comment.
   Why: resolving is how the author overrules a finding; without a pass nobody checks what is left, and the

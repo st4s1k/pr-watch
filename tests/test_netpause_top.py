@@ -225,8 +225,33 @@ class Top(unittest.TestCase):
         self.assertEqual(netpause.current(self.state)["waitingFor"], ["Claude"])
         self.assertIsNone(prwatch.report("background reviews", "error", "Background reviews not started: "
                                          + probe.CLAUDE_UNREACHABLE, state_dir=self.state), "the pause stands for it")
+        self.assertEqual(prwatch.read_errors(self.state), [], "a drop under a minute shows nothing")
+        since = prwatch.parse_stamp(netpause.current(self.state)["since"])
+        with mock.patch.object(pausedstart.health, "failing", return_value=["Claude"]):
+            self.assertTrue(pausedstart.still_paused(self.config, since + timedelta(seconds=70)))
         self.assertEqual([record["message"] for record in prwatch.read_errors(self.state)],
-                         ["Can't reach Claude from this Mac · check the VPN or the network"])
+                         ["Can't reach Claude from this Mac · check the VPN or the network"],
+                         "the health check once it is a minute old")
+
+    def test_a_drop_under_a_minute_shows_no_line_banner_or_cover(self):
+        """The maintainer, 2026-10-15: "AGAIN I just got my laptop out of the backpack". The page's state at 40 s:
+        the chip as before the drop, no repo failing (the banner, the cover); at 70 s the pause since its start."""
+        watcher = {"installed": True, "running": True, "interval": 60, "secondsAgo": 40}
+        cards = [{"name": "api", "prs": [], "fetchedAt": AT, "asOf": AT, "error": "paused: no network",
+                  "errorKind": "offline", "stale": True, "failedAt": AT}]
+        health = {"finishedAt": AT, "lastGoodAt": AT, "repos": {"api": {"ok": False, "kind": "offline",
+                                                                         "error": "dial tcp: i/o timeout"}}}
+        self.paused()
+        repos, seen = netpause.page(self.state, at() + timedelta(seconds=40), cards, health)
+        chip = server.health_of(watcher, seen, now=at() + timedelta(seconds=40))
+        self.assertEqual((chip["level"], chip["kind"]), ("green", "ok"), chip)
+        self.assertEqual([repo.get("error") for repo in repos], [None], "no banner, no cover")
+        self.assertFalse(server.netpause_api.shown(self.state, at() + timedelta(seconds=40)), "the menu bar's icon")
+        repos, seen = netpause.page(self.state, at() + timedelta(seconds=70), cards, health)
+        chip = server.health_of(watcher, seen, now=at() + timedelta(seconds=70))
+        self.assertEqual((chip["kind"], chip["since"]), ("offline", AT))
+        self.assertTrue(chip["text"].startswith("Paused · can't reach GitHub since"), chip)
+        self.assertEqual([repo["error"] for repo in repos], ["paused: no network"])
 
     def test_the_chip_says_paused_never_an_error(self):
         watcher = {"installed": True, "running": True, "interval": 60, "secondsAgo": 900}

@@ -86,6 +86,8 @@ class ClaudeGone(unittest.TestCase):
         self.assertEqual(netpause.current(self.kit.state_dir)["waitingFor"], ["Claude"])
         self.assertIsNone(self.kit.report("background reviews", "error", "Background reviews not started: "
                                           + probe.CLAUDE_UNREACHABLE), "the pause stands for it")
+        self.kit.clock.move(seconds=netpause.SHOWN_AFTER)  # its record once the pause is a minute old
+        netpause.tried(self.kit, self.kit.state_dir, ["Claude"])
         self.assertEqual([record["message"] for record in errors_api.read_errors(self.kit.state_dir)],
                          ["Can't reach Claude from this Mac · check the VPN or the network"])
         self.assertEqual(self.kit.files().count("background/claude-login.json"), 0, "no good answer is kept")

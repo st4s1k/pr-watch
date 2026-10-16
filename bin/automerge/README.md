@@ -1,7 +1,8 @@
 # automerge
 
 Merge, the last switch of My PRs' flow (`auto_merge.on`, off by default): at each check, inside the working hours, a
-PR of yours whose base is its repo's main branch, approved (GitHub's review decision), every check green, mergeable,
+PR of yours whose base is its repo's main branch, approved (GitHub's review decision, and a person's approval of its
+current commit: below), every check green, mergeable,
 not a draft, with nothing open on its card (no open finding, fix only in your checkout, teammate's comment or call,
 no private review running or queued), is merged with `gh pr merge --<method> --match-head-commit <the head it read>`.
 The method is Settings → My PRs (`auto_merge.method`: squash by default, merge or rebase). Never `--admin`, never
@@ -13,6 +14,14 @@ waits too ("waits for a compare with main"). After the branch is updated, its ne
 checks. A PR that removes a method can break main with no conflict, when a PR merged before it still calls that
 method. So one PR merges per repo at a check: main moved, and the others wait for the next check, which compares them
 with it.
+
+Only a person's approval of the PR's current commit counts. GitHub's review decision can stay "approved" after a push
+in a repo that keeps approvals, and an approval PR Watch gave by itself on a teammate's side (core/reviewbody.py
+`is_own()`) is no person's look. So an approval counts when a person gave it at the head, or at an earlier head whose
+patches the head keeps: every push since only rebased it (git range-diff "=", as Auto-rebase compares). The card
+then says "waits for an approval of the new commit" (with no person's approval at all, "waits for an approval"). The
+watcher's check compares each earlier approved head with the head once, in pr-watch's clone, only while GitHub says
+approved; a compare that fails is tried again at the next check, and the PR waits meanwhile.
 
 A merge GitHub refuses is kept with its answer, shown on the card in amber, and tried again at the next check, once;
 a new head starts again. A failure that is not GitHub's answer (the network, GitHub down, the rate limit, the login)
@@ -33,7 +42,8 @@ Watch cannot read".
   (`failure_kind`: a refusal or not).
 - From the host: `settings` (its block of config.json, with its defaults), `github.gh_text` (the merge), `clock`,
   `notify` (by the rule every part keeps), `log` (actions.log).
-- From the top, as arguments: each PR's facts. The watcher's step (`bin/minesteps.py`, after Auto-rebase) reads them
+- From the top, as arguments: each PR's facts, and for the compare of an earlier approved head, `same(old)` (the top
+  calls bin/rebase/'s `same_patches()`). The watcher's step (`bin/minesteps.py`, after Auto-rebase) reads them
   from the cards the check wrote and the state folder (`bin/mergefacts.py`); the dashboard (`dashboard/mine.py`)
   from what it has read for the card already.
 
@@ -47,6 +57,9 @@ Watch cannot read".
 | `line(config, records, repo name, pr, main)` | a card's line while it is on: `{"kind": ready \| waits \| checks \| held \| blocked \| base \| refused \| merged, "text"}` (held: its story waits for someone, `bin/waitmark.py`) (blocked: GitHub holds it, nothing on its card does) (checks: it waits only for the required checks that run, `rules.only_checks()`); None while off |
 | `records(state_dir)` | what it did, for `line()` |
 | `waits(pr, main)` | `(kind, words)`: what a PR waits for, in order (`rules.py`'s table) |
+| `approvals(reviews)` | the commits a person approved, from gh's `latestReviews` (PR Watch's own left out): the facts' `approvedAt` (`bin/cardread.py`) |
+| `compare_approvals(state_dir, key, pr, same)` | the watcher's check: the earlier approved heads the head only rebased, compared once per head and kept: the facts' `sameAs` (`bin/mergefacts.py`) |
+| `compared(state_dir)`, `same_as(table, key, head)` | what the compares kept, and a card's `sameAs` from it (`dashboard/mine.py`) |
 | `REVIEW` | the rows of that table for what its private review leaves open, `[(holds(pr), words(pr))]`: My tickets' Ready waits for them too (`bin/ticketflow.py`) |
 | `RULE`, `METHODS`, `DEFAULTS` | Settings' list (`bin/setup.py` RULES), its choices, its defaults |
 
@@ -54,6 +67,9 @@ Watch cannot read".
 
 - `<state_dir>/automerge/tries.json` (and its `.lock`): `{"<repo>#<n>": {head, tries, refused, merged, method, at}}`,
   per PR at the head it tried; a PR no longer open goes at the next check that read its repo.
+- `<state_dir>/automerge/rebased.json` (and its `.lock`): `{"<repo>#<n>": {head, same, changed}}`, per PR at the
+  head compared: the earlier approved heads it only rebased, and those with other patches; a PR no longer open goes
+  the same way.
 
 ## Its parts
 
@@ -61,5 +77,6 @@ Watch cannot read".
 |---|---|
 | `api.py` | the names others may use, `register` |
 | `rules.py` | what a PR waits for, in its card's words |
+| `approval.py` | whether a person's approval covers the head, and its file |
 | `merge.py` | the merge at a check, and the card's line |
 | `record.py` | its file |

@@ -1232,6 +1232,16 @@ shipped is in `CHANGELOG.md`.
   with main (2026-10-08, "queue 123"): a PR that removed a method broke main with no conflict, since a PR merged
   just before it still called that method. Blocked (2026-10-13): "now what's holding the merge?", on a PR moved to
   main from a feature branch, all green on its card: the checks a PR into main gets had never run on it.
+- **Merge counts only a person's approval of the PR's current commit.** GitHub's review decision must say approved,
+  and a person (not PR Watch's own approval, core/reviewbody.py `is_own()`) must have approved the head, or an
+  earlier head whose patches the head keeps: every push since only rebased it (git range-diff "=", as Auto-rebase
+  compares). Otherwise the PR waits: "waits for an approval of the new commit"; with no person's approval at all,
+  "waits for an approval". The compare runs in pr-watch's clone once per head, at the watcher's check, only while
+  GitHub says approved; one that fails is tried again at the next check, and the PR waits meanwhile
+  (`bin/automerge/approval.py`, its answers in `<state_dir>/automerge/rebased.json`).
+  Why: a critic's hole in the maintainer's fully automatic flow (2026-10-13): a teammate approves, a later comment
+  makes the fixer push new code, and in a repo that keeps approvals after a push Merge merged code nobody saw; the
+  same with an approval PR Watch gave by itself on a teammate's side. The maintainer: "yes, queue everything".
 - **A story can wait for someone outside GitHub: one mark per story, amber on each of its PRs, and Merge holds
   them.** A mark, *"Waits for Lena: which markets count as void?"* (who, what, a link if any), is kept per
   ticket: the PR's story, as one dev session per ticket keys it; a PR with no ticket is its own

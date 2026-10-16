@@ -47,6 +47,13 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** The pr-implement skill names the lines the card reads. A long test run goes in the background as one
   plain command, and many runs of a race go in one command.
 
+### Merge needs a person's approval of the PR's current commit
+- **Changed** Merge now merges only code a person approved. A teammate's approval counts at the PR's current
+  commit, or at an earlier one when every push since only rebased it.
+- **Changed** After a push of new code, the card says "waits for an approval of the new commit", also when GitHub
+  still says approved.
+- **Changed** An approval PR Watch gave by itself on a teammate's side no longer lets Merge merge.
+
 ### With Build by itself on, a ready plan has no Build it, and a long wait turns amber
 - **Changed** With Build by itself on, a ready plan it takes has no Build it on My tickets. Its row says
   "Builds by itself · waiting since 20:31".

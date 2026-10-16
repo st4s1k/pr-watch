@@ -1,0 +1,78 @@
+"""Whether a person's approval covers a PR's head: Merge merges only code a person saw. GitHub's review decision can
+stay "approved" after a push in a repo that keeps approvals, and PR Watch's own approval on a teammate's side is no
+person's look. So an approval counts when a person gave it (core/reviewbody.py: not PR Watch's own) at the head, or
+at an earlier head whose patches the head keeps: every push since only rebased it (git range-diff "=", as Auto-rebase
+compares, bin/rebase/samepatches.py). The answer of that compare is kept per head in
+<state_dir>/automerge/rebased.json:
+
+    {"<repo name>#<number>": {"head": the head compared, "same": [earlier heads only rebased since],
+                              "changed": [earlier heads with other patches]}}
+
+so the compare runs once per push, and the dashboard's card says what the watcher's check found. A compare that
+fails (GitHub, the fetch, git) keeps nothing: the next check compares again, and the PR waits meanwhile."""
+import os
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import files, reviewbody  # noqa: E402
+from automerge import record  # noqa: E402
+
+FILE = "rebased.json"
+
+
+def path(state_dir):
+    return os.path.join(state_dir, "automerge", FILE)
+
+
+def people(reviews):
+    """The commits a person approved, from GitHub's latest review of each reviewer (gh's latestReviews: state, body,
+    commit {oid}): PR Watch's own approvals are left out."""
+    return sorted({(review.get("commit") or {}).get("oid") for review in reviews or []
+                   if isinstance(review, dict) and review.get("state") == "APPROVED" and not reviewbody.is_own(review)}
+                  - {None, ""})
+
+
+def earlier(pr):
+    """The commits a person approved before the head was pushed."""
+    return [commit for commit in pr.get("approvedAt") or [] if commit != pr.get("head")]
+
+
+def covered(pr):
+    """True when a person's approval covers the head: given at it, or at an earlier head the head only rebased
+    (the facts' sameAs)."""
+    approved = pr.get("approvedAt") or []
+    return pr.get("head") in approved or bool(set(approved) & set(pr.get("sameAs") or []))
+
+
+def kept(state_dir):
+    """{"<repo>#<number>": its compare}, for same_as()."""
+    return files.read_tables(path(state_dir))
+
+
+def same_as(table, key, head):
+    """The earlier heads the compare kept for this head found only rebased; [] after a new push."""
+    found = table.get(key) or {}
+    return list(found.get("same") or []) if found.get("head") == head else []
+
+
+def compare(state_dir, key, pr, same):
+    """The watcher's check: the earlier heads a person approved that the head only rebased, comparing each one not
+    compared at this head yet. same(old): True when the head keeps old's patches (raises when it cannot tell)."""
+    found = kept(state_dir).get(key) or {}
+    compared = found if found.get("head") == pr.get("head") else {"head": pr.get("head"), "same": [], "changed": []}
+    asked = [old for old in earlier(pr) if old not in compared["same"] + compared["changed"]]
+    if pr.get("head") in (pr.get("approvedAt") or []) or not asked:
+        return list(compared["same"])
+    for old in asked:
+        try:
+            kind = "same" if same(old) else "changed"
+        except Exception:                              # GitHub, the fetch or git failed: compared again next time
+            continue
+        compared[kind] = sorted(compared[kind] + [old])
+    files.put_key(path(state_dir), key, compared)     # its lock makes the folder
+    return list(compared["same"])
+
+
+def forget(state_dir, repo_name, open_numbers):
+    """The compares of that repo's PRs no longer open go."""
+    record.forget_in(path(state_dir), repo_name, open_numbers)

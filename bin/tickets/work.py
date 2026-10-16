@@ -97,7 +97,7 @@ def unsent(state_dir: str, key: str, question: str, text: str) -> bool:
 def stop(state_dir: str, key: str, why: str, at: datetime) -> dict:
     """The session stopped before the push: the ticket left you (left.py), `why` in the row's words. Kept with its
     time until its next step."""
-    return _write(state_dir, key, {"stopped": why, "stoppedAt": at.strftime(clock.STAMP)})
+    return _write(state_dir, key, {"stopped": why, "stoppedAt": at.strftime(clock.STAMP)}) or {}
 
 
 def moved(state_dir: str, key: str) -> None:

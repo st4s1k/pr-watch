@@ -98,6 +98,8 @@ def ready(host: Host, state_dir: str, on: Callable[[dict], dict], facts: flow.Fa
             continue
         found = on(config) if found is None else found
         pr = (found.get(key) or {}).get("pr")
+        if not pr:                                        # no PR of yours names the key: nothing to ask or mark
+            continue
         if asking(config, record, pr):
             ask(host, config, state_dir, story, record, pr)
         elif due(said, record, pr) and not facts.waits_for(config, pr):

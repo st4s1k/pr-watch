@@ -78,8 +78,8 @@ class Settings(unittest.TestCase):
         self.assertNotIn("more", api.limits([WORK]), "a session with nothing to grow names no file")
 
     def test_a_session_started_before_an_update_runs_the_words_pr_watch_gives_it_now(self):
-        """Bug (2026-10-16, v1.174.12): a fix session started before v1.174.10 was refused `change-done`, its words fixed
-        in its --settings at its launch. PR Watch writes the words it holds now into its `more` file (NOW)."""
+        """Bug (2026-10-16, v1.174.12): a fix session started before v1.174.10 was refused `change-done`, its words
+        fixed in its --settings at its launch. PR Watch writes the words it holds now into its `more` file (NOW)."""
         with tempfile.TemporaryDirectory() as folder:
             more = os.path.join(folder, "s1.json")
             limits = api.limits([WORK], ctl_words=("ack", "report"), more=more)
@@ -96,6 +96,27 @@ class Settings(unittest.TestCase):
             self.assertEqual(grown["folders"], limits["folders"], "its entry gives no folder")
             every = api.limits([WORK], more=more)
             self.assertNotIn("ctl_words", api.grown(every), "a session that runs every word is never narrowed")
+
+    def test_a_ticket_s_session_started_before_an_update_comments_on_the_family_pr_watch_gives_it_now(self):
+        """Bug (2026-10-16, v1.174.6): a story's session started under v1.174.5 was refused a comment on its own
+        subtask, its launch holding no Jira keys. PR Watch writes the family's keys into its `more` file (NOW)."""
+        with tempfile.TemporaryDirectory() as folder:
+            more = os.path.join(folder, "t1.json")
+            limits = api.limits([WORK], jira_site="acme.atlassian.net", more=more)
+            skill = "~/.claude/skills/jira-ticket"
+
+            def comment(key):
+                return {"tool_name": "Bash", "cwd": WORK,
+                        "tool_input": {"command": f"{skill}/jira-comment.py acme.atlassian.net {key} c.md"}}
+            self.assertIn("never writes to Jira", api.check(comment("ABC-11"), api.grown(limits)),
+                          "no file: as launched")
+            with open(more, "w") as out:
+                json.dump({api.NOW: {"jira_keys": ["ABC-1", "ABC-11"]}}, out)
+            grown = api.grown(limits)
+            self.assertEqual(api.check(comment("ABC-11"), grown), "", "its subtask")
+            self.assertIn("not on ABC-99", api.check(comment("ABC-99"), grown), "another key stays refused")
+            launched = api.limits([WORK], jira_site="acme.atlassian.net", more=more, jira_keys=["ABC-1", "ABC-12"])
+            self.assertEqual(api.grown(launched)["jira_keys"], ["ABC-1", "ABC-12", "ABC-11"], "added to its launch's")
 
     def test_the_session_writes_in_the_memory_folder_claude_code_gives_the_folder_it_started_in(self):
         """Bug (2026-10-16): a ticket's session was refused writes to ~/.claude/projects/<its project>/memory, where

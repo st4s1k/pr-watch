@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A running ticket session gets the guard's new rights after an update, without a restart
+- **Fixed** A ticket's session that started before an update can now comment on and move its ticket, its story and
+  the story's subtasks in Jira. Before, its guard kept the Jira keys of its launch, often none.
+- **Changed** At each check, PR Watch writes the ticket's family keys into the session's grants file. The family
+  comes from the subtasks its start kept and from My tickets' last Jira read.
+
 ### A running fix session gets the new pr-watch-ctl words after an update, without a restart
 - **Fixed** A fix session that started before an update now runs the `pr-watch-ctl.sh` words the update adds, such as
   `change-done`. Before, its guard kept the words of its launch and refused the new ones.

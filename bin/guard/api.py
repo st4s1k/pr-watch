@@ -45,7 +45,7 @@ def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[
 def grown(limits: Dict) -> Dict:
     """`limits` with what PR Watch gave the session after its launch, read at each call from its `more` file: the folder
     and branch of each entry ({key: {"folder", "branch"}}: a PR of the session's ticket PR Watch made a worktree of
-    for it, bin/devcheckouts.py), and the words its entry NOW names ({"ctl_words"}: what
+    for it, bin/devcheckouts.py), and the words and Jira keys its entry NOW names ({"ctl_words", "jira_keys"}: what
     the session holds under the running PR Watch, bin/sessiongrants.py), so a session started before an update gets
     the update's. New words only for a session given words at its launch (none: it runs every word). As they are when
     there is none or it does not read."""
@@ -61,6 +61,8 @@ def grown(limits: Dict) -> Dict:
     now = given[NOW] if isinstance(given.get(NOW), dict) else {}
     if limits.get("ctl_words") and isinstance(now.get("ctl_words"), list):
         grown["ctl_words"] = _joined(limits["ctl_words"], now["ctl_words"])
+    if isinstance(now.get("jira_keys"), list) and now["jira_keys"]:
+        grown["jira_keys"] = _joined(limits.get("jira_keys"), now["jira_keys"])
     return grown
 
 

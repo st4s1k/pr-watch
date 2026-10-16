@@ -17,7 +17,7 @@ import typecheck  # noqa: E402
 
 GIVES = ["answer", "ask", "before_push", "builds_by_itself", "checked", "claim", "extra", "folder", "follow",
          "move_repo", "not_yours", "open_dialog", "opened", "register", "routes", "rules_lines", "session_of",
-         "settle_start", "skills", "start_record", "started", "step", "subtasks_of", "taken", "unask", "unclaim",
+         "settle_start", "skills", "start_record", "started", "step", "subtasks_kept", "subtasks_of", "taken", "unask", "unclaim",
          "work", "working_in"]
 
 

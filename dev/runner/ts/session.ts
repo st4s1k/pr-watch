@@ -12,6 +12,7 @@
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { limitWait, type LimitWait } from './limitwait.ts'
+import { modelNote } from './keepworking.ts'
 import { SCREEN_RULE } from './screen.ts'
 import { ready, type WaitsWorld } from './waits.ts'
 
@@ -168,7 +169,8 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   const how = `${stage} · ${ran}`                   // the .how file; queue.log's line has the stage when label is not it
   const costs = opts.plans?.length || opts.before?.length   // the dev board adds these sessions to this one's cost
     ? `${(opts.plans ?? []).join(' ')}\n${(opts.before ?? []).join(' ')}\n` : ''
-  let prompt = [w.charter.trim(), task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : [])]
+  let prompt = [w.charter.trim(), task, SCREEN_RULE, ...(s.flows === 'on' && label === 'build' ? [WORKFLOWS_NOTE] : []),
+    ...(label === 'build' || label === 'fix' ? [modelNote(s)] : [])]
     .filter(Boolean).join('\n\n')
   let sid = ''
   let answer = ''

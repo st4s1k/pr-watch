@@ -44,6 +44,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketfacts  # noqa: E402
 import ticketflow  # noqa: E402
+import ticketgoon  # noqa: E402
 import ticketmine  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
@@ -247,8 +248,8 @@ def begin(config, story, held, now, hands):
     limits = limits_of(config, story, held, hands, where, session, subtasks)
     flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
-    hands.launch(config, repo, window, where, session, name, first_prompt(config, story, held, where, extra), limits,
-                 flags, system=system)
+    prompt = first_prompt(config, story, held, where, extra) + reviews.standing_paragraph(model)   # on Opus: last
+    hands.launch(config, repo, window, where, session, name, prompt, limits, flags, system=system)
     known = keys[1:] or (held.get("subtasks") if held["key"] == story else None)   # Jira silent: the ones it had
     subtasks = {"subtasks": known} if known else {}        # their steps and questions are the session's too
     return dict({field: value for field, value in held.items() if field not in ("from", "subtasks")}, state="started",
@@ -359,9 +360,11 @@ ACTS = Acts()
 
 def register(host):
     """The watcher's turn for My tickets' starts after each check (tickets.follow()): the sessions that ended, a
-    story's next subtask once the one before is over, then My tickets' flow (bin/ticketflow.py: its facts)."""
+    story's next subtask once the one before is over, then My tickets' flow (bin/ticketflow.py: its facts); then an
+    Opus session idle with its steps open is told to go on (bin/ticketgoon.py)."""
     host.on("check", lambda config, state_dir, at: tickets.follow(host, state_dir, ticketfacts.on, ACTS,
                                                                   ticketflow.FACTS))
+    ticketgoon.register(host)                            # then its session, idle with its steps open, told to go on
 
 
 def main():

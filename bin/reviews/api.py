@@ -14,9 +14,9 @@ import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
-                     jobwait, launch, lockbody, memory, messages, models, passcard, passend, passloop, passmark, queue,
-                     queueorder, readsnow, ready, records, rogue, sessionend, startpick, startsoon, startstep, steps,
-                     stepsfile, switchoff, turn, workflows)
+                     jobwait, keepgoing, launch, lockbody, memory, messages, models, passcard, passend, passloop,
+                     passmark, queue, queueorder, readsnow, ready, records, rogue, sessionend, startpick, startsoon,
+                     startstep, steps, stepsfile, switchoff, turn, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
     from core.host import Host
@@ -65,6 +65,9 @@ unshortened = hookrewrites.bypass                     # the words in front of a 
 OWN_STEPS, EDITS, WHY_REFUSED = calls.OWN_STEPS, calls.EDITS, calls.WHY_REFUSED
 # the model and effort per kind of session (Settings → Reviews, "Model per review")
 model_of, model_flags, model_chosen, model_word = models.of, models.flags, models.chosen, models.word
+# an Opus session that runs alone: Anthropic's paragraph ends its first prompt; idle with work open, it is told to go on
+standing_paragraph, keep_going, KEEP_GOING_LIMIT = keepgoing.standing, keepgoing.nudge, keepgoing.LIMIT
+STANDING_PARAGRAPH = keepgoing.STANDING                # Anthropic's, word for word
 kind_of, model_rules, model_defaults, clean_models, models_as_read = (models.kind_of, models.rules, models.defaults,
                                                                       models.clean, models.as_read)
 OWN_MODEL, NAMED_MODELS, ANSWERING, PLANNING, BUILDING = (models.OWN, models.NAMED, models.ANSWERS, models.PLANNING,

@@ -3217,3 +3217,15 @@ shipped is in `CHANGELOG.md`.
 - **A session PR Watch starts on an Enterprise repo has `GH_HOST` set to that repo's host; one on github.com has none.**
   Every bare `gh api repos/…` of a skill then reaches the PR's own host (core/sessionenv.py `pairs()`).
   Why: 2026-10-15, a pass's reply on an Enterprise PR failed with 404: gh went to github.com, its default.
+- **PR Watch's Opus sessions that run alone keep going when a turn ends with work still owed.** A full review, a
+  recheck, your private review and its recheck, and PR Watch's own session on a ticket, on Opus (named, or Claude
+  Code's own when that is Opus), end their first prompt with Anthropic's standing paragraph, word for word, never
+  added later (a resumed window gets nothing more). One idle two minutes while its steps say work is open (a review's
+  step short of end-pass; a ticket's read, plan, build or test step) gets "Your task still has open items: <items>.
+  Continue with them. If one is blocked, say what is blocking it.", typed into its window, at most twice a task, a
+  second only once it worked again since the first (bin/reviews/keepgoing.py, bin/ticketgoon.py). None while it
+  waits on a prompt, your answer (a review that may be waiting, a ticket's question, a review status that says it
+  waits) or a background task of its latest turn; none once a ticket's plan is written (Build it is yours) or on its
+  draft PR's step. Sonnet and the short passes are unchanged.
+  Why: the maintainer, 2026-10-15, "queue the rest", after Anthropic's Opus 5.5 page: Opus 5.5 may end a turn with a
+  report while work is owed, and with nobody there the session sits idle.

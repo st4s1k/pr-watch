@@ -1,10 +1,10 @@
 """One review session's start: Claude Code in tmux (pr-watch's own server, `tmux -L pr-watch`), in the pass's folder,
-with its prompt (through a file: firstprompt.py), its model and effort (models.py), the fixed list of what it may run
-(--allowedTools, in don't-ask mode: nothing waits for a person) and the hook that refuses a Bash call without its why
-(calls.py). A private review of your own PR, a short pass and someone else's PR each have their own prompt, list and
-flags: the private review's and the review's are the top's (bin/selfreview.py, bin/reviewtools.py), a short pass's its
-kind's (bin/shortpasses/). The paths in the command and the prompt are quoted for a shell: the desktop app's have
-spaces."""
+with its prompt (through a file: firstprompt.py; on Opus, Anthropic's standing paragraph last: keepgoing.py), its
+model and effort (models.py), the fixed list of what it may run (--allowedTools, in don't-ask mode: nothing waits for
+a person) and the hook that refuses a Bash call without its why (calls.py). A private review of your own PR, a short
+pass and someone else's PR each have their own prompt, list and flags: the private review's and the review's are the
+top's (bin/selfreview.py, bin/reviewtools.py), a short pass's its kind's (bin/shortpasses/). The paths in the command
+and the prompt are quoted for a shell: the desktop app's have spaces."""
 from __future__ import annotations
 
 import glob
@@ -21,7 +21,7 @@ from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-from reviews import calls, firstprompt, hookrewrites, jobfiles, models, records  # noqa: E402
+from reviews import calls, firstprompt, hookrewrites, jobfiles, keepgoing, models, records  # noqa: E402
 from reviews.ready import minutes, stamp  # noqa: E402
 from reviews.top import Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -101,6 +101,7 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
         else top.private_prompt(config, repo, number, session, name, limit, stay, here, kind) \
         + top.owed_lines(config, repo["name"], number) if private \
         else prompt_of(top, config, repo, number, session, own, here, top.full_flag(entry))
+    prompt += keepgoing.standing(choice)                  # an Opus pass that runs alone: Anthropic's paragraph, last
     allowed = pass_kind.allowed_tools(own, spelled, here) if pass_kind else top.private_tools(
         config, repo["name"], spelled, here, number) if private \
         else top.review_tools(config, own, here, spelled)

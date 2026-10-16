@@ -43,6 +43,13 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### Four tests of pausing a review pass again
+- **Fixed** Nothing changes for you, only tests. Four tests of `test_pausepass.Paused` failed: after a pause, the next
+  PR never started.
+- **Fixed** Their repo had no commit, so no pass got a folder of its own, and every pass shared PR Watch's copy. A
+  paused pass keeps its folder, so the next PR waited for it. On a real repo each pass has its own folder.
+- **Changed** The tests' repo now has a first commit, so they run as on a real repo. Their checks are unchanged.
+
 ### A test of the carets reads the review fold's own caret
 - **Fixed** Nothing changes for you, only a test. `test_every_fold_has_the_one_caret_before_its_words` failed since
   the review fold on My PRs drew its caret before "The review", after the criteria. The test waited for a caret that

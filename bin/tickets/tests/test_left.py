@@ -1,7 +1,9 @@
 """Before the push, whether the ticket is still yours (left.py, api.before_push()): reassigned, unassigned, moved to
 Done, or out of the active sprint it was in at its start stop PR Watch's session, with why kept for the row and one
 line in actions.log; still yours, a sprint it was never in, or a sprint that rolled over to the next active one go
-on. A Jira that does not answer, or no login: the kept read decides. On the test kit, with a fake Jira; seconds."""
+on. A subtask that was not yours when its story's session began on it (its start's "theirs") is not reassigned: the
+story's assignee is asked; Done still stops it. A Jira that does not answer, or no login: the kept read decides. On
+the test kit, with a fake Jira; seconds."""
 import os
 import sys
 import unittest
@@ -12,7 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, files, jira  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, fields, left, move, read, starts, work  # noqa: E402
+from tickets import api, fields, left, move, read, search, starts, work  # noqa: E402
 
 SITE = "https://acme.atlassian.net"
 SPRINT = "customfield_10020"
@@ -119,6 +121,66 @@ class BeforePush(Setup):
         self.assertEqual(kit.lines, [])
         with self.assertRaises(ValueError):
             api.before_push(kit, self.state, "../ABC-8")
+
+
+class Theirs(unittest.TestCase):
+    """A subtask an infra owner keeps (the start's "theirs"), pushed by its story's session built as itself."""
+
+    def kit(self, subtask, story, theirs=("ABC-8",)):
+        answers = {fields.FIELDS: [{"id": SPRINT, "schema": {"custom": fields.SPRINT}}], left.ME: ME,
+                   search.SEARCH: {"issues": [dict(subtask, key="ABC-8"), dict(story, key="ABC-1")]},
+                   move.issue("ABC-8"): subtask}
+        self.jira = fakes.Jira(answers)
+        kit = Kit(config={"jira_site": SITE}, jira=self.jira)
+        self.addCleanup(kit.close)
+        self.state = kit.state_dir
+        files.write_json(starts.path(self.state), {"ABC-1": {"key": "ABC-1", "state": "started", "subtasks": ["ABC-8"],
+                                                             "theirs": list(theirs)}})
+        files.write_json(read.path(self.state), {"at": "x", "site": SITE, "rows": [{"key": "ABC-1"}], "family": [
+            {"key": "ABC-8", "subtask": True, "parent": {"key": "ABC-1"}}]})
+        return kit
+
+    def test_its_owner_keeps_it_and_the_story_is_yours_it_goes_on_in_two_reads(self):
+        kit = self.kit(issue({"accountId": "ops-3", "displayName": "Ops Owner"}), issue())
+        api.before_push(kit, self.state, "ABC-8")
+        self.assertEqual(kit.lines, [])
+        self.assertEqual([path for _, path, _ in self.jira.calls if path != fields.FIELDS], [search.SEARCH, left.ME])
+        self.assertEqual(self.jira.calls[-2][2]["jql"], "key in (ABC-8, ABC-1)")
+
+    def test_done_or_its_story_reassigned_still_stops_it(self):
+        owner = {"accountId": "ops-3", "displayName": "Ops Owner"}
+        for subtask, story, said in [(issue(owner, category="done", status="Done"), issue(), "moved to Done"),
+                                     (issue(owner), issue({"accountId": "ana-2", "displayName": "Ana Lee"}),
+                                      "reassigned to Ana Lee")]:
+            kit = self.kit(subtask, story)
+            with self.assertRaises(api.Left) as raised:
+                api.before_push(kit, self.state, "ABC-8")
+            self.assertEqual(raised.exception.why, said, said)
+
+    def test_one_yours_at_the_start_and_reassigned_since_still_stops(self):
+        kit = self.kit(issue({"accountId": "ana-2", "displayName": "Ana Lee"}), issue(), theirs=())
+        with self.assertRaises(api.Left) as raised:
+            api.before_push(kit, self.state, "ABC-8")
+        self.assertEqual(raised.exception.why, "reassigned to Ana Lee")
+
+    def test_jira_down_the_kept_read_asks_for_the_story(self):
+        kit = self.kit(issue(), issue())
+        self.jira.signed = None
+        self.assertEqual(left.why(kit, dict(kit.config(), state_dir=self.state), self.state, "ABC-8", {}, "ABC-1"), "")
+        files.write_json(read.path(self.state), {"at": "x", "site": SITE, "rows": [], "family": [
+            {"key": "ABC-8", "subtask": True, "parent": {"key": "ABC-1"}}]})
+        self.assertEqual(left.why(kit, dict(kit.config(), state_dir=self.state), self.state, "ABC-8", {}, "ABC-1"),
+                         left.GONE, "the story is no longer yours")
+        files.write_json(read.path(self.state), {"at": "x", "site": SITE, "rows": [{"key": "ABC-1"}], "family": [
+            {"key": "ABC-8", "status": "Done", "category": "done"}]})
+        self.assertEqual(left.why(kit, dict(kit.config(), state_dir=self.state), self.state, "ABC-8", {}, "ABC-1"),
+                         "moved to Done")
+
+    def test_the_subtasks_not_yours_by_the_kept_read(self):
+        self.kit(issue(), issue())
+        self.assertEqual(left.not_yours(self.state, ["ABC-1", "ABC-8"]), ["ABC-8"])
+        files.write_json(read.path(self.state), {"at": "x", "failedAt": "y", "rows": []})
+        self.assertIsNone(left.not_yours(self.state, ["ABC-8"]), "a failed read tells nothing")
 
 
 if __name__ == "__main__":

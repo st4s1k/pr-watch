@@ -14,9 +14,9 @@ window from its transcript (dialog.py); claim() and unclaim() are yours (claims.
 taken() says who is on a ticket (who.py). Your instructions, Settings › Tickets' list of your own rules and skills
 (instructions.py), have their own addresses; extra() writes them for a start and gives the sentence its first prompt
 adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
-picked there (mysession.py). folder(), start_record(), settle_start(), session_of() and subtasks_of() are what a
-start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's kept start,
-starts.py, and its subtasks from Jira)."""
+picked there (mysession.py). folder(), start_record(), settle_start(), session_of(), subtasks_of() and not_yours()
+are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's kept
+start, starts.py, its subtasks from Jira, and which of them are not yours)."""
 from __future__ import annotations
 
 import sys
@@ -221,6 +221,12 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
             failures.failed(host, state_dir, what, failure)
             continue
         failures.worked(host, state_dir, what)
+
+
+def not_yours(state_dir: str, subtasks: list) -> list | None:
+    """The keys in `subtasks` not yours now, by the kept read: a story's start keeps them as its "theirs", which
+    before_push() does not count as reassigned (left.py); None when that read failed or is none."""
+    return left.not_yours(state_dir, subtasks)
 
 
 def before_push(host: Host, state_dir: str, key: str) -> None:

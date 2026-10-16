@@ -8,6 +8,15 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Before the push, a subtask that was never yours is not "reassigned"
+- **Fixed** A story's session may now open the PR of a subtask its owner keeps, as your rule for infra work says.
+  `pr-watch-ctl.sh step <KEY> pr` said "Stop: reassigned" for any subtask not assigned to you, even one never yours.
+- **Fixed** A story's start keeps its subtasks that were not yours then (`theirs` in `starts.json`). Before their
+  push, PR Watch asks whether the story is still yours. Done or out of the sprint still stop them.
+- **Fixed** A subtask yours at the start and reassigned since still stops. A stop kept by the old check goes with
+  the next `step <KEY> pr` that passes.
+- **Changed** A session started before this fix learns its subtasks' owners at its next Resume.
+
 ### A ticket's session posts its Jira comments and moves its own tickets
 - **Changed** PR Watch's session on a ticket may now comment on and move its ticket, the ticket's story and the
   story's subtasks. Before, the guard refused every Jira write, so you posted its questions by hand.

@@ -27,7 +27,7 @@ os.environ["PR_WATCH_CONFIG"] = os.path.join(HOME, "config.json")
 import skillfiles  # noqa: E402
 import ticketclaim  # noqa: E402
 import ticketctl  # noqa: E402
-from tickets import api as tickets, starts  # noqa: E402
+from tickets import api as tickets, starts, work  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 SKILL = os.path.join(REPO, "skills", "pr-implement", "SKILL.md")
@@ -78,6 +78,19 @@ class Commands(unittest.TestCase):
         kept = tickets.work(self.state, "ABC-7")
         self.assertEqual((kept["step"], kept["stopped"]), ("test", "no longer among your open tickets"))
         self.assertEqual(ticketctl.run(self.state, ["step", "ABC-8", "pr"], T0), (0, "ABC-8: step pr"), "still yours")
+
+    def test_step_pr_on_a_subtask_its_owner_keeps_goes_on_and_clears_the_old_stop(self):
+        """A story's session built as itself opens the PR of a subtask its infra owner keeps (its start's "theirs"):
+        not reassigned. A stop the old check kept goes with that step."""
+        starts.claim(self.state, "ABC-1", {"key": "ABC-1", "state": "started", "subtasks": ["ABC-7"],
+                                           "theirs": ["ABC-7"]})
+        with open(os.path.join(self.state, "tickets", "read.json"), "w") as out:   # no Jira login: the kept read
+            json.dump({"at": "2026-10-09T14:00:00Z", "rows": [{"key": "ABC-1"}], "family": [
+                {"key": "ABC-7", "subtask": True, "parent": {"key": "ABC-1"}}]}, out)
+        tickets.step(self.state, "ABC-7", "test", T0)
+        work.stop(self.state, "ABC-7", "reassigned to Ops Owner", T0)
+        self.assertEqual(ticketctl.run(self.state, ["step", "ABC-7", "pr"], T0), (0, "ABC-7: step pr"))
+        self.assertNotIn("stopped", tickets.work(self.state, "ABC-7"))
 
     def test_repo_moves_its_session_to_a_watched_repo_and_refuses_one_not_watched(self):
         with open(os.environ["PR_WATCH_CONFIG"], "w") as out:

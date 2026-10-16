@@ -233,7 +233,17 @@ def begin(config, story, held, now, hands):
     subtasks = {"subtasks": known} if known else {}        # their steps and questions are the session's too
     return dict({field: value for field, value in held.items() if field not in ("from", "subtasks")}, state="started",
                 session=session, name=name, tmux=window, where=where, at=now.strftime(prwatch.STAMP), **subtasks,
-                **model)
+                **theirs_at_start(config, held, known), **model)
+
+
+def theirs_at_start(config, held, known):
+    """{"theirs": the subtasks in `known` not yours when the story's session first began on them}: kept across its
+    Resumes, so one yours then and reassigned since still stops before the push (bin/tickets/left.py); {} with none
+    known or no kept read."""
+    if "theirs" in held:
+        return {"theirs": held["theirs"]}
+    theirs = tickets.not_yours(config["state_dir"], known or [])
+    return {"theirs": theirs} if known and theirs is not None else {}
 
 
 def window(config, key):

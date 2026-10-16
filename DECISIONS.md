@@ -2766,6 +2766,17 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07), after a dev session asked "should I tell the pr-watch session…?" and a review
   asked "Send it to <the session> and mark f1?" in windows nobody reads: "how do I avoid session insecurity?", then "ok"
   to: sessions bring the content, PR Watch owns how it travels.
+- **A private review's report goes to its ticket's session and to pr-watch-dev by itself.** A report a private review
+  files (its window's record says private; a reopened one too) goes, in one line from a fixed template
+  (`devtell.reported()`), to the PR's ticket's session and to the session named pr-watch-dev when one runs: "<KEY>
+  review of #<n> reported: <its text> (record <id>)"; pr-watch-dev's line adds that answers go to the ticket's session,
+  never the review. The messenger sends them in a process of its own (`bin/reporttell.py`, on the host's
+  report.filed point), so the review's command does not wait. Any other report, and one on a PR whose ticket has no
+  session, stays a record only.
+  Why: the maintainer (2026-10-16): "issues can arise in review, so if implementation is leader, review sessions
+  should communicate it the issues", "and it in return communicates issues to you", "what can be automated should be
+  automated, AI only where strictly necessary". A review's report went nowhere a session reads, and the ticket's
+  session relayed it by hand. A review ends when its pass ends, even with 0 findings, so it never gets the answer.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
 - **The queue is ordered by kind group, then size, then importance: behaviour, feature and polish first, then every
   other kind (bug, docs), then the move-outs; in each, S before M before L before XL; within a size, bug > behaviour >

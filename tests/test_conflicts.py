@@ -196,6 +196,13 @@ class Session(unittest.TestCase):
         self.assertIn("Bash(git diff *)", tools)
         self.assertNotIn("Bash(git push *)", tools)
 
+    def test_the_list_has_the_trial_merge_that_names_the_files_that_clash(self):
+        """Error 1247a2c96ec2: the pass's `git merge-tree --write-tree --name-only <main> <head>` was refused."""
+        tools = self.conflicts.allowed_tools("/own", self.background.spelled, "/bin")
+        self.assertIn("Bash(git merge-tree *)", tools)
+        self.assertIn("Bash(git *--output*)", self.conflicts.denied_tools(self.background.spelled),
+                      "its options that write a file stay refused")
+
     def test_its_launch_refuses_git_s_options_that_run_a_command_or_write_a_file(self):
         denied = self.conflicts.denied_tools(self.background.spelled)
         self.assertIn("Bash(git *--output*)", denied)

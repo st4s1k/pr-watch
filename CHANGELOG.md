@@ -112,6 +112,12 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### check.temp-folders fails on v1.172.7
+- **Fixed** Nothing changes for you, only the tests. A page test left its sandbox folder behind.
+- **Fixed** The dashboard had started `threadcarry.py run` in a session of its own. It outlived the test, and its
+  clone wrote the sandbox folder again after the test deleted it. A sandbox now stops every process its dashboard
+  and its jobs started before it deletes its folder.
+
 ### updates.test_releasefiles.Groups.test_every_tracked_file_is_in_exactly_one_group fails on v1.172.7
 - **Fixed** Nothing changes for you, only a test. The test wanted a group for every file in the repo, also the dev
   tools in `dev/` and the ticket board in `plugins/`. No release holds those two folders, so the test now leaves them

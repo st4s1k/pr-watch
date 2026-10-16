@@ -108,7 +108,7 @@ class Run(unittest.TestCase):
         self.assertTrue(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
             "command": "curl -s -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-11/comment -d @c.json"}},
             limits), "no Jira write, in auto mode too")
-        self.assertEqual(hands.asked, [], "a subtask's session holds its own key only: no Jira read")
+        self.assertEqual(hands.asked, ["ABC-1"], "its story's subtasks, read from Jira at its launch")
         self.assertTrue(os.path.isdir(folder))
         kept = self.kept()
         self.assertEqual((kept["state"], kept["session"], kept["tmux"], kept["where"], kept["kind"], kept["model"],
@@ -132,14 +132,46 @@ class Run(unittest.TestCase):
         self.assertIn("not to ABC-13", push("ABC-13"), "a key outside the story stays refused")
         self.assertIn("not to XYZ-11", push("XYZ-11"))
 
+    def test_a_subtask_s_session_comments_on_and_moves_its_ticket_s_family_and_nothing_else(self):
+        """The maintainer, 2026-10-16: "yes change guard": ABC-11's session (story ABC-1, subtasks ABC-11 and ABC-12)
+        posts on its story and a sibling subtask and moves its own subtask; its pushes stay on its own key."""
+        hands = FakeHands(children=["ABC-11", "ABC-12"])
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        limits, where = hands.launched[0]["limits"], hands.launched[0]["where"]
+        self.assertEqual((limits["keys"], limits["jira_keys"]), (["ABC-11"], ["ABC-11", "ABC-1", "ABC-12"]))
+        skill = "~/.claude/skills/jira-ticket"
+        jira_call = lambda command: guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
+            "command": f"{skill}/{command}"}}, guard.grown(limits))
+        self.assertEqual((jira_call("jira-comment.py acme.atlassian.net ABC-1 q.md"),
+                          jira_call("jira-comment.py acme.atlassian.net ABC-12 q.md"),
+                          jira_call("jira-transition.py acme.atlassian.net ABC-11 31")), ("", "", ""))
+        self.assertIn("not on XYZ-9", jira_call("jira-comment.py acme.atlassian.net XYZ-9 q.md"))
+        self.assertIn("never writes to Jira", jira_call("jira-create.py acme.atlassian.net b.md --project ABC"))
+
+    def test_a_story_s_session_s_family_is_the_story_and_its_subtasks(self):
+        self.hold(dict(HELD, key="ABC-1"))
+        hands = FakeHands(children=["ABC-11", "ABC-12"])
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        self.assertEqual((hands.asked, hands.launched[0]["limits"]["jira_keys"]),
+                         (["ABC-1"], ["ABC-1", "ABC-11", "ABC-12"]), "one Jira read")
+
     def test_jira_that_cannot_list_a_story_s_subtasks_leaves_its_own_key_and_says_why(self):
         self.hold(dict(HELD, key="ABC-1"))
         hands = FakeHands(children=jira.Failed(None, "no answer from https://acme.atlassian.net: timed out"))
         self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands), (True, "started ABC-1's session"))
-        self.assertEqual(hands.launched[0]["limits"]["keys"], ["ABC-1"])
+        self.assertEqual((hands.launched[0]["limits"]["keys"], hands.launched[0]["limits"]["jira_keys"]),
+                         (["ABC-1"], ["ABC-1"]))
         with open(os.path.join(self.config["state_dir"], "actions.log"), encoding="utf-8") as source:
             self.assertIn("ABC-1: its session's guard holds ABC-1 only: Jira did not list its subtasks (no answer "
                           "from https://acme.atlassian.net: timed out)", source.read())
+
+    def test_jira_that_cannot_list_a_subtask_s_story_leaves_it_its_own_key_and_its_story_and_says_why(self):
+        hands = FakeHands(children=jira.Failed(None, "no answer from https://acme.atlassian.net: timed out"))
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        self.assertEqual(hands.launched[0]["limits"]["jira_keys"], ["ABC-11", "ABC-1"])
+        with open(os.path.join(self.config["state_dir"], "actions.log"), encoding="utf-8") as source:
+            self.assertIn("ABC-11: its session writes to Jira on ABC-11 and its story ABC-1 only: Jira did not list the "
+                          "story's subtasks (no answer from https://acme.atlassian.net: timed out)", source.read())
 
     def test_every_ticket_session_gets_a_grants_file_at_launch_and_its_end_drops_it(self):
         hands = FakeHands()
@@ -345,8 +377,8 @@ class Run(unittest.TestCase):
                           launched["flags"], launched["text"]),
                          ("pr-watch+dev-api-ABC-1", "/w", "s1", True, ["--model", "sonnet", "--effort", "medium"],
                           "PR Watch: Build it."), "--resume <its id>, the building flags, the word its first message")
-        self.assertEqual((launched["limits"]["keys"], hands.asked), (["ABC-11"], []),
-                         "the same guard, no Jira read for a subtask")
+        self.assertEqual((launched["limits"]["keys"], launched["limits"]["jira_keys"], hands.asked),
+                         (["ABC-11"], ["ABC-11", "ABC-1"], ["ABC-1"]), "the same guard: its story's subtasks read again")
         self.assertEqual(launched["limits"]["folders"][:2], ["/w", work.folder(self.config["state_dir"], "ABC-11")])
         row = self.log()[-1]
         self.assertEqual((row["tmux"], row["session"], row["kind"], row["model"], row["effort"], row["job"]),

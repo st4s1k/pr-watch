@@ -198,7 +198,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - The session (`bin/ticketstart.py`): a worktree of PR Watch's clone at origin's main,
   `<state_dir>/checkouts/.dev/<repo>-<STORY>`, its window `pr-watch+dev-<repo>-<STORY>`, its name `<STORY> ·
   Implementing`, the skill `pr-implement`, the model of Settings' "Planning a ticket" (at Build it, "Building a ticket"'s: Acts.switch()), and the guard: its worktree
-  and the ticket's folder, a branch with the key, no merge, no Jira write. It runs in Claude Code's auto mode, with
+  and the ticket's folder, a branch with the key, no merge, and in Jira only a comment or a move on its ticket, its
+  story and the story's subtasks. It runs in Claude Code's auto mode, with
   its skills and PR Watch's command allowed (`bin/devhands.py`'s `ticket_rules()`).
 - **The repo your user named** (`repomove.py`): the session asks when the ticket points to another repo. Once your
   user names a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops. PR Watch ends that session and

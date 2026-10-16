@@ -13,8 +13,8 @@ ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names ano
 starts again in the same conversation (`--resume`) on that row's, Build it its first message (Acts.switch()); and
 PR Watch's guard (bin/guard/): it writes only in its worktree, the ticket's
 folder (<state_dir>/tickets/<KEY>/) and the temp folder, pushes only to a branch with the key in its name (a story
-built as itself: also a key of its subtasks, read from Jira at the launch, story_keys()), never merges and never writes
-to Jira. Its guard reads the file of what PR Watch gives it after its launch (devhands.grants_path()), which its end
+built as itself: also a key of its subtasks, read from Jira at the launch, story_keys()), never merges, and writes to
+Jira only a comment or a move on its ticket, its story and the story's subtasks (family_keys()). Its guard reads the file of what PR Watch gives it after its launch (devhands.grants_path()), which its end
 drops. Your instructions (Settings › Tickets) come on top of the skill: written to the
 ticket's folder as instructions.md at each start, the first prompt names that file; one whose file is gone stops the
 start, and the row says which (bin/tickets/extraprompt.py). Its start and end are lines in sessions.log (Activity's models of the week), its
@@ -69,10 +69,13 @@ NOTES_FIRST = ("A session of pr-watch's began it in {old}: read its notes, $WORK
                "and is gone. ")
 MOVED_OFF = "your user named {repo}: pr-watch moved its session there"   # the old session's end in sessions.log
 UNLISTED = "{key}: its session's guard holds {key} only: Jira did not list its subtasks ({why})"
+UNLISTED_FAMILY = ("{key}: its session writes to Jira on {key} and its story {story} only: Jira did not list the "
+                   "story's subtasks ({why})")
 
 
 class Hands(devhands.Hands):
-    """devhands.Hands with the one Jira read a start on a ticket makes; run() takes another for the tests."""
+    """devhands.Hands with the one Jira read a start on a ticket makes (its story's subtasks); run() takes another
+    for the tests."""
 
     def subtasks(self, config, key):
         """The keys of `key`'s subtasks, whoever's, from Jira now (tickets.subtasks_of())."""
@@ -154,27 +157,41 @@ def leave(config, held, hands):
         hands.leave(old["where"])
 
 
-def story_keys(config, story, held, hands):
-    """The keys the session's guard takes as its own: the ticket's; for a story built as itself, its subtasks' too,
-    read from Jira at the launch, so it may push a subtask's branch (on 2026-10-15 a story's session built its subtask
-    on the subtask's branch, and the guard refused the push). A subtask's session holds its own key: the story's other
-    subtasks get sessions of their own. Jira that cannot say leaves the ticket's key, with why in actions.log."""
-    key = held["key"]
-    if key != story:
-        return [key]
+def story_subtasks(config, key, story, hands):
+    """The keys of the subtasks of `story` (ticket `key`'s story, or the ticket itself), read from Jira at the launch,
+    never from the ticket's folder, which the session writes; None when Jira cannot say, with why in actions.log."""
     try:
-        return list(dict.fromkeys([key, *hands.subtasks(config, key)]))
+        return list(hands.subtasks(config, story))
     except Exception as failure:                          # Jira down or its login refused: the start goes on
-        prwatch.log_action(config["state_dir"], UNLISTED.format(key=key, why=prwatch.one_line(failure, 160)))
+        said = UNLISTED if key == story else UNLISTED_FAMILY
+        prwatch.log_action(config["state_dir"], said.format(key=key, story=story, why=prwatch.one_line(failure, 160)))
+        return None
+
+
+def story_keys(key, story, subtasks):
+    """The keys the session's guard takes as its own for a push: the ticket's; for a story built as itself, its
+    `subtasks`' too, so it may push a subtask's branch (on 2026-10-15 a story's session built its subtask on the
+    subtask's branch, and the guard refused the push). A subtask's session holds its own key: the story's other
+    subtasks get sessions of their own."""
+    if key != story or subtasks is None:
         return [key]
+    return list(dict.fromkeys([key, *subtasks]))
+
+
+def family_keys(key, story, subtasks):
+    """The keys the session comments on and moves in Jira: its ticket's, the story's and the story's `subtasks`'
+    (the maintainer, 2026-10-16: "yes change guard")."""
+    return list(dict.fromkeys([key, story, *(subtasks or [])]))
 
 
 def limits_of(config, story, held, hands, where, session):
     """The guard's limits of the session on ticket held["key"] in worktree `where`: that folder and the ticket's, the
-    keys of story_keys(), the grants file of `session`."""
-    return guard.limits([where, tickets.folder(config["state_dir"], held["key"])],
-                        keys=story_keys(config, story, held, hands), jira_site=config.get("jira_site") or "",
-                        more=devhands.grants_path(config, session))
+    keys of story_keys() and family_keys(), the grants file of `session`."""
+    key = held["key"]
+    subtasks = story_subtasks(config, key, story, hands)
+    return guard.limits([where, tickets.folder(config["state_dir"], key)], keys=story_keys(key, story, subtasks),
+                        jira_site=config.get("jira_site") or "", more=devhands.grants_path(config, session),
+                        jira_keys=family_keys(key, story, subtasks))
 
 
 def system_of(config, record):

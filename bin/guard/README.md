@@ -13,7 +13,9 @@ session cannot do these, and a refused call tells it why:
 - Write outside its own folders: its worktree, the folders it is given, and the temp folder. That covers a redirect,
   the usual file commands (`rm`, `cp`, `mv`, `tee`, `sed -i` …), git that changes another folder, and the edit tools.
 - Write to Jira: the jira-ticket skill's writing scripts and its sync, `curl` or `wget` sending to Jira, `acli jira`
-  changes. Also a Jira tool (MCP) named for a change. PR Watch makes the one move to In Progress itself.
+  changes. Also a Jira tool (MCP) named for a change. PR Watch makes the one move to In Progress itself. A ticket's
+  session may run `jira-comment.py` and `jira-transition.py` (with a transition) on its ticket, its story and the
+  story's subtasks (`jira_keys`), never on another key.
 - Run PR Watch's own command, `pr-watch-ctl.sh`, with a word it was not given. The own fixer gets pr-fix's words
   only (`ack`, `reply`, `report` …), so a comment cannot talk it into `auto-merge-on`, also where an allow rule in
   your settings lets every word through.
@@ -35,7 +37,7 @@ cannot read, or fails on, is refused.
 
 | Name | What it does | Who calls it |
 |---|---|---|
-| `limits(folders, branches, keys, jira_site, more, ctl_words)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name; `more`: the file of what PR Watch gives it after its launch; `ctl_words`: the only words of `pr-watch-ctl.sh` it may run (none: every word) | `bin/devhands.py`, `bin/ticketstart.py` |
+| `limits(folders, branches, keys, jira_site, more, ctl_words, jira_keys)` | what a session may: write in `folders` and the temp folders; push to `branches`, or to a branch with one of `keys` in its name; `more`: the file of what PR Watch gives it after its launch; `ctl_words`: the only words of `pr-watch-ctl.sh` it may run (none: every word); `jira_keys`: the keys it comments on and moves in Jira (none: no Jira write) | `bin/devhands.py`, `bin/ticketstart.py` |
 | `grown(limits)` | the limits with the folder and branch of each entry of their `more` file, read at each call | `bin/sessionguard.py` |
 | `settings(limits)` | the `--settings` JSON for the launch: one PreToolUse hook that runs `bin/sessionguard.py` with the limits | `bin/devhands.py` |
 | `check(call, limits, env)` | why one tool call is refused, `""` when it may run | `bin/sessionguard.py` |

@@ -1,23 +1,25 @@
 """What a ticket's row says while PR Watch's own session is on it (starts.py's record, the session's steps and plan from
 work.py), and the one button the row then has. Its words, in the order the session goes: "Starting its session";
-"Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your answer
-for your approval); "Plan ready · 4 criteria" with Build it ("Approve Build it in its session", the same); "Approve in
-its session" while any other prompt in its window waits for you (its auto mode fell back to asking); "Building · tests,
-3 of 4 criteria"; "Draft PR #201 · private review", a link to its card, with what Ready waits for while it is on
-("waits for CI to run", readywait.py), "PR #201 · on My PRs" once it is ready; "Stopped before the push: reassigned to
-Ana" for a ticket that left you (left.py). One that could not start says why, with Start; one whose session ended, with
-Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on its card (stop.py). A
-subtask's Start and Resume show on its story's row instead (view.act_of(), storystart.py). A story's other subtask you
-pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows of a group (view.ORDER): asks, then running,
-then a PR; their tone colours the dot (amber yours, blue running, none for one that waits). Which words: WORDS, by
-situation.py's name. Each ticket a start holds also gets its card's words (card.py)."""
+"Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your
+answer for your approval); "Waits for you · 2" while it asks under its subtasks' keys too (a story built as itself:
+storywork.py), and "Waits for you" while Claude Code's own question dialog is open in its window (dialog.py); "Plan
+ready · 4 criteria" with Build it ("Approve Build it in its session", the same); "Approve in its session" while any
+other prompt in its window waits for you (its auto mode fell back to asking); "Building · tests, 3 of 4 criteria", or
+"ABC-12 · Plan" while its newest step is a subtask's; "Draft PR #201 · private review", a link to its card, with what
+Ready waits for while it is on ("waits for CI to run", readywait.py), "PR #201 · on My PRs" once it is ready; "Stopped
+before the push: reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start;
+one whose session ended, with Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on
+its card (stop.py). A subtask's Start and Resume show on its story's row instead (view.act_of(), storystart.py). A
+story's other subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows of a group
+(view.ORDER): asks, then running, then a PR; their tone colours the dot (amber yours, blue running, none for one that
+waits). Which words: WORDS, by situation.py's name. Each ticket a start holds also gets its card's words (card.py)."""
 from __future__ import annotations
 
 import sys
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import card, plan, readywait, situation, starts, work  # noqa: E402
+from tickets import card, dialog as dialogs, plan, readywait, situation, starts, storywork, work  # noqa: E402
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the draft PR"}
@@ -32,8 +34,11 @@ def button(label: str, act: str, primary: bool = False) -> dict:
 
 
 def running(record: dict, said: dict, pr: dict | None) -> dict:
-    """"Planning · writing the plan", "Building · tests, 3 of 4 criteria": its step, while nothing waits for you."""
+    """"Planning · writing the plan", "Building · tests, 3 of 4 criteria": its step, while nothing waits for you;
+    "ABC-12 · Plan" when the step is a subtask's (storywork.said()'s "on")."""
     step, listed = said.get("step"), (said.get("plan") or {}).get("criteria") or []
+    if said.get("on") not in (None, record.get("key")):
+        return {"kind": "running", "text": f"{said['on']} · {card.STEPS[card.AT.get(step, 0)]}"}
     if step in PLANNING:
         return {"kind": "running", "text": f"Planning · {PLANNING[step]}"}
     done = plan.done_of(listed) if step in ("build", "test") else ""
@@ -55,6 +60,15 @@ def ended(record: dict, said: dict, pr: dict | None) -> dict:
             "title": STOPPED if mine else record.get("error") or "", "button": button("Resume", START)}
 
 
+def asks(record: dict, said: dict, pr: dict | None) -> dict:
+    """"Asks you: …" for its one question on the ticket itself; "Waits for you · 2" with questions under other keys."""
+    asked = storywork.asking(said, record.get("key"))
+    if [one["key"] for one in asked] == [record.get("key")]:
+        return {"kind": "asks", "text": f"Asks you: {asked[0]['question']}", "title": asked[0]["question"]}
+    return {"kind": "asks", "text": f"Waits for you · {len(asked)}",
+            "title": " · ".join(f"{one['key']}: {one['question']}" for one in asked)}
+
+
 def held(what: str, notice: str, record: dict) -> dict:
     """A message of yours Claude Code holds for your approval in its window."""
     return {"kind": "asks", "text": f"Approve {what} in its session",
@@ -69,9 +83,9 @@ WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind,
     "ended": ended,
     "left": lambda record, said, pr: {"kind": "stopped", "text": f"Stopped before the push: {said['stopped']}",
                                       "title": "Its branch, worktree and plan stay"},
-    "asks": lambda record, said, pr: {"kind": "asks", "text": f"Asks you: {said['question']}",
-                                      "title": said["question"]},
-    "answer held": lambda record, said, pr: held("your answer", said["answerHeld"], record),
+    "dialog": lambda record, said, pr: {"kind": "asks", "text": "Waits for you", "title": record["dialog"]["text"]},
+    "asks": asks,
+    "answer held": lambda record, said, pr: held("your answer", situation.held_answer(said), record),
     "build held": lambda record, said, pr: held("Build it", record["held"], record),
     "prompt": lambda record, said, pr: {"kind": "asks", "text": "Approve in its session",
                                         "title": PROMPT + (record.get("tmux") or "")},
@@ -107,21 +121,35 @@ def waiting(record: dict) -> dict:
 
 
 def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
-          ready: bool = False) -> dict:
+          ready: bool = False, dialog: Callable[[dict], dict | None] = lambda record: None) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
     while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs;
-    ready: Ready by itself is on (flow.READY), so a draft PR's row says what it waits for."""
+    ready: Ready by itself is on (flow.READY), so a draft PR's row says what it waits for; dialog(record): Claude
+    Code's own question dialog open in its window (start.Acts' dialog), asked only of a session that runs. A story
+    built as itself says its subtasks' steps and questions too (storywork.said())."""
     shown = {}
-    for record in starts.kept(state_dir).values():
-        if not record.get("key"):
+    for story, record in starts.kept(state_dir).items():
+        if not isinstance(record, dict) or not record.get("key"):
             continue
-        if record.get("state") == "started" and prompted(record):
-            record = dict(record, prompt=True)
-        said, pr = work.record(state_dir, record["key"]), (found.get(record["key"]) or {}).get("pr")
-        if ready and pr:
+        if record.get("state") == "started":
+            record = with_waits(state_dir, record, prompted, dialog)
+        said = storywork.said(state_dir, story, record)
+        its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
+        pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
+        if ready and pr and said["on"] == record["key"]:  # Ready by itself marks only the ticket's own PR
             record = dict(record, readyWaits=readywait.words(said, pr))
-        if starts.holds(record, said):
+        if starts.holds(record, its_own):
             shown.update(waiting(record))
         shown[record["key"]] = dict(line(record, said, pr), card=card.card(record, said, pr))
     return shown
+
+
+def with_waits(state_dir: str, record: dict, prompted: Callable[[dict], bool],
+               dialog: Callable[[dict], dict | None]) -> dict:
+    """The running session's record with what waits for you in its window: Claude Code's question dialog ("dialog":
+    dialog.current()), else any other prompt ("prompt")."""
+    opened = dialogs.current(state_dir, record["key"], dialog(record))
+    if opened:
+        return dict(record, dialog=opened)
+    return dict(record, prompt=True) if prompted(record) else record

@@ -19,6 +19,8 @@
   .tq { margin: 0 0 8px; } .tq.tdim { margin: 0; }
   .tsaid { white-space: pre-wrap; overflow-wrap: anywhere;   /* your answer: a pasted thread keeps its lines, */
     max-height: 17.5em; overflow-y: auto; }             /* about 12 of them as its box had, then it scrolls */
+  .tqone + .tqone { margin-top: 10px; }                 /* a story's questions, each under its key */
+  .tchoices { display: flex; flex-wrap: wrap; gap: 8px; }   /* the window's dialog: a button per choice */
   .tsteps { display: flex; flex-wrap: wrap; gap: 4px 16px; color: var(--muted); }
   .tsteps .done { color: var(--tk-green); } .tsteps .now { color: var(--tk-amber); font-weight: 650; }
   .tsteps .now.run { color: var(--tk-blue); }

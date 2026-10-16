@@ -105,7 +105,13 @@ def paste(name: str, text: str) -> bool:
 
 def key(name: str, pressed: str) -> bool:
     """One key ("Enter", "Escape") pressed in tmux `name`'s window. True when tmux took it."""
-    return tmux.run("send-keys", "-t", f"={name}:", pressed).returncode == 0
+    return keys(name, [pressed])
+
+
+def keys(name: str, pressed: list) -> bool:
+    """Keys pressed one after another in tmux `name`'s window, in one tmux call, so none goes alone ("Down", "Enter":
+    a choice of Claude Code's question dialog). True when tmux took them."""
+    return tmux.run("send-keys", "-t", f"={name}:", *pressed).returncode == 0
 
 
 def enter(name: str) -> bool:

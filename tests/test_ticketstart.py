@@ -173,6 +173,19 @@ class Run(unittest.TestCase):
             self.assertIn("ABC-11: its session writes to Jira on ABC-11 and its story ABC-1 only: Jira did not list the "
                           "story's subtasks (no answer from https://acme.atlassian.net: timed out)", source.read())
 
+    def test_a_story_s_start_keeps_its_subtasks_keys_a_subtask_s_none(self):
+        """Its subtasks' steps and questions are the session's too (bin/tickets/storywork.py): the start keeps the keys
+        its guard took; a Resume Jira cannot answer keeps the ones it had."""
+        self.hold(dict(HELD, key="ABC-1", subtasks=["ABC-10"]))
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands(children=["ABC-11", "ABC-12"]))
+        self.assertEqual(self.kept()["subtasks"], ["ABC-11", "ABC-12"], "Jira's at the launch, not the old list")
+        self.hold(dict(self.kept(), state="starting"))
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands(children=jira.Failed(None, "timed out")))
+        self.assertEqual(self.kept()["subtasks"], ["ABC-11", "ABC-12"], "Jira silent: the ones it had")
+        self.hold(dict(HELD, subtasks=["ABC-12"]))
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands())
+        self.assertNotIn("subtasks", self.kept(), "a subtask's session holds its own key only")
+
     def test_every_ticket_session_gets_a_grants_file_at_launch_and_its_end_drops_it(self):
         hands = FakeHands()
         ticketstart.run(self.config, "ABC-1", T0, hands)

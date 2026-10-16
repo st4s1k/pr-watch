@@ -40,7 +40,8 @@ it: the desktop app's folder has a space).
    makes that move itself once your session starts. Post nothing on Jira or GitHub but your draft PR, its replies and
    its push note, unless your user's answer asks for it (rule 6).
 3. **Never guess.** A criterion you cannot test, two ways to read the ticket, a repo you are not sure of: ask with
-   `$CTL ask $KEY "<one question>"`, then stop. Your user answers on PR Watch's page; the answer comes to you as
+   `$CTL ask $KEY "<one question>"`, then stop. One line of at most 500 characters: `ask` refuses a longer one, so
+   put the detail in `$WORK/notes.md` and name it. Your user answers on PR Watch's page; the answer comes to you as
    PR Watch's message.
 4. **Say where you are.** `$CTL step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
    `build`, `test`, `pr`. PR Watch's row and card show it.
@@ -154,7 +155,7 @@ Nothing else is written anywhere.
 | Reference docs | Settings › Jira & references › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py" <jar> [<entry>]` |
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr` |
-| A question for your user | their answer, as PR Watch's message | one question, then stop | `$CTL ask $KEY "<question>"` |
+| A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `$CTL ask $KEY "<question>"` |
 | The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
 | The branch | origin/main | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |

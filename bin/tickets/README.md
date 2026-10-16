@@ -5,7 +5,9 @@ My tickets: the Jira tickets assigned to you, done or not, for the dashboard's M
 when the tab opens with an older read. It keeps one read in the state folder; the tab draws what it read. Start on a
 To Do ticket starts PR Watch's own Claude session on it (`start.py`); once it runs, the next check moves the ticket
 from To Do to In Progress (`move.py`): its one write to Jira. A click on the row of a ticket that session holds opens its card
-(`card.py`): you answer its question there (`answer.py`) and stop it (`stop.py`). My tickets' flow does Start, Build
+(`card.py`): you answer its question there (`answer.py`), a story's session's questions under its subtasks' keys too
+(`storywork.py`), pick a choice of Claude Code's own question dialog open in its window (`dialog.py`, `dialogpick.py`),
+and stop it (`stop.py`). My tickets' flow does Start, Build
 it and the draft PR's Ready by itself, each while its switch is on (`flow.py`; all off by default). Your instructions,
 Settings › Tickets' list of your own files, skills and texts (`instructions.py`), come on top of its skill at each
 start (`extraprompt.py`: the one module that builds that extra prompt, so Fix can take the same list later). Start in
@@ -34,7 +36,9 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   repo, name, prompt)` opens your own session on the ticket for Start in my session, in your folder of the repo, and
   gives `{session, name, tmux, where}`; `runs(record)` says whether that session's window still runs, for the row's
   menu (`bin/ticketmine.py`); `prompted(record)` says whether Claude Code's list shows the record's session waiting on
-  a prompt in its window (`bin/promptwait.py`), for the row.
+  a prompt in its window (`bin/promptwait.py`), for the row; `dialog(record)` gives Claude Code's own question dialog
+  open in its window, read from its transcript (`open_dialog()`), and `press(record, keys)` presses keys there, a
+  choice of that dialog (`core/paneinput.py`).
 - From the watcher: `bin/ticketstart.py`'s `register(host)` hooks `follow` to `check` with `on` (`bin/ticketfacts.py`)
   and `acts`, so a story's next subtask starts without the tab open, and `facts` (`flow.Facts`, `bin/ticketflow.py`):
   `working(config)`, inside the working hours now; `waits_for(config, pr)`, what your draft PR waits for before Ready
@@ -45,11 +49,11 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | Name | What it does |
 |---|---|
 | `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read when due (`read.py`), then after a read that worked the branches on origin that name its tickets (`branches.py`) |
-| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
+| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card), `POST /api/tickets/choose` (`{"key", "id", "question", "choice"}`: a choice of the dialog in its window, `dialogpick.py`) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
 | `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
 | `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story whose ticket is over (its PR merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then My tickets' flow inside the working hours, Build, Ready, then Plan (`autobuild.py`, `autoready.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
-| `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`) |
+| `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr` (`work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`). It clears a question this run of the session asked, never one asked before its start |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
 | `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
 | `move_repo(host, state_dir, acts, key, repo)` | your user named another watched repo for the ticket: its session's start turns `starting` in that repo, why "you named <repo>", the old session's in `from`; its plan, step and question go, its notes stay; then `acts.launch` (`repomove.py`; `pr-watch-ctl.sh repo`, `bin/ticketctl.py`). `ValueError` with why for a repo not watched, the same repo, an open draft PR or no session; `Claimed` for a ticket you claimed |
@@ -62,6 +66,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `settle_start(state_dir, story, was, value)` | the story's start set to `value` (None: none) while it is still `was`; `False` when it was given up or changed meanwhile (`starts.py`; `bin/ticketstart.py`) |
 | `session_of(state_dir, key)` | the start of PR Watch's own session on the ticket, its story's for a subtask, or None: Open terminal's (`starts.py`; `bin/ticketstart.py`) |
 | `subtasks_of(host, config, story)` | the keys of the story's subtasks, whoever's, read from Jira now; `[]` with no Jira login: the guard of PR Watch's session on the story lets it push their branches too (`search.py`; `bin/ticketstart.py`) |
+| `open_dialog(transcript)` | Claude Code's own question dialog open in the session whose transcript is at that path: `{id, questions: [{text, header, choices, multi}]}` of an AskUserQuestion with no result yet, or None (`dialog.py`; `bin/ticketstart.py`) |
 | `opened(state_dir, key)` | the session Start in my session opened last on the ticket, `{session, name, tmux, where, repo, skill, at}`, or None: Open terminal's (`mysession.py`, `bin/ticketmine.py`) |
 | `checked(key)` | the key, or `ValueError` for one that is no Jira key |
 | `taken(host, state_dir, on, key)` | who is on the ticket, as its row says it, or None: PR Watch may start on it (`who.py`). Its branches are the last look's; Start looks again first (`branches.one()`), and Resume leaves out its own session's branch and PR |
@@ -72,7 +77,7 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 | `Acts` | what the dashboard does for a start, outside the plugin (`start.Acts`) |
 | `Facts` | what My tickets' flow asks outside the plugin (`flow.Facts`) |
 | `RULES` | the rules of Settings › Tickets' two numbers, `tickets.build_max_points` and `tickets.at_once` (`flow.RULES`): `bin/setup.py` |
-| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `MINE`, `STEPS`, `PUSH`, `PLAN` | its folder in the state folder, its source in the Errors panel, its seven addresses, the steps its own session on a ticket reports, the one before the push, its session's plan in the ticket's folder (`plan.md`: a start then goes on from it) |
+| `FOLDER`, `SOURCE`, `TICKETS`, `READ`, `START`, `BUILD`, `ANSWER`, `STOP`, `CHOOSE`, `MINE`, `STEPS`, `PUSH`, `PLAN` | its folder in the state folder, its source in the Errors panel, its eight addresses, the steps its own session on a ticket reports, the one before the push, its session's plan in the ticket's folder (`plan.md`: a start then goes on from it) |
 
 ## The files it owns
 
@@ -85,6 +90,8 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
 - `<state_dir>/tickets/mysessions.json`: the session Start in my session opened last on each ticket, written whole
   under its lock: `{KEY: {session, name, tmux, where, repo, skill, at}}`. Its claim is in `claims.json`, by "Start in
   my session".
+- `<state_dir>/tickets/<KEY>/dialog.json`: how many questions of Claude Code's open dialog in its window you clicked,
+  `{id, answered}`; a dialog with another id starts again at its first.
 - `<state_dir>/tickets/read.json`: the last read, written whole: `{at, site, rows, family, sprints, points, triedAt}`,
   and while the last try failed `failedAt`, `error` and `refused` (Jira refused the login). A failed read keeps the rows
   it had; the tab greys them under "Jira did not answer at 14:46". A row: `{key, title, url, status, category, type,
@@ -110,13 +117,14 @@ Only with a Jira login: the site in Settings › Jira & references (`jira_site`)
   lock (`starts.py`): `{STORY: {key, title, repo, why, state, at}}`. A ticket that is no subtask is its own story.
   `state` is `starting` (Start was pressed), `started` (with `session`, `name`, `tmux`, `where`, `kind`, `model`,
   `effort`), `failed` or `ended` (with `error`; `byYou` after Stop on the card). `moved`: the move in words, once its
-  session ran. Build it adds `build` (when, kept before the message goes) and, while Claude Code holds the message
-  for your approval, `held` (its notice). `sprint`: the
-  active sprint the ticket was in at its start. `waiting`: the story's other subtasks you pressed Start on while
+  session ran. Build it adds `build` (when, kept before the message goes; `builtFor`: the subtask whose plan it was, for
+  a story built as itself) and, while Claude Code holds the message for your approval, `held` (its notice). `sprint`:
+  the active sprint the ticket was in at its start. `waiting`: the story's other subtasks you pressed Start on while
   this one holds the story; `after`: the subtask this one came after. `auto`: `plan` when the flow's Plan started it,
-  not your Start (your Start on a failed one keeps it, so Plan still waits); `byPlan`: the waiting ones Plan put
-  there, which get `auto` when they start. `ready`: when the flow's Ready marked its draft PR ready for review.
-  `from`: while a start moves the session to the repo your user named, the old session's `{repo, tmux, where,
+  not your Start (your Start on a failed one keeps it, so Plan still waits); `byPlan`: the waiting ones Plan put there,
+  which get `auto` when they start. `ready`: when the flow's Ready marked its draft PR ready for review. `subtasks`: a
+  story built as itself, its subtasks' keys its guard took at the launch; their steps and questions are its session's
+  too. `from`: while a start moves the session to the repo your user named, the old session's `{repo, tmux, where,
   session}`, which that start ends.
 - `<state_dir>/tickets/branches.json`: the branches on origin that name your tickets' keys, written whole: `{read:
   the Jira read's "at" they answer, keys: {KEY: [{repo, branch}]}}`. Read at the first check after each Jira read
@@ -273,7 +281,18 @@ click folds it. Any other row opens the ticket in Jira. The card (`card.py`, dra
 - **Question**: the question, the answer box and Send. Send tells the session your answer with its question through
   the messenger (`answer.py`), from the Mac or the phone; then "Your answer: …" stands in its place until the
   session's next step. One the session did not get keeps the question and the row says why. One Claude Code holds
-  for your approval: the row says "Approve your answer in its session", amber, and Errors says where.
+  for your approval: the row says "Approve your answer in its session", amber, and Errors says where. A step clears
+  only a question its own run asked: one asked before the session started again stays, with its box.
+- A story built as itself: its session works its subtasks one after another and reports each step and question under
+  the subtask's key (`storywork.py`). The story's row says the newest step among them ("ABC-12 · Plan"); with a
+  question open on any of them, "Waits for you · 2", amber, and the card shows each question under its key with its
+  box. Its answer goes to the story's session. The start keeps the subtasks' keys its guard took (`subtasks` in
+  `starts.json`).
+- **In its window**: Claude Code's own question dialog (AskUserQuestion) open in the session's window, read from its
+  transcript (a tool_use with no tool_result yet, `dialog.py`): its question, each choice a button. A click presses
+  the keys that pick it in the window, Down to the choice and Enter, as a person would (`dialogpick.py`); the row says
+  "Waits for you", amber, meanwhile. A dialog of several questions takes a click each, then one more Enter submits
+  them. A question of several choices has no buttons: answer it in the window.
 - The row and the card read one name for where the session is (`situation.py`), each from its own table of words
   (`own.WORDS`, `card.SAY`), so they never tell it apart.
 - **Steps**: Read, Plan, Build, Test, Draft PR; done green with ✓, the current one amber when it waits for you and

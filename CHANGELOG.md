@@ -28,6 +28,17 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** `LOG=/tmp/b.log; mvn verify > "$LOG"` already passed, and now has a test. `LOG=/tmp/b.log echo y` sets
   the name for that one command only, so the guard still cannot tell where `$LOG` is after it.
 
+### A story's row shows its subtasks' questions and steps, and the card answers Claude Code's question dialog
+- **Fixed** A story's row on My tickets now shows the step of the subtask its session works on, such as
+  "ABC-12 · Plan". Before, it showed the story's own old step, such as "Building · opening the draft PR", for hours.
+- **Fixed** A question the session asks under a subtask's key now shows on the story's card, under that key, with an
+  answer box. Your answer goes to the story's session. With a question open, the row says "Waits for you · 2" in amber.
+- **Fixed** A question stays when the session starts again and takes its next step. Before, that step dropped it
+  unanswered.
+- **Added** When PR Watch's session opens Claude Code's own question dialog in its window, the ticket's card shows
+  the question with a button per choice. A click picks that choice in the window, and the row says "Waits for you".
+- **Changed** The `pr-implement` skill says that `ask` takes one question of at most 500 characters.
+
 ## v1.174.5 · 2026-10-16
 
 ### A hook of yours that rewrites Bash commands no longer stops a background pass from using git

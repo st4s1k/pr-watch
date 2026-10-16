@@ -117,7 +117,7 @@ class Send(Setup):
                                                                                         self.state)
         self.assertEqual((status, got["ok"]), (200, True))
         shown = got["answer"]["groups"][0]["rows"][0]
-        self.assertEqual((shown["now"]["text"], shown["card"]["question"]["answer"]),
+        self.assertEqual((shown["now"]["text"], shown["card"]["questions"][0]["answer"]),
                          ("Planning · writing the plan", "Your answer: Both"), "the row stops asking you")
 
 

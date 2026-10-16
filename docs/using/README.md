@@ -33,7 +33,11 @@ someone else has is grey and says whose it is. A click on a line opens the ticke
 that PR's card. A line PR Watch's own session holds opens its card under it instead. The card shows the question
 with an answer box and **Send** (from the phone too). The box takes a pasted Slack or Jira thread, and ⌘Return sends
 it. Your answer then shows in the box's place, *"sending…"* until its session has it. If it did not go, the box comes
-back with your words and the reason. The card also shows the steps, the repo and why, and the criteria.
+back with your words and the reason. A story's session that works its subtasks asks under each subtask's key: the
+card shows each question under its key with its own box, and the row says *"Waits for you · 2"* in amber. Its row
+also says the newest step among them, *"ABC-12 · Plan"*. When the session asks in Claude Code's own question dialog,
+in its window, the card shows that question with a button per choice, and a click answers it there. The card also
+shows the steps, the repo and why, and the criteria.
 Its buttons are **Open terminal** (on the Mac), **Open in Jira** and **Stop**. Stop keeps the branch, the worktree
 and the plan for **Resume**. PR Watch reads Jira after a check, at most every 5 minutes, and when you open the tab.
 It needs the Jira login of Settings, **Jira & references**; without it the tab says *"Connect Jira to see your

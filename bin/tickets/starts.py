@@ -3,13 +3,15 @@ written whole under its lock, {STORY: {"key": the ticket it works on, "title", "
 "at", ...}}. A ticket that is no subtask is its own story. The states: "starting" (Start was pressed, its process
 makes the worktree and the window), "started" (its session runs: "session", "name", "tmux", "where", "kind", "model",
 "effort"), "failed" (it could not start: "error"), "ended" (its window ended: "error" says how). "moved": what the
-one Jira move did once its session ran, in words (move.at_start()). Build it adds "build" (when it was told).
-"sprint": the active sprint the ticket was in at its start (left.py: out of it, it stops before the push). "waiting":
-the story's other subtasks you pressed Start on (or My tickets' Plan put there), while this one holds the story
-(holds()); "after": the subtask the session took this one after (subtasks.py). "auto": "plan" when My tickets' Plan
-started it, not your Start (autoplan.py), and "byPlan" the waiting ones Plan put there; "ready": when its Ready
-marked the draft PR ready for review (autoready.py). "from": while a start moves the session to the repo your user
-named, the old session's {repo, tmux, where, session}, which that start ends (repomove.py)."""
+one Jira move did once its session ran, in words (move.at_start()). Build it adds "build" (when it was told), and
+"builtFor" when it was for a subtask's plan of a story built as itself. "sprint": the active sprint the ticket was in at
+its start (left.py: out of it, it stops before the push). "waiting": the story's other subtasks you pressed Start on (or
+My tickets' Plan put there), while this one holds the story (holds()); "after": the subtask the session took this one
+after (subtasks.py). "auto": "plan" when My tickets' Plan started it, not your Start (autoplan.py), and "byPlan" the
+waiting ones Plan put there; "ready": when its Ready marked the draft PR ready for review (autoready.py). "subtasks": a
+story built as itself, the keys of its subtasks its guard took at the launch (bin/ticketstart.py): its session reports
+their steps and questions under their own keys (holding()). "from": while a start moves the session to the repo your
+user named, the old session's {repo, tmux, where, session}, which that start ends (repomove.py)."""
 from __future__ import annotations
 
 import os
@@ -55,6 +57,20 @@ def of(state_dir: str, key: str, story: str | None = None) -> tuple:
     held = story or key
     record = kept(state_dir).get(held)
     return held, record if record and record.get("key") == key else None
+
+
+def holding(state_dir: str, key: str, story: str | None = None) -> tuple:
+    """(story, record) of PR Watch's session that ticket `key`'s steps and questions belong to (story: its story, None
+    for a ticket that is its own): the session on `key` itself (of()), else its story's while built as itself, else the
+    story built as itself that lists `key` in its "subtasks"; (story or key, None) with none. A session on another
+    subtask is not it."""
+    data = kept(state_dir)
+    for held in (key, story):
+        record = data.get(held) if held else None
+        if isinstance(record, dict) and record.get("key") in (key, held):
+            return held, record
+    return next(((held, record) for held, record in data.items()
+                 if isinstance(record, dict) and key in (record.get("subtasks") or [])), (story or key, None))
 
 
 def claim(state_dir: str, story: str, record: dict) -> dict | None:

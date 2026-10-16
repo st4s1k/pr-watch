@@ -32,7 +32,8 @@ def answer(host: Host, state_dir: str, acts: start.Acts, key: str, text: str) ->
     text = (text or "").strip()
     if not text or len(text) > LONGEST:
         return 400, start.no(f"An answer is 1 to {LONGEST} characters")
-    _, record = starts.of(state_dir, key, read.story_of(state_dir, key))
+    # a story's session asks under a subtask's key too
+    _, record = starts.holding(state_dir, key, read.story_of(state_dir, key))
     if not record or record.get("state") != "started":
         return 409, start.no(f"PR Watch's session is not on {key}")
     question = work.record(state_dir, key).get("question")

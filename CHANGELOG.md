@@ -112,6 +112,10 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### test_threadread.RecordsThePushItReads.test_a_push_of_work_read_before_it_moves_the_review_first_and_the_reading_is_of_the_text fails on v1.172.4
+- **Fixed** Nothing changes for you, only a test. `localreview.record_at()` takes a `fetch` argument now, but the
+  test's stand-in for it did not. The stand-in takes `fetch` too, so the test checks the reading again.
+
 ## v1.174.13 · 2026-10-17
 
 ### A reply that changes nothing posts itself after the push, and Merge waits for that teammate

@@ -50,6 +50,10 @@ class Lines(unittest.TestCase):
         self.assertEqual(criteria.start_lines(("ABC-8", "title"), none)[0], first.replace("ABC-7", "ABC-8"),
                          "another ticket: read again")
 
+    def test_the_fetch_is_spelled_with_the_words_that_bring_it_back_whole_past_a_hook(self):
+        line = criteria.start_lines(("ABC-7", "branch"), {}, before="rtk bypass ")[0]
+        self.assertTrue(line.startswith(f"ticket's text: rtk bypass {criteria.FETCH} ABC-7 prints it"), line)
+
 
 class Source(unittest.TestCase):
 

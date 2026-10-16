@@ -187,12 +187,13 @@ def fetch_starts(spelled: Callable[[str], List[str]]) -> List[str]:
 
 
 def start_lines(ticket: Optional[Tuple[str, str]], record: Optional[Dict[str, Any]], fetch: bool = True,
-                again: bool = False) -> List[str]:
+                again: bool = False, before: str = "") -> List[str]:
     """What self-start prints after its ticket line: with a ticket and no table of it yet, or again (a full review:
     the table made again, table()), how to read it and its parent (not with fetch false: a pass on the title and
     description alone, or the answering review's reading of a push, reads no ticket); with its table, the rows, for
     a recheck to keep up to date, each whole (a row written again from a cut one stays cut); with none in the ticket
-    ("noCriteria"), that it has none. ticket: ticketkey.in_pr()'s (key, where), or None."""
+    ("noCriteria"), that it has none. ticket: ticketkey.in_pr()'s (key, where), or None. before: the words in front of
+    the fetch that bring its text back whole past a hook of the person's that shortens it (hookrewrites.bypass())."""
     record = record or {}
     if not ticket:
         return []
@@ -208,8 +209,8 @@ def start_lines(ticket: Optional[Tuple[str, str]], record: Optional[Dict[str, An
                    for item in record["acs"]])
     if not fetch:
         return []
-    return [f"ticket's text: {FETCH} {ticket[0]} prints it (XML; read only, never into a file), then the same for "
-            "its parent (the key in its <parent> tag); a fetch that fails: say so in the summary, leave out \"acs\" "
+    return [f"ticket's text: {before}{FETCH} {ticket[0]} prints it (XML; read only, never into a file), then the same "
+            "for its parent (the key in its <parent> tag); a fetch that fails: say so in the summary, leave out \"acs\" "
             "and \"acs_from\" (the next pass reads it again), and review against the description. Go through its "
             "criteria (under any heading; with none, its parent's) one by one, before any detail: one row of \"acs\" "
             "each, in the ticket's own words and order; none in either: \"acs\": [] and \"acs_from\": \"\", and "

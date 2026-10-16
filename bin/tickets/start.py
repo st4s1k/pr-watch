@@ -48,8 +48,9 @@ class Acts(Protocol):
         """The story's start, in a process of its own: its worktree, its window, its session."""
         ...
 
-    def tell(self, config: dict, record: dict, text: str) -> tuple:
-        """(status, notice) of a message to the record's session (core/messenger.py's)."""
+    def tell(self, config: dict, record: dict, text: str, once: str = "") -> tuple:
+        """(status, notice) of a message to the record's session (core/messenger.py's). `once`: a mark the message
+        carries; the session's log holding it means it got it (your answer: sent so it arrives, once)."""
         ...
 
     def switch(self, config: dict, record: dict, text: str, story: str) -> dict | None:

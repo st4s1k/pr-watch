@@ -19,12 +19,12 @@ const ticketCard = (() => {
 
   // Question: each question (under its key when it is not the row's, or one of several), then the server's line of
   // your answer, or yours on its way ("sending…"), or the box (your words and why back in it when a send was
-  // refused); a new question gets a new box
+  // refused, the server's q.unsent after a reload); a new question gets a new box
   const said = text => html`<p class="tq tdim tsaid">${text}</p>`;
   const question = (q, keyed, sent, busy, onAnswer) => html`<div class="tqone" data-q=${q.key}>${keyed &&
     html`<div class="tdim">${q.key}</div>`}<p class="tq">${q.text}</p>${q.answer ? said(q.answer)
     : sent && !sent.why ? said(`Your answer: ${sent.text} · sending…`)
-    : html`<${answerBox.AnswerBox} key=${q.key + ":" + q.text} text=${sent ? sent.text : ""} why=${sent ? sent.why : ""}
+    : html`<${answerBox.AnswerBox} key=${q.key + ":" + q.text} text=${sent ? sent.text : q.unsent || ""} why=${sent ? sent.why : ""}
       busy=${busy} onSend=${text => onAnswer(q, text)}/>`}</div>`;
   // In its window: the dialog's question ("1 of 2" of several), each choice a button; one of several choices is
   // answered in the window

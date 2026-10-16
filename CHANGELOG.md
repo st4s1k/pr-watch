@@ -8,6 +8,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Your answer on My tickets reaches a live, idle ticket session: a send that times out is tried again, and never lost
+- **Fixed** Your answer on a ticket's card now reaches its session even when the first send times out. PR Watch tries
+  again after 20 s, then types it into the session's window.
+- **Fixed** One answer arrives once. Before, a send that timed out could still land, so pressing **Send** again gave
+  the session the same answer up to three times.
+- **Fixed** PR Watch's prompt hook (`bin/threadhint.py`) now ends within 4 s. Before, a stalled read held the prompt
+  for minutes.
+- **Changed** An answer that did not go stays in the box, also after a reload. A session that is gone says to press
+  **Resume**, and Errors records each failed send with its socket and wait.
+
 ### A private review can search the ticket in tickets_dir: its folders include tickets_dir, not only its record folder
 - **Fixed** A private review's passes can now run `rg`, `grep` and `find` on the ticket in `tickets_dir`. Before,
   don't-ask mode refused them, because only the pass's record folder was one of its folders.

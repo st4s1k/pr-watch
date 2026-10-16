@@ -32,8 +32,10 @@ under it, indented, behind the caret before its title: open in an active sprint,
 someone else has is grey and says whose it is. A click on a line opens the ticket in Jira; *"PR #194 · on My PRs"* opens
 that PR's card. A line PR Watch's own session holds opens its card under it instead. The card shows the question
 with an answer box and **Send** (from the phone too). The box takes a pasted Slack or Jira thread, and ⌘Return sends
-it. Your answer then shows in the box's place, *"sending…"* until its session has it. If it did not go, the box comes
-back with your words and the reason. A story's session that works its subtasks asks under each subtask's key: the
+it. Your answer then shows in the box's place, *"sending…"* until its session has it. A send that times out is tried
+again, then typed into the session's window, and an answer the session already has is never sent twice. If it did
+not go, the box comes back with your words, after a reload too, and the reason. A session that is gone says to press
+**Resume**. A story's session that works its subtasks asks under each subtask's key: the
 card shows each question under its key with its own box, and the row says *"Waits for you · 2"* in amber. Its row
 also says the newest step among them, *"ABC-12 · Plan"*. When the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also

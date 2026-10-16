@@ -19,6 +19,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from myprs import api as myprs  # noqa: E402
 import devsession  # noqa: E402
+import difflines  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
@@ -176,7 +177,7 @@ def patch_of(folder, *args):
 def in_the_way(folder, head, local):
     """Held, naming the files whose change is not the one the review read."""
     code, diff = localreview.git(folder, *localreview.DIFF, head)
-    found = {} if code else localreview.changed_lines(diff)
+    found = {} if code else difflines.changed(diff)
     read = local.get("lines") or {}
     names = sorted(name for name in set(found) | set(read) if found.get(name) != read.get(name))
     return Held("changes the review did not read are in " + (", ".join(names) if names else folder)

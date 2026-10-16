@@ -3,7 +3,7 @@
 its plan, question and answer go, its notes stay; then the start is launched. A repo PR Watch does not watch, the same
 repo, a ticket whose draft PR is open and a ticket no session of PR Watch's is on are refused with why; on a claimed
 ticket it says stop. Stop while it moves, and a move's start that never finished, end the old session too; Start after
-a move's start failed starts it again in the repo you named. On the test kit, with the fake acts of test_start;
+a move's start failed starts it again in the repo you named. On the test kit, with the fake acts of startfixtures;
 seconds."""
 import os
 import sys
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
 from tickets import api, card, claims, plan, repomove, start, starts, stop, storystart, work  # noqa: E402
-from tickets.tests.test_start import Setup, row  # noqa: E402
+from tickets.tests.startfixtures import Setup, row  # noqa: E402
 
 RECORD = {"key": "ABC-11", "title": "ABC-11's title", "repo": "api", "why": "the first repo", "state": "started",
           "at": "2026-10-06T09:00:00Z", "session": "s1", "name": "ABC-1 · Implementing",

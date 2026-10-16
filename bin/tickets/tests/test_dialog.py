@@ -3,7 +3,7 @@ through api.py's POST /api/tickets/choose): an open dialog in its transcript sho
 the row says "Waits for you", amber; a click sends the keys for that choice to the session's window; a dialog of
 several questions takes a click each, the last one submitting them; an answered dialog leaves the card; a stale
 click, a choice of several or a window that takes no keys is refused. On the test kit, with the fake acts of
-test_start; seconds."""
+startfixtures; seconds."""
 import json
 import os
 import shutil
@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
 from tickets import api, dialog, dialogpick, starts, work  # noqa: E402
-from tickets.tests.test_start import Setup, row  # noqa: E402
+from tickets.tests.startfixtures import Setup, row  # noqa: E402
 
 BASE = {"question": "Which branch should the PR target?", "header": "Base", "multiSelect": False,
         "options": [{"label": "main", "description": "the default"}, {"label": "release/2.4", "description": ""},

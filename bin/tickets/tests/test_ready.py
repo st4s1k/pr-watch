@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from test_flow import FakeFacts, files, running  # noqa: E402  (its path to bin/ and tests/ too)
 from tickets import api, autoready, claims, flow, plan, starts, work  # noqa: E402
 from reviewask import api as reviewask  # noqa: E402
-from test_start import REPOS, Setup, row  # noqa: E402
+from tickets.tests.startfixtures import REPOS, Setup, row  # noqa: E402
 
 READY = ("pr", "ready")                                # the fake GitHub's answer to gh pr ready
 DONE = "- [done] A voided market settles its bets\n  Test: VoidTest\n"

@@ -1,6 +1,6 @@
 """My tickets' contract (api.py): what it gives, each name typed, pyright finds no fault in its modules (on this Mac
 only), and its addresses: GET answers from the kept read, POST reads Jira first when due; `on` is asked only with a
-login (Start and Build it: test_start.py). On the test kit: seconds."""
+login (Start: test_start.py; Build it: test_buildit.py). On the test kit: seconds."""
 import os
 import sys
 import unittest
@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, files  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, fields, read, search, starts, testing  # noqa: E402
-from tickets.tests.test_start import SITE, FakeActs, row  # noqa: E402
+from tickets.tests.startfixtures import SITE, FakeActs, row  # noqa: E402
 import typecheck  # noqa: E402
 
 GIVES = ["answer", "ask", "before_push", "builds_by_itself", "checked", "claim", "extra", "folder", "follow",

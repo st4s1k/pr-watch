@@ -71,7 +71,8 @@ guard refuses its writes there. A story's session holds its subtasks' keys too, 
 `tests/` in this folder, with temporary folders: seconds, no install, no Chrome.
 
 - `test_api.py`: the contract (the names above, each typed, pyright on this Mac only) and the hook as a process.
-- `test_rules.py`: each refusal and each allowed case.
+- `test_rules.py`: each refusal and each allowed case, Jira's aside; `test_jirarules.py`: Jira's; `fixtures.py`: their
+  shared session folders and checks.
 - `test_shell.py`: the reading of a command.
 
 The own fixer's launch with the guard is in `tests/test_devstart.py` (`Guard`).

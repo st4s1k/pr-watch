@@ -22,6 +22,7 @@ import selfcarry  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 import threadsays  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
@@ -267,8 +268,8 @@ class Tools(unittest.TestCase):
 
     def test_the_pass_may_print_the_ticket_but_never_write_it_into_a_file(self):
         with mock.patch.dict(os.environ, {"HOME": "/Users/me x"}):
-            rules = selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin")
-            denied = selfreview.denied_tools(background.spelled)
+            rules = selftools.allowed_tools({"state_dir": "/s"}, "api", background.spelled, "/x/bin")
+            denied = selftools.denied_tools(background.spelled)
         allowed = lambda command: permrules.matches(command, rules)   # noqa: E731
         refused = lambda command: permrules.matches(command, denied)   # noqa: E731
         for start in ("~/.claude/skills/jira-ticket/jira-fetch.sh", "'/Users/me x/.claude/skills/jira-ticket/jira-fetch.sh'",

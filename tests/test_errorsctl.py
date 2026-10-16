@@ -39,6 +39,7 @@ import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
+import selftools  # noqa: E402
 
 CTL = os.path.join(BIN, "pr-watch-ctl.sh")
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"
@@ -157,7 +158,7 @@ class Sessions(unittest.TestCase):
     REPORT = f'{shlex.quote(os.path.join(APP, "pr-watch-ctl.sh"))} report "start-pass failed" --pr api 74'
 
     def lists(self):
-        return {"private": selfreview.allowed_tools({"state_dir": "/s"}, "api", background.spelled, APP, 74),
+        return {"private": selftools.allowed_tools({"state_dir": "/s"}, "api", background.spelled, APP, 74),
                 "full": reviewtools.allowed_tools({"tickets_dir": "/t"}, "/own", APP, background.spelled)}
 
     @staticmethod

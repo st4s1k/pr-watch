@@ -209,7 +209,7 @@ class Served(unittest.TestCase):
 
     def test_no_page_calls_setinterval_but_through_whileshown(self):
         """A hidden page runs nothing: no page, part or plugin part calls setInterval but native.js' whileShown (the
-        pulse page's repaint every 15 s ran on while the window was hidden, until the page went in v1.154.0)."""
+        second-screen page's repaint every 15 s ran on while the window was hidden, until the page went in v1.154.0)."""
         dashboard, found = os.path.join(REPO, "dashboard"), []
         for folder, subfolders, files in os.walk(dashboard):
             subfolders[:] = [name for name in subfolders if name != "vendor"]   # xterm.js keeps its own

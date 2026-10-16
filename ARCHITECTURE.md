@@ -259,6 +259,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/devsession.py` | `bin/devsession/` | the dev session |
 | `bin/devstart.py` | `bin/devsession/` | the dev session |
 | `bin/devtell.py` | `bin/devsession/` | the dev session |
+| `bin/difflines.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/errorsctl.py` | the host | none: it stays |
 | `bin/eventnews.py` | the host | wave 3 (the watcher) |
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
@@ -335,6 +336,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/selfrecheck.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/selftools.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/sessiongrants.py` | `bin/devsession/` | the dev session |
 | `bin/sessionguard.py` | the host | none: it stays |

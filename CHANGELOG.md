@@ -128,6 +128,16 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_architecture fails on v1.167.7: 2 tests
+- **Fixed** Nothing changes for you, only the code's layout and a test's words.
+  `test_the_big_files_only_shrink_and_a_new_file_stays_small` failed: five files had grown past their limits.
+- **Changed** `bin/selfreview.py`'s tool lists move to `bin/selftools.py`, and `bin/localreview.py`'s diff reader to
+  `bin/difflines.py`.
+- **Changed** `bin/watch-prs.py`'s waiting list is three lines shorter. The guard's Jira tests move to
+  `test_jirarules.py`, and Build it's tests to `test_buildit.py`.
+- **Fixed** `test_no_word_of_a_part_taken_out_is_left` failed on a word of the second-screen page left in
+  `tests/test_native.py`. That line now calls it the second-screen page.
+
 ### A question on My tickets that names a draft shows the draft's text in a fold, with Copy
 - **Added** A question on a ticket's card that names a draft, such as `jira-comment-ABC-1.md`, now shows a fold under
   it: "Draft · <file name>". Open, it shows the draft's text and **Copy**.

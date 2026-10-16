@@ -128,6 +128,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.175.0 · 2026-10-17
 
+### test_changed fails on v1.172.3: 2 tests
+- **Fixed** Nothing changes for you, only a test. Two `test_changed` tests failed since v1.170.2, which took
+  `test_plugin` for the errors feature's only tests file.
+- **Fixed** The errors move-out added `test_ctl` and `test_pagestart` there. The tests now read that folder for its
+  files.
+
 ### test_architecture fails on v1.167.7: 2 tests
 - **Fixed** Nothing changes for you, only the code's layout and a test's words.
   `test_the_big_files_only_shrink_and_a_new_file_stays_small` failed: five files had grown past their limits.

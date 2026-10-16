@@ -2702,15 +2702,22 @@ shipped is in `CHANGELOG.md`.
 - **PR Watch's sessions settle by rule what a rule answers, and ask only what blocks.** pr-implement and pr-fix hold
   one list of rules, word for word, in "What a rule settles, and the one thing you ask". It covers the repo, the base,
   an unclear criterion, a decision record against the ticket, Phase 2 items, scope, work blocked on another ticket,
-  comments outside the ticket, style asks, behaviour disputes and a third round with the review. The ticket wins over
-  a decision record or a contract, in ticket-workflow's words: "The ticket wins when it contradicts an ADR or the
-  OpenAPI — flag the conflict, do not stall." A question (`ask`, or "your call" in a fix) is only for what blocks and
+  comments outside the ticket, style asks, optional comments on an approved PR, behaviour disputes and a third round
+  with the review. The ticket wins over a decision record or a contract, in ticket-workflow's words: "The ticket
+  wins when it contradicts an ADR or the OpenAPI — flag the conflict, do not stall." A question (`ask`, or "your call" in a fix) is only for what blocks and
   no rule answers: a wrong guess there would change an API, data or money. The repo is the one exception: Start's pick
   stands, but a ticket that points elsewhere, or a pick with no clue, is still asked. A session that moved itself would
   show "you named <repo>" (bin/tickets/repomove.py). Each choice goes, with its reason, into plan.md, the reply or the
   PR's description. The rules are words in the skills. The 3-round count that makes a finding "your call"
   (bin/settle/) is unchanged. Before the third round, the session's answer names the rule; the review weighs it as
   evidence. `tests/test_settlebyrule.py` holds both skills to the list and to ticket-workflow's words.
+  An optional comment on an approved PR ("nit", "optional", "could", "consider"; 2026-10-16) is done when it is small
+  and inside the ticket: folded into the one commit and pushed, so the approval goes, Ask again asks the reviewer
+  again and Merge waits for it. Otherwise the session answers why not (outside the ticket, or too big: the follow-up
+  named), and the approval stands. Never skipped without a reply: an open comment already holds Merge
+  (`tests/test_mergestep.py` Facts). The maintainer, 2026-10-16: "sometimes devs approve and leave comments at the
+  same time, first address the comments then the approve, some optional fixes might be worth implementing and asking
+  for a re-approve".
   Why: the maintainer, 2026-10-13, a thought experiment of a ticket going from assigned to merged with nobody
   touching it: "consistency and congruency is key, take from ticket workflow the inspiration and make it automated",
   then "if session has to ask me something, it should be rare, because most of the cases it asks can be robust good

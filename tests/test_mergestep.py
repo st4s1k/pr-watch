@@ -198,6 +198,20 @@ class Facts(unittest.TestCase):
         self.assertFalse(self.facts(self.record("done", head="0" * 40))["stale"], "nothing was left open")
         self.assertEqual(self.facts(None), {"findings": 0, "local": 0, "stale": False}, "never reviewed")
 
+    def test_merge_waits_on_an_approved_pr_whose_optional_comment_has_no_reply(self):
+        """An approval that comes with a "nit": the comment is open until your session replies (pr-fix's rule for an
+        optional comment), and Merge does not merge on the approval meanwhile."""
+        from automerge import api as automerge
+        approved = {"number": 199, "head": HEAD, "base": "main", "draft": False, "reviewDecision": "APPROVED",
+                    "approvedAt": [HEAD], "ci": {"state": "green"}, "staleMain": None, "mergeable": "MERGEABLE",
+                    "compared": {"tip": "a" * 40, "behind": 0, "base": "a" * 40}}
+        nit = {"id": "c1", "by": "teammate", "body": "nit: could be one line, optional"}
+        open_nit = self.of(approved, None, [], {"threads": [nit]}, False, False)
+        self.assertEqual(automerge.waits(open_nit, "main"), ("waits", "waits for 1 open comment"))
+        answered = self.of(approved, None, [], {"threads": [dict(nit, answered=True)]}, False, False)
+        self.assertEqual(automerge.waits(answered, "main"), ("ready", "merges when approved and green"),
+                         "answered why not: the approval stands")
+
     def test_the_watcher_s_read_says_whether_its_private_review_read_this_head(self):
         """My tickets' Ready waits for that (bin/ticketflow.py): a review of this head and of this description."""
         from unittest import mock

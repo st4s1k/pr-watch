@@ -97,6 +97,10 @@ something, it should be rare, because most of the cases it asks can be robust go
 - **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
   description.
 - **A harmless style ask:** followed, even where you would write it otherwise.
+- **An optional comment on an approved PR:** one that says "nit", "optional", "could" or "consider" is done when
+  it is small and inside the ticket: folded into the one commit and pushed as any fix. The push loses the approval,
+  Ask again asks the reviewer again, and Merge waits for it. Otherwise it is answered `"not changed"` with why (outside
+  the ticket, or too big: the follow-up named), and the approval stands. Never skipped without a reply.
 - **A dispute about behaviour:** settled by the ticket, else by a decision record or a contract. The reply names its
   source, with a link.
 - **3 rounds with the review and no agreement:** before the third, settle it by these rules: the answer names the

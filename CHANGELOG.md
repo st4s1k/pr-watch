@@ -13,6 +13,14 @@ shows it before an update and in "What's new". The sections from before the firs
   its session may run grew past what tmux takes in one command. That list now goes in the session's settings file.
 - **Changed** The same holds for every review session PR Watch starts.
 
+### An approval with optional comments: your session does the small ones
+- **Changed** When a teammate approves your PR and leaves an optional comment, your session now does it if it is
+  small and inside the ticket. The comment says "nit", "optional", "could" or "consider".
+- **Changed** The fix goes into the PR's one commit and is pushed. Ask again then asks the reviewer to approve
+  again, and Merge waits for that approval.
+- **Changed** An optional comment that is too big or outside the ticket gets a reply that says why and names the
+  follow-up. The approval stands. Your session never skips one without a reply.
+
 ### PR Watch's sessions settle what rules can answer and ask only what blocks
 - **Changed** A ticket's session and a fix session ask you less. They settle most choices by one shared list of
   rules, and say each choice with its reason in `plan.md`, the reply or the PR.

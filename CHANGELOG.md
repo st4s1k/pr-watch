@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A question on My tickets that names a draft shows the draft's text in a fold, with Copy
+- **Added** A question on a ticket's card that names a draft, such as `jira-comment-ABC-1.md`, now shows a fold under
+  it: "Draft · <file name>". Open, it shows the draft's text and **Copy**.
+- **Changed** The question names the draft by its file name, not by its path. A draft that is gone says "Draft not
+  found".
+- **Added** `GET /api/tickets/draft` gives a draft's text, only from inside that ticket's folder.
+
 ### Your answer on My tickets reaches a live, idle ticket session: a send that times out is tried again, and never lost
 - **Fixed** Your answer on a ticket's card now reaches its session even when the first send times out. PR Watch tries
   again after 20 s, then types it into the session's window.

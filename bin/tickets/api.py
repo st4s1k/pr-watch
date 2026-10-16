@@ -26,9 +26,9 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, autoready, branches, buildwait, claims,  # noqa: E402
-                     dialog, dialogpick, extraprompt, failures, family, fields, flow, instructions, keys, left,
-                     mergedend, move, mysession, own, pick, plan, prs, read, repomove, rules, search, skillload, start,
-                     starts, stop, storystart, subtasks, view, who, work as ticketwork)
+                     dialog, dialogpick, drafts, extraprompt, failures, family, fields, flow, instructions, keys,
+                     left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, rules, search, skillload,
+                     start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -40,6 +40,7 @@ START, BUILD = "/api/tickets/start", "/api/tickets/build"
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 CHOOSE = "/api/tickets/choose"                         # the card's choice of Claude Code's question dialog
 MINE = "/api/tickets/mine"                             # a row's Start in my session
+DRAFT = "/api/tickets/draft"                           # the text of a draft a question names (drafts.py)
 INSTRUCTIONS = "/api/tickets/instructions"             # Settings › Tickets' list; its changes, each its own address
 CHANGES = {INSTRUCTIONS + "/add": instructions.add, INSTRUCTIONS + "/edit": instructions.edit,
            INSTRUCTIONS + "/remove": instructions.remove, INSTRUCTIONS + "/mine": mysession.choose}
@@ -117,6 +118,8 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/choose  a choice on {"key", "id", "question", "choice"}: Claude Code's question dialog
                                   answered in its session's window (dialogpick.py)
         POST /api/tickets/mine    Start in my session on {"key"}: your own session on it (mysession.py)
+        GET  /api/tickets/draft   {"key", "name"}: the text of a draft a question names, only in that ticket's folder
+                                  (drafts.py)
         GET  /api/tickets/instructions          your instructions, the watched repos, the installed skills and
                                                 Start in my session's skill
         POST /api/tickets/instructions/add      {"kind", "where", "value"}: one more, at the list's end
@@ -127,8 +130,16 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
             ("GET", INSTRUCTIONS): lambda query, state_dir: (200, _yours(host, state_dir)),
+            ("GET", DRAFT): lambda query, state_dir: drafts.read(state_dir, _asked(query, "key"),
+                                                                 _asked(query, "name")),
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES},
             **{("POST", path): _change(host, path) for path in CHANGES}}
+
+
+def _asked(query: dict, name: str) -> str:
+    """One value of a GET's query (urllib's parse_qs(): a list per name), "" when not there."""
+    given = query.get(name) or [""]
+    return str(given[0] if isinstance(given, list) else given)
 
 
 def _repos(host: Host) -> list:

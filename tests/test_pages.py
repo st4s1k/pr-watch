@@ -1636,12 +1636,15 @@ class Pages(unittest.TestCase):
                said(8, "review", ["f2"], "\n".join(f"line {n} of what the review said" for n in range(1, 11)))]
         with open(os.path.join(box.state, "talk.json"), "w") as out:   # given both ways: nothing left to carry
             json.dump({"api#199": {"log": log, "given": {"review": 8, "you": 8}}}, out)
-        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        clock = os.path.join(box.tmp, "now")              # f3's question 6 min old: late, under the 10-min reminder (bin/answerclock.py)
+        set_clock(clock, "2026-10-03T15:12:00Z")
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1", "PR_WATCH_NOW": clock})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard .thread')")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside')]"
-                                 ".map(side => [...side.querySelectorAll('.linkbtn')].map(b => b.textContent))"),
-                         [["Send to my session", "Copy as prompt"], ["Copy as prompt"],
-                          ["Send to my session", "Copy as prompt"]],
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fside')]"   # the open ones by owner, then the
+                                 ".map(side => [side.closest('.finding').id.split('-').pop(),"   # settled one
+                                 " [...side.querySelectorAll('.linkbtn')].map(b => b.textContent)])"),
+                         [["f1", ["Send to my session", "Copy as prompt"]], ["f3", ["Send to my session", "Copy as prompt"]],
+                          ["f2", ["Copy as prompt"]]],
                          "Send to my session at the left of each open finding's row (f1, f3), Copy as prompt at its right; "
                          "the marked f2 keeps only Copy as prompt")
         lines = "(id => [...document.querySelectorAll(`#finding-api-199-${id} .thread > .tline`)].map(e => e.textContent))"
@@ -1677,7 +1680,8 @@ class Pages(unittest.TestCase):
                          "no note with Auto-fix off, with nothing that waits (marked, or gone to you), or with a "
                          "session told")
         self.assertEqual(page.js("document.querySelectorAll('.minecard .chan, .minecard [data-chan-open], "
-                                 ".minecard code').length"), 0, "no channel box, no Open channel, no join line")
+                                 ".minecard code:not(.waitnote code)').length"), 0,
+                         "no channel box, no Open channel, no join line (the claim note's command is its own)")
         self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fsettle')].map(e => e.textContent)"),
                          ["agreed: not a problem (IDE formatting wins)"], "the why under a finding the review marked")
         page.js(f"{self.OPEN_ROW}('#finding-api-199-f2')")   # settled: its row in the settled fold
@@ -1721,7 +1725,8 @@ class Pages(unittest.TestCase):
         path = "billing-service/src/main/java/com/example/billing/application/charging/DoubleChargeGuardService.java"
         test_path = ("infrastructure/adapters/persistence/src/test/java/com/example/billing/persistence/"
                      "BillingRecordRepositoryAdapterIntegrationTest.java")
-        long_line = "final var result = chargeService.charge(order, " + ", ".join(f"argument{i}" for i in range(30)) + ");"
+        long_line = ("final var result = chargeService.charge(order, "   # wider than a card, under 12 lines on a phone
+                     + ", ".join(f"argument{i}" for i in range(20)) + ");")
         tall = "\n".join(f"line {i}: x = x + {i}" for i in range(30))
         records = {("api", 199): {"head": "199" + "0" * 34 + "199", "findings": [
                        {"id": "f1", "file": path, "line": 222, "problem": "The order is charged twice when the retry fires.",
@@ -2273,7 +2278,8 @@ class Pages(unittest.TestCase):
         A card's buttons are plain links on the row, with no darker strip around them (the maintainer: "hope this
         stupid dark card/line will go away")."""
         page = self.page()
-        band = ("(b => { const s = getComputedStyle(b), h = b.querySelector(':scope > h2').getBoundingClientRect(),"
+        # the heading's words inside: its own box is the band's width, its padding the inset (ui/bandfold/)
+        band = ("(b => { const s = getComputedStyle(b), h = b.querySelector(':scope > h2 > :first-child').getBoundingClientRect(),"
                 " r = b.getBoundingClientRect(); return [s.backgroundColor !== 'rgba(0, 0, 0, 0)', s.borderTopLeftRadius,"
                 " h.top > r.top && h.left > r.left]; })(document.querySelector('#prs > .band.me'))")
         self.assertEqual(page.js(band), [True, "14px", True], "a surface, its heading inside")
@@ -3041,6 +3047,7 @@ class Pages(unittest.TestCase):
                          [["Check every"], 6], "one row")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": False})
         page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        page.js("closeEveryMenu(false); openEveryMenu(true); 0")   # opened on the phone: it is placed as it opens
         self.assertLess(page.js("document.querySelector('#everyMenu .pm-hours').getBoundingClientRect().height"), 34,
                         "the switch and its words keep to one line")
         self.assertEqual(page.js("(r => [r.left >= 0, r.right <= innerWidth])($('everyMenu').getBoundingClientRect())"), [True, True],
@@ -4338,7 +4345,7 @@ class Pages(unittest.TestCase):
         page.wait("cfgDrawn && !!document.getElementById('f_update_check_interval')")
         rules = page.js("cfgRules")
         lists = sorted(key for key, rule in rules.items() if rule.get("choices"))   # a list: only its choices are typed
-        self.assertEqual(lists, sorted(["review_level"] + [
+        self.assertEqual(lists, sorted(["review_level", "auto_merge.method", "auto_review.when_busy"] + [
             f"auto_review.models.{kind}.{field}" for kind in ("full", "recheck", "mine_first", "mine_recheck",
                                                               "description", "conflict", "checks", "channel",
                                                               "planning", "building")
@@ -4362,14 +4369,14 @@ class Pages(unittest.TestCase):
                  "auto_review.session_minutes": "0", "auto_review.stay_open_minutes": "-1", "update_check_interval": "299",
                  "update_branch": "no branch", "auto_review.quiet_minutes": "-1",
                  "after_hours_interval": "59", "auto_review.max_wait": "59", "auto_review.at_once.prs": "9",
-                 "auto_review.at_once.mine": "0", "merged_keep": "59"}
+                 "auto_review.at_once.mine": "0", "merged_keep": "59", "tickets.at_once": "5"}
         self.assertEqual(sorted(wrong), sorted(rules), "a wrong value for each rule")
         edge = {"check_interval": "30", "update_check_interval": "300", "errors.still_failing_minutes": "0",
                 "auto_review.max_lines": "1", "auto_review.max_per_day": "0", "working_hours.from": "7:30",
                 "working_hours.to": "23:59", "auto_review.session_minutes": "1", "auto_review.stay_open_minutes": "0",
                 "jira_site": "https://acme.atlassian.net/", "label": "my.label-2", "update_branch": "",
                 "auto_review.quiet_minutes": "0", "after_hours_interval": "60", "auto_review.max_wait": "60",
-                "merged_keep": "60"}
+                "merged_keep": "60", "tickets.at_once": "4"}
         off = {"check_interval": "0", "update_check_interval": "0", "auto_review.max_lines": "0", "after_hours_interval": "0",
                "auto_review.max_wait": "0", "merged_keep": "0"}
         near = {"check_interval": "30.5", "update_check_interval": "3e2", "errors.still_failing_minutes": "-0",
@@ -5125,7 +5132,7 @@ class Pages(unittest.TestCase):
                          "real bands: no example but My tickets' flow's, above them, Approve again's (no card has it) and the merged list's")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"]):
-                self.assertTrue(self.reads_after(before, now), (before, now))
+                self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
 
         page.js("state.repos.forEach(r => r.prs = []); render(); 0")   # no PR at all: an example in each band's place
         for stop in self.walk_main(page):
@@ -5157,7 +5164,8 @@ class Pages(unittest.TestCase):
         column = stops[titles.index("The tabs."):]
         for before, now in zip(column, column[1:]):
             with self.subTest(width=390, stop=now["title"]):
-                self.assertTrue(self.reads_after(before, now) or before["example"] and now["top"] >= before["top"] - 1, (before, now))
+                self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now)
+                                or before["example"] and now["top"] >= before["top"] - 1, (before, now))
         phone.call("Emulation.clearDeviceMetricsOverride", {})
         self.assertEqual(page.errors(), [])
         self.assertEqual(phone.errors(), [])
@@ -5479,7 +5487,7 @@ class Pages(unittest.TestCase):
                     " return {title: $('tourTitle').textContent, said: $('tourEx').hidden ? null : $('tourEx').textContent,"
                     " n: ex.length, tag: ex.map(e => e.querySelector('.extag') && e.querySelector('.extag').textContent),"
                     " inert: ex.every(e => e.inert), leads: ex.flatMap(e => [e, ...e.querySelectorAll('*')])"
-                    ".filter(e => [...e.attributes].some(a => /^(data-(?!stop$)|href$|id$)/.test(a.name))).length,"
+                    ".filter(e => [...e.attributes].some(a => /^(data-(?!stop$|part$)|href$|id$)/.test(a.name))).length,"   # a part's name leads nowhere
                     " lit: t.length > 0 && t.every(r => r.left >= h.left && r.right <= h.right && r.top >= h.top && r.bottom <= h.bottom)}; })()")
 
     def test_the_tour_shows_an_example_where_the_page_has_nothing_to_show(self):
@@ -5516,7 +5524,10 @@ class Pages(unittest.TestCase):
                     "One action.": "An example: PR Watch did nothing yet.",
                     "Live sessions.": "An example: no session ran yet.",
                     "One session.": "An example: no session ran yet.",
-                    "One error.": "An example: no error so far."}
+                    "One error.": "An example: no error so far.",
+                    "A PR of yours.": "An example: you have no open PR right now.",
+                    **{title: "An example: no PR of yours is opened right now." for title in self.CARD_STOPS[1:]},
+                    "Your merged PRs.": "An example: nothing of yours merged lately."}
         seen = []
         for part in range(page.js("TOUR.length")):
             page.js(f"tourBegin({part})")
@@ -5554,25 +5565,28 @@ class Pages(unittest.TestCase):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         self.assertEqual(seen, ["My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
                                 "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
-                                "One event.", "One action.", "Live sessions.", "One session.", "One error."])
+                                "A PR of yours.", *self.CARD_STOPS[1:], "Your merged PRs.", "One event.", "One action.", "Live sessions.", "One session.", "One error."])
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '),"
-                                 " getComputedStyle(document.querySelector('.band.me .clear')).display, sent]"),
+                                 " getComputedStyle(document.querySelector('.band.me .clear')).display,"
+                                 " sent.filter(url => !url.startsWith('/api/rules/check'))]"),   # Rules' check as drawn: it changes nothing
                          [0, True, "Nothing queued / Nothing queued", "block", []], "gone after the tour; nothing sent")
         self.assertEqual(self.box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
         real = self.page()                                # real PRs in every band, a line, a merged one and Recent: no example anywhere
-        real.js(self.EVERY_BAND + " state.merged = {mine: [], prs: [mergedUi.fixture({mergedAt: new Date().toISOString()})]};"
-                " render(); startTour()")
+        real.js(self.EVERY_BAND + " state.merged = {mine: [mergedUi.fixture({mergedAt: new Date().toISOString(), byYou: true})],"
+                " prs: [mergedUi.fixture({mergedAt: new Date().toISOString()})]}; render(); startTour()")
+        real.js(self.MINE_PR)                             # and an opened PR of yours with an open finding
         self.panel_lists(real, full=True)                 # and a row in each of the panels' lists
         for part in range(real.js("TOUR.length")):
             real.js(f"tourBegin({part})")
             for at in range(real.js("tourShown() ? tourSteps.length : 0")):
                 real.js(f"tourAt = {at}; showTourStep()")
                 real.wait(self.TOUR_READY)
-                self.assertEqual(real.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"), [0, True],
-                                 real.js("$('tourTitle').textContent"))
+                title = real.js("$('tourTitle').textContent")   # the tickets' flow is on My tickets only, and no card here
+                self.assertEqual(real.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"),   # lost its approval
+                                 [1, False] if title in ("My tickets' flow.", "Approve again.") else [0, True], title)
         self.assertEqual(real.errors(), [])
 
         other = self.page()                               # Your turn empty, PRs in the other bands: its heading is never bare
@@ -6663,7 +6677,8 @@ class Pages(unittest.TestCase):
                                                             text=True).stdout.strip()[:1] in ("", "Z"), timeout=10),
                         "its tmux client detached")
         self.assertEqual(box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=pr-watch-api-209"]).returncode, 0, "the session goes on")
-        self.assertEqual(page.js("document.activeElement.dataset.term"), "api#209", "the focus back on its button")
+        self.assertEqual(page.js("document.activeElement.dataset.cardmenu"), "api#209",
+                         "the focus back on its button's ⋯: Open terminal is in its closed menu")
         self.assertEqual(page.errors(), [])
 
     def test_reopen_terminal_opens_a_closed_session_and_reopen_switches_to_a_newer_one(self):
@@ -8731,7 +8746,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#dlgBody .warnbox a').getAttribute('href')"),
                          f"/setup?t={self.token}")
         page = self.page()
-        page.js(f"window.lookError = {json.dumps(name)}; renderVersion = (plain => function () {{ state.update ="
+        page.js(f"window.lookError = {json.dumps(login)}; renderVersion = (plain => function () {{ state.update ="
                 " Object.assign({}, state.update, {app: true, error: window.lookError}); plain(); })(renderVersion);"
                 " renderVersion(); showWhatsNew(); 0")
         page.wait(opened)
@@ -8765,7 +8780,8 @@ class Pages(unittest.TestCase):
         its card, on its own tab when this one does not show it; nothing in line says so; under it, the daily limit."""
         page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
         page.js("load = () => Promise.resolve(); 0")      # what the test sets stays
-        side = "[...document.querySelectorAll('.side > section > h2')].map(h => h.textContent)"
+        side = ("[...document.querySelectorAll('.side > section > h2')]"   # a heading's name: not its count, not its switch
+                ".map(h => (h.querySelector('span') || h).firstChild.textContent.trim())")
         self.assertEqual(page.js(side)[:2], ["Review queue", "Repos"], "above Repos")
         page.js(self.LINE + "; render(); 0")
         rows = "[...document.querySelectorAll('#lineList .item')].filter(r => r.querySelector('.what')).map(r => [r.querySelector('.pos').textContent, r.querySelector('.what').textContent, r.querySelector('.lwhy').textContent])"
@@ -10080,7 +10096,7 @@ class Pictures(unittest.TestCase):
         self.addCleanup(shutil.rmtree, out, True)
         shots, again = os.path.join(out, "shots"), os.path.join(out, "again")
         for script, args, headers in (("make-screenshots.sh", [out], 8),
-                                      ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], 7),
+                                      ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], len(THEMES)),   # one shot each
                                       ("make-screenshots.sh", ["--themes", "dark", again], 1)):
             taken = subprocess.run([os.path.join(REPO, "docs", "development", script), "--version", "v9.8.7", *args],
                                    cwd=REPO, capture_output=True, text=True, timeout=900)   # a busy Mac: minutes
@@ -10104,14 +10120,14 @@ class Pictures(unittest.TestCase):
         width, height = taken.pop("menu-bar-panel-states.png")   # eight panels, three to a row
         self.assertEqual((width, height >= 1000), (1100, True), height)
         header, menu = taken.pop("header.png"), taken.pop("header-check-menu.png")
-        self.assertEqual((header[0], menu[0], 100 <= header[1] < menu[1] <= 400), (1240, 1240, True), (header, menu))
+        self.assertEqual((header[0], menu[0], 60 <= header[1] < menu[1] <= 400), (1240, 1240, True), (header, menu))   # one row
         for name in ("cards", "my-prs", "review-queue", "repos", "recent"):   # the part alone, as the page draws it
             width, height = taken.pop(f"{name}.png")
             self.assertEqual((300 <= width < 1240, height >= 80), (True, True), (name, width, height))
         with open(os.path.join(REPO, "dashboard", "index.html")) as source:
             listed = source.read().split("const SECTIONS = [", 1)[1].split("];", 1)[0]
         sections = re.findall(r'^  \["\w+", "([^"]+)", "', listed, flags=re.M)
-        self.assertEqual(len(sections), 9)
+        self.assertEqual(len(sections), 11)
         for name in sections + ["new rule"]:            # each section of Settings, the whole of it: Reviews is long
             folder = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
             width, height = taken.pop(f"settings-{folder}.png")
@@ -10121,9 +10137,7 @@ class Pictures(unittest.TestCase):
                                  "themes.png": (1240, 900), "tour.png": (1240, 900), "errors.png": (1240, 900),
                                  "activity.png": (1240, 900), "logs.png": (1240, 900), "phone.png": (390, 844),
                                  "updates-whats-new.png": (1240, 1000), "update-jobs.png": (600, 336)})
-        self.assertEqual(sizes(shots), {f"{theme}.png": (1240, 900)
-                                        for theme in ("light", "ocean", "spring", "springnight", "steampunk", "dark",
-                                                      "cosmic")})
+        self.assertEqual(sizes(shots), {f"{theme}.png": (1240, 900) for theme in THEMES})
 
 
 if __name__ == "__main__":

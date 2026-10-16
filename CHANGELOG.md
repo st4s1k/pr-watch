@@ -151,6 +151,18 @@ shows it before an update and in "What's new". The sections from before the firs
 - **Changed** At each check, PR Watch writes the words of the running release into the session's grants file
   (`<state_dir>/devgrants/<session>.json`). Its guard reads them at each call.
 
+### test_pages fails on v1.168.1: 10 tests
+- **Fixed** In the menu-bar panel's tour, the Switches stop's card no longer covers the switches. The panel grows
+  just enough to hold the card under them, until the next stop.
+- **Fixed** With no PR of yours opened, the tour's My PRs chapter now shows its example's Open, Checks and Review
+  parts. Before, those stops lit nothing and the tour skipped them.
+- **Changed** The tour's More actions stop now says "Waits for someone… keeps this PR, those on it or the story
+  unmerged until cleared."
+- **Changed** The docs now call the line under a PR row "the line under the row", never "the review line".
+- **Fixed** The page tests that failed since v1.167.8 pass again. Most checked an older page: the card's ⋯ menu,
+  the owner groups on My PRs, the Repos heading's switch, new settings and themes. `test_the_desktop_app_updates_…`
+  used a name that no longer existed.
+
 ## v1.174.13 · 2026-10-17
 
 ### A reply that changes nothing posts itself after the push, and Merge waits for that teammate

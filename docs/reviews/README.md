@@ -436,7 +436,7 @@ While a session runs, it follows the watcher live with a background monitor on `
   rebase the author made on their own, when the last pass found nothing outstanding.
 - **Someone else's PR: its description is not reviewed.** No ask about it, empty or not, in a thread, the triage
   note or the record. What it should have warned about is raised as itself when it is a real merge risk: a thread on
-  the line that makes it, or an ask in the note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize
+  the code line that makes it, or an ask in the note ("BatchSize is renamed to MaxRowsPerRun: an existing BatchSize
   override stops working on deploy"). Your own PRs: their private review still reads it against the code.
 - **An ask on the title holds nothing.** On others' PRs it is said in the triage note (its first line "One ask on
   the title.") and the review record, never held with a change request: with nothing else open the pass approves
@@ -492,7 +492,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
   menu-bar panel or on the phone; not a Save in Settings) starts a check at once, as Check now does: what it finds
   is queued now, not at the next check; one running checks again right after it. In Manual only Check now checks.
   Reviewing now shows where a review is in five stages: Next check, Queue, Get code, Review, Result. A My PRs row
-  shows them while its review runs. After a review, its result joins the row's review line while automatic review
+  shows them while its review runs. After a review, its result joins the line under the row while automatic review
   handles the PR.
 - **The working hours** (`working_hours`): local time, 24 h, 08:00–19:00 by default.
   - Outside them, no notifications but critical ones, and the list of PRs waiting that a session reads says it is

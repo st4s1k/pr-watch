@@ -13,5 +13,6 @@ const tourSpot = (() => {
     if (words < LEAST) return {left, top: Math.max(EDGE, view.height - card.height - EDGE), words: null, whole: false};
     return {left, top: roomBelow >= roomAbove ? below : EDGE, words, whole: false};
   }
-  return {spot};
+  const under = (lit, card) => lit.bottom + GAP + card.height + EDGE;   // the view's height that holds it whole below
+  return {spot, under};
 })();

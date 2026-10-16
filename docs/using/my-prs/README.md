@@ -208,7 +208,7 @@ row, its name after its switch; every phone keeps the row.
   is**) that marks it here only (nothing changes on GitHub) and **Copy as prompt**. One you started yourself does
   not show.
 - A teammate's comment in the PR's conversation shows the same way, and so does a review's own text when it says more
-  than a few words. In place of the line it says *"in the conversation"* or *"in a review"*, and its link opens the
+  than a few words. In place of a file and line it says *"in the conversation"* or *"in a review"*, and its link opens the
   comment. Its text shows whole; past 6 lines it folds. GitHub cannot resolve one, so **Done** or **Not relevant**
   closes it here. A comment of yours after it answers it, and **Post** puts its reply in the conversation. Bots,
   hidden comments, PR Watch's own notes and a review that says only *"LGTM"* do not show.

@@ -4,7 +4,9 @@
 // Power, the picker and Check now, the state, a new release's note, then each tile, picked while its stop shows (tile:
 // ui/tourtile/) and lit with its list, then the switches and the menu's rows. A list with nothing in it shows one
 // example row, drawn by the panel's own row (index.html's panelLists, mineState and litOnPage; ui/tourchapters/'
-// tourPr). The rest of a stop's shape is in ui/tourchapters/, which takes this chapter as its fifth.
+// tourPr). The rest of a stop's shape is in ui/tourchapters/, which takes this chapter as its fifth. The panel is as
+// tall as its page (panelSize): a stop with no room above or below it for the whole card (the switches) makes the page
+// as tall as the card needs under it, until the next stop or the tour's end (room()).
 const tourMenuBarChapter = (() => {
   const ago = seconds => new Date(Date.now() - seconds * 1e3).toISOString();
   const SAMPLES = {                                     // what each tile's row takes: one PR in its state
@@ -23,7 +25,19 @@ const tourMenuBarChapter = (() => {
       draw: () => `<div class="plist">${panelLists()[id].row(SAMPLES[id]())}</div>`,
       put: el => document.querySelector("#panelBody .ptiles").after(el)}});
 
-  return {id: "panel", name: "Menu-bar panel", where: "panel", stops: [
+  function room(lit, card) {                            // tourSpot's lit box and whole card (none: the tour ended) → the
+    if (!PANEL) return innerHeight;                      // panel's height for it, in the page's terms
+    const page = document.getElementById("page"), had = page.style.minHeight, y = scrollY;
+    page.style.minHeight = "";                            // its own height, measured before anything paints
+    const base = page.offsetHeight, at = lit && {left: lit.left, top: lit.top + y, bottom: lit.bottom + y};
+    const need = at && !tourSpot.spot(at, card, {width: innerWidth, height: base}).whole ? Math.ceil(tourSpot.under(at, card)) : 0;
+    page.style.minHeight = need > base ? need + "px" : "";
+    if (scrollY !== y) scrollTo(scrollX, y);              // a panel the screen caps keeps where you scrolled it
+    if (page.style.minHeight !== had) panelSize();
+    return Math.max(base, need);
+  }
+
+  return {id: "panel", name: "Menu-bar panel", where: "panel", room, stops: [
     // line 1, left to right; the state under it
     {at: "#powerBtn", title: "Power.", text: "Shuts PR Watch down after it asks. Nothing runs until you power it on."},
     {at: "#everyBtn", title: "How often it checks.", text: "Pick how often it reads GitHub. Its menu also sets your working hours."},

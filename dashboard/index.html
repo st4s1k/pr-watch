@@ -3691,7 +3691,7 @@ function placeTour() {                                  // 0, or how far the pag
   $("tour").classList.toggle("waiting", waits);         // it lists: the stop shows once drawn; not in 10 s, none in it
   if (waits && ++tourMissed >= 25) tourDrop(tourSteps.filter(s => step.settings ? s.settings : s.panel === step.panel));
   else if (waits) Object.assign($("tourHole").style, {width: "0px", height: "0px"});   // the page dimmed, nothing lit yet
-  if (waits) return;
+  if (waits) { tourMenuBarChapter.room(null); return; }   // the stop before's room goes
   if (step.settings) tourInSettings(step);              // the window crossed 700 px: the list or the section again
   tourPanel.reveal(step);                               // a part a panel lists below the window: up into view
   const main = $("cfgMain").getBoundingClientRect();    // a tall field in Settings: lit as far as it shows
@@ -3706,8 +3706,8 @@ function placeTour() {                                  // 0, or how far the pag
   const right = Math.max(...lit.map(r => r.right)) + pad, bottom = Math.max(...lit.map(r => r.bottom)) + pad;
   Object.assign($("tourHole").style, {left: left + "px", top: top + "px", width: right - left + "px", height: bottom - top + "px"});
   const card = $("tourCard"), words = $("tourWords"), hidden = words.scrollHeight - words.clientHeight;   // a cut: its words' rest
-  const spot = tourSpot.spot({left, top, bottom}, {width: card.offsetWidth, height: card.offsetHeight + hidden, words: words.scrollHeight},
-    {width: innerWidth, height: innerHeight});          // ui/tourspot/: beside what it lights; a side too short: its words scroll
+  const whole = {width: card.offsetWidth, height: card.offsetHeight + hidden, words: words.scrollHeight}, tall = tourMenuBarChapter.room({left, top, bottom}, whole);   // the panel grows to hold it
+  const spot = tourSpot.spot({left, top, bottom}, whole, {width: innerWidth, height: Math.max(innerHeight, tall - scrollY)});   // ui/tourspot/: beside what it lights; a side too short: its words scroll
   words.style.maxHeight = spot.words === null ? "" : spot.words + "px"; words.tabIndex = spot.words === null ? -1 : 0;   // keys scroll it
   card.style.left = spot.left + "px"; card.style.top = spot.top + "px"; return spot.whole ? 0 : top;
 }
@@ -3726,7 +3726,7 @@ function tourBack() {
 }
 function endTour() {
   if (!tourShown()) return;
-  $("tour").hidden = true; stopPlacing();
+  $("tour").hidden = true; stopPlacing(); tourMenuBarChapter.room(null);
   tourPick.close(); tourExample(); tourPanel.show(null); tourSettings(null); tourTab.show(null); tourTile.show(null);
   removeEventListener("resize", placeTour); removeEventListener("scroll", placeTour, true);
   syncLayers(); giveBack(tourReturn); tourReturn = null;

@@ -19,7 +19,7 @@ The status next to the title says whether the watcher works. Look at it first wh
   hand instead of the countdown; after a failed check its age comes next (**3 h ago**). The picker says **manual**.
 - Amber: **Paused · can't reach GitHub since 12:36** (or Claude, or both): no network, or the VPN is off. Checks,
   reviews, rebases and the update check wait; PR Watch asks every 30 s and goes on by itself when they answer. There
-  is no Pause button: Manual stays the only off switch. The line, the amber banner and the cover show once the drop
+  is no Pause button: Manual stays the only off switch. This line, the amber banner and the cover show once the drop
   has lasted a minute; a shorter drop shows nothing, and the page keeps its last cards meanwhile.
 - Amber: **Can't reach GitHub · VPN?** (no network, or the VPN is off), **GitHub down since 14:02** (GitHub answers
   502–504), **Checking… slow** (a check that runs long), **GitHub error in api, web**, **api: repo not found or no

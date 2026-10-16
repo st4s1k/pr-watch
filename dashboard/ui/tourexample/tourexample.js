@@ -12,8 +12,8 @@ const tourSample = (() => {
   function show(step) {
     if (document.querySelector(".tourex")) return;
     const drawn = step.example.draw(), sample = typeof drawn === "string" ? fromHtml(drawn) : drawn;
-    for (const el of [sample, ...sample.querySelectorAll("*")]) {   // nothing in it leads anywhere or does anything
-      for (const attr of [...el.attributes]) if (/^(data-|href$|id$|target$)/.test(attr.name)) el.removeAttribute(attr.name);
+    for (const el of [sample, ...sample.querySelectorAll("*")]) {   // nothing in it leads anywhere or does anything; a
+      for (const attr of [...el.attributes]) if (/^(data-(?!part$)|href$|id$|target$)/.test(attr.name)) el.removeAttribute(attr.name);   // part keeps its name
     }
     sample.classList.add("tourex"); sample.dataset.stop = step.title; sample.inert = true;
     const tag = document.createElement("span"); tag.className = "tag extag"; tag.textContent = "Example";

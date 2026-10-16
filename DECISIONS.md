@@ -2795,7 +2795,10 @@ shipped is in `CHANGELOG.md`.
   menu's rows, Quit; the tile you had picked comes back, closing the panel ends it. The app window's menu of chapters
   offers it (a browser's never): picked, the app opens its panel at #tour/panel (ui/tourplace/). The panel walks it
   once by itself at its first open with tiles; #tour/main, the first setup's way in, makes it walk it again
-  (dashboard_bytes raised, about 9 KB).
+  (dashboard_bytes raised, about 9 KB). The panel is as tall as its page, so a stop with no room above or below for
+  the whole card (the switches) makes the page as tall as the card needs, until the next stop or the tour's end
+  (tourMenuBarChapter.room(): dashboard_bytes raised, about 1.6 KB). An example keeps its parts' names (data-part):
+  the stops of chapter 2 light them by name.
   Why: the maintainer: "dont forget to update the tour while adding/removing features"; parts shipped without a stop.
   Then: "the walkthrough guide needs to do the same" (cover the settings). Then (2026-10-09): "it jumps around",
   "those are explanation tooltips not manuals", and "go, queue them" to the five chapters and the word limits. Then

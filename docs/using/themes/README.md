@@ -17,7 +17,7 @@ The themes come in families. A family has a Light and a Dark, or only one of the
 
 Pick one with the theme button next to ⚙ Settings: one row per family, with its **Light**, **Dark** and **Auto** on
 the row. Or in ⚙ Settings → General → **Theme**: pick the family's tile, then its **Mode** under the tiles. A mode the
-family lacks is greyed, and the line beside it says why, such as "Cosmic is dark only".
+family lacks is greyed, and the words beside it say why, such as "Cosmic is dark only".
 
 pr-watch keeps your choice, so the app, the menu-bar panel, a browser tab and the phone show the same theme, also
 after a restart; a choice made in one shows in the others at their next refresh. It is not in `config.json`, but in

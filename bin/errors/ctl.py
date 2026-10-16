@@ -9,7 +9,8 @@ and the host's report, under errors.log's lock). Its command line is bin/errorsc
     report "<what went wrong>" [--pr <repo> <number>] [--detail <text>]
                             a PR Watch problem its caller noticed: one warning record, "reported by <caller()>", never
                             a notification by itself (the same text again counts up); --pr: about that PR, linked to
-                            it; prints the record's id
+                            it; prints the record's id, then the host's report.filed point has it (a private
+                            review's goes to its ticket's session: bin/reporttell.py)
 Anything else: its usage, exit 2.
 Why: the maintainer, "so pr-watch-ctl.sh then? for the error ack", then "yes": the errors listed and acknowledged
 without the dashboard; and, of report, "ok" to: sessions bring the content, PR Watch owns how it travels."""
@@ -28,6 +29,7 @@ from errors import model, records  # noqa: E402
 USAGE = "usage: pr-watch-ctl.sh errors [--all] [--json] | errors-ack <id>... | --all"
 REPORT_USAGE = 'usage: pr-watch-ctl.sh report "<what went wrong>" [--pr <repo> <number>] [--detail <text>]'
 NOBODY = "a terminal"
+FILED = "report.filed"                                 # the host's point: a feature carries the report on (none here)
 # --json's fields, as errors.log keeps them: what a script reads, so a field is added here, never renamed or removed
 FIELDS = ("id", "severity", "source", "message", "detail", "fixHint", "link", "firstSeen", "failingSince", "lastSeen",
           "recoveredAt", "count", "acknowledged", "acknowledgedAt")
@@ -128,6 +130,7 @@ def report(host: Host, top: Top, config: Dict[str, Any], options: List[str]) -> 
     if not record:
         sys.exit("pr-watch: errors.log could not take the report")
     print(record["id"])
+    host.fire(FILED, config, record, words["text"], os.environ.get("PR_WATCH_BACKGROUND") or "")
     return True
 
 

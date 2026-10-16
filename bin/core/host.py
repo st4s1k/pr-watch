@@ -21,6 +21,9 @@ POINTS = {                                             # each hook point: when i
                  "nothing",
     "errors": "a failure reported, or one working again: hook(\"report\" | \"recovered\", *args, **fields), with "
               "prwatch.report's or prwatch.recovered's arguments -> the record written, or None",
+    "report.filed": "a session filed `pr-watch-ctl.sh report` (bin/errors/ctl.py): hook(config, record, text, "
+                    "background), record as errors.log keeps it, text the words reported, background the "
+                    "PR_WATCH_BACKGROUND (tmux name) of the window it ran in, \"\" for none; gives nothing",
     "errors.held": "a failure about to be reported, before the errors point: hook(*args, **fields), with "
                    "prwatch.report's arguments -> True keeps it out (a failure the network pause stands for)",
 }

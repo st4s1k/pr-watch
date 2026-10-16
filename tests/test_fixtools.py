@@ -22,7 +22,7 @@ import fixtools  # noqa: E402
 import reviewtools  # noqa: E402
 import selfreview  # noqa: E402
 from core.git import clone_folder  # noqa: E402
-from guard import api as guard  # noqa: E402
+from guard import api as guard, memory  # noqa: E402
 from permrules import runs  # noqa: E402
 
 APP = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin"   # a space: each path in both quotes
@@ -246,6 +246,7 @@ class Launch(unittest.TestCase):
         self.assertNotIn(self.where, added, "its own worktree is where it starts")
         self.assertTrue(set(added[1:]) <= set(self.limits["folders"]), "the temp folders its guard allows")
         self.assertIn("/tmp", added)
+        self.assertIn(memory.folder(self.where), added, "and its Claude Code memory folder, which its guard allows")
 
     def test_it_runs_pr_watch_ctl_in_each_spelling_and_the_guard_still_holds_the_branch(self):
         ctl = os.path.join(devhands.HERE, "pr-watch-ctl.sh")

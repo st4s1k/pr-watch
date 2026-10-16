@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's session posts its Jira comments and moves its own tickets
+- **Changed** PR Watch's session on a ticket may now comment on and move its ticket, the ticket's story and the
+  story's subtasks. Before, the guard refused every Jira write, so you posted its questions by hand.
+- **Changed** It uses the jira-ticket skill's `jira-comment.py` and `jira-transition.py`, and only when your answer
+  asks for it. A comment or a move on any other key is refused.
+- **Changed** `jira-create.py`, `jira-description.py put`, `jira-sync.sh`, `acli` changes and `curl` or `wget` writes
+  stay refused. Auto-fix and the reviews still never write to Jira.
+
 ## v1.174.5 · 2026-10-16
 
 ### A hook of yours that rewrites Bash commands no longer stops a background pass from using git

@@ -16,6 +16,15 @@ shows it before an update and in "What's new". The sections from before the firs
   `step` cleared it, so a session could wipe its own question with `step <KEY> pr`.
 - **Changed** The pr-implement and pr-fix skills name `unask` for a question answered elsewhere.
 
+### In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only builds
+- **Changed** With Build by itself on, each PR of a story PR Watch builds gets a fix session of its own, named like
+  `ABC-121 · Fixing #199`. Its findings, teammates' comments and failing checks go there, never to the story's
+  implementing session.
+- **Changed** The implementing session only builds, and hears one line on each push. A fix session starts once
+  its PR has work, with no 10-minute wait, and ends when the PR merges. With Build by itself off, nothing changes.
+- **Changed** PR Watch's messengers are named by the session they tell, like `PR Watch · to ABC-120`.
+- **Changed** `pr-fix` and `pr-implement` send a long wait to a background agent, so a message lands at once.
+
 ## v1.174.6 · 2026-10-16
 
 ### PR Watch's session on a ticket picks its own base and never asks you

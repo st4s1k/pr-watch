@@ -14,6 +14,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import test_ticketsession as ticket_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 import ticketlabels  # noqa: E402
+import ticketnames  # noqa: E402
 import ticketsession  # noqa: E402
 
 T0, RETRY, TIE, session = ticket_tests.T0, ticket_tests.RETRY, ticket_tests.TIE, ticket_tests.session
@@ -53,15 +54,15 @@ class StoryNames(ticket_tests.Fixture, unittest.TestCase):
         self.assertEqual(ticketlabels.of(self.config, "ABC-120"), ["UPL-018"])
         self.assertEqual(ticketlabels.of(self.config, None), [], "a PR with no ticket has no label")
         ticket = self.ticket()
-        self.assertTrue(ticketsession.for_another(self.config, ticket, "UPL-013"), "another story's label")
-        self.assertTrue(ticketsession.for_another(self.config, ticket, "ABC-300 prices"), "another story's key")
+        self.assertTrue(ticketnames.for_another(self.config, ticket, "UPL-013"), "another story's label")
+        self.assertTrue(ticketnames.for_another(self.config, ticket, "ABC-300 prices"), "another story's key")
         for name in ("UPL-018", "ABC-120", "ABC-121 retry", "ABC-122 db", "ABC-100 cleanup", "API-12", "main", None):
             with self.subTest(name=name):
-                self.assertFalse(ticketsession.for_another(self.config, ticket, name),
+                self.assertFalse(ticketnames.for_another(self.config, ticket, name),
                                  "its label, its keys, a subtask filed under it, the epic's or a name nothing knows")
         unknown = ticketsession.of_pr(self.config, "api", 205, {"branch": "feature/ABC-125-x", "title": "X"})
         self.assertEqual(unknown["ticket"], "ABC-125", "nothing filed and no Jira: the key stands in for its story")
-        self.assertFalse(ticketsession.for_another(self.config, unknown, "UPL-018"),
+        self.assertFalse(ticketnames.for_another(self.config, unknown, "UPL-018"),
                          "its story not known: UPL-018 may be its own, so no name is another story's")
 
     # ---------- the choice ----------

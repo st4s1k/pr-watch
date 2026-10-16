@@ -18,6 +18,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import devcheckouts  # noqa: E402
 import ticketlabels  # noqa: E402
+import ticketnames  # noqa: E402
 import ticketsession  # noqa: E402
 
 HOW = {"session": "you claimed it", "card": "you were given it on its card",
@@ -51,7 +52,7 @@ def why(config, repo_name, number, ticket, how):
         return NO_TICKET.format(pr=int(number), how=how)
     own = next(iter(sorted(ticket["keys"] - {story})), story)
     label = next(iter(ticketlabels.of(config, story)), None)
-    words = PART if own != story else STORY if ticketsession.story_known(config, ticket) else KEY
+    words = PART if own != story else STORY if ticketnames.story_known(config, ticket) else KEY
     return words.format(pr=int(number), own=own, story=story, repo=repo_name, how=how,
                         label=f" ({label})" if label else "")
 

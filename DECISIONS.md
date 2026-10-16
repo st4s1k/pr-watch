@@ -811,6 +811,25 @@ shipped is in `CHANGELOG.md`.
   terminal session, no communication seems to be going on", then "queue it". A worktree per PR: on 2026-10-09 such
   a session, told the findings of three more PRs of its story once its first PR merged, had a checkout of the first
   one's branch only, and kept reading that PR.
+  Except (2026-10-16): while a story builds by itself, each PR gets a fix session of its own, at once (the rule "In
+  the automatic flow each PR gets a fix session of its own").
+- **In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only
+  builds.** While a story builds by itself (My tickets' Build by itself on and PR Watch's own session on the story),
+  each PR of it is a ticket of its own for its sessions (kept under "<repo>#<PR>": bin/fixsession.py,
+  bin/ticketsession.py). Its findings, teammates' comments and failing checks go to a fix session of that PR alone
+  (pr-fix, in the PR's own worktree), which Auto-fix starts at once once it has work, with no wait for a claim, named
+  "<the PR's key> · Fixing #<PR>" ("ABC-121 · Fixing #199"); none of your sessions is picked for it, the story's
+  implementing session neither. That session builds only: plan, code, tests, draft PR, your answers; it hears one
+  line each time a fix session of its story pushes. The PR's merge or close ends its fix session. A long wait (a CI
+  run, a teammate, a rebase check) goes to a background agent (pr-fix, pr-implement; Agent is on the fix session's
+  list), so a message lands at once. PR Watch's messengers are named "PR Watch · to <the key of the session told>".
+  With Build by itself off, or outside the automatic flow, nothing changes: the ticket's session gets them, and
+  Auto-fix starts the ticket's session as before.
+  Why: the maintainer, 2026-10-16, on a story whose one session built the next subtask while it fixed five PRs and
+  missed their answer: "right now they all send prfix to the implementation session, not each own's sessions", "this
+  happens in automatic flow, when a whole ticket implements itself", "name sessions something explicit, like
+  review-API-4818 (the subtask), or give it a better prefix I don't care but this is the idea", and "implementation
+  just has to delegate better".
 - **PR Watch's own sessions may always run its own command; one held by a prompt in its window waits for you.** Every
   session PR Watch starts on code (Auto-fix's, its own fixer, Start on a ticket: bin/devhands.py) gets `--allowedTools`
   for `pr-watch-ctl.sh`, in each spelling a message gives it, so its answers never wait on your settings or on how a
@@ -1033,6 +1052,8 @@ shipped is in `CHANGELOG.md`.
   Send, and a press sent f1 a second time. Auto-fix off: "if it's off no messaging", and a press is yours. Then
   (2026-10-08) "ok" to the mockup in which every open item says who is on it and since when, and an answer 20 min
   late turns red.
+  While a story builds by itself, the PR's session is its own fix session: Send goes there when one runs (the rule "In
+  the automatic flow each PR gets a fix session of its own").
 - **A push the review answering your session reads counts as that head's review.** The review answering your
   session reads a push it announces (`threadread.py start`, in its window), writes its findings as a private review does and records
   them (`threadread.py end`): fixed, new and still open, and the private review

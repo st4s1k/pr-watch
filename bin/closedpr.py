@@ -91,7 +91,8 @@ def refusal(config, repo, number, read=None, others=True):
         return None
     said = f"{repo['name']} #{number} is {gone['word']}."
     ticket = ticket_of(config, repo["name"], number, gone)
-    if not others or not ticket["ticket"]:            # a review, or the PR is its own ticket: no other PR of it
+    if not others or not ticket["ticket"] or ticket.get("fix"):   # a review, or the PR is its own ticket (a fix
+        # session's: bin/fixsession.py): no other PR of it
         return f"{said} Nothing changed."
     elsewhere = open_elsewhere(config, repo["name"], number, ticket["keys"])
     where = f"{ticket['ticket']} in {repo['name']}"

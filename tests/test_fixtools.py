@@ -104,6 +104,10 @@ class FixedList(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertTrue(runs(command, self.allowed, self.denied))
 
+    def test_a_long_wait_goes_to_a_background_agent(self):
+        self.assertIn("Agent", self.allowed, "a CI run or a teammate waited for in a background agent: a message "
+                                             "lands at once")
+
     def test_anything_else_is_refused(self):
         for command in ("git push origin HEAD:main", f"git push --force origin HEAD:{BRANCH}", "git push -f",
                         "git commit -m 'a second commit'", "git reset --hard origin/main", "git rebase origin/main",

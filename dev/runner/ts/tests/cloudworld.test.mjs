@@ -92,3 +92,36 @@ test('the cloud branch: looked for on origin, taken into the item\'s branch, del
   assert.equal(w.remoteSha('cloud/x'), '')
   assert.equal(w.takeCloud('cloud/x', later), false)   // gone: git cannot take it
 })
+
+test('a clone whose origin the cloud cannot reach: the copy named personal is used, and claude starts in a clone of it',
+  (it) => {
+    const { home, repo, wt } = world(it)
+    const copy = join(home, 'copy.git')                // the github.com copy (dev/memory personal-github-copy)
+    git(home, 'clone', '-q', '--bare', join(home, 'origin.git'), copy)
+    git(repo, 'remote', 'add', 'personal', copy)
+    const w = cloudWorld({ t: join(home, 'tools'), lane: 'tools' }, repo, wt)
+    const bin = join(home, 'bin')
+    mkdirSync(bin)
+    writeFileSync(join(bin, 'claude'), `#!/bin/bash\ngit remote get-url origin > "${home}/started-from"\necho "${LINK}"\n`)
+    chmodSync(join(bin, 'claude'), 0o755)
+    const path = process.env.PATH
+    process.env.PATH = `${bin}:${path}`
+    try {
+      assert.deepEqual(w.startCloud('the task'), { link: LINK, why: '' })
+      assert.equal(readFileSync(join(home, 'started-from'), 'utf8').trim(), copy)
+      assert.deepEqual(w.startCloud('again'), { link: LINK, why: '' })   // the clone kept: brought to the copy's main
+    } finally {
+      process.env.PATH = path
+    }
+    const cloud = join(home, 'cloud')                  // the cloud session pushes to the copy, not to origin
+    git(home, 'clone', '-q', copy, cloud)
+    git(cloud, 'checkout', '-q', '-b', 'cloud/y')
+    git(cloud, 'commit', '-q', '--allow-empty', '-m', 'The item')
+    git(cloud, 'push', '-q', 'origin', 'cloud/y')
+    const sha = git(cloud, 'rev-parse', 'HEAD').stdout.trim()
+    assert.equal(w.remoteSha('cloud/y'), sha)
+    assert.equal(w.takeCloud('cloud/y', sha), true)
+    assert.equal(git(wt, 'rev-parse', 'HEAD').stdout.trim(), sha)
+    w.dropCloud('cloud/y', sha)
+    assert.equal(w.remoteSha('cloud/y'), '')
+  })

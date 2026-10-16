@@ -1,6 +1,6 @@
 ---
 name: pr-implement
-description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, asking your user on PR Watch's page when unsure, waiting for their Build it, the smallest change with a test per criterion, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write beyond a comment or a move on its own tickets. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
+description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, asking your user on PR Watch's page when unsure, waiting for their Build it, each criterion's test first and seen failing, then the smallest change, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write beyond a comment or a move on its own tickets. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
 when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer or the word Build it. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
@@ -88,9 +88,9 @@ it: the desktop app's folder has a space).
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
 5. **Plan.** `$CTL step $KEY plan`. Write `$WORK/plan.md` in the shape below: one item per acceptance criterion,
-   with the test that proves it. A criterion you cannot turn into a test is a question, never a guess. Its `Base:`
-   line says your base and why, by the Branch step's rule. Your working notes go in `$WORK/notes.md`. Write nowhere
-   else outside your folder.
+   with the test that proves it, named before its change. A criterion you cannot turn into a test is a question,
+   never a guess. Its `Base:` line says your base and why, by the Branch step's rule. Your working notes go in
+   `$WORK/notes.md`. Write nowhere else outside your folder.
 6. **Wait.** `$CTL step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
    their switch that builds after the plan. A skill of your user's that says to wait for their word here follows
    that: PR Watch's word is the one.
@@ -106,18 +106,28 @@ it: the desktop app's folder has a space).
    A draft that must move to another base (its base PR merged, or the base was wrong): run
    `gh pr edit <number> --base <new base>` first, then push. A push after the change starts the repo's CI; a base
    change alone starts nothing.
-2. **Change.** The smallest change that meets the criteria, in the repo's style. Fix only what the ticket asks:
+   Then steps 2 to 4 for each criterion in turn, in the plan's order.
+2. **Test first.** Write the criterion's test, then run it alone on your base: it fails for the criterion's reason
+   (the behaviour is missing, not a typo or an import). Only then set its status to `test written`.
+   A test that cannot fail first (a config change, a race that does not show on demand) gets the line
+   `  Cannot fail first: <why>` under its `Test:` line in `plan.md`; say it in the PR's description too.
+3. **Change.** The smallest change that makes that test pass, in the repo's style. Fix only what the ticket asks:
    another problem you see goes in the PR's description, never into the change.
-3. **A test per criterion.** Each fails without the change: break the change once and see it fail. Set its
-   criterion's status in `plan.md` as you go: `test written`, then `done`.
-4. **Test.** `$CTL step $KEY test`. The test command PR Watch's first prompt names; none named, the one the repo's CI
+4. **Pass.** Run that test alone again and see it pass; then set its status to `done`.
+
+   **A long build or test run:** one plain command in the background, no `>` or `2>&1`: its task keeps the output.
+   Read it only for `BUILD`, `Tests run:`, `ERROR` and `FAIL`. In step 2, a run meant to fail shows as a failed task:
+   that is fine. A proof that needs many runs (a race: 12, say) is one command that prints one line per run, its
+   number and pass or fail, so you wait once, not 12 times. A "you have not been heard from" reminder while you wait
+   gets one line of where you are, then you wait on.
+5. **Test.** `$CTL step $KEY test`. The test command PR Watch's first prompt names; none named, the one the repo's CI
    workflow runs (`.github/workflows/`). They pass before the PR. Some cannot run here, for want of a config not in
    git, a database or a cache. Then add the line `Tests not run here: <why>` to `plan.md`, and say it in the PR.
    Read the CI workflow too: a test it does not run either (it needs Docker the CI lacks, say) goes in the line
    `Not run by CI: <the tests, why>` in `plan.md`, and under the heading "Not run by CI" in the PR's description.
    PR Watch marks your draft ready only once it is into main with its checks passed. `Not run by CI:` holds it:
    someone runs those tests first.
-5. **Draft PR.** `$CTL step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
+6. **Draft PR.** `$CTL step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
    branch only:
    `git push -u origin HEAD:<your branch>`. Then
    `gh pr create --draft --base <your base> --head <your branch> --title "[$KEY] <summary>" --body-file <file>`,
@@ -125,7 +135,7 @@ it: the desktop app's folder has a space).
    that instead. No Claude or AI line, footer or trailer in the commit message or the
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
    Check the last line of both before you push and create. The same in each reply and push note.
-6. **Then the private review.** PR Watch reviews your draft on My PRs as any PR of your user's. Its findings, a
+7. **Then the private review.** PR Watch reviews your draft on My PRs as any PR of your user's. Its findings, a
    teammate's comment or a failing check come to you as PR Watch's messages: answer and push them by the pr-fix
    skill.
 
@@ -135,8 +145,12 @@ worktree. Work only on the key your first prompt names.
 
 ## plan.md
 
-PR Watch reads this file for the row and the card: keep the shape. A status is one of `planned`, `test written`,
-`done`; one line `  Test: <the test's name>` under each criterion.
+PR Watch reads this file for the row and the card: keep the shape. The card reads only the lines "Repo:",
+"Why this repo:", "Also needs:", "Tests not run here:" and "Not run by CI:", and the criteria, each
+"- [planned|test written|done] <criterion>" with "  Test:" on the line under it. Beyond those, any other line or
+section is free, but no line outside the criteria starts with "- [planned]", "- [test written]" or "- [done]": the
+card would read it as one. A status is one of the three: `planned`; `test written` means written, run alone on your
+base and seen failing; `done` means it passes with the change. Each criterion names its test before its change.
 
 ```markdown
 # ABC-123 · Cancel a pending order
@@ -154,10 +168,14 @@ Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
   Test: OrderCancelTest.cancelsAPendingOrder
 - [test written] Cancelling a shipped order is refused with 409.
   Test: OrderControllerIT.refusesAShippedOrder
+- [done] Two clicks on Cancel cancel the order once.
+  Test: OrderLockTest.cancelsOnceUnderTwoClicks
+  Cannot fail first: the race does not show on demand; 12 runs passed with the change
 ```
 
-Leave out `Also needs:`, `Tests not run here:` and `Not run by CI:` when they do not apply. A `## Posted` section
-comes last, only once you posted something your user's answer asked for (rule 6): one line each, where and the text.
+Leave out `Also needs:`, `Tests not run here:`, `Not run by CI:` and `Cannot fail first:` when they do not apply. A
+`## Posted` section comes last, only once you posted something your user's answer asked for (rule 6): one line each,
+where and the text.
 
 ## Every PR Watch part you work with
 
@@ -186,7 +204,8 @@ Nothing else is written anywhere.
 - **`gh pr create` without `--draft` asks the team for a review.** Your PR is always a draft: your user or their Ready
   switch marks it ready.
 - **`git push` with no branch named can push to a branch you did not make.** Always `origin HEAD:<your branch>`.
-- **A test that passes before the change proves nothing.** Break the change once and see the test fail.
+- **A test that passes before the change proves nothing.** Write it first and see it fail on your base, for the
+  criterion's reason, before you change anything.
 - **The reference repos' folders hold your user's own branch and edits.** Read them only through `refs.py`, never with
   Read, Grep or cat.
 - **A status word other than the three is not read.** The card leaves that criterion out. One with no `Test:` line

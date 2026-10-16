@@ -5,6 +5,10 @@ session starts with. Back to [Configuration](../README.md) or the [README](../..
 The switches themselves sit in the flow at the top of the **My tickets** tab: **Plan**, **Build** and **Ready**
 ([The dashboard → My tickets](../../using/README.md)).
 
+While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
+like `ABC-121 · Fixing #199`. The PR's findings, teammates' comments and failing checks go there, never to the story's
+implementing session, which only builds and hears one line on each push. The PR's merge ends its fix session.
+
 Open it with ⚙, or the link `#settings/tickets`.
 
 ![Settings, Tickets](settings-tickets.png)

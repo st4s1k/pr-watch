@@ -263,6 +263,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/fixhold.py` | `bin/devsession/` | the dev session |
+| `bin/fixsession.py` | `bin/devsession/` | the dev session |
 | `bin/fixplace.py` | `bin/thread/` | the threads, the rest |
 | `bin/fixtools.py` | `bin/guard/` | the guard, the rest |
 | `bin/follow.py` | the host | wave 3 (the watcher) |
@@ -368,6 +369,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/ticketmine.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketread.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketroot.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketnames.py` | `bin/devsession/` | the dev session |
 | `bin/ticketsession.py` | `bin/devsession/` | the dev session |
 | `bin/ticketstart.py` | `bin/tickets/` | tickets, the rest |
 | `bin/tiekey.py` | `bin/devsession/` | the dev session |

@@ -1,0 +1,19 @@
+---
+name: auto-mode-refusals
+description: "release.sh allowed since 2026-10-16 17:40 (rule Bash(bin/release.sh:*)); Jira writes for ticket sessions refused; remote cloud branch deletes work"
+metadata:
+  node_type: memory
+  type: reference
+  originSessionId: 50a049d0-202a-40ba-b9e0-b79c37395c3a
+  modified: 2026-10-16T11:16:10.481Z
+---
+
+In this repo's auto mode (2026-10-16):
+- `bin/release.sh` runs: the maintainer added the allow rule `Bash(bin/release.sh:*)` (.claude/settings.json). Run it
+  as `bin/release.sh vX.Y.Z` from the clean worktree ../pr-watch-work/release (this checkout has dev notes uncommitted).
+- `git push personal --delete cloud/...` now goes through (refused in the morning).
+- Jira writes on a ticket session's behalf (jira-comment.py) are refused, even on the maintainer's yes: give the
+  maintainer the `! python3 ~/.claude/skills/jira-ticket/jira-comment.py …` line to run.
+
+Pushing a landed commit to main (`git push origin <branch>:main`) is allowed. Remote Control (/rc) was hidden while
+~/.claude/settings.json set ANTHROPIC_BASE_URL to the rtk proxy; rtk was removed 2026-10-16 ([[rtk-removed]]).

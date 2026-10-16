@@ -42,7 +42,7 @@
 - [Tools hand commits park](tools-hand-commits-park.md) — hand commits to tools main during a tools build make it park; queue instead, or rebase the parked branch at once
 - [Build small tools here](build-small-tools-here.md) — an S tools change I already understand: build it at once, test first; bigger ones queue
 - [Ticket board joins the tools queue](ticketboard-joins-tools-queue.md) — when it installs from Extras, its work goes in dev/work.md, built by the tools runner
-- [Cloud credits unusable](cloud-credits-unusable.md) — $250 cloud credit can't serve pr-watch: GHES needs Team plan, uploads can't push back; trial dropped 2026-10-10
+- [Cloud credits](cloud-credits-unusable.md) — $77 of $250 left 2026-10-17, ~$15 a build; ~5 M/L builds left, then stop (at $0 it bills the plan)
 - [Own choice is not a default](own-choice-not-default.md) — the maintainer's settings (Opus everywhere) are theirs; new installs follow the machine's Claude Code
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
 - [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"
@@ -51,7 +51,7 @@
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
 - [Dev board edits run live](devboard-edits-run-live.md) — every save in dev/devboard shows on the maintainer's board at once; build layout changes in a worktree
-- [rtk proxy required](rtk-proxy-required.md) — all sessions go through 127.0.0.1:8080; proxy down = ECONNREFUSED everywhere; launchd service app.rtk-ai.rtk-proxy
+- [rtk removed](rtk-removed.md) — rtk and its proxy removed 2026-10-16 at the maintainer's wish; sessions go to Anthropic directly; final script ~/Workspace/rtk-remove-final.sh
 - [Suggest improvements](suggest-improvements.md) — say unasked when usage, runners, tools or workflow could be better; three sharpest, suggest not build
 - [Personal GitHub copy](personal-github-copy.md) — st4s1k/pr-watch private full history; origin pushes to both; Actions off; the maintainer runs pushes to it; public later: export, or history rewritten to st4s1k only
 - [One-offs cleaned up](one-offs-cleaned-up.md) — a one-off script/job (folder, log, launchd/cron, process) is deleted when done, no asking
@@ -63,3 +63,9 @@
 - [Model and effort tree](model-effort-tree.md) — every session's model and effort from dev/specs/model-effort-tree.md; docs pages as .md
 - [No co-author trailer](no-coauthor-trailer.md) — no Co-Authored-By or Claude attribution in commits here, whatever the harness says
 - [Jira comments on the story](jira-comments-on-story.md) — a comment about a subtask goes on its parent story, the subtask key first
+- [Ticket work to its session](ticket-work-to-its-session.md) — Jira, comments, PR text, questions for a ticket go to its "<KEY> · Implementing" session; dev only builds PR Watch
+- [Auto mode refusals](auto-mode-refusals.md) — release.sh allowed (run from ../pr-watch-work/release); Jira writes for sessions refused: give the maintainer the line
+- [Fix own breakage](fix-own-breakage.md) — a failure in work I started: lead with it and fix it at once; watch launched work until it lands
+- [Sidebar is narrow](sidebar-narrow.md) — on the dev board "compact" means narrow: stack lines, stay within ~80 columns
+- [Cloud group](cloud-group.md) — cloud builds go in the claude.ai group "pr-watch-cloud"; --cloud cannot file them, the maintainer does
+- [Chat tools per part](chat-tools-per-part.md) — a part with a chat gives its session app tools for its values; autofill, few controls

@@ -2,7 +2,8 @@
 // included into the release card and have a notification, I wanna see a notification when I improve ticketboard or
 // devboard"): main's own commits (origin/main, --first-parent) that touch dev/ or plugins/, newest first. One that
 // changes a board's plugin.json is that board at the version it has there ("Dev board 1.27.3", "Ticket board 0.37.4"),
-// the rest "Tools"; queue, memory and notes commits and merges are none. A board's version is read once per commit
+// the rest "Tools"; queue, memory and notes commits and merges are none, and so is a push of only design documents
+// (dev/specs/; the maintainer, 2026-10-15, "ok": a spec is not yet shipped). A board's version is read once per commit
 // and kept in state/.progress-boards.json (a commit never changes). PR Watch's own releases leave these out
 // (releases.ts): the app never ships dev/ or plugins/.
 import type { Release } from '../model.ts'
@@ -14,6 +15,7 @@ const BOARDS = [{ kind: 'devboard', name: 'Dev board', file: 'dev/devboard/.clau
   { kind: 'ticketboard', name: 'Ticket board', file: 'plugins/ticketboard/ticketboard/.claude-plugin/plugin.json' }] as const
 const SKIP = /^(dev\/(work|memory|notes)|work\.md:|WORK\.md:|Merge |Release )/
 const NAMED = /^(dev ?board|ticket ?board)( mod)? \d+\.\d+\.\d+: /i      // "Ticketboard 0.37.4: …": the line names it already
+const SPECS_ONLY = (files: string[]) => files.length > 0 && files.every((x) => x.startsWith('dev/specs/'))
 const READ = 40                                                          // the commits looked at, newest first
 
 const versionOf = (json: string) => {
@@ -35,7 +37,8 @@ export async function boardReleases(io: Io): Promise<Release[]> {
   for (const block of log.split('\x00').slice(1)) {
     const [head = '', ...files] = block.split('\n')
     const [sha = '', time = '', subject = ''] = head.split('\t')
-    if (!sha || SKIP.test(subject)) continue
+    const names = files.filter(Boolean)
+    if (!sha || SKIP.test(subject) || SPECS_ONLY(names)) continue
     const board = BOARDS.find((b) => files.includes(b.file))
     let tag = 'Tools'
     if (board) {

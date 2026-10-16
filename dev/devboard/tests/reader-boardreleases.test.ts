@@ -11,6 +11,7 @@ import { fakeIo } from './world.ts'
 const DB = 'dev/devboard/.claude-plugin/plugin.json'
 const TB = 'plugins/ticketboard/ticketboard/.claude-plugin/plugin.json'
 const LOG = ['\x00s5\t2026-10-07T11:50:00+03:00\tA release\'s notification names main\'s own commits only', '', DB, 'dev/devboard/hooks/x.ts',
+  '\x00s6\t2026-10-07T11:55:00+03:00\tSpec: each runner plans on Opus', '', 'dev/specs/a.md', 'dev/specs/b.md',
   '\x00s4\t2026-10-07T11:40:00+03:00\tdev/memory: the move shipped', '', 'dev/memory/a.md',
   '\x00s3\t2026-10-07T11:30:00+03:00\tTicketboard 0.37.4: a check is read every minute', '', TB,
   '\x00s2\t2026-10-07T10:00:00+03:00\tBuilders write each test first', '', 'dev/runner/ts/buildloop.ts',

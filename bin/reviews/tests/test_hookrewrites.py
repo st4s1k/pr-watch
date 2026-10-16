@@ -20,6 +20,20 @@ call = json.load(sys.stdin)
 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecisionReason": "wrapped",
     "updatedInput": dict(call["tool_input"], command="wrapped " + call["tool_input"]["command"])}}))
 """
+RTK = """import json, sys
+call = json.load(sys.stdin)
+command = call["tool_input"]["command"]
+print(json.dumps({} if command.startswith("rtk ") else {"hookSpecificOutput": {"hookEventName": "PreToolUse",
+    "updatedInput": dict(call["tool_input"], command="rtk " + command)}}))
+"""                                                    # rtk's own hook: it leaves a command already given to rtk alone
+SHORTENER = """#!/bin/sh
+if [ "$1" = bypass ]; then shift; exec "$@"; fi
+"$@" | awk 'NR <= 2 { print; next } !cut { print "..."; cut = 1 }'
+"""                                                    # rtk: three lines and more come back cut, unless bypassed
+FETCH = """#!/bin/sh
+printf '<item><key>%s</key>\\n<description>\\n1. Drops a message older than a day.\\n' "$1"
+printf '2. Logs its id.\\n</description></item>\\n'
+"""
 IDLE = "import sys; sys.stdin.read(); print('{}')"
 LISTS = ["--allowedTools", "Read", "Bash(git *)", "Bash(~/.claude/skills/jira-ticket/*)", "--disallowedTools",
          "Bash(git push *)", "Edit"]
@@ -82,6 +96,59 @@ class Rewrites(unittest.TestCase):
         self.person_has(PREFIXER.replace('"wrapped " + call["tool_input"]["command"]',
                                          'call["tool_input"]["command"] + " | head"'))
         self.assertEqual(hookrewrites.prefixes(), [])
+
+
+class Bypass(unittest.TestCase):
+    """rtk shortens what a command prints, so a ticket read through its hook came back with `...` in place of its
+    criteria; `rtk bypass <command>` prints it whole, and the lists allow it as they allow the command."""
+
+    setUp, person_has = Rewrites.setUp, Rewrites.person_has
+
+    def test_a_prefix_with_a_bypass_adds_the_bypassed_twin_too_and_says_how_to_bypass(self):
+        self.person_has(RTK)
+        self.assertEqual(hookrewrites.twinned(LISTS), [
+            "--allowedTools", "Read", "Bash(git *)", "Bash(rtk git *)", "Bash(rtk bypass git *)",
+            "Bash(~/.claude/skills/jira-ticket/*)", "Bash(rtk ~/.claude/skills/jira-ticket/*)",
+            "Bash(rtk bypass ~/.claude/skills/jira-ticket/*)", "--disallowedTools", "Bash(git push *)",
+            "Bash(rtk git push *)", "Bash(rtk bypass git push *)", "Edit"],
+            "a refused `git push` stays refused bypassed")
+        self.assertEqual(hookrewrites.twinned(["--allowedTools", "Bash(rtk git *)"]),
+                         ["--allowedTools", "Bash(rtk git *)"], "a twin gets no twin")
+        self.assertEqual(hookrewrites.bypass(), "rtk bypass ")
+
+    def test_no_bypass_without_a_hook_or_for_a_prefix_with_none_known(self):
+        self.assertEqual(hookrewrites.bypass(), "", "no settings.json")
+        self.person_has(PREFIXER)
+        self.assertEqual(hookrewrites.bypass(), "")
+
+    def test_a_session_whose_hook_shortens_every_command_still_reads_the_ticket_whole(self):
+        """Item: "A background pass reads the ticket cut short when a hook of yours has rtk shorten command output"."""
+        from myprs import api as myprs
+        fetch = myprs.fetch_starts(lambda path: [])[0]  # as the prompt and the lists write it
+        self.person_has(RTK)
+        tools = os.path.join(self.folder, "bin")
+        os.makedirs(os.path.join(tools))
+        for name, source in (("rtk", SHORTENER), ("jira-fetch.sh", FETCH)):
+            with open(os.path.join(tools, name), "w") as out:
+                out.write(source)
+            os.chmod(os.path.join(tools, name), 0o755)
+        path = f"{tools}:{os.environ['PATH']}"
+        with mock.patch.dict(os.environ, {"PATH": path}):
+            line = myprs.criteria_lines(("ABC-7", "branch"), {}, before=hookrewrites.bypass())[0]
+        command = line.split("ticket's text: ", 1)[1].split(" prints it", 1)[0]
+        self.assertEqual(command, f"rtk bypass {fetch} ABC-7")
+        hook = [hook for hook in hookrewrites.bash_hooks()][0]
+        self.assertEqual(hookrewrites.prefix_of(hook, command, path), "", "the hook leaves the bypassed read alone")
+        rules = hookrewrites.twinned(["--allowedTools", f"Bash({fetch} *)",
+                                      "--disallowedTools", f"Bash({fetch} * *)"], path)
+        allowed, denied = rules[1:rules.index("--disallowedTools")], rules[rules.index("--disallowedTools") + 1:]
+        self.assertIn(f"Bash(rtk bypass {fetch} *)", allowed, "the bypassed read is on the list")
+        self.assertIn(f"Bash(rtk bypass {fetch} * *)", denied, "into a file it stays refused")
+        run = lambda words: hookrewrites.commands.outside(   # noqa: E731
+            ["/bin/sh", "-c", words.replace(fetch, os.path.join(tools, "jira-fetch.sh"))],
+            timeout=5, env=dict(os.environ, PATH=path)).stdout
+        self.assertIn("...", run(f"rtk {fetch} ABC-7"), "the hook's shortening, unbypassed")
+        self.assertIn("2. Logs its id.", run(command), "the read comes back whole")
 
 
 if __name__ == "__main__":

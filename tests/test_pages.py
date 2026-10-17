@@ -3518,7 +3518,7 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
-                         ["General", "Checking", "Reviews", "My PRs", "Tickets", "Repos & rules", "Jira & references",
+                         ["General", "Checking", "Reviews", "My PRs", "Tickets", "Repos & rules", "Jira",
                           "Updates", "Claude Code", "Phone", "Advanced"])
         self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
                          "1 session at once", "what the section holds (ui/settingssum/)")
@@ -3536,8 +3536,8 @@ class Pages(unittest.TestCase):
             "mine": ["auto_fix.new_prs", "ask_again.on", "post_every_reply.on", "auto_merge.method"],
             "tickets": ["instrField", "tickets.in_progress_at_start", "tickets.ask_reviewers", "tickets.testing_statuses",
                         "tickets.at_once", "mySessionField"],
-            "repos": ["repoField", "rulesField"],
-            "jira": ["jira_site", "jira_team", "tickets_dir", "reference_repos"],
+            "repos": ["repoField", "reference_repos", "rulesField"],
+            "jira": ["jira_site", "jira_team", "tickets_dir"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
             "claude": ["session_list", "permField"],
             "phone": ["phoneField"],
@@ -3589,7 +3589,8 @@ class Pages(unittest.TestCase):
             page.call("Input.insertText", {"text": text})
             return page.js(found)
         jira = search("Jira")
-        self.assertEqual(jira[0], ["Jira & references", ["Jira site", "Jira team", "Tickets folder", "Reference repos"]])
+        self.assertEqual(jira[0], ["Jira", ["Jira site", "Jira team", "Tickets folder"]])
+        self.assertEqual(search("Reference repos"), [["Repos & rules", ["Reference repos"]]], "found in Repos & rules")
         hits = dict(search("notifications"))
         self.assertIn("Notifications", hits["Checking"], "found under its section's name")
         self.assertNotIn("Reference repos", sum(hits.values(), []))
@@ -4706,6 +4707,9 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         lines = "[...document.querySelectorAll('#refState > div')].map(line => line.textContent)"
         page.wait(f"{lines}.length === 2")
+        self.assertEqual(page.js("(f => [f.closest('.cfgsec').dataset.sec, f.previousElementSibling.id, f.nextElementSibling.id,"
+                                 " !!f.querySelector('#refState #refFetch')])(document.getElementById('f_reference_repos').closest('.field'))"),
+                         ["repos", "repoField", "rulesField", True], "in Repos & rules, under the watched repos")
         shown = page.js(lines)                            # 5 min, or 6 once the page takes over 30 s to get there
         self.assertRegex(shown[0], rf"^architecture fetched [56] min ago · main at {first}$")
         self.assertRegex(shown[1], rf"^platform fetched [56] min ago · main at {kept}$")

@@ -30,7 +30,7 @@ def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[
            jira_site: str = "", more: str = "", ctl_words: Sequence[str] = (), jira_keys: Sequence[str] = ()) -> Dict:
     """What a session may: write in `folders`, the temp folders and the memory folder Claude Code gives the first
     folder, the one it starts in (guard/memory.py), and nowhere else under Claude Code's config folder; push to `branches` or a branch with one of
-    `keys` in its name; `jira_site` (Settings › Jira & references) is where it never writes. `more`: the file of
+    `keys` in its name; `jira_site` (Settings › Jira) is where it never writes. `more`: the file of
     what PR Watch gives it after its launch (grown()). `ctl_words`: the only words of pr-watch-ctl.sh it may run
     (ctlcall.py); none: every word. `jira_keys`: the ticket's family a ticket's session comments on and moves
     (guard/jira.py); none: no Jira write at all."""

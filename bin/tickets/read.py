@@ -31,7 +31,7 @@ SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 SOURCE, FAILED = "Jira", "My tickets' read of Jira failed"
 FAMILY = "My tickets' read of your stories failed"     # the family search: the rows stay, grouped as before
 AGAIN = "My tickets keeps its last read; the next check reads Jira again."
-LOGIN = "Check the Jira site, email and token in Settings › Jira & references."
+LOGIN = "Check the Jira site, email and token in Settings › Jira."
 
 
 def path(state_dir: str) -> str:

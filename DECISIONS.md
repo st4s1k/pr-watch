@@ -65,12 +65,15 @@ shipped is in `CHANGELOG.md`.
   is the sheet's Save, with its checks.
   Why: the maintainer: "when I click outside the settings popup I want to see a save button as well, cause it's a
   long settings popup ... to scroll down to the bottom and save".
-- **Settings is in sections with a sidebar.** General, Checking, Reviews, Repos & rules, Jira & references, Updates,
-  Claude Code, Phone, then Advanced apart; one section at a time, a search over all of them, one line of help per
+- **Settings is in sections with a sidebar.** General, Checking, Reviews, Repos & rules, Jira, Updates,
+  Claude Code, Phone, then Advanced apart; Reference repos are in Repos & rules, under the watched repos, and Jira
+  holds only the Jira site, the Jira team and the tickets folder; one section at a time, a search over all of them, one line of help per
   field with More, the Save bar pinned with the sections it changes. Below 700 px: the list of sections (each with a
   line of what it holds), then one section with "‹ Settings" back. `#settings/<section or key>` opens there.
   Why: the maintainer: "anything about improving the layout of the settings to be more intuitive?", picked the
-  sidebar; then "there should be a different display for phone settings, those we agreed on are good on desktop".
+  sidebar; then "there should be a different display for phone settings, those we agreed on are good on desktop";
+  then (2026-10-15) "jira and references should be split, you have repo stuff in jira settings tab, move the
+  references to somewhere relevant in settings".
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".
@@ -2399,7 +2402,7 @@ shipped is in `CHANGELOG.md`.
   active sprint, "Sprint 42 · ends Wed 14 Oct · 9"; a closed sprint does not count; then the fold "Later · Sprint 43
   and backlog · 3", closed. A row: key, title, status, points, priority, and your PR on it ("PR #194 · on My PRs",
   a link to its card) or your session on it. No login: "Connect Jira to see your tickets." with a button to
-  Settings › Jira & references. Jira down: the last read greyed, "Jira did not answer at 14:46", and an error in
+  Settings › Jira. Jira down: the last read greyed, "Jira did not answer at 14:46", and an error in
   the Errors panel. On a phone: key, title, what happens now. The read writes nothing to Jira. A plugin: `bin/tickets/`,
   with Jira reached through `core/jira.py` (the host's `jira`); its part `ui/mytickets/` is not in the page and
   loads when the tab opens (`dashboard/pages.py` `LATER`, `GET /api/later`); the page grows about 4 KB (its tab, the

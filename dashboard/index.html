@@ -2495,8 +2495,8 @@ const SECTIONS = [
   ["reviews", "Reviews", "What a review does by itself, and how much of your plan it may use."],
   ["mine", "My PRs", "What happens to your own PRs by itself."],
   ["tickets", "Tickets", "What happens to your Jira tickets by itself."],
-  ["repos", "Repos & rules", "The repos you watch, and what a review may do per repo or author."],
-  ["jira", "Jira & references", "Where the review skills read tickets, decisions and contracts."],
+  ["repos", "Repos & rules", "The repos you watch, the ones reviews read for decisions and contracts, and what a review may do per repo or author."],
+  ["jira", "Jira", "Where Claude reads your Jira tickets and keeps its notes on them."],
   ["updates", "Updates", "How new releases of PR Watch come in."],
   ["claude", "Claude Code", "What a Claude session you open yourself gets from pr-watch."],
   ["phone", "Phone", "Your PRs and their buttons on your phone, on the same Wi-Fi."],
@@ -2518,7 +2518,7 @@ const FIELDS = [
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
   ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional.", "jira"],
   ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records.", "jira"],
-  ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "jira"],
+  ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "repos"],
   ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage), but for the authors a rule in Repos & rules turns on; a background pass already running finishes (Stop on its card ends it).", "reviews"],
   ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
   ["suggest_conflicts", "Suggest how to resolve conflicts with main", "checkbox", "A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution; the author decides. Your own PRs: on their My PRs card, nothing on GitHub. pr-watch finds the conflicts itself when main moves, at no usage; only a conflict starts a short pass, once per conflict, counted toward the daily limit. The comment goes when the conflict does. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
@@ -2657,6 +2657,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   $("cfgForm").innerHTML = SECTIONS.map(([id, name, sub]) => `<section class="cfgsec" id="sec_${id}" data-sec="${id}" aria-labelledby="sh_${id}">`
     + `<h3 id="sh_${id}" tabindex="-1">${esc(name)}</h3><div class="secsub">${esc(sub)}</div>`
     + FIELDS.filter(f => f[4] === id).map(field).join("") + (extra[id] || "") + `</section>`).join("");
+  $("repoField").after($("f_reference_repos").closest(".field"));   // Repos & rules: the watched repos, the reference repos, the rules
   $("f_title").closest(".field").after(THEME_FIELD);   // General: the title, the theme (kept in ui.json), the GitHub account
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   drawNav();

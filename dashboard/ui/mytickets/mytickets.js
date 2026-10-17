@@ -1,7 +1,7 @@
 // ---------- My tickets: your Jira tickets, one line each, grouped by where the work is ----------
 // A plugin's part: bin/tickets/ reads Jira and writes every word; ui/tickettab/ fetches this file the first time the
 // tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
-// last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira & references), with a Jira
+// last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira), with a Jira
 // login the flow (ui/mineflow/'s stepper: Plan, Build, Ready, "then My PRs: Review, Fix, Push, Merge"), then the
 // groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, no sprint"), or a fold,
 // closed until you open it and open after a reload once you did (a sprint's Done, each future and past sprint,
@@ -116,7 +116,7 @@ const myTickets = (() => {
     return [top, ...(open ? g.rows.flatMap(r => row(r, t)) : [])];
   };
 
-  // answer: GET /api/tickets; onSettings: Settings › Jira & references; onAct(key, act, more): the press ("start",
+  // answer: GET /api/tickets; onSettings: Settings › Jira; onAct(key, act, more): the press ("start",
   // "build", "answer" with {text}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first

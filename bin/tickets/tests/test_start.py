@@ -304,6 +304,7 @@ class Sweep(Setup):
         start.sweep(kit, self.state, self.acts)
         kept = starts.kept(self.state)
         self.assertEqual((kept["ABC-8"]["state"], kept["ABC-8"]["error"]), ("ended", "exited with status 1"))
+        self.assertTrue(kept["ABC-8"]["crashed"], "its window ended without Stop or a merge")
         self.assertEqual((kept["ABC-9"]["state"], kept["ABC-9"]["error"]), ("failed", "its start did not finish"))
         self.assertEqual(kit.lines, ["ABC-8: PR Watch's session on it ended: exited with status 1",
                                      "ABC-9: PR Watch's session on it failed: its start did not finish"])

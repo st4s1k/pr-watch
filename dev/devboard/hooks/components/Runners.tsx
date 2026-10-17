@@ -3,7 +3,8 @@
 // "wrap em in a card, as well as" the settings, "and all of them in a card together, so one card contains two
 // cards"). Its title line ends with the buttons that were the top line's (the maintainer: "and put pause/stop in the
 // top right corner vis-a-vis RUNNERS label"): Pause (or Resume) and Stop; once stopped by you only Start, and while it
-// stops all three (Stop again, to stop now; Start, to go on). An EdgeCard: its title words have a hit layer of their
+// stops all three (Stop again, to stop now; Start, to go on). NOW's runner lines have their own Pause and Session, the
+// In flight cards' (Now.tsx). An EdgeCard: its title words have a hit layer of their
 // own (a click folds it, folds.ts), the two cards theirs; its buttons take their own clicks
 import type { BoardData } from '../model.ts'
 import { inside } from '../ui/Card.tsx'
@@ -13,7 +14,7 @@ import type { BoardActions } from './Board.tsx'
 import { Now } from './Now.tsx'
 import { SessionSettings } from './SessionSettings.tsx'
 
-type On = Pick<BoardActions, 'pause' | 'stop' | 'start' | 'setting'>
+type On = Pick<BoardActions, 'pause' | 'stop' | 'start' | 'setting' | 'session'>
 type RunnersProps = { data: BoardData; width: number; on: On }
 
 // The title line's buttons, by what runs: [ Pause ] [ Stop ], stopping [ Pause ] [ Stop ] [ Start ], stopped [ Start ]
@@ -29,7 +30,7 @@ export function Runners({ data: d, width, on }: RunnersProps) {
   const iw = inside(width)
   return (
     <EdgeCard key="runners" width={width} head={<EdgeHead card="runners" title="runners" width={iw} buttons={runnerButtons(d, on)} />}>
-      <Now data={d} width={iw} />
+      <Now data={d} width={iw} onPause={on.pause} onSession={on.session} />
       <SessionSettings data={d} width={iw} onSet={on.setting} />
     </EdgeCard>
   )

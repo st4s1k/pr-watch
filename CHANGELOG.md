@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.177.4 · 2026-10-17
 
 ### Docker in PR Watch's sessions asks nothing
 - **Fixed** macOS no longer asks "tmux would like to access data from other apps" when a PR Watch session runs Docker.

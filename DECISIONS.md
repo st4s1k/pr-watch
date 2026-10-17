@@ -3370,3 +3370,9 @@ shipped is in `CHANGELOG.md`.
   starts it. The row then says who is on it.
   Why: the maintainer, 2026-10-13: "I think your picks are reasonable" (Solve sends it to your session to rebase and
   fix). The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.
+- **A PR's one-line row starts with its number in a column of its own**: the caret, "#97 ↗" (62 px, tabular
+  figures, the same in every band so the numbers line up), the title, the repo's name (84 px, cut only past it), the
+  state, the time. A narrow band keeps the number first and leaves the repo out.
+  Why: the maintainer, 2026-10-13: "would be nice PR links to be in a column", then "I like C, easy to scan fast PR
+  numbers, especially if you already know them" (mockups/pr-number-column, panel C). The page grows 243 bytes:
+  `dashboard_bytes` raised by that much.

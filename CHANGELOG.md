@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A PR's one-line row starts with its number, "#97 ↗", in a column of its own; the repo's name follows the title, whole
+- **Changed** In a long band, a PR's one-line row starts with its link, "#97 ↗", in a column of its own. The numbers
+  line up down the page in every band.
+- **Changed** The repo's name follows the title in its own column, whole for most names. A name is cut with "…" only
+  past 84 px.
+- **Changed** A narrow band, on a phone or in a two-column window, now shows the number before the title. It still
+  leaves the repo out.
+
 ### A conflict's row on a My PRs card has Solve: your session on the PR's ticket, or PR Watch's own, rebases and fixes it
 - **Added** A conflict's row on a My PRs card has **Solve**. It hands the conflict to your session on the PR's
   ticket as a change. The change says: rebase on main, fix the conflicts, run the tests, push with a lease. It names

@@ -921,8 +921,8 @@ class Components(ReadOnly):
                        " getComputedStyle(r).gridTemplateColumns.split(' ').length, r.getBoundingClientRect().height < 40])"
                        "(document.getElementById('pr-web-200'))")
         url = page.js("state.repos.find(r => r.name === 'web').prs.find(p => p.number === 200).url")
-        self.assertEqual(line, ["PR 200", "web#200 ↗", "Waiting on the author", "m-idle", True, None, ["BUTTON", "false", "Open web #200"],
-                                [f"pnum {url}"], ["caret", "fcaret", "otitle"], 5, True])
+        self.assertEqual(line, ["PR 200", "#200 ↗", "Waiting on the author", "m-idle", True, None, ["BUTTON", "false", "Open web #200"],
+                                [f"pnum {url}"], ["caret", "fcaret", "onum"], 6, True])
         opened = page.js("setLong(), document.getElementById('pr-web-202').click(), (c => [c.classList.contains('card'),"
                          " !!c.querySelector('.prow .byline'), document.activeElement === c.querySelector('.prow > .caret'),"
                          " c.querySelector('.prow > .caret').getAttribute('aria-expanded'), c.querySelector('.pwhat > .fcaret.on') !== null,"
@@ -952,8 +952,46 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"setLong(2, 2), {self.KINDS}"), [["card"] * 2, ["line"] * 2],
                          "a phone's width: one line each, also two; Your turn keeps two lines")
         self.assertEqual(page.js("[document.documentElement.scrollWidth <= document.documentElement.clientWidth,"
-                                 " getComputedStyle(document.querySelector('#pr-web-200 .onum')).display]"), [True, "none"],
-                         "nothing runs off; the repo and number are the card's")
+                                 " getComputedStyle(document.querySelector('#pr-web-200 .orepo')).display]"), [True, "none"],
+                         "nothing runs off; the repo is the card's")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_line_starts_with_its_number_in_a_column_of_its_own_and_the_repo_follows_the_title_whole(self):
+        """Item: "A PR's one-line row starts with its number, "#97 ↗", in a column of its own; the repo's name follows
+        the title, whole" (mockups/pr-number-column, panel C; the maintainer, 2026-10-13: "I like C"). In a band of
+        PRs from repos of different name lengths every row's link starts at one x, the title after it, the repo's
+        name whole; a click on the title or the repo opens the card, one on the link does not; at 390 px the number
+        is first and no repo shows."""
+        page = self.dashboard()
+        page.js(self.LONG)
+        names = "['web', 'billing', 'auth', 'orders-api', 'web', 'billing']"
+        set_mixed = f"setLong(), state.repos.find(r => r.name === 'web').prs.filter(p => p.turn === 'author').forEach((p, i) => p.repo = {names}[i]), renderPrs()"
+        rows = page.js(f"{set_mixed}, [...document.querySelectorAll('#prs > .band.author > .onerow')].map(r => (n => (t => (o => ["
+                       " Math.round(n.getBoundingClientRect().left), n.getBoundingClientRect().right <= t.getBoundingClientRect().left,"
+                       " t.getBoundingClientRect().right <= o.getBoundingClientRect().left, o.textContent, o.scrollWidth <= o.clientWidth])"
+                       "(r.querySelector('.orepo')))(r.querySelector('.otitle')))(r.querySelector('.onum')))")
+        self.assertEqual(len(rows), 6)
+        self.assertEqual({row[0] for row in rows}, {rows[0][0]}, "every row's link starts at one x")
+        self.assertTrue(all(row[1] and row[2] for row in rows), "the number, then the title, then the repo")
+        self.assertEqual([row[3] for row in rows], ["web", "billing", "auth", "orders-api", "web", "billing"])
+        self.assertTrue(all(row[4] for row in rows), "each repo's name whole")
+        first = page.js(f"{set_mixed}, document.querySelector('#prs > .band.author > .onerow').id")
+        self.assertTrue(page.js(f"{set_mixed}, document.querySelector('#{first} .otitle').click(), document.getElementById('{first}').classList.contains('card')"),
+                        "a click on the title opens the card")
+        second = page.js(f"{set_mixed}, document.querySelectorAll('#prs > .band.author > .onerow')[1].id")
+        self.assertTrue(page.js(f"{set_mixed}, document.querySelector('#{second} .orepo').click(), document.getElementById('{second}').classList.contains('card')"),
+                        "a click on the repo opens the card")
+        third = page.js(f"{set_mixed}, document.querySelectorAll('#prs > .band.author > .onerow')[2].id")
+        self.assertTrue(page.js(f"{set_mixed}, (a => (a.addEventListener('click', e => e.preventDefault()), a.click()))"
+                                f"(document.querySelector('#{third} a.pnum')), document.getElementById('{third}').classList.contains('onerow')"),
+                        "a click on the link opens GitHub, not the card")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True})
+        self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride", {}))
+        page.wait("innerWidth === 390 && document.querySelectorAll('#prs > .band.author > .onerow').length > 0")
+        narrow = page.js(f"{set_mixed}, (r => [[...r.children].filter(c => getComputedStyle(c).display !== 'none' && !c.matches('.caret, .fcaret'))[0].className,"
+                         " getComputedStyle(r.querySelector('.orepo')).display, r.querySelector('.onum').textContent])"
+                         "(document.querySelector('#prs > .band.author > .onerow'))")
+        self.assertEqual(narrow[:2], ["onum", "none"], "a phone: the number first, no repo")
         self.assertEqual(page.errors(), [])
 
     # the boxes that cut the mark q finds within its glow (a 3 px ring and a 10 px blur: 13 px): each box from the

@@ -65,26 +65,28 @@
   .pstate .pill svg:last-child:not(:first-child) { opacity: .7; }   /* the link out */
   .pstate .bgline { gap: 0 6px; font-size: 12.5px; }
 
-  /* one line per PR, in a long band (ui/bandfold/): the caret, the title, the repo and number, the state's words, the
-     time. The picked mockup's values (mockups/layouts-picked, panel 3, extra.css: .lp-one, .lp-rn); its columns and
-     the caret's, mockups/carets, column A (extra.css: .onerow:has(.ok-car)) */
-  .onerow { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr) 96px 200px 44px; column-gap: 8px;
+  /* one line per PR, in a long band (ui/bandfold/): the caret, the number "#97 ↗" (one column in every band, so the
+     numbers line up), the title, the repo, the state's words, the time. The picked mockup's values
+     (mockups/layouts-picked, panel 3, extra.css: .lp-one, .lp-rn); its columns and the caret's, mockups/carets,
+     column A (extra.css: .onerow:has(.ok-car)); the number first, mockups/pr-number-column, panel C */
+  .onerow { position: relative; display: grid; grid-template-columns: 18px 62px minmax(0, 1fr) 84px 200px 44px; column-gap: 8px;
     align-items: center; padding: 8px var(--pad); line-height: 1.35; }
   .onerow > .fcaret { color: var(--muted); }
   .onerow .otitle { font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .onerow .onum { display: flex; min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
-  .onerow .onum b { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; margin-right: 3px; }
-  .onerow .onum a { flex: none; }
+  .onerow .onum { min-width: 0; font-size: 12.5px; color: var(--muted); white-space: nowrap; text-align: left;
+    font-variant-numeric: tabular-nums; }
+  .onerow .orepo { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--text);
+    font-weight: 600; white-space: nowrap; }
   .onerow .pstate .why { align-items: center; font-size: 12.5px; white-space: nowrap; }   /* not cut: a running mark's
      glow stays round; its words cut themselves */
   .onerow .why > :not(.mk) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .onerow .mk { margin-top: 0; }
   .onerow .ptime { padding-top: 0; }
   .onerow.stale, body.stale .onerow { filter: grayscale(1); opacity: .6; }
-  /* a narrow column of bands (ui/bandfold/'s NARROW: a phone, a two-column window that is not wide): the title, the
-     state, the time; the repo and number are the card's */
-  .band.narrow > .onerow { grid-template-columns: 18px minmax(0, 1fr) minmax(0, 38%) 50px; gap: 10px 8px; }
-  .band.narrow > .onerow .onum { display: none; }
+  /* a narrow column of bands (ui/bandfold/'s NARROW: a phone, a two-column window that is not wide): the number, the
+     title, the state, the time; the repo is the card's */
+  .band.narrow > .onerow { grid-template-columns: 18px 62px minmax(0, 1fr) minmax(0, 38%) 50px; gap: 10px 8px; }
+  .band.narrow > .onerow .orepo { display: none; }
 
   /* a phone: the title and the time on one line, the state under them */
   @media (max-width: 620px) {

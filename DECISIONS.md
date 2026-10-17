@@ -2385,7 +2385,7 @@ shipped is in `CHANGELOG.md`.
   the session picker too. A long band's line, its opened card and My PRs' row open or fold on a click anywhere, the
   title too. Each has one button behind its words, with `aria-expanded`, for the keys and a screen reader; no link
   sits inside a button (`prRow.button()`). The title is plain words on every PR card; the
-  PR's link is its number with ↗ after the repo ("api #97 ↗"). Escape folds the card opened last while the focus is
+  PR's link is its number, "#97 ↗", in its column after the title (since 2026-10-17, below). Escape folds the card opened last while the focus is
   not in a field (`ui/foldlast/`). The pager's ‹ ›, Next › and the Settings sidebar's › stay. The page grows about
   7 KB (the caret, Escape's fold and their notes): `dashboard_bytes` raised to 1004664; the base was 1 KB over already.
   Why: the maintainer, 2026-10-12, on an opened card in Author's turn: "it is unclear how to collapse the card back
@@ -3373,9 +3373,13 @@ shipped is in `CHANGELOG.md`.
   starts it. The row then says who is on it.
   Why: the maintainer, 2026-10-13: "I think your picks are reasonable" (Solve sends it to your session to rebase and
   fix). The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.
-- **A PR's one-line row starts with its number in a column of its own**: the caret, "#97 ↗" (62 px, tabular
-  figures, the same in every band so the numbers line up), the title, the repo's name (84 px, cut only past it), the
-  state, the time. A narrow band keeps the number first and leaves the repo out.
-  Why: the maintainer, 2026-10-13: "would be nice PR links to be in a column", then "I like C, easy to scan fast PR
-  numbers, especially if you already know them" (mockups/pr-number-column, panel C). The page grows 243 bytes:
-  `dashboard_bytes` raised by that much.
+- **A PR's number sits in a column of its own right after the title, on every PR row and card**: a one-line row is
+  the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers line up), the repo's
+  name (84 px, cut only past it), the state, the time. A two-line row and an opened card put "#97 ↗" on the title's
+  line, in the same 62 px; the line under the title has no number ("ledger · 332 lines"). A narrow band keeps
+  the title, then the number, and leaves the repo out. A ticket's key link takes the PR link's look: the key muted,
+  the ↗ 11 px in blue.
+  Why: the maintainer, 2026-10-13: "would be nice PR links to be in a column" (mockups/pr-number-column, panel C,
+  the number first), then 2026-10-17: "the column should be after the title", "I want a separate column after the
+  title here too", "and in this view", "the same style for arrow links as for github, blue, in tickets". The page
+  grew 243 bytes, then 454 more: `dashboard_bytes` raised by that much.

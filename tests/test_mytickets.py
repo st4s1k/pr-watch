@@ -116,8 +116,8 @@ class MyTickets(unittest.TestCase):
                          "your PR first, then Jira's rank; In Review in no active sprint: Started; the others folded")
         first = "document.querySelector('.tkrow[data-key=\"API-7\"]')"
         self.assertEqual(page.js(f"(r => [...r.children].map(c => c.textContent.trim()))({first})"),
-                         ["API-7", "Retry the payment call", "In Progress", "3 pts", "↑ High", "PR #199 · on My PRs"])
-        self.assertEqual(page.js(f"(r => [r.querySelector('.otitle').title, r.querySelector('.otitle').href,"
+                         ["API-7 ↗", "Retry the payment call", "In Progress", "3 pts", "↑ High", "PR #199 · on My PRs"])
+        self.assertEqual(page.js(f"(r => [r.querySelector('.otitle').title, r.querySelector('a.tkey').href,"
                                  f" r.querySelector('.tst').className, r.querySelector('.tm.high').textContent,"
                                  f" r.querySelector('.why a').getAttribute('href')])({first})"),
                          ["API-1: Payouts · Story", f"http://127.0.0.1:{self.jira.server_address[1]}/browse/API-7",
@@ -238,7 +238,7 @@ class MyTickets(unittest.TestCase):
         window = self.held("plan", "Voided only, or Cancelled too?")
         page = self.page(self.url + "#my-tickets")
         self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "closed at first")
-        page.click('.tkrow[data-key="API-8"] .tkey')
+        page.click('.tkrow[data-key="API-8"] .otitle')
         page.wait("!!document.querySelector('.tkcard[data-key=\"API-8\"]')")
         card = "document.querySelector('.tkcard')"
         self.assertEqual(page.js(f"[{card}.previousElementSibling.dataset.key, {card}.previousElementSibling.className,"
@@ -281,10 +281,10 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "Enter on the row folds it")
         page.js(enter)
         self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 1, "and opens it again")
-        page.click('.tkrow[data-key="API-8"] .tkey')
+        page.click('.tkrow[data-key="API-8"] .otitle')
         self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "a second click folds it")
         self.assertEqual(page.js("document.querySelector('.tkrow[data-key=\"API-7\"]').tabIndex"), -1,
-                         "a row with no card of PR Watch's opens Jira: not a toggle")
+                         "a row with no card nor subtasks flips nothing: not a toggle (its key is the link to Jira)")
         self.assertEqual(page.errors(), [])
 
     def test_your_answer_leaves_the_box_at_once_and_the_card_says_what_became_of_it(self):
@@ -337,7 +337,7 @@ class MyTickets(unittest.TestCase):
         page.wait(f"!!{box}")
         page.js(f"({typed})({box}, 'Void it too'); {box}.closest('.abox').querySelector('button').click(); 0")
         page.wait(f"!{card}.querySelector('textarea')")
-        row = "document.querySelector('#asked .tkrow[data-key=\"API-9\"] .tkey')"
+        row = "document.querySelector('#asked .tkrow[data-key=\"API-9\"] .otitle')"
         page.js(f"{row}.click(); 0")                       # the card folds while it sends, and opens again
         page.wait(f"!{card}")
         page.js(f"{row}.click(); 0")
@@ -356,7 +356,7 @@ class MyTickets(unittest.TestCase):
         page = self.page(self.url + "#my-tickets", width=390)
         shown = "(el => !!el && getComputedStyle(el).display !== 'none')"
         self.assertFalse(page.js(f"{shown}(document.querySelector('.tkrow[data-key=\"API-8\"] .tstate button.primary'))"))
-        page.click('.tkrow[data-key="API-8"] .tkey')
+        page.click('.tkrow[data-key="API-8"] .otitle')
         page.wait("!!document.querySelector('.tkcard')")
         self.assertEqual(page.js("[...document.querySelectorAll('.tkcard .tbtns button')]"
                                  ".filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent)"),

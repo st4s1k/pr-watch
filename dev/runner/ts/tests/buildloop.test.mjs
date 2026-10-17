@@ -47,7 +47,8 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     groom: async () => step('groom'),
     docs: async () => step('docs'),
     fetch: () => {},
-    mainHead: () => 'main0',
+    onMain: (sha) => (w.onMainShas ?? []).includes(sha),   // the commits already on origin/main
+    mainHead: () => w.head ?? 'main0',
     queueTree: (commit) => {
       w.tree = commit
       return true
@@ -446,4 +447,20 @@ test('a build that fails on a cheaper model gets one more on Opus, high; its REA
   assert.equal(await buildLoop(opus, ''), 'stopping')             // as before: the runner stops
   assert.equal(opus.opts.length, 1)
   assert.ok(opus.said.includes('stopping: the build session did not finish'))
+})
+
+test('a base already on main gives way to main\'s head: the pass reads main\'s list', async () => {
+  const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')] })
+  w.onMainShas = ['sha1']                            // sha1 shipped and main moved on
+  w.head = 'main3'
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.match(w.tasks[1], /build on commit main3, not origin\/main/)
+  assert.ok(w.steps.includes('base main3'))
+})
+
+test('a base not on main yet (its item still shipping) stays the next base', async () => {
+  const w = world({ items: ['First.', 'Second.', ''], sessions: [ready('sha1'), ready('sha2')] })
+  w.head = 'main3'
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.match(w.tasks[1], /build on commit sha1, not origin\/main/)
 })

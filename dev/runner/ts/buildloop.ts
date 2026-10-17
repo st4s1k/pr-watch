@@ -29,6 +29,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   lane: string                                      // '' the feature runner, bugs the bug runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (../pr-watch-work/bugs)
   list: string                                      // its WORK.md list: Queue (Bugs)
+  onMain(sha: string): boolean                      // the commit is already on origin/main (its item shipped)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(): Promise<unknown>                         // the daily groom session (groom.ts)
   docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
@@ -140,6 +141,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       await w.groom()                               // once a day: what shipped or is there twice leaves the lists
       await w.docs()                                // once a day: a page that no longer matches the app is queued
       w.fetch()
+      if (base && !start && w.onMain(base)) base = ''   // its item shipped: main's list is the one to read
       const from = start || base || w.mainHead()
       start = ''
       const taken = applyInbox(w, from)             // new items, removals, the list's order: in the next item's base

@@ -11,15 +11,16 @@ import { lane, LaneFlight } from '../hooks/components/Lane.tsx'
 import { place, type Node } from '../hooks/layout.ts'
 import { Stack } from '../hooks/ui/layers.tsx'
 import { BUGS_BUILDING, RUNNING, SHIPPING, TOOLS_BUILDING } from './fixtures.ts'
-import { blocks, board, drawPart, findAll, fits, keyOf, labels, must, said, texts } from './kit.tsx'
+import { blocks, board, drawPart, find, findAll, fits, keyOf, labels, must, said, texts } from './kit.tsx'
 
 const ALL: BoardData = { ...SHIPPING, bugs: BUGS_BUILDING, tools: TOOLS_BUILDING }
 const LANES = [BUILD_LANE, BUGS_LANE, TOOLS_LANE]
 const none = () => {}
 
 // A card's lines by what they are, its lane's own keys taken off: "f-title" and "bf-title" are both "title"
-const shapeOf = (card: Node, l: LaneDef) => blocks(card).map(keyOf)
-  .map((k) => (k === l.keys.journey ? 'journey' : k.replace(l.keys.short + '-', '').replace('st-' + l.keys.stage, 'st-')))
+// (its title line is "h"; the line with its runner's word is left out: the test below reads it)
+const shapeOf = (card: Node, l: LaneDef) => blocks(card).map(keyOf).filter((k) => k !== l.keys.short + '-word')
+  .map((k) => (k === l.keys.journey ? 'journey' : k === l.keys.card + '-h' ? 'h' : k.replace(l.keys.short + '-', '').replace('st-' + l.keys.stage, 'st-')))
 
 const flight = (l: LaneDef, d: BoardData, width: number, wide: boolean) => drawPart(() =>
   LaneFlight({ lane: l, data: d, width, wide, watching: false, onWatch: none, onPause: none, onSession: none }))
@@ -42,9 +43,10 @@ test('the three lanes draw through one component: the board\'s cards are its dra
 
 test('each lane\'s words are its own: its title, its state, its Pause and its Watch', () => {
   const b = board(ALL, 140, { tools: true })
-  expect(LANES.map((l) => said(must(b, l.keys.short + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ BUGS IN FLIGHT  building',
-    '▾ IN FLIGHT  work.md, built by the tools runner'])
-  expect(LANES.map((l) => labels(b, l.keys.short + '-h'))).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
+  expect(LANES.map((l) => said(must(b, l.keys.card + '-h')).trim())).toEqual(['▾ IN FLIGHT', '▾ BUGS IN FLIGHT', '▾ IN FLIGHT'])
+  expect(LANES.map((l) => find(b, l.keys.short + '-word') && said(must(b, l.keys.short + '-word')))).toEqual([undefined, 'building',   // open: the state is a line of the body
+    'work.md, built by the tools runner'])
+  expect(LANES.map((l) => labels(b, l.keys.card + '-h'))).toEqual([['Pause', 'Session', 'Watch'], ['Pause', 'Watch'], ['Pause']])
   const unread = must(board({ ...RUNNING, bugs: null }, 95), 'bug-flight')                    // not read yet: no buttons
   expect(texts(unread).join('|')).toBe('▾ |BUGS IN FLIGHT|Not read yet.')
 })
@@ -69,7 +71,7 @@ const docs = (width: number, wide: boolean) => drawPart(() => Stack({ key: 'docs
 
 test('a made-up lane with three stages draws with no new component: three stage cards wide, three lines narrow', () => {
   const wide = docs(92, true)
-  expect(said(must(wide, 'df-h')).trim()).toBe('▾ DOCS IN FLIGHT  writing')
+  expect([said(must(wide, 'docs-flight-h')).trim(), said(must(wide, 'df-word'))]).toEqual(['▾ DOCS IN FLIGHT', 'writing'])
   expect(blocks(must(wide, 'df-stages')).map((c) => [keyOf(c), c.props?.width]))
     .toEqual([['st-docs-Write', 28], ['st-docs-Review', 28], ['st-docs-Publish', 28]])
   expect(texts(must(wide, 'st-docs-Publish')).join('|')).toBe('◌| Publish|–|after the review')   // from its definition

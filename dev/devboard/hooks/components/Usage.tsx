@@ -23,7 +23,7 @@ import { aheadOf, allowedOf, behindOf, budgetOf, buildsOf, gapOf, gateOf, gatePa
 import { TOP, WIDTH } from '../gatebox.tsx'
 import { fitParts, pad, segsWidth, width as textWidth, type ElementSeg, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
-import { Eyebrow, inside } from '../ui/Card.tsx'
+import { inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
 import { Dropdown, face } from '../ui/Dropdown.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
@@ -82,7 +82,7 @@ export function gateWords(u: Week, room = 99) {
 }
 
 // The pace, on the calm line and the card alike: "2 % ahead", "on pace" or "20 % behind"
-const paceWords = (u: Week) => (aheadOf(u) > 0 ? aheadOf(u) + ' % ahead' : behindOf(u) > 0 ? behindOf(u) + ' % behind' : 'on pace')
+export const paceWords = (u: Week) => (aheadOf(u) > 0 ? aheadOf(u) + ' % ahead' : behindOf(u) > 0 ? behindOf(u) + ' % behind' : 'on pace')
 
 // The card's: the pace; '' with no pace line
 const weekPace = (u: Week) => (!u.pace ? '' : paceWords(u))
@@ -176,12 +176,20 @@ export const calm = (u: Week) => aheadOf(u) <= 0 && (budgetOf(u) != null ? !gate
 type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?: (pick: Chart) => void; room?: Room | null
   onGateMode?: (mode: string) => void }
 
+// Its title line while folded: "44 % · 2 % ahead · pause at 56 %" (the pace in the week's tone)
+export function usageStatus(u: Week | null | undefined): TextSeg[] {
+  if (!u) return [{ t: 'no numbers yet', c: 'warning' }]
+  const g = gateOf(u)
+  return [{ t: percent(u, u.week), b: true }, { t: ' · ', c: 'inactive' }, { t: paceWords(u), c: weekTone(u) },
+    ...(g.pauses ? [{ t: ' · pause at ' + g.pause + ' %', d: true }] : [])]
+}
+
 export function Usage({ usage, width, chart = 'week', onChart, room = null, onGateMode }: UsageProps) {
   const iw = inside(width)
   const u = usage ? withNext(usage, room) : usage
   if (!u) {
     return (
-      <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
+      <BoardCard key="usage" width={width} title="Usage" status={usageStatus(u)}>
         <Line key="u-none" width={iw} segs={[{ t: 'usage.py gave no numbers yet.', c: 'warning' }]} />
       </BoardCard>
     )
@@ -198,7 +206,7 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
     <Gap key="u-gap-week" />]
   if (budgetOf(u) != null) {                           // the builds' own budget: Budget.tsx's rows
     return (
-      <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
+      <BoardCard key="usage" width={width} title="Usage" status={usageStatus(u)}>
         {top}
         {budgetRows(u, iw, { box: gateBox(u), mode: modeDrop(u, onGateMode), goOn: goOnOf(u), calendar: calendarParts(u), free,
           charted: shown === 'week' })}
@@ -206,7 +214,7 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
     )
   }
   return (
-    <BoardCard key="usage" width={width} head={<Eyebrow key="u-h" width={iw} title="Usage" fold="usage" />}>
+    <BoardCard key="usage" width={width} title="Usage" status={usageStatus(u)}>
       {top}
       {line('u-cal', calendarParts(u))}
       {calendarParts(u).some((p) => p.length) ? [<Gap key="u-gap-cal" />] : []}

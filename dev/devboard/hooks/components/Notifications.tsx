@@ -4,7 +4,8 @@
 // click on it opens it: folds.ts); open, newest first, coloured by kind, each whole on as many lines as it needs (the
 // maintainer, 2026-10-13: "can't see what's written when lines are long"), × on its first line, and Mark all as seen
 import { noteTone, type Note } from '../toasts.ts'
-import { Eyebrow, inside, shut } from '../ui/Card.tsx'
+import type { TextSeg } from '../text.ts'
+import { inside } from '../ui/Card.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { Wrapped } from '../ui/Wrapped.tsx'
 
@@ -15,14 +16,19 @@ const hhmm = (ms: number) => {
   return String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0')
 }
 
+// Its title line while folded: how many, then the newest, in its colour
+export function notesStatus(newest: Note[]): TextSeg[] {
+  const x = newest[0]
+  return [{ t: newest.length + ' new', d: true }, ...(x ? [{ t: ' · ' + x.text, c: noteTone(x.key) }] : [])]
+}
+
 export function Notifications({ notes, width, onDismiss }: NotificationsProps) {
   if (!notes.length) return null
   const iw = inside(width)
   const newest = [...notes].sort((a, b) => b.at - a.at)
   return (
-    <BoardCard key="notify" width={width}
-      head={<Eyebrow key="n-h" width={iw} title="Notifications" extra={notes.length + ' new'} fold="notify"
-        buttons={shut('notify') ? [] : [{ key: 'n-all', label: 'Mark all as seen', onPress: () => onDismiss('*') }]} />}>
+    <BoardCard key="notify" width={width} title="Notifications" status={notesStatus(newest)}
+      buttons={[{ key: 'n-all', label: 'Mark all as seen', onPress: () => onDismiss('*'), openOnly: true }]}>
       {newest.map((n, i) => <Wrapped key={'n-' + i} width={iw}
         lead={[{ t: hhmm(n.at) + '  ', c: 'inactive' }, { t: '● ', c: noteTone(n.key) }]} text={{ t: n.text, c: noteTone(n.key) }}
         buttons={[{ key: 'n-x-' + i, label: '×', onPress: () => onDismiss(n.key) }]} />)}

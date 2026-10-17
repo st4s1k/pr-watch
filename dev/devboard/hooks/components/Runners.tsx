@@ -8,7 +8,7 @@
 // own (a click folds it, folds.ts), the two cards theirs; its buttons take their own clicks
 import type { BoardData } from '../model.ts'
 import { inside } from '../ui/Card.tsx'
-import { EdgeCard, EdgeHead } from '../ui/layers.tsx'
+import { EdgeCard } from '../ui/layers.tsx'
 import type { Press } from '../ui/Line.tsx'
 import type { BoardActions } from './Board.tsx'
 import { Now } from './Now.tsx'
@@ -29,7 +29,7 @@ export function runnerButtons(d: BoardData, on: On): Press[] {
 export function Runners({ data: d, width, on }: RunnersProps) {
   const iw = inside(width)
   return (
-    <EdgeCard key="runners" width={width} head={<EdgeHead card="runners" title="runners" width={iw} buttons={runnerButtons(d, on)} />}>
+    <EdgeCard key="runners" width={width} title="runners" buttons={runnerButtons(d, on)}>
       <Now data={d} width={iw} onPause={on.pause} onSession={on.session} />
       <SessionSettings data={d} width={iw} onSet={on.setting} />
     </EdgeCard>

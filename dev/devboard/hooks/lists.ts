@@ -32,7 +32,7 @@ export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 
 // The list a hit layer is of: its rows' layer is keyed by the list, the words of its title line by the list and
-// "-title" (ui/List.tsx), the one under its card by the list and "-edge" (ui/layers.tsx); null for any other layer
+// "-title" (EdgeCard, ui/layers.tsx), the one under its card by the list and "-edge" (ui/layers.tsx); null for any other layer
 export function listOf(layer: string): ListKey | null {
   const key = layer.replace(/-(title|edge)$/, '')
   return isList(key) ? key : null

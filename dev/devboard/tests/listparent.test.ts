@@ -9,7 +9,7 @@ import { drawnRows } from '../hooks/fit.ts'
 import { place, type Node } from '../hooks/layout.ts'
 import { CHOICES, FILL, FIRST_PICKS, type ListKey } from '../hooks/lists.ts'
 import { BUGS_BUILDING, FILLED, LONG, releases, TOOLS_BUILDING } from './fixtures.ts'
-import { board, clickTitle, drawBoard, drawn, face, find, has, must, opened, pick, start, stubs, titleLine } from './kit.tsx'
+import { board, clickTitle, drawBoard, drawn, face, find, has, must, opened, pick, said, start, stubs, titleLine } from './kit.tsx'
 
 const ALL_LISTS: [ListKey, string][] = [['queue', 'QUEUE'], ['bugs', 'BUGS'], ['tools', 'QUEUE'], ['released', 'RELEASED'], ['done', 'DONE']]
 const bugs = Array.from({ length: 9 }, (_, i): QueueItem => ({ n: i + 1, title: 'Bug ' + (i + 1), size: 'S', kind: 'bug', building: false }))
@@ -24,15 +24,17 @@ test('each of the five lists has the same title line: its words, the rows dropdo
     const b = board(MORE, cols, { tools: true })
     for (const [list, title] of ALL_LISTS) {
       const line = titleLine(must(b, list + '-head'))
-      expect(list + ': ' + line).toMatch(new RegExp('^' + list + ': ▾ ' + title + '  \\S.* \\d+ ▾  \\[ ▲ \\] \\[ ▼ \\]$'))
+      expect(list + ': ' + line).toMatch(new RegExp('^' + list + ': ▾ ' + title + ' +\\d+ ▾  \\[ ▲ \\] \\[ ▼ \\]$'))
       expect([list, line.length]).toEqual([list, Number(must(b, list).props?.width) - 4])
     }
     const whole = board(MORE, cols, { tools: true, picks: { queue: 'all', bugs: 'all', tools: 'all', released: 'all', done: 'all' } })
     for (const [list] of ALL_LISTS) expect(list + ': ' + titleLine(must(whole, list + '-head'))).toMatch(/: \S.* all ▾$/)
   }
   const few = board({ ...MORE, tools: { ...TOOLS_BUILDING, done: done.slice(0, 2) }, releases: releases(2) }, 95, { tools: true })
-  expect(titleLine(must(few, 'released-head'))).toMatch(/^▾ RELEASED  1 new since you last looked +3 ▾$/)   // all shown: no ▲ ▼
-  expect(titleLine(must(few, 'done-head'))).toMatch(/^▾ DONE  2 today +4 ▾$/)
+  expect(titleLine(must(few, 'released-head'))).toMatch(/^▾ RELEASED +3 ▾$/)   // all shown: no ▲ ▼
+  expect(said(must(few, 'released-about'))).toBe('1 new since you last looked')
+  expect(titleLine(must(few, 'done-head'))).toMatch(/^▾ DONE +4 ▾$/)
+  expect(said(must(few, 'done-about'))).toBe('2 today')
   expect([find(few, 'r-up'), find(few, 'dn-down')]).toEqual([undefined, undefined])
 })
 
@@ -58,7 +60,7 @@ test('Released fills the side column until a pick: its dropdown says the rows it
   opens({ released: '6' })
   expect(ring).toEqual(['rows-released:4', 'rows-released:6'])                    // before a pick its first option: ↑ ↓ and Enter work
   const four = board(FILLED, 140, { picks: { released: '4' } })
-  expect([drawnRows(four).released, face(must(four, 'rows-released')), place(four, 140, 'released')!.height]).toEqual([4, '4 ▾', 3 + 2 * 4])
+  expect([drawnRows(four).released, face(must(four, 'rows-released')), place(four, 140, 'released')!.height]).toEqual([4, '4 ▾', 4 + 2 * 4])
 })
 
 test('a pick on Released and on Done is kept, shows that many, and comes back after a reload', async ($, on) => {
@@ -70,17 +72,17 @@ test('a pick on Released and on Done is kept, shows that many, and comes back af
   stubs(on, [MORE])
   const ui = await opened($, 140)
   await pick(ui, 'rows-released', '6')
-  expect(await drawn(ui, 'released-h')).toMatch(/1–6 of 40/)
+  expect(await drawn(ui, 'released-about')).toMatch(/1–6 of 40/)
   await ui.press({ key: 'r-down' })                                                // a page: the 6 it shows
-  expect(await drawn(ui, 'released-h')).toMatch(/7–12 of 40/)
+  expect(await drawn(ui, 'released-about')).toMatch(/7–12 of 40/)
   await clickTitle(ui, 'devtools-title')
   expect(await ui.find({ type: 'Text', text: 'Done item 5' })).toBeUndefined()
   await pick(ui, 'rows-done', '6')
   await has(ui, 'Done item 6')
-  expect(await drawn(ui, 'done-h')).toBe('▾ DONE  6 today')                          // all shown: no where-it-is words
+  expect(await drawn(ui, 'done-about')).toBe('6 today')                          // all shown: no where-it-is words
   expect(kept.at(-1)).toEqual({ ...FIRST_PICKS, released: '6', done: '6' })
   await start($)                                                                   // a reload reads back what was kept
-  expect(await drawn(ui, 'released-h')).toMatch(/of 40/)
+  expect(await drawn(ui, 'released-about')).toMatch(/of 40/)
   const tree = (await ui.drawn()) as unknown as Node
   expect([face(must(tree, 'rows-released')), face(must(tree, 'rows-done'))]).toEqual(['6 ▾', '6 ▾'])
 })

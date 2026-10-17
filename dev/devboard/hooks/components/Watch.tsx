@@ -4,7 +4,7 @@
 // (both open: side by side); narrow, under its In flight card. A click on its title line folds it (folds.ts). `lane`
 // is '' for the runner, 'bugs' for the bug runner
 import type { RunnerSession } from '../model.ts'
-import { Eyebrow, inside } from '../ui/Card.tsx'
+import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 
@@ -16,6 +16,8 @@ type WatchProps = { sessions: RunnerSession[]; lane: '' | 'bugs'; width: number 
 const about = (s: RunnerSession) =>
   s.label + ' session · ' + (s.how ? s.how.replace(new RegExp('^' + s.label + ' · '), '') + ' · ' : '') + s.minutes + ' min' + (s.cost != null ? ' · ' + s.cost.toFixed(2) + ' M units' : '')
 
+const NONE = 'no Claude session runs for it now'
+
 export function Watch({ sessions, lane, width }: WatchProps) {
   const iw = inside(width)
   const s = sessions.find((r) => (r.lane || '') === lane)
@@ -23,9 +25,8 @@ export function Watch({ sessions, lane, width }: WatchProps) {
   const card = 'watch-card' + (lane ? '-' + lane : '')
   const steps = s ? (s.steps && s.steps.length ? s.steps : ['(no step yet)']) : []
   return (
-    <BoardCard key={card} width={width}
-      head={<Eyebrow key={id + '-h'} width={iw} title={lane ? 'Watch · bug runner' : 'Watch · runner'}
-        extra={s ? about(s) : 'no Claude session runs for it now'} fold={card} />}>
+    <BoardCard key={card} width={width} title={lane ? 'Watch · bug runner' : 'Watch · runner'} status={[{ t: s ? about(s) : NONE, d: true }]}>
+      <Line key={id + '-about'} width={iw} segs={[{ t: s ? about(s) : NONE, d: true }]} />
       {steps.map((t, i) => <Line key={id + '-' + i} width={iw} segs={[{ t, c: 'inactive' }]} />)}
     </BoardCard>
   )

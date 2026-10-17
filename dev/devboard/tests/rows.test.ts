@@ -8,7 +8,7 @@ import { drawnRows } from '../hooks/fit.ts'
 import { place, type Node } from '../hooks/layout.ts'
 import { FILL, FIRST_PICKS, listOf, picksOf, rowsFor } from '../hooks/lists.ts'
 import { BUGS_BUILDING, LONG, RUNNING, TOOLS_HELD } from './fixtures.ts'
-import { board, blocks, click, drawBoard, drawn, edge, face, find, fits, must, opened, pick, start, stubs, titleLine as line } from './kit.tsx'
+import { board, blocks, click, drawBoard, drawn, edge, face, find, fits, must, opened, pick, said, start, stubs, titleLine as line } from './kit.tsx'
 
 const items = (n: number, word = 'Item'): QueueItem[] =>
   Array.from({ length: n }, (_, i) => ({ n: i + 1, title: word + ' ' + (i + 1), size: 'S', kind: 'polish', building: false }))
@@ -20,14 +20,15 @@ const select = (tree: Node, list: string) => must(tree, 'rows-' + list)
 test('each queue card has a dropdown in its title line, before its ▲ ▼: 4, 6, 8, 10, all; the tools\' the same, no fit', () => {
   const b = board({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true })
   const head = must(b, 'queue-head')
-  expect(line(head)).toMatch(/^▾ QUEUE  20 waiting +4 ▾  \[ ▲ \] \[ ▼ \]$/)          // agreed: "...waiting   4 ▾  [ ▲ ] [ ▼ ]"
+  expect(line(head)).toMatch(/^▾ QUEUE +4 ▾  \[ ▲ \] \[ ▼ \]$/)          // the counts are the line under it; agreed: "QUEUE   4 ▾  [ ▲ ] [ ▼ ]"
+  expect(said(must(b, 'queue-about'))).toBe('20 waiting')
   expect(line(head).length).toBe(must(b, 'queue').props?.width as number - 4)
   expect([face(select(b, 'queue')), face(select(b, 'bugs')), face(select(b, 'tools'))]).toEqual(['4 ▾', '4 ▾', '4 ▾'])
   const values = (list: string) => drawBoard({ ...TWENTY, tools: toolsWith(9).tools }, 140, { tools: true, open: 'rows-' + list })
     .list?.options.map((o) => o.value)
   expect([values('queue'), values('bugs'), values('tools')]).toEqual([['4', '6', '8', '10', 'all'], ['4', '6', '8', '10', 'all'],
     ['4', '6', '8', '10', 'all']])
-  expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^▾ QUEUE  3 waiting +4 ▾$/)   // nothing hidden: no ▲ ▼
+  expect(line(must(board(RUNNING, 140), 'queue-head'))).toMatch(/^▾ QUEUE +4 ▾$/)   // nothing hidden: no ▲ ▼
   for (const cols of [60, 80, 95, 110, 140]) {
     for (const picks of [{}, { queue: 'all', bugs: '10', tools: '6', released: 'all', done: '6' }]) fits(board({ ...TWENTY, tools: toolsWith(9).tools }, cols, { tools: true, picks }), cols)
   }
@@ -37,7 +38,7 @@ test('the tools\' queue shows 4 at first, wide or narrow, as many as picked, as 
   for (const cols of [140, 95]) {
     const b = board(toolsWith(9), cols, { tools: true })
     expect([rowsIn(b, 'tools'), drawnRows(b).tools, !!find(b, 't-down')]).toEqual([4, 4, true])
-    expect(place(b, cols, 'tools')!.height).toBe(3 + 4)
+    expect(place(b, cols, 'tools')!.height).toBe(4 + 4)         // the border, the title, the line under it, the rows
   }
   const eight = board(toolsWith(9), 140, { tools: true, picks: { tools: '8' } })
   expect([rowsIn(eight, 'tools'), drawnRows(eight).tools]).toEqual([8, 8])
@@ -78,7 +79,7 @@ test('Queue and Bugs in the left column each end at their own height: no blank r
   const queues = blocks(must(b, 'main')).filter((c) => ['w-queue', 'w-bugs'].includes(String(c.props?.key)))
   expect(queues.map((c) => c.props?.flexDirection)).toEqual(['column', 'column'])          // a column each:
   expect(queues.map((c) => blocks(c)[0]?.props?.flexGrow)).toEqual([undefined, undefined])   // the card in it does not stretch
-  expect([place(b, 140, 'queue')!.height, place(b, 140, 'bugs')!.height]).toEqual([3 + 20, 3 + 4])
+  expect([place(b, 140, 'queue')!.height, place(b, 140, 'bugs')!.height]).toEqual([4 + 20, 4 + 4])
 })
 
 test('a pick is kept in $.state at once, and read back as the board starts again', async ($, on) => {

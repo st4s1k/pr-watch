@@ -45,6 +45,15 @@ export function counts(items: QueueItem[]) {
   return [building ? building + ' building' : '', waiting ? waiting + ' waiting' : ''].filter(Boolean).join(' · ')
 }
 
+// Its title line while folded: "1 building · 29 waiting · next: <title>"; nothing in it: "empty"
+export function queueStatus(items: QueueItem[]): TextSeg[] {
+  const building = items.filter((i) => i.building).length
+  const waiting = items.filter((i) => !i.building)
+  if (!items.length) return [{ t: 'empty', d: true }]
+  return [...(building ? [{ t: building + ' building', c: 'permission' as const }] : []),
+    ...(waiting.length ? [{ t: (building ? ' · ' : '') + waiting.length + ' waiting', d: true }, { t: ' · next: ' + waiting[0]!.title, d: true }] : [])]
+}
+
 const BUILDING = 'building'
 
 // "S · bug"; "" for an item with no tag (the runner builds it all the same)
@@ -114,7 +123,7 @@ function QueueList({ list, title, items, lines = [], paused, preview, ...card }:
   let n = 0
   const numbers = items.map((i) => (i.building ? 0 : ++n))           // the item being built is not numbered
   const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : tagWords(i))))   // all: no jump as it scrolls
-  return <List list={list} title={title} items={entries} words={() => [counts(items)]} {...card}
+  return <List list={list} title={title} items={entries} words={() => [counts(items)]} status={queueStatus(items)} {...card}
     row={(e, _, k) => 'line' in e ? cutLine(list, e.line, k, iw, numbers[e.line.at] || 0)
       : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at))}
     hit={(shown) => hitLayer(list, shown.map((e): QueueRow => ('line' in e ? (e.line.pause ? { pause: true }

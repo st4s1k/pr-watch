@@ -96,7 +96,7 @@ test('the sessions opened while the pane is scrolled show at once, and stay open
   const ui = await opened($, 140)
   await scrollTo(ui, 12)
   await clickTitle(ui, 'sessions')
-  expect([await drawn(ui, 'ses-h'), !!(await ui.find({ key: 'end-99104' }))]).toEqual([expect.stringMatching(/^▾ SESSIONS/), true])
+  expect([await drawn(ui, 'sessions-h'), !!(await ui.find({ key: 'end-99104' }))]).toEqual([expect.stringMatching(/^▾ SESSIONS/), true])
   for (const offset of [30, 4, 0]) {
     await scrollTo(ui, offset)
     expect([offset, !!(await ui.find({ key: 'end-99104' }))]).toEqual([offset, true])

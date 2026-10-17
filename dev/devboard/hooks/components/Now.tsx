@@ -9,7 +9,7 @@
 import type { BoardData, RunnerSession } from '../model.ts'
 import { rowLines, runnerRows, watchdogLine, type RunnerRow } from '../runnerrows.ts'
 import { buttonsWidth, segsWidth } from '../text.ts'
-import { Eyebrow, inside } from '../ui/Card.tsx'
+import { inside } from '../ui/Card.tsx'
 import type { Press } from '../ui/Line.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
@@ -26,7 +26,7 @@ export function Now({ data: d, width, onPause, onSession }: NowProps) {
   const buttons = (r: RunnerRow): Press[] => (r.lane ? [pauseButton(d, r.lane, onPause), ...sessionButton(d, r.lane, onSession)].map(here) : [])
   const kept = Math.max(0, ...rows.map((r) => room(buttons(r))))
   return (
-    <BoardCard key="now" width={width} head={<Eyebrow key="now-h" width={iw} title="now" fold="now" />}>
+    <BoardCard key="now" width={width} title="now">
       {rowLines(rows, iw, kept).map((l, i) => {
         const own = buttons(rows[i]!)
         const blank = Math.max(0, iw - room(own) - segsWidth(l.segs))           // its buttons at the right end

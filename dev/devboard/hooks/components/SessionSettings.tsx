@@ -15,7 +15,7 @@ import { Dropdown } from '../ui/Dropdown.tsx'
 import { inside } from '../ui/Card.tsx'
 import { Gap, Line } from '../ui/Line.tsx'
 import { Words } from '../ui/Words.tsx'
-import { EdgeCard, EdgeHead } from '../ui/layers.tsx'
+import { EdgeCard } from '../ui/layers.tsx'
 import { LANES, options, shown, STAGES, type Lane, type Part } from '../settings.ts'
 
 type OnSet = (lane: Lane, part: Part, value?: string) => void
@@ -93,7 +93,7 @@ function Heads({ width }: { width: number }) {
 // and buttons lie over no hit layer and take their own clicks where they are
 export function SessionSettings({ data: d, width, onSet }: SessionSettingsProps) {
   const iw = inside(width)
-  return <EdgeCard key="settings" width={width} head={<EdgeHead card="settings" title="settings" width={iw} />}>
+  return <EdgeCard key="settings" width={width} title="settings">
     {iw >= TABLE ? <Heads width={iw} /> : null}
     {LANES.map((lane) => <Settings lane={lane} d={d} width={iw} onSet={onSet} />)}</EdgeCard>
 }

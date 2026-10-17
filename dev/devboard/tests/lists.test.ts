@@ -12,9 +12,9 @@ import { board, click, drawBoard, drawn, edge, find, findAll, has, must, opened,
 
 test('Queue holds the whole queue four at a time, numbered, its counts in its title; ▲ ▼ move it, and stop at the ends', async ($, on) => {
   const first = (top: number) => said(must(board(LONG, 80, { tops: { queue: top } }), 'queue0'))
-  expect(texts(must(board(LONG, 80), 'queue')).slice(0, 3).join('|')).toBe('▾ |QUEUE|  10 waiting')
+  expect(texts(must(board(LONG, 80), 'queue')).slice(0, 3).join('|')).toBe('▾ |QUEUE|10 waiting')
   expect([first(0), first(4), first(99)].map((t) => t.slice(0, 10))).toEqual([' 1  Item 1', ' 5  Item 5', ' 7  Item 7'])
-  expect(texts(must(board(RUNNING, 80), 'queue')).slice(0, 3).join('|')).toBe('▾ |QUEUE|  3 waiting')
+  expect(texts(must(board(RUNNING, 80), 'queue')).slice(0, 3).join('|')).toBe('▾ |QUEUE|3 waiting')
   stubs(on, [LONG])
   const ui = await opened($, 80)
   await ui.press({ key: 'q-down' })                                      // its ▲ ▼, drawn over its hit layer
@@ -32,10 +32,10 @@ test('a click in a list selects it, highlighted; then its keys scroll it a row o
   expect(await edge(ui, 'queue')).toBe('#93a5ff')                                         // the board's blue
   expect((await ui.find({ key: 'queue' }))?.props.backgroundColor).toBe(undefined)
   await ui.key({ key: 'down', in: 'hit-queue' })
-  expect(await drawn(ui, 'queue')).toMatch(/10 waiting4 ▾▲▼ +2 +Item 2/)                  // its dropdown, its ▲ ▼ in its title line
+  expect(await drawn(ui, 'queue')).toMatch(/4 ▾▲▼10 waiting +2 +Item 2/)                  // its dropdown, its ▲ ▼ in its title line
   await ui.key({ key: 'pagedown', in: 'hit-queue' })
   await ui.key({ key: 'pagedown', in: 'hit-queue' })
-  expect(await drawn(ui, 'queue')).toMatch(/10 waiting4 ▾▲▼ +7 +Item 7.*10 +Item 10/)           // stops at the bottom
+  expect(await drawn(ui, 'queue')).toMatch(/4 ▾▲▼10 waiting +7 +Item 7.*10 +Item 10/)           // stops at the bottom
   await click(ui, 'released')
   expect(await edge(ui, 'released')).toBe('#93a5ff')
   expect(await edge(ui, 'queue')).toBeUndefined()                                         // one at a time
@@ -136,7 +136,7 @@ test('the wheel over a list moves it a row a step, slowly; at its ends it stays 
 test('Bugs: its counts, its first row the bug being built (a spinner, its title in the running blue with a light along it, "building"), the rest numbered from 1', async ($, on) => {
   const { tree, moving } = drawBoard({ ...SHIPPING, bugs: BUGS_BUILDING }, 140)
   const list = must(tree, 'bugs')
-  expect(texts(list).slice(0, 3).join('|')).toBe('▾ |BUGS|  1 building · 5 waiting')
+  expect(texts(list).slice(0, 3).join('|')).toBe('▾ |BUGS|1 building · 5 waiting')
   expect(isList('bugs') && !!find(tree, 'hit-bugs')).toBe(true)                    // a list: a click selects it
   const row = must(list, 'bugs0')
   expect(findAll(row, 'Raster').map((r) => r.props?.key)).toEqual(['spin-bugs', 'shine-bugs'])

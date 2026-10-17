@@ -1,7 +1,7 @@
 // Which card a click folds or opens (folds.ts): one on its top border or its title line. A hit layer posts the row it
 // was clicked on, from its own top; with the pane scrolled, a card's layer starts at its first row in view
 // (ui/scrolled.ts), so the card's row is that plus the rows above the window (the ticket board's session found it,
-// 2026-10-10). A card's title line is its row 1, under its border. A queue card's and the Dev tools' title words have a
+// 2026-10-10). A card's title line is its row 1, under its border. A list card's, the Dev tools', RUNNERS and SETTINGS title words have a
 // layer of their own ("<card>-title"), and the one under all of them is "<card>-edge" (ui/layers.tsx). Buttons and the
 // dropdown lie over the layers and take their own clicks. Pure, no $.
 import { FOLDS } from './folds.ts'

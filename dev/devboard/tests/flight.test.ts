@@ -46,14 +46,14 @@ test('cost: the build so far against the usual build, amber at twice it; each re
 test('the bug runner: its own In flight, a stage a line where narrow, and its state in words', () => {
   const { tree, moving } = drawBoard({ ...SHIPPING, bugs: BUGS_BUILDING }, 95)
   const card = must(tree, 'bug-flight')
-  expect(said(must(card, 'bf-h'))).toBe('▾ BUGS IN FLIGHT  building')
+  expect([said(must(card, 'bug-flight-h')), said(must(card, 'bf-word'))]).toEqual(['▾ BUGS IN FLIGHT', 'building'])
   expect(said(must(card, 'bf-title'))).toBe('Bug number 1')
   expect(moving.find((m) => m.key === 'journey-bugs')?.draw).toMatchObject({ kind: 'journey', live: true })
   expect(said(must(card, 'st-bug-Check'))).toBe('✓ Check   01:20           scripts parse')
   expect(findAll(must(card, 'st-bug-Release'), 'Raster')[0]?.props?.key).toBe('spin-bug-release')
   expect(moving.find((m) => m.key === 'spin-bug-release')?.draw).toEqual({ kind: 'spin' })
   expect(said(must(card, 'bf-next'))).toMatch(/^◐ Next bug: Bug number 2 +2 of ~15 min$/)
-  expect(texts(must(board(RUNNING, 95), 'bug-flight')).join('|')).toBe('▾ |BUGS IN FLIGHT|  waiting for a bug|No bug queued. It looks at main every 5 min.')
+  expect(texts(must(board(RUNNING, 95), 'bug-flight')).join('|')).toBe('▾ |BUGS IN FLIGHT|waiting for a bug|No bug queued. It looks at main every 5 min.')
   const stopped = must(board({ ...RUNNING, bugs: BUGS_STOPPED }, 95), 'bug-flight')
   expect(edgeOf(stopped)).toBe('error')
   expect(texts(stopped).join('|')).toMatch(/stopped at 01:40\|why   \|the build session did not finish\|on    \|Bug number 2\.\|Start it again with \|run-queue\.sh start\|\./)
@@ -67,7 +67,7 @@ test('the tests job: running with its minutes of the last full suite and a bar, 
   const { tree, moving } = drawBoard({ ...SHIPPING, tests_job: { ...JOB_RUNNING, next: 'v1.72.4' } }, 140)
   const card = must(tree, 'tests')
   expect(texts(card).filter((t) => t.trim()).join('|'))
-    .toBe('▾ |TESTS JOB|  the full suite| v1.72.3|  running|10| of ~38 min|ends ~11:43 · ~1094 tests|v1.72.4 waits')
+    .toBe('▾ |TESTS JOB|the full suite| v1.72.3|  running|10| of ~38 min|ends ~11:43 · ~1094 tests|v1.72.4 waits')
   expect(findAll(must(card, 't-run'), 'Raster')[0]?.props?.key).toBe('spin-job')
   expect(moving.find((m) => m.key === 'spin-job')?.draw).toEqual({ kind: 'spin' })
   expect(moving.find((m) => m.key === 'job-bar')?.draw).toMatchObject({ kind: 'journey', live: true })
@@ -80,30 +80,30 @@ test('the tests job: running with its minutes of the last full suite and a bar, 
 test("the tests job's title says which kind ran: the changed files' tests (no bar, no estimate) or the night's full suite", () => {
   const { tree, moving } = drawBoard({ ...SHIPPING, tests_job: JOB_CHANGED_RUNNING }, 140)
   expect(texts(must(tree, 'tests')).filter((t) => t.trim()).join('|'))
-    .toBe("▾ |TESTS JOB|  changed files' tests| v1.72.3|  running|2| min")
+    .toBe("▾ |TESTS JOB|changed files' tests| v1.72.3|  running|2| min")
   expect(moving.find((m) => m.key === 'job-bar')).toBeUndefined()
   expect(texts(must(board({ ...RUNNING, tests_job: JOB_CHANGED }, 95), 'tests')).filter((t) => t.trim()).join('|'))
-    .toBe('▾ |TESTS JOB|  changed: 212 tests|✓| v1.72.2 passed|4 min · yesterday 23:59')
+    .toBe('▾ |TESTS JOB|changed: 212 tests|✓| v1.72.2 passed|4 min · yesterday 23:59')
   expect(texts(must(board({ ...RUNNING, tests_job: JOB_NIGHTLY }, 95), 'tests')).filter((t) => t.trim()).join('|'))
-    .toBe('▾ |TESTS JOB|  nightly: full suite|✓| v1.72.2 passed|38 min · yesterday 23:59|1094 tests')
+    .toBe('▾ |TESTS JOB|nightly: full suite|✓| v1.72.2 passed|38 min · yesterday 23:59|1094 tests')
   for (const j of [JOB_CHANGED_RUNNING, JOB_CHANGED, JOB_NIGHTLY]) {
-    expect(said(must(board({ ...SHIPPING, tests_job: j }, 140), 't-h'))).not.toContain('…')   // whole beside Pause
+    expect(said(must(board({ ...SHIPPING, tests_job: j }, 140), 'tests-h'))).not.toContain('…')   // whole beside Pause
   }
 })
 
 test('the tests job: passed with how long and when; idle waits for a release; not running in amber', () => {
   const passed = must(board({ ...RUNNING, tests_job: { ...JOB, state: 'passed', flaky: 2 } }, 95), 'tests')
   expect(texts(passed).filter((t) => t.trim()).join('|'))
-    .toBe('▾ |TESTS JOB|  the full suite|✓| v1.72.2 passed|38 min · yesterday 23:59|1094 tests · 2 flaky tests, in flaky.log')
-  expect(texts(must(board(RUNNING, 95), 'tests')).slice(0, 5).join('|')).toBe('▾ |TESTS JOB|  waits for a release|✓| v1.72.2 passed')
+    .toBe('▾ |TESTS JOB|the full suite|✓| v1.72.2 passed|38 min · yesterday 23:59|1094 tests · 2 flaky tests, in flaky.log')
+  expect(texts(must(board(RUNNING, 95), 'tests')).slice(0, 5).join('|')).toBe('▾ |TESTS JOB|waits for a release|✓| v1.72.2 passed')
   for (const d of [RUNNING, { ...SHIPPING, tests_job: JOB_RUNNING }, { ...RUNNING, lane_pauses: { tests: '03:18' } }]) {
-    expect(said(must(board(d, 140), 't-h'))).not.toContain('…')   // beside Pause in the side column: whole words
+    expect(said(must(board(d, 140), 'tests-h'))).not.toContain('…')   // beside Pause in the side column: whole words
   }
   const off = must(board(STOPPED, 95), 'tests')
   expect(edgeOf(off)).toBe('warning')
   expect(texts(off).filter((t) => t.trim()).slice(0, 7).join('|'))
-    .toBe('▾ |TESTS JOB|  not running|New releases go untested.|✓| v1.72.2 passed|38 min · yesterday 23:59')
-  expect(labels(board(STOPPED, 95), 't-h')).toEqual(['Start'])             // a button, never a command to type
+    .toBe('▾ |TESTS JOB|not running|New releases go untested.|✓| v1.72.2 passed|38 min · yesterday 23:59')
+  expect(labels(board(STOPPED, 95), 'tests-h')).toEqual(['Start'])             // a button, never a command to type
   expect(said(must(board({ ...RUNNING, tests_job: { ...JOB_OFF, result: null, stopped: true, tag: 'v1.72.3' } }, 95), 't-stop')))
     .toBe('It stopped during v1.72.3.')
   expect(said(must(board({ ...RUNNING, tests_job: { ...JOB, result: null, tag: '' } }, 95), 't-none'))).toBe('Nothing tested yet.')
@@ -112,16 +112,16 @@ test('the tests job: passed with how long and when; idle waits for a release; no
 test('the tests job paused by you: Resume beside its title, since when and what Resume does; two lines when narrow', () => {
   const held = { ...RUNNING, lane_pauses: { tests: '03:18' } }
   const card = must(board(held, 95), 'tests')
-  expect(labels(board(held, 95), 't-h')).toEqual(['Resume'])
+  expect(labels(board(held, 95), 'tests-h')).toEqual(['Resume'])
   expect(texts(card).filter((t) => t.trim()).slice(0, 6).join('|'))
-    .toBe('▾ |TESTS JOB|  paused| ‖ | Paused by you since 03:18| · tests the newest release at Resume')
+    .toBe('▾ |TESTS JOB|paused| ‖ | Paused by you since 03:18| · tests the newest release at Resume')
   expect(runs(must(card, 't-paused'))[1]).toEqual([' Paused by you since 03:18', 'warning'])
   const wide = must(board(held, 140), 'tests')                    // beside the lanes: too narrow for one line
   expect([said(must(wide, 't-paused')), said(must(wide, 't-resume'))]).toEqual([' ‖  Paused by you since 03:18',
     'Resume tests the newest release.'])
   const next = must(board({ ...held, tests_job: { ...JOB, state: 'paused', tag: 'v1.72.3' } }, 95), 'tests')
-  expect(texts(next).filter((t) => t.trim()).slice(0, 3).join('|')).toBe('▾ |TESTS JOB|  paused: v1.72.3 waits for Resume')
-  expect(labels(board(RUNNING, 95), 't-h')).toEqual(['Pause'])
+  expect(texts(next).filter((t) => t.trim()).slice(0, 3).join('|')).toBe('▾ |TESTS JOB|paused: v1.72.3 waits for Resume')
+  expect(labels(board(RUNNING, 95), 'tests-h')).toEqual(['Pause'])
   expect(find(must(board(RUNNING, 95), 'tests'), 't-paused')).toBeUndefined()
 })
 

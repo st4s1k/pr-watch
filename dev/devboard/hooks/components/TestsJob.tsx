@@ -7,8 +7,8 @@
 // release
 import type { BoardData, TestsJob as Job, Tone } from '../model.ts'
 import { kindWords } from '../reader/testsjob.ts'
-import { plural, segsWidth, shortTest, type TextSeg } from '../text.ts'
-import { Eyebrow, inside } from '../ui/Card.tsx'
+import { plural, segsWidth, shortTest, type Seg, type TextSeg } from '../text.ts'
+import { inside } from '../ui/Card.tsx'
 import { Line, type Press } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import { NOT_READ, spinner } from '../ui/segs.ts'
@@ -23,11 +23,38 @@ const buttons = ({ data: d, onLog, onPause, onStart }: TestsJobProps, j?: Job | 
   [j?.state === 'off' ? { key: 'start-tests', label: 'Start', onPress: onStart } : pauseButton(d, 'tests', onPause),
     ...(j?.result === 'failed' && onLog ? [{ key: 't-log', label: 'Log', onPress: onLog }] : [])]
 
-// Its title line, "TESTS JOB" and what it says next to it, short enough to fit beside Pause in the side column at
-// 140 columns; a click on it folds the card (folds.ts)
-const head = (iw: number, extra: string, more: { tone?: Tone; buttons?: Press[] } = {}) =>
-  <Eyebrow key="t-h" width={iw} title="Tests job" extra={extra} fold="tests" {...more} />
 const WHAT = 'each release'                         // what it tests, before it ran once
+
+// What it says of itself: which kind ran, why it does not run; the first line of its body (open)
+function extraOf(d: BoardData, j?: Job | null): { t: string; c: Tone } {
+  if (!j) return { t: WHAT, c: 'inactive' }
+  if (j.state === 'running') return { t: kindWords(j), c: 'inactive' }
+  if (j.state === 'off') return { t: 'not running', c: 'warning' }
+  if (j.state === 'paused') return { t: 'paused: ' + j.tag + ' waits for Resume', c: 'warning' }
+  if (d.lane_pauses?.tests) return { t: 'paused', c: 'warning' }
+  return { t: j.state === 'idle' ? 'waits for a release' : j.result ? kindWords(j) : WHAT, c: 'inactive' }
+}
+
+// Its title line while folded: running, "⠋ v1.72.3 · 10 of ~38 min · ends ~11:43"; not running or paused, amber; the last
+// result, "✓ v1.72.2 passed", "✕ v1.72.3 failed · 2 failed"; else what it tests
+export function testsStatus(d: BoardData, j?: Job | null): Seg[] {
+  if (!j) return [{ t: WHAT, d: true }]
+  if (j.state === 'running') {
+    const took = j.minutes != null ? j.minutes + (j.expected ? ' of ~' + j.expected + ' min' : ' min') : ''
+    return [spinner('tests-status-spin'), { t: ' ' + [j.tag, took, j.ends ? 'ends ~' + j.ends : ''].filter(Boolean).join(' · ') }]
+  }
+  const extra = extraOf(d, j)
+  if (extra.c === 'warning') return [{ t: extra.t, c: 'warning' }]
+  if (j.result === 'passed') return [{ t: '✓ ' + j.tag + ' passed', c: 'success' }]
+  if (j.result === 'failed') return [{ t: '✕ ' + j.tag + (j.failed.length ? ' · ' + j.failed.length + ' failed' : ' failed'), c: 'error' }]
+  return [{ t: extra.t, d: true }]
+}
+
+const card = (p: TestsJobProps, j?: Job | null) => ({ title: 'Tests job', status: testsStatus(p.data, j), buttons: buttons(p, j) })
+const extraLine = (d: BoardData, iw: number, j?: Job | null) => {
+  const x = extraOf(d, j)
+  return <Line key="t-extra" width={iw} segs={[{ t: x.t, c: x.c }]} />
+}
 
 // Paused by you: "‖ Paused by you since 03:18 · tests the newest release at Resume"; on two lines on a card too narrow
 function ownPause(d: BoardData, iw: number) {
@@ -67,7 +94,8 @@ function Running(p: TestsJobProps & { job: Job }) {
     : j.failing_now ? [{ t: j.failing_now + ' failed so far, rerun later', c: 'error' }]
       : [{ t: [j.ends ? 'ends ~' + j.ends : '', j.tests ? '~' + j.tests + ' tests' : ''].filter(Boolean).join(' · '), d: true }]
   return (
-    <BoardCard key="tests" width={width} head={head(iw, kindWords(j), { buttons: buttons(p, j) })}>
+    <BoardCard key="tests" width={width} {...card(p, j)}>
+      {extraLine(p.data, iw, j)}
       {ownPause(p.data, iw)}
       <Line key="t-run" width={iw} segs={[spinner('spin-job'), { t: ' ' + j.tag, b: true }, { t: '  running', c: 'inactive' }]}
         right={j.minutes != null ? [{ t: String(j.minutes), b: true }, { t: j.expected ? ' of ~' + j.expected + ' min' : ' min', c: 'inactive' }] : undefined} />
@@ -83,7 +111,8 @@ export function TestsJob(p: TestsJobProps) {
   const iw = inside(width)
   if (!j) {
     return (
-      <BoardCard key="tests" width={width} head={head(iw, WHAT, { buttons: buttons(p) })}>
+      <BoardCard key="tests" width={width} {...card(p)}>
+        {extraLine(d, iw)}
         {ownPause(d, iw)}
         <Line key="t-none" width={iw} segs={[NOT_READ]} />
       </BoardCard>
@@ -93,7 +122,8 @@ export function TestsJob(p: TestsJobProps) {
   const done = result(j, iw)
   if (j.state === 'off') {
     return (
-      <BoardCard key="tests" width={width} edge="warning" head={head(iw, 'not running', { tone: 'warning', buttons: buttons(p, j) })}>
+      <BoardCard key="tests" width={width} edge="warning" {...card(p, j)}>
+        {extraLine(d, iw, j)}
         {ownPause(d, iw)}
         <Line key="t-off" width={iw} segs={[{ t: 'New releases go untested.', c: 'warning' }]} />
         {j.stopped ? <Line key="t-stop" width={iw} segs={[{ t: 'It stopped during ' + j.tag + '.', d: true }]} /> : null}
@@ -101,12 +131,9 @@ export function TestsJob(p: TestsJobProps) {
       </BoardCard>
     )
   }
-  const paused = j.state === 'paused'
-  const own = !!d.lane_pauses?.tests
-  const extra = paused ? 'paused: ' + j.tag + ' waits for Resume' : own ? 'paused'
-    : j.state === 'idle' ? 'waits for a release' : j.result ? kindWords(j) : WHAT
   return (
-    <BoardCard key="tests" width={width} head={head(iw, extra, { tone: paused || own ? 'warning' : 'inactive', buttons: buttons(p, j) })}>
+    <BoardCard key="tests" width={width} {...card(p, j)}>
+      {extraLine(d, iw, j)}
       {ownPause(d, iw)}
       {done.length ? done : <Line key="t-none" width={iw} segs={[{ t: 'Nothing tested yet.', d: true }]} />}
       {j.next ? <Line key="t-next" width={iw} segs={[{ t: j.next + ' waits', c: 'inactive' }]} /> : null}

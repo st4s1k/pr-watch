@@ -55,17 +55,19 @@ shipped is in `CHANGELOG.md`.
 - **Undo last save lists only what it changes back, and asks with a red button.** Each setting as Settings names it,
   now → back in its shown units, and which save it undoes; the list comes from the server (`dashboard/configundo.py`),
   the same diff the rollback applies, which refuses once config.json moved since. Nothing to undo: greyed, the hover
-  says why. Settings' bar holds only Save's parts (status, Check GitHub access, Undo, Save); Take the tour, Re-run
-  setup and a red Uninstall end the sidebar, under a line.
+  says why. Settings' bar holds only what saves: Undo last save on the left, the count, Discard and Save; Take the tour,
+  Re-run setup and a red Uninstall end the sidebar, under a line.
   Why: the maintainer: "undo last save should open a dialog with only the diffs of what was changed, in a
   confirmation dialog, those are destructive actions"; "last three colored text buttons can be on the left bottom
   where the tabs are, at the most bottom just a big button with background Uninstall".
 - **Save is always in reach while there are changes.** Settings pins its Save row (with the count of changes) to the
   bottom of the sheet; leaving Settings or a preset with changes asks Save / Discard / Keep editing, and that Save
-  is the sheet's Save, with its checks.
+  is the sheet's Save, with its checks. Save and Undo last save keep Settings open; the bar says "Saved at HH:MM"
+  and what applied until the next change.
   Why: the maintainer: "when I click outside the settings popup I want to see a save button as well, cause it's a
-  long settings popup ... to scroll down to the bottom and save".
-- **Settings is in sections with a sidebar.** General, Checking, Reviews, Repos & rules, Jira, Updates,
+  long settings popup ... to scroll down to the bottom and save"; 2026-10-13: "when I save, I don't want to close the
+  settings window".
+- **Settings is in sections with a sidebar.** General, GitHub, Checking, Reviews, Repos & rules, Jira, Updates,
   Claude Code, Phone, then Advanced apart; Reference repos are in Repos & rules, under the watched repos, and Jira
   holds only the Jira site, the Jira team and the tickets folder; one section at a time, a search over all of them, one line of help per
   field with More, the Save bar pinned with the sections it changes. Below 700 px: the list of sections (each with a
@@ -73,7 +75,9 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "anything about improving the layout of the settings to be more intuitive?", picked the
   sidebar; then "there should be a different display for phone settings, those we agreed on are good on desktop";
   then (2026-10-15) "jira and references should be split, you have repo stuff in jira settings tab, move the
-  references to somewhere relevant in settings".
+  references to somewhere relevant in settings"; 2026-10-13: "github settings should have a separate tab in settings"
+  (GitHub holds the host, the login and Check GitHub access).
+  The page grows about 2.2 KB (the component, the tour's stops): `dashboard_bytes` raised.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
   Why: the maintainer: "don't want pills everywhere, getting annoying".

@@ -1,6 +1,6 @@
 # Settings → General
 
-Your name on the page, how it looks, and the GitHub account reviews post as. Back to
+Your name on the page, how it looks, and how long a merged PR stays. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
 Open it with ⚙, or the link `#settings/general`.
@@ -24,21 +24,6 @@ bar, never the theme.
 Kept by pr-watch, so the app, the menu-bar panel, a browser tab and the phone show the same theme, also after a
 restart. Not in `config.json`: in `<state_dir>/ui.json`. `?theme=<id>` in the address shows one on that page without
 keeping it.
-
-### GitHub host
-
-The host your repos live on when a repo does not name its own: `github.com`, or your company's GitHub Enterprise
-host. Change it only for Enterprise.
-
-Key `github_host`, default `github.com`. Rule: a host name, e.g. github.com.
-
-### Your login
-
-The GitHub account `gh` is logged in as. Reviews post under this name, your own PRs go to My PRs instead of the
-review queue, and your earlier reviews are recognised. Save checks that `gh` is logged in as exactly this
-account, so a review never posts under another name.
-
-Key `me`, default `""`. Rule: required.
 
 ### Merged PRs stay for
 

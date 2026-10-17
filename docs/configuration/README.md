@@ -12,7 +12,8 @@ is made up.
 Each page shows its section and every field in the order it shows: what it gives and when you need it, then its
 key in `config.json`, its default and its rule.
 
-- [General](general/README.md): the title, the theme, your GitHub host and login, how long a merged PR stays.
+- [General](general/README.md): the title, the theme, how long a merged PR stays.
+- [GitHub](github/README.md): your GitHub host and login, and a check that each repo can be read.
 - [Checking](checking/README.md): how often it checks, the working hours, notifications.
 - [Reviews](reviews/README.md): automatic review, auto approve, what a review may do, its limits, the model and effort
   per kind of review.
@@ -42,7 +43,9 @@ key in `config.json`, its default and its rule.
 
 **Saving:**
 
-- **Save** shows only once something differs from what is saved. Enter in a field saves too.
+- **Save** shows only once something differs from what is saved. Enter in a field saves too. Settings stays open
+  after it: the bar says "Saved at 14:05" and what applied, until the next change.
+- The bar holds only what saves: **Undo last save** on the left, then the count of changes, **Discard** and **Save**.
 - A section with unsaved changes has a dot (red: a problem there). The bar at the bottom stays in reach and says how
   many changes and where; **Discard** puts them back. Leaving Settings with changes asks Save, Discard or Keep
   editing.
@@ -54,14 +57,15 @@ key in `config.json`, its default and its rule.
 - A Save with a problem saves nothing: it opens the section of the first field to fix, with the cursor in it, and
   names them all at the top.
 - Save also checks GitHub: every repo must be readable with `gh`, and `gh` must be logged in as your login.
-  **Check GitHub access** does the same without saving, and says what it read ("3 repos and your login read: all
-  good") or the first problem.
+  **Check GitHub access**, on the [GitHub](github/README.md) tab, does the same without saving. It says what it
+  read ("3 repos and your login read: all good") or the first problem.
 - **An empty field means its default.** A key missing from `config.json` shows its default, and a field you empty
   goes back to it (in grey). Only your login and the repos are required.
 - It keeps the previous version as `config.json.bak`: **Undo last save** lists only what it would change back, each
   setting as Settings names it with its value now → the one it goes back to ("Checking · Check PRs every: 1 min →
   5 min", "Repos: + web, − auth"), and which save it undoes; it changes nothing until you press the red **Undo these
-  changes**. With nothing to undo it is greyed, and its hover says why.
+  changes**. Settings stays open, with the form showing what it put back. With nothing to undo it is greyed, and its
+  hover says why.
 - It reloads the watcher only when Manual is switched on or off, or the state folder or LaunchAgent name changes.
 
 **A `config.json` that does not read** (a typo by hand) does not take the dashboard down. Its red line says what is
@@ -80,7 +84,8 @@ in seconds.
 
 | Key | In section |
 |---|---|
-| `title`, `github_host`, `me`, `merged_keep` | [General](general/README.md) |
+| `title`, `merged_keep` | [General](general/README.md) |
+| `github_host`, `me` | [GitHub](github/README.md) |
 | `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors` | [Checking](checking/README.md) |
 | `auto_review`, `auto_approve`, `review_level` | [Reviews](reviews/README.md) |
 | `auto_merge` | [My PRs](my-prs/README.md) |

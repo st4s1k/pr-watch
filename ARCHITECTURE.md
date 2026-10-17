@@ -388,6 +388,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/waitmark.py` | `bin/waits/` | waits, the rest |
 | `bin/watch-prs.py` | the host | wave 3 (the watcher) |
 | `dashboard/approvepress.py` | `bin/reviews/` | reviews, the rest |
+| `dashboard/checkrerun.py` | `bin/failingchecks/` | failing checks, the rest |
 | `dashboard/configundo.py` | `bin/settings/` | settings, the rest |
 | `dashboard/fontfiles.py` | the host | none: it stays |
 | `dashboard/intervals.py` | `bin/settings/` | settings, the rest |

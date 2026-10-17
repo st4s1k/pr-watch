@@ -1633,6 +1633,15 @@ shipped is in `CHANGELOG.md`.
   tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06), on a My PRs card green "Nothing found" while its required test check was red:
   "ci failed, nothing here"; "yes" to the line.
+- **Re-run on a failing check of your PR runs its failed jobs again, on GitHub.** A My PRs card's failing check
+  that is a GitHub Actions run (its Details link names the run) ends with Re-run: `gh run rerun <run> --failed` for
+  that run, of the PR's head as the last check read it (`dashboard/checkrerun.py`), kept with PR Watch's own re-runs
+  in the PR's failing-checks record, "by": "you". The row says "re-running · started 01:20" until the check reports;
+  a second press meanwhile does nothing; once it fails again, Re-run is back. A check of another CI has none. It
+  works from the phone: it tells no session. The page grows by about 1.4 KB (the button, its words, a gallery state):
+  `dashboard_bytes` raised by that.
+  Why: the accepted card picture showed Re-run on a failing check, which did not exist. The maintainer, 2026-10-13:
+  "I think your picks are reasonable" (the pick: queue Re-run).
 - **Merged PRs stay on the page for a day, in violet: × removes the card, Delete remote branch deletes its branch.**
   A PR the page would show (the watched repos) that merged within `merged_keep` (Settings → General, "Merged PRs stay
   for": a time field, config.json in seconds, default 1 day, 0 none) shows in the Merged list at the end of All

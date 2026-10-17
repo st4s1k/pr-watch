@@ -78,7 +78,7 @@ const ownerUi = (() => {
     const again = c.at && c.at > r.at;                   // it ended after the re-run: it failed again
     return `<div class="ownerline${again ? " red" : ""}">Judged flaky · PR Watch ran it again at ${esc(v.when(r.at))} · ${again ? "failed again" : "running"}</div>`;
   }
-  const check = (pr, c, view) => (c.rerun ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);
+  const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
   const STUCK = ["stuck", "review stuck"];
   const stuckIds = pr => (Object.values((pr.thread || {}).owners || {}).find(o => o.acts === "stuck") || {}).ids || [];   // a switch sends them
   const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (also ui/minemove/)

@@ -380,20 +380,21 @@ def posted_text(config, repo_name, number):
 
 
 def card(config, repo_name, pr):
-    """Your PR's card's "ci" (bin/minechecks.py), each failing check with what a pass found ("found": {verdict,
-    details, failingTest, at}: failingchecks' parse()) when one read it at this head, and PR Watch's re-run of it when
-    judged flaky ("rerun": {at, ok, why}: bin/checktell.py)."""
+    """Your PR's card's "ci" (bin/minechecks.py), each failing check with its Actions run ("run": its id, or None), what
+    a pass found ("found": {verdict, details, failingTest, at}: failingchecks' parse()) when one read it at this head,
+    and its re-run at this head ("rerun": {at, ok, why, by}: bin/checktell.py's, or by "you": dashboard/checkrerun.py)."""
     kept, ci = failingchecks.of(config["state_dir"], repo_name, pr["number"]), pr.get("ci")
-    if not kept or not isinstance(ci, dict) or kept.get("head") != str(pr.get("head") or "")[:7]:
+    if not isinstance(ci, dict):
         return ci
-    read = {name for name, *_ in failingchecks.shown(kept)}
+    head = str(pr.get("head") or "")[:7]
+    read = {name for name, *_ in failingchecks.shown(kept)} if kept.get("head") == head else set()
     found = kept.get("found") or {}
     said = lambda name: {key: found[name].get(key) for key in ("verdict", "details", "failingTest", "at")}   # noqa: E731
-    again = lambda name: {key: value for key, value in (checktell.rerun_of(kept, name, kept["head"]) or {}).items()
-                          if key in ("at", "ok", "why")} or None   # noqa: E731
-    return dict(ci, failing=[dict(check, found=said(check["name"]), rerun=again(check["name"]))
-                             if check.get("name") in read else check for check in ci.get("failing") or []])
-
+    again = lambda name: {key: value for key, value in (checktell.rerun_of(kept, name, head) or {}).items()
+                          if key in ("at", "ok", "why", "by")} or None   # noqa: E731
+    return dict(ci, failing=[dict(check, run=checktell.run_of(check.get("url")), rerun=again(check.get("name")),
+                                  **({"found": said(check["name"])} if check.get("name") in read else {}))
+                             for check in ci.get("failing") or []])
 
 if __name__ == "__main__":
     sys.exit(__doc__)

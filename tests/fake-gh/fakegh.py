@@ -33,7 +33,7 @@ State lives in $FAKE_GH_DIR, default $HOME/.fake-gh (the tests always run with a
                                      fixtures (reviews, dismissals, new issue comments), never sent
 
 Supported: --version; auth status [--hostname] (a host "down" fails it as a revoked token would, as real gh does);
-auth login --web; auth refresh; api (GET, and -X/-f/--input writes, answered with the review or comment and its
+auth login --web; auth refresh; run rerun (recorded); api (GET, and -X/-f/--input writes, answered with the review or comment and its
 html_url; comments paged by per_page and page; one review by its id, with its node_id, and its comments) with --jq for the simple forms
 the code uses; api graphql: the reviewThreads query (paged by first and after), the reviews(last: N) query (node id,
 databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), the heads'
@@ -620,6 +620,17 @@ def edit(full, number):
     print(f"https://{HOST}/{full}/pull/{number}")
 
 
+def rerun():
+    """run rerun <run> [--failed] -R <repo>: recorded in mutations.log with the run and whether only its failed jobs;
+    the run "refused" in FAKE_GH_RERUN_REFUSED (its stderr) refuses it."""
+    run = ARGS[2] if len(ARGS) > 2 else ""
+    log("mutations.log", {"at": now(), "host": HOST, "method": "RERUN", "path": f"run rerun {run}",
+                          "failed": "--failed" in ARGS, "repo": option("-R"), "args": ARGS})
+    if os.environ.get("FAKE_GH_RERUN_REFUSED"):
+        die(os.environ["FAKE_GH_RERUN_REFUSED"])
+    print(f"✓ Requested rerun of run {run}")
+
+
 def merge(full, number):
     """pr merge <n> -R <repo> --squash|--merge|--rebase [--match-head-commit <sha>]: recorded in mutations.log with its
     method; the PR's "merge_refused" (its stderr) refuses it, as GitHub's branch rules do, and a head other than the
@@ -801,6 +812,8 @@ def answer():
         return pr()
     if ARGS[0] == "release":
         return release()
+    if ARGS[:2] == ["run", "rerun"]:
+        return rerun()
     if ARGS[0] == "repo":
         return clone()
     die(f"fake gh: unsupported call: {' '.join(ARGS)}", kind="other")

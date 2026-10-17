@@ -19,7 +19,7 @@ newest=$(GH_HOST=$FROM_HOST gh release view -R $FROM --json tagName -q .tagName)
 dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
 for v in $missing; do
   rm -f "$dir"/*
-  GH_HOST=$FROM_HOST gh release view "$v" -R $FROM --json body,isPrerelease -q .body > "$dir/notes"
+  GH_HOST=$FROM_HOST gh release view "$v" -R $FROM --json body -q .body > "$dir/notes"
   pre=$(GH_HOST=$FROM_HOST gh release view "$v" -R $FROM --json isPrerelease -q .isPrerelease)
   GH_HOST=$FROM_HOST gh release download "$v" -R $FROM -D "$dir" -p '*' 2>/dev/null || true
   args=(--title "$v" --notes-file "$dir/notes" --verify-tag)

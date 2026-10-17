@@ -581,8 +581,9 @@ def end(config, repo_name, number, by="the dashboard"):
 
 def review_now(config, repo, number, by="the dashboard", turn=None):
     """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put in line for a full review
-    (bin/fullreview.py), ahead of the PRs that only came in (several asks in press order), also at a head reviewed
-    before with nothing new since, within the size and daily limits (counted then). The
+    (bin/fullreview.py; Comments only on a Not reviewed one: start-pass --full lowers it), ahead of the PRs that
+    only came in (several asks in press order), also at a head reviewed before with nothing new since, within the
+    size and daily limits (counted then). The
     working hours never hold it: you pressed it, so it starts now; one of its events that waits for them is taken
     into the ask. Returns (ok, message,
     start): start is True when its queue has a free slot, no start runs and the watcher is not shut down, so the
@@ -628,8 +629,6 @@ def review_now(config, repo, number, by="the dashboard", turn=None):
         what = pr["state"].lower() if pr["state"] != "OPEN" else "a draft" if pr["isDraft"] else "your own PR"
         return False, f"{short} is {what}: no review", False
     settings = prwatch.pr_settings(config, repo, pr["author"]["login"])
-    if settings["review_level"] == "none":
-        return False, f"{short} is Not reviewed ({settings['why']['review_level']}, ⚙ Settings → Rules): no review", False
     lines = pr["additions"] + pr["deletions"]             # a full review reads the whole PR
     with turn:                                            # the daily limit, and the line, one press at a time
         waiting = listing(config)["queue"].get(key)       # put in line meanwhile: the same card on two pages, a push

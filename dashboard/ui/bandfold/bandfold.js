@@ -18,14 +18,14 @@ const bandFold = (() => {
   const STORE = "prwatch.bands";
   const CALM = "nothing needs you";
   // each band, in page order: its heading, its class, drawn when empty, folded at first, one line per PR when long,
-  // its PRs' row (the caller's card or quiet row), the words when empty, what its folded heading says
+  // its PRs' row (the caller's card or quiet row; Not reviewed rows are cards: Review now runs Comments only on them), the words when empty, what its folded heading says
   const BANDS = {
     me: {title: "Your turn", cls: "me", always: true, shut: false, oneLine: false, row: "card", empty: "☀︎ Nothing needs you right now", said: ""},
     ready: {title: "Ready for your approval", cls: "ready", shut: false, oneLine: false, row: "card", said: ""},
     reviewing: {title: "Reviewing now", cls: "reviewing", shut: false, oneLine: true, row: "card", said: ""},   // one may wait for your answer
     author: {title: "Author's turn", cls: "author", shut: false, oneLine: true, row: "card", said: CALM},
     done: {title: "Quiet", cls: "quiet", shut: true, oneLine: true, row: "quiet", said: CALM},
-    skipped: {title: "Not reviewed", cls: "quiet skipped", shut: true, oneLine: true, row: "quiet", said: "a rule in ⚙ Settings leaves them out"},
+    skipped: {title: "Not reviewed", cls: "quiet skipped", shut: true, oneLine: true, row: "card", said: "a rule in ⚙ Settings leaves them out"},
   };
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opened = new Set();                             // "web#80": lines opened as cards, until a reload

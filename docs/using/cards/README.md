@@ -42,7 +42,7 @@ in place; a click on that card's row makes it a line again. There is no switch f
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
 - **Quiet**, folded at first: approved by you, and drafts.
-- **Not reviewed**, folded at first: a rule in ⚙ Settings leaves them out. Never hidden.
+- **Not reviewed**, folded at first: a rule in ⚙ Settings leaves them out of automatic review. Review now on one runs Comments only. Never hidden.
 - **Merged today**, last: the PRs merged within the last day, one line each (below).
 
 ## The review's stages

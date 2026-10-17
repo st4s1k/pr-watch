@@ -57,7 +57,7 @@ rule on a repo, an author (a login or a group) or both answers one question, **h
 | Full review | PR Watch starts a review by itself: comments, the short lock while it reviews, and its verdict. |
 | Comments only | The same, but it leaves only comments: never an approval or a change request. |
 | Only when you ask | No review starts by itself; Review now runs a full one. Under a switch off it runs at the level the switch gives when on, so Comments only stays Comments only. |
-| Not reviewed | Never, not even Review now; the PR shows folded under Not reviewed. A switch off changes nothing here. |
+| Not reviewed | No review by itself; Review now runs Comments only (no approval, no change request). The PR shows folded under Not reviewed. A switch off changes nothing here. |
 
 A rule may also set the approval (auto or manual), the conflict suggestions (on or off) and the failing checks'
 investigation (on or off).

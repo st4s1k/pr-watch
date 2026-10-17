@@ -408,8 +408,8 @@ shipped is in `CHANGELOG.md`.
   value. The switches are rules (next to "Settings resolve per repo and author"), judged for each PR's author
   (`bin/autotakes.py`: the queue entry's author, else the cards' `authors.json`): a switch off leaves the PRs a more
   specific rule turns back on, in line and starting. Since 2026-10-08 the Automatic review switch off is Only when you
-  ask for everyone: a Review now runs with it off too (`background.active(asked=True)`); Not reviewed and Shut down
-  still stop one.
+  ask for everyone: a Review now runs with it off too (`background.active(asked=True)`); Shut down still
+  stops one; on Not reviewed it runs Comments only.
   Why: the maintainer: "why did autoreview start in auth?" (a pass started a minute after auth's switch went off: the
   check had read the settings before); the repo switch is for the passes that start by themselves, a Review now is
   asked for.
@@ -2132,9 +2132,9 @@ shipped is in `CHANGELOG.md`.
   review (PR Watch starts it by itself), Comments only (the short "reviewing" lock while the pass runs, then comments
   and a closing comment; never an approval or a change request: end-pass refuses them), Only when you ask (no
   automatic pass; Review now runs a Full review, or under a switch's the level that switch gives when on, so Comments
-  only stays Comments only: `pass_level`) and Not reviewed (no pass, not even Review now, no card in Your turn, shown
-  folded, never hidden; a switch off over it changes nothing). Whether automatic review takes a PR follows from the answer
-  that wins (`AUTO`). The switches are the defaults, the lowest rule of their kind: a repo's Auto review is that repo's
+  only stays Comments only: `pass_level`) and Not reviewed (no pass by itself; Review now runs Comments only, never an
+  approval or a change request; no card in Your turn, shown folded, never hidden; a switch off over it changes nothing). Whether automatic review takes a PR follows from
+  the answer that wins (`AUTO`). The switches are the defaults, the lowest rule of their kind: a repo's Auto review is that repo's
   built-in rule, below every rule on that repo (off: Only when you ask), so your rules on that repo win, on or off;
   the Automatic review switch and the settings in Reviews are the Everyone rule, the very last (off: Only when you
   ask, so Review now runs while it is off). While it is off a repo's own answer that starts reviews gives way to it, as
@@ -2156,6 +2156,9 @@ shipped is in `CHANGELOG.md`.
   reviewed" on that repo: "which takes priority", "the rule groups are inverted, shouldn't it be consistent?", "how do
   I know the difference between autoreview off and ... are not reviewed", "and the locked rules will be at the bottom
   at lower priority?", then "ok" to mockups/rules-defaults A (the word a plain select, as every rule word).
+  Then (2026-10-15), on ops #148 and platform #310 under Not reviewed with no button: "I want to be able to manually
+  trigger a review", then "ok" to Review now on Not reviewed cards running Comments only, the cards staying folded
+  under Not reviewed.
 - **The rules are four groups, checked as they are edited, with the effective settings under them.** Repo + author,
   Authors, Each repo, Everyone, the most specific on top, each with its line and a dot on a rail; a login's zone above
   a group's. A rule is a sentence whose words are its dropdowns (`ui/wordpick/`), dragged by its grip only within its

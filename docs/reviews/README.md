@@ -526,7 +526,7 @@ rules on its repo and its author, set in ⚙ Settings → Rules:
 | **Full review** | Comments, the short "reviewing" lock, and its verdict |
 | **Comments only** (default) | The review holds the merge while it runs (its lock, with its progress), then leaves only comments and a closing comment ("Reviewed: 2 comments, nothing blocking from me"): never an approval or a change request |
 | **Only when you ask** | No pass starts by itself; **Review now** runs a full review. A repo's Auto review off says this for its PRs, Automatic review off for every PR no rule answers; then Review now runs at the level the switch gives when on |
-| **Not reviewed** | No pass, not even Review now, no Your turn card, no notification; the PR shows folded under **Not reviewed** |
+| **Not reviewed** | No pass by itself; **Review now** runs Comments only. No Your turn card, no notification; the PR shows folded under **Not reviewed** |
 | **Auto approve** / **manual approve** (manual by default) | Auto: a review that finds nothing outstanding approves. Manual: it says "Reviewed: nothing outstanding, ready for approval", and the card waits under **Ready for your approval** with **Approve** |
 
 - **Most specific wins**: a rule on a repo and a login, then on a repo and a group, then on a login, then on a group,

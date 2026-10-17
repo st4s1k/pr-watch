@@ -66,7 +66,7 @@ class Switches(unittest.TestCase):
         self.assertEqual(found(cfg, 0), [("wins", 'wins over "In platform, PRs are reviewed only when you ask" for '
                                                   'every author')])
 
-    def test_a_repo_on_with_not_reviewed_is_not_reviewed_and_review_now_refuses(self):
+    def test_a_repo_on_with_not_reviewed_is_not_reviewed_and_review_now_queues_it(self):
         cfg = config([{"repo": "auth", "review_level": "none"}])
         auth = repo(cfg, "auth")
         settings = prwatch.pr_settings(cfg, auth, "zed")
@@ -75,10 +75,15 @@ class Switches(unittest.TestCase):
         with mock.patch.object(background, "active", return_value=(True, None)), \
                 mock.patch.object(background, "listing", return_value={"sessions": {}, "queue": {}}), \
                 mock.patch.object(background.prwatch, "live_claims", return_value={}), \
-                mock.patch.object(background.prwatch, "gh", return_value=pr):
+                mock.patch.object(background.prwatch, "gh", return_value=pr), \
+                mock.patch.object(background, "queue") as queue, \
+                mock.patch.object(background.prwatch, "count_auto"), \
+                mock.patch.object(background.prwatch, "log_action"), \
+                mock.patch.object(background.queueplace, "next_start", return_value=("said", False)):
             ok, said, _ = background.review_now(cfg, auth, 7)
-        self.assertFalse(ok)
-        self.assertIn("auth #7 is Not reviewed", said)
+        self.assertTrue(ok, said)
+        self.assertEqual(queue.call_args.kwargs.get("asked"), True)
+        self.assertEqual(queue.call_args.kwargs.get("full"), True)
 
     def test_only_when_you_ask_starts_nothing_by_itself_and_review_now_runs_a_full_review(self):
         cfg = config([{"repo": "auth", "review_level": "ask"}])

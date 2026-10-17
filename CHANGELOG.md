@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A Not reviewed card has Review now; a press runs Comments only
+
+- **Added** A PR under Not reviewed now has Review now. A press runs a Comments only review: findings as comments,
+  never an approval or a change request. Nothing starts by itself on it, and the card stays folded under Not reviewed.
+
 ## v1.178.0 · 2026-10-17
 
 ### With the flow on, a session that stopped is started again once, and a conflict with main is solved by itself

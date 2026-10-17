@@ -23,41 +23,52 @@ const written = (calls: Calls) => JSON.parse(calls.writes.filter(([p]) => p === 
 const lane = (plan: [string, string], build: [string, string], workflows = false, cloud = false) =>
   ({ plan: { model: plan[0], effort: plan[1] }, build: { model: build[0], effort: build[1] }, workflows, cloud })
 
-test('two lines a runner under its name: plan on Opus, build on Sonnet, each by size; the build line has workflows', () => {
+test('one table: the heads once, a plan line and a build line a runner, each value under its head', () => {
   const b = board(RUNNING, 140)
+  const sizes = 'by size: S medium, else high ▾'
   for (const l of ['runner', 'bugs', 'tools']) {
-    expect(faces(b, 'set-' + l + '-plan-line')).toEqual(['model: Opus · Opus 5.5 ▾', 'effort: ' + BY_SIZE + ' ▾'])
-    expect(faces(b, 'set-' + l + '-build-line')).toEqual(['model: Sonnet · Sonnet 5.5 ▾', 'effort: ' + BY_SIZE + ' ▾', '[ workflows off ]',
-      ...(l === 'tools' ? ['[ cloud off ]'] : [])])                                  // the app's runners: no cloud yet
+    expect(faces(b, 'set-' + l + '-plan-line')).toEqual(['Opus 5.5 ▾', sizes])
+    expect(faces(b, 'set-' + l + '-build-line')).toEqual(['Sonnet 5.5 ▾', sizes, '○ off', '○ off'])    // workflows, cloud: for all three
   }
-  expect(said(must(b, 'set-runner-words'))).toMatch(/^runner +builds, fixes, rebases, doctors, triage run on/)
-  expect(said(must(b, 'set-tools-words'))).toMatch(/^tools runner  builds, fixes run on/)
+  expect(said(must(b, 'set-runner-words'))).toMatch(/^Queue runner +builds · fixes · rebases · doctors · triage$/)
+  expect(said(must(b, 'set-tools-words'))).toMatch(/^Tools runner +builds · fixes$/)
   expect(said(must(b, 'set-runner-plan-name')).trim()).toBe('plan')
   expect(said(must(b, 'set-runner-build-name')).trim()).toBe('build')
+  const heads = said(must(b, 'set-heads'))
+  for (const h of ['MODEL', 'EFFORT', 'WORKFLOWS', 'CLOUD']) expect(heads.split(h)).toHaveLength(2)         // each once
+  expect(heads.indexOf('MODEL')).toBe(9)
+  expect(heads.length).toBeLessThanOrEqual(80)
   const tools = { ...RUNNING, settings: { tools: lane(['sonnet', 'max'], ['haiku', 'low'], true) } }
-  expect(faces(board(tools, 140), 'set-tools-plan-line')).toEqual(['model: Sonnet · Sonnet 5.5 ▾', 'effort: max ▾'])
-  expect(faces(board(tools, 140), 'set-tools-build-line')).toEqual(['model: Haiku · Haiku 5.5 ▾', 'effort: low ▾', '[ workflows on ]', '[ cloud off ]'])
+  expect(faces(board(tools, 140), 'set-tools-plan-line')).toEqual(['Sonnet 5.5 ▾', 'max ▾'])
+  expect(faces(board(tools, 140), 'set-tools-build-line')).toEqual(['Haiku 5.5 ▾', 'low ▾', '● on', '○ off'])
   const cloud = { ...RUNNING, settings: { tools: lane(['opus', 'high'], ['sonnet', 'high'], false, true) } }
-  expect(faces(board(cloud, 140), 'set-tools-build-line').at(-1)).toBe('[ cloud on ]')
+  expect(faces(board(cloud, 140), 'set-tools-build-line').at(-1)).toBe('● on')
+  const on = findAll(must(board(cloud, 140), 'set-tools-build-line'), 'Button').map((x) => said(x.children?.[0] as Node))
+  expect(on.slice(-2)).toEqual(['○ off', '● on'])
   for (const cols of [60, 80, 95, 110, 140]) fits(board(cloud, cols), cols)
-  expect(faces(board(tools, 140), 'set-runner-build-line')[0]).toBe('model: Sonnet · Sonnet 5.5 ▾')   // a read with no runner's: the default
   const known = { ...RUNNING, default_model: { '': 'Opus 5.5', bugs: 'Opus 5.5 1M' }, default_effort: { '': 'xhigh', bugs: 'high' },
     settings: { bugs: lane(['default', 'default'], ['default', 'default']) } }
-  expect(faces(board(known, 140), 'set-bugs-plan-line')).toEqual(['model: Default · Opus 5.5 1M ▾', 'effort: default (high) ▾'])   // which default
-  expect(faces(board(known, 140), 'set-bugs-build-line').slice(0, 2)).toEqual(['model: Default · Opus 5.5 1M ▾', 'effort: default (high) ▾'])
+  expect(faces(board(known, 140), 'set-bugs-plan-line')).toEqual(['Default · Opus 5.5 1M ▾', 'default (high) ▾'])   // which default
   for (const cols of [60, 80, 95, 110, 140]) fits(board(known, cols), cols)
 })
 
-test('narrow: the labels go first, then the dropdowns take a line of their own', () => {
-  const known = { ...RUNNING, default_model: { '': 'Opus 5.5', bugs: 'Opus 5.5' }, default_effort: { '': 'xhigh', bugs: 'xhigh' } }
-  const plain = { ...known, settings: { '': lane(['default', 'default'], ['default', 'default']) } }
-  expect(faces(board(plain, 140), 'set-runner-build-line')).toEqual(['model: Default · Opus 5.5 ▾', 'effort: default (xhigh) ▾', '[ workflows off ]'])
-  const labelless = faces(board(plain, 80), 'set-runner-build-line')
-  expect(labelless.slice(0, 2)).toEqual(['Default · Opus 5.5 ▾', 'default (xhigh) ▾'])
-  const narrow = board(plain, 60)
+test('no line of the card is wider than 80 columns', () => {
+  const b = board(RUNNING, 140)
+  for (const key of ['set-heads', 'set-runner-words', 'set-runner-plan-line', 'set-runner-build-line']) {
+    const n = must(b, key)
+    const text = n.type === 'Box' ? findAll(n, 'Button').map(face).join('') + said(n) : said(n)
+    expect(text.length).toBeLessThanOrEqual(80)
+  }
+})
+
+test('narrow: no heads, a line\'s name then its labelled controls under it', () => {
+  const narrow = board(RUNNING, 60)
   expect(must(narrow, 'set-runner-build-controls')).toBeDefined()
-  expect(said(must(narrow, 'set-runner-words'))).toMatch(/^runner +builds/)
+  expect(faces(narrow, 'set-runner-build-controls').slice(0, 2)).toEqual(['model: Sonnet 5.5 ▾', 'effort: by size: S medium, else high ▾'])
+  expect(faces(narrow, 'set-runner-build-controls').slice(2)).toEqual(['workflows ○ off', 'cloud ○ off'])
+  expect(said(must(narrow, 'set-runner-words'))).toMatch(/^Queue runner +builds/)
   expect(said(must(narrow, 'set-runner-build-name')).trim()).toBe('build')
+  expect(() => must(narrow, 'set-heads')).toThrow()
 })
 
 test('the model list is /model\'s five in order, each with its version and line', () => {
@@ -65,10 +76,10 @@ test('the model list is /model\'s five in order, each with its version and line'
   expect(rows.map((o) => o.value)).toEqual(['default', 'opus', 'fable', 'sonnet', 'haiku'])
   expect(rows.map((o) => o.label)).toEqual(['Default (recommended)', 'Opus', 'Fable', 'Sonnet', 'Haiku'])
   expect(rows.map((o) => 'note' in o && o.note)).toEqual(MODEL_ROWS.map((r, i) => (i === 0 ? 'Opus 5.5' : r.version) + ' · ' + r.line))
-  expect(rows[2]).toMatchObject({ note: 'Fable 5.1 · Most capable for your hardest and longest-running tasks', short: 'Fable · Fable 5.1' })
+  expect(rows[2]).toMatchObject({ note: 'Fable 5.1 · Most capable for your hardest and longest-running tasks', short: 'Fable 5.1' })
   expect(rows[0]).toMatchObject({ note: 'Opus 5.5 · Best for everyday, complex tasks', short: 'Default · Opus 5.5' })
   const read = options('model', { sonnet: { version: 'Sonnet 6' } }, 'sonnet', '')
-  expect(read[3]).toMatchObject({ note: 'Sonnet 6 · Efficient for routine tasks', short: 'Sonnet · Sonnet 6' })   // a read wins
+  expect(read[3]).toMatchObject({ note: 'Sonnet 6 · Efficient for routine tasks', short: 'Sonnet 6' })   // a read wins
   expect(options('model', {}, 'default', 'Opus 5.5 1M')[0]).toMatchObject({ short: 'Default · Opus 5.5 1M' })
   const hand = options('model', {}, 'opus[1m]', '')
   expect(hand[0]).toEqual({ value: 'opus[1m]' })                                                   // a hand-set value shows as it is
@@ -79,7 +90,7 @@ test('the model list is /model\'s five in order, each with its version and line'
 
 test('the effort options: default, by size, low to max, the one set kept; a pick sets it', () => {
   expect(options('effort', {}, 'by-size', 'xhigh')).toEqual([{ value: 'default', label: 'default (xhigh)' },
-    { value: 'by-size', label: BY_SIZE }, { value: 'low' }, { value: 'medium' }, { value: 'high' }, { value: 'xhigh' }, { value: 'max' }])
+    { value: 'by-size', label: BY_SIZE, short: 'by size: S medium, else high' }, { value: 'low' }, { value: 'medium' }, { value: 'high' }, { value: 'xhigh' }, { value: 'max' }])
   expect(options('effort', {}, 'gone', '').map((o) => o.value)[0]).toBe('gone')
   const s = DEFAULT
   expect(changed(s, 'plan.model', 'sonnet').plan).toEqual({ model: 'sonnet', effort: 'by-size' })
@@ -96,7 +107,7 @@ test('a press shows at once; state/sessions.json is written whole after the last
   const ui = await opened($, 140)
   await pick(ui, 'set-runner-plan-model', 'sonnet')
   await pick(ui, 'set-runner-plan-model', 'fable')
-  expect(await now(ui, 'plan')).toEqual(['model: Fable · Fable 5.1 ▾', 'effort: ' + BY_SIZE + ' ▾'])
+  expect(await now(ui, 'plan')).toEqual(['Fable 5.1 ▾', 'by size: S medium, else high ▾'])
   expect(written(calls)).toBe(null)
   await ui.press({ key: 'set-bugs-workflows' })
   await pick(ui, 'set-tools-build-effort', 'high')                                      // the tools runner's own build line
@@ -113,9 +124,9 @@ test('a read that began before the write says the old settings: the board keeps 
   const ui = await opened($, 140)
   await pick(ui, 'set-runner-build-effort', 'max')
   await clock.advance(5000)                                                             // reads ran meanwhile
-  expect((await now(ui, 'build'))[1]).toBe('effort: max ▾')
+  expect((await now(ui, 'build'))[1]).toBe('max ▾')
   await clock.advance(10000)
-  expect((await now(ui, 'build'))[1]).toBe('effort: max ▾')
+  expect((await now(ui, 'build'))[1]).toBe('max ▾')
   expect(written(calls)?.['']?.build.effort).toBe('max')
 })
 
@@ -126,7 +137,7 @@ test('a write that fails says so, and the next read shows what is on disk', asyn
   await clock.advance(400)
   expect(calls.toasts).toContain('Could not save the session settings: disk full')
   await clock.advance(6000)
-  expect((await now(ui, 'build'))[1]).toBe('effort: ' + BY_SIZE + ' ▾')
+  expect((await now(ui, 'build'))[1]).toBe('by size: S medium, else high ▾')
 })
 
 test('Watch names the stage: a plan session, a build session, a retry after the label', () => {

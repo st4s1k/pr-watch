@@ -1,8 +1,8 @@
-"""The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all), the
-PR's Auto-fix switch (bin/myprs/autofix.py) and its Auto-push (bin/pushfixes.py), and the telling line's Stop
-telling, Tell again and another session, in the session's name's menu (bin/tellcard.py, bin/ticketsession.py). Which PR of yours, its
-private review, and what the press may do; what it owes the PR's ticket's session goes at once (bin/threadcarry.py,
-in a background thread)."""
+"""The thread presses on a My PRs card, on the server (action()): Send to my session (one finding, or Send all),
+Solve on a conflict (bin/solveconflict.py), the PR's Auto-fix switch (bin/myprs/autofix.py) and its Auto-push
+(bin/pushfixes.py), and the telling line's Stop telling, Tell again and another session, in the session's name's
+menu (bin/tellcard.py, bin/ticketsession.py). Which PR of yours, its private review, and what the press may do; what it
+owes the PR's ticket's session goes at once (bin/threadcarry.py, in a background thread)."""
 import os
 import sys
 import threading
@@ -19,6 +19,7 @@ from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import selfreview  # noqa: E402
+import solveconflict  # noqa: E402
 import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
 import ticketsession  # noqa: E402
@@ -26,7 +27,7 @@ from fixpush import api as fixpush  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
-ACTIONS = ("thread-send", "thread-autofix", "thread-autopush", "thread-tell")
+ACTIONS = ("thread-send", "thread-autofix", "thread-autopush", "thread-tell", "conflict-solve")
 STOPPED = {                                            # a press while you stopped telling the ticket's session
     "send": "{pr}: you stopped telling {who}, so nothing goes to it. Which session gets it? Pick one in {who}'s "
             "menu on the card, or choose Tell again there.",
@@ -149,6 +150,15 @@ def auto_push(config, repos, request):
                                                             else "your session pushes once every finding is settled")
 
 
+def solve(config, repos, request):
+    """Solve on a conflict's row: the conflict to the PR's session, or PR Watch's own (bin/solveconflict.py)."""
+    try:
+        repo, _, pr = yours(config, repos, request)
+    except Refused as why:
+        return False, str(why)
+    return solveconflict.solve(config, repo["name"], pr)
+
+
 def hears(config, name, number):
     """Who is told: the PR's ticket's own session (the telling line's), in the toast's words."""
     review = selfreview.read(config, name, number) or {}
@@ -167,7 +177,8 @@ def carry(config, name, number):
     threading.Thread(target=threadcarry.pressed, args=(config, name, number), daemon=True).start()
 
 
-PRESSES = {"thread-send": send, "thread-autofix": auto_fix, "thread-autopush": auto_push}   # on a PR of yours
+PRESSES = {"thread-send": send, "thread-autofix": auto_fix, "thread-autopush": auto_push,   # on a PR of yours
+           "conflict-solve": solve}
 
 
 def give(config, name, number, request):

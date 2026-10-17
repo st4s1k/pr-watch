@@ -3363,3 +3363,10 @@ shipped is in `CHANGELOG.md`.
   draft PR's step. Sonnet and the short passes are unchanged.
   Why: the maintainer, 2026-10-15, "queue the rest", after Anthropic's Opus 5.5 page: Opus 5.5 may end a turn with a
   report while work is owed, and with nobody there the session sits idle.
+- **Solve on a conflict hands it to the PR's session as a change, or to PR Watch's own**: "PR <n> conflicts with
+  main after <what merged>: rebase on main, fix the conflicts, run the tests, push with a lease", the files and the
+  conflict pass's notes, once per (main, PR head) (bin/solveconflict.py). With no session of yours on the ticket,
+  the PR's Auto-fix goes on and PR Watch's own session starts at once; a handed change not done counts as work that
+  starts it. The row then says who is on it.
+  Why: the maintainer, 2026-10-13: "I think your picks are reasonable" (Solve sends it to your session to rebase and
+  fix). The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.

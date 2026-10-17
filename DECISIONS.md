@@ -2594,7 +2594,9 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-13: a ticket's session found the wrong repo and asked, and the answer "restart it on
   trading" led nowhere. The session cannot leave its worktree, Resume keeps the repo, and Start picks the same one.
 - **A ticket PR Watch's session holds has a card; you answer its question there, from the Mac or the phone.** A
-  click on the row opens the card under it; other rows still open Jira. The card says first what happens and whose
+  click on the row opens the card under it; the key, "API-7 ↗", is every row's one link to Jira, and a click elsewhere
+  on a story's row shows or folds its subtasks (Enter or Space too); a subtask's title is no link (the maintainer,
+  2026-10-13: "yes", after "you have to be a sniper to hit that arrow icon"). The card says first what happens and whose
   move it is. Then come Question, Steps, Repo and Acceptance, read from the session's folder and its `plan.md`
   (`bin/tickets/card.py`). Send tells the session your answer through the messenger, as Build it does; the answer
   then takes the question's place until the session's next step. Stop ends the session and keeps its branch,

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### On My tickets, the key "API-3937 ↗" is the Jira link; a click anywhere else on a story's row shows or folds its subtasks.
+- **Changed** On My tickets, the key, such as "API-7 ↗", is now a row's one link to Jira.
+- **Changed** A click anywhere else on a story's row shows or folds its subtasks. Enter or Space does the same.
+  You no longer need to hit the small caret.
+- **Changed** A ticket's title is no longer a link. Its hover still shows the whole title.
+  A row PR Watch's session holds still opens its card.
+
 ## v1.175.2 · 2026-10-17
 
 ### Fixed Review now presses going in line in the wrong order

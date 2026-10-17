@@ -18,7 +18,7 @@ it. Each row has:
 - **⋯** opens its details:
   - **Short name**: on cards, tabs and notifications. Empty: the repo's name. A new name shows in its rules as you
     type, and Save writes it there too.
-  - **Host**: only for a repo on another host than the one in General.
+  - **Host**: only for a repo on another host than the one in GitHub.
   - **Local folder**: only if you want its background reviews to run in your own clone. Nothing is written in it.
     Empty: a copy pr-watch keeps in its state folder.
   - **Auto-rebase check**: a command Auto-rebase runs in the rebased branch before it pushes (`make test`); if it

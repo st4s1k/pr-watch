@@ -38,7 +38,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/caret/caret.js", "ui/fol
          "ui/tourspot/tourspot.js", "ui/tourexample/tourexample.js", "ui/toursettings/toursettings.js", "ui/tourmenubar/tourmenubar.js", "ui/tourchapters/tourchapters.js", "ui/tourtab/tourtab.js", "ui/tourpanel/tourpanel.js", "ui/tourtile/tourtile.js", "ui/tourplace/tourplace.js", "ui/tourpick/tourpick.js", "ui/sessions/sessions.js", "ui/health/health.js",
          "ui/logrow/logrow.js", "ui/logfollow/logfollow.js", "ui/activity/activity.js", "ui/logsheet/logsheet.js",
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
-         "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js",
+         "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js", "ui/settingsgithub/settingsgithub.js",
          "ui/instructions/instructions.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js",
          "ui/minesettings/minesettings.js")
 UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
@@ -55,7 +55,7 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
           "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/instructions/instructions.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
-          "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
+          "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsgithub/settingsgithub.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/minestrip/minestrip.css", "ui/mineopen/mineopen.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
                        "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/ticketmenu/ticketmenu.css",

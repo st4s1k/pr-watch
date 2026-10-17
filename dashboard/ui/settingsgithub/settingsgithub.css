@@ -1,0 +1,4 @@
+@layer components {
+  /* the bar's note is one line, cut with … when the phone's bar is full: Undo, the note, the changes, Discard, Save */
+  #cfgNote { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}

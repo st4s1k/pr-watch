@@ -513,9 +513,8 @@ class Pages(unittest.TestCase):
         self.assertEqual((rows, buttons, focus), (["config.json: does not read now → the version before the last save"],
                                                   ["Cancel", "Undo these changes"], "Cancel"))
         page.click("#dlgB1")                               # Undo these changes
-        page.wait("!$('settings').classList.contains('open') && !$('banner').classList.contains('show')")
+        page.wait("$('settings').classList.contains('open') && !$('settings').classList.contains('broken') && !$('banner').classList.contains('show')")
         self.assertEqual(json.loads(box.read("config.json"))["repos"], json.loads(good)["repos"])
-        page.click("#gearBtn")
         page.wait("$('cfgForm').offsetHeight > 0")
         self.assertFalse(page.js("$('settings').classList.contains('broken')"))
 
@@ -2745,7 +2744,7 @@ class Pages(unittest.TestCase):
         page.click("#f_update_show_whats_new")
         page.click("#f_update_beta")
         page.click("#cfgSave")
-        page.wait("!$('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             saved = json.load(source)
         self.assertEqual((saved["update_show_whats_new"], saved["update_beta"]), (True, True))
@@ -2968,7 +2967,7 @@ class Pages(unittest.TestCase):
                          "a time of day, 24 h (HH:MM, e.g. 08:00)")
         self.type_in(page, "f_working_hours_to", "")   # empty: the default
         page.click("#cfgSave")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         self.assertEqual(saved(), {"on": True, "from": "08:00", "to": "19:00"})
         page.wait("document.getElementById('pmTo').value === '19:00'")
         self.assertEqual(page.js(shown), ["08:00", "19:00", "waits until tomorrow 08:00"])
@@ -3074,7 +3073,7 @@ class Pages(unittest.TestCase):
         page.click("#f_working_hours_on")
         self.assertEqual(page.js(dim), [False, False, False])
         page.click("#cfgSave")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         self.assertEqual(saved()[0], {"on": True, "from": "08:00", "to": "19:00"})
         page.wait("state.watcher.afterHours && $('everyBtn').classList.contains('night')")
         setup = self.page(f"{base}/setup?t={token}", box=box,
@@ -3202,7 +3201,7 @@ class Pages(unittest.TestCase):
         page.wait(dialog)
         self.assertEqual(page.js("$('dlgB2').textContent"), "Add a worker")
         page.click("#dlgB2")                              # its yes
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         self.assertEqual(numbers(), {"prs": 1, "mine": 2})
         self.assertTrue(box.state_file("at-once.json"), "quiet for a while")
         self.assertEqual(page.errors(), [])
@@ -3215,7 +3214,6 @@ class Pages(unittest.TestCase):
         proc, base, token = box.start_server()
         page = self.page(f"{base}/?t={token}", box=box)
         field = "document.getElementById('f_update_check_interval')"
-        closed = "!document.getElementById('settings').classList.contains('open')"
 
         def saved(*keys):
             with open(box.config) as source:
@@ -3228,11 +3226,11 @@ class Pages(unittest.TestCase):
         self.assertFalse(page.js("!!document.getElementById('f_approval_skip_checks')"), "the review waits for no check")
         page.click("#f_auto_update")
         page.click("#cfgSave")
-        page.wait(closed)                                 # the interval and label in force: no "Reload the watcher?"
+        self.saved_and_closed(page)                                 # the interval and label in force: no "Reload the watcher?"
         self.assertEqual(saved("auto_update", "update_check_interval", "check_interval", "label", "approval_skip_checks"),
                          (True, 21600, 60, "local.pr-watch", ["Deploy"]), "a key with no field stays as it was")
         page.click("#gearBtn")                            # a typo in a number is an error
-        page.wait(f"cfgLoaded.auto_update === true && !!{field}")
+        page.wait(f"cfgDrawn !== '' && cfgLoaded.auto_update === true && !!{field}")
         self.type_in(page, "f_update_check_interval_n", "90e")
         page.click("#cfgSave")
         self.assertEqual(page.wait("document.querySelector('#cfgForm .bad .err') && document.querySelector('#cfgForm .bad .err').textContent"),
@@ -3242,7 +3240,7 @@ class Pages(unittest.TestCase):
                 "(document.getElementById(id)))")
         self.assertEqual(page.js("document.getElementById('f_title').placeholder"), "PR watch")
         page.click("#cfgSave")                            # an emptied field goes back to its default
-        page.wait(closed)
+        self.saved_and_closed(page)
         self.assertEqual(saved("update_check_interval", "title", "label"), (21600, "PR watch", "local.pr-watch"))
         setup = self.page(f"{base}/setup?t={token}", box=box,     # the setup page's Options shows them the same way
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
@@ -3266,7 +3264,6 @@ class Pages(unittest.TestCase):
         shown = ("(id => (f => [f.querySelector('.tpick').textContent, f.querySelector('.tnum').value,"
                  " f.querySelector('.tunit').textContent])(document.getElementById(id)))")
         opened = "cfgDrawn && !!document.getElementById('f_check_interval')"
-        closed = "!document.getElementById('settings').classList.contains('open')"
 
         def saved():
             with open(box.config) as source:
@@ -3293,7 +3290,7 @@ class Pages(unittest.TestCase):
             self.choose(page, "f_update_check_interval", update)
             self.assertEqual(page.js("['f_check_interval_n', 'f_update_check_interval_n'].map(id => document.getElementById(id).value)"), ["", ""])
             page.click("#cfgSave")
-            page.wait(closed)
+            self.saved_and_closed(page)
             self.assertEqual(saved(), (check, update))
             page.wait(f"$('everyBtn').textContent === everyText({check})")   # the picker follows
             page.click("#gearBtn")
@@ -3309,7 +3306,7 @@ class Pages(unittest.TestCase):
         self.choose(page, "f_check_interval", 900)            # a preset: the number emptied
         self.assertEqual(page.js("[document.getElementById('f_check_interval').dataset.value, document.getElementById('f_check_interval_n').value]"), ["900", ""])
         page.click("#cfgSave")
-        page.wait(closed)
+        self.saved_and_closed(page)
         self.assertEqual(saved(), (900, 7200))
         setup = self.page(f"{base}/setup?t={token}", box=box,
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
@@ -3379,6 +3376,12 @@ class Pages(unittest.TestCase):
         """Settings: the field's section, as a person opens it from the sidebar (a field id, or a section's id)."""
         page.js(f"(sec => {{ if (sec && !sec.classList.contains('on')) document.querySelector(`#cfgNav [data-sec=\"${{sec.dataset.sec}}\"]`).click(); }})"
                 f"(document.getElementById('sec_{field}') || (document.getElementById('{field}') || document.body).closest('.cfgsec')); 0")
+
+    @staticmethod
+    def saved_and_closed(page):
+        """A Save keeps Settings open and says "Saved at HH:MM" in its bar: wait for that, then close it as ✕ does."""
+        page.wait("/^Saved at /.test($('cfgNote').textContent)")
+        page.js("closeSettings(); 0")
 
     def type_in(self, page, field, text):
         """What a person does: open the field's section, select the field's text and type over it; no text deletes it."""
@@ -3518,14 +3521,15 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
-                         ["General", "Checking", "Reviews", "My PRs", "Tickets", "Repos & rules", "Jira",
+                         ["General", "GitHub", "Checking", "Reviews", "My PRs", "Tickets", "Repos & rules", "Jira",
                           "Updates", "Claude Code", "Phone", "Advanced"])
         self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
                          "1 session at once", "what the section holds (ui/settingssum/)")
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
         self.assertEqual(layout, {
-            "general": ["title", "themeField", "github_host", "me", "merged_keep"],
+            "general": ["title", "themeField", "merged_keep"],
+            "github": ["github_host", "me", "checkField"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
             "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks", "auto_rebase.on", "auto_review.mine.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
@@ -3708,7 +3712,7 @@ class Pages(unittest.TestCase):
         with open(box.config) as source:
             self.assertEqual(source.read(), before, "nothing saved")
         page.key("Enter", 13)                             # Enter in the field saves
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             saved = json.load(source)
         self.assertEqual((saved["update_check_interval"], saved["working_hours"]["to"]), (300, "18:00"))
@@ -3876,13 +3880,13 @@ class Pages(unittest.TestCase):
         page.click(f"{web} .rmore")
         page.click(f"{web} .rstop")                       # Stop watching web: its rule says so, in red
         self.assertEqual(page.js(chosen)[1], ["acme/web", "acme/web (no longer watched)", True])
-        page.click("#cfgCheck")                           # the form drawn again unsaved: each rule keeps its repo
-        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgNote').textContent)")
+        page.js("$('cfgCheck').click(); 0")               # the form drawn again unsaved: each rule keeps its repo
+        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgCheckNote').textContent)")
         self.assertEqual(page.js(chosen), [["api2", "api2", False], ["acme/web", "acme/web (no longer watched)", True]])
         page.click(f"{web} .rundo")
         self.assertEqual(page.js(chosen)[1], ["acme/web", "web", False], "Undo: back as it was")
         page.click("#cfgSave")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             saved = json.load(source)
         self.assertEqual([r["repo"] for r in saved["rules"]], ["api2", "acme/web"])
@@ -3922,7 +3926,7 @@ class Pages(unittest.TestCase):
         page.js("(s => { s.value = 'on'; s.dispatchEvent(new Event('input', {bubbles: true})); return true; })"
                 "(document.querySelectorAll('#ruleRows [data-q=auto_approve]')[1])")
         page.click("#cfgSave")                            # saved for another change: the old value goes with it
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             self.assertEqual(json.load(source)["rules"], [{"repo": "api", "author": "mia", "review_level": "comments"},
                                                           {"author": "james", "auto_approve": True}])
@@ -4011,7 +4015,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("$('f_review_level').value"), "comments",
                          "a review may then leave comments only: Full review is never picked for you")
         page.click("#cfgSave")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             saved = json.load(source)
         self.assertEqual(saved["rules"], [{"group": "ops", "review_level": "none"}, {"group": "web team", "review_level": "comments"},
@@ -4147,7 +4151,7 @@ class Pages(unittest.TestCase):
                 right = page.js("Math.max(...[...document.querySelectorAll('#groupRows .gline *')].map(e => e.getBoundingClientRect().right))")
                 self.assertLessEqual(right, width)
         page.click("#cfgSave")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             self.assertEqual(json.load(source)["groups"], {"web team": ["mia", "cy", "ana"]})
         self.assertEqual(page.errors(), [])
@@ -4464,7 +4468,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[document.querySelectorAll('#cfgForm .field.bad').length, document.getElementById('cfgSave').hidden,"
                                  " document.getElementById('cfgCount').textContent]"), [0, False, "3 changes · Reviews"])
         page.click("#cfgSave")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         models = json.loads(open(box.config).read())["auto_review"]["models"]
         self.assertEqual((models["conflict"], models["mine_recheck"], models["full"]),
                          ({"model": "sonnet", "effort": "low"}, {"model": "opus", "effort": "default"},
@@ -4574,12 +4578,12 @@ class Pages(unittest.TestCase):
                                 "(document.querySelector('#repoRows .rline'))"), "the switches wrap under the names")
         page.call("Emulation.clearDeviceMetricsOverride", {})
 
-        page.click("#cfgCheck")                           # Check draws the form again: the stopped repo stays, with Undo
-        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgNote').textContent)")
+        page.js("$('cfgCheck').click(); 0")               # Check draws the form again: the stopped repo stays, with Undo
+        page.wait("/ and your login read: all good$/.test(document.getElementById('cfgCheckNote').textContent)")
         self.assertEqual(page.js("[...document.querySelectorAll('#repoRows .rline.gone')].map(l => [l.dataset.repo, l.querySelector('.rundo').hidden])"),
                          [["acme/a-repo-with-a-rather-long-name-that-used-to-be-cut-off", False]])
         page.click("#cfgSave")                            # the long-named repo stopped, web added, api renamed
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             saved = json.load(source)["repos"]
         self.assertEqual([(r["repo"], r["name"], r.get("folder"), r.get("auto_rebase")) for r in saved],
@@ -4769,8 +4773,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("reads"), 0, "its server stopped: the page reads nothing more")
 
     def test_settings_bar_keeps_save_s_parts_and_the_sidebar_ends_with_uninstall(self):
-        """Item: Settings: Uninstall at the foot, clear Check and Undo. The bar keeps the status line, Check GitHub
-        access (its hover says what it reads) and Undo last save (and Save after a change); the sidebar ends with Take
+        """Item: Settings: Uninstall at the foot, clear Check and Undo. The bar keeps the status line and Undo last
+        save, then after a change the count, Discard and Save, in that order (Check GitHub access is on the GitHub
+        tab); the sidebar ends with Take
         the tour, Re-run setup, a line, then Uninstall, the word alone, full width on the theme's red, which asks
         first: Cancel does nothing. Below 700 px the same three end the list of sections, and go with it when a
         section opens."""
@@ -4778,8 +4783,13 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn !== ''")
         bar = "[...$('cfgActions').querySelectorAll('button')].filter(b => b.getClientRects().length).map(b => b.textContent)"
-        self.assertEqual(page.js(bar), ["Check GitHub access", "Undo last save"])
-        self.assertEqual(page.js("$('cfgCheck').title"), "Can each watched repo and your login be read from GitHub? Saves nothing.")
+        self.assertEqual(page.js(bar), ["Undo last save"])
+        self.type_in(page, "f_title", "Bar order")
+        self.assertEqual(page.js(bar), ["Undo last save", "Discard", "Save"])
+        order = ("(ids => ids.map(id => $(id).getBoundingClientRect()))(['cfgUndo', 'cfgCount', 'cfgDiscard', 'cfgSave'])"
+                 ".map(r => [r.left, r.top + r.height / 2])")
+        lefts = [x for x, _ in page.js(order)]
+        self.assertEqual(lefts, sorted(lefts), "Undo, the count, Discard, Save from the left")
         foot = "[...$('cfgFoot').querySelectorAll('button, [role=separator]')].map(e => e.getAttribute('role') || e.textContent)"
         self.assertEqual(page.js(foot), ["Take the tour", "Re-run setup", "separator", "Uninstall"])
         red = "(d => { d.style.background = 'var(--red)'; document.body.append(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; })(document.createElement('div'))"
@@ -4804,7 +4814,67 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(listed), [True, True], "the foot ends the list of sections")
         page.click('#cfgNav [data-sec="checking"]')
         self.assertEqual(page.js("$('cfgFoot').getClientRects().length"), 0, "one section open: the list goes, its foot too")
+        middles = [y for _, y in page.js(order)]
+        self.assertLessEqual(max(middles) - min(middles), 2, "on a phone the same order, one row")
+        self.assertEqual([x for x, _ in page.js(order)], sorted(x for x, _ in page.js(order)))
         page.call("Emulation.clearDeviceMetricsOverride", {})
+        self.assertEqual(page.errors(), [])
+
+    def test_settings_has_a_github_tab_with_the_host_the_login_and_the_check(self):
+        """Item: Settings has a GitHub tab with the host, your login and Check GitHub access. The tab holds the host,
+        the login and the check; General holds none of them; a search for "access", "login" or "host" lands there
+        only; #settings/me and #settings/github_host open it. The check reads the form's repos and answers beside
+        its button, saving nothing."""
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
+                         " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
+        self.assertEqual(layout["github"], ["github_host", "me", "checkField"])
+        self.assertFalse({"github_host", "me", "checkField"} & set(layout["general"]))
+        found = ("[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)")
+        for text in ("access", "login", "host"):
+            page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
+            page.call("Input.insertText", {"text": text})
+            self.assertEqual(page.js(found), ["github"], f"a search for {text}")
+        page.key("Escape", 27)
+        for at in ("me", "github_host"):
+            page.js(f"location.hash = '#settings/{at}'; 0")
+            page.wait(f"cfgSection === 'github' && document.activeElement.id === 'f_{at}'")
+        self.assertEqual(page.js("$('cfgCheck').title"), "Can each watched repo and your login be read from GitHub? Saves nothing.")
+        before = self.box.read("config.json")
+        page.click("#cfgCheck")
+        page.wait("/and your login read: all good$/.test(document.getElementById('cfgCheckNote').textContent)")
+        self.assertEqual(self.box.read("config.json"), before, "saves nothing")
+        self.assertEqual(page.js("$('cfgNote').textContent"), "", "the answer is beside the button, not in the bar")
+        self.assertEqual(page.errors(), [])
+
+    def test_save_and_undo_last_save_keep_settings_open(self):
+        """Item: Save and Undo last save keep Settings open. After Save the sheet is open with no change counted, and
+        the bar says "Saved at HH:MM" and what applied until the next change; Undo last save leaves it open too, the
+        form redrawn with what it put back."""
+        backup = self.box.config + ".bak"
+        self.addCleanup(lambda: os.path.exists(backup) and os.remove(backup))
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        old = page.js("$('f_title').value")
+        self.type_in(page, "f_title", "Kept open")
+        page.click("#cfgSave")
+        page.wait("/^Saved at /.test($('cfgNote').textContent)")
+        self.assertTrue(page.js("$('settings').classList.contains('open')"))
+        self.assertEqual(page.js("[$('cfgSave').hidden, $('cfgCount').hidden, $('cfgDiscard').hidden, $('f_title').value]"),
+                         [True, True, True, "Kept open"])
+        self.assertRegex(page.js("$('cfgNote').textContent"), r"^Saved at \d\d:\d\d · config\.json saved")
+        self.type_in(page, "f_title", "Kept open again")
+        self.assertEqual(page.js("$('cfgNote').textContent"), "", "the note goes with the next change")
+        page.click("#cfgDiscard")
+        page.wait("!$('cfgUndo').disabled")
+        page.click("#cfgUndo")
+        self.dialog(page, "Undo the last save?")
+        page.click("#dlgB1")
+        page.wait("$('f_title').value !== 'Kept open' && !$('dialog').classList.contains('open')")
+        self.assertEqual(page.js("[$('settings').classList.contains('open'), $('f_title').value, $('cfgCount').hidden]"), [True, old, True])
         self.assertEqual(page.errors(), [])
 
     def test_undo_last_save_lists_only_what_it_changes(self):
@@ -4856,10 +4926,11 @@ class Pages(unittest.TestCase):
         page.click("#cfgUndo")
         self.dialog(page, "Undo the last save?")
         page.click("#dlgB1")                              # Undo these changes: exactly what the preview showed
-        page.wait("!$('settings').classList.contains('open')")
+        page.wait("posted.length === 1")
         self.assertEqual(page.js("posted"), [["/api/config/rollback", {"mark": mark}]])
 
         os.remove(backup)                                 # nothing to undo: greyed, the hover says why
+        page.js("closeSettings(); 0")
         page.click("#gearBtn")
         page.wait("cfgDrawn !== '' && $('cfgUndo').disabled")
         self.assertEqual(page.js("$('cfgUndo').title"), "No earlier save to go back to.")
@@ -5883,7 +5954,7 @@ class Pages(unittest.TestCase):
         page.click('#dlgBody [data-team="0"]')
         self.dialog(page, "Apply Rockets?")
         page.click("#dlgB1")                              # Apply: the Save of Settings (1 min to 5 min needs no reload)
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             config = json.load(source)
         self.assertEqual(config["repos"], [{"repo": "acme/api", "name": "api"}, {"repo": "acme/web", "name": "web", "auto_review": False},
@@ -6861,7 +6932,7 @@ class Pages(unittest.TestCase):
         page.js("document.querySelector('#repoRows [data-r=\"folder\"]').focus(); document.querySelector('#repoRows [data-r=\"folder\"]').select()")
         page.call("Input.insertText", {"text": "~/code/api"})
         page.click("#cfgSave")
-        page.wait("!document.getElementById('settings').classList.contains('open')")
+        self.saved_and_closed(page)
         with open(box.config) as source:
             saved = json.load(source)
         self.assertEqual((saved["auto_review"]["session_minutes"], saved["repos"][0]["folder"]), (20, "~/code/api"))
@@ -10156,7 +10227,7 @@ class Pictures(unittest.TestCase):
         with open(os.path.join(REPO, "dashboard", "index.html")) as source:
             listed = source.read().split("const SECTIONS = [", 1)[1].split("];", 1)[0]
         sections = re.findall(r'^  \["\w+", "([^"]+)", "', listed, flags=re.M)
-        self.assertEqual(len(sections), 11)
+        self.assertEqual(len(sections), 12)
         for name in sections + ["new rule"]:            # each section of Settings, the whole of it: Reviews is long
             folder = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
             width, height = taken.pop(f"settings-{folder}.png")

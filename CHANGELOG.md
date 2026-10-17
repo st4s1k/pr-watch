@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings has a GitHub tab; Save and Undo last save keep Settings open
+
+- **Added** Settings has a GitHub tab. It holds GitHub host, Your login and **Check GitHub access**, with its answer beside the button.
+  A search for "login", "host" or "access", and the links `#settings/me` and `#settings/github_host`, open it.
+- **Changed** Save and Undo last save keep Settings open. After Save the form shows what was saved with no changes counted, and the bar
+  says "Saved at 14:05" and what applied, until your next change. Closing stays the ✕ and Esc.
+- **Changed** The bar holds only what saves: Undo last save on the left, then the count, Discard and Save, on one row on a phone.
+  General no longer holds the host and the login. The tour has stops for the new tab.
+
 ## v1.179.1 · 2026-10-17
 
 ### PR Watch's session on a ticket opens its PR ready for review

@@ -10,7 +10,8 @@ const settingsSummary = (() => {
     const hours = !value("working_hours.on") ? "working hours off" : from === to ? "all day" : `${from}–${to}`;
     const method = ((rules["auto_merge.method"] || {}).choices || []).find(([v]) => v === value("auto_merge.method"));
     return {
-      general: [value("me"), value("github_host")].filter(Boolean).join(" · ") || "title, theme, GitHub login",
+      general: value("title") || "title, theme",
+      github: [value("me"), value("github_host")].filter(Boolean).join(" · ") || "host, login",
       checking: [every("check_interval", "manual"), hours].join(" · "),
       reviews: [value("auto_review.enabled") ? "automatic" : "manual only", value("auto_approve") ? "auto approve" : "manual approve"].join(" · "),
       mine: `Merge: ${(method || ["", "Squash"])[1]}`,

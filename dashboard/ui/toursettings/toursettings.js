@@ -15,12 +15,14 @@ const tourSettingsChapter = (() => {
     {at: "#gearBtn", title: "Settings.", text: "Every setting, one at a time. Next opens it, and the tour saves nothing."},
     // open at these stops only, at their section; closed again when the tour leaves them
     {settings: "list", phone: true, at: ['#cfgNav [data-sec="general"]', '#cfgNav [data-sec="checking"]'], title: "The sections.", text: "Tap a section to open it. ‹ Settings goes back to the list."},
-    ...section("general", "General.", "Your name, the theme, your GitHub login and how long merged PRs stay.", [
+    ...section("general", "General.", "Your name, the theme and how long merged PRs stay.", [
       [field("title"), "Title.", "The name on this page, the notifications and the Mac app."],
       ["#themeField", "Theme.", "How every page looks, here and on your phone. Kept after a restart."],
+      [field("merged_keep"), "Merged PRs stay for.", "How long a merged PR stays on the page. Off: it leaves at once."]]),
+    ...section("github", "GitHub.", "Your GitHub host, your login, and a check of what PR Watch reads.", [
       [field("github_host"), "GitHub host.", "The GitHub your repos live on: github.com or your Enterprise host."],
       [field("me"), "Your login.", "The account gh is logged in as. Save checks it, so reviews post as you."],
-      [field("merged_keep"), "Merged PRs stay for.", "How long a merged PR stays on the page. Off: it leaves at once."]]),
+      ["#checkField", "Check GitHub access.", "Reads each repo and your login from GitHub. Saves nothing."]]),
     ...section("checking", "Checking.", "How often it reads GitHub, your working hours and when it notifies you.", [
       [field("check_interval"), "Check PRs every.", "How often it reads your PRs on GitHub. Manual: only when you press Check now."],
       [field("working_hours.on"), "Working hours.", "On, checks slow down and reviews wait outside your hours. Off: always working."],
@@ -93,6 +95,6 @@ const tourSettingsChapter = (() => {
       [field("update_branch"), "Update from branch.", "The branch releases come from. Empty: the branch this copy tracks."]]),
     {settings: "search", at: "#cfgSearch", title: "Search.", text: "Type to find a setting by its name or its help. Escape clears it."},
     {settings: "foot", at: "#cfgFoot", title: "Tour, setup, Uninstall.", text: "This tour, the guided setup again, and Uninstall, which asks first."},
-    {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change. The tour saved nothing."},
+    {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change. Settings stays open after it."},
   ]};
 })();

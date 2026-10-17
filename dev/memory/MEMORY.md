@@ -42,7 +42,7 @@
 - [Tools hand commits park](tools-hand-commits-park.md) — hand commits to tools main during a tools build make it park; queue instead, or rebase the parked branch at once
 - [Build small tools here](build-small-tools-here.md) — an S tools change I already understand: build it at once, test first; bigger ones queue
 - [Ticket board joins the tools queue](ticketboard-joins-tools-queue.md) — when it installs from Extras, its work goes in dev/work.md, built by the tools runner
-- [Cloud credits](cloud-credits-unusable.md) — $77 of $250 left 2026-10-17, ~$15 a build; ~5 M/L builds left, then stop (at $0 it bills the plan)
+- [Cloud credits](cloud-credits-unusable.md) — likely ~$0 after 2026-10-17 (31 bugs landed from 6 sessions); ask the balance first; group S bugs per build
 - [Own choice is not a default](own-choice-not-default.md) — the maintainer's settings (Opus everywhere) are theirs; new installs follow the machine's Claude Code
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
 - [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.178.0 · 2026-10-17
 
 ### With the flow on, a session that stopped is started again once, and a conflict with main is solved by itself
 - **Added** With Plan on, a ticket session that ended by itself, such as a crash or a restart of the Mac, is started

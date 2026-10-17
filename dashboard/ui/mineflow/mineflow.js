@@ -6,7 +6,7 @@
 // (ui/switchhelp/): no words under it. The boxes are mineSwitches' (data-switch: bound and flipped there, after
 // mount). In a window under 300 px (the flow under 268 px) it stacks: one switch per row, the line between them
 // vertical; every phone keeps the row. The page leaves <div data-mineflow>.
-// My tickets' flow is the same stepper (tickets(): Plan, Build, Ready, then the words "then My PRs: Review, Fix, Push,
+// My tickets' flow is the same stepper (tickets(): Plan, Build, then the words "then My PRs: Review, Fix, Push,
 // Merge" in a wider last column), drawn by the tab (ui/mytickets/) in a <div class="flowbox">: its switches are
 // the tab's, each step's flip(on, its label) turns it (no data-switch: mineSwitches never binds them).
 const mineFlow = (() => {
@@ -14,8 +14,7 @@ const mineFlow = (() => {
   const STEPS = [{action: "mine-review", name: "Review"}, {action: "auto-fix", name: "Fix"},
     {action: "auto-push", name: "Push"}, {action: "auto-merge", name: "Merge"}];
   const TICKETS = [{key: "plan", action: "ticket-plan", name: "Plan", help: "ticket_plan"},   // bin/tickets/flow.py
-    {key: "build", action: "ticket-build", name: "Build", help: "ticket_build"},
-    {key: "ready", action: "ticket-ready", name: "Ready", help: "ticket_ready"}];
+    {key: "build", action: "ticket-build", name: "Build", help: "ticket_build"}];
   const TICKETS_TAIL = "then My PRs: " + STEPS.map(s => s.name).join(", ");   // "then My PRs: Review, Fix, Push, Merge"
   const lit = s => s.on && !s.locked;
   const nameOf = action => (STEPS.find(s => s.action === action) || {}).name;
@@ -39,7 +38,7 @@ const mineFlow = (() => {
   const draw = (el, props) => render(html`<${Flow} ...${props}/>`, el);
   const steps = () => STEPS.map(s => Object.assign({}, s, mineSwitches.step(s.action)));
   const mount = root => root.querySelectorAll("[data-mineflow]").forEach(el => draw(el, {steps: steps()}));
-  // My tickets' flow: on {plan, build, ready} as the tab's answer says; onFlip(action, on, label) turns one
+  // My tickets' flow: on {plan, build} as the tab's answer says; onFlip(action, on, label) turns one
   const tickets = (on, onFlip) => ({label: "What happens to your tickets", tail: TICKETS_TAIL, steps: TICKETS.map(s =>
     Object.assign({}, s, {label: `My tickets' ${s.name}`, on: !!(on || {})[s.key],
       flip: (now, control) => onFlip(s.action, now, control)}))});

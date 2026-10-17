@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch's session on a ticket opens its PR ready for review
+
+- **Changed** Its PR is no longer a draft, so your repo's reviewers are asked at once. The Ready switch is gone from My tickets.
+- **Changed** Ask for reviewers now runs at the check after the session's PR is first seen. It no longer waits for Ready.
+- **Changed** The `pr-implement` skill runs `gh pr create` without `--draft`, and the tour says "Plan and Build".
+- **Fixed** A draft opened before this update stays a draft. Nobody marks it ready, and its row keeps "Draft PR #201 · private review".
+
 ## v1.179.0 · 2026-10-17
 
 ### A Not reviewed card has Review now; a press runs Comments only

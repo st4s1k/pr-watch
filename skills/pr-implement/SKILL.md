@@ -1,6 +1,6 @@
 ---
 name: pr-implement
-description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, settling by rule what a rule answers and asking your user on PR Watch's page only what blocks, waiting for their Build it, each criterion's test first and seen failing, then the smallest change, the repo's tests, and a draft PR on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write beyond a comment or a move on its own tickets. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
+description: Implement one Jira ticket your user started in PR Watch, as the Claude session PR Watch started for it. Covers reading the ticket and the reference repos, picking the one repo, a plan per acceptance criterion with the test that proves it, settling by rule what a rule answers and asking your user on PR Watch's page only what blocks, waiting for their Build it, each criterion's test first and seen failing, then the smallest change, the repo's tests, and its PR, ready for review, on a branch of your own. Then the private review's findings are answered by the pr-fix skill. Never a merge, another branch, your user's checkout or a Jira write beyond a comment or a move on its own tickets. Use when PR Watch started this session for a ticket, and only then: whenever it tells you about the ticket, an answer, Build it or a finding, even if it does not name this skill again.
 when_to_use: 'The first prompt says PR Watch started this session to implement a ticket (Start on My tickets), or a message from PR Watch brings your user''s answer or the word Build it. Not for a session your user opened: theirs follows their own workflow.'
 allowed-tools: Bash(gh *) Bash(git *) Read Edit Write Grep Glob
 metadata:
@@ -37,7 +37,7 @@ it: the desktop app's folder has a space).
 2. **One repo, one branch of your own, your folder.** Never merge, push to main or a branch you did not make, force
    without `--force-with-lease`, or work in your user's own checkout. In Jira, write only a comment or a move, and
    only on your tickets: the ticket, its story and the story's subtasks (rule 6). Never move it to In Progress: PR Watch
-   makes that move itself once your session starts. Post nothing on Jira or GitHub but your draft PR, its replies and
+   makes that move itself once your session starts. Post nothing on Jira or GitHub but your PR, its replies and
    its push note, unless your user's answer asks for it (rule 6).
 3. **Settle by rule; ask only what blocks.** Most questions have a rule ("What a rule settles", below): settle them
    by it, say so, and go on. What no rule answers and blocks: ask with `$CTL ask $KEY "<one question>"`, then
@@ -145,7 +145,7 @@ something, it should be rare, because most of the cases it asks can be robust go
    needs code only that PR has. PR Watch's first prompt names the story's PR still open and its branch; when it says
    Jira links them, that branch is your base. You pick the base yourself, never ask your user, and write it with why
    in `plan.md`'s `Base:` line. Push only your own branch, never the base's.
-   A draft that must move to another base (its base PR merged, or the base was wrong): run
+   A PR that must move to another base (its base PR merged, or the base was wrong): run
    `gh pr edit <number> --base <new base>` first, then push. A push after the change starts the repo's CI; a base
    change alone starts nothing.
    Then steps 2 to 4 for each criterion in turn, in the plan's order.
@@ -167,17 +167,16 @@ something, it should be rare, because most of the cases it asks can be robust go
    git, a database or a cache. Then add the line `Tests not run here: <why>` to `plan.md`, and say it in the PR.
    Read the CI workflow too: a test it does not run either (it needs Docker the CI lacks, say) goes in the line
    `Not run by CI: <the tests, why>` in `plan.md`, and under the heading "Not run by CI" in the PR's description.
-   PR Watch marks your draft ready only once it is into main with its checks passed. `Not run by CI:` holds it:
-   someone runs those tests first.
-6. **Draft PR.** `$CTL step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
+   Someone runs those tests first: say so in the PR.
+6. **PR.** `$CTL step $KEY pr`; push only when it answers without "Stop:". One commit. Push it to your new
    branch only:
    `git push -u origin HEAD:<your branch>`. Then
-   `gh pr create --draft --base <your base> --head <your branch> --title "[$KEY] <summary>" --body-file <file>`,
+   `gh pr create --base <your base> --head <your branch> --title "[$KEY] <summary>" --body-file <file>`,
    or the title shape the repo's merged PRs use. The description: what, why, how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
    that instead. No Claude or AI line, footer or trailer in the commit message or the
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
    Check the last line of both before you push and create. The same in each reply and push note.
-7. **Then the private review.** PR Watch reviews your draft on My PRs as any PR of your user's. While My tickets'
+7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "<KEY> · Fixing #<PR>": its findings, comments and
    failing checks go there, never to you. You hear one line when it pushes; go on building. A change one of those PRs
    needs that reaches you (an answer someone gave you) goes to its fix session through PR Watch, never as your own
@@ -185,7 +184,7 @@ something, it should be rare, because most of the cases it asks can be robust go
    says it is done, and Auto-push pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
    messages: answer and push them by the pr-fix skill.
 
-A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and draft PR.
+A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and PR.
 The next one starts only once the PR before it is merged or closed, as a new session of PR Watch's in the same
 worktree. Work only on the key your first prompt names.
 
@@ -238,9 +237,9 @@ Nothing else is written anywhere.
 | Your question, answered elsewhere | — | taken back from the card, with why | `$CTL unask $KEY "<why>"` |
 | The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |
 | The plan | — | `$WORK/plan.md`, and notes in `$WORK/notes.md` | the Write and Edit tools |
-| The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the draft PR | `git push -u origin HEAD:<your branch>` |
-| The draft PR | — | its title, description and base | `gh pr create --draft`, `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` |
-| Findings, comments, failing checks on the draft | PR Watch's messages, with Build by itself off | by the pr-fix skill | the pr-fix skill's commands |
+| The branch | origin/main, or an open PR's branch your change needs | one new branch, pushed once for the PR | `git push -u origin HEAD:<your branch>` |
+| The PR | — | its title, description and base | `gh pr create`, `gh pr edit <n> --body-file <file>`, `gh pr edit <n> --base <branch>` |
+| Findings, comments, failing checks on the PR | PR Watch's messages, with Build by itself off | by the pr-fix skill | the pr-fix skill's commands |
 | A change a PR of yours needs, for its fix session | — | handed to it, on its card until done | `$CTL change <repo> <PR> "<what>" [--why <link>]` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `$CTL report "<what>"` |
 | Config | `reference_repos`, `jira_site` | — | `"$PRW/bin/prwatch.py" get <key>` |
@@ -253,8 +252,8 @@ Nothing else is written anywhere.
   agent (the Agent tool) that waits and reports, then end your turn, so your user's answer lands at once. Why: the
   maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to
   delegate better".
-- **`gh pr create` without `--draft` asks the team for a review.** Your PR is always a draft: your user or their Ready
-  switch marks it ready.
+- **`gh pr create` asks the repo's reviewers at once.** Open it only after `step pr` answers without Stop and the
+  tests passed.
 - **`git push` with no branch named can push to a branch you did not make.** Always `origin HEAD:<your branch>`.
 - **A test that passes before the change proves nothing.** Write it first and see it fail on your base, for the
   criterion's reason, before you change anything.

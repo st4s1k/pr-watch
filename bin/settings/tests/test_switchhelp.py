@@ -13,7 +13,7 @@ from settings import api, defaults  # noqa: E402
 
 IDS = ["auto_review", "notifications", "working_hours", "auto_rebase", "mine_review", "auto_fix", "auto_push",
        "auto_merge", "repo_auto_review", "pr_auto_fix", "pr_auto_push",   # Auto-rebase has no switch per repo
-       "ticket_plan", "ticket_build", "ticket_ready"]                     # My tickets' flow (bin/tickets/flow.py)
+       "ticket_plan", "ticket_build"]                                       # My tickets' flow (bin/tickets/flow.py)
 
 
 class Words(unittest.TestCase):
@@ -35,8 +35,7 @@ class Words(unittest.TestCase):
                                  "mine_review": "On by default.", "auto_fix": "On by default.", "auto_push": "On by default.",
                                  "auto_merge": "Off by default.", "repo_auto_review": "On by default.",
                                  "pr_auto_fix": "On by default.", "pr_auto_push": "On by default.",
-                                 "ticket_plan": "Off by default.", "ticket_build": "Off by default.",
-                                 "ticket_ready": "Off by default."})
+                                 "ticket_plan": "Off by default.", "ticket_build": "Off by default."})
 
     def test_a_changed_default_changes_the_words(self):
         with mock.patch.dict(defaults.DEFAULTS, notifications=False), \

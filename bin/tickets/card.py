@@ -4,7 +4,7 @@
 question it asks, with your answer box, while its session runs; or the one you answered and your answer, until its
 next step; for a story built as itself, each under its ticket's key, the story's and its subtasks' (storywork.py).
 In its window: Claude Code's own question dialog open there, its question and each choice a button (dialog.py). Steps:
-Read, Plan, Build, Test, Draft PR, done green, the current one amber when it waits for you or blue while it runs. Repo:
+Read, Plan, Build, Test, PR, done green, the current one amber when it waits for you or blue while it runs. Repo:
 the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
 what its buttons may do: Open terminal and Stop while its session runs. The page adds Open in Jira, and the row's own
 button (Build it, Resume)."""
@@ -15,7 +15,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from tickets import plan as plans, situation, starts, storywork  # noqa: E402
 
-STEPS = ("Read", "Plan", "Build", "Test", "Draft PR")
+STEPS = ("Read", "Plan", "Build", "Test", "PR")
 AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 4}   # its step: the card's current one
 YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
 ITS_MOVE = "Its move."
@@ -47,7 +47,7 @@ def ended(record: dict, said: dict, pr: dict | None) -> str:
 
 def building(record: dict, said: dict, pr: dict | None) -> str:
     words = {"planned": "It starts the build.", "build": f"It builds the change{plans.done_of(criteria(said))}.",
-             "test": "It runs the repo's tests.", "pr": "It opens the draft PR."}
+             "test": "It runs the repo's tests.", "pr": "It opens the PR."}
     return words.get(said.get("step") or "", "It starts the build.")
 
 

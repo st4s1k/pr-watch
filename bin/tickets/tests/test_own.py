@@ -46,7 +46,7 @@ class Words(unittest.TestCase):
              ("running", "run", "Building · starting", about + " · Moved to In Progress", None)),
             (said(STARTED, "build"), ("running", "run", "Building · the change, 1 of 3 criteria", about, None)),
             (said(STARTED, "test"), ("running", "run", "Building · tests, 1 of 3 criteria", about, None)),
-            (said(STARTED, "pr"), ("running", "run", "Building · opening the draft PR", about, None)),
+            (said(STARTED, "pr"), ("running", "run", "Building · opening the PR", about, None)),
             (said(dict(STARTED, state="failed", error="Claude Code or tmux is not installed")),
              ("stopped", "you", "Could not start: Claude Code or tmux is not installed",
               "Claude Code or tmux is not installed", {"label": "Start", "act": "start", "primary": False})),
@@ -78,23 +78,14 @@ class Words(unittest.TestCase):
         self.assertEqual(said(STARTED, "pr", pr=dict(PR, draft=False), plan=dict(PLAN, untested="no database"))["text"],
                          "PR #201 · on My PRs · tests not run here", "marked ready")
 
-    def test_with_ready_on_a_draft_pr_says_what_ready_waits_for(self):
-        """Bug (2026-10-13): Ready waits for a PR into the default branch whose checks ran and passed; its row says
-        why it is still a draft. With Ready off, the row is as before."""
+    def test_a_pr_opened_ready_says_it_is_on_my_prs_and_before_the_pr_the_row_says_it_opens_it(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
         self.addCleanup(shutil.rmtree, state, True)
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11")})
         work.step(state, "ABC-11", "pr", NOW)
-        into = dict(PR, base="main", main="main")
-        for pr, text in ((dict(into, checks="none"), "Draft PR #201 · private review · waits for CI to run"),
-                         (dict(into, base="feature/ABC-10", checks="green"),
-                          "Draft PR #201 · private review · waits until its base is main"),
-                         (dict(into, checks="red"), "Draft PR #201 · private review · waits: a check failed"),
-                         (dict(into, checks="green"), "Draft PR #201 · private review"),
-                         (dict(into, checks="none", draft=False), "PR #201 · on My PRs")):
-            self.assertEqual(own.lines(state, {"ABC-11": {"pr": pr}}, ready=True)["ABC-11"]["text"], text)
-        self.assertEqual(own.lines(state, {"ABC-11": {"pr": dict(into, checks="none")}})["ABC-11"]["text"],
-                         "Draft PR #201 · private review", "Ready off: nothing waits for it")
+        self.assertEqual(own.lines(state, {"ABC-11": {"pr": dict(PR, draft=False, checks="none")}})["ABC-11"]["text"],
+                         "PR #201 · on My PRs", "nothing waits for it: no Ready")
+        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "Building · opening the PR")
 
     def test_one_criterion_and_no_plan(self):
         self.assertEqual(said(STARTED, "planned", plan={"criteria": PLAN["criteria"][:1]})["text"], "Plan ready · 1 criterion")

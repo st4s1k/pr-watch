@@ -1,5 +1,6 @@
-"""The asking of reviewers (README.md beside it: what it takes, what it gives, the files it owns). At Ready, My tickets'
-flow asks one recent reviewer when GitHub requested nobody (first(), bin/tickets/autoready.py). After a push, the
+"""The asking of reviewers (README.md beside it: what it takes, what it gives, the files it owns). At the check after
+PR Watch's session's PR on a ticket is first seen, My tickets' flow asks one recent reviewer when GitHub requested
+nobody (first(), bin/tickets/reviewers.py). After a push, the
 watcher's My PRs step asks again whoever lost an approval or a change request to it (again(), bin/minesteps.py),
 from the facts the card keeps (reviewed(), bin/cardread.py)."""
 import sys
@@ -12,4 +13,4 @@ again = asking_again.run                               # (host, config, repo, pr
 again_on = asking_again.on                             # (config) -> Ask again after fixes is on
 reviewed = asking_again.reviewed                       # (gh's latestReviews, me) -> the reviews a push can lose
 to_compare = asking_again.to_compare                   # (pr) -> the earlier heads its reviews were given at
-SEARCH, PR = recent.SEARCH, recent.PR                  # Ready's two GraphQL reads: the merged PRs, the PR's requests
+SEARCH, PR = recent.SEARCH, recent.PR                  # Ask for reviewers' two GraphQL reads: the merged PRs, the PR's requests

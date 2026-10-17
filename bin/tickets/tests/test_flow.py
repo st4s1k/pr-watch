@@ -1,7 +1,7 @@
-"""My tickets' flow (flow.py, autobuild.py, buildwait.py, autoready.py, api.follow()): its switches are off by default and its
+"""My tickets' flow (flow.py, autobuild.py, buildwait.py, api.follow()): its switches are off by default and its
 numbers kept in range; Build builds every ready plan, whatever its points, and says when its session did not get
 it; a ready plan it takes has no Build it and says it waits, amber with one Errors record after 10 min inside the
-hours, and none outside them (Ready and its Ask for reviewers: test_ready.py); none of them outside the working hours,
+hours, and none outside them (Ask for reviewers: test_reviewers.py); none of them outside the working hours,
 and one step that breaks stops no other. The
 tab's answer carries the three switches, and Settings › Tickets' numbers have their rules. Plan: test_autoplan.py. On the test kit, with fake acts and facts; seconds."""
 import os
@@ -16,25 +16,20 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from core.words import ordinal  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, autobuild, buildwait, claims, flow, own, pick, read, starts, work  # noqa: E402
+from tickets import api, autobuild, buildwait, claims, flow, own, pick, plan, read, starts, work  # noqa: E402
 from tickets.tests.startfixtures import ISSUE, MOVES, REPOS, SITE, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 SOON, LATER = "2026-10-14T15:00:00.000Z", "2026-10-21T15:00:00.000Z"
 
 
 class FakeFacts:
-    """flow.Facts as said: `hours` inside the working hours; `open` what each PR waits for, by "<repo>#<number>" (""
-    or none: nothing). `asked` the PRs waits_for() was asked about."""
+    """flow.Facts as said: `hours` inside the working hours."""
 
-    def __init__(self, hours=True, open=None):
-        self.hours, self.open, self.asked = hours, dict(open or {}), []
+    def __init__(self, hours=True):
+        self.hours = hours
 
     def working(self, config):
         return self.hours
-
-    def waits_for(self, config, pr):
-        self.asked.append(f"{pr['repo']}#{pr['number']}")
-        return self.open.get(f"{pr['repo']}#{pr['number']}", "")
 
 
 def inside(key, end=SOON, sprint=42, **more):
@@ -53,7 +48,7 @@ def running(key, story=None, **more):
 class Settings(unittest.TestCase):
 
     def test_every_switch_is_off_by_default_and_the_numbers_stay_in_range(self):
-        for switch in (flow.PLAN, flow.BUILD, flow.READY):
+        for switch in (flow.PLAN, flow.BUILD):
             self.assertFalse(flow.on({}, switch))
             self.assertFalse(flow.on({"tickets": {switch: "yes"}}, switch), "on only when it says true")
             self.assertTrue(flow.on({"tickets": {switch: True}}, switch))
@@ -65,8 +60,7 @@ class Settings(unittest.TestCase):
         kit = Kit()
         self.addCleanup(kit.close)
         api.register(kit)
-        self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "auto_ready": False,
-                                                     "at_once": 1, "in_progress_at_start": True,
+        self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "at_once": 1, "in_progress_at_start": True,
                                                  "testing_statuses": "", "ask_reviewers": True})
 
     def test_in_progress_when_it_starts_is_on_unless_it_says_false(self):
@@ -74,10 +68,10 @@ class Settings(unittest.TestCase):
                                                                        {"in_progress_at_start": False})],
                          [True, True, False])
 
-    def test_the_stepper_reads_its_three_switches_and_settings_checks_its_two_numbers(self):
-        self.assertEqual(flow.switches({}), {"plan": False, "build": False, "ready": False}, "all off by default")
+    def test_the_stepper_reads_its_two_switches_and_settings_checks_its_two_numbers(self):
+        self.assertEqual(flow.switches({}), {"plan": False, "build": False}, "all off by default")
         self.assertEqual(flow.switches({"tickets": {"auto_plan": True, "auto_ready": True, "auto_build": "yes"}}),
-                         {"plan": True, "build": False, "ready": True})
+                         {"plan": True, "build": False}, "an old config's auto_ready is read as nothing")
         self.assertEqual(api.RULES, {"tickets.at_once": {"least": 1, "most": 4, "rule": "a whole number from 1 to 4"}})
 
     def test_a_place_in_a_queue(self):
@@ -259,12 +253,12 @@ class Follow(Setup):
 
     def test_a_step_that_breaks_stops_no_other(self):
         kit = self.kit([inside("ABC-7"), inside("ABC-8")], repos=REPOS[:1])
-        kit.settings_now["tickets"] = {"auto_plan": True, "auto_ready": True}
+        kit.settings_now["tickets"] = {"auto_plan": True}
         files.write_json(starts.path(self.state), running("ABC-6", moved="Moved to In Progress"))
         work.step(self.state, "ABC-6", "pr", kit.clock())
         asked = []
 
-        def on(config):                                   # Ready asks first, and breaks
+        def on(config):                                   # Ask for reviewers asks first, and breaks
             asked.append(config)
             if len(asked) == 1:
                 raise OSError("cards.json: no space left on device")
@@ -272,17 +266,30 @@ class Follow(Setup):
         api.follow(kit, self.state, on, self.acts, FakeFacts())
         self.assertEqual(self.acts.launched, [(self.state, "ABC-7")], "Plan still ran")
         self.assertEqual([args[2][:35] for kind, args, _ in kit.reported if kind == "report"],
-                         ["My tickets' Ready by itself broke: "])
+                         ["My tickets' Ask for reviewers by it"])
 
     def test_the_tab_s_answer_carries_the_stepper_s_switches_with_or_without_a_jira_login(self):
         kit = self.kit([inside("ABC-8")], repos=REPOS[:1])
         kit.settings_now["tickets"] = {"auto_plan": True, "auto_build": True}
         self.assertEqual(api.answer(kit, self.state, lambda config: {}, self.acts)["flow"],
-                         {"plan": True, "build": True, "ready": False})
+                         {"plan": True, "build": True})
         kit.jira.signed = None
         kit.settings_now["tickets"] = {}
         self.assertEqual(api.answer(kit, self.state, lambda config: {}, self.acts)["flow"],
-                         {"plan": False, "build": False, "ready": False})
+                         {"plan": False, "build": False})
+
+    def test_an_old_config_with_ready_on_marks_no_draft_ready_at_the_pr_step(self):
+        kit = self.kit([inside("ABC-8")], repos=REPOS[:1])
+        kit.settings_now["tickets"] = {"auto_ready": True}
+        files.write_json(starts.path(self.state), running("ABC-8", moved="Moved to In Progress"))
+        work.step(self.state, "ABC-8", "pr", kit.clock())
+        files.write_text(os.path.join(work.folder(self.state, "ABC-8"), plan.FILE),
+                         "Repo: api\n- [done] A voided market settles its bets\n  Test: VoidTest\n")
+        draft = {"ABC-8": {"pr": {"repo": "api", "number": 201, "draft": True, "base": "main", "main": "main",
+                                  "checks": "green"}}}
+        api.follow(kit, self.state, lambda config: draft, self.acts, FakeFacts())
+        self.assertEqual([call for call in kit.github.calls if call[1][:2] == ("pr", "ready")], [])
+        self.assertNotIn("ready", starts.kept(self.state)["ABC-8"])
 
     def test_no_jira_login_no_flow(self):
         kit = self.kit([inside("ABC-8")], repos=REPOS[:1])

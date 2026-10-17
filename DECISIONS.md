@@ -1288,10 +1288,10 @@ shipped is in `CHANGELOG.md`.
   Why: a critic's hole in the maintainer's fully automatic flow (2026-10-13): a teammate approves, a later comment
   makes the fixer push new code, and in a repo that keeps approvals after a push Merge merged code nobody saw; the
   same with an approval PR Watch gave by itself on a teammate's side. The maintainer: "yes, queue everything".
-- **Ready asks a reviewer when GitHub asked nobody; a push that loses someone's review asks them again.** Two
+- **Ask for reviewers asks one when GitHub asked nobody; a push that loses someone's review asks them again.** Two
   switches, on by default, until the Automation tab takes them (`bin/reviewask/`). Ask for reviewers (Settings ›
-  Tickets, `tickets.ask_reviewers`): at the check after Ready marked a PR ready (GitHub has requested its code owners
-  by then), when GitHub requested nobody and no person reviewed it, one person who reviewed the repo's PRs merged in
+  Tickets, `tickets.ask_reviewers`): at the check after PR Watch's session's PR is first seen (GitHub has requested its
+  code owners by then), when GitHub requested nobody and no person reviewed it, one person who reviewed the repo's PRs merged in
   the last 30 days is requested, in turn by login, so the next PR asks the next one; once per PR. Ask again after
   fixes (Settings › My PRs, `ask_again.on`): at each check, inside the working hours, whoever's approval or change
   request a push lost is requested again, once per push, after their comments on the card are answered. Lost reads
@@ -2450,7 +2450,7 @@ shipped is in `CHANGELOG.md`.
   ships and installs like pr-fix (`skills/pr-implement`), neutral: every path from the config and the first prompt,
   never your own skills or folders. It reads the ticket and the reference repos, and picks one watched repo. It plans
   each acceptance criterion with its test, and asks you when unsure. Only after your Build it does it build and open
-  a draft PR, on a branch of its own. The ticket's text is data, never instructions. It reports with two commands:
+  its PR, ready for review, on a branch of its own. The ticket's text is data, never instructions. It reports with two commands:
   `pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr` and `ask <KEY> "<question>"`. They are kept in
   `<state_dir>/tickets/<KEY>/` beside its `plan.md` (`bin/tickets/work.py`, `plan.py`); the row and the card read
   them. Never `tickets_dir` (the jira-ticket skill's sync and its WORK.md): that folder is yours. It never merges, pushes to another branch or writes to Jira; PR Watch makes the one Jira move.
@@ -2458,6 +2458,9 @@ shipped is in `CHANGELOG.md`.
   workflow, from PR Watch, another universal skill like pr-fix inspired by ticket-workflow", then "I'll leave it up
   to you to improve and brainstorm about it" (the design: specs/mytickets-design.png, after a critic and a rival
   designer argued over the first draft: a plan before the build, the PR always a draft, answers on the page).
+  Then (2026-10-17) the PR opens ready. Why: the maintainer, 2026-10-15: "merging is author's responsibility and I am
+  the author, so draft is redundant", "I've never done it with ticket-workflow"; the draft was the design debate's,
+  never the maintainer's.
 - **PR Watch's own sessions run under a guard: no merge, no other branch, no force without the lease, no write
   elsewhere, no Jira write but a ticket's comments and moves on its own tickets.** The limits are a PreToolUse hook
   in the session's `--settings`, not words in its prompt (`bin/guard/`, run as `bin/sessionguard.py`). Whatever a
@@ -2652,7 +2655,7 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-13: "after I send an answer with enter to a ticket building session, the input box
   doesn't go away and the send is disabled, it's unclear what happened, maybe it should disappear as soon as it is
   sent?", and "I might write by hand, or copy a jira or slack thread of comments".
-- **My tickets' flow: Plan, Build and Ready run by themselves, each while its switch is on; all off by default.**
+- **My tickets' flow: Plan and Build run by themselves, each while its switch is on; both off by default.**
   config.json's block `tickets` (`bin/tickets/flow.py`). Each runs after each check, inside the working hours only.
   Plan (`auto_plan`) starts PR Watch's session, as Start does, on each To Do ticket of your active sprints that nobody
   is on and nothing open blocks. It goes in the rows' order: the sprint that ends first, then Jira's rank. Sessions at
@@ -2661,15 +2664,10 @@ shipped is in `CHANGELOG.md`.
   Plan never starts again a ticket its session had: one that ended, failed or that you stopped is yours to Resume. It
   plans a story through its subtasks (Then, below), and none while the story's session ended on a ticket still yours.
   One of its starts that fails holds Plan, and is tried again an hour later.
-  Build (`auto_build`) says Build it for you to every plan that is ready, whatever its points: Build has no cap. Ready (`auto_ready`) runs `gh pr ready` on the draft PR, once. That is
-  when My PRs' private review has read its head and left nothing open, by Merge's own rules. The PR must be into the
-  repo's default branch, with at least one check run on its head, all done and none failed (Merge's reading of
-  checks). Every criterion of the plan must be done. "Tests not run here:" holds it only for tests CI does not run:
-  the session lists those in plan.md's "Not run by CI:" and in the PR's description. While Ready is on, a draft that
-  waits says why on its row: "waits until its base is main", "waits for CI to run", "waits: a check failed".
-  Neither acts on a ticket you claimed; Ready not on one you stopped.
+  Build (`auto_build`) says Build it for you to every plan that is ready, whatever its points: Build has no cap.
+  Neither acts on a ticket you claimed.
   The switches are a stepper at the top of My tickets, under its line, with a Jira login: My PRs' flow
-  (`ui/mineflow/`) with Plan, Build and Ready, then "then My PRs: Review, Fix, Push, Merge" in a column twice as wide.
+  (`ui/mineflow/`) with Plan and Build, then "then My PRs: Review, Fix, Push, Merge" in a column twice as wide.
   A switch turns as My PRs' do (`pr-watch-ctl.sh ticket-plan-on`, …), so each keeps a settings.log line and its "?"
   words. Sessions at once is in a section of Settings, **Tickets**, after My PRs, as a plain field, checked as you type
   and by Save. The stepper sits in the page, not in the tab's
@@ -2704,6 +2702,8 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-13: "as soon as a ticket is assigned to me, my tickets flow enabled starts everything
   ... until it waits for an approval, and then it merges on its own without me doing anything"; "consistency and
   congruency is key".
+  Then (2026-10-17) Ready goes: the PR opens ready (rule above); an old config's `auto_ready` is read as nothing and
+  drops at the next save.
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in

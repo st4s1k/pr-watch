@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import launchsettings, sessionenv, tmux, tools  # noqa: E402
+from core import dockerenv, launchsettings, sessionenv, tmux, tools  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -70,10 +70,11 @@ def pane_path(top: Top, claude: str) -> str:
     return ":".join(dict.fromkeys(folder for folder in folders if folder))
 
 
-def session_env(top: Top, name: str, claude: str, host: Optional[str] = None) -> List[str]:
+def session_env(top: Top, name: str, claude: str, host: Optional[str] = None, state_dir: str = "") -> List[str]:
     """tmux new-session's -e pairs of a review session `name` run by `claude`, on a repo of GitHub host `host`
-    (core/sessionenv.py)."""
-    return sessionenv.pairs(name, pane_path(top, claude), top.config_path(), host)
+    (core/sessionenv.py); with the `state_dir`, its own Docker config (core/dockerenv.py)."""
+    return [*sessionenv.pairs(name, pane_path(top, claude), top.config_path(), host),
+            *(dockerenv.pairs(state_dir) if state_dir else [])]
 
 
 def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[str, Any], where: str, now: datetime,
@@ -108,7 +109,8 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
     never = shortpasses.launch_flags(pass_kind, spelled) if pass_kind \
         else top.private_flags(config, repo["name"], spelled) if private else top.review_flags(config)
     done = tmux.run(
-        "new-session", "-d", "-s", name, "-c", where, *session_env(top, name, claude, repo["host"]),
+        "new-session", "-d", "-s", name, "-c", where,
+        *session_env(top, name, claude, repo["host"], config["state_dir"]),
         *firstprompt.command(config, session, claude, prompt), "--session-id", session,
         "--name", f"{pass_kind.NOUN if pass_kind else 'private review' if private else 'review'} {repo['name']} #{number}",
         "--permission-mode", "dontAsk", *flags,

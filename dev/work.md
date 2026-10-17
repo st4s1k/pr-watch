@@ -112,9 +112,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;
    the even line; a week with nothing left for builds says "builds wait until Mon 08:00".
    Pinned: after "Builds may use: one dropdown holds every usage control"
-
-
-
+7. **A paused build's In flight card stops its clock: "paused · 22 min built", not "building · 1178 min".** *(S · bug)*
+   The maintainer, 2026-10-17: "build is paused why does it show 1178 min building?", then "not priority" to queueing it.
+   Pinned: last (the maintainer: "not priority").
+   The tools build paused at 15:33 after 22 minutes still showed "building since 15:11 · 1178 min" the next day: the
+   board counts wall-clock time from the stage's start (tools-flight.json "at"), through the pause. Expected: on every
+   In flight card (queue, bugs, tools) a paused build's meta line and Build row show the minutes built before the pause,
+   in amber, "paused · 22 min built"; the clock goes on from there at Resume. Tests first: a fixture paused 22 minutes
+   into its build, read a day later, says 22 min, not 1440+; after Resume the count adds only the time since.
 
 
 ## Waiting for the maintainer

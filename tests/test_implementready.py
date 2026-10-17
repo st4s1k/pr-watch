@@ -1,0 +1,29 @@
+"""PR Watch's session on a ticket opens its PR ready for review, not as a draft (pr-implement and ticketstart.py):
+`gh pr create` has no `--draft`, nothing marks a PR ready, and the stacked-PR words say "PR". No browser; milliseconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+import ticketstart  # noqa: E402
+
+
+class OpensReady(unittest.TestCase):
+
+    def test_the_skill_creates_its_pr_without_draft_and_never_marks_one_ready(self):
+        with open(os.path.join(REPO, "skills", "pr-implement", "SKILL.md"), encoding="utf-8") as skill:
+            text = skill.read()
+        creates = [line for line in text.splitlines() if "gh pr create" in line]
+        self.assertTrue(creates)
+        self.assertEqual([line for line in creates if "--draft" in line], [])
+        self.assertNotIn("gh pr ready", text)
+        self.assertNotIn("draft", text.lower())
+
+    def test_the_stacked_pr_words_say_pr_not_draft(self):
+        self.assertNotIn("draft", (ticketstart.STACKED + ticketstart.MAY_STACK).lower())
+
+
+if __name__ == "__main__":
+    unittest.main()

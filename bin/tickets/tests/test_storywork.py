@@ -36,7 +36,7 @@ class StoryRow(Setup):
         return api.answer(self.kit_, self.state, lambda config: {}, self.acts)["groups"][0]["rows"][0]
 
     def test_a_step_on_a_subtask_shows_on_the_storys_row(self):
-        """Bug (2026-10-16): the story's row said "Building · opening the draft PR" from 18:18 to the next morning,
+        """Bug (2026-10-16): the story's row said "Building · opening the PR" from 18:18 to the next morning,
         while its session worked a subtask."""
         self.held()
         work.step(self.state, "ABC-12", "plan", T0 + timedelta(hours=4))
@@ -45,7 +45,7 @@ class StoryRow(Setup):
         self.assertEqual([(one["name"], one["state"]) for one in shown["card"]["steps"]][:2],
                          [("Read", "done"), ("Plan", "run")], "the card's steps are the subtask's")
         work.step(self.state, "ABC-1", "pr", T0 + timedelta(hours=5))
-        self.assertEqual(self.shown()["now"]["text"], "Building · opening the draft PR", "the newest step wins")
+        self.assertEqual(self.shown()["now"]["text"], "Building · opening the PR", "the newest step wins")
 
     def test_a_question_on_a_subtask_shows_on_the_storys_card_with_a_box(self):
         """Bug (2026-10-16): the session asked under the subtask's key at 22:42 and waited; the story's card had no
@@ -139,7 +139,7 @@ class StoryRow(Setup):
         self.held()
         work.step(self.state, "ABC-12", "pr", T0 + timedelta(hours=4))
         shown = own.lines(self.state, {"ABC-1": {"pr": {"repo": "api", "number": 201, "draft": True}}})["ABC-1"]
-        self.assertEqual(shown["text"], "ABC-12 · Draft PR", "not the story's PR #201")
+        self.assertEqual(shown["text"], "ABC-12 · PR", "not the story's PR #201")
         shown = own.lines(self.state, {"ABC-12": {"pr": {"repo": "api", "number": 202, "draft": True}}})["ABC-1"]
         self.assertEqual((shown["text"], shown["href"]), ("Draft PR #202 · private review", "#my-prs/api/202"))
 

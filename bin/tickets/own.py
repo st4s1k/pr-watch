@@ -5,8 +5,8 @@ answer for your approval); "Waits for you · 2" while it asks under its subtasks
 storywork.py), and "Waits for you" while Claude Code's own question dialog is open in its window (dialog.py); "Plan
 ready · 4 criteria" with Build it ("Approve Build it in its session", the same); "Approve in its session" while any
 other prompt in its window waits for you (its auto mode fell back to asking); "Building · tests, 3 of 4 criteria", or
-"ABC-12 · Plan" while its newest step is a subtask's; "Draft PR #201 · private review", a link to its card, with what
-Ready waits for while it is on ("waits for CI to run", readywait.py), "PR #201 · on My PRs" once it is ready; "Stopped
+"ABC-12 · Plan" while its newest step is a subtask's; "PR #201 · on My PRs", a link to its card ("Draft PR #201 · private
+review" for a draft opened before the update); "Stopped
 before the push: reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start;
 one whose session ended, with Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on
 its card (stop.py). A subtask's Start and Resume show on its story's row instead (view.act_of(), storystart.py). A
@@ -20,11 +20,11 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import (buildwait, card, dialog as dialogs, drafts, plan, readywait, situation, starts,  # noqa: E402
+from tickets import (buildwait, card, dialog as dialogs, drafts, plan, situation, starts,  # noqa: E402
                      storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
-BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the draft PR"}
+BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the PR"}
 START, BUILD = "start", "build"                        # the row's acts: POST /api/tickets/start, /api/tickets/build
 TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run", "waits": ""}   # amber yours, blue running
 STOPPED = "Its branch, worktree and plan stay: Resume goes on from its plan"   # the hover of one you stopped
@@ -52,8 +52,7 @@ def opened(record: dict, said: dict, pr: dict) -> dict:
     shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft", True) else \
         f"PR #{pr['number']} · on My PRs"
     untested = " · tests not run here" if (said.get("plan") or {}).get("untested") else ""
-    waits = f" · {record['readyWaits']}" if pr.get("draft", True) and record.get("readyWaits") else ""
-    return {"kind": "pr", "text": shown + untested + waits, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
+    return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
 
 
 def ended(record: dict, said: dict, pr: dict | None) -> dict:
@@ -123,12 +122,12 @@ def waiting(record: dict) -> dict:
 
 
 def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
-          ready: bool = False, dialog: Callable[[dict], dict | None] = lambda record: None,
+          dialog: Callable[[dict], dict | None] = lambda record: None,
           builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
     while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs;
-    ready: Ready by itself is on (flow.READY), so a draft PR's row says what it waits for; dialog(record): Claude
+    dialog(record): Claude
     Code's own question dialog open in its window (start.Acts' dialog), asked only of a session that runs;
     builds(record): Build by itself takes its plan (buildwait.taken()), so a ready one says it waits, as of `now`. A
     story built as itself says its subtasks' steps and questions too (storywork.said())."""
@@ -141,8 +140,6 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         said = storywork.said(state_dir, story, record)
         its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
-        if ready and pr and said["on"] == record["key"]:  # Ready by itself marks only the ticket's own PR
-            record = dict(record, readyWaits=readywait.words(said, pr))
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):

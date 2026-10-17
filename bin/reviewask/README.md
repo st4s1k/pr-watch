@@ -2,8 +2,8 @@
 
 Asking reviewers on GitHub, so a PR of yours never waits for an approval nobody was asked for.
 
-**Ask for reviewers** (Settings › Tickets, `tickets.ask_reviewers`, on by default): at the check after My tickets'
-Ready marked a PR ready for review (`bin/tickets/autoready.py`), GitHub has requested its code owners. When it
+**Ask for reviewers** (Settings › Tickets, `tickets.ask_reviewers`, on by default): at the check after PR Watch's
+session's PR on a ticket is first seen (`bin/tickets/reviewers.py`), GitHub has requested its code owners. When it
 requested nobody and no person reviewed the PR yet, one person who reviewed the repo's PRs merged in the last 30
 days is requested. They take turns by login, so the next PR asks the next one. Never a bot (GitHub's Bot type, or a
 login ending "[bot]"), never you, never a PR's author for replies on their own PR. Once per PR: the ticket's start
@@ -18,8 +18,8 @@ approval. A head the compare could not tell yet waits for the next check. Never 
 again: a push since their review"*.
 
 A request is `gh api -X POST repos/<owner>/<name>/pulls/<n>/requested_reviewers -f reviewers[]=<login>`. One GitHub
-refuses (no collaborator, someone gone, an app it knows as a person) is passed: Ready asks the next in turn, Ask
-again keeps it asked for that push. No answer (the network, GitHub down, the rate limit, the login) raises: Ready's
+refuses (no collaborator, someone gone, an app it knows as a person) is passed: Ask for reviewers asks the next in turn, Ask
+again keeps it asked for that push. No answer (the network, GitHub down, the rate limit, the login) raises: Ask for reviewers'
 goes to the Errors panel (My tickets), Ask again's is the step's error; the next check tries again.
 
 ## What it takes
@@ -37,7 +37,7 @@ goes to the Errors panel (My tickets), Ask again's is the step's error; the next
 
 | Name | What it does |
 |---|---|
-| `first(host, config, repo, number)` | at Ready: `[the login asked]`, or `[]` when GitHub requested someone, someone reviewed, or nobody is left to ask |
+| `first(host, config, repo, number)` | after the PR is first seen: `[the login asked]`, or `[]` when GitHub requested someone, someone reviewed, or nobody is left to ask |
 | `again(host, config, repo, prs)` | one repo's turn at a check: asks again whoever a push lost, forgets the PRs no longer open; the actions.log lines |
 | `again_on(config)` | Ask again after fixes is on (unless config.json says false) |
 | `reviewed(latest, me)` | from gh's `latestReviews`: each person's approval, change request or dismissed review, with its commit (the card's `reviewedBy`) |
@@ -45,7 +45,7 @@ goes to the Errors panel (My tickets), Ask again's is the step's error; the next
 
 ## The files it owns
 
-- `<state_dir>/reviewask/turns.json` (and its `.lock`): `{"<repo name>": {last, at}}`: whom Ready asked last there.
+- `<state_dir>/reviewask/turns.json` (and its `.lock`): `{"<repo name>": {last, at}}`: whom Ask for reviewers asked last there.
 - `<state_dir>/reviewask/again.json` (and its `.lock`): `{"<repo>#<n>": {head, asked, at}}`: whom a push's ask
   reached, at that head; a PR no longer open goes at the next check that read its repo.
 
@@ -54,7 +54,7 @@ goes to the Errors panel (My tickets), Ask again's is the step's error; the next
 | File | Job |
 |---|---|
 | `api.py` | the names others may use |
-| `recent.py` | Ready's ask: the recent reviewers, in turn |
+| `recent.py` | Ask for reviewers' ask: the recent reviewers, in turn |
 | `again.py` | Ask again after fixes: who a push lost, once per push |
 | `request.py` | one review requested on GitHub |
 | `record.py` | its files |

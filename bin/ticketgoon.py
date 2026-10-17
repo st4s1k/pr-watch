@@ -2,7 +2,7 @@
 """PR Watch's own session on a ticket, on Opus, idle with its steps still open: one message naming them, at most two a
 task (bin/reviews/keepgoing.py: Anthropic's answer to Opus 5.5 ending a turn while work is owed). After each check of
 the watcher (register()), for each start whose session runs: its step (pr-watch-ctl.sh step, tickets' work.py) says
-what is open (OPEN). Not the plan written ("planned": it waits for Build it, yours) nor the draft PR's step (the
+what is open (OPEN). Not the plan written ("planned": it waits for Build it, yours) nor the PR's step (the
 review's answers come to it, and it may wait for them); not while its question waits for your answer, Build it waits
 for your approval in its window, it stopped before the push, or Claude Code's question dialog is open in its window.
 The count is kept in the story's start, so a new start (Resume) counts again."""
@@ -21,7 +21,7 @@ SOURCE = "ticketgoon"                                  # its failures' source in
 FAILED = "The message to an idle ticket session broke"
 PLAN = "reading the ticket, the plan in plan.md, then the step planned"
 OPEN = {None: PLAN, "read": PLAN, "plan": "the plan in plan.md, then the step planned",
-        "build": "the change, a test per criterion, the tests, the draft PR", "test": "the tests, then the draft PR"}
+        "build": "the change, a test per criterion, the tests, the PR", "test": "the tests, then the PR"}
 
 
 def items(state_dir, record):

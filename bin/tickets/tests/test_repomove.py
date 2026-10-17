@@ -1,7 +1,7 @@
 """A ticket's session moves to the repo your user named (repomove.py, `pr-watch-ctl.sh repo`): its story's start turns
 "starting" in that repo, why "you named <repo>", with the old session's window and worktree for the start to leave;
 its plan, question and answer go, its notes stay; then the start is launched. A repo PR Watch does not watch, the same
-repo, a ticket whose draft PR is open and a ticket no session of PR Watch's is on are refused with why; on a claimed
+repo, a ticket whose PR is open and a ticket no session of PR Watch's is on are refused with why; on a claimed
 ticket it says stop. Stop while it moves, and a move's start that never finished, end the old session too; Start after
 a move's start failed starts it again in the repo you named. On the test kit, with the fake acts of startfixtures;
 seconds."""

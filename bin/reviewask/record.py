@@ -1,6 +1,6 @@
 """What the asking of reviewers keeps, in <state_dir>/reviewask/, so a restart keeps it:
 
-    turns.json   {"<repo name>": {"last": the login Ready asked last there, "at": when}}: the next PR asks the next one
+    turns.json   {"<repo name>": {"last": the login Ask for reviewers asked last there, "at": when}}: the next PR asks the next one
     again.json   {"<repo name>#<number>": {"head": the head they were asked at, "asked": [logins], "at": when}}:
                  once per push
 

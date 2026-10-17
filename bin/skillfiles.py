@@ -15,7 +15,7 @@ WHY = {"pr-review": "how Claude reviews a PR",         # what each skill gives: 
        "writing-std": "Claude writes plain text people understand: messages, comments, tickets",
        "check-reference": "Claude reads your reference repos",
        "pr-fix": "the session Auto-fix starts fixes and pushes your PRs by PR Watch's rules",
-       "pr-implement": "PR Watch's own session plans a ticket you start and builds its draft PR"}
+       "pr-implement": "PR Watch's own session plans a ticket you start and builds its PR"}
 
 
 def home():

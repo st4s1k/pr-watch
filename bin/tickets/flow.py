@@ -1,14 +1,14 @@
-"""My tickets' flow: Plan, Build and Ready run by themselves, each while its switch is on (all off by default), in
+"""My tickets' flow: Plan and Build run by themselves, each while its switch is on (both off by default), in
 config.json's block "tickets". Plan (`auto_plan`): PR Watch plans each To Do ticket of your active sprints that nobody
 is on and nothing blocks (autoplan.py). Build (`auto_build`): every plan that is ready is built without your Build it,
-whatever its points (autobuild.py). Ready (`auto_ready`): a draft PR is marked ready once it
-is into main with its checks passed and My PRs' private review leaves nothing open (autoready.py). `at_once`, 1 to
-4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
+whatever its points (autobuild.py). `at_once`, 1 to 4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
 only: it is automatic work. In Progress when it starts (`in_progress_at_start`, on by default): once a start's
 session runs, the next check moves its ticket from To Do to In Progress (move.at_start(), moves()). Testing statuses
 (`testing_statuses`, none by default): the names, split by commas, of statuses that count as testing besides those
 with "test" or "QA" in their name (testing.py). Ask for reviewers (`ask_reviewers`, on by default): at the check
-after Ready, a PR GitHub requested nobody on gets one recent reviewer of its repo (autoready.py, bin/reviewask/).
+after the session's PR is first seen, a PR GitHub requested nobody on gets one recent reviewer of its repo
+(reviewers.py, bin/reviewask/). The PR opens ready for review: nothing marks a draft ready. An old config's
+`auto_ready` is read as nothing and drops at the next save.
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them), Sessions
 at once, In Progress when it starts and Ask for reviewers are in Settings › Tickets (RULES). What the plugin cannot
 read itself comes from the top (Facts)."""
@@ -22,11 +22,11 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 BLOCK = "tickets"                                      # its block of config.json
 MOVE = "in_progress_at_start"                         # Settings › Tickets' In Progress when it starts
 ASK = "ask_reviewers"                                  # Settings › Tickets' Ask for reviewers
-DEFAULTS = {"auto_plan": False, "auto_build": False, "auto_ready": False, "at_once": 1, MOVE: True,
+DEFAULTS = {"auto_plan": False, "auto_build": False, "at_once": 1, MOVE: True,
             "testing_statuses": "", ASK: True}
-PLAN, BUILD, READY = "auto_plan", "auto_build", "auto_ready"   # its switches
+PLAN, BUILD = "auto_plan", "auto_build"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
-NAMES = {"plan": PLAN, "build": BUILD, "ready": READY}   # the page's names of the switches, in the flow's order
+NAMES = {"plan": PLAN, "build": BUILD}   # the page's names of the switches, in the flow's order
 # Settings › Tickets' number, checked as you type and by Save (bin/settings/ fields.py's rules)
 RULES = {f"{BLOCK}.at_once": {"least": AT_ONCE[0], "most": AT_ONCE[1],
                               "rule": f"a whole number from {AT_ONCE[0]} to {AT_ONCE[1]}"}}
@@ -39,11 +39,6 @@ class Facts(Protocol):
         """True inside the working hours now (always, while they are off)."""
         ...
 
-    def waits_for(self, config: dict, pr: dict) -> str:
-        """What your PR ({repo, number}) waits for before Ready, in a card's words ("waits for 2 open findings"); ""
-        once My PRs' private review has read its head and leaves nothing open."""
-        ...
-
 
 def block(config: dict) -> dict:
     found = config.get(BLOCK)
@@ -51,7 +46,7 @@ def block(config: dict) -> dict:
 
 
 def on(config: dict, switch: str) -> bool:
-    """One of PLAN, BUILD, READY: on only when config.json says so."""
+    """One of PLAN, BUILD: on only when config.json says so."""
     return block(config).get(switch) is True
 
 
@@ -66,7 +61,7 @@ def asks(config: dict) -> bool:
 
 
 def switches(config: dict) -> dict:
-    """{"plan", "build", "ready"}: each switch on or off, as the tab's flow draws them."""
+    """{"plan", "build"}: each switch on or off, as the tab's flow draws them."""
     return {name: on(config, switch) for name, switch in NAMES.items()}
 
 

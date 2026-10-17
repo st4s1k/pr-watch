@@ -2,7 +2,7 @@
 // A plugin's part: bin/tickets/ reads Jira and writes every word; ui/tickettab/ fetches this file the first time the
 // tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
 // last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira), with a Jira
-// login the flow (ui/mineflow/'s stepper: Plan, Build, Ready, "then My PRs: Review, Fix, Push, Merge"), then the
+// login the flow (ui/mineflow/'s stepper: Plan, Build, "then My PRs: Review, Fix, Push, Merge"), then the
 // groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, no sprint"), or a fold,
 // closed until you open it and open after a reload once you did (a sprint's Done, each future and past sprint,
 // Backlog, "Done, no sprint"). A row:
@@ -12,7 +12,7 @@
 // folded elsewhere; one you open or fold stays so while the page stays loaded. A row someone else's (a story of your
 // subtasks, its other subtasks) is grey and says whose it is. Start and Resume are on a story's row, never a
 // subtask's. PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
-// criteria" amber with Build it, "Planning · …", "Building · …" and "Draft PR #201 · private review" blue; "Stopped
+// criteria" amber with Build it, "Planning · …", "Building · …" and "PR #201 · on My PRs" blue; "Stopped
 // before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
 // story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
 // session is on it", "You claimed it", "Branch ABC-123-void on origin", dim words with a hover. Else Start on a To Do
@@ -157,7 +157,7 @@ const myTickets = (() => {
   const asks = {kind: "asks", tone: "you", text: "Asks you: which states count as void?", title: "Which states count as void?"};
   const ready = {kind: "asks", tone: "you", text: "Plan ready · 4 criteria", title: "In api · from the parent's PRs"};
   const building = {kind: "running", tone: "run", text: "Building · tests, 3 of 4 criteria", title: "In api"};
-  const draft = {kind: "pr", tone: "run", text: "Draft PR #201 · private review", href: "#my-prs/api/201"};
+  const opened = {kind: "pr", tone: "run", text: "PR #201 · on My PRs", href: "#my-prs/api/201"};
   const ended = {kind: "stopped", tone: "you", text: "Its session ended", title: "exited with status 1"};
   const left = {kind: "stopped", tone: "you", text: "Stopped before the push: out of Sprint 42",
     title: "Its branch, worktree and plan stay"};
@@ -174,7 +174,7 @@ const myTickets = (() => {
       {now: {kind: "running", tone: "run", text: "Planning · writing the plan", title: "In payments"}, card: cards.answered}),
     line("API-193", "Payments: archive a retry with its reason", "In Progress", "prog", "3 pts", "High",
       {now: building, card: cards.building}),
-    line("API-196", "Export: name the file by date", "In Review", "rev", "1 pt", "Low", {now: draft}),
+    line("API-196", "Export: name the file by date", "In Review", "rev", "1 pt", "Low", {now: opened}),
     line("API-194", "Payments: count the retries that start later", "In Review", "rev", "5 pts", "High", {now: pr}),
     line("API-197", "Export: name the file by its bank", "To Do", "todo", "1 pt", "Low", {now: waits}),
     line("API-202", "Payments: retry the call after a timeout", "In Progress", "prog", "8 pts", "Medium", {now: branch}),

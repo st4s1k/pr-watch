@@ -5,7 +5,7 @@ before goes, with the plan it said yes to; so does the subtask before ("after"),
 folder stays, its notes and your instructions; its plan, step, question and answer go (work.moved()). Then the start
 is launched as Start's (`acts.launch`): bin/ticketstart.py ends the old session, removes its worktree when it holds
 no work of its own, and starts the new one in <repo>-<STORY>, its first prompt a Resume that says why it moved.
-Refused with why: no session of PR Watch's on the ticket, a repo not watched, the same repo, a ticket whose draft PR is
+Refused with why: no session of PR Watch's on the ticket, a repo not watched, the same repo, a ticket whose PR is
 open. A ticket you claimed raises claims.Claimed: nothing moves.
 
 Why: the maintainer, 2026-10-13: a ticket's session found the wrong repo and asked; the answer "restart it on

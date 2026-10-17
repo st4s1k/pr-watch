@@ -97,7 +97,7 @@ class Turn(unittest.TestCase):
         self.hold(dict(STARTED, kind="building"))
         self.step("test")
         self.turn()
-        self.assertIn("open items: the tests, then the draft PR.", self.typed[0][1])
+        self.assertIn("open items: the tests, then the PR.", self.typed[0][1])
 
 
 if __name__ == "__main__":

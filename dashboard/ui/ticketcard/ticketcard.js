@@ -65,7 +65,7 @@ const ticketCard = (() => {
       onAct=${onAct} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onChoose=${onChoose}/>`, el);
 
   // the samples, for the gallery here and on My tickets: asks you, plan ready, answered, held, building, ended
-  const steps = (at, tone) => ["Read", "Plan", "Build", "Test", "Draft PR"].map((name, n) => ({name,
+  const steps = (at, tone) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name,
     state: n < at ? "done" : n === at ? tone : ""}));
   const card = more => Object.assign({questions: [], dialog: null, untested: "", repo: {name: "payments", why: "from the parent's PRs",
     needs: ""}, criteria: [], empty: "", term: true, stop: true}, more);

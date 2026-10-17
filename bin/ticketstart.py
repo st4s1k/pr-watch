@@ -6,8 +6,8 @@ terminal's on the ticket's card). ACTS' mine is Start in my session's: your own 
 
 The session runs in a worktree of PR Watch's own clone at origin's main (<state_dir>/checkouts/.dev/<repo>-<STORY>,
 or <repo>-<KEY> for a story's subtask that came after another; never your checkout; a Resume takes up the one there),
-in a window on PR Watch's tmux server (pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its draft
-PR opens, the PR's card finds it as the ticket's dev session (bin/ticketsession.py), so no second one starts there.
+in a window on PR Watch's tmux server (pr-watch+dev-<repo>-<STORY>), named "<STORY> · Implementing": once its PR
+opens, the PR's card finds it as the ticket's dev session (bin/ticketsession.py), so no second one starts there.
 It follows PR Watch's skill pr-implement (reads, plans, asks you, waits for Build it), with the model of Settings ›
 Reviews › Model per review's "Planning a ticket" (bin/reviews/models.py); at Build it, when "Building a ticket" names another model or effort, its window
 starts again in the same conversation (`--resume`) on that row's, Build it its first message (Acts.switch()); and
@@ -67,9 +67,9 @@ BUILT = " Your user said Build it before: go on with the build."
 WAIT = " Build only on pr-watch's word Build it."
 AFTER = " The story's subtask {after} came before it, in a worktree of its own: yours is at origin's main."
 STACKED = (" {after}'s PR #{number} is open, on {branch}, and Jira says {key} needs {after}: your base is {branch}. "
-           "Branch from origin/{branch} and open your draft with `--base {branch}`.")
+           "Branch from origin/{branch} and open your PR with `--base {branch}`.")
 MAY_STACK = (" {after}'s PR #{number} is still open, on {branch}. When your change needs code only that PR has, your "
-             "base is {branch}: branch from origin/{branch} and open your draft with `--base {branch}`. Else it is "
+             "base is {branch}: branch from origin/{branch} and open your PR with `--base {branch}`. Else it is "
              "main. Your plan says which and why.")
 MOVED = "Resume: your user named {repo} as the repo for it, so pr-watch moved its session here from {old}."
 NOTES_FIRST = ("A session of pr-watch's began it in {old}: read its notes, $WORK/notes.md, first. Its plan was for {old} "

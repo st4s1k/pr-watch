@@ -61,8 +61,8 @@ Watch watches in your answer, and the session moves there. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
 **Build it**. Once the session starts, the next check moves the ticket from To Do to In Progress: PR Watch's one
 write to Jira (Settings › Tickets › **In Progress when it starts**). Build it tells the session to build. It picks its
-base itself, never asking you: an open PR's branch whose code the work needs, else main. The session then opens a
-draft PR, *"Draft PR #201 · private review"*, and My PRs takes over. One that could
+base itself, never asking you: an open PR's branch whose code the work needs, else main. The session then opens its
+PR, *"PR #201 · on My PRs"*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
 review, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
 (its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a
@@ -74,12 +74,12 @@ ABC-11's PR"*. Once that PR is open, the next one starts by itself, in a worktre
 it needs that PR's code (a Jira "depends on" or "is blocked by" link, or code only that PR has), else on main. When
 that PR merges, PR Watch's rebase moves the next one's PR onto main. Subtasks someone else has are skipped. A
 story with no subtask of yours open is built as itself, and its session may push a branch of any of its subtasks.
-Before it pushes the draft PR, PR Watch asks Jira whether the
+Before it pushes its PR, PR Watch asks Jira whether the
 ticket is still yours. Reassigned, Done or out of its sprint: the session stops, keeps its work, and its row says
 *"Stopped before the push: …"*.
 
-At the top of the tab, under its first line, is the flow: **Plan**, **Build** and **Ready**, each a switch, then *"then
-My PRs: Review, Fix, Push, Merge"*. All three are off by default; each runs only inside the working hours. A name's
+At the top of the tab, under its first line, is the flow: **Plan** and **Build**, each a switch, then *"then
+My PRs: Review, Fix, Push, Merge"*. Both are off by default; each runs only inside the working hours. A name's
 hover says what its switch does.
 
 - **Plan** starts PR Watch's session by itself on each story, and each ticket that is no story, with a To Do ticket
@@ -90,10 +90,10 @@ hover says what its switch does.
   While Build takes a plan, its row has no Build it: *"Builds by itself · waiting since 20:31"*. After 10 minutes
   inside the working hours it turns amber, *"Builds by itself · waiting 12 min, longer than usual"*, and the Errors
   panel says which ticket waits and why. That record goes once the build starts.
-- **Ready** marks the draft PR ready for review once it is into main, its checks passed and its private review
-  leaves nothing open. Until then the row says why: *"waits for CI to run"*. A test CI does not run holds it: the
-  session lists it in the PR under "Not run by CI". When GitHub asked nobody to review (no code owners), PR Watch asks
-  one recent reviewer of the repo at the next check, in turn ([Ask for reviewers](../configuration/tickets/README.md#ask-for-reviewers)).
+
+At the check after the session's PR opens, when GitHub asked nobody to review (no code owners), PR Watch asks one
+recent reviewer of the repo, in turn ([Ask for reviewers](../configuration/tickets/README.md#ask-for-reviewers)).
+The session lists a test CI does not run in the PR under "Not run by CI".
 
 Settings › [Tickets](../configuration/tickets/README.md) holds the points Build takes and how many sessions work at
 once (1 to 4, default 1). Its **Your instructions** add your own rules on top of PR Watch's skill: a file on your Mac,

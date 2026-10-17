@@ -27,9 +27,9 @@
 #                                        not yours, not open or not read: one line why, exit 1
 #                   mine-review-on | mine-review-off     My PRs' Auto review (bin/minereview.py): your PRs' private
 #                                        reviews start by themselves; off, only Review now starts one
-#                   ticket-plan-on | ticket-plan-off     My tickets' Plan, Build and Ready (bin/tickets/flow.py, off
-#                   ticket-build-on | ticket-build-off   by default): your To Do tickets planned, a ready plan built,
-#                   ticket-ready-on | ticket-ready-off   a draft PR marked ready, each by itself in the working hours
+#                   ticket-plan-on | ticket-plan-off     My tickets' Plan and Build (bin/tickets/flow.py, off by
+#                   ticket-build-on | ticket-build-off   default): your To Do tickets planned, a ready plan built,
+#                                        each by itself in the working hours
 #                   review-stop <repo> <pr>              a background review session (bin/background.py): ends its
 #                                        pass now (claim released, lock dismissed), or closes its finished window
 #                   review-now <repo> <pr>               puts that PR in the queue for a full background review,
@@ -246,8 +246,8 @@ case "$1" in
   switches)        shift; "$PY" -B "$HERE/prswitches.py" "$@" ;;
   mine-review-on)  "$PY" "$HERE/prwatch.py" set-mine-review true && check_soon ;;
   mine-review-off) "$PY" "$HERE/prwatch.py" set-mine-review false ;;
-  ticket-plan-on|ticket-build-on|ticket-ready-on)       "$PY" "$HERE/prwatch.py" "set-${1%-on}" true && check_soon ;;
-  ticket-plan-off|ticket-build-off|ticket-ready-off)    "$PY" "$HERE/prwatch.py" "set-${1%-off}" false ;;
+  ticket-plan-on|ticket-build-on)       "$PY" "$HERE/prwatch.py" "set-${1%-on}" true && check_soon ;;
+  ticket-plan-off|ticket-build-off)    "$PY" "$HERE/prwatch.py" "set-${1%-off}" false ;;
   auto-review-hours) "$PY" "$HERE/prwatch.py" set-auto-review-hours ${2:+"$2"} ${3:+"$3"} ;;
   review-stop) "$PY" "$HERE/background.py" stop ${2:+"$2"} ${3:+"$3"} ;;
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;

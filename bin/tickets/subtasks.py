@@ -27,7 +27,7 @@ OPEN = "open"                                          # prs.newest()'s state of
 
 
 def pr_of(config: dict, state_dir: str, record: dict, reads: prs.Reads) -> dict | None:
-    """prs.newest()'s answer on the draft PR of the record's ticket, from this check's looks at GitHub (reads); None
+    """prs.newest()'s answer on the PR of the record's ticket, from this check's looks at GitHub (reads); None
     before its step "pr", once it stopped, or with its repo no longer watched."""
     said = work.record(state_dir, record["key"])
     if said.get("step") != work.PUSH or said.get("stopped"):

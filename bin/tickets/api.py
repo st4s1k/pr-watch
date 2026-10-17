@@ -6,7 +6,7 @@ register(host) reads Jira after each check, in its own process (read.py); routes
 addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
 (`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
 hooks it): a story's next subtask (subtasks.py), the Jira move of each start whose session runs (move.at_start()),
-then My tickets' flow, Plan, Build and Ready by themselves (flow.py: the switches; `facts`: flow.Facts); step(),
+then My tickets' flow, Plan and Build by themselves, and Ask for reviewers (flow.py: the switches; `facts`: flow.Facts); step(),
 ask(), unask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), through
 pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left you (left.py); move_repo()
 moves it to the repo your user named (repomove.py); open_dialog() reads Claude Code's question dialog open in its
@@ -25,10 +25,11 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import (answer as answers, autobuild, autoplan, autoready, branches, buildwait, claims,  # noqa: E402
+from tickets import (answer as answers, autobuild, autoplan, branches, buildwait, claims,  # noqa: E402
                      dialog, dialogpick, drafts, extraprompt, failures, family, fields, flow, instructions, keys,
-                     left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, rules, search, skillload,
-                     start, starts, stop, storystart, subtasks, view, who, work as ticketwork)
+                     left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
+                     search, skillload, start, starts, stop, storystart, subtasks, view, who,
+                     work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
@@ -47,7 +48,7 @@ CHANGES = {INSTRUCTIONS + "/add": instructions.add, INSTRUCTIONS + "/edit": inst
 LOCAL = (INSTRUCTIONS + "/", MINE)                     # never from the phone: a path on the Mac, a text PR Watch's own
                                                        # session follows, a session opened on the Mac (LOCAL_ONLY)
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
-Facts = flow.Facts                                     # what My tickets' flow asks the top: working, waits_for
+Facts = flow.Facts                                     # what My tickets' flow asks the top: working
 RULES = flow.RULES                                     # Settings › Tickets' number and its rule
 watched = pick.watched                                 # (config, name) -> the watched repo of that name, or None
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
@@ -76,7 +77,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
         return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config))
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
-    shown = own.lines(state_dir, found, acts.prompted, flow.on(config, flow.READY), acts.dialog,
+    shown = own.lines(state_dir, found, acts.prompted, acts.dialog,
                       buildwait.taken(config, state_dir, kept), host.clock())
     mine = {**autoplan.queued(config, state_dir, kept, found), **shown}
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
@@ -240,7 +241,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     for it, or, inside the working hours, one of an active sprint assigned to you since (subtasks.py), then each session
     whose ticket's PR merged ends after the stay-open time (mergedend.py), then each start whose session runs moves its
     ticket to In Progress (move.at_start(), also outside the working hours). Then My tickets' flow, each step while its
-    switch is on and inside the working hours: Build (autobuild.py), Ready (autoready.py), then Plan (autoplan.py). on,
+    switch is on and inside the working hours: Build (autobuild.py), Ask for reviewers (reviewers.py), then Plan (autoplan.py). on,
     acts: as answer()'s; facts: Facts. Never raises: each step that breaks goes to the Errors panel on its own, and
     the others still run."""
     config = dict(host.config(), state_dir=state_dir)
@@ -256,7 +257,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
                        (MERGED, lambda: mergedend.end(host, state_dir, acts, reads)),
                        (MOVE, lambda: move.at_start(host, state_dir)),
                        (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
-                       (BROKE.format(step="Ready"), lambda: autoready.ready(host, state_dir, on, facts, working)),
+                       (BROKE.format(step="Ask for reviewers"), lambda: reviewers.ask_all(host, state_dir, on, working)),
                        (BROKE.format(step="Plan"), lambda: autoplan.plan(host, state_dir, on, acts, working))):
         try:
             step()

@@ -2696,7 +2696,7 @@ class Components(ReadOnly):
 
     def test_my_tickets_flow_is_the_same_stepper_with_its_words_after_it(self):
         """Item "Plan, Build and Ready: My tickets' flow runs by itself", part 2 (specs/mytickets-design.png,
-        mockups/mytickets2: .tkflow, .flowtail): Plan, Build and Ready in three equal columns, the switches level and
+        mockups/mytickets2: .tkflow, .flowtail): Plan and Build in two equal columns (Ready went 2026-10-17), the switches level and
         joined, then "then My PRs: Review, Fix, Push, Merge" muted in a column twice as wide, its top by the switches'.
         Its boxes carry no data-switch (mineSwitches never binds them): a turn goes to the tab's onFlip. Stacked under
         268 px, the words come last."""
@@ -2709,8 +2709,8 @@ class Components(ReadOnly):
                   " bound: f.querySelectorAll('[data-switch]').length}; })(%s)" % frame)
         page.js(f"(f => {{ f.style.padding = '0'; f.style.width = f.parentElement.style.width = '900px'; }})({frame}); 0")
         flow = page.js(layout)
-        self.assertEqual((flow["names"], flow["on"], flow["bound"]), (["Plan", "Build", "Ready"], [True, False, False], 0))
-        self.assertLess(max(flow["widths"]) - min(flow["widths"]), 1, "three equal columns")
+        self.assertEqual((flow["names"], flow["on"], flow["bound"]), (["Plan", "Build"], [True, False], 0))
+        self.assertLess(max(flow["widths"]) - min(flow["widths"]), 1, "two equal columns")
         self.assertLess(abs(flow["tail"][1] - 2 * flow["widths"][0]), 1, "the words' column twice as wide")
         self.assertEqual(flow["tail"][0], "then My PRs: Review, Fix, Push, Merge")
         self.assertLess(max(flow["tracks"]) - min(flow["tracks"]), 1, "the switches on one level")

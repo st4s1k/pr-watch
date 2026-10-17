@@ -71,10 +71,6 @@ SWITCHES = (
      "A plan that is ready is built without your Build it, whatever its points, inside the working hours. A "
      "ticket you claimed waits for you.",
      "The row waits for your Build it."),
-    ("ticket_ready", "My tickets' Ready", False,
-     "The draft PR is marked ready for review once it is into main, its checks passed and its private review "
-     "leaves nothing open.",
-     "You mark it ready on GitHub."),
 )
 
 

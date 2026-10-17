@@ -1994,10 +1994,11 @@ async function endSession(button) {                     // Stop asks first: the 
   }
   act(action, button.closest(".cardbar"), {repo, pr: Number(pr)});
 }
+const pressPage = Math.random().toString(36).slice(2); let pressCount = 0;   // Review now presses, in the order sent
 async function reviewNow(button) {                      // in line for a background pass; the toast and the card say what next
   const key = button.dataset.revnow, [repo, pr] = key.split("#");
   reviewNowPending.add(key); delete reviewNowSaid[key]; renderPrs();   // the button answers at once
-  const body = await act("review-now", null, {repo, pr: Number(pr)});
+  const body = await act("review-now", null, {repo, pr: Number(pr), pressPage, pressNumber: ++pressCount});   // the server keeps this order
   reviewNowPending.delete(key);
   if (!body) { nextRound.refused(key); renderPrs(); return; }   // not counted by Next
   const find = s => ((s && s.repos) || []).flatMap(r => r.prs || []).find(p => p.repo === repo && p.number === Number(pr));

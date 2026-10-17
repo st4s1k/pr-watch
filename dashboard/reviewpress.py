@@ -27,9 +27,18 @@ class Turn:
     """One Review now press's place: presses read GitHub side by side, then each goes in line once every press that
     came in before it has (or was refused), so the line keeps press order also when an earlier one reads longer."""
     lock, issued, low, finished = threading.Condition(), 0, 0, set()   # low: the first press not finished yet
+    GRACE = 1.0                                           # seconds a press waits for the one the page sent before it
+    arrived = {}                                          # page id -> its last press number that reached the server
 
-    def __init__(self):
+    def __init__(self, page=None, sent=None):
+        """page, sent: the page's id and the number of this press in its own order (the page counts them). Requests
+        can reach the server in another order than the page sent them (an open connection beats a new one): a
+        press waits, up to GRACE, for the page's press before it, so press order holds."""
         with Turn.lock:
+            if page and isinstance(sent, int):
+                Turn.lock.wait_for(lambda: Turn.arrived.get(page, 0) >= sent - 1, Turn.GRACE)
+                Turn.arrived[page] = max(Turn.arrived.get(page, 0), sent)
+                Turn.lock.notify_all()
             self.number, Turn.issued = Turn.issued, Turn.issued + 1
 
     def __enter__(self):

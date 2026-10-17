@@ -1,85 +1,71 @@
-// The SETTINGS card, second in the RUNNERS card (Runners.tsx): the runners' session settings, a block each (the
-// maintainer, 2026-10-06: "I want to configure the claude model and effort from the devboard, for the sessions"; and
-// 2026-10-15, "those lower models can be good with a good plan": a plan line and a build line). A block is the runner's
-// name and what its sessions are, then its plan line (the plan sessions, the doctors, the triage: Opus) and its build
-// line (builds, fixes, rebases: Sonnet), each with its model and its effort, the build line with workflows too (and
-// cloud, for a runner that can build in a cloud session: settings.ts's CLOUD_LANES). The model and the effort are
-// dropdowns ("I hoped the pickers for the model and effor would be dropdowns"), the board's own (ui/Dropdown.tsx: a
-// click opens the list over the board, nothing moves; a click on an option picks it): the model from /model's five rows
-// (Default, Opus, Fable, Sonnet, Haiku, each with its version and line: models.ts), the effort default, by size (S
-// medium, else high) to max; workflows and cloud each a button, on and off.
-// "default" says which, known, not guessed: "default (Opus 5.5)", "default (xhigh)" (progress.py's default_model
-// and default_effort). Narrow: the labels go, then the dropdowns take a line of their own. A session already running
-// keeps its own; Watch says what it runs on
+// The SETTINGS card, second in the RUNNERS card (Runners.tsx): the runners' session settings as one table (the
+// maintainer, 2026-10-16, "this can be better arranged, oneline warps and no colors", then "A": specs/settings-card-
+// mockup.png). The column heads MODEL, EFFORT, WORKFLOWS, CLOUD once under the title; a runner is a bold colored line
+// with what it runs in grey, then a plan line and a build line, each value under its head, the build line with the
+// two switches, "○ off" grey and "● on" green (a press flips it). The model and the effort are the board's own
+// dropdowns (ui/Dropdown.tsx), the model from /model's five rows (models.ts). Earlier (2026-10-06, "I want to
+// configure the claude model and effort from the devboard", 2026-10-15, "those lower models can be good with a good
+// plan"): the plan line (plan sessions, doctors, triage: Opus) and the build line (builds, fixes, rebases: Sonnet).
+// Narrow, under TABLE columns: no heads, a line's name, then its controls under it, labelled. A session already
+// running keeps its own; Watch says what it runs on
 import type { BoardData, RunStage } from '../model.ts'
-import { pad, width as textWidth } from '../text.ts'
+import { pad } from '../text.ts'
 import { drawing } from '../ui/context.ts'
-import { Dropdown, face } from '../ui/Dropdown.tsx'
+import { Dropdown } from '../ui/Dropdown.tsx'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
+import { Words } from '../ui/Words.tsx'
 import { EdgeCard, EdgeHead } from '../ui/layers.tsx'
-import { CLOUD_LANES, LANES, options, shown, STAGES, type Lane, type Part } from '../settings.ts'
+import { LANES, options, shown, STAGES, type Lane, type Part } from '../settings.ts'
 
 type OnSet = (lane: Lane, part: Part, value?: string) => void
 type SessionSettingsProps = { data: BoardData; width: number; onSet: OnSet }
 
-const NAME: Record<Lane, [string, string]> = { '': ['runner', 'builds, fixes, rebases, doctors, triage'], bugs: ['bug runner', 'builds, fixes, rebases'],
-  tools: ['tools runner', 'builds, fixes'] }
-const NAMED = 14                                       // the runner's name and a line's name, padded
+const NAME: Record<Lane, [string, string]> = { '': ['Queue runner', 'builds · fixes · rebases · doctors · triage'],
+  bugs: ['Bug runner', 'builds · fixes · rebases'], tools: ['Tools runner', 'builds · fixes'] }
+// The table's columns: a line's name, model, effort, workflows, cloud; its width is their sum
+const COLS = { name: 9, model: 24, effort: 31, workflows: 10, cloud: 5 }
+const TABLE = COLS.name + COLS.model + COLS.effort + COLS.workflows + COLS.cloud
+const HEADS: [keyof typeof COLS, string][] = [['model', 'MODEL'], ['effort', 'EFFORT'], ['workflows', 'WORKFLOWS'], ['cloud', 'CLOUD']]
 
-// A stage line's dropdowns and button: what it holds, before it is laid out
 type Pick = { part: Part; label: 'model' | 'effort'; value: string; options: ReturnType<typeof options> }
-type Toggled = { part: 'workflows' | 'cloud'; label: string }   // a button: what it sets, what it says
-type Stageline = { stage: RunStage; picks: Pick[]; buttons: Toggled[] }
+type Switch = { part: 'workflows' | 'cloud'; on: boolean }
+type Stageline = { stage: RunStage; picks: Pick[]; switches: Switch[] }
 
-// "builds, fixes run on": what that runner's sessions are
-const what = (lane: Lane) => NAME[lane][1] + ' run on'
-
-// A runner's two lines: the plan line's dropdowns, the build line's dropdowns and its workflows button (and cloud)
+// A runner's two lines: the plan line's dropdowns, the build line's dropdowns and its two switches
 function linesOf(lane: Lane, d: BoardData): Stageline[] {
   const s = shown(d)[lane]
-  const buttons: Toggled[] = [{ part: 'workflows', label: 'workflows ' + (s.workflows ? 'on' : 'off') },
-    ...(CLOUD_LANES.includes(lane) ? [{ part: 'cloud' as const, label: 'cloud ' + (s.cloud ? 'on' : 'off') }] : [])]
-  return STAGES.map((stage) => ({ stage, buttons: stage === 'build' ? buttons : [],
+  return STAGES.map((stage) => ({ stage,
+    switches: stage === 'build' ? [{ part: 'workflows', on: s.workflows }, { part: 'cloud', on: s.cloud }] as Switch[] : [],
     picks: (['model', 'effort'] as const).map((label) => ({ part: `${stage}.${label}` as Part, label, value: s[stage][label],
       options: options(label, label === 'model' ? d.model_versions || {} : {}, s[stage][label], (label === 'model' ? d.default_model : d.default_effort)?.[lane] || '') })) }))
 }
 
-// How a line lays out `width` wide: whether it is one line (inLine), with the dropdowns' labels, or its controls in a
-// row under its name, or a line each
-function layoutOf(line: Stageline, width: number) {
-  const flows = line.buttons.reduce((w, b) => w + 1 + textWidth(b.label) + 4, 0)
-  const room = (labelled: boolean) => line.picks.reduce((w, p) =>
-    w + 1 + textWidth(face({ ...p, label: labelled ? p.label : undefined })), 1 + flows)
-  const inLine = NAMED + room(false) <= width
-  const labelled = inLine ? NAMED + room(true) <= width : room(true) <= width
-  return { inLine, labelled, row: inLine || room(false) <= width }
-}
-
 type LineProps = { id: string; line: Stageline; width: number; onPick: (part: Part, value?: string) => void }
 
-// One line: its name, then its dropdowns and button beside it, or under it when the width is short
-function Stageline({ id, line, width, onPick }: LineProps) {
+// A switch: "○ off" grey, "● on" green; wide, in a column of `room`; narrow, its name first
+function Toggle({ id, sw, room, onPick }: { id: string; sw: Switch; room?: number; onPick: LineProps['onPick'] }) {
   const { Box, Button } = drawing().el
-  const { inLine, labelled, row } = layoutOf(line, width)
-  const controls = [
-    ...line.picks.map((p) => <Dropdown key={id + p.label} label={labelled ? p.label : undefined} options={p.options} value={p.value}
-      onPick={(v: string) => onPick(p.part, v)} />),
-    ...line.buttons.map((b) => <Button key={id.replace(/-(plan|build)-$/, '-') + b.part} label={b.label}
-      onPress={() => onPick(b.part)} />),
-  ]
-  const name = <Line key={id + 'name'} width={inLine ? NAMED : width} segs={[{ t: pad('  ' + line.stage, NAMED), d: true }]} />
-  if (!inLine) {
-    return <Box key={id + 'line'} flexDirection="column" width={width}>
-      {name}
-      {row ? <Box key={id + 'controls'} flexDirection="row" columnGap={1}><Box key={id + 'indent'} width={0} />{controls}</Box>
-        : <Box key={id + 'controls'} flexDirection="column">{controls}</Box>}
-    </Box>
+  const mark = sw.on ? '● on' : '○ off'
+  const label = room ? mark : sw.part + ' ' + mark
+  const tone = sw.on ? 'success' : 'inactive'
+  const button = <Button key={id + sw.part} plain label={label} onPress={() => onPick(sw.part)}><Words seg={{ t: label, c: tone }} /></Button>
+  return room ? <Box key={id + sw.part + '-col'} width={room}>{button}</Box> : button
+}
+
+// One line: its name, then its dropdowns and switches each under its head, or, narrow, under its name
+function Stageline({ id, line, width, onPick }: LineProps) {
+  const { Box } = drawing().el
+  const table = width >= TABLE
+  const name = <Line key={id + 'name'} width={table ? COLS.name : width} segs={[{ t: pad('  ' + line.stage, COLS.name), c: 'warning' }]} />
+  const picks = line.picks.map((p) => <Box key={id + p.label + '-col'} width={table ? COLS[p.label] : undefined}>
+    <Dropdown key={id + p.label} label={table ? undefined : p.label} options={p.options} value={p.value} onPick={(v: string) => onPick(p.part, v)} /></Box>)
+  const switches = line.switches.map((sw) => <Toggle id={id.replace(/-(plan|build)-$/, '-')} sw={sw} room={table ? COLS[sw.part] : undefined} onPick={onPick} />)
+  if (!table) {
+    return <Box key={id + 'line'} flexDirection="column" width={width}>{name}
+      <Box key={id + 'controls'} flexDirection="column">{picks}{switches}</Box></Box>
   }
-  return <Box key={id + 'line'} flexDirection="row" columnGap={1} width={width}>
-    <Box key={id + 'text'} width={NAMED}>{name}</Box>
-    {controls}
-  </Box>
+  return <Box key={id + 'line'} flexDirection="row" width={width}>{name}{picks}{switches}</Box>
 }
 
 // A runner's block: its name and what its sessions are, then its plan line and its build line
@@ -87,16 +73,23 @@ function Settings({ lane, d, width, onSet }: { lane: Lane; d: BoardData; width: 
   const { Box } = drawing().el
   const id = 'set-' + (lane || 'runner') + '-'
   return <Box key={id + 'block'} flexDirection="column" width={width}>
-    <Line key={id + 'words'} width={width} segs={[{ t: pad(NAME[lane][0], NAMED), b: true, c: 'inactive' }, { t: what(lane), d: true }]} />
+    <Line key={id + 'words'} width={width} segs={[{ t: pad(NAME[lane][0], 14), b: true, c: 'permission' }, { t: NAME[lane][1], d: true }]} />
     {linesOf(lane, d).map((line) => <Stageline id={id + line.stage + '-'} line={line} width={width}
       onPick={(part, value) => onSet(lane, part, value)} />)}
   </Box>
 }
 
-// The card, `width` wide: its title line, then a block each. An EdgeCard, as the list cards: its dropdowns and buttons
-// lie over no hit layer and take their own clicks where they are
+// The column heads, once: each over its column; none when the card is narrow
+function Heads({ width }: { width: number }) {
+  const segs = [{ t: ' '.repeat(COLS.name) }, ...HEADS.map(([k, t]) => ({ t: pad(t, COLS[k]), d: true }))]
+  return <Line key="set-heads" width={width} segs={segs} />
+}
+
+// The card, `width` wide: its title line, the heads, then a block each. An EdgeCard, as the list cards: its dropdowns
+// and buttons lie over no hit layer and take their own clicks where they are
 export function SessionSettings({ data: d, width, onSet }: SessionSettingsProps) {
   const iw = inside(width)
   return <EdgeCard key="settings" width={width} head={<EdgeHead card="settings" title="settings" width={iw} />}>
+    {iw >= TABLE ? <Heads width={iw} /> : null}
     {LANES.map((lane) => <Settings lane={lane} d={d} width={iw} onSet={onSet} />)}</EdgeCard>
 }

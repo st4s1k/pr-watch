@@ -83,7 +83,7 @@ test('the runners\' model opens over the lines under it, /model\'s five rows wit
   const dim = findAll(rows[2]!, 'Text')
   expect(dim.map((x) => [x.props?.dimColor, String(x.children?.[0] ?? '').trim()])).toEqual([[true, 'Fable 5.1 · Most capable for your hardest and longest-running tasks']])
   await ui.press({ key: 'set-runner-build-model:opus' })
-  expect(face(must(await tree(ui), 'set-runner-build-model'))).toBe('model: Opus · Opus 5.5 ▾')
+  expect(face(must(await tree(ui), 'set-runner-build-model'))).toBe('Opus 5.5 ▾')
   expect(await isOpen(ui)).toBe(false)
 })
 

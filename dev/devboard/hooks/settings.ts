@@ -12,9 +12,6 @@ export type Lane = '' | 'bugs' | 'tools'
 export const LANES: Lane[] = ['', 'bugs', 'tools']
 export const STAGES: RunStage[] = ['plan', 'build']
 export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows' | 'cloud'
-// The runners whose builds can run in a cloud session (the maintainer, 2026-10-16: "yes" to building in the cloud until
-// the included cloud credit ends): the tools runner's; the app's two runners do not yet
-export const CLOUD_LANES: Lane[] = ['tools']
 
 // "by-size" is stored; the board says "by size (S medium, else high)"
 export const EFFORTS = ['default', 'by-size', 'low', 'medium', 'high', 'xhigh', 'max']
@@ -31,17 +28,17 @@ export const shown = (d: BoardData | null): Settings =>
   ({ '': d?.settings?.[''] || DEFAULT, bugs: d?.settings?.bugs || DEFAULT, tools: d?.settings?.tools || DEFAULT })
 
 // A dropdown's options: the model /model's five rows with each one's version and line (models.ts; the shut face says
-// "Opus · Opus 5.5"), the effort default to max, the one set kept first when the list lacks it (a hand-set value shows
+// "Opus 5.5"), the effort default to max, the one set kept first when the list lacks it (a hand-set value shows
 // as it is); "default" says which ("default (xhigh)": the maintainer, "devboard default should mention which default")
 export function options(part: 'model' | 'effort', versions: Versions, now: string, which: string) {
   if (part === 'model') {
     const rows = rowsOf(versions, which).map((r) => ({ value: r.value, label: r.name, note: r.version + ' \u00b7 ' + r.line,
-      short: (r.value === 'default' ? 'Default' : r.name) + ' \u00b7 ' + r.version }))
+      short: (r.value === 'default' ? 'Default \u00b7 ' : '') + r.version }))
     return rows.some((r) => r.value === now) ? rows : [{ value: now }, ...rows]
   }
   return (EFFORTS.includes(now) ? EFFORTS : [now, ...EFFORTS]).map((value) =>
     value === 'default' ? { value, label: 'default (' + (which || 'not known yet') + ')' }
-      : value === 'by-size' ? { value, label: BY_SIZE } : { value })
+      : value === 'by-size' ? { value, label: BY_SIZE, short: 'by size: S medium, else high' } : { value })
 }
 
 // One part set: a line's model or effort to the value picked, workflows or cloud on and off

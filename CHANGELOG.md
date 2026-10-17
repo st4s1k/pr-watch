@@ -126,8 +126,6 @@ shows it before an update and in "What's new". The sections from before the firs
   the owner groups on My PRs, the Repos heading's switch, new settings and themes. `test_the_desktop_app_updates_…`
   used a name that no longer existed.
 
-## v1.175.0 · 2026-10-17
-
 ### test_components.Components.test_an_approving_note_your_session_left_as_is_is_settled_with_its_why_and_keeps_post fails on v1.172.3
 - **Fixed** Nothing changes for you, only a test. Its card held only a settled comment, so nothing needed you and the
   card stayed folded. A folded card draws none of its parts, so the test found no comment. It now opens the card first.
@@ -181,6 +179,8 @@ shows it before an update and in "What's new". The sections from before the firs
   `test_jirarules.py`, and Build it's tests to `test_buildit.py`.
 - **Fixed** `test_no_word_of_a_part_taken_out_is_left` failed on a word of the second-screen page left in
   `tests/test_native.py`. That line now calls it the second-screen page.
+
+## v1.175.0 · 2026-10-17
 
 ### A question on My tickets that names a draft shows the draft's text in a fold, with Copy
 - **Added** A question on a ticket's card that names a draft, such as `jira-comment-ABC-1.md`, now shows a fold under

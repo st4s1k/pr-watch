@@ -1,6 +1,6 @@
 ---
 name: cloud-credits-unusable
-description: "$250 cloud credit (expires 2026-11-05): $14 left on 2026-10-17 (later) (~1 build); ask the balance before a cloud build; at $0 cloud bills the plan"
+description: "$250 cloud credit (expires 2026-11-05): $7 left on 2026-10-17 ~12:30; 2 S items cost ~$5; queue-next2 spends the rest; ask the balance before a cloud build; at $0 cloud bills the plan"
 metadata:
   node_type: memory
   type: project
@@ -32,3 +32,9 @@ of grouped bugs + 1 rebase) landed 31 bugs (v1.175.0, v1.175.1); credit likely n
 cloud build worked: one session, one commit per item. Ask the maintainer for the balance before the next cloud build.
 
 2026-10-17 (later): the maintainer's screenshot: $14 of $250 left. That is about one grouped-bugs build (~$12-15).
+2026-10-17 later: $12 left after bugs-last4 (it found the bugs already fixed on main).
+2026-10-17 ~12:30: $7 left after queue-top2 (2 S items, ~$5). Started queue-next2 (Queue 1-2, both S) with the $7.
+2026-10-17 ~13:30: $4 left after queue-next2 (2 S, ~$3). Started queue-next1 (1 S) with it.
+2026-10-17 ~14:00: $2 left after queue-next1 (1 S, ~$2). No more cloud builds: the rest would bill the plan.
+2026-10-17 ~14:30: the credit line is gone from settings: all $250 used. Cloud sessions now bill the plan's usage.
+2026-10-17: the credit was a one-time promotion (no monthly renewal). The maintainer: not paying for extra usage, but keep the cloud code ("maybe someone will be willing to spend cloud credits, we would have controls for that in devboard"). All runners' cloud switches set off (tools was on). **How to apply:** no cloud builds, every switch off, unless the maintainer turns one on.

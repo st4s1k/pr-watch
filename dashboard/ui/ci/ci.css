@@ -5,6 +5,7 @@
   .card .cifail { font-weight: 600; overflow-wrap: anywhere; }
   .card .cifail.red { color: var(--red); }
   .card .cifail.amber { color: var(--amber); }
+  .card .cifail .cirerun { color: var(--muted); font-weight: 500; }   /* your Re-run running (ui/ci/ rerun()) */
   .card :is(.cifail, .cirun) a.nm { color: var(--blue); text-decoration: none; }
   .card .cipass { color: var(--green); font-weight: 600; }
   .card .cisum .cibad { font-weight: 600; }             /* the Checks part's line (mockups/mycard-rival: .rv-bad, .rv-dim) */

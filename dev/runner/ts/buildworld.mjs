@@ -74,6 +74,7 @@ export function saveWorld(f) {
     fetch: () => {
       quietGit(f.repo, 'fetch', '-q', 'origin')
     },
+    onMain: (sha) => gitOk(f.repo, 'merge-base', '--is-ancestor', sha, 'origin/main'),
     parentOf: (sha) => gitOut(f.repo, 'rev-parse', '-q', '--verify', `${sha}^`),
     mainHead: () => gitOut(f.repo, 'rev-parse', 'origin/main'),
     changedIn: (sha) => splitLines(gitOut(f.repo, 'diff', '--name-only', `${sha}^`, sha)),

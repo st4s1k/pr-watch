@@ -141,8 +141,9 @@ const TOUR = (() => {
             reason: "Author's turn: your comment is open", approvalDropped: "abc1234"})))}},
       band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs and drafts. Nothing to do here, so it starts folded.",
         "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
-      band("skipped", ".skipped", "Not reviewed.", "A rule in ⚙ Settings leaves these PRs out of reviews.",
-        "no rule leaves a PR out.", pr => quietRow(Object.assign(pr, {reason: "Not reviewed (payments · Other team)"}))),
+      band("skipped", ".skipped", "Not reviewed.", "A rule leaves these out. Review now still runs Comments only.",
+        "no rule leaves a PR out.", pr => cardOf(Object.assign(pr, {level: "none", levelWhy: "payments · Other team",
+          reason: "Not reviewed (payments · Other team)"}))),
       {at: "#prs .mergedlist .mhead", title: "Merged today.", text: "PRs merged in the last day. × or Clear all takes them off this page.",
         example: {say: "nothing merged lately.", in: "#prs", draw: () => mergedList.sample()}},
       // the side column, top to bottom

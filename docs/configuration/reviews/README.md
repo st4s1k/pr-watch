@@ -77,7 +77,7 @@ Key `auto_review.mine.on`, default `true`.
 An approval is your choice: by default a review leaves comments only. **Comments only** (the default): the
 review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request.
 **Full review**: comments, the short lock while it reviews, and its verdict; choose it here, or in a rule for a repo
-or a person. **Not reviewed**: no review and no Your turn card; the PR shows folded under Not reviewed.
+or a person. **Not reviewed**: no review by itself and no Your turn card; the PR shows folded under Not reviewed. Review now on it runs Comments only.
 The list's Default says which: "Default (Comments only)".
 
 Key `review_level`, default `comments` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.

@@ -2192,6 +2192,17 @@ class ReviewSettings(unittest.TestCase):
                              "approved here: the card says so before the next check reads it on GitHub")
             self.assertEqual(box.calls()[calls:], [], "the answer reads no GitHub")
 
+    def test_a_pass_running_on_a_not_reviewed_pr_keeps_its_card_under_not_reviewed(self):
+        """Item: Review now on a Not reviewed PR runs Comments only; its card stays folded under Not reviewed and says
+        what runs. api #214 holds a live lock."""
+        with Sandbox() as box:
+            box.edit_config(lambda c: c.update(groups={"frontend": ["mia"]}, rules=[{"group": "frontend", "review_level": "none"}]))
+            proc, base, token = box.start_server()
+            card = pr(Client(base, token).status(), "api", 214)
+            self.assertTrue(card["liveLock"])
+            self.assertEqual((card["turn"], card["level"]), ("skipped", "none"))
+            self.assertTrue(card["reason"].startswith("Reviewing"), card["reason"])
+
     def test_approve_never_lifts_a_change_request_of_yours(self):
         """GitHub counts only your latest review: an approval over your change request (or a guard hold) would lift it."""
         with Sandbox() as box:

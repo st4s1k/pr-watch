@@ -6976,6 +6976,28 @@ class Pages(unittest.TestCase):
         self.assertIsNone(Sandbox.within(lambda: page.js("again") > 1, 1), "once")
         self.assertEqual(page.errors(), [])
 
+    def test_a_not_reviewed_card_has_review_now_that_runs_comments_only(self):
+        """Item: "I want to be able to manually trigger a review" (ops #148 under Not reviewed, no button). The card
+        stays under Not reviewed; the button says what it runs; a review running on it hides the button."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.background_on()
+        box.edit_config(lambda c: c.update(groups={"frontend": ["mia"]}, rules=[{"author": "james", "review_level": "none"},
+                                                                              {"group": "frontend", "review_level": "none"}]))
+        proc, base, token = box.start_server()
+        page = self.page(f"{base}/?t={token}", box=box, ready="document.querySelector('#prs .band.skipped') !== null")
+        page.js("bandFold.set('skipped', false); render(); 0")
+        for number in (209, 214):                          # five lines: each one opens as its card
+            page.click(f"#prs .band.skipped #pr-api-{number} .caret")
+        button = "#prs .band.skipped #pr-api-209 button[data-revnow]"
+        self.assertEqual(page.js(f"(b => b && [b.textContent, b.title])(document.querySelector('{button}'))"),
+                         ["Review now", "Comments only: no approval, no change request"])
+        running = "#prs .band.skipped #pr-api-214"             # api #214 holds a live lock: it runs
+        self.assertTrue(page.js(f"!!document.querySelector('{running}')"), "still under Not reviewed")
+        self.assertFalse(page.js(f"!!document.querySelector('{running} [data-revnow]')"), "no button while it runs")
+        self.assertFalse(page.js("!!document.querySelector('#pr-api-209 .byline .note')"), "no 'review: auto' on a rule's Not reviewed")
+        self.assertEqual(page.errors(), [])
+
     def test_review_now_on_a_card_says_what_happens(self):
         """Seen live: a PR whose background pass was stopped had no way back from the dashboard but a new event.
         Review now is on every card no review runs on, also in Author's turn (web #77, #80, #81: nothing new since

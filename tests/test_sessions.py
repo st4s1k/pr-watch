@@ -1185,6 +1185,22 @@ class ReviewLevels(unittest.TestCase):
         self.assertIn("whose PRs are not reviewed here (lena: Not reviewed)", refused.stdout)
         self.assertEqual(self.posted(), [], "no lock")
 
+    def test_not_reviewed_review_now_runs_comments_only(self):
+        self.box.edit_config(lambda c: c.update(rules=[{"author": "lena", "review_level": "none"}]))
+        started = self.watch("start-pass", "api", "215", "session-a", "--full")
+        self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
+        self.assertIn("review level: Comments only (Review now on a Not reviewed PR: lena", started.stdout)
+        self.assertIn("verdict: Comments only", started.stdout)
+        self.assertIn("comment footer: none", started.stdout)
+        before = len(self.changed())
+        refused = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve")
+        self.assertEqual(refused.returncode, 4, refused.stdout + refused.stderr)
+        self.assertIn("it is Not reviewed", refused.stdout)
+        self.assertEqual(len(self.changed()), before, "nothing posted, the lock still on")
+        ended = self.watch("end-pass", "api", "215", "session-a", HEAD, "--verdict", "comment")
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        self.assertFalse([m for m in self.posted() if m["fields"].get("event") == "APPROVE"], "never an approval")
+
 
 class ApprovalAfterUpdate(unittest.TestCase):
     """No approval on a branch that must be updated first (it conflicts with main, or its Stale main check is red):

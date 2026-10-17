@@ -1073,12 +1073,12 @@ function cardOf(pr) {
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`;
   if (reviewNowSaid[key] && reviewNowSaid[key].facts !== cardFacts(pr)) delete reviewNowSaid[key];   // a push, a pass, a new limit: said no more
   const quiet = pr.queued && pr.queued.quietUntil;       // waits for its author: said again each second
-  const asked = sentAhead(pr.queued) && !quiet && (bg.active || bg.asks) && pr.turn !== "reviewing";   // Review now or Go first put it in line
-  if (pr.queued && !asked && bg.active && pr.turn !== "reviewing") notes.push(quiet ? {quiet, unanswered: pr.queued.unanswered, open: pr.queued.open} : pr.queued.why === "hours"   // waits for a background pass
+  const asked = sentAhead(pr.queued) && !quiet && (bg.active || bg.asks) && !runsNow(pr);   // Review now or Go first put it in line
+  if (pr.queued && !asked && bg.active && !runsNow(pr)) notes.push(quiet ? {quiet, unanswered: pr.queued.unanswered, open: pr.queued.open} : pr.queued.why === "hours"   // waits for a background pass
     ? `review: at ${hoursStart()}, in the background`
     : pr.queued.retried ? "review: once more in the background (stopped at its time limit)"
     : "review: next in the background" + (pr.queued.waitingSince ? ` · waited ${span(secondsSince(pr.queued.waitingSince))}, goes first` : ""));
-  else if (pr.review && !asked && pr.turn !== "reviewing" && !reviewNowSaid[key])   // in line: its queue line says what next
+  else if (pr.review && pr.level !== "none" && !asked && !runsNow(pr) && !reviewNowSaid[key])   // in line: its queue line says what next
     notes.push((pr.review.auto ? "review: " : "") + pr.review.text);
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
@@ -1086,7 +1086,7 @@ function cardOf(pr) {
   const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + session.main, more: session.more}));
   const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
   const card = `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
-  if (pr.turn === "reviewing") return card + lockHtml(pr, facts) + bar + cardSteps.running(key, pr.lock) + "</div>";
+  if (pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr)) return card + lockHtml(pr, facts) + bar + cardSteps.running(key, pr.lock) + "</div>";
   const asOf = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
   const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? pr.reason : "";
   const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
@@ -1095,13 +1095,14 @@ function cardOf(pr) {
     + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr, "", pr.autoHandled ? stageLine.result(pr) : null) + approveButton.gone(pr) + bar
     + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed, stageLine.result(pr)) + "</div>";
 }
+const runsNow = pr => !!(pr.liveLock || (pr.background || {}).phase === "reviewing");   // a review runs on it, whatever column it is under
 function reviewNowHtml(pr, asked, label) {              // Review now on each card no review runs on, and on its row in the panel
-  const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil, free = pr.turn !== "reviewing" && !pr.claim,
+  const bg = state.background || {}, key = `${pr.repo}#${pr.number}`, quiet = pr.queued && pr.queued.quietUntil, free = !runsNow(pr) && !pr.claim,
     inLine = pr.queued && !sentAhead(pr.queued) && !quiet && pr.queued.why === "auto" && hoursOn();
   return asked ? `<button class="linkbtn revnow" disabled title="Queued for a background review: the line under the title says when it starts">Queued</button>`
     : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
     : !free || !(bg.active || bg.asks) ? "" : !pr.queued || quiet || !inLine && !sentAhead(pr.queued)   // reviewed at its head too; waiting for its author: no wait; for the hours: now
-    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request` : ""}">${label}${pr.level === "comments" ? " · comments only" : ""}</button>`
+    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="${pr.level === "none" ? "Comments only: no approval, no change request" : `A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request` : ""}`}">${label}${pr.level === "comments" ? " · comments only" : ""}</button>`
     : inLine && !queueStart.soon(state, pr.queued) ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this one next, ahead of the others in the queue">Go first</button>` : "";
 }
 const sentAhead = q => !!(q && q.asked && (q.front || !q.retried) && !q.placed);   // background.ahead(): a retry waits last unless Go first sent it; one you placed since: your order
@@ -2246,7 +2247,7 @@ const HEARD = {
     let moved = false;
     (state.repos || []).forEach(r => (r.prs || []).forEach(pr => {
       const card = live.cards[`${r.name}#${pr.number}`];
-      if (!card || pr.turn !== "reviewing" || (facts(card.lock) === facts(pr.lock) && card.reason === pr.reason)) return;
+      if (!card || !(pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr)) || (facts(card.lock) === facts(pr.lock) && card.reason === pr.reason)) return;
       pr.lock = card.lock; pr.reason = card.reason; moved = true;
     }));
     moved = cardSteps.follow(state.myPrs || [], live.cards) || moved;   // your private reviews' steps too
@@ -2527,7 +2528,7 @@ const FIELDS = [
   ["auto_review.mine.on", "Auto-review my PRs", "checkbox", "Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off: none starts by itself and the ones in the queue leave it; Review now on a My PRs card still runs one. Automatic review off stops these too. Review, in the flow under the My PRs title, does the same.", "reviews"],
   ...mineSettings.FIELDS,                              // Settings › My PRs' own (ui/minesettings/)
   ...ticketSettings.FIELDS,                            // Settings › Tickets' own (ui/ticketsettings/)
-  ["review_level", "What a review may do", "select", "Comments only (default): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request. Full review: comments, the lock, and its verdict; pick it here or per repo or person. Not reviewed: no review and no Your turn card; the PR shows folded under Not reviewed. Only when you ask is Automatic review off: Review now still runs one, at this level. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
+  ["review_level", "What a review may do", "select", "Comments only (default): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request. Full review: comments, the lock, and its verdict; pick it here or per repo or person. Not reviewed: no review by itself and no Your turn card; the PR shows folded under Not reviewed, and Review now on it runs Comments only. Only when you ask is Automatic review off: Review now still runs one, at this level. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
   ["auto_review.quiet_minutes", "Wait while the author answers (min)", "number", "A background review waits only while the author is working through your comments: some are still unanswered and they keep pushing or replying, so their changes get one review, not three. It starts once all are answered, after this long with nothing new, or at 3 times this long at most. A new PR, or a push with none of your comments open, starts at once; so does Review now. Your own PRs' private reviews wait the same way until you stop pushing. 0: never wait.", "reviews"],

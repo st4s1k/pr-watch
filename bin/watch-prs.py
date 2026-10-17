@@ -34,8 +34,9 @@ Usage:
     watch-prs.py start-pass <repo> <pr> <session> [--full]
                                               the start of a review pass in one call (each action of a pass is a
                                               model turn): exit 3, nothing posted, when the PR is not open, is your
-                                              own, is Not reviewed (a rule), is claimed by another session, or has
-                                              your live lock at its head; else it claims the head, posts the lock,
+                                              own, is Not reviewed (a rule; with --full, a Review now: Comments only), is
+                                              claimed by another session, or has your live lock at its head; else it
+                                              claims the head, posts the lock,
                                               writes the status file ("2 reading the ticket"; no ticket named: "3
                                               reading the code"), starts review-status.py on it, detached, and prints
                                               the lock id, the review level and verdicts, the status file, the
@@ -625,10 +626,14 @@ def start_pass(config, repo, number, session, whole=False):
     author = (pr.get("author") or {}).get("login")
     settings = prwatch.pr_settings(config, repo, author)
     level = settings["pass_level"]                     # Only when you ask: the level a Review now runs at
+    set_by = f"set by {settings['why']['review_level']}"
     if level == "none":
-        print(f"refused: {what} is by {author}, whose PRs are not reviewed here "
-              f"({settings['why']['review_level']}: Not reviewed): no pass on it")
-        return REFUSED
+        if not whole:
+            print(f"refused: {what} is by {author}, whose PRs are not reviewed here "
+                  f"({settings['why']['review_level']}: Not reviewed): no pass on it")
+            return REFUSED
+        level, settings = "comments", dict(settings, pass_level="comments")   # Review now on a Not reviewed PR
+        set_by = f"Review now on a Not reviewed PR: {settings['why']['review_level']}"
     problem = prwatch.login_problem(host, repo["me"])
     if problem:
         print(f"not started: {problem}")
@@ -663,7 +668,7 @@ def start_pass(config, repo, number, session, whole=False):
     status, running = passes.begin_pass(config, repo, number, session, marker, ticketkey.skips(ticket), {
         "session": session, "repo": repo["name"], "pr": number, "head": head})   # "2 reading the ticket"; no ticket: 3
     print(f"lock: {marker}")
-    print(f"review level: {prwatch.LEVEL_NAMES[level]} (set by {settings['why']['review_level']})")
+    print(f"review level: {prwatch.LEVEL_NAMES[level]} ({set_by})")
     print("verdict: " + passverdict.line(settings))
     footer = commentfooter.line(level, settings["auto_approve"],
                                 lambda: pr.get("baseRefName") == rebase.default_branch(prwatch.HOST, repo))

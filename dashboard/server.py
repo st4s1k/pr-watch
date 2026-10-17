@@ -604,15 +604,20 @@ def stale(pr):
     return (pr.get("staleMain") or {}).get("state") == "red"
 
 
+def runs_now(pr):
+    """A review runs on it: its lock, or a background pass that has not posted it yet."""
+    return bool(pr.get("liveLock") or (pr.get("background") or {}).get("phase") == "reviewing")
+
+
 def turn_of(pr):
     """Whose turn it is: "reviewing" (a review runs: its lock, or a background pass that has not posted it yet),
-    "skipped" (Not reviewed, a rule), "me", "ready" (a pass found nothing outstanding at this head and left the
-    approval to you), "author", or "done" (approved or draft)."""
+    "skipped" (Not reviewed, a rule; also while a Review now runs on it), "me", "ready" (a pass found nothing
+    outstanding at this head and left the approval to you), "author", or "done" (approved or draft)."""
     ci = pr.get("ci") or {}
-    if pr.get("liveLock") or (pr.get("background") or {}).get("phase") == "reviewing":
-        return "reviewing"
-    if pr.get("level") == "none":
+    if pr.get("level") == "none":                       # a Review now runs Comments only: the card stays folded
         return "skipped"
+    if runs_now(pr):
+        return "reviewing"
     if pr.get("waitingForReview"):
         return "me"
     if pr.get("draft"):
@@ -626,18 +631,23 @@ def turn_of(pr):
     return "author"
 
 
+def reviewing_reason(pr):
+    """The card's sentence while a review runs."""
+    lock = pr.get("lock") or {}
+    if lock.get("step"):
+        return f"Reviewing · step {lock['step']} of {lock['of']} · {lock['name']}"
+    if pr.get("liveLock"):
+        return "Reviewing now"
+    # a background pass with no claim after 3 min: Claude Code may be asking something (trust a new folder?)
+    return "May be waiting for your answer" if (pr.get("background") or {}).get("asking") else "Starting in the background"
+
+
 def reason_of(pr, turn):
     """One plain sentence for the card."""
     branch = pr.get("defaultBranch") or "main"
     ci = pr.get("ci") or {}
     if turn == "reviewing":
-        lock = pr.get("lock") or {}
-        if lock.get("step"):
-            return f"Reviewing · step {lock['step']} of {lock['of']} · {lock['name']}"
-        if pr.get("liveLock"):
-            return "Reviewing now"
-        # a background pass with no claim after 3 min: Claude Code may be asking something (trust a new folder?)
-        return "May be waiting for your answer" if (pr.get("background") or {}).get("asking") else "Starting in the background"
+        return reviewing_reason(pr)
     if turn == "me":
         why = pr.get("waitingForReview") or ""
         author = pr.get("authorName") or pr.get("author")     # the name the card's title line shows
@@ -651,6 +661,8 @@ def reason_of(pr, turn):
             return f"{', '.join(who)} replied"
         return why or "Needs your review"
     if turn == "skipped":
+        if runs_now(pr):
+            return reviewing_reason(pr)
         return f"Not reviewed ({pr.get('levelWhy') or 'global'})"
     if turn == "ready":
         return f"Reviewed at {pr.get('head')}: nothing outstanding, ready for your approval"

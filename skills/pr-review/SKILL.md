@@ -439,7 +439,7 @@ in pr-watch's Settings, per repo and author, most specific wins). Keep to them:
   off: the PR is not merged while the review runs. Findings go up as COMMENT reviews as always, then the triage
   note; never a REQUEST_CHANGES of your own, never APPROVE; end with `--verdict comment` ("Reviewed: 2 comments,
   nothing blocking from me" or "Reviewed: nothing to add").
-- **Not reviewed**: `start-pass` refuses (exit 3): no pass.
+- **Not reviewed**: `start-pass` refuses (exit 3) unless it has `--full` (a Review now): then it runs as Comments only.
 `end-pass` refuses a verdict the level forbids (exit 4, nothing done): run it again with `--verdict comment`.
 
 **No approval on a branch that must be updated first.** While the PR conflicts with its base (GitHub says so; if you merged

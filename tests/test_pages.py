@@ -4197,6 +4197,9 @@ class Pages(unittest.TestCase):
         hover = "(n => { n.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); return n.title; })"
         self.assertEqual(page.js(f"{hover}({rename})"), long, "the whole name on hover")
         self.assertEqual(page.js(f"{hover}(document.querySelector('#groupRows .gname'))"), "", "a whole one has none")
+        drop = "document.querySelector('#groupRows .gline:nth-child(2) [data-drop]')"
+        self.assertEqual(page.js(f"[{drop}.textContent, {drop}.classList.contains('danger')]"), ["Remove", True],
+                         "a red Remove, never an × that reads as closing Edit")
         page.click("#groupRows .gline:nth-child(2) [data-drop]")
         self.assertEqual(page.js(widths), [first], "a removed group's name no longer sets it")
         self.assertEqual(page.errors(), [])

@@ -1,5 +1,5 @@
 // ---------- Settings → Repos & rules, Groups: a name for a list of authors, used in any rule. One line per group: its
-// name, its members as one muted line, Edit, ×; Edit opens its member list under it (each login with ×, and "+ add a
+// name, its members as one muted line, Edit, a red Remove (an × read as closing Edit); Edit opens its member list under it (each login with ×, and "+ add a
 // GitHub login" with the logins on the page in its list, ui/dropdown/: a pick adds one) and reads Done. As
 // specs/rules-accepted.png, column B (mockups/rules). of(): a group as Save sends it. prs(): the PRs on the page
 // ({author, authorName}). esc: common.js; textWidth: ui/textwidth/ ----------
@@ -19,7 +19,7 @@ const ruleGroups = (() => {
       + `<input type="text" class="gname" data-g="name" value="${esc(name)}" placeholder="Group name" aria-label="Group name">`
       + `<span class="gwho">${esc(open ? `${logins.length} ${logins.length === 1 ? "person" : "people"}` : summary(logins))}</span>`
       + `<button type="button" class="linkbtn" data-g="edit" aria-expanded="${open ? "true" : "false"}">${open ? "Done" : "Edit"}</button>`
-      + `<button type="button" class="rr-x" data-drop title="Remove this group" aria-label="Remove this group">×</button>`
+      + `<button type="button" class="linkbtn danger" data-drop title="Remove this group" aria-label="Remove this group">Remove</button>`
       + `<div class="gedit"${open ? "" : " hidden"}><ul class="members" aria-label="Its GitHub logins">${logins.map(l => member(l, prs)).join("")}</ul>`
       + `<input type="text" class="gadd" data-g="add" placeholder="+ add a GitHub login" aria-label="Add a GitHub login to this group"${dropdown.typed("memberAuthors")}></div></div>`;
   }

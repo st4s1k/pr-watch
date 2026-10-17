@@ -19,10 +19,10 @@
 // ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes, Send's
 // retry and its window up to five) and draws
 // the tab it gives; one refused says why on the row. Send's box leaves the card at once: the card says your answer
-// is sending meanwhile (ui/ticketcard/). A click elsewhere on a row PR Watch's session holds opens its
-// card under it (ui/ticketcard/: each question and your answer, a choice of Claude Code's question dialog in its
-// window, the steps, the repo, the criteria, Stop),
-// Enter or Space too; on any other row it opens the ticket in Jira. On the Mac, a row's ⋯ at its right end
+// is sending meanwhile (ui/ticketcard/). The key, "API-7 ↗", is the row's one link to Jira. A click elsewhere on a
+// row PR Watch's session holds opens its card under it (ui/ticketcard/: each question and your answer, a choice of
+// Claude Code's question dialog in its window, the steps, the repo, the criteria, Stop); on a story's row it shows
+// or folds its subtasks; Enter or Space too; on a subtask's row it does nothing. On the Mac, a row's ⋯ at its right end
 // (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
 // ticket and its terminal here; Open terminal opens that session again while it runs. On a phone: key, title, what
 // happens now, Start (Build it in the card).
@@ -42,7 +42,6 @@ const myTickets = (() => {
   let drawAgain = () => {};                             // draws the tab shown now: a press may outlive the one it began in
 
   const inside = event => event.target.closest("a, button, .tkmenu");   // a press of its own: never the row's
-  const go = url => event => { if (!inside(event)) window.open(url, "_blank", "noopener"); };
   const tone = n => n.tone ? "pstate m-" + n.tone : "pstate m-idle" + (n.href ? "" : " dim");
   const now = n => html`<div class=${tone(n)}><div class="why"><i class="mk"></i>${
     n.href ? html`<a href=${n.href}>${n.text}</a>` : html`<span title=${n.title || undefined}>${n.text}</span>`}</div></div>`;
@@ -78,15 +77,16 @@ const myTickets = (() => {
     : r.now && now(r.now);
   const button = (r, onAct) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
     disabled=${!!pressing} onClick=${press(r.key, r.button.act, onAct)}>${pressing === r.key ? "…" : r.button.label}</button>`;
-  const keyed = flip => event => {                     // Enter or Space on a row with a card: as a click
+  const keyed = flip => event => {                     // Enter or Space on a row that flips: as a click
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
   };
   // [the row, its card under it when opened, a story's subtasks while they show], each keyed; t: the tab's {points,
   // onAct, opened, flip, local, onTerm, flipStory}; sub: a story's subtask
   const row = (r, t, sub) => {
-    const open = !!r.card && t.opened.has(r.key), flip = () => t.flip(r.key);
-    const click = r.card ? event => { if (!inside(event)) flip(); } : go(r.url);
-    return [rowLine(r, t, open, click, r.card && keyed(flip), sub), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
+    const open = !!r.card && t.opened.has(r.key);
+    const flip = r.card ? () => t.flip(r.key) : r.subtasks ? () => t.flipStory(r.key) : null;   // its card, else its subtasks
+    const click = flip && (event => { if (!inside(event)) flip(); });
+    return [rowLine(r, t, open, click, flip && keyed(flip), sub), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
       c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor}
       onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)}
       onAct=${act => press(r.key, act, t.onAct)()}/>`,
@@ -97,10 +97,9 @@ const myTickets = (() => {
   const cls = (r, open, sub) => "tkrow" + (open ? " open" : "") + (sub ? " sub" : "") + (r.theirs ? " theirs" : "")
     + (r.tone === "done" ? " done" : "");             // a Done ticket's title muted
   const rowLine = (r, t, open, click, keys, sub) => html`<div class=${cls(r, open, sub)} key=${r.key} data-key=${r.key}
-    onClick=${click} tabIndex=${keys ? 0 : undefined} onKeyDown=${keys || undefined}>
-    <span class="tkey">${r.key}</span>
-    <span class="ttl">${fold(r, t)}<a class="otitle" href=${r.url} target="_blank" rel="noopener"
-      title=${r.hover || undefined}>${r.title}</a></span>
+    onClick=${click || undefined} tabIndex=${keys ? 0 : undefined} onKeyDown=${keys || undefined}>
+    <a class="tkey" href=${r.url} target="_blank" rel="noopener">${r.key}<span class="tgo"> ↗</span></a>
+    <span class="ttl">${fold(r, t)}<span class="otitle" title=${r.hover || undefined}>${r.title}</span></span>
     <span class=${"tst" + (r.tone ? " " + r.tone : "")}>${r.status}</span>
     ${t.points && html`<span class="tm num">${r.points}</span>`}
     <span class=${"tm" + (r.ptone ? " " + r.ptone : "")}>${r.priority}</span>

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR's number, "#97 ↗", sits in its own column right after the title, on every PR row and card. A ticket's key link has the same blue ↗
+- **Changed** A PR's link, "#97 ↗", now comes right after its title, in a column of its own on every row and card.
+- **Changed** On one-line rows the order is the title, the number, the repo, the state and the time. The numbers line up
+  down the page.
+- **Changed** On My PRs' rows and opened cards, the number sits on the title's line. The line under the title keeps
+  the repo and the rest: "ledger · 332 lines".
+- **Changed** On a phone, a one-line row shows the title first, then the number, and no repo.
+- **Changed** In My tickets, the key's ↗ is now blue and small, like a PR link's.
+
 ## v1.177.1 · 2026-10-17
 
 ### Settings: Reference repos move to "Repos & rules"; "Jira & references" becomes "Jira"

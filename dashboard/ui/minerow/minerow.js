@@ -1,7 +1,7 @@
 // ---------- My PRs: a PR of yours as one row of the band, and its review's bar while one runs ----------
-// Look A (mockups/redesign-rows): the row is ui/prrow/'s, the title with its repo, number and size under it, the
-// state's mark and words with what they wait for under them, the time. The mark follows the state's colour: amber
-// needs you, red is yours to fix, blue is reviewing (amber while paused), the rest waits. No coloured edge. A muted
+// Look A (mockups/redesign-rows): the row is ui/prrow/'s, the title with its number "#97 ↗" after it, its repo and
+// size under it, the state's mark and words with what they wait for under them, the time. The mark follows the
+// state's colour: amber needs you, red is yours to fix, blue is reviewing (amber while paused), the rest waits. No coloured edge. A muted
 // caret before the title (ui/caret/; mockups/carets, column A, the maintainer 2026-10-12: "carret lgtm") points
 // right on a closed row, down on an opened one: a click anywhere on the row, its title too, opens or folds it, and
 // its button is the row itself, for the keys and a screen reader. GitHub is the number's link, "#97 ↗" (ui/prrow/).

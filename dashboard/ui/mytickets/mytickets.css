@@ -1,8 +1,8 @@
 /* My tickets (ui/mytickets/mytickets.js): one surface, the title and its count, the line under it, then each group: a
    heading and one row per ticket, or a fold under a thin line (bin/tickets/view.py makes them). A row: key, title,
    status, points, priority, what happens now and its one button (Start; Build it, primary, at the right); the line
-   between two rows as My PRs' (extra.css .tkrow + .tkrow::before). The key, "API-7 ↗", is the row's one link to Jira. A
-   row PR Watch's session holds opens its card under it (ui/ticketcard/), and its background stays lit (.tkrow.open). A container query on the band: a phone or a
+   between two rows as My PRs' (extra.css .tkrow + .tkrow::before). The key, "API-7 ↗", is the row's one link to Jira,
+   as a PR's number. A row PR Watch's session holds opens its card under it (ui/ticketcard/), and its background stays lit (.tkrow.open). A container query on the band: a phone or a
    narrow window keeps key, title, what happens now and Start; Build it moves into the row's card. A read that failed
    greys the rows. A story's row has a caret before its title (.tcar, the folds' caret); its subtasks under it, their
    titles indented (.tkrow.sub); a row someone else's is grey (.tkrow.theirs). The flow under the line, with a Jira
@@ -28,7 +28,8 @@
   .tkrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
   .tkey { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
     overflow: hidden; text-decoration: none; justify-self: start; max-width: 100%; }   /* the row's one link to Jira */
-  .tkey:hover { color: var(--text); } .tkey .tgo { color: var(--muted); font-weight: 400; }
+  .tkey:hover { color: var(--text); }
+  .tkey .tgo { font-size: 11px; font-weight: 400; color: var(--blue); }   /* as a.pnum .pout */
   .tkrow .otitle { font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden;
     text-overflow: ellipsis; min-width: 0; }
   .tkrow .ttl { display: flex; align-items: center; gap: 6px; min-width: 0; }

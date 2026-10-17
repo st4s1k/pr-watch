@@ -922,7 +922,7 @@ class Components(ReadOnly):
                        "(document.getElementById('pr-web-200'))")
         url = page.js("state.repos.find(r => r.name === 'web').prs.find(p => p.number === 200).url")
         self.assertEqual(line, ["PR 200", "#200 ↗", "Waiting on the author", "m-idle", True, None, ["BUTTON", "false", "Open web #200"],
-                                [f"pnum {url}"], ["caret", "fcaret", "onum"], 6, True])
+                                [f"pnum {url}"], ["caret", "fcaret", "otitle"], 6, True])
         opened = page.js("setLong(), document.getElementById('pr-web-202').click(), (c => [c.classList.contains('card'),"
                          " !!c.querySelector('.prow .byline'), document.activeElement === c.querySelector('.prow > .caret'),"
                          " c.querySelector('.prow > .caret').getAttribute('aria-expanded'), c.querySelector('.pwhat > .fcaret.on') !== null,"
@@ -956,28 +956,38 @@ class Components(ReadOnly):
                          "nothing runs off; the repo is the card's")
         self.assertEqual(page.errors(), [])
 
-    def test_a_line_starts_with_its_number_in_a_column_of_its_own_and_the_repo_follows_the_title_whole(self):
-        """Item: "A PR's one-line row starts with its number, "#97 ↗", in a column of its own; the repo's name follows
-        the title, whole" (mockups/pr-number-column, panel C; the maintainer, 2026-10-13: "I like C"). In a band of
-        PRs from repos of different name lengths every row's link starts at one x, the title after it, the repo's
-        name whole; a click on the title or the repo opens the card, one on the link does not; at 390 px the number
-        is first and no repo shows."""
+    def test_a_prs_number_sits_in_its_own_column_after_the_title_on_every_row_and_card(self):
+        """Item: "A PR's number, "#97 ↗", sits in its own column right after the title, on every PR row and card; a
+        ticket's key link has the same blue ↗" (the maintainer, 2026-10-17: "the column should be after the title",
+        "I want a separate column after the title here too", "and in this view"). In a band of PRs from repos of
+        different name lengths every one-line row's link starts at one x, after its title's right edge, before the
+        repo; a two-line row's and an opened card's link sits on the title's line after the title, its line under
+        the title without "#"; a click on the title or the repo opens the card, one on the link does not; at 390 px
+        the title is first, the number after it, no repo; a ticket key's ↗ has the PR link's colour."""
         page = self.dashboard()
         page.js(self.LONG)
         names = "['web', 'ledger', 'auth', 'orders-api', 'web', 'ledger']"
         set_mixed = f"setLong(), state.repos.find(r => r.name === 'web').prs.filter(p => p.turn === 'author').forEach((p, i) => p.repo = {names}[i]), renderPrs()"
         rows = page.js(f"{set_mixed}, [...document.querySelectorAll('#prs > .band.author > .onerow')].map(r => (n => (t => (o => ["
-                       " Math.round(n.getBoundingClientRect().left), n.getBoundingClientRect().right <= t.getBoundingClientRect().left,"
-                       " t.getBoundingClientRect().right <= o.getBoundingClientRect().left, o.textContent, o.scrollWidth <= o.clientWidth])"
+                       " Math.round(n.getBoundingClientRect().left), t.getBoundingClientRect().right <= n.getBoundingClientRect().left,"
+                       " n.getBoundingClientRect().right <= o.getBoundingClientRect().left, o.textContent, o.scrollWidth <= o.clientWidth])"
                        "(r.querySelector('.orepo')))(r.querySelector('.otitle')))(r.querySelector('.onum')))")
         self.assertEqual(len(rows), 6)
         self.assertEqual({row[0] for row in rows}, {rows[0][0]}, "every row's link starts at one x")
-        self.assertTrue(all(row[1] and row[2] for row in rows), "the number, then the title, then the repo")
+        self.assertTrue(all(row[1] and row[2] for row in rows), "the title, then the number, then the repo")
         self.assertEqual([row[3] for row in rows], ["web", "ledger", "auth", "orders-api", "web", "ledger"])
         self.assertTrue(all(row[4] for row in rows), "each repo's name whole")
+        # a two-line row (Your turn's) and an opened card: the link on the title's line, after it; no "#" under it
+        two = ("(c => (t => (n => (b => [n.closest('.pwhat') === t.closest('.pwhat'), t.getBoundingClientRect().right <= n.getBoundingClientRect().left,"
+               " Math.abs(n.getBoundingClientRect().top - t.getBoundingClientRect().top) < 8, n.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 2,"
+               " b.textContent.includes('#'), n.textContent])(c.querySelector('.byline')))(c.querySelector('.onum')))(c.querySelector('.title')))")
+        self.assertEqual(page.js(f"{set_mixed}, {two}(document.querySelector('#prs > .band.me > .card'))"),
+                         [True, True, True, True, False, "#100 ↗"], "a two-line row: the number after the title, the line under it without it")
         first = page.js(f"{set_mixed}, document.querySelector('#prs > .band.author > .onerow').id")
         self.assertTrue(page.js(f"{set_mixed}, document.querySelector('#{first} .otitle').click(), document.getElementById('{first}').classList.contains('card')"),
                         "a click on the title opens the card")
+        self.assertEqual(page.js(f"{set_mixed}, {two}(document.getElementById('{first}'))")[:5], [True, True, True, True, False],
+                         "an opened card: the number after the title, the line under it without it")
         second = page.js(f"{set_mixed}, document.querySelectorAll('#prs > .band.author > .onerow')[1].id")
         self.assertTrue(page.js(f"{set_mixed}, document.querySelector('#{second} .orepo').click(), document.getElementById('{second}').classList.contains('card')"),
                         "a click on the repo opens the card")
@@ -985,13 +995,17 @@ class Components(ReadOnly):
         self.assertTrue(page.js(f"{set_mixed}, (a => (a.addEventListener('click', e => e.preventDefault()), a.click()))"
                                 f"(document.querySelector('#{third} a.pnum')), document.getElementById('{third}').classList.contains('onerow')"),
                         "a click on the link opens GitHub, not the card")
+        pout = page.js("(p => [getComputedStyle(p).color, getComputedStyle(p).fontSize])(document.querySelector('a.pnum .pout'))")
+        gallery = self.page("/gallery", "!!document.querySelector('#gallery [data-part=mytickets] .tkey .tgo')")
+        self.assertEqual(gallery.js("(t => [getComputedStyle(t).color, getComputedStyle(t).fontSize])(document.querySelector('#gallery [data-part=mytickets] .tkey .tgo'))"),
+                         pout, "a ticket key's ↗: the PR link's blue, its size")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 844, "deviceScaleFactor": 1, "mobile": True})
         self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride", {}))
         page.wait("innerWidth === 390 && document.querySelectorAll('#prs > .band.author > .onerow').length > 0")
-        narrow = page.js(f"{set_mixed}, (r => [[...r.children].filter(c => getComputedStyle(c).display !== 'none' && !c.matches('.caret, .fcaret'))[0].className,"
-                         " getComputedStyle(r.querySelector('.orepo')).display, r.querySelector('.onum').textContent])"
+        narrow = page.js(f"{set_mixed}, (r => [...r.children].filter(c => getComputedStyle(c).display !== 'none' && !c.matches('.caret, .fcaret')).slice(0, 2).map(c => c.className)"
+                         ".concat(getComputedStyle(r.querySelector('.orepo')).display))"
                          "(document.querySelector('#prs > .band.author > .onerow'))")
-        self.assertEqual(narrow[:2], ["onum", "none"], "a phone: the number first, no repo")
+        self.assertEqual(narrow, ["otitle", "onum", "none"], "a phone: the title first, the number after it, no repo")
         self.assertEqual(page.errors(), [])
 
     # the boxes that cut the mark q finds within its glow (a 3 px ring and a 10 px blur: 13 px): each box from the
@@ -1682,7 +1696,7 @@ class Components(ReadOnly):
                " t.querySelector('.ptime').textContent]; })")
         repo = page.js("state.myPrs[0].repo")
         self.assertEqual(page.js(top + "({colour: 'amber', word: '2 findings'})"),
-                         ["top", "false", f"Open {repo} #90", "pstate m-you", f"{repo} #90 ↗ · 470 lines · draft", "2nd", "5 min"],
+                         ["top", "false", f"Open {repo} #90", "pstate m-you", f"{repo} · 470 lines · draft", "2nd", "5 min"],
                          "yours: no author; what it waits for under the state's words, the time at the right")
         self.assertEqual([page.js(top + f"({{colour: '{c}', word: 'x'}})")[3] for c in ("red", "blue", "grey", "green")],
                          ["pstate m-fix", "pstate m-run", "pstate m-idle", "pstate m-idle"], "the mark by the state's colour")

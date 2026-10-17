@@ -2232,18 +2232,18 @@ class Pages(unittest.TestCase):
     def test_each_row_names_its_repo_and_author_under_the_title(self):
         """The maintainer: "I don't like how names are displayed ... github handles this better", then look A
         (mockups/redesign-rows: "I'd go with A"). A PR's row holds its title alone on the first line; a small line
-        under it says "web #81 ↗ by Lena Kim" (the repo first, the number its link to GitHub, the login when there
-        is no name, the login on hover), then its notes ("· review: auto"). Recent ends its time line with the name, unless its text names
+        under it says "web · by Lena Kim" (the repo first, the login when there is no name, the login on hover; the
+        number is the title line's, after it), then its notes ("· review: auto"). Recent ends its time line with the name, unless its text names
         them already. A quiet row the same. At 390 px nothing runs off."""
         page = self.page()
-        line = ("(c => [c.querySelector('.pwhat > .byline').textContent.split(' · ')[0], c.querySelector('.pwhat > .byline').title,"
+        line = ("(c => [c.querySelector('.pwhat > .byline').textContent.split(' · ').slice(0, 2).join(' · '), c.querySelector('.pwhat > .byline').title,"
                 " c.querySelector('.byline .repo').textContent])(document.getElementById('pr-{}'))")
         self.assertEqual([page.js(line.format("web-81")), page.js(line.format("api-214"))],
-                         [["web #81 ↗ by Lena Kim", "lena", "web"], ["api #214 ↗ by mia", "mia", "api"]])
+                         [["web · by Lena Kim", "lena", "web"], ["api · by mia", "mia", "api"]])
         self.assertEqual(page.js("[...document.querySelectorAll('.prow .title')].filter(t => /Lena|James|mia|#\\d|^(api|web)/.test(t.textContent)).length"), 0,
                          "the title line holds neither the author, the number nor the repo")
-        self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat')].filter(w => w.querySelector('.title').nextElementSibling !== w.querySelector('.byline')).length"), 0,
-                         "the line comes right under the title")
+        self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat')].filter(w => w.querySelector('.title').nextElementSibling.nextElementSibling !== w.querySelector('.byline')).length"), 0,
+                         "the line comes right under the title and its number")
         rows = page.js("""(() => { const at = new Date().toISOString(); state.timeline = [
             {kind: "new", repo: "web", number: 81, short: "web #81: new PR by Lena Kim", at, author: {login: "lena", name: "Lena Kim", said: true}},
             {kind: "released", repo: "web", number: 80, short: "web #80 released: the Stale-main guard left pr-watch", at, author: {login: "james", name: "James Okafor"}}];
@@ -2258,7 +2258,7 @@ class Pages(unittest.TestCase):
         page.js("bandFold.set('done', false); render(); 0")   # Quiet opened: approved and drafts, api #203 by mia, #212 by james
         self.assertEqual(sorted(page.js("[...document.querySelectorAll('.quiet .row')].map(r => [r.querySelector('.title').textContent.includes('James') || r.querySelector('.title').textContent.includes('mia'),"
                                         " r.querySelector('.byline').textContent, r.querySelector('.byline').title])")),
-                         [[False, "api #203 ↗ by mia", "mia"], [False, "api #212 ↗ by James Okafor", "james"]], "a quiet row names its repo and author under its title too")
+                         [[False, "api · by James Okafor", "james"], [False, "api · by mia", "mia"]], "a quiet row names its repo and author under its title too")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         page.js("state.repos.forEach(r => r.prs.forEach(p => { if (p.number === 209) p.title = 'Move the footer under the fold and keep it there on every page'; })); render(); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('.card .pwhat, .card .pstate')].filter(t => t.scrollWidth > t.clientWidth"

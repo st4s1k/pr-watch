@@ -147,3 +147,26 @@ test('dropped twice: the record follows the last title', async () => {
   const again = `2026-10-06 21:35 [bugs] WORK.md: queued dropped ${NEW}; ${LAST}`
   expect(await follows([dropped(NEW), again, ...ship(LAST)], done)).toEqual(['fixed in v1.152.2', true, LAST.slice(0, -1)])
 })
+
+// A made-up git on main: its commits (sha, seconds, subject) and the tags holding a commit
+const git = (commits: string[][], tags: Record<string, string> = {}) => (argv: string[]) => {
+  if (argv.includes('log')) return commits.map((c) => c.join('\x1f')).join('\n')
+  if (argv.includes('tag')) return tags[argv[argv.indexOf('--contains') + 1]!] ?? ''
+  return undefined
+}
+const secs = (iso: string) => String(new Date(iso).getTime() / 1000)
+const land = async (title: string, commits: string[][], tags: Record<string, string> = {}, files: Record<string, string> = {}) => {
+  const e = [{ id: 'a', taken: TAKEN, outcome: outcome('bug', title) }]
+  const [rows] = await errors(fakeIo({ files: { [STORE]: JSON.stringify(e), ...files }, now: NOW, runs: git(commits, tags) }), STORE, [], INBOX)
+  return [rows[0]!.status, rows[0]!.done]
+}
+const AFTER = secs('2026-10-07T12:00:00')
+
+test('a bug landed by hand or from the cloud is fixed in the release holding it, a hand drop is dropped', async () => {
+  const t = 'A running fix session gets the new words.'
+  expect(await land(t, [['c1', AFTER, t]], { c1: 'v1.175.0\nv1.176.0' })).toEqual(['fixed in v1.175.0', true])
+  expect(await land(t, [['c1', AFTER, t]])).toEqual(['fixed, not released yet', true])
+  expect(await land(t, [['c2', AFTER, 'WORK.md: dropped A running fix session; it is done']])).toEqual(['dropped', true])
+  expect(await land(t, [['c1', secs('2026-10-01T12:00:00'), t]])).toEqual(['queued', false])       // before it was taken
+  expect(await land(t, [['c3', AFTER, 'Another title.']])).toEqual(['queued', false])               // a title still in WORK.md
+})

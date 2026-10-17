@@ -42,7 +42,7 @@
 - [Tools hand commits park](tools-hand-commits-park.md) — hand commits to tools main during a tools build make it park; queue instead, or rebase the parked branch at once
 - [Build small tools here](build-small-tools-here.md) — an S tools change I already understand: build it at once, test first; bigger ones queue
 - [Ticket board joins the tools queue](ticketboard-joins-tools-queue.md) — when it installs from Extras, its work goes in dev/work.md, built by the tools runner
-- [Cloud credits](cloud-credits-unusable.md) — $14 left on 2026-10-17 (later) (~1 build); ask the balance first; group S bugs per build
+- [Cloud credits](cloud-credits-unusable.md) — one-time $250, all used 2026-10-17; cloud code kept for others, every switch off; no cloud builds unless asked
 - [Own choice is not a default](own-choice-not-default.md) — the maintainer's settings (Opus everywhere) are theirs; new installs follow the machine's Claude Code
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
 - [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"
@@ -51,7 +51,7 @@
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
 - [Dev board edits run live](devboard-edits-run-live.md) — every save in dev/devboard shows on the maintainer's board at once; build layout changes in a worktree
-- [rtk removed](rtk-removed.md) — rtk and its proxy removed 2026-10-16 at the maintainer's wish; sessions go to Anthropic directly; final script ~/Workspace/rtk-remove-final.sh
+- [rtk removed](rtk-removed.md) — rtk, its proxy and hooks fully removed (final step 2026-10-17); sessions go to Anthropic directly
 - [Suggest improvements](suggest-improvements.md) — say unasked when usage, runners, tools or workflow could be better; three sharpest, suggest not build
 - [Personal GitHub copy](personal-github-copy.md) — st4s1k/pr-watch private full history; origin pushes to both; Actions off; the maintainer runs pushes to it; public later: export, or history rewritten to st4s1k only
 - [One-offs cleaned up](one-offs-cleaned-up.md) — a one-off script/job (folder, log, launchd/cron, process) is deleted when done, no asking

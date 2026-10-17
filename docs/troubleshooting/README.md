@@ -10,6 +10,12 @@ Press **Log in** on the setup page (it shows a one-time code and the GitHub page
 `me` must be the account `gh` posts as. Fix `me` in ⚙ Settings, or log `gh` in as that account. Until then nothing is
 posted on that host.
 
+**macOS asks "tmux would like to access data from other apps".**
+Docker Desktop's login helper caused it. PR Watch's sessions now use their own Docker settings, a copy of yours in
+`<state_dir>/docker` without that helper, so a session that runs Docker asks nothing. Logins you saved are read from the
+macOS keychain. Your `~/.docker` is not changed. The prompt on a session started by an older version stops after the
+next update.
+
 **The chip says "Stopped".**
 Press **Power on**. Still stuck? `launchctl print gui/$(id -u)/<label>` shows the job, and errors are in
 `<state_dir>/pr-watchd.out`.

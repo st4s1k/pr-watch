@@ -3383,3 +3383,11 @@ shipped is in `CHANGELOG.md`.
   the number first), then 2026-10-17: "the column should be after the title", "I want a separate column after the
   title here too", "and in this view", "the same style for arrow links as for github, blue, in tickets". The page
   grew 243 bytes, then 454 more: `dashboard_bytes` raised by that much.
+
+- **A session PR Watch starts in tmux gets its own Docker config, `<state_dir>/docker`, never Docker Desktop's helper**:
+  yours without `credsStore` and `currentContext`, `DOCKER_HOST` from your current context (unless you set it), your
+  `cli-plugins` still found. With saved logins (an `auths` entry or a `credHelpers`) it uses `osxkeychain`, which
+  reads the same keychain items without Docker Desktop's app data. No `~/.docker`: nothing changes. `~/.docker` is
+  never changed. Code: `bin/core/dockerenv.py`.
+  Why: the maintainer, 2026-10-13: "I don't want to see that", "I am thinking big picture for app users", and "I'm
+  fucking tired of pressing allow every few seconds" (Allow does not stick for tmux).

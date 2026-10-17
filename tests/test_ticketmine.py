@@ -38,6 +38,12 @@ class Open(unittest.TestCase):
         os.makedirs(self.folder)
         self.config = {"state_dir": os.path.join(self.tmp, "state"), "reference_repos": [],
                        "repos": [{"name": "api", "repo": "acme/api", "host": "github.com", "folder": self.folder}]}
+        self.home = os.path.join(self.tmp, "home")        # not this Mac's ~/.docker: a test installs Docker
+        environ = mock.patch.dict(os.environ, {"HOME": self.home})
+        environ.start()
+        self.addCleanup(environ.stop)
+        for name in ("DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_HOST"):
+            os.environ.pop(name, None)
         self.calls, self.running, self.how, self.killed = [], set(), None, []
         stands = ((tmux, "run", self.answer), (tools, "find", lambda name: f"/bin/{name}"),
                   (tmux, "alive", lambda name: name in self.running),
@@ -58,6 +64,15 @@ class Open(unittest.TestCase):
 
     def open(self):
         return ticketmine.open_session(self.config, "ABC-8", "api", NAME, PROMPT)
+
+    def test_a_docker_install_gives_it_pr_watch_s_docker_config(self):
+        os.makedirs(os.path.join(self.home, ".docker"))
+        with open(os.path.join(self.home, ".docker", "config.json"), "w") as config:
+            config.write('{"credsStore": "desktop"}')
+        self.open()
+        own = os.path.join(self.config["state_dir"], "docker")
+        self.assertIn(f"DOCKER_CONFIG={own}", self.calls[0])
+        self.assertTrue(os.path.exists(os.path.join(own, "config.json")))
 
     def test_it_opens_in_your_folder_named_with_the_key_and_nothing_of_pr_watch_s(self):
         opened = self.open()

@@ -38,8 +38,8 @@ const prRow = (() => {
       + `<div class="pstate m-${kind}">${state}</div><div class="ptime">${time}</div></div>`;
   }
 
-  // a long band's line (ui/bandfold/): the card's own row cut to one line, the title, the repo and number, the
-  // state's words with its mark, the time. card: the card's HTML, html()'s row in it, the card's id on its first
+  // a long band's line (ui/bandfold/): the card's own row cut to one line, its number "#97 ↗" in a column of its
+  // own (lined up down the page), the title, the repo, the state's words with its mark, the time. card: the card's HTML, html()'s row in it, the card's id on its first
   // element. A click on the line opens the card, the caret before its title, so the state's link becomes plain
   // words; its one link is the PR's number. A review's slow, stuck or paused colour and a grey repo's stay
   function line(pr, card) {
@@ -48,7 +48,7 @@ const prRow = (() => {
     const lock = top.querySelector(".lockbox"), tone = (lock ? [...lock.classList].filter(c => c !== "lockbox") : [])
       .concat(top.classList.contains("stale") ? ["stale"] : []).map(c => " " + c).join("");
     return `<div class="onerow${tone}" id="${esc(top.id)}" data-oneline="${esc(pr.repo)}#${pr.number}"`
-      + ` title="${esc(tip(pr))}">${button(pr, false)}${caretUi.html(false)}<span class="otitle">${esc(pr.title)}</span><span class="onum"><b>${esc(pr.repo)}</b>${link(pr)}</span>`
+      + ` title="${esc(tip(pr))}">${button(pr, false)}${caretUi.html(false)}<span class="onum">${link(pr)}</span><span class="otitle">${esc(pr.title)}</span><span class="orepo">${esc(pr.repo)}</span>`
       + `<div class="${state.className}">${why.outerHTML}</div><div class="ptime">${top.querySelector(".ptime").innerHTML}</div></div>`;
   }
 

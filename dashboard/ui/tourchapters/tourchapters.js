@@ -122,7 +122,7 @@ const TOUR = (() => {
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons
       {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,
         text: "PRs waiting for you, newest first. Click a heading to fold its band."},
-      {at: "#prs .band.me > .card", title: "A PR.", text: "Its number with ↗ opens GitHub. The right side says why it is here.",
+      {at: "#prs .band.me > .card", title: "A PR.", text: "Its number after the title opens GitHub. The right side says why it is here.",
         example: {say: "a PR waiting for you.", in: yourTurn.in, empty: yourTurn.empty, draw: yourTurn.draw}},   // folded with PRs: skipped
       Object.assign({at: roundBar("me")}, buttons, {example: {say: "nothing waits for you right now.", in: yourTurn.in,
         empty: () => yourTurn.empty() && !real("#prs .cardbar.inround"), draw: () => nextRound.sample(fromHtml(cardOf(Object.assign(tourPr(), {turn: "ready"}))))}}),

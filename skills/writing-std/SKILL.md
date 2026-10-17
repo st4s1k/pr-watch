@@ -303,3 +303,6 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
   the facts, then what it blocks. No bold or headings either. Lowercase "typed fast" style is out, and so is polished
   structure. **Why:** 2026-10-08, a lowercase, loose draft to the ticket's author was turned down: the casual part looked wrong.
   An earlier structured draft had been rejected as "looks AI", so plain sentences are the line between the two.
+- **A draft sent from the maintainer's account says "I", never "we".** The colleague reads it as the maintainer's own
+  words, so "I tried", "I see two ways". **Why:** 2026-10-16, a Slack question to the architect said "We tried a
+  2-second limit"; the maintainer: "you're talking from my account so We is I".

@@ -42,7 +42,20 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
-2. **The app's queue and bug runners can build their items in a cloud session, each by its own switch, off by default.** *(M · feature)*
+2. **The board's SETTINGS card is one table: column heads once, one line per stage, switches as ○ off / ● on.** *(S · polish)*
+   The maintainer, 2026-10-16, on the SETTINGS card ("this can be better arranged, oneline warps and no colors, give me
+   a better mockup, professional"), then "A" to mockup A: specs/settings-card-mockup.png (the upper card).
+   Expected: heads MODEL, EFFORT, WORKFLOWS, CLOUD once, under the card's title; each runner (Queue runner, Bug runner,
+   Tools runner) a bold colored line with what it runs in grey ("builds · fixes · rebases · doctors · triage"), then a
+   plan line and a build line, each value under its head; no line wraps. Narrow first: the board is a sidebar that scrolls down, so width is what is short (the maintainer: "A for me is more compact, tighter"); the widest line stays within 80 columns. Model reads
+   "Sonnet 5.5" (not "Sonnet · Sonnet 5.5"), effort "by size: S medium, else high", each with its ▾; no "model:" or
+   "effort:" labels. Workflows and Cloud on the build line, for all three runners: "○ off" grey, "● on" green, a
+   press flips it as today. Colors from the board's theme: runner names, stage words, values, ▾, on and off.
+   Where: devboard/hooks/components/SessionSettings.tsx (and Runners.tsx if the rows live there).
+   Tests: the card's text has the four heads once; each runner has a plan and a build line; Cloud shows for the queue
+   and bug runners too; no line wider than 80 columns.
+   Confirmed: "A" (2026-10-16, to specs/settings-card-mockup.png, mockup A).
+3. **The app's queue and bug runners can build their items in a cloud session, each by its own switch, off by default.** *(M · feature)*
    The tools runner does it since 5c78b9a9 (runner/ts/cloud.ts, cloudworld.mjs; specs/cloud-builds.md). The app's two
    runners (dev/run-queue.sh) have the cloud setting in state/sessions.json but do not read it ("Left" in the spec).
    The maintainer, 2026-10-16: "yes" to the runners building in the cloud until the included credit expires
@@ -51,7 +64,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    SETTINGS card gets the cloud switch for both lanes, each off by default; off, the lane builds on this Mac as today
    (the maintainer, 2026-10-17: "I want it to be optional toggle, off by default"). Tests: as the tools runner's (cloud.test.mjs,
    cloudworld.test.mjs) for each lane.
-3. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
+4. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
    Pinned: right after "The tools runner builds its items in a cloud session; this Mac checks, merges and releases them."
    The maintainer, 2026-10-16: "yes". The cloud trial's report: on unchanged main on Linux, the type check cannot run
    (devboard/tsconfig.json extends .claude-plugin/types/, which the Linux Claude Code install does not have), 24
@@ -64,7 +77,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the temp-folder check ignores Node's compile cache.
    Tests: check.sh in a Linux cloud session on main says ALL BOARD CHECKS PASSED; on this Mac the same tests still run.
 
-4. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+5. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -86,7 +99,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-5. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+6. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.

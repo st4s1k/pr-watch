@@ -98,9 +98,9 @@ test('notifications: folded to one line; open, newest first, coloured by kind, �
   expect(find(board(RUNNING, 120, { notify: true }), 'notify')).toBeUndefined()
   const folded = board(RUNNING, 120, { notes })
   expect(inFlow(must(folded, 'notify')).length).toBe(1)
-  expect([said(must(folded, 'n-h')), labels(folded, 'n-h')]).toEqual(['▸ NOTIFICATIONS  3 new', []])
+  expect([said(must(folded, 'notify-h')), labels(folded, 'notify-h')]).toEqual(['▸ NOTIFICATIONS  3 new · Runner stopped: x', []])
   const open = board(RUNNING, 120, { notes, notify: true })
-  expect([said(must(open, 'n-h')).trim(), labels(open, 'n-h')]).toEqual(['▾ NOTIFICATIONS  3 new', ['Mark all as seen']])
+  expect([said(must(open, 'notify-h')).trim(), labels(open, 'notify-h')]).toEqual(['▾ NOTIFICATIONS', ['Mark all as seen']])
   const rows = inFlow(must(open, 'notify')).slice(1)
   expect(rows.map((r) => texts(r).slice(1).join(''))).toEqual(['● Runner stopped: x', '● Big has cost 12.0 M', '● Released v1.78.0'])
   expect(rows.map((r) => runs(r)[2]?.[1])).toEqual(['error', 'warning', 'success'])   // newest first, coloured by kind
@@ -140,12 +140,11 @@ test('notifications: × dismisses that one, Mark all as seen the rest, and the c
   const ui = await opened($, 140)
   await clock.advance(30000)
   await has(ui, 'NOTIFICATIONS')
-  await has(ui, '  3 new')
+  await has(ui, '3 new')                                                          // folded: the title line counts them
   await clickTitle(ui, 'notify')
   await has(ui, /^Test failed: test_uninstall_from_settings/)
   await ui.press({ key: 'n-x-1' })                                                // the second newest: the failed test
   expect(await ui.find({ type: 'Text', text: /^Test failed: test_uninstall_from_settings/ })).toBeUndefined()
-  await has(ui, '  2 new')
   await has(ui, 'Runner stopped: the build session did not finish')
   await ui.press({ key: 'n-all' })
   expect(await ui.find({ key: 'notify' })).toBeUndefined()

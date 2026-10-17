@@ -27,6 +27,7 @@ export type Said = { key: string; segs: Seg[]; end?: Seg[] }
 export type LaneState = {
   flight: Flight | null; word?: string; tone?: Tone; notes?: Said[]; idle?: Said[]; foot?: Said[]; status?: TextSeg[]
   unstuck?: string; web?: string | null
+  halted?: boolean                                // paused: its status says so, in place of the stage running
 }
 
 export type LaneDef = {
@@ -113,6 +114,7 @@ function readTools(d: BoardData): LaneState {
   const foot = lastDone(d)
   if (!f) return { flight: null, word: 'work.md', idle: [{ key: 'none', segs: [{ t: 'Nothing builds now.', c: 'inactive' }] }], foot }
   return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
+    halted: f.built != null,
     status: f.built != null ? [{ t: 'paused · ' + f.built + ' min built', c: 'warning' as const, b: true }]   // the clock stops
       : [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : []),
       ...(pageLink(f.link) ? [{ t: '   ' }, { t: 'cloud session', c: 'permission' as const, href: pageLink(f.link) }] : [])] }

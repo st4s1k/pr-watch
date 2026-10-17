@@ -4,7 +4,7 @@
 import { height, keyed, type Node } from './layout.ts'
 import { LISTS, type ListKey, type Rows } from './lists.ts'
 
-const CARD = 3                  // a card's lines besides its rows: its border's two and its title line
+const CARD = 4                  // a card's lines besides its rows: its border's two, its title line and the line under it
 
 // How many rows of `per` lines `room` lines hold, never fewer than `least`
 export const fitRows = (room: number, per: number, least: number) => Math.max(least, Math.floor(room / per))

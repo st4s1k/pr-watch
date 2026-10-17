@@ -7,18 +7,18 @@
 // it; nothing in flight, what the lane says then; under either, what it says there (the tools': "Last done"). A stuck
 // stage is amber, "unstuck at …" for an hour after (reader/hang.ts). Its edge is the lane's: pulsing green while that
 // runner works (working.ts)
-import type { BoardData, RunnerSession } from '../model.ts'
+import type { BoardData, RunnerSession, Stage } from '../model.ts'
 import { journeyShape, nowAt } from '../journey.ts'
-import type { LaneDef, Said } from '../lanes.ts'
+import type { LaneDef, LaneState, Said } from '../lanes.ts'
 import { filled } from '../stages.ts'
-import { fitBefore } from '../text.ts'
-import { Eyebrow, inside } from '../ui/Card.tsx'
+import { fitBefore, isText, type Seg } from '../text.ts'
+import { inside } from '../ui/Card.tsx'
 import { Gap, Line, type Press } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 import type { ListProps, PickProps } from '../ui/List.tsx'
 import { drawing } from '../ui/context.ts'
-import { NOT_READ } from '../ui/segs.ts'
-import { After, Journey, meta, OwnPause, pauseButton, sessionButton, StageCard, StageLine, Unstuck } from './Flight.tsx'
+import { NOT_READ, spinner } from '../ui/segs.ts'
+import { After, Journey, meta, OwnPause, pauseButton, sessionButton, StageCard, StageLine, Unstuck, value } from './Flight.tsx'
 import { LaneQueue } from './QueueList.tsx'
 import { Watch } from './Watch.tsx'
 
@@ -31,15 +31,31 @@ export const nowWord = (now: number, iw: number) => ' '.repeat(Math.max(0, Math.
 const lines = (said: Said[], short: string, iw: number) =>
   said.map((s) => <Line key={short + '-' + s.key} width={iw} segs={s.end ? fitBefore(s.segs, s.end, iw) : s.segs} />)
 
+// Its title line while folded: the stage that is stuck (amber), runs or failed, with its number, then the item
+// (a stage running shows the painted spinner); else the lane's `status` (the tools': "waits to merge since 01:02"); with none in
+// flight, what its runner says ("waiting for work", "stopped by you") or the first line it says then
+export function laneStatus(s: LaneState, stages: Stage[], card = 'lane'): Seg[] {
+  const f = s.flight
+  const idle = s.idle?.[0]?.segs.filter(isText).map((x) => x.t).join('') ?? ''
+  if (!f) return s.word && s.word !== 'work.md' ? [{ t: s.word, c: s.tone ?? 'inactive' }] : idle ? [{ t: idle, d: true }] : []
+  const x = s.halted ? undefined : stages.find((st) => st.stuck) ?? stages.find((st) => st.state === 'running') ?? stages.find((st) => st.state === 'failed')
+  const mark: Seg | null = !x ? null : x.stuck ? { t: '◷', c: 'warning' } : x.state === 'running' ? spinner(card + '-status-spin')
+    : { t: '✕', c: 'error' }
+  const lead: Seg[] = x ? [mark!, { t: ' ' + x.name + ' ' }, ...value(x), { t: ' · ' }]
+    : [...(s.status ?? []).slice(0, 2), ...(s.status?.length ? [{ t: ' · ' }] : [])]       // the stage word and since when
+  return [...lead, { t: f.item, d: true }]
+}
+
 export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause, onSession }: FlightProps) {
   const iw = inside(width)
   const k = lane.keys.short
   const s = lane.read(d)
   const buttons: Press[] = [pauseButton(d, lane.pause, onPause), ...sessionButton(d, lane.pause, onSession),
     ...(lane.watch ? [{ key: 'watch' + (lane.watch.lane ? '-' + lane.watch.lane : ''), label: 'Watch', onPress: onWatch }] : [])]
-  const head = <Eyebrow key={k + '-h'} width={iw} title={lane.title} extra={s?.word} tone={s?.tone} buttons={s ? buttons : undefined}
-    fold={lane.keys.card} />
-  if (!s) return <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)} head={head}><Line key={k + '-none'} width={iw} segs={[NOT_READ]} /></BoardCard>
+  if (!s) {
+    return <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)} title={lane.title} status={[NOT_READ]}>
+      <Line key={k + '-none'} width={iw} segs={[NOT_READ]} /></BoardCard>
+  }
   const f = s.flight
   const stages = f ? filled(lane.stages, f.stages) : []
   const now = f ? nowAt(journeyShape(stages, iw)) : null
@@ -48,7 +64,8 @@ export function LaneFlight({ lane, data: d, width, wide, onWatch, onPause, onSes
   const stageWidth = Math.floor((iw - (n - 1)) / Math.max(1, n))
   const { Box } = drawing().el
   return (
-    <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)} head={head}>
+    <BoardCard key={lane.keys.card} width={width} edge={lane.edge(d)} title={lane.title} status={laneStatus(s, stages, lane.keys.card)} buttons={buttons}>
+      {s.word ? <Line key={k + '-word'} width={iw} segs={[{ t: s.word, c: s.tone ?? 'inactive' }]} /> : null}
       <OwnPause key={k + '-paused'} d={d} lane={lane.pause} width={iw} />
       {lines(s.notes || [], k, iw)}
       {f ? [

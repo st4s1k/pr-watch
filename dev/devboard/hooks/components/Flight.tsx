@@ -23,7 +23,7 @@ const MARK: Record<Stage['state'], (name: string, lane?: string) => Seg[]> = {
 const STUCK = (name: string): Seg[] => [{ t: '◷', c: 'warning', b: true }, { t: ' ' + name, c: 'warning', b: true }]
 const markOf = (x: Stage, lane = '') => (x.stuck ? STUCK(x.name) : MARK[x.state](x.name, lane))
 
-const value = (x: Stage): TextSeg[] => [{ t: x.value, ...(x.stuck ? { c: 'warning' as const, b: true }
+export const value = (x: Stage): TextSeg[] => [{ t: x.value, ...(x.stuck ? { c: 'warning' as const, b: true }
   : x.state === 'waits' || x.state === 'held' ? { d: true } : { b: true }) },
 ...(x.unit ? [{ t: ' ' + x.unit, c: x.stuck ? 'warning' as const : 'inactive' as const }] : [])]
 const detailTone = (x: Stage): Partial<TextSeg> => (x.stuck ? { c: 'warning' }

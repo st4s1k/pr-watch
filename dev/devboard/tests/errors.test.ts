@@ -16,14 +16,15 @@ test('errors: no record, no card; folded, one line with what was handled today a
   expect(find(board(SHIPPING, 120), 'errors')).toBeUndefined()
   const folded = board(WITH_ERRORS, 120)
   expect(inFlow(must(folded, 'errors')).length).toBe(1)
-  expect(said(must(folded, 'e-h'))).toBe('▸ ERRORS  3 handled today · 2 in progress')        // ▸: a click on it opens it
-  expect(labels(folded, 'e-h')).toEqual([])
+  expect(said(must(folded, 'errors-h'))).toBe('▸ ERRORS  3 handled today · 2 in progress · newest: Background review of x #2: the session ended with no answer')   // ▸: a click on it opens it
+  expect(labels(folded, 'errors-h')).toEqual([])
 })
 
 test('errors: open, newest first, each its time, severity and message, under it what the triage decided and where it is', () => {
   const open = board(WITH_ERRORS, 120, { errors: true })
-  expect(said(must(open, 'e-h'))).toMatch(/^▾ ERRORS  3 handled today/)
-  expect(labels(open, 'e-h')).toEqual(['Clear done'])
+  expect(said(must(open, 'errors-h'))).toBe('▾ ERRORS')                                    // no status open: the line under it counts
+  expect(said(must(open, 'e-count'))).toBe('3 handled today · 2 in progress')
+  expect(labels(open, 'errors-h')).toEqual(['Clear done'])
   expect([0, 1, 2, 3].map((i) => said(must(open, 'e-' + i)))).toEqual([
     '21:40  error  Background review of x #2: the session ended with no answer',
     '21:12  warning  Background review of x #1: a step was refused: git log',
@@ -38,7 +39,7 @@ test('errors: open, newest first, each its time, severity and message, under it 
   expect([0, 1, 2, 3].map((i) => runs(must(open, 'e-o-' + i))[0]?.[1])).toEqual(['permission', 'permission', 'inactive', 'success'])
   expect([0, 1, 2, 3].map((i) => labels(open, 'e-' + i))).toEqual([[], [], ['×'], ['×']])   // × only on what is finished
   const busy = board({ ...WITH_ERRORS, errors: ERROR_ROWS.slice(0, 2) }, 120, { errors: true })
-  expect(labels(busy, 'e-h')).toEqual([])                                                  // nothing finished: no Clear done
+  expect(labels(busy, 'errors-h')).toEqual([])                                                  // nothing finished: no Clear done
 })
 
 test('errors: every status in words', () => {
@@ -72,13 +73,14 @@ test('errors: every status in words', () => {
 
 test('errors: one that came back after its fix shipped is said in red, and the heading counts those of the week', () => {
   const open = board(WITH_BACK, 120, { errors: true })
-  expect(said(must(open, 'e-h'))).toBe('▾ ERRORS  1 came back this week · 4 handled today · 3 in progress')
+  expect(said(must(open, 'e-count'))).toBe('1 came back this week · 4 handled today · 3 in progress')
+  expect(runs(must(open, 'e-count'))[0]?.[1]).toBe('error')
   expect(said(must(open, 'e-o-0'))).toBe('  → came back after v1.156.3: Background reviews still run git log. · queued')
   expect(runs(must(open, 'e-o-0'))[0]?.[1]).toBe('error')
   const fixed = { ...BACK_ROW, status: 'fixed in v1.160.0', done: true }
   expect(afterWords(fixed)).toBe('→ came back after v1.156.3: Background reviews still run git log. · fixed in v1.160.0 · done')
   expect(runs(must(board({ ...WITH_BACK, errors: [fixed] }, 120, { errors: true }), 'e-o-0'))[0]?.[1]).toBe('error')   // red still
-  expect(said(must(board(WITH_ERRORS, 120), 'e-h'))).toBe('▸ ERRORS  3 handled today · 2 in progress')      // none: no count
+  expect(said(must(board(WITH_ERRORS, 120), 'errors-h'))).toMatch(/^▸ ERRORS  3 handled today · 2 in progress/)      // none came back: no count
 })
 
 test('errors: every line fits, folded and open, 60 to 140 columns; a long title is cut, never where it is', () => {

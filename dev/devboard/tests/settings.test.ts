@@ -142,15 +142,15 @@ test('a write that fails says so, and the next read shows what is on disk', asyn
 
 test('Watch names the stage: a plan session, a build session, a retry after the label', () => {
   const as = (label: string, how: string) => ({ ...WATCHED, sessions: { ...WATCHED.sessions!, runner: [{ ...WATCHED.sessions!.runner[0]!, label, how }] } })
-  expect(said(must(board(as('plan', 'plan · opus · high · workflows off'), 140, { watch: true }), 'w--h')))
-    .toBe('▾ WATCH · RUNNER  plan session · opus · high · workflows off · 12 min · 1.40 M units')
-  expect(said(must(board(as('build', 'build · sonnet · medium · workflows off'), 140, { watch: true }), 'w--h')))
-    .toBe('▾ WATCH · RUNNER  build session · sonnet · medium · workflows off · 12 min · 1.40 M units')
-  expect(said(must(board(as('build', 'retry · opus · high · workflows off'), 140, { watch: true }), 'w--h')))
-    .toBe('▾ WATCH · RUNNER  build session · retry · opus · high · workflows off · 12 min · 1.40 M units')
+  expect(said(must(board(as('plan', 'plan · opus · high · workflows off'), 140, { watch: true }), 'w--about')))
+    .toBe('plan session · opus · high · workflows off · 12 min · 1.40 M units')
+  expect(said(must(board(as('build', 'build · sonnet · medium · workflows off'), 140, { watch: true }), 'w--about')))
+    .toBe('build session · sonnet · medium · workflows off · 12 min · 1.40 M units')
+  expect(said(must(board(as('build', 'retry · opus · high · workflows off'), 140, { watch: true }), 'w--about')))
+    .toBe('build session · retry · opus · high · workflows off · 12 min · 1.40 M units')
 })
 
 test('Watch says what the running session runs on', () => {
   const how = { ...WATCHED, sessions: { ...WATCHED.sessions!, runner: [{ ...WATCHED.sessions!.runner[0]!, how: 'opus · xhigh · workflows on' }] } }
-  expect(said(must(board(how, 140, { watch: true }), 'w--h'))).toBe('▾ WATCH · RUNNER  build session · opus · xhigh · workflows on · 12 min · 1.40 M units')
+  expect(said(must(board(how, 140, { watch: true }), 'w--about'))).toBe('build session · opus · xhigh · workflows on · 12 min · 1.40 M units')
 })

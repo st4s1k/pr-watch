@@ -1,6 +1,6 @@
 // ---------- Rebase: Auto-rebase and Rebase now on My PRs (bin/rebase/) ----------
 // A card behind its base: its word and red line, Rebase now (Rebasing… while it runs), why Auto-rebase or Rebase now
-// skipped it, when Auto-rebase comes, what a rebase did, the branch's state as a prompt. The heading's and the panel
+// skipped it, when Auto-rebase comes, what a rebase did, the branch's state as a prompt, Solve on a conflict (who is on it since). The heading's and the panel
 // caption's Rebase all behind, the last run's summary (its switch: ui/mineswitches/). RebaseAsk: the question before a
 // push, in the Shut down dialog's technical layout. The page's esc, when, ICON, state, ask, act, toast; staleMain.
 const rebaseUi = (() => {
@@ -107,7 +107,11 @@ const rebaseUi = (() => {
     const staleLink = staleMain.link(pr);
     return `<div class="behind${quiet ? " moved" : ""}"><span>${staleLink ? `<a href="${esc(staleLink.url)}" target="_blank" rel="noopener" title="${esc(staleLink.title)}">${what}</a>` : what}${m.conflicts
       ? files.length ? ` in ${esc(files.join(", "))}.` : "." : `${m.main ? ` (${esc(m.main)})` : ""}: ${esc(lacking(m))}.`}</span>`
-      + `<button class="linkbtn" data-rebase="${esc(keyOf(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${nowButton(pr)}${note(pr)}</div>${suggested(pr)}`;
+      + `<button class="linkbtn" data-rebase="${esc(keyOf(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>${m.conflicts ? solve(pr) : ""}${nowButton(pr)}${note(pr)}</div>${suggested(pr)}`;
+  }
+  function solve(pr) {                                  // Solve (bin/solveconflict.py), or who has it since
+    if (pr.solve) return `<span class="rbsolve">${esc(pr.solve.who)} is on it · ${esc(when(pr.solve.at))}</span>`;
+    return `<button class="linkbtn" data-rebasesolve="${esc(keyOf(pr))}" title="Your session on the PR's ticket rebases on main, fixes the conflicts, runs the tests and pushes with a lease; with none, PR Watch's own session does">Solve</button>`;
   }
   function suggested(pr) {                              // the conflict pass's (bin/rebase/), never on GitHub
     const c = pr.conflict;
@@ -125,6 +129,7 @@ const rebaseUi = (() => {
     rebase: b => { const pr = (state.myPrs || []).find(p => keyOf(p) === b.dataset.rebase); if (pr && pr.behindMain) copyText(prompt(pr), "the prompt"); },
     rebasenow: b => press([b.dataset.rebasenow], b),
     rebaseall: b => press(b.dataset.rebaseall.split(" "), b),
+    rebasesolve: b => { const [repo, n] = b.dataset.rebasesolve.split("#"); act("conflict-solve", b, {repo, pr: Number(n)}); },
   };
   const fact = (key, more = {}) => Object.assign({key, branch: "feature/x", head: "4f1a2b3", base: "main", main: "302518f", behind: 3, approvals: [], check: "", follow: []}, more);
   return Object.assign(part("rebase", {draw, frame: "panel rbask-frame", states: {
@@ -132,5 +137,5 @@ const rebaseUi = (() => {
     "one, nothing else": {prs: [fact("api#199", {behind: 1})]},
     "built on a rebased PR": {prs: [fact("api#200", {branch: "feature/x-part-2", base: "feature/x", main: "472b1ff", behind: 1, builtOn: 199})]},
     "all behind": {prs: [fact("api#199", {approvals: ["lena"]}), fact("orders#147", {branch: "a-very-long-branch-name-for-the-fix-of-the-week", behind: 12, check: "make test"})]},
-  }}), {press, urgent, cardState, line, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons});
+  }}), {press, urgent, cardState, line, solve, nowButton, allButton, summary, note, done, conflictFiles, prompt, buttons});
 })();

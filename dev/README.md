@@ -86,7 +86,8 @@ Layout:
   (its name and live time; no Close button, the pane's own ✕ or Escape closes it) the RUNNERS card
   (`hooks/components/Runners.tsx`), across the board: Pause or Resume for every runner, and Stop, at the right end of
   its title line (stopped by you, Start); in it the NOW card, each runner's state a line, in columns: the names
-  padded, the states at one x, its own use of the week right-aligned in the last column, the others' use, then the
+  padded, the states at one x, its own use of the week right-aligned, then Pause (Resume while you paused it) and Session
+  (while it runs one) as on its In flight card since v1.177.3, the others' use, then the
   watchdog's line (`hooks/runnerrows.ts`, `hooks/components/Now.tsx`); under it the SETTINGS card, the runners'
   session settings, a block each (the runner's sessions, the bug runner's, the tools runner's), with a plan line and a
   build line: model and effort, the build line's workflows too, each
@@ -156,7 +157,7 @@ Layout:
   after their restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
   work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
   gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
-  fold's head: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
+  fold's head: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit
   layer over it (hooks/hit.tsx, a Client that draws nothing) and the background one under it (a list card has one
   over its rows, one over its title's words and one under it all, none over its dropdown and ▲ ▼: `ListCard` in
   hooks/ui/layers.tsx; an open dropdown's list lies over everything: `hooks/components/Pane.tsx`; with the pane scrolled, each starts at its card's first row in view, so it

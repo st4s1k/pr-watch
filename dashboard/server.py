@@ -278,7 +278,7 @@ import recency  # noqa: E402
 import mine  # noqa: E402
 import workerask  # noqa: E402
 import modelweek  # noqa: E402
-import minethread  # noqa: E402
+import minethread, checkrerun  # noqa: E402,E401
 import needsyou  # noqa: E402
 import newcode  # noqa: E402
 from rebase import api as rebase  # noqa: E402
@@ -2644,10 +2644,10 @@ class Handler(BaseHTTPRequestHandler):
             self.send(200 if ok else 400, {"ok": ok, "message": message, **busy, "status": status()})
             reviewpress.start_later(start)
             return
-        if action in minethread.ACTIONS:                 # the threads' presses (dashboard/minethread.py)
-            code, body = minethread.action(settings_now(), cards()["repos"], request, self.remote)
-            self.send(code, dict(body, status=status()))
-            return
+        for presses in (minethread, checkrerun):         # a My PRs card's: the threads' presses, a check's Re-run
+            if action in presses.ACTIONS:
+                code, body = presses.action(settings_now(), cards()["repos"], request, self.remote)
+                return self.send(code, dict(body, status=status()))
         if action in ("review-stop", "review-close"):
             try:
                 number = int(request.get("pr"))

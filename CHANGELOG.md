@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A failing check's row on a My PRs card has Re-run: it runs the check's failed jobs again on GitHub.
+- **Added** On a card of yours, a failing check that is a GitHub Actions run has Re-run. It runs that run's
+  failed jobs again with `gh run rerun <run> --failed`.
+- **Added** The row then says "re-running · started 01:20" until the check reports. A second press meanwhile does
+  nothing.
+- **Added** A check of another CI has no Re-run.
+
 ### On My tickets, the key "API-3937 ↗" is the Jira link; a click anywhere else on a story's row shows or folds its subtasks.
 - **Changed** On My tickets, the key, such as "API-7 ↗", is now a row's one link to Jira.
 - **Changed** A click anywhere else on a story's row shows or folds its subtasks. Enter or Space does the same.

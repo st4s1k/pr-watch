@@ -3,7 +3,8 @@
 // it, amber when not; every one green: "✓ all 9 passed", green; a required one that runs: ui/cirunning/. While GitHub
 // blocks the merge, it counts only what ran and names what never ran: "✓ 3 passed · test, Code Quality never ran". Each
 // failing check is a row of the Open part (ui/mineopen/), opened to one(): "test failed · required · 19:42", the
-// name opening the check's Details on GitHub.
+// name opening the check's Details on GitHub; a GitHub Actions one ends with Re-run (dashboard/checkrerun.py: its run's
+// failed jobs again, on the PR's head), then "re-running · started 01:20" until the check reports.
 // The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a
 // calm green or grey; a required one nobody has is your move, its row amber "Your move · 1 failing check"
 // (ui/minemove/'s row()). The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
@@ -21,9 +22,15 @@ const ciUi = (() => {
   const name = c => c.url                               // the check's name, its Details on GitHub when it has some
     ? `<a class="nm" href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.name)}: its Details on GitHub">${esc(c.name)}</a>`
     : `<span class="nm">${esc(c.name)}</span>`;
+  const rerunning = c => !!c.rerun && c.rerun.ok && !(c.at && c.at > c.rerun.at);   // a re-run that has not reported
+  function rerun(pr, c, when) {                         // the line's end: Re-run, or your re-run running
+    if (rerunning(c) && c.rerun.by === "you") return ` · <span class="cirerun">re-running · started ${esc(when(c.rerun.at))}</span>`;
+    return c.run && !rerunning(c) ? ` <button class="linkbtn" data-cirerun="${esc(keyOf(pr))}" data-check="${esc(c.name)}"
+      title="Run this check's failed jobs again on GitHub">Re-run</button>` : "";
+  }
   function one(pr, c, when, icon = "") {                // a failing check: its line, its owner, your session's word, the pass's reading
     return `<div class="cifail ${c.required ? "red" : "amber"}">${name(c)} failed${c.required ? " · required" : ""}${
-      c.at ? ` · ${esc(when(c.at))}` : ""}</div>${ownerUi.check(pr, c)}${word(pr, c, when)}${found(pr, c, when, icon)}`;
+      c.at ? ` · ${esc(when(c.at))}` : ""}${rerun(pr, c, when)}</div>${ownerUi.check(pr, c)}${word(pr, c, when)}${found(pr, c, when, icon)}`;
   }
   const lines = (pr, when, icon = "") => failing(pr).map(c => one(pr, c, when, icon)).join("");   // required first (bin/cardread.py's order)
   function word(pr, c, when) {                          // your session's word on it, as a finding's thread
@@ -53,11 +60,18 @@ const ciUi = (() => {
   function bind(root) {                                // each fold remembers that you opened it
     root.querySelectorAll("details[data-cifold]").forEach(d => d.ontoggle = () => d.open ? opened.add(d.dataset.cifold) : opened.delete(d.dataset.cifold));
   }
+  const pressed = (key, check) => {                    // the PR and its failing check a button names
+    const pr = (state.myPrs || []).find(p => keyOf(p) === key);
+    return [pr, pr && failing(pr).find(one => one.name === check)];
+  };
   const buttons = {                                     // bindButtons' data-<name>: what each does
     cicopy: b => {
-      const pr = (state.myPrs || []).find(p => keyOf(p) === b.dataset.cicopy);
-      const c = pr && failing(pr).find(one => one.name === b.dataset.check);
+      const [pr, c] = pressed(b.dataset.cicopy, b.dataset.check);
       if (c && c.found) copyText(prompt(pr, c), "the prompt");
+    },
+    cirerun: b => {
+      const [pr, c] = pressed(b.dataset.cirerun, b.dataset.check);
+      if (c && !rerunning(c)) act("check-rerun", b, {repo: pr.repo, pr: pr.number, check: c.name});
     },
   };
   function over(pr, s) {                                // s: the card's state by its review; with its checks' colour
@@ -71,7 +85,7 @@ const ciUi = (() => {
     el.innerHTML = `<div class="card">${lines(pr, when)}</div>`; queueMicrotask(() => foldUi.bind(el));
   }
   const check = (name, required, more = {}) => Object.assign({name, required, url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`,
-    at: "2026-10-06T19:42:00Z"}, more);
+    run: "1", at: "2026-10-06T19:42:00Z"}, more);
   const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: () => "19:42"});
   const reading = {verdict: "infra, not this PR: the Kafka test container crashed as it launched; a re-run should clear it.",
     details: "- What failed: CreateBrandIntegrationTest never ran: Container startup failed for image apache/kafka-native.\n"
@@ -85,9 +99,10 @@ const ciUi = (() => {
   return Object.assign(part("ci", {draw, frame: "panel ci-frame", states: {
     "a required check": of(check("test", true)),
     "only one not required": of(check("PR Size Labeler", false)),
-    "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null}),
+    "both, a long name, no link": of(check("integration-tests-against-the-staging-database-with-seed-data", true, {url: null, run: null}),
       check("labeler", false, {at: null})),
     "a required check a pass read": of(check("test", true, {found: reading})),
+    "your re-run of it, running": of(check("test", true, {rerun: {at: "2026-10-06T19:50:00Z", ok: true, why: "", by: "you"}})),
     "your session's word on one": said(of(check("labeler", false)), "labeler",
       "noted, no change: not required, it only labels the size"),
   }}), {failing, one, summary, name, over, first, prompt, bind, buttons});

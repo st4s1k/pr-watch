@@ -7,6 +7,7 @@ import type { ErrorCounts, ErrorOutcome, ErrorRow } from '../model.ts'
 import { iso, stamp, when, ymd } from './clock.ts'
 import { asRecord, readJson, str, type Io } from './io.ts'
 import { plain } from './text.ts'
+import { landed } from './landed.ts'
 import { requeues, type Requeue } from './requeued.ts'
 
 type Entry = Record<string, unknown>
@@ -18,7 +19,7 @@ const outcomeOf = (e: Entry) => (e.outcome && typeof e.outcome === 'object' ? (e
 const matches = (name: string, t: string) => !!name && (name.startsWith(t) || t.startsWith(name))   // a title start or whole
 
 // Each followed title's state, and the title a dropped one was queued again as
-type Followed = { state: Map<string, string>; moved: Map<string, string> }
+type Followed = { state: Map<string, string>; moved: Map<string, string>; want: Map<string, number> }
 
 // Each item a triage queued (a bug, or one that came back), where it is: queued, building, shipping, pushed, fixed in vX.Y.Z, parked
 // or dropped; one dropped and queued again in the same change under a new title is followed under that title from then
@@ -37,7 +38,7 @@ function follow(entries: Entry[], log: string[], requeued: Requeue[]): Followed 
   }
   const state = new Map([...want.keys()].map((t) => [t, 'queued']))
   const moved = new Map<string, string>()
-  if (!want.size) return { state, moved }
+  if (!want.size) return { state, moved, want }
   let cur: string | null = null
   let shipping = new Set<string>()
   let unreleased = new Set<string>()
@@ -110,7 +111,7 @@ function follow(entries: Entry[], log: string[], requeued: Requeue[]): Followed 
       }
     }
   }
-  return { state, moved }
+  return { state, moved, want }
 }
 
 // Where it is, whether it is finished (× may clear it) and the title its item is queued under now, when it was dropped
@@ -142,6 +143,9 @@ export async function errors(io: Io, path: string, log: string[], inbox: string)
   const found = await readJson(io, path)
   const entries = (Array.isArray(found) ? found : []).filter((e) => e && typeof e === 'object' && !Array.isArray(e)) as Entry[]
   const followed = follow(entries, log, entries.some((e) => QUEUED.includes(str(outcomeOf(e)?.kind))) ? await requeues(io, inbox) : [])
+  // an item that landed or was dropped outside the bug runner (by hand, from the cloud): main's own commits say so
+  const open = new Map([...followed.want].filter(([t]) => ['queued', 'building'].includes(followed.state.get(t) ?? '')))
+  for (const [t, end] of await landed(io, open)) followed.state.set(t, end)
   const rows = entries.map((e) => {
     const [s, finished, now] = status(e, followed)
     return { e, status: s, done: finished, now }

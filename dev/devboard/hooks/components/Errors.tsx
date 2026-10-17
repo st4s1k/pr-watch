@@ -7,8 +7,8 @@
 // 2026-10-12: "not fixing the same thing over and over again")
 import type { ErrorCounts, ErrorRow, Tone } from '../model.ts'
 import { pageLink } from '../links.ts'
-import { cut, width } from '../text.ts'
-import { Eyebrow, inside, shut } from '../ui/Card.tsx'
+import { cut, width, type TextSeg } from '../text.ts'
+import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
 
@@ -50,17 +50,24 @@ function afterLine(e: ErrorRow, w: number) {
 const afterTone = (e: ErrorRow): Tone => e.outcome?.kind === 'back' ? 'error' :
   !e.done ? 'permission' : e.status === 'parked' ? 'warning' : e.status.startsWith('fixed') ? 'success' : 'inactive'
 
+// What the heading counts: "2 came back this week · 3 handled today · 2 in progress", what came back first (a cut never
+// hides it), in red; folded, in the title line with the newest error after it; open, a line of its own under the title
+export function errorsStatus(rows: ErrorRow[], counts?: ErrorCounts | null, newest = true): TextSeg[] {
+  const busy = (counts ? counts.in_progress : rows.filter((e) => !e.done).length) + ' in progress'
+  const parts: TextSeg[] = [...(counts?.came_back ? [{ t: counts.came_back + ' came back this week', c: 'error' as const }] : []),
+    ...(counts ? [{ t: counts.handled_today + ' handled today', d: true }] : []), { t: busy, c: busy.startsWith('0 ') ? 'inactive' : 'warning' },
+    ...(newest && rows[0] ? [{ t: 'newest: ' + rows[0].message, d: true }] : [])]
+  return parts.flatMap((p, i) => (i ? [{ t: ' · ', d: true }, p] : [p]))
+}
+
 export function Errors({ rows, counts, width, onClear }: ErrorsProps) {
   if (!rows.length) return null
   const iw = inside(width)
-  const busy = counts ? counts.in_progress : rows.filter((e) => !e.done).length
   const finished = rows.some((e) => e.done)
-  const back = counts?.came_back ? counts.came_back + ' came back this week · ' : ''   // first: a cut never hides it
-  const handled = counts ? counts.handled_today + ' handled today · ' : ''
   return (
-    <BoardCard key="errors" width={width}
-      head={<Eyebrow key="e-h" width={iw} title="Errors" extra={back + handled + busy + ' in progress'} fold="errors"
-        buttons={!shut('errors') && finished ? [{ key: 'e-done', label: 'Clear done', onPress: () => onClear('*') }] : []} />}>
+    <BoardCard key="errors" width={width} title="Errors" status={errorsStatus(rows, counts)}
+      buttons={finished ? [{ key: 'e-done', label: 'Clear done', onPress: () => onClear('*'), openOnly: true }] : []}>
+      <Line key="e-count" width={iw} segs={errorsStatus(rows, counts, false)} />
       {rows.flatMap((e, i) => [
         <Line key={'e-' + i} width={iw} buttons={e.done ? [{ key: 'e-x-' + i, label: '×', onPress: () => onClear(e.id) }] : []}
           segs={[{ t: e.time + '  ', c: 'inactive' }, { t: e.severity + '  ', c: SEVERITY[e.severity] || 'inactive' },

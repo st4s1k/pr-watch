@@ -64,7 +64,8 @@ test('a click outside (a card, the gate\'s box), another button, another dropdow
   await ui.press({ key: 'rows-queue' })
   await ui.press({ key: 'rows-bugs' })                                                 // one open at a time
   const t = await tree(ui)
-  expect([face(must(t, 'rows-queue')), face(must(t, 'rows-bugs')), must(t, 'dropdown').props?.top]).toEqual(['4 ▾', '4 ▴', at(t, 'rows-bugs')!.top + 1])
+  const lists = findAll(t, 'Box').filter((b) => b.props?.key === 'dropdown').length     // where it lies (under or over its face) is the next tests'
+  expect([face(must(t, 'rows-queue')), face(must(t, 'rows-bugs')), lists]).toEqual(['4 ▾', '4 ▴', 1])
   expect(await drawn(ui, 'queue')).toMatch(/ 5 +Item 5 .* 8 +Item 8 +S · polish$/)   // 4 still: ▼ moved it by 4
 })
 

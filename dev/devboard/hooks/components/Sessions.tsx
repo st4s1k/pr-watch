@@ -6,11 +6,11 @@
 // the session's first request (reader/firstask.ts). Its title line holds Clean up, while one of your sessions is
 // idle and was not named by hand (cleanup.ts), and Log, which opens and closes the runner's log under it
 import { cleanable } from '../cleanup.ts'
-import { AWAY } from '../folds.ts'
+import { AWAY, folded } from '../folds.ts'
 import type { BoardData, Followed, OtherSession, RunnerSession } from '../model.ts'
 import { hex } from '../palette.ts'
-import { span, type Seg } from '../text.ts'
-import { Eyebrow, inside, shut } from '../ui/Card.tsx'
+import { span, type Seg, type TextSeg } from '../text.ts'
+import { inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
 import { Line, type Press } from '../ui/Line.tsx'
 import { BoardCard } from '../ui/layers.tsx'
@@ -64,23 +64,26 @@ function awayRows(s: { away?: OtherSession[]; elsewhere?: number }, w: number, o
   if (!n) return []
   const { palette } = drawing()
   const words = n + ' other Claude session' + (n > 1 ? 's' : '') + ' on this Mac'
-  const line = <Line key="away" width={w} segs={[{ t: shut(AWAY) ? '›' : '▾', c: hex(palette.blue) }, { t: ' ' }]}
+  const shut = folded(drawing().folds ?? {}, AWAY)                    // its own fold, opened by this line
+  const line = <Line key="away" width={w} segs={[{ t: shut ? '›' : '▾', c: hex(palette.blue) }, { t: ' ' }]}
     link={{ key: 'away', label: words, onPress }} />
-  return [line, ...(shut(AWAY) ? [] : sorted(s.away || []).flatMap((o) => otherRows(o, w, onOpen, onPress)))]
+  return [line, ...(shut ? [] : sorted(s.away || []).flatMap((o) => otherRows(o, w, onOpen, onPress)))]
 }
 
 const sorted = (list: OtherSession[]) => [...list].sort((a, b) => (ORDER[a.state] ?? 1) - (ORDER[b.state] ?? 1) || a.minutes - b.minutes)
 
+// Its title line while folded: "2 busy · 1 idle · 1 blocked: <name>" (the runners are busy too)
+export function sessionsStatus(s: NonNullable<BoardData['sessions']>): TextSeg[] {
+  const count = (state: string) => s.other.filter((o) => o.state === state).length
+  const blocked = s.other.filter((o) => o.state !== 'busy' && o.state !== 'idle')
+  return [{ t: s.runner.length + count('busy') + ' busy', c: 'success' }, { t: ' · ' + count('idle') + ' idle', d: true },
+    ...(blocked.length ? [{ t: ' · ' + blocked.length + ' blocked: ' + blocked[0]!.name, c: 'warning' as const }] : [])]
+}
+
 export function Sessions({ data: d, width, wide, onLog, onEnd, onOpen, onPress }: SessionsProps) {
   const iw = inside(width)
   const s = d.sessions || { runner: [], other: [] }
-  const count = (state: string) => s.other.filter((o) => o.state === state).length   // the runners are busy too ("also 0 busy" beside two)
-  const rest = s.other.length - count('busy') - count('idle')
-  const head = <Eyebrow key="ses-h" width={iw} title="Sessions"
-    extra={s.runner.length + count('busy') + ' busy · ' + count('idle') + ' idle' + (rest ? ' · ' + rest + ' blocked' : '') + ' · runner ' + s.runner.length}
-    buttons={[...(cleanable(s).length ? [{ key: 'cleanup', label: 'Clean up', onPress }] : []), { key: 'log', label: 'Log', onPress: onLog }]}
-    fold="sessions" />
-  if (shut('sessions')) return <BoardCard key="sessions" width={width} head={head} />
+  const buttons = [...(cleanable(s).length ? [{ key: 'cleanup', label: 'Clean up', onPress }] : []), { key: 'log', label: 'Log', onPress: onLog }]
   const { Box } = drawing().el
   const gw = wide ? Math.floor((iw - 2) / 2) : iw
   const others = sorted(s.other)
@@ -88,7 +91,7 @@ export function Sessions({ data: d, width, wide, onLog, onEnd, onOpen, onPress }
   const idle = d.testing ? 'The suite runs without a Claude session.' : d.tests_job && d.tests_job.state === 'running'
     ? 'The tests job runs without a Claude session.' : 'No runner session now.'
   return (
-    <BoardCard key="sessions" width={width} head={head}>
+    <BoardCard key="sessions" width={width} title="Sessions" status={sessionsStatus(s)} buttons={buttons}>
       <Box key="groups" flexDirection={wide ? 'row' : 'column'} columnGap={wide ? 2 : undefined}>
         <Group key="g-runner" width={gw} title="Runners" count={s.runner.length} empty={idle} rows={s.runner.flatMap((r) => runnerRows(r, gw, onEnd, onOpen))} />
         <Group key="g-yours" width={gw} title="Your pr-watch sessions" count={s.other.length} empty="None open." rows={[

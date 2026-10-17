@@ -35,17 +35,17 @@ test('NOW: the tools runner a line under the others, its word and its dot', () =
 })
 
 test('its item says who builds it: the tools runner, or by hand', () => {
-  expect(said(must(board(WITH, 140, { tools: true }), 'tf-h'))).toMatch(/^▾ IN FLIGHT +work\.md, built by the tools runner$/)
+  expect(said(must(board(WITH, 140, { tools: true }), 'tf-word'))).toBe('work.md, built by the tools runner')
   const hand = { ...TOOLS_BUILDING, flight: { ...TOOLS_BUILDING.flight!, by: 'hand' } }
-  expect(said(must(board({ ...RUNNING, tools: hand }, 140, { tools: true }), 'tf-h'))).toMatch(/built by hand$/)
+  expect(said(must(board({ ...RUNNING, tools: hand }, 140, { tools: true }), 'tf-word'))).toMatch(/built by hand$/)
 })
 
 test('the fold\'s line: what it parked, amber, before the count; a new version first, in green', () => {
   const line = must(board({ ...SHIPPING, tools: TOOLS_STOPPED }, 140), 'devtools-h')
-  expect(said(line)).toMatch(/^▸ DEV TOOLS  nothing builds +2 parked · 6 waiting *$/)
+  expect(said(line)).toMatch(/^▸ DEV TOOLS  nothing builds · 6 waiting · 2 parked$/)
   expect(runs(line).find(([t]) => t === '2 parked')?.[1]).toBe('warning')
   const updated = must(board({ ...SHIPPING, tools: TOOLS_HELD }, 140, { updated: '1.6.0' }), 'devtools-h')
-  expect(said(updated)).toMatch(/^▸ DEV TOOLS  devboard updated to 1\.6\.0 · waits to merge: Tools card/)
+  expect(said(updated)).toMatch(/^▸ DEV TOOLS  devboard updated to 1\.6\.0 · waits to merge since /)
   expect(runs(updated).find(([t]) => t === 'devboard updated to 1.6.0')?.[1]).toBe('success')
   for (const cols of [60, 80, 140]) fits(board({ ...SHIPPING, tools: TOOLS_STOPPED }, cols, { updated: '1.6.0' }), cols)
 })
@@ -108,6 +108,6 @@ test('the Sessions title counts the runners as busy', () => {
   const runner = [{ label: 'build', pid: '4321', minutes: 3, lane: '' }, { label: 'build', pid: '4322', minutes: 120, lane: 'tools' }]
   const other = [{ name: 'pr-watch-dev', folder: '~/code/pr-watch', state: 'busy', pid: '500', minutes: 30 },
     { name: 'pr-watch-e0', folder: '~/code/pr-watch', state: 'idle', pid: '503', minutes: 90 }]
-  expect(said(must(board({ ...RUNNING, sessions: { runner, other } }, 140), 'ses-h'))).toMatch(/ 3 busy · 1 idle · runner 2/)
-  expect(said(must(board({ ...RUNNING, sessions: { runner, other: [] } }, 140), 'ses-h'))).toMatch(/ 2 busy · 0 idle · runner 2/)
+  expect(said(must(board({ ...RUNNING, sessions: { runner, other } }, 140), 'sessions-h'))).toMatch(/ 3 busy · 1 idle/)
+  expect(said(must(board({ ...RUNNING, sessions: { runner, other: [] } }, 140), 'sessions-h'))).toMatch(/ 2 busy · 0 idle/)
 })

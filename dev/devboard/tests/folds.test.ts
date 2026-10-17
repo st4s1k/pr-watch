@@ -67,9 +67,9 @@ const CARDS = FOLDS.filter((c) => c !== 'devtools')
 test('a click on the title line of each lane\'s card folds it to that line, its words kept; another opens it', async ($, on) => {
   const ui = await everyCard($, on)
   await foldEach(ui, CARDS.slice(0, 6))                                          // the lanes' In flight and queues
-  expect(await shown(ui, 'queue')).toMatch(/^▾ QUEUE  10 waiting/)
+  expect(await shown(ui, 'queue')).toMatch(/^▾ QUEUE10 waiting/)           // open: the counts are a line under the title
   await clickTitle(ui, 'queue-title')
-  expect(await shown(ui, 'queue')).toMatch(/^▸ QUEUE  10 waiting/)               // folded, it still says what it holds
+  expect(await shown(ui, 'queue')).toMatch(/^▸ QUEUE  10 waiting · next: Item 1/)   // folded, its title line says what it holds
   await clickTitle(ui, 'devtools-title')
   expect(await rowsUnder(ui, 'devtools')).toBe(0)
 })
@@ -169,10 +169,10 @@ test('folded: the title line alone, its dropdown kept, no ▲ ▼; nothing in it
   expect(inFlow(must(tree, 'queue')).length).toBe(1)
   expect(said(must(tree, 'queue-h'))).toMatch(/^▸ QUEUE  10 waiting/)
   expect(find(tree, 'rows-queue')).toBeDefined()
-  expect(said(must(tree, 'released-h'))).toMatch(/^▸ RELEASED  1 new · 1–3 of 30 *$/)
+  expect(said(must(tree, 'released-h'))).toMatch(/^▸ RELEASED  1 new · v1\.72\.3/)
   expect(scrolls(tree)).toEqual([])                                              // no ▲ ▼: Released's neither
   expect(moving.map((m) => m.key)).not.toContain('journey')                     // the In flight card's bar: made, not drawn
-  expect(said(must(tree, 'f-h'))).toMatch(/^▸ IN FLIGHT/)
+  expect(said(must(tree, 'flight-h'))).toMatch(/^▸ IN FLIGHT/)
   const tools = { ...STOPPED, tools: TOOLS_BUILDING }                           // only the tools' In flight would pulse
   expect([drawBoard(tools, 140, { tools: true }).pulsing, drawBoard(tools, 140).pulsing]).toEqual([true, false])   // folded: no redraws
   for (const cols of [60, 80, 140]) fits(board(ALL, cols, { folded: [...FOLDS] }), cols)

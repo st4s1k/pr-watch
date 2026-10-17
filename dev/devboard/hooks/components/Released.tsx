@@ -5,20 +5,30 @@
 import type { BoardData, Release } from '../model.ts'
 import { commitLink, releaseLink } from '../links.ts'
 import { LISTS } from '../lists.ts'
+import type { TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { Line } from '../ui/Line.tsx'
 import { List, type ListProps, type PickProps } from '../ui/List.tsx'
 import { units } from '../ui/segs.ts'
 
-// Its title's words, the first that fits: in full; "1 new" where the side column has no room; then where it is in the
-// list alone (the new ones still show green)
+// Its words under the title when open, the first that fits: in full; "1 new"; then where it is in the list alone (the
+// new ones still show green)
 const NEW = [' new since you last looked', ' new']
+
+// Its title line while folded: "1 new · v1.80.0 yesterday 22:00 · <its first title>"
+export function releasedStatus(all: Release[], fresh: number): TextSeg[] {
+  const x = all[0]
+  if (!x) return [{ t: 'nothing yet', d: true }]
+  return [...(fresh ? [{ t: fresh + ' new', c: 'success' as const }, { t: ' · ', d: true }] : []), { t: x.tag, b: true }, { t: ' ' + x.when, d: true },
+    ...(x.titles[0] ? [{ t: ' · ' + x.titles[0], d: true }] : [])]
+}
 
 export function Released({ data: d, fill = LISTS.released.rows, ...card }: ListProps & PickProps & { data: BoardData; fill?: number }) {
   const iw = inside(card.width)
   const fresh = new Set((d.released || []).map((x) => x.tag))
   const all = LISTS.released.items(d)
-  const words = (range: string) => [...NEW.map((w) => [fresh.size ? fresh.size + w : '', range].filter(Boolean).join(' · ')), range].filter(Boolean)
+  const words = (range: string) => [...NEW.map((w) => [fresh.size ? fresh.size + w : '', range].filter(Boolean).join(' · ')), range, all.length + ' releases']
+    .filter(Boolean)       // never none: the line under the title is always drawn (fit.ts counts it)
   const row = (x: Release, i: number, k: number) => [
     <Line key={'r' + k} width={iw} right={x.cost != null ? [{ t: units(x.cost), c: 'inactive' }] : undefined}
       segs={[{ t: i ? '○ ' : '● ', c: 'success' }, { t: x.tag, b: true, href: x.kind ? commitLink(d.web, x.sha || '') : releaseLink(d.web, x.tag),
@@ -26,5 +36,5 @@ export function Released({ data: d, fill = LISTS.released.rows, ...card }: ListP
         { t: '  ' + x.when, d: true }]} />,
     <Line key={'r' + k + 't'} width={iw} segs={[{ t: i === all.length - 1 ? '  ' : '│ ', d: true }, { t: x.titles.join('; ') }]} />,
   ]
-  return <List list="released" title="Released" items={all} empty="Nothing released yet." words={words} row={row} fill={fill} {...card} />
+  return <List list="released" title="Released" items={all} empty="Nothing released yet." words={words} status={releasedStatus(all, fresh.size)} row={row} fill={fill} {...card} />
 }

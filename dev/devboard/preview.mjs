@@ -1,5 +1,5 @@
 // devboard's board as plain text, borders and all, as the pane draws it (preview.txt is made with it):
-//   node preview.mjs <a read, as progress.mjs --json prints it> <columns> [sessions] [log] [errors] [watch] [watchbugs] [tools]
+//   node preview.mjs <a read, as progress.mjs --json prints it> <columns> [sessions] [log] [errors] [watch] [watchbugs] [tools] [folded]
 //     [only=<card key>] [select=<list>]
 //     [bars=one|two]
 //     [suite=<a suite log file, as the tests job writes it>]
@@ -7,7 +7,8 @@
 // folder, with a test that mounts the pane for this JSON (tests/kit.tsx's stubs), run by `claude plugin test`; its
 // drawing is then laid out here as text. Colours, tints and motion do not show; only= draws one card at the width the
 // board gives it; select= draws a list as clicked (queue, bugs, tools, released), its border heavy where the pane tints
-// it; suite= presses Log on the Tests job card and draws the suite log's own pane, read from that log.
+// it; suite= presses Log on the Tests job card and draws the suite log's own pane, read from that log; `folded` folds
+// every card that is open at first, so each card shows its title line with its status.
 // Bars are drawn as the pane draws them, one row of ━ with its marks (paint.ts); bars=two shows the look tried in 0.6.4,
 // ▄ over ▀.
 import { spawnSync } from 'node:child_process'
@@ -34,12 +35,20 @@ function drawPane(data) {
     for (const part of ['.claude-plugin/plugin.json', 'hooks', 'types', 'tests/kit.tsx']) cpSync(join(here, part), join(copy, part), { recursive: true })
     mkdirSync(join(copy, 'tests'), { recursive: true })
     writeFileSync(join(copy, 'tests', 'preview.test.ts'), `import { test } from 'claude-code/testing'
+import { FIRST_FOLDED, FOLDS } from '../hooks/folds.ts'
 import { click, clickTitle, opened, pane, stubs } from './kit.tsx'
 test('preview', async ($, on) => {
   const { calls } = stubs(on, [${JSON.stringify(data)}] as never, { suite: ${suite ? JSON.stringify(readFileSync(suite, 'utf8')) : 'undefined'} })
   const ui = await opened($, ${W + 4})
   for (const key of ${JSON.stringify(presses)}) await ui.press({ key })
   for (const key of ${JSON.stringify(titles)}) await clickTitle(ui, key)
+  const own = ['queue', 'bugs', 'tools', 'released', 'done', 'devtools', 'runners', 'settings']   // their title words have a layer of their own
+  if (${JSON.stringify(flags.includes('folded'))}) {
+    for (const card of FOLDS.filter((c) => !FIRST_FOLDED.includes(c))) {
+      const key = own.includes(card) ? card + '-title' : card
+      if (await ui.find({ key: 'hit-' + key })) await clickTitle(ui, key)
+    }
+  }
   if (${JSON.stringify(flag('select'))}) await click(ui, ${JSON.stringify(flag('select'))})
   const gate: Record<string, unknown> = {}          // the boxes as they draw themselves
   for (const key of ['gate-box', 'resume-box']) if (await ui.find({ key })) gate[key] = await ui.drawn({ in: key })

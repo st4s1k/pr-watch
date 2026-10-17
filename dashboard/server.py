@@ -2605,7 +2605,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         page = "panel" if request.get("panel") else "phone" if self.remote else "dashboard"
         if action in ("review-now", "review-mine"):
-            turn, number = reviewpress.Turn(), str(request.get("pr"))  # its place in press order: taken first
+            turn = reviewpress.Turn(request.get("pressPage"), request.get("pressNumber"))   # its place in press order
+            number = str(request.get("pr"))
             try:
                 pressed = reviewpress.review_now(str(repo or ""), int(number) if number.isdigit() else None, turn,
                                                  mine=action == "review-mine")   # not "said": that name is said()'s

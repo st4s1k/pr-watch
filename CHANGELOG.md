@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed Review now presses going in line in the wrong order
+
+- **Fixed** Pressing Review now on two cards within a moment could put the second card first in line. The page now
+  numbers its presses and the server holds a press, up to 1 second, for the one sent before it. The test
+  `test_review_now_on_several_cards_at_once` failed on this since v1.172.7.
+
 ## v1.175.1 · 2026-10-17
 
 ### Shut down with a review running answers again

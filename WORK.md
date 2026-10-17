@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: A story of yours makes its open subtasks yours: PR Watch assigns them to you in Jira, leaves them open, and starts them one at a time.
-Next bug: A ticket's session stays open and "Implementing" after its PR merged.
+Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -39,8 +39,6 @@ Next bug: A ticket's session stays open and "Implementing" after its PR merged.
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **test_pages.Pages.test_review_now_on_several_cards_at_once fails on v1.172.7.** *(S · bug)* Found by the tests job, the full suite on release v1.172.7 (2026-10-15 02:31), and it fails alone too. First error: AssertionError: {'209': 'api #209 is 2nd in the queue: it starts at the fi[75 chars]und'} != {'…. Alone: `tests/run.sh test_pages.Pages.test_review_now_on_several_cards_at_once`. Find why: the item that brought it (its release notes), a test written but never run, or a real break; fix the code or the test so it passes for the right reason; its assertions stay unless the feature changed them on purpose.
 
 ## Queue (in order)
 

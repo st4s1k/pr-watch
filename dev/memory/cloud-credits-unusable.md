@@ -1,6 +1,6 @@
 ---
 name: cloud-credits-unusable
-description: "$250 cloud credit (expires 2026-11-05): likely ~$0 after 2026-10-17 evening; ask the balance before a cloud build; at $0 cloud bills the plan"
+description: "$250 cloud credit (expires 2026-11-05): $14 left on 2026-10-17 (later) (~1 build); ask the balance before a cloud build; at $0 cloud bills the plan"
 metadata:
   node_type: memory
   type: project
@@ -30,3 +30,5 @@ M/L items only, ~5 builds; stop starting cloud builds before it runs out, unless
 2026-10-17 evening: the maintainer: "prioritize and use all my credits and weekly usage". 6 more cloud sessions (5 builds
 of grouped bugs + 1 rebase) landed 31 bugs (v1.175.0, v1.175.1); credit likely near $0. Grouping several S bugs per
 cloud build worked: one session, one commit per item. Ask the maintainer for the balance before the next cloud build.
+
+2026-10-17 (later): the maintainer's screenshot: $14 of $250 left. That is about one grouped-bugs build (~$12-15).

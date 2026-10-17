@@ -215,10 +215,9 @@ a.item:hover { background: var(--grey-bg); }
 .cfgmain > .path { margin: 18px 0 0; }
 .field .help .more { font-size: inherit; margin-left: 2px; }
 /* a Save with a problem says so at the top of the section; the line stays in view while the section scrolls to the field */
-#settings.broken :is(#cfgNav, #cfgForm, #cfgSearch, #cfgCheck, #cfgSetup) { display: none; }   /* config.json does not read: only the problem, Undo */
+#settings.broken :is(#cfgNav, #cfgForm, #cfgSearch, #cfgSetup) { display: none; }   /* config.json does not read: only the problem, Undo */
 #cfgProblems { position: sticky; top: -14px; z-index: 1; box-shadow: 0 -10px 0 var(--panel), var(--shadow); margin-bottom: 8px; }
 #settings .actions { flex: none; margin: 0; padding: 12px var(--pad); border-top: 1px solid var(--line); background: var(--panel); }
-#settings .actions.pinned #cfgUndo { display: none; }   /* changes: Save and what goes with it */
 @media (max-width: 700px) {
   #settings { padding: 0; }
   #settings .sheet { height: 100vh; height: 100dvh; max-width: none; border-radius: 0; }
@@ -237,8 +236,7 @@ a.item:hover { background: var(--grey-bg); }
   #settings:not(.searching) .cfgback { display: inline-block; margin-bottom: 8px; }
   .cfgmain { padding: 14px 16px 20px; }
   .cfgsec > h3 { font-size: 20px; }
-  #settings .actions { padding: 10px 16px; }
-  #settings .actions.pinned #cfgCheck { display: none; }   /* the bar: changes, Discard, Save on one line */
+  #settings .actions { padding: 10px 16px; flex-wrap: nowrap; }   /* the bar: Undo, the changes, Discard, Save on one line */
   .field.swf { grid-template-columns: minmax(0, 1fr) auto; }   /* a switch on the right of its label */
   .field.swf > .help, .field.swf > .err, #phoneField .phone { grid-column: 1 / -1; }
 }
@@ -558,12 +556,11 @@ body.panel.perr .perrview { display: block; }
       </div>
     </div>
     <div class="actions" id="cfgActions">
+      <button id="cfgUndo" title="Lists what the last save changed, then asks before putting it back">Undo last save</button>
+      <span class="note" id="cfgNote" aria-live="polite"></span>
+      <span class="spacer"></span>
       <span class="count" id="cfgCount" hidden></span>
       <button id="cfgDiscard" hidden>Discard</button>
-      <span class="note" id="cfgNote"></span>
-      <span class="spacer"></span>
-      <button id="cfgCheck" title="Can each watched repo and your login be read from GitHub? Saves nothing.">Check GitHub access</button>
-      <button id="cfgUndo" title="Lists what the last save changed, then asks before putting it back">Undo last save</button>
       <button class="primary" id="cfgSave" hidden>Save</button>
     </div>
   </div>
@@ -2491,7 +2488,8 @@ load();
 // ---------- Settings: every key of config.json ----------
 // The sections, most used first (Advanced apart, last): [id, name, what it is for]
 const SECTIONS = [
-  ["general", "General", "Your name on this page, how it looks, and your GitHub account."],
+  ["general", "General", "Your name on this page, and how it looks."],
+  ["github", "GitHub", "Your GitHub host and login, and whether PR Watch can read each repo."],
   ["checking", "Checking", "How often pr-watch looks at GitHub, and when it tells you."],
   ["reviews", "Reviews", "What a review does by itself, and how much of your plan it may use."],
   ["mine", "My PRs", "What happens to your own PRs by itself."],
@@ -2506,8 +2504,8 @@ const SECTIONS = [
 // [key, label, kind, help, section]
 const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app.", "general"],
-  ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host.", "general"],
-  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post reviews under another name.", "general"],
+  ["github_host", "GitHub host", "text", "Default host, e.g. github.com or your Enterprise host.", "github"],
+  ["me", "Your login", "text", "The account gh is logged in as. Checked on Save: a wrong login would post reviews under another name.", "github"],
   ["merged_keep", "Merged PRs stay for", "time", "A PR that merged within this long stays on the page: others' in the Merged list at the end of All, yours in the same list at the end of My PRs. × takes one off the page, a list's Clear all every one of that list (nothing changes on GitHub); Delete branch deletes its branch on GitHub, after it asks. Off: a PR leaves the page the moment it merges. Default 1 day.", "general"],
   ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher.", "checking"],
   ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The check menu on the status chip does the same.", "checking"],
@@ -2569,12 +2567,12 @@ function closeSettings() {
   afterLayer();
 }
 async function tryCloseSettings() {                    // unsaved edits: ask first; Save saves as the sheet's Save does
-  if (saving) return;                                   // a save runs: it closes the sheet itself
+  if (saving) return;                                   // a save runs: the sheet stays till it is done
   if (cfgLoaded && cfgChanged()) {
     const choice = await ask({title: "Save changes?", sub: "Your edits in Settings are not saved.",
       buttons: [{label: "Keep editing", value: "cancel"}, {label: "Discard", value: "discard", danger: true},
         {label: "Save", value: "save", primary: true}], focus: "cancel"});
-    if (choice === "save") return sendConfig(false);    // saved: it closes; a problem: the sheet stays, at the field
+    if (choice === "save") { if (await sendConfig(false)) closeSettings(); return; }   // saved: it closes; a problem: the sheet stays, at the field
     if (choice !== "discard") return;
   }
   closeSettings();
@@ -2650,6 +2648,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       <div class="help">${helpHtml("Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them. Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.")}</div>
       <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
       <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>`,
+    github: settingsGithub.field(helpHtml),   // ui/settingsgithub/
     phone: `<div class="field swf" id="phoneField"><label class="name" for="phoneOn">Open on your phone</label>
       <div><label class="switch small"><input type="checkbox" id="phoneOn" ${cfg.phone_access ? "checked" : ""}><span class="track"></span></label></div>
       <div class="help">${helpHtml("See your PRs and press the buttons from your phone, on the same Wi-Fi as this Mac. Nothing is opened to the internet. Plain http on your Wi-Fi: fine at home, not on public Wi-Fi. It stops by itself on another network. Only devices on that network get in, and the address's token is still needed. The dashboard stays up while this is on; the setup, updates and the terminal open only on the Mac.")}</div>
@@ -2659,7 +2658,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
     + `<h3 id="sh_${id}" tabindex="-1">${esc(name)}</h3><div class="secsub">${esc(sub)}</div>`
     + FIELDS.filter(f => f[4] === id).map(field).join("") + (extra[id] || "") + `</section>`).join("");
   $("repoField").after($("f_reference_repos").closest(".field"));   // Repos & rules: the watched repos, the reference repos, the rules
-  $("f_title").closest(".field").after(THEME_FIELD);   // General: the title, the theme (kept in ui.json), the GitHub account
+  $("f_title").closest(".field").after(THEME_FIELD);   // General: the title, the theme (kept in ui.json)
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   drawNav();
   showSection(cfgSection);
@@ -2873,7 +2872,7 @@ function changedKeys() {                                // the settings that dif
   return keys;
 }
 function showChanges(n, where) {                        // Save and Discard only after a change: "2 changes · Checking"
-  $("cfgSave").hidden = !n; $("cfgCount").hidden = !n; $("cfgDiscard").hidden = !n;
+  $("cfgSave").hidden = !n; $("cfgCount").hidden = !n; $("cfgDiscard").hidden = !n; if (n) settingsGithub.forget($("cfgNote"));   // "Saved at …" stays till the next change
   $("cfgCount").textContent = (n === 1 ? "1 change" : n + " changes") + (where && where.length ? " · " + where.join(", ") : "");
   $("cfgActions").classList.toggle("pinned", !!n);
 }
@@ -3373,7 +3372,7 @@ function readForm() {
   }).filter(r => r.repo || r.name);
   return cfg;
 }
-function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id).disabled = on || (id === "cfgUndo" && (!cfgLoaded || !!$(id).dataset.none))); }
+function setSaving(on) { saving = on; ["cfgSave", "cfgCheck", "cfgUndo", "cfgDiscard"].forEach(id => $(id) && ($(id).disabled = on || (id === "cfgUndo" && (!cfgLoaded || !!$(id).dataset.none)))); }
 async function sendConfig(check) {
   if (saving) return;                                   // no double save while one runs
   if (cfgBroken) { $("cfgNote").textContent = "Not saved: config.json does not read."; return; }
@@ -3390,38 +3389,39 @@ async function sendConfig(check) {
     if (choice !== "go") return;
   }
   setSaving(true);
-  $("cfgNote").textContent = check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)";
+  const say = text => { $(check ? "cfgCheckNote" : "cfgNote").textContent = text; };   // a check answers beside its button (the form is drawn again: look it up late)
+  say(check ? "Checking… (each repo and your login are read from GitHub)" : "Saving… (checking with GitHub first)");
   try {
     let data = await post("/api/config", {config: cfg, check});
     if (data.ask) {                                     // more reviews at once: the usage warning first
       if (!(await workerUi.raise(data.ask, {ask, esc, when}))) {
         QUEUES.forEach(([, queue]) => { const el = $("f_auto_review_at_once_" + queue); if (el) el.value = String(getKey(cfgLoaded || {}, `auto_review.at_once.${queue}`) ?? ""); });
-        $("cfgNote").textContent = "Not saved: the workers are as they were."; return;
+        say("Not saved: the workers are as they were."); return;
       }
       data = await post("/api/config", {config: cfg, check, ack: true});
     }
     if (!data.ok) {                                     // what the server refused lands the same way, on its field
       drawConfig(cfg, data.errors || {});
-      $("cfgNote").textContent = (data.errors || {})._ || (showProblems() ? "" : "Not saved.");
+      say((data.errors || {})._ || (showProblems() ? "" : "Not saved."));
       return;
     }
     const repoCount = ((data.config || cfg).repos || []).length;   // Check GitHub access says what it read (a save needs a repo)
-    if (check) { $("cfgNote").textContent = `${repoCount} repo${repoCount === 1 ? "" : "s"} and your login read: all good`; drawConfig(cfg, {}); return; }
-    toast((data.applied || ["Saved"]).join(" · "));
-    cfgDrawn = formNow();
-    closeSettings(); load();
+    if (check) { drawConfig(cfg, {}); say(`${repoCount} repo${repoCount === 1 ? "" : "s"} and your login read: all good`); return; }
+    cfgLoaded = data.config || cfg; cfgErrors = {}; drawConfig(cfgLoaded, {}, true);   // what was saved is what Settings shows: no change counted
+    cfgDrawn = formNow(); cfgEdited(); configUndo.refresh($("cfgUndo")); settingsGithub.saved($("cfgNote"), clockTime(new Date()), data.applied);
+    loadRefs(); load(); $("sh_" + cfgSection).focus(); return true;   // the reference repos' lines read again; the focus stays in the section as Discard's
   } catch (failure) {
-    $("cfgNote").textContent = "The dashboard did not answer.";
+    say("The dashboard did not answer.");
   } finally { setSaving(false); }
 }
 async function undoConfig() {                          // Settings' bar, and the page's red line: only what it changes (ui/configundo/)
   const done = await configUndo.open({ask, esc, when, toast, timeText, fields: FIELDS, sections: SECTIONS, sectionOf: sectionOfKey, form: $("cfgForm"), rules: cfgRules});
-  if (done) { if ($("settings").classList.contains("open")) closeSettings(); load(); }
+  if (done) { if ($("settings").classList.contains("open")) loadConfig(); load(); }
 }
 $("gearBtn").onclick = openSettings;
 $("cfgClose").onclick = tryCloseSettings;
 $("cfgSave").onclick = () => sendConfig(false);
-$("cfgCheck").onclick = () => sendConfig(true);
+$("cfgForm").addEventListener("click", e => { if (e.target.closest("#cfgCheck")) sendConfig(true); });   // its button is drawn with the form
 $("cfgDiscard").onclick = () => {                       // back to what Settings opened with; the section stays
   $("cfgNote").textContent = ""; $("cfgProblems").hidden = true;
   drawConfig(cfgLoaded, cfgErrors, true); toast("Changes discarded");
@@ -3613,8 +3613,8 @@ function tourSettings(step) {                           // Settings is open at i
 }
 function tourInSettings(step) {                         // a phone: one section at its stops, else the list (Search, foot, Save);
   $("settings").classList.toggle("picked", SECTIONS.some(([id]) => id === step.settings));   // its part in view (a field: in
-  const el = tourTargets(step)[0], r = el && el.getBoundingClientRect(), m = el && el.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
-  if (r && (r.top < Math.max(m.top, 0) || r.bottom > Math.min(m.bottom, innerHeight))) el.scrollIntoView({block: "start"});   // its scrolling part), also once what is drawn late pushed it (the rules' grid)
+  const els = tourTargets(step), el = els[0], r = el && el.getBoundingClientRect(), m = el && el.closest("#cfgMain") ? $("cfgMain").getBoundingClientRect() : {top: 0, bottom: innerHeight};
+  if (r && (r.top < Math.max(m.top, 0) || Math.max(...els.map(e => e.getBoundingClientRect().bottom)) > Math.min(m.bottom, innerHeight))) el.scrollIntoView({block: "start"});   // its scrolling part), also once what is drawn late pushed it (the rules' grid)
 }
 function tourTargets(step, real) {                      // the step's elements on the page: each selector's first shown one
   for (const group of [step.at, step.or]) {             // (real: never its example)

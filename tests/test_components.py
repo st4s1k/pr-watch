@@ -964,7 +964,7 @@ class Components(ReadOnly):
         is first and no repo shows."""
         page = self.dashboard()
         page.js(self.LONG)
-        names = "['web', 'billing', 'auth', 'orders-api', 'web', 'billing']"
+        names = "['web', 'ledger', 'auth', 'orders-api', 'web', 'ledger']"
         set_mixed = f"setLong(), state.repos.find(r => r.name === 'web').prs.filter(p => p.turn === 'author').forEach((p, i) => p.repo = {names}[i]), renderPrs()"
         rows = page.js(f"{set_mixed}, [...document.querySelectorAll('#prs > .band.author > .onerow')].map(r => (n => (t => (o => ["
                        " Math.round(n.getBoundingClientRect().left), n.getBoundingClientRect().right <= t.getBoundingClientRect().left,"
@@ -973,7 +973,7 @@ class Components(ReadOnly):
         self.assertEqual(len(rows), 6)
         self.assertEqual({row[0] for row in rows}, {rows[0][0]}, "every row's link starts at one x")
         self.assertTrue(all(row[1] and row[2] for row in rows), "the number, then the title, then the repo")
-        self.assertEqual([row[3] for row in rows], ["web", "billing", "auth", "orders-api", "web", "billing"])
+        self.assertEqual([row[3] for row in rows], ["web", "ledger", "auth", "orders-api", "web", "ledger"])
         self.assertTrue(all(row[4] for row in rows), "each repo's name whole")
         first = page.js(f"{set_mixed}, document.querySelector('#prs > .band.author > .onerow').id")
         self.assertTrue(page.js(f"{set_mixed}, document.querySelector('#{first} .otitle').click(), document.getElementById('{first}').classList.contains('card')"),

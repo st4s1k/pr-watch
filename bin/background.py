@@ -412,8 +412,7 @@ def reopen(config, repo_name, number, now=None, first=None):
             raise Nothing("its folder cannot be made again (git worktree add failed)")
         if older:                                         # an older session: closed once the latest can start
             close_reopened(config, name, "replaced by a newer session")
-        if tmux.server_of(name):
-            tmux.kill(name)
+        tmux.server_of(name) and tmux.kill(name)
         own = home(config, record.get("name") or session_name(repo_name, number))
         os.makedirs(own, exist_ok=True)
         private, here = bool(record.get("private")), jobfiles.link(config, record["session"])   # the version now
@@ -421,7 +420,8 @@ def reopen(config, repo_name, number, now=None, first=None):
         listed = selftools.listed(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled) + reviewtools.launch_flags(config)
         done = tmux.run(
-            "new-session", "-d", "-s", name, "-c", record["where"], *session_env(name, claude, repo["host"]),
+            "new-session", "-d", "-s", name, "-c", record["where"],
+            *session_env(name, claude, repo["host"], config["state_dir"]),
             *firstprompt.command(config, record["session"], claude, first), "--resume", record["session"],
             "--permission-mode", "dontAsk", *flags, *launchsettings.args(config["state_dir"], reviews.hook_settings(
                 here), reviews.twinned(["--allowedTools", *listed], pane_path(claude))))

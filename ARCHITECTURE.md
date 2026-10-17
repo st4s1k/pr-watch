@@ -20,7 +20,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
-     · sidebyside · checkstate · reviewdecision · sessionfile · caller · tools · tmux · sessionenv · paneinput
+     · sidebyside · checkstate · reviewdecision · sessionfile · caller · tools · tmux · sessionenv · dockerenv · paneinput
      · messenger · ownmodes · host · fakes
 ```
 
@@ -55,6 +55,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `tools.py` | where tmux and Claude Code are (`find`): `$PR_WATCH_TMUX` / `$PR_WATCH_CLAUDE`, PATH, Homebrew's places, `~/.local/bin` | none: a test sets `PR_WATCH_CLAUDE`, or patches `tools.find` |
 | `tmux.py` | tmux on pr-watch's own server (`-L pr-watch`), from your home folder: one call (`run`), the server a session runs on, how it ended, alive, kill (also on the default server an older version used), the attach command | `fakes.Tmux`, in place of `tmux.run` |
 | `sessionenv.py` | a background session's environment: tmux's `-e` pairs (its name, the config file the top gives, its PATH, no bytecode, gh opening no page), and a spawned process's without a session's marks | none: plain values |
+| `dockerenv.py` | a session's own Docker config in the state folder: yours without `credsStore: desktop` (macOS asks "tmux would like to access data from other apps"), saved logins read from the keychain, DOCKER_HOST from your current context | none: files in a temporary folder |
 | `paneinput.py` | a message typed into a Claude Code window and seen sent: one bracketed paste, Enter once it shows, sent once the input line no longer holds it or the session's log got it | `fakes.Tmux`; a test patches `paneinput.screen` |
 | `messenger.py` | one message to one of your Claude sessions, to its own socket, by one short `claude -p` run; Claude Code's session list, the model's flags and the told session's permission mode come in as arguments (`reviews.send` wires them) | a test sets `PR_WATCH_CLAUDE` to a script of its own, or patches `reviews.send` |
 | `ownmodes.py` | the permission mode each session PR Watch started runs in, kept at its launch (`<state_dir>/sessionmodes/<id>`), so the messenger runs in it and Claude Code holds no message to it | none: a test gives its own state folder |

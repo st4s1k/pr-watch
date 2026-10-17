@@ -19,8 +19,9 @@ key in `config.json`, its default and its rule.
 - [My PRs](my-prs/README.md): how Merge merges your PRs.
 - [Tickets](tickets/README.md): your own instructions on top of PR Watch's skill, how many points Build takes by
   itself, how many sessions work at once, and the skill your own session starts with.
-- [Repos & rules](repos-and-rules/README.md): the repos you watch, rules per repo or author, groups, team presets.
-- [Jira & references](jira-and-references/README.md): the Jira site and team, the tickets folder, reference repos.
+- [Repos & rules](repos-and-rules/README.md): the repos you watch, reference repos, rules per repo or author, groups,
+  team presets.
+- [Jira](jira/README.md): the Jira site and team, the tickets folder.
 - [Updates](updates/README.md): automatic updates, What's new, how often it looks.
 - [Claude Code](claude-code/README.md): the waiting PRs in your own sessions, permission rules.
 - [Phone](phone/README.md): open the dashboard on your phone, on the same Wi-Fi.
@@ -84,8 +85,8 @@ in seconds.
 | `auto_review`, `auto_approve`, `review_level` | [Reviews](reviews/README.md) |
 | `auto_merge` | [My PRs](my-prs/README.md) |
 | `tickets` | [Tickets](tickets/README.md) |
-| `repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
-| `jira_site`, `jira_team`, `tickets_dir`, `reference_repos` | [Jira & references](jira-and-references/README.md) |
+| `repos`, `reference_repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
+| `jira_site`, `jira_team`, `tickets_dir` | [Jira](jira/README.md) |
 | `auto_update`, `update_beta`, `update_show_whats_new`, `update_check_interval` | [Updates](updates/README.md) |
 | `session_list` | [Claude Code](claude-code/README.md) |
 | `phone_access` | [Phone](phone/README.md) |

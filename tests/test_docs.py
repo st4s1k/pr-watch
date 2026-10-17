@@ -251,6 +251,15 @@ class Docs(unittest.TestCase):
         self.assertIn('page.js("SECTIONS.map(([id, name]) => [id, name])")', script)
         self.assertIn('shot(f"settings-{folder}"', script)
 
+    def test_no_shipped_text_names_the_old_jira_and_references_section(self):
+        """Settings' "Jira & references" became Jira, its Reference repos moved to Repos & rules: no page, doc, skill
+        or message names the old section (dev/ and the history files keep it)."""
+        listed = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.splitlines()
+        old = [path for path in listed if not path.startswith(("dev/", "tests/")) and path not in ("CHANGELOG.md", "WORK.md")
+               and path.endswith((".html", ".js", ".py", ".md", ".sh"))
+               and re.search(r"Jira (&|&amp;) references|jira-and-references", read(path))]
+        self.assertEqual(old, [])
+
     def test_every_settings_field_is_on_its_sections_page_once_with_its_default_and_rule(self):
         """Each field of Settings has one line "Key `<key>`, default `<value>`" in all the section pages, on its own
         section's page, its default prwatch's (a string bare, an empty one ""), and each key in RULES quotes its rule

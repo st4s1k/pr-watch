@@ -16,7 +16,7 @@ private review of the PR that session made reads them first (`rules.py`). Start 
 my session, a row's ⋯ menu item once Settings › Tickets names your skill, opens your own session on the ticket with it
 and claims the ticket, so PR Watch keeps off it (`mysession.py`).
 
-Only with a Jira login: the site in Settings › Jira & references (`jira_site`), the email and the token in
+Only with a Jira login: the site in Settings › Jira (`jira_site`), the email and the token in
 `~/.config/jira/credentials`. Without one the tab says "Connect Jira to see your tickets." and reads nothing.
 
 ## What it takes

@@ -15,7 +15,7 @@ One folder per doc: its text and its pictures. Back to the [README](../README.md
     [Reviews](configuration/reviews/README.md) · [My PRs](configuration/my-prs/README.md) ·
     [Tickets](configuration/tickets/README.md) ·
     [Repos & rules](configuration/repos-and-rules/README.md) ·
-    [Jira & references](configuration/jira-and-references/README.md) · [Updates](configuration/updates/README.md) ·
+    [Jira](configuration/jira/README.md) · [Updates](configuration/updates/README.md) ·
     [Claude Code](configuration/claude-code/README.md) · [Phone](configuration/phone/README.md) ·
     [Advanced](configuration/advanced/README.md)
 - [Reviews with Claude Code](reviews/README.md): automatic reviews, background sessions, limits, permissions.

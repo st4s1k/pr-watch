@@ -176,7 +176,7 @@ Nothing else is written anywhere.
 | Push note | — | one PR comment per push | `gh pr comment $PR --body-file <file>` |
 | The one commit | the PR's commit, its old head | the fixes folded in, force-pushed with a lease on the old head | `git commit --amend`, `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>` |
 | Jira | the PR's ticket and its story | nothing. An ask that changes what the ticket asks is "not changed", the reply naming the ticket's line; "your call" only when the ticket does not settle it. A comment your user's answer asks for waits in a file (rule 2) | `~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`, printed |
-| Reference docs | Settings › Jira & references › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
+| Reference docs | Settings › Repos & rules › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py"` |
 | Claim and answers | what PR Watch told you | ack, not mine, or a reply, within 10 min | `$CTL ack $REPO $PR`, `$CTL not-mine $REPO $PR "<why>"`, `$CTL claim $REPO $PR`, `$CTL unclaim $REPO $PR` |
 | The card | — | your replies and words show there; a "your call", a hold or 3 rounds with no agreement become a call for your user | the commands above |

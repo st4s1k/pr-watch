@@ -61,8 +61,9 @@ const tourSettingsChapter = (() => {
       [field("tickets.testing_statuses"), "Testing statuses.", "A ticket of yours in these stays yours, whoever tests it."],
       [field("tickets.at_once"), "Sessions at once.", "How many tickets PR Watch plans or builds at the same time, 1 to 4."],
       ["#mySessionField", "Start in my session.", "Pick a skill: a ticket's ⋯ menu then opens your own session with it."]]),
-    ...section("repos", "Repos & rules.", "The repos you watch, and the rules that decide each PR's review.", [
+    ...section("repos", "Repos & rules.", "The repos you watch, the ones reviews read, and the rules for each PR.", [
       ["#repoField", "Repos.", "The repos whose PRs you review. Each has its own Auto review switch."],
+      [field("reference_repos"), "Reference repos.", "Local git folders reviews read for decisions and contracts, one per line."],
       ["#rulesField > .rr-head:not(.gh)", "Rules.", "Each rule says how some PRs are reviewed. The higher rule wins."],
       [group("pair"), "Repo + author.", "An author or a group, in one repo. It wins over every rule below."],
       [group("authors"), "Authors.", "A rule for a login or a group, in every repo. A login wins."],
@@ -71,11 +72,10 @@ const tourSettingsChapter = (() => {
       ["#addRule", "Add rule.", "Adds a rule. Pick its words, and it moves to its group."],
       ["#ruleGrid", "Effective settings.", "The result of the rules, for every repo and author."],
       [["#rulesField > .rr-head.gh", "#groupRows", "#addGroup"], "Groups.", "A name for a list of authors. Any rule can use it."]]),
-    ...section("jira", "Jira & references.", "Where reviews read tickets, and the repos they read for decisions.", [
+    ...section("jira", "Jira.", "Where Claude reads your Jira tickets and keeps its notes on them.", [
       [field("jira_site"), "Jira site.", "Your Jira's address, for the review skills to read tickets."],
       [field("jira_team"), "Jira team.", "Your team's value in the ticket's Team field. Optional."],
-      [field("tickets_dir"), "Tickets folder.", "Where Claude keeps its notes on each ticket and its review records."],
-      [field("reference_repos"), "Reference repos.", "Local git folders reviews read for decisions and contracts, one per line."]]),
+      [field("tickets_dir"), "Tickets folder.", "Where Claude keeps its notes on each ticket and its review records."]]),
     ...section("updates", "Updates.", "How new releases of PR Watch come in.", [
       [field("auto_update"), "Install updates automatically.", "A new release installs by itself when safe. Off: it waits for Update."],
       [field("update_beta"), "Beta updates.", "Each version as soon as it is built, before its full tests ran."],

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings: Reference repos move to "Repos & rules"; "Jira & references" becomes "Jira"
+- **Changed** Reference repos are now in Settings › Repos & rules, under the repos you watch, with their
+  "fetched … · main at …" lines and **Fetch now**.
+- **Changed** Settings › Jira holds only the Jira site, the Jira team and the tickets folder. Its docs page moved to
+  `docs/configuration/jira/`.
+
 ## v1.177.0 · 2026-10-17
 
 ### A PR's one-line row starts with its number, "#97 ↗", in a column of its own; the repo's name follows the title, whole

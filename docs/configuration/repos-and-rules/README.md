@@ -1,7 +1,7 @@
 # Settings → Repos & rules
 
-The repos you watch, what a review may do per repo or author, and team presets. Back to
-[Configuration](../README.md) or the [README](../../../README.md).
+The repos you watch, the ones reviews read for decisions and contracts, what a review may do per repo or author, and
+team presets. Back to [Configuration](../README.md) or the [README](../../../README.md).
 
 Open it with ⚙, or the link `#settings/repos`.
 
@@ -29,6 +29,15 @@ Key `repos`, default `[]`. Each repo is `{repo, name, host?, folder?, auto_revie
 it notify-only; `"auto_rebase": {"check": "make test"}` is its Auto-rebase check (Auto-rebase itself is one switch for every repo, in
 Reviews; an `"on"` there from an earlier version is ignored and dropped on the next Save). Also by hand: `me` for a repo on another host with another login. A `blocker` key (from the Stale-main
 guard pr-watch had before) is ignored and dropped on the next Save. Your login and at least one repo are required.
+
+### Reference repos
+
+Under the repos you watch: local git folders the review skills read for decisions and contracts, e.g. an architecture repo or a shared
+library, one per line. They are read at their latest main, fetched just before each pass, never from the files in
+the folder: your files and branches there are never changed. Each one shows its last fetch ("fetched 5 min ago ·
+main at abc1234") with **Fetch now**. A failed fetch does not stop a review; it says "as of" the last good one.
+
+Key `reference_repos`, default `[]`.
 
 ### Team presets
 

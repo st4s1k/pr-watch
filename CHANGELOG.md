@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.177.3 · 2026-10-17
 
 ### A group in Settings is removed with a red Remove, not an ×
 - **Changed** The × beside a group's Edit looked like it closed Edit, and removed the whole group. It is now a red **Remove**.

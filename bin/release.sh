@@ -219,3 +219,7 @@ bin/release.sh printed."
   }
 fi
 say "released $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta): bin/release.sh --promote $VERSION once its tests pass")"
+# the maintainer's own checkout only (dev/ never ships): the personal copy gets the release too; a failure only warns
+[ -x dev/release-mirror.sh ] && [ "${RELEASE_MIRROR:-true}" = true ] && { dev/release-mirror.sh \
+  || say "the personal copy did not get $VERSION: run dev/release-mirror.sh"; }
+true

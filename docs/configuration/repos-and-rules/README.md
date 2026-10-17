@@ -120,7 +120,7 @@ under its own row, with the word to fix in red; a rule left blank is dropped on 
 ### Groups
 
 A name for a list of authors, used in any rule, e.g. the members of another team. One line per group: its name, its
-members, **Edit** and ×. Edit opens its list: type a login under it and press Enter (a paste with commas or spaces
+members, **Edit** and a red **Remove** (it drops the whole group). Edit opens its list: type a login under it and press Enter (a paste with commas or spaces
 adds several), × takes one out; **Done** closes it. **+ Add group** adds one. A group with no login, or a name with a
 comma or starting with @, says so under its own line.
 

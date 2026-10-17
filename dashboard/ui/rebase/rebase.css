@@ -9,7 +9,7 @@
   .card .csug pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
   .card .behind details { flex-basis: 100%; font-weight: 400; color: var(--muted); }   /* the check's last lines */
   .card .behind details pre { margin: 4px 0 0; font-size: 12px; white-space: pre-wrap; }
-  .card .behind .rbnote, .card .behind .rbnow, .card .rebased { font-weight: 400; color: var(--muted); }   /* what it did, or will do */
+  .card .behind .rbnote, .card .behind .rbnow, .card .behind .rbsolve, .card .rebased { font-weight: 400; color: var(--muted); }   /* what it did, will do, who solves it */
   .card .behind.moved { font-weight: 400; color: var(--muted); }   /* Base moved: the PR it builds on moved, no conflict */
   .rbsum { margin: 0 0 var(--space-s); color: var(--muted); font-size: var(--text-s); }   /* the last Rebase now's line */
   .pcap .rball { font-size: inherit; padding: 0; }      /* the panel's my PRs caption */

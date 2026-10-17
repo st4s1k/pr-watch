@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A conflict's row on a My PRs card has Solve: your session on the PR's ticket, or PR Watch's own, rebases and fixes it
+- **Added** A conflict's row on a My PRs card has **Solve**. It hands the conflict to your session on the PR's
+  ticket as a change. The change says: rebase on main, fix the conflicts, run the tests, push with a lease. It names
+  the files and the conflict pass's notes.
+- **Added** With no session of yours on the ticket, Solve turns the PR's Auto-fix on, and PR Watch's own session
+  starts at once. Its push follows the PR's Auto-push.
+- **Changed** The row then says who has it: "API-12 is on it". A second press hands nothing until main or the
+  PR's head moves.
+
 ## v1.176.0 · 2026-10-17
 
 ### A failing check's row on a My PRs card has Re-run: it runs the check's failed jobs again on GitHub.

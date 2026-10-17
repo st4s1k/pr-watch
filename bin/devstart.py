@@ -235,7 +235,8 @@ def run(config, repo_name, number, now=None, hands=None):
     claimed = (read(config).get(ticket["key"]) or {}) if ticket["key"] else {}
     if claimed.get("state") != "starting" or claimed.get("pr") != key:
         return False, "not claimed"
-    if not ids and not labels and not (ticket.get("fix") and takeover.checks(config, repo_name, number)):
+    handed = takeover.changes(config, repo_name, number)   # a change handed to it: Solve's conflict among them
+    if not ids and not labels and not handed and not (ticket.get("fix") and takeover.checks(config, repo_name, number)):
         settle_claim(config, ticket["key"], claimed, None)   # all settled meanwhile: nothing to start
         return False, "nothing to fix"
     try:

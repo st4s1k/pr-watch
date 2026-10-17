@@ -38,6 +38,7 @@ import promptwait  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
+from handed import api as handed  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -68,9 +69,16 @@ def comments(config, repo_name, number):
     return pending + [one for one in teamcomments.waiting(config["state_dir"], repo_name, number) if one not in pending]
 
 
+def changes(config, repo_name, number):
+    """The ids of the changes handed to the PR's session not done yet (bin/handed/: Solve's conflict among them)."""
+    return [one for one, change in handed.of(config["state_dir"], repo_name, number).items() if not change.get("done")]
+
+
 def work(config, repo_name, number, review):
-    """What a session started for the PR fixes: its open findings' ids, then its comments' labels (comments())."""
-    return open_ids(config, repo_name, number, review) + comments(config, repo_name, number)
+    """What a session started for the PR fixes: its open findings' ids, its comments' labels (comments()), then the
+    changes handed to it (changes())."""
+    return open_ids(config, repo_name, number, review) + comments(config, repo_name, number) \
+        + changes(config, repo_name, number)
 
 
 def mine(own, started):

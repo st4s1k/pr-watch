@@ -27,7 +27,7 @@ test('a share in % of the week: whole on the states line, a decimal for a build,
 test('NOW: each runner its share after its state, then the others; the watchdog last; none while not calibrated', () => {
   const now = (d: BoardData, cols = 140) => ['now-runner', 'now-bugs', 'now-tools', 'now-others', 'now-watchdog'].map((k) => nowSaid(board(d, cols), k))
   expect(now(WITH_SHARES)).toEqual(RUNNERS)
-  expect(now(WITH_SHARES, 60)).toEqual(RUNNERS)                                 // a line each, at any width
+  expect(now(WITH_SHARES, 80)).toEqual(RUNNERS)                                 // a line each, in the sidebar too
   expect(now(LIVE)[0]).toBe('● runner running 31 %')
   expect(now({ ...WITH_SHARES, usage: { ...WITH_SHARES.usage!, week_unit: undefined } }))   // no %
     .toEqual(['● runner running', '● bug runner building', '● tools runner building', '', WATCHDOG])

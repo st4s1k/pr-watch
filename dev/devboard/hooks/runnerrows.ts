@@ -3,7 +3,8 @@
 // columns, one row a line (the maintainer, 2026-10-13: "can the runners be stacked vertically? so that their
 // indicators line up, easier to make a quick visual evaluation"): the names padded to the longest, the states in one
 // column, the shares right-aligned in the last ("< 1 %" lines up on its "%"); no share read yet, no last column. Where
-// a line is too narrow, the state is cut with …, never the name or the share. Pure, no $.
+// a line is too narrow, the state is cut with …, never the name, the share or the room kept for its buttons (Now.tsx).
+// Pure, no $.
 import type { BoardData, Shares, Tone } from './model.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
 import { cut, pad, padStart, width, type TextSeg } from './text.ts'
@@ -13,8 +14,9 @@ import { weekShare } from './weekshare.ts'
 
 // A runner's state: its word, and its dot's tone (green when none)
 export type RowState = { word: string; tone?: Tone }
-// A row: its key, its dot (none for the others), its name, its state and its share ("" when none)
-export type RunnerRow = { key: string; name: string; dot?: Tone; word: string; share: string }
+// A row: its key, its dot (none for the others), its name, its state, its share ("" when none) and its runner's lane,
+// for its Pause and Session (none for the others)
+export type RunnerRow = { key: string; name: string; dot?: Tone; word: string; share: string; lane?: PauseLane }
 
 const BY_YOU: RowState = { word: 'paused by you', tone: 'warning' }
 const DOWN = ['stopped', 'off']   // a runner that stopped or is not running says so, paused or not
@@ -38,27 +40,29 @@ function runner(d: BoardData): RowState {
 // A runner's own use of the week, in % (weekshare.ts): "" until it is read
 const share = (d: BoardData, lane: keyof Shares) => (d.shares && weekShare(d.shares[lane], d.usage)) || ''
 
-const row = (key: string, name: string, s: RowState, used: string): RunnerRow => ({ key, name, dot: s.tone || 'success', word: s.word, share: used })
+const row = (key: string, name: string, lane: PauseLane, s: RowState, used: string): RunnerRow =>
+  ({ key, name, dot: s.tone || 'success', word: s.word, share: used, lane })
 
 // The rows the board shows, in order: the runner, the bug runner, the tools runner, the others
 export function runnerRows(d: BoardData): RunnerRow[] {
   const b = d.bugs?.runner
   const tr = d.tools?.runner
   const others = share(d, 'others')
-  return [row('runner', 'runner', runner(d), share(d, 'runner')),
-    ...(b ? [row('bugs', 'bug runner', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state)), share(d, 'bugs'))] : []),
-    ...(tr ? [row('tools', 'tools runner', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state)), share(d, 'tools'))] : []),
+  return [row('runner', 'runner', 'queue', runner(d), share(d, 'runner')),
+    ...(b ? [row('bugs', 'bug runner', 'bugs', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state)), share(d, 'bugs'))] : []),
+    ...(tr ? [row('tools', 'tools runner', 'tools', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state)), share(d, 'tools'))] : []),
     ...(others ? [{ key: 'others', name: 'others', word: '', share: others }] : [])]
 }
 
 const widest = (words: string[]) => Math.max(0, ...words.map(width))
 
-// The rows in columns on lines of `w`: each line its dot (two blanks for none), its name, its state, its share
-export function rowLines(rows: RunnerRow[], w: number): { key: string; segs: TextSeg[] }[] {
+// The rows in columns on lines of `w`, `kept` columns of each left for its buttons: each line its dot (two blanks for
+// none), its name, its state, its share
+export function rowLines(rows: RunnerRow[], w: number, kept = 0): { key: string; segs: TextSeg[] }[] {
   const names = widest(rows.map((r) => r.name))
   const shares = widest(rows.map((r) => r.share))
   const last = shares ? GAP.length + shares : 0
-  const states = Math.max(1, Math.min(widest(rows.map((r) => r.word)), w - 2 - names - GAP.length - last))
+  const states = Math.max(1, Math.min(widest(rows.map((r) => r.word)), w - kept - 2 - names - GAP.length - last))
   return rows.map((r) => ({ key: r.key, segs: [
     r.dot ? { t: '●', c: r.dot } : { t: ' ' }, { t: ' ' + pad(r.name, names) + GAP, c: 'inactive' },
     { t: shares ? pad(cut(r.word, states), states) : cut(r.word, states), c: 'inactive' },

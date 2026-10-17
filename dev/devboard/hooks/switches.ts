@@ -2,7 +2,8 @@
 // every runner; each In flight card's for its own runner only (the maintainer, 2026-10-09: "I wish I could choose which
 // runners to leave going overnight", "pause not stop"). A Pause ends the Claude sessions now, kept, and starts none
 // until Resume; at Resume each goes on in the same session once the health check is green. Stop and Start on the
-// RUNNERS card too (stop-all now|after, and start; runner/ts/stop.ts). The maintainer, 2026-10-07: "a [ Stop ] button,
+// RUNNERS card too (stop-all now|after, and start; runner/ts/stop.ts). A runner's line in NOW has its In flight card's
+// Pause (components/Now.tsx). The maintainer, 2026-10-07: "a [ Stop ] button,
 // which would also be a graceful shutdown of all devboard operations and sessions, different from pause ... Stop/Start
 // would be a bit more agressive, terminal, still graceful", then "ok" to Stop asking "Stop now" · "After the current
 // items" · "Cancel". A press of any lets a selected list go (register.tsx); this hook then asks and runs it. The board
@@ -84,8 +85,11 @@ async function start($: EngineInterface) {
 }
 
 export function registerSwitches(on: On) {
-  for (const lane of ['', ...PAUSE_LANES] as const) {   // the RUNNERS card's 'pause', each card's 'pause-<lane>'
-    on('ui.press', { plugin: 'devboard', element: lane ? 'pause-' + lane : 'pause' }, async ($, e, next) => {
+  // the RUNNERS card's 'pause', each In flight card's 'pause-<lane>' and its runner's line in NOW the same, 'now-pause-<lane>'
+  // (a key is drawn once: components/Now.tsx)
+  for (const lane of ['', ...PAUSE_LANES] as const) {
+    const element = lane ? new RegExp('^(now-)?pause-' + lane + '$') : 'pause'
+    on('ui.press', { plugin: 'devboard', element }, async ($, e, next) => {
       const done = await next(e)
       if (e.requestId === PANE) await pauseOrResume($, lane)
       return done

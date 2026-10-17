@@ -1,5 +1,5 @@
-"""Ready asks a reviewer (My tickets' flow, bin/tickets/autoready.py; Ask for reviewers in Settings › Tickets): when
-GitHub requested nobody but bots on a PR it marked ready (no code owners) and no person reviewed it yet, one person
+"""Ask for reviewers (My tickets' flow, bin/tickets/reviewers.py; Settings › Tickets): when
+GitHub requested nobody but bots on PR Watch's session's PR (no code owners) and no person reviewed it yet, one person
 who reviewed the repo's PRs merged in the last 30 days is requested, in turn by login, so the next PR asks the next
 one. Never a bot (GitHub's Bot type, or a login ending "[bot]"), never you, never a PR's author on their own PR.
 One GitHub refuses (no collaborator, gone) is passed: the next in turn is asked."""
@@ -53,7 +53,7 @@ def asked_already(pr, me):
 
 
 def ask(host, config, repo, number):
-    """At Ready: [the login asked], or [] when GitHub requested someone, someone reviewed, or nobody is left to ask.
+    """At the check after the PR is first seen: [the login asked], or [] when GitHub requested someone, someone reviewed, or nobody is left to ask.
     No answer from GitHub raises; the turn moves past each one asked or refused."""
     owner, name = repo["repo"].split("/", 1)
     found = host.github.gh(repo["host"], "api", "graphql", "-f", f"query={PR}", "-f", f"owner={owner}",

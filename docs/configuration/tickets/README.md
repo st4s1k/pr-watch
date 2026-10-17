@@ -2,7 +2,7 @@
 
 What happens to your Jira tickets by itself, your own rules for PR Watch's session on them, and the skill your own
 session starts with. Back to [Configuration](../README.md) or the [README](../../../README.md).
-The switches themselves sit in the flow at the top of the **My tickets** tab: **Plan**, **Build** and **Ready**
+The switches themselves sit in the flow at the top of the **My tickets** tab: **Plan** and **Build**
 ([The dashboard → My tickets](../../using/README.md)).
 
 While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
@@ -24,7 +24,7 @@ builds one of your tickets. A plain list: where it applies (**Every repo**, or o
 - **Add a skill**: one installed in `~/.claude/skills`, such as `ticket-workflow`. The session uses it only as
   checks, such as code and test style, scope and one commit. Its own steps, folders and other sessions do not apply.
   Where it says otherwise, `pr-implement`'s step holds: the plan and its stop, the questions to you, the branch, the
-  push, the draft PR and Jira. So a skill that says "never push" still gets you a draft PR.
+  push, the PR and Jira. So a skill that says "never push" still gets you a PR.
 - **Add text**: rules you write here. Each text is kept as a file of its own in `<state folder>/instructions/`, never
   in `config.json`.
 
@@ -58,7 +58,7 @@ Key `tickets.in_progress_at_start`, default `true`.
 
 ### Ask for reviewers
 
-At the check after **Ready** marks a PR ready for review, GitHub has asked its code owners. When it asked nobody and
+At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
 nobody reviewed the PR yet, PR Watch asks one person who reviewed the repo's PRs merged in the last 30 days. They take
 turns by login, so the next PR asks the next one. Never a bot, never you. One line in Activity says whom it asked. When
 GitHub refuses, the Errors panel says so and the next check asks again. Off: nobody is asked.
@@ -77,7 +77,7 @@ Key `tickets.testing_statuses`, default `""`.
 ### Sessions at once
 
 How many of PR Watch's sessions on your tickets may plan or build at the same time, 1 to 4. A session counts from its
-start until its draft PR. The tickets **Plan** starts next wait their turn: their line says *"Queued · 1st"*. Each
+start until its PR. The tickets **Plan** starts next wait their turn: their line says *"Queued · 1st"*. Each
 session uses your Claude plan.
 
 Key `tickets.at_once`, default `1`. Rule: a whole number from 1 to 4.

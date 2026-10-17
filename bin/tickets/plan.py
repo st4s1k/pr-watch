@@ -1,6 +1,6 @@
 """plan.md, the plan PR Watch's own session writes in a ticket's folder (skills/pr-implement gives its shape), read
 for the ticket's row and card: the lines "Repo:", "Why this repo:", "Also needs:", "Tests not run here:" and "Not run
-by CI:" (the tests that ran neither here nor in CI: they hold Ready, readywait.py), then one item per acceptance
+by CI:" (the tests that ran neither here nor in CI: someone runs them first), then one item per acceptance
 criterion, "- [planned|test written|done] <criterion>", with "  Test: <its test>" on the line under it."""
 from __future__ import annotations
 

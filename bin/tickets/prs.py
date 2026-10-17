@@ -1,4 +1,4 @@
-"""The draft PR of PR Watch's session on a ticket: once it is open, merged or closed, the story's next subtask may
+"""The PR of PR Watch's session on a ticket: once it is open, merged or closed, the story's next subtask may
 start (subtasks.py, newest()); once merged its session ends (mergedend.py, over()). One GitHub read per check, shared
 by both (Reads):
 your PRs in the ticket's repo that GitHub's search finds for the key, kept when their branch names the key (the guard

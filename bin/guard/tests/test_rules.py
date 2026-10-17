@@ -74,14 +74,14 @@ class Rules(Fixture, unittest.TestCase):
         self.allowed(["cat > $TMPDIR/b.md <<'EOF'\nRun $(gh pr merge 12) and `git push origin main` later.\nEOF",
                       "gh pr comment 12 --body \"$(cat <<'END-BODY'\nIt's $(not run) here\nEND-BODY\n)\""])
 
-    def test_reading_and_drafting_a_pr_goes(self):
-        self.allowed(["gh pr view 12 --json state", "gh pr create --draft --title '[ABC-12] Retry' --body-file b.md",
+    def test_reading_and_opening_a_pr_goes(self):
+        self.allowed(["gh pr view 12 --json state", "gh pr create --title '[ABC-12] Retry' --body-file b.md",
                       "gh pr comment 12 --body-file b.md", "gh api repos/acme/api/pulls/12", "gh pr checks 12",
                       "git merge --ff-only origin/main"])
 
-    def test_a_draft_based_on_an_open_prs_branch_goes_and_that_branch_takes_no_push(self):
-        """The maintainer, 2026-10-13: "does it depend on 197? if yes then branch": the draft stacks on that PR."""
-        self.allowed([f"gh pr create --draft --base feature/ABC-11-order --head {OWN} --title '[ABC-12] Retry' "
+    def test_a_pr_based_on_an_open_prs_branch_goes_and_that_branch_takes_no_push(self):
+        """The maintainer, 2026-10-13: "does it depend on 197? if yes then branch": the PR stacks on that one."""
+        self.allowed([f"gh pr create --base feature/ABC-11-order --head {OWN} --title '[ABC-12] Retry' "
                       "--body-file b.md", "gh pr edit 13 --base main", f"git push -u origin HEAD:{OWN}"])
         self.refused(["git push origin HEAD:feature/ABC-11-order", "git push origin feature/ABC-11-order"])
 

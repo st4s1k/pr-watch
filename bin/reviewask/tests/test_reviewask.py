@@ -1,4 +1,4 @@
-"""The asking of reviewers alone, on the test kit: at Ready, one reviewer of the repo's PRs merged in the last 30 days
+"""The asking of reviewers alone, on the test kit: Ask for reviewers, one reviewer of the repo's PRs merged in the last 30 days
 when GitHub requested nobody, in turn, never a bot or you, nobody more when GitHub requested code owners, the next in
 turn when GitHub refuses one; after a push, whoever lost an approval or a change request to it asked again, once per
 push, after their comments are answered, nobody after a push that only rebased. Seconds: no install, no dashboard,
@@ -45,7 +45,7 @@ def asked(kit):
     return [call[1][-1].split("=", 1)[1] for call in kit.github.calls if call[1][:3] == ASK]
 
 
-class AtReady(unittest.TestCase):
+class AtFirstSeen(unittest.TestCase):
 
     def kit(self, answers):
         kit = Kit(answers=answers)

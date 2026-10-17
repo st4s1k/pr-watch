@@ -55,7 +55,7 @@ class Sentence(unittest.TestCase):
             (of(dict(STARTED, build="at"), step="planned"), "It starts the build.", "Its move.", "run"),
             (of(step="build"), "It builds the change, 1 of 3 criteria.", "Its move.", "run"),
             (of(step="test"), "It runs the repo's tests.", "Its move.", "run"),
-            (of(step="pr"), "It opens the draft PR.", "Its move.", "run"),
+            (of(step="pr"), "It opens the PR.", "Its move.", "run"),
             (of(step="pr", pr=PR), "Its draft PR #201 is open: the private review runs on My PRs.", "Its move.", "run"),
             (of(step="pr", pr=dict(PR, draft=False)), "PR #201 is open, on My PRs.", "Its move.", "run"),
             (of(step="pr", pr=PR, asked="Squash it?", answer="Yes"),
@@ -118,11 +118,11 @@ class Parts(unittest.TestCase):
 
     def test_the_steps_done_green_the_current_one_amber_when_yours_blue_while_it_runs(self):
         self.assertEqual(steps(of(step="plan", question="Voided only?")),
-                         [("Read", "done"), ("Plan", "you"), ("Build", ""), ("Test", ""), ("Draft PR", "")])
-        self.assertEqual(steps(of(step="read")), [("Read", "run"), ("Plan", ""), ("Build", ""), ("Test", ""), ("Draft PR", "")])
+                         [("Read", "done"), ("Plan", "you"), ("Build", ""), ("Test", ""), ("PR", "")])
+        self.assertEqual(steps(of(step="read")), [("Read", "run"), ("Plan", ""), ("Build", ""), ("Test", ""), ("PR", "")])
         self.assertEqual(steps(of(step="planned"))[1:3], [("Plan", "done"), ("Build", "you")], "Build it is yours")
         self.assertEqual(steps(of(step="test"))[2:4], [("Build", "done"), ("Test", "run")])
-        self.assertEqual(steps(of(step="pr"))[4], ("Draft PR", "run"))
+        self.assertEqual(steps(of(step="pr"))[4], ("PR", "run"))
         self.assertEqual({state for _, state in steps(of(step="pr", pr=PR))}, {"done"}, "its draft PR is open: all done")
         self.assertEqual(steps(of(dict(STARTED, state="ended"), step="build"))[2], ("Build", "you"), "Resume is yours")
 

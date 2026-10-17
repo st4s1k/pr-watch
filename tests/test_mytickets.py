@@ -3,7 +3,7 @@ it, bin/ticketfacts.py says what is on each ticket), against a stand-in Jira on 
 127.0.0.1, its own port, nothing leaves the Mac). The tab after My PRs, across both columns; its part is not in the
 page until the tab opens; the rows under their sprint's heading, then a fold per future and past sprint and the
 backlog, closed, one opened staying open as the tab draws again; your PR that names a key says so with a
-link to its card; the flow at the top turns Plan, Build and Ready; a phone keeps key, title and what happens now; no
+link to its card; the flow at the top turns Plan and Build; a phone keeps key, title and what happens now; no
 login asks you to connect Jira; Jira down keeps the last read, greyed. And what is on each ticket from the dashboard's side, alone. Skipped without Google Chrome."""
 import http.server
 import json
@@ -145,7 +145,7 @@ class MyTickets(unittest.TestCase):
 
     def test_the_flow_at_the_top_turns_its_switches_into_config_json_and_settings_log(self):
         """Item "Plan, Build and Ready: My tickets' flow runs by itself", part 2: under the line, ui/mineflow/'s
-        stepper, Plan, Build and Ready, all off, then "then My PRs: Review, Fix, Push, Merge"; each name shows its "?"
+        stepper, Plan and Build (Ready went 2026-10-17), all off, then "then My PRs: Review, Fix, Push, Merge"; each name shows its "?"
         words; a switch turns at once, through the page's act, into config.json's block "tickets" and settings.log."""
         self.addCleanup(self.box.edit_config, lambda config: config.pop("tickets", None))
         page = self.page(self.url + "#my-tickets")
@@ -154,8 +154,7 @@ class MyTickets(unittest.TestCase):
                                  f" s.querySelector('b').dataset.help, s.querySelector('input').checked,"
                                  f" s.querySelector('input').hasAttribute('data-switch')]), f.querySelector('.flowtail').textContent,"
                                  f" f.previousElementSibling === null && f.parentElement.previousElementSibling.className])({flow})"),
-                         [[["Plan", "ticket_plan", False, False], ["Build", "ticket_build", False, False],
-                           ["Ready", "ticket_ready", False, False]], "then My PRs: Review, Fix, Push, Merge", "bandnote"])
+                         [[["Plan", "ticket_plan", False, False], ["Build", "ticket_build", False, False]], "then My PRs: Review, Fix, Push, Merge", "bandnote"])
         self.assertIn("Only Start plans a ticket.", page.js("switchHelp.text('ticket_plan')"))
         page.click(".tkflow .flowstep:first-child input")
         page.wait("document.querySelector('.tkflow .flowstep').classList.contains('on')")
@@ -163,14 +162,16 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(json.loads(self.box.read("config.json")).get("tickets"), {"auto_plan": True})
         with open(os.path.join(self.box.state, "settings.log")) as log:
             self.assertIn("(dashboard: My tickets' Plan switch)", log.read().splitlines()[-1])
-        page.click(".tkflow .flowstep:nth-child(3) input")
+        page.click(".tkflow .flowstep:nth-child(2) input")
         page.wait("!document.querySelector('.tkflow .switch.busy') && document.querySelectorAll('.tkflow .flowstep.on').length === 2")
-        self.assertEqual(json.loads(self.box.read("config.json"))["tickets"], {"auto_plan": True, "auto_ready": True})
+        self.assertEqual(json.loads(self.box.read("config.json"))["tickets"], {"auto_plan": True, "auto_build": True})
         self.assertEqual(page.js("[...document.querySelectorAll('.tkflow .flowlink')].map(l => l.classList.contains('on'))"),
-                         [False, False], "lit only between two that are on: Build is off")
+                         [True], "lit between two that are on")
         page.click(".tkflow .flowstep:first-child input")
         page.wait("!document.querySelector('.tkflow .switch.busy') && document.querySelectorAll('.tkflow .flowstep.on').length === 1")
-        self.assertEqual(json.loads(self.box.read("config.json"))["tickets"], {"auto_plan": False, "auto_ready": True})
+        self.assertEqual(page.js("[...document.querySelectorAll('.tkflow .flowlink')].map(l => l.classList.contains('on'))"),
+                         [False], "lit only between two that are on: Plan is off")
+        self.assertEqual(json.loads(self.box.read("config.json"))["tickets"], {"auto_plan": False, "auto_build": True})
         self.assertEqual(page.errors(), [])
 
     def test_a_claim_says_so_in_dim_words_and_your_pr_stays_a_link(self):
@@ -251,7 +252,7 @@ class MyTickets(unittest.TestCase):
                                  ".map(b => b.textContent)]"),
                          ["API-8", "tkrow open", "It asks you one question before it plans the build. Yours to answer.",
                           ["Question", "Steps", "Repo", "Acceptance"], "Voided only, or Cancelled too?", "Your answer",
-                          [["Read ✓", "done"], ["Plan", "now you"], ["Build", ""], ["Test", ""], ["Draft PR", ""]],
+                          [["Read ✓", "done"], ["Plan", "now you"], ["Build", ""], ["Test", ""], ["PR", ""]],
                           ["1. The export is named by its date · done", "2. A second export that day gets a number"],
                           ["Open terminal", "Open in Jira", "Stop"]])
         self.assertEqual(page.js(f"{card}.querySelector('.tpart:nth-of-type(3) > div').textContent.trim()"),

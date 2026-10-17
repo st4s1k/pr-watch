@@ -54,7 +54,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the item gone from WORK.md: the pass reads main's list and builds the next item, not the shipped one; a base still
    shipping: the pass builds on it as before.
 
-3. **The board's SETTINGS card is one table: column heads once, one line per stage, switches as ○ off / ● on.** *(S · polish)*
+3. **The Errors card follows a queued bug to its end when it lands by hand or from the cloud: "fixed in v1.175.0" or "dropped", never "queued" for good.** *(S · bug)*
+   The maintainer, 2026-10-17, on four Errors lines still saying "bug queued … · queued": "bug queued where?", then
+   "yes queue" to this. All four had ended: "A running fix session gets the new pr-watch-ctl words …" fixed in
+   v1.175.0 (82e8edca, a cloud build landed by hand), "A conflict pass is refused `git merge-tree` …" and "A background
+   pass reads the ticket cut short …" fixed in v1.174.6, "A fix session reads its ticket whole when rtk …" dropped by
+   a hand WORK.md commit (84a0b1c1). devboard/hooks/reader/errors.ts follow() reads only the bug runner's queue.log
+   lines, so an item landed or dropped outside that runner stays "queued". Expected: besides queue.log, a commit on
+   origin/main whose subject is the item's title gives "fixed in <the first release tag holding it>" (or "fixed, not
+   released yet"), and a WORK.md commit on main that says "dropped" with the title start gives "dropped"; read once per
+   board refresh from git log, not per line. Tests first in the board's errors reader tests: each of the four cases
+   above from fixture commits and tags, and a title still in WORK.md's Bugs stays "queued".
+
+4. **The board's SETTINGS card is one table: column heads once, one line per stage, switches as ○ off / ● on.** *(S · polish)*
    The maintainer, 2026-10-16, on the SETTINGS card ("this can be better arranged, oneline warps and no colors, give me
    a better mockup, professional"), then "A" to mockup A: specs/settings-card-mockup.png (the upper card).
    Expected: heads MODEL, EFFORT, WORKFLOWS, CLOUD once, under the card's title; each runner (Queue runner, Bug runner,
@@ -67,7 +79,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: the card's text has the four heads once; each runner has a plan and a build line; Cloud shows for the queue
    and bug runners too; no line wider than 80 columns.
    Confirmed: "A" (2026-10-16, to specs/settings-card-mockup.png, mockup A).
-4. **The app's queue and bug runners can build their items in a cloud session, each by its own switch, off by default.** *(M · feature)*
+5. **The app's queue and bug runners can build their items in a cloud session, each by its own switch, off by default.** *(M · feature)*
    The tools runner does it since 5c78b9a9 (runner/ts/cloud.ts, cloudworld.mjs; specs/cloud-builds.md). The app's two
    runners (dev/run-queue.sh) have the cloud setting in state/sessions.json but do not read it ("Left" in the spec).
    The maintainer, 2026-10-16: "yes" to the runners building in the cloud until the included credit expires
@@ -76,7 +88,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    SETTINGS card gets the cloud switch for both lanes, each off by default; off, the lane builds on this Mac as today
    (the maintainer, 2026-10-17: "I want it to be optional toggle, off by default"). Tests: as the tools runner's (cloud.test.mjs,
    cloudworld.test.mjs) for each lane.
-5. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
+6. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
    Pinned: right after "The tools runner builds its items in a cloud session; this Mac checks, merges and releases them."
    The maintainer, 2026-10-16: "yes". The cloud trial's report: on unchanged main on Linux, the type check cannot run
    (devboard/tsconfig.json extends .claude-plugin/types/, which the Linux Claude Code install does not have), 24
@@ -89,7 +101,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    the temp-folder check ignores Node's compile cache.
    Tests: check.sh in a Linux cloud session on main says ALL BOARD CHECKS PASSED; on this Mac the same tests still run.
 
-6. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+7. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -111,7 +123,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-7. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+8. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -124,7 +136,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;
    the even line; a week with nothing left for builds says "builds wait until Mon 08:00".
    Pinned: after "Builds may use: one dropdown holds every usage control"
-8. **A paused build's In flight card stops its clock: "paused · 22 min built", not "building · 1178 min".** *(S · bug)*
+9. **A paused build's In flight card stops its clock: "paused · 22 min built", not "building · 1178 min".** *(S · bug)*
    The maintainer, 2026-10-17: "build is paused why does it show 1178 min building?", then "not priority" to queueing it.
    Pinned: last (the maintainer: "not priority").
    The tools build paused at 15:33 after 22 minutes still showed "building since 15:11 · 1178 min" the next day: the

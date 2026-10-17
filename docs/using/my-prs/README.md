@@ -502,6 +502,9 @@ cut, whole in its hover).
   writes, per file, what each changed and a suggested resolution, under the red line (Settings → Reviews: Suggest
   how to resolve conflicts with main, on by default). Only here: nothing goes to GitHub. Once per conflict; it goes
   when the conflict does. Copy as prompt adds it.
+- **Solve** on the conflict's row sends it to the PR's session to rebase, fix and push; with nobody on it, PR Watch's
+  own session takes it. With **Solve conflicts by itself** on (Settings → My PRs, on by default) PR Watch presses it
+  for you, once per main and PR head, and Auto-rebase's skip for that conflict tells the session no second line.
 
 - Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
   is 3f2c1d0."*, and *"Conflicts with main in: ..."* when there are, with the suggested resolution when there is

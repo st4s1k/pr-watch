@@ -1,7 +1,9 @@
 """Step 5 of the watcher's check (bin/pr-watchd.py), after its reads and the review starts: your own PRs' automatic
 steps, repo by repo: Auto-rebase (bin/rebase/: each PR of yours behind main rebased and pushed, one at a time,
 never one a private review runs on now), then Merge (bin/automerge/: each one ready merged), then Ask again after
-fixes (bin/reviewask/: whoever lost an approval or a change request to a push asked again). Each only while its
+fixes (bin/reviewask/: whoever lost an approval or a change request to a push asked again), then Solve conflicts by
+itself (bin/solveconflict.py: each PR of yours in conflict with main handed to its session, once per main and head).
+Each only while its
 switch is on (as config.json says now), all inside the working hours (automatic work), not shut down (also asked
 before each repo and each rebase), in a repo whose look worked and where gh posts as you. Never stops the cycle: a
 failure is one error record. Each push or skip of Auto-rebase goes to the PR's ticket's session in one line
@@ -18,6 +20,7 @@ from automerge import api as automerge  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from reviewask import api as reviewask  # noqa: E402
 import rebasetell  # noqa: E402
+import solveconflict  # noqa: E402
 import stackhand  # noqa: E402
 
 rebasetell.register(prwatch.HOST)                      # each push or skip: one line to the PR's ticket's session
@@ -25,7 +28,8 @@ stackhand.register(prwatch.HOST)                       # a stacked move's confli
 
 FIX_HINTS = {"auto-rebase": "Nothing was pushed. It is tried again at the next check.",
              "auto-merge": "Nothing was merged. It is tried again at the next check.",
-             "ask-again": "Nobody more was asked. It is tried again at the next check."}
+             "ask-again": "Nobody more was asked. It is tried again at the next check.",
+             "solve-conflicts": "Nothing was handed. It is tried again at the next check."}
 
 
 def run(config, rebases, ran_ok, full_list, stop, swapped):
@@ -35,13 +39,13 @@ def run(config, rebases, ran_ok, full_list, stop, swapped):
     if stop():
         return
     settings = prwatch.reread(config)
-    rebasing, merging, asking = steps(settings)
+    rebasing, merging, asking, solving = steps(settings)
     hours = prwatch.working_hours(settings, prwatch.clock().astimezone())
-    if not (rebasing or merging or asking) or not hours["active"]:
+    if not (rebasing or merging or asking or solving) or not hours["active"]:
         return
     listing = background.listing(config)
     import cardread                                    # the cards this check wrote: Merge's and Ask again's facts
-    cards = cardread.load(config)["repos"] if merging or asking else {}
+    cards = cardread.load(config)["repos"] if merging or asking or solving else {}
     watched = {entry["name"] for entry in settings["repos"]}   # as now: a repo taken out meanwhile is left alone
     for repo in config["repos"]:                       # each repo read in full: its PRs no longer open are forgotten
         name = repo["name"]
@@ -54,11 +58,13 @@ def run(config, rebases, ran_ok, full_list, stop, swapped):
             guarded(settings, "auto-merge", name, swapped, lambda: merge_repo(settings, repo, cards.get(name), listing))
         if asking and not stop():
             guarded(settings, "ask-again", name, swapped, lambda: ask_repo(settings, repo, cards.get(name)))
+        if solving and not stop():
+            guarded(settings, "solve-conflicts", name, swapped, lambda: solve_repo(settings, repo, cards.get(name)))
 
 
 def steps(settings):
-    """(Auto-rebase on, Merge on, Ask again after fixes on), as config.json says now."""
-    return rebase.on(settings), automerge.on(settings), reviewask.again_on(settings)
+    """(Auto-rebase on, Merge on, Ask again after fixes on, Solve conflicts by itself on), as config.json says now."""
+    return rebase.on(settings), automerge.on(settings), reviewask.again_on(settings), solveconflict.on(settings)
 
 
 def guarded(settings, source, name, swapped, step):
@@ -107,3 +113,11 @@ def ask_repo(settings, repo, cards):
     records = automerge.records(settings["state_dir"])
     prs = [mergefacts.asking(settings, repo, pr) for pr in cards.get("mine") or [] if not merged_now(records, repo, pr)]
     reviewask.again(prwatch.HOST, settings, repo, prs)
+
+
+def solve_repo(settings, repo, cards):
+    """Solve conflicts by itself in one repo, from the cards this check read of it (none, or kept: nothing)."""
+    if not read_cards(cards):
+        return
+    for pr in cards.get("mine") or []:
+        solveconflict.by_itself(settings, repo["name"], pr)

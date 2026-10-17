@@ -96,7 +96,8 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     check("review_level", level)
     clean["auto_approve"] = bool(given("auto_approve"))
     clean.update({key: given(key) is not False for key in ON_BY_DEFAULT})   # on by default
-    for key in ("auto_rebase", "auto_fix", "auto_push", "ask_again", "post_every_reply"):   # My PRs': left out, default
+    for key in ("auto_rebase", "auto_fix", "auto_push", "ask_again", "post_every_reply",   # My PRs': left out, default
+                "solve_conflicts"):
         switch = raw[key] if isinstance(raw.get(key), dict) else {}
         clean[key] = {part: given(part, switch, DEFAULTS[key]) is True for part in DEFAULTS[key]}
     groups, rules, problem = review_rules(raw)

@@ -16,7 +16,7 @@ A story's other subtask, while its session holds the story (starts.holds()), wai
 "waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR is
 open. The tab's Start is a story's (storystart.py): it calls start() on each of its To Do subtasks of yours. A session
 that ended, or a start that never finished, is found as the tab draws and after each check (sweep()): its row has
-Resume."""
+Resume; one whose window ended by itself ("crashed") is resumed once by Plan (autoplan.py)."""
 from __future__ import annotations
 
 import os
@@ -171,9 +171,9 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
             pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
     except ValueError as failure:
         return 409, no(str(failure))
-    told = {name: held[name] for name in ("build", "builtFor", "moved", "from", "after", "afterPr")
+    told = {name: held[name] for name in ("build", "builtFor", "moved", "from", "after", "afterPr", "autoResumed")
             if again and name in held}                    # Build it said before, the Jira move made (a Resume makes
-                                                          # none again);
+                                                          # none again), Plan's one resume;
                                                           # a move's old session, its start not done; the subtask
                                                           # before, its own worktree and its PR's branch
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
@@ -189,8 +189,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
         return 409, no(f"PR Watch's session is on {story} already")
     os.makedirs(work.folder(state_dir, key), exist_ok=True)
     acts.launch(config, story)
-    host.log(state_dir, f"{key}: {'Resume' if again else STARTED[auto]} on My tickets: PR Watch starts its session "
-                        f"in {repo} ({why})")
+    host.log(state_dir, f"{key}: {'Resume by itself' if again and auto else 'Resume' if again else STARTED[auto]} on "
+                        f"My tickets: PR Watch starts its session in {repo} ({why})")
     return 200, {"ok": True}
 
 
@@ -254,13 +254,14 @@ def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT
 
 
 def sweep(host: Host, state_dir: str, acts: Acts) -> None:
-    """Each session that ended is kept "ended" with how; each start not done STARTING after Start, "failed". One line
-    in actions.log each."""
+    """Each session whose window ended is kept "ended" and "crashed" (no Stop or merge settled it first: stop.py,
+    mergedend.py and subtasks.py settle the record before they close the window) with how; each start not done
+    STARTING after Start, "failed". One line in actions.log each."""
     config, now = config_of(host, state_dir), host.clock()
     for story, record in starts.kept(state_dir).items():
         if record.get("state") == "started":
             how = acts.ended(config, record)
-            change = {"state": "ended", "error": how} if how else None
+            change = {"state": "ended", "error": how, "crashed": True} if how else None   # nobody ended it
         elif record.get("state") == "starting" and now >= clock.parse_stamp(record["at"]) + STARTING:
             change = {"state": "failed", "error": "its start did not finish"}
         else:

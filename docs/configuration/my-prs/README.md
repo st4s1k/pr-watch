@@ -18,6 +18,15 @@ default too.
 
 Key `auto_fix.new_prs`, default `true`.
 
+### Solve conflicts by itself
+
+A PR of yours in conflict with main goes to its session to rebase, fix the conflicts and push, as **Solve** on its
+card does, once per main and PR head. With nobody of yours on the ticket, PR Watch's own session takes it. Its review
+follows the push. Auto-rebase's skip for that conflict then tells the session no line of its own: Solve's message
+says it. Off: a conflict waits for your **Solve**.
+
+Key `solve_conflicts.on`, default `true`.
+
 ### Ask again after fixes
 
 When a push to a PR of yours loses someone's approval or change request, PR Watch asks them to review again on

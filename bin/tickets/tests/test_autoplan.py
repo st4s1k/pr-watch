@@ -221,6 +221,42 @@ class Plan(Setup):
         self.plan()
         self.assertEqual(self.acts.launched, [(self.state, "ABC-7")])
 
+    def test_a_session_that_ended_by_itself_is_resumed_once_not_twice(self):
+        self.rows(inside("ABC-8"))
+        self.flow()
+        self.hold(running("ABC-8", state="ended", error="exited with status 1", crashed=True))
+        self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-8")])
+        kept = starts.kept(self.state)["ABC-8"]
+        self.assertEqual((kept["state"], kept["autoResumed"], kept["auto"]),
+                         ("starting", "2026-10-06T10:00:00Z", "plan"))
+        self.assertEqual(self.kit_.lines, [f"ABC-8: Resume by itself on My tickets: PR Watch starts its session in api "
+                                           f"({pick.ONLY})"])
+        self.hold({"ABC-8": dict(kept, state="ended", crashed=True, error="exited with status 1")})
+        self.plan()
+        self.assertEqual(len(self.acts.launched), 1, "a second end is yours to Resume")
+        self.assertEqual(start.start(self.kit_, self.state, lambda config: {}, self.acts, "ABC-8")[0], 200)
+        self.assertIn("autoResumed", starts.kept(self.state)["ABC-8"], "your Resume keeps the mark: still once")
+
+    def test_a_session_you_stopped_or_that_merged_is_not_resumed(self):
+        self.rows(inside("ABC-7"), inside("ABC-8"))
+        self.flow(at_once=4)
+        self.hold({**running("ABC-7", state="ended", error="stopped", byYou=True, crashed=True),
+                   **running("ABC-8", state="ended", error="its PR merged")})
+        self.plan()
+        self.assertEqual(self.acts.launched, [])
+
+    def test_a_session_that_ended_waits_for_a_free_place_while_before_its_pr(self):
+        self.rows(inside("ABC-7"), inside("ABC-8"))
+        self.flow()
+        self.hold({**running("ABC-7"), **running("ABC-8", state="ended", error="exited", crashed=True)})
+        self.plan()
+        self.assertEqual(self.acts.launched, [], "ABC-7 holds the one place")
+        self.assertNotIn("autoResumed", starts.kept(self.state)["ABC-8"], "not marked: it is tried at the next check")
+        work.step(self.state, "ABC-7", "pr", self.kit_.clock())
+        self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-8")])
+
     def test_the_rows_say_queued_1st_with_no_start(self):
         self.rows(inside("ABC-6"), inside("ABC-7"), inside("ABC-8"))
         self.flow(at_once=2)

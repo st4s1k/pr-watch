@@ -15,6 +15,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(REPO, "bin"))
+import minesteps  # noqa: E402
 import solveconflict  # noqa: E402
 import takeover  # noqa: E402
 from handed import api as handed  # noqa: E402
@@ -101,6 +102,38 @@ class Solve(unittest.TestCase):
             with mock.patch.object(solveconflict.rebase, "conflict_card", return_value=dict(CONFLICT, main="1234567")):
                 solveconflict.solve(self.config, "api", moved, T0, sessions=[OURS])
         self.assertEqual(len(self.hands), 2)
+
+    def test_by_itself_solves_once_with_the_switch_on_not_off(self):
+        config = dict(self.config, solve_conflicts={"on": False})
+        with self.chosen([OURS]):
+            self.assertEqual(solveconflict.by_itself(config, "api", PR, T0, sessions=[OURS]), None)
+            self.assertEqual(self.hands, [], "off: a conflict waits for your Solve")
+            config = dict(self.config)                                   # on by default
+            solveconflict.by_itself(config, "api", PR, T0, sessions=[OURS])
+            self.assertEqual(len(self.hands), 1)
+            change = solveconflict.devtell.of(config, "api", 230)[solveconflict.SAID]["id"]
+            handed.mark(self.state, "api", 230, change, did="rebased")
+            solveconflict.by_itself(config, "api", PR, T0, sessions=[OURS])
+            self.assertEqual(len(self.hands), 1, "once per main and head, also after its change is done")
+            moved = dict(PR, behindMain=dict(PR["behindMain"], main="1234567890"))
+            with mock.patch.object(solveconflict.rebase, "conflict_card", return_value=dict(CONFLICT, main="1234567")):
+                solveconflict.by_itself(config, "api", moved, T0, sessions=[OURS])
+        self.assertEqual(len(self.hands), 2, "a new main hands again")
+        stacked = dict(PR, number=231, behindMain={"branch": "feature/x", "main": None, "conflicts": True})
+        with mock.patch.object(solveconflict.rebase, "conflict_card", return_value=dict(CONFLICT, main="")):
+            solveconflict.by_itself(config, "api", stacked, T0, sessions=[OURS])
+        self.assertEqual(len(self.hands), 2, "a PR built on another is the stack's, not Solve's")
+        with open(os.path.join(self.state, "actions.log")) as log:
+            self.assertIn("api #230: Solve by itself: api #230: its conflict to", log.read())
+
+    def test_the_watchers_step_solves_each_conflicting_pr_of_the_fresh_cards_only(self):
+        with self.chosen([OURS]):
+            minesteps.solve_repo(self.config, {"name": "api"}, {"mine": [PR], "stale": True})
+            self.assertEqual(self.hands, [], "cards kept from an earlier check: nothing")
+            minesteps.solve_repo(self.config, {"name": "api"}, {"mine": [PR]})
+            minesteps.solve_repo(self.config, {"name": "api"}, {"mine": [PR]})
+        self.assertEqual(len(self.hands), 1)
+        self.assertEqual(minesteps.steps(dict(self.config, solve_conflicts={"on": False}))[3], False)
 
 
 if __name__ == "__main__":

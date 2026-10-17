@@ -9,8 +9,9 @@ The line is a message of the PR's thread from pr-watch (thread.REBASE), carried 
 only with the PR's Auto-fix on (Auto-fix's rule: off, pr-watch tells nothing by itself), never to a session you
 stopped telling or that said the PR is not its, nowhere when the ticket has no session. It asks no answer
 (devtell.carried()): no ack, no clock. A skip is not told while PR Watch's own fixer has the ticket (Auto-fix started
-it): its skill, pr-fix, never rebases on main. One line per (main head, PR head) and outcome, as Auto-rebase tries
-once: a push after a skip at the same heads (Rebase now) is told; tell.json's "rebase" keeps the last one said.
+it): its skill, pr-fix, never rebases on main. Nor a skip for a conflict with main while "Solve conflicts by itself"
+is on (solveconflict.py hands the conflict to the session in Solve's own message). One line per (main head, PR head)
+and outcome, as Auto-rebase tries once: a push after a skip at the same heads (Rebase now) is told; tell.json's "rebase" keeps the last one said.
 
 Why: a ticket's session, 2026-10-13: Auto-rebase and its own rebase raced twice for one branch, and its push lost the
 lease, because nothing told it pr-watch had done it.
@@ -25,6 +26,7 @@ sys.path.insert(0, HERE)
 import devtell  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
+import solveconflict  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from thread import api as thread  # noqa: E402
 import ticketsession  # noqa: E402
@@ -45,13 +47,20 @@ def fixer_skip(config, repo_name, number, result):
         (ticketsession.current(config, repo_name, number) or {}).get("claimed") == ticketsession.STARTED
 
 
+def conflict_solved(config, result):
+    """True for a skip for a conflict with main while Solve by itself is on: Solve's message tells the session. A
+    conflict with the PR it is built on (a parent that moved or was fixed) is not Solve's."""
+    return result.get("state") == "skipped" and result.get("why") == "conflicts" \
+        and (result.get("parent") or {}).get("kind") not in rebase.STACKED and solveconflict.on(config)
+
+
 def tell(config, repo, number, result, now):
     """The hook: the result's line in the PR's thread for its ticket's session, with the PR's Auto-fix on, once per
     outcome(). Never raises: the rebase is done and kept already."""
     try:
         repo_name, text = repo["name"], rebase.session_line(result, rebase.on(config))
         if not text or not myprs.auto_fix_on(config, repo_name, number) \
-                or fixer_skip(config, repo_name, number, result):
+                or fixer_skip(config, repo_name, number, result) or conflict_solved(config, result):
             return
         if devtell.of(config, repo_name, number).get(SAID) == outcome(result):
             return

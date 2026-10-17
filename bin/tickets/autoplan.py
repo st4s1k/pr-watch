@@ -6,6 +6,8 @@ by one: its session takes them one at a time. It goes in the order of the tab's 
 first, then Jira's rank. It starts one while fewer than Sessions at once (flow.at_once()) of its sessions plan or
 build (busy(): one per story). A session counts from its start until its draft PR (step "pr"), also while it asks
 you or waits for Build it. The others wait, and their row says "Queued · 1st" (queued()).
+A session whose window ended by itself (a crash, a restart of the Mac: "crashed", with no Stop or merge) on a ticket
+still yours is resumed once, by resumable(); a second end is yours to Resume.
 What Plan leaves to you: a ticket PR Watch's session worked on before (its folder: it ended, failed or you stopped it),
 yours to Resume; a story whose session ended on a subtask still open, or could not start on one still To Do (Resume or
 Start it first). A story PR Watch's session holds takes its new subtasks into its waiting line, and no session. A
@@ -94,6 +96,15 @@ def candidates(state_dir: str, kept: dict, found: dict) -> list:
     return [(story, waits, keys) for _, _, story, waits, keys in sorted(listed)]
 
 
+def resumable(state_dir: str, kept: dict) -> list:
+    """[(story, record)] of the sessions that ended by itself and were not resumed by Plan yet, on a ticket still yours
+    in the Jira read `kept`: not one you stopped, not one that merged."""
+    open_keys = {row["key"] for row in search.not_done(kept.get("rows") or [])}
+    return [(story, record) for story, record in starts.kept(state_dir).items()
+            if record.get("state") == "ended" and record.get("crashed") and not record.get("autoResumed")
+            and not record.get("byYou") and record.get("key") in open_keys]
+
+
 def usable(config: dict, kept: dict) -> bool:
     """True when Plan is on and the Jira read is the config's site's and worked last time."""
     return flow.on(config, flow.PLAN) and kept.get("site") == read.site_of(config) and not kept.get("failedAt")
@@ -125,6 +136,14 @@ def plan(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.Act
             # refused (someone is on it now, or it left To Do): it holds Plan no more
             starts.settle(state_dir, story, stuck, {name: value for name, value in stuck.items() if name != "auto"})
         return
+    for story, record in resumable(state_dir, kept):      # once: the mark stays on every later Resume
+        said = work.record(state_dir, record["key"])
+        counts = said.get("step") != work.PUSH and not said.get("stopped")      # as busy() counts
+        if counts and room <= 0:
+            continue
+        starts.settle(state_dir, story, record, dict(record, autoResumed=host.clock().strftime(clock.STAMP)))
+        status, _ = start.start(host, state_dir, on, acts, record["key"], auto=AUTO)
+        room -= status == 200 and counts
     for story, waits, keys in candidates(state_dir, kept, who.facts(state_dir, on(config))):
         if not waits and room <= 0:
             continue

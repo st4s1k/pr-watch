@@ -7,8 +7,12 @@ of yours on the ticket, PR Watch's own session takes it (as Auto-fix starts it, 
 turned on and the 10 min wait for a claim skipped), its push following the PR's Auto-push. Once per (main, PR head):
 a second press while it is on it hands nothing. The row says who has it: card().
 
+With the switch "Solve conflicts by itself" on (by default), My PRs' check does the press itself on each PR of yours in
+conflict with main (by_itself()), once per (main, PR head) even after its change is done; off, a conflict waits for
+your Solve.
+
 Why: the maintainer, 2026-10-13, "I think your picks are reasonable" (Solve sends the conflict to your session to
-rebase and fix).
+rebase and fix); the same day, "a conflict with main is solved by itself" (the flow's thought experiment).
 """
 import os
 import sys
@@ -27,6 +31,7 @@ from handed import api as handed  # noqa: E402
 from health import api as health  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 
+KEY = "solve_conflicts"                                # settings: {"on": bool}, on by default
 SAID = "solve"                                         # tell.json: {key: "<main>@<head>", id: its change, at}
 BY = "Solve"                                           # who hands it, on the card and in the message
 WHY = "Solve on its My PRs card"
@@ -35,6 +40,11 @@ FILES = " It conflicts in {files}."
 NOTES = " The conflict pass's notes per file: {notes}"
 OWN = "PR Watch's own session"
 FIX_OFF = "; no session of yours on it, and Fix is off in My PRs' flow: open a session on it"
+
+
+def on(config):
+    """True unless the switch "Solve conflicts by itself" is turned off."""
+    return (config.get(KEY) or {}).get("on") is not False
 
 
 def conflict_of(config, repo_name, pr):
@@ -108,3 +118,15 @@ def solve(config, repo_name, pr, now=None, sessions=None):
     if there:
         return True, f"{repo_name} #{number}: its conflict to {health.label(there[0], 'your session')}"
     return True, f"{repo_name} #{number}: its conflict handed" + own_session(config, repo_name, number, review, now)
+
+
+def by_itself(config, repo_name, pr, now=None, sessions=None):
+    """My PRs' check: Solve on the PR's conflict with main when the switch is on and this (main, head) was not handed
+    before; a PR built on another (no main head: its conflict is the stack's, bin/stackhand.py) is left. One line in
+    actions.log when it hands."""
+    conflict = conflict_of(config, repo_name, pr) if on(config) else None
+    key = conflict and f"{conflict['main']}@{pr['head']}"
+    if not conflict or not conflict["main"] or (devtell.of(config, repo_name, pr["number"]).get(SAID) or {}).get("key") == key:
+        return
+    ok, said = solve(config, repo_name, pr, now, sessions)
+    prwatch.log_action(config["state_dir"], f"{repo_name} #{pr['number']}: Solve by itself: {said}")

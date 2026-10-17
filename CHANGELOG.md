@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### With the flow on, a session that stopped is started again once, and a conflict with main is solved by itself
+- **Added** With Plan on, a ticket session that ended by itself, such as a crash or a restart of the Mac, is started
+  again once. A second end, a session you stopped and one whose PR merged stay yours to Resume.
+- **Added** A new switch, Solve conflicts by itself (`solve_conflicts.on`, Settings → My PRs, on by default). A PR of
+  yours in conflict with main goes to its session as Solve does, once per main and PR head. Off: a conflict waits for
+  your Solve.
+- **Changed** With that switch on, Auto-rebase's skip for a conflict with main tells the session no rebase line.
+  Solve's message already says it.
+
 ## v1.177.4 · 2026-10-17
 
 ### Docker in PR Watch's sessions asks nothing

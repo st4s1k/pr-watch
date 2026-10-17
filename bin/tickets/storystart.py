@@ -5,7 +5,8 @@ session, the others wait for its PR, as before (start.py, subtasks.py). Resume g
 that ended, or could not start, on a subtask still open starts again; refused, nothing else starts. A ticket of yours
 with no subtasks at all starts as itself; a story with subtasks, none of them yours and open, or a story someone else
 has, starts nothing: its row has no Start (family.held()). My tickets' Plan starts a story the same way, on the
-subtasks it may take (autoplan.py), and never resumes: a session that ended is yours to Resume."""
+subtasks it may take (autoplan.py), and resumes only once a session that ended by itself (autoplan.py); any other is
+yours to Resume."""
 from __future__ import annotations
 
 import sys

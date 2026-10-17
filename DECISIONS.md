@@ -2694,6 +2694,13 @@ shipped is in `CHANGELOG.md`.
   Why: the cap was Claude's addition, never asked for; the maintainer, 2026-10-13, on a ticket with no points waiting
   for Build it with Build on: "what's up with that points bs, did I ask for it?", then "why is it waiting for build
   it?".
+  Then (2026-10-17) Plan resumes a session whose window ended by itself (a crash, a restart of the Mac: the record
+  says "crashed", which only the sweep sets) once, on a ticket still yours; a second end, Stop, a merge or a failed
+  start stay yours to Resume. The mark `autoResumed` rides on every later Resume, so once holds. It counts as a place
+  while the ticket is before its draft PR. Old records have no mark and are never resumed.
+  Why: the maintainer, 2026-10-13: "as soon as a ticket is assigned to me, my tickets flow enabled starts everything
+  ... until it waits for an approval, and then it merges on its own without me doing anything"; "consistency and
+  congruency is key".
 - **Your instructions: your own files, skills and texts come on top of pr-implement; the guard stays above them.**
   Settings › Tickets, at its top: a plain list (no pills) of where (Every repo or one repo), kind (File, Skill, Text),
   the value, Edit and ×; then Add a file, Add a skill, Add text, and the guard's line. Kept in
@@ -3373,6 +3380,13 @@ shipped is in `CHANGELOG.md`.
   starts it. The row then says who is on it.
   Why: the maintainer, 2026-10-13: "I think your picks are reasonable" (Solve sends it to your session to rebase and
   fix). The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.
+  Then (2026-10-17) Solve conflicts by itself (`solve_conflicts.on`, Settings › My PRs, on by default): at each check,
+  Solve is pressed for each PR of yours in conflict with main, once per (main, PR head), even after its change is done
+  (bin/minesteps.py). Auto-rebase's skip for a conflict with main then tells the session no rebase line, as Solve's
+  message says it (the gate in bin/rebasetell.py); a dirty checkout or a conflict under another PR is still told.
+  Off: a conflict waits for your Solve. Why: the maintainer, 2026-10-13: "as soon as a ticket is assigned to me ...
+  fixed so the issues and comments it encounters until it waits for an approval, and then it merges on its own".
+  The page grows 920 bytes (the setting, its tour stop): `dashboard_bytes` raised by that much.
 - **A PR's number sits in a column of its own right after the title, on every PR row and card**: a one-line row is
   the caret, the title, "#97 ↗" (62 px, tabular figures, the same in every band so the numbers line up), the repo's
   name (84 px, cut only past it), the state, the time. A two-line row and an opened card put "#97 ↗" on the title's

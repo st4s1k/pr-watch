@@ -3533,7 +3533,7 @@ class Pages(unittest.TestCase):
                         "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
-            "mine": ["auto_fix.new_prs", "ask_again.on", "post_every_reply.on", "auto_merge.method"],
+            "mine": ["auto_fix.new_prs", "solve_conflicts.on", "ask_again.on", "post_every_reply.on", "auto_merge.method"],
             "tickets": ["instrField", "tickets.in_progress_at_start", "tickets.ask_reviewers", "tickets.testing_statuses",
                         "tickets.at_once", "mySessionField"],
             "repos": ["repoField", "reference_repos", "rulesField"],

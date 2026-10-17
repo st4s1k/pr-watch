@@ -41,6 +41,7 @@ DEFAULTS: Dict[str, Any] = {
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
     "auto_rebase": {"on": False}, "auto_fix": {"on": True, "new_prs": True},   # My PRs' title switches; new_prs:
     "auto_push": {"on": True},                          # New PRs start with Fix on (bin/myprs/autofix.py)
+    "solve_conflicts": {"on": True},                    # Solve conflicts by itself, My PRs (bin/solveconflict.py)
     "ask_again": {"on": True},                          # Ask again after fixes, Settings › My PRs (bin/reviewask/)
     "post_every_reply": {"on": True},                   # Post every reply, Settings › My PRs (teamcomments/readback.py)
 }

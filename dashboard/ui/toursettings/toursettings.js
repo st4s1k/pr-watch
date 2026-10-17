@@ -51,6 +51,7 @@ const tourSettingsChapter = (() => {
         "Each kind of session's model and effort. Default: what Claude Code uses."]]),             // them, taller than a phone
     ...section("mine", "My PRs.", "What happens to your own PRs by itself.", [
       [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours gets its Auto-fix on, so it is fixed by itself."],
+      [field("solve_conflicts.on"), "Solve conflicts.", "A conflict with main goes to the PR's session by itself."],
       [field("ask_again.on"), "Ask again after fixes.", "A push that loses someone's approval asks them to review again."],
       [field("post_every_reply.on"), "Post every reply.", "Your session's replies that change nothing go up by themselves too."],
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),

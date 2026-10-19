@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A message that timed out goes again by itself
+
+- **Fixed** A message to a session that got "no answer in 120 s" now goes again by itself once that session is idle.
+  Before, it waited until you pressed Tell again, and the PR showed as stuck. It goes once more only: a second
+  timeout waits for Tell again. A busy or gone session, and any other failure, stay as they were.
+
 ## v1.196.1 · 2026-10-19
 
 ### Fixed old moves staying open on a PR's card

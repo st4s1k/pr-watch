@@ -615,6 +615,37 @@ class Carry(unittest.TestCase):
         self.assertIn("2 open findings", self.sent[1][1], "what did not reach it, the open findings first")
         self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "sent")
 
+    def test_a_message_that_timed_out_goes_again_once_its_session_is_idle_and_only_once(self):
+        """Seen 2026-10-19: "claude: no answer in 120 s" left three PRs stuck until Tell again. A timeout is no
+        lasting cause: at the next look, a session listed idle gets it again (once); busy, it waits."""
+        self.answer = ("failed", "claude: no answer in 120 s")
+        self.found = [session("API-12", busy=True)]
+        self.run_once()
+        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "failed")
+        self.assertEqual(self.due(T0 + timedelta(minutes=1)), [], "busy: it waits")
+        self.found = [session("API-12")]
+        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [("api", 199)], "idle now: a run")
+        self.answer = ("sent", "")
+        thread.release(self.config["state_dir"], "api", 199)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "sent", "the stuck line is gone")
+
+    def test_a_timeout_that_times_out_again_is_not_sent_a_third_time(self):
+        self.answer = ("failed", "claude: no answer in 120 s")
+        self.run_once()
+        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [("api", 199)])
+        thread.release(self.config["state_dir"], "api", 199)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(self.due(T0 + timedelta(minutes=4)), [], "once only")
+
+    def test_a_failure_that_is_no_timeout_is_not_sent_again_though_its_session_is_idle(self):
+        self.answer = ("failed", "the messenger did not start")
+        self.run_once()
+        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [])
+        self.assertEqual(len(self.sent), 1)
+
     def test_tell_again_goes_to_the_sessions_newest_process_under_its_new_name(self):
         """#74's "Tell API-12 again" went to the old name and failed the same way: the old window, still named
         API-12, was taken for the session. It goes to the process updated last, under the name it has there."""

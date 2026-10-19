@@ -130,12 +130,13 @@ pass at once.
 review, recheck, your first private review, your private recheck, description-only, conflict, failing-check,
 answering your session).
 
-- Passed to `claude` as `--model` and `--effort`; Default passes none: what Claude Code uses when you open it, named
-  in the list ("Default (Opus 5.5)", "Default (Extra high)": the effort the row's model gets, as Claude Code keeps
-  one per model). Default for every kind, model and effort.
+- Passed to `claude` as `--model` and `--effort`; Default passes none: what Claude Code uses when you open it, the
+  model list is Claude Code's `/model` list: Default (recommended), Opus, Fable, Sonnet, Haiku, each with its
+  version and line in the open list; the effort's Default says the effort the row's model gets ("Default (Extra
+  high)", as Claude Code keeps one per model). Default for every kind, model and effort.
 - The kind is decided as the session starts; a reopened session keeps its pass's kind; one reopened to answer
   your session is that kind. Its model shows on its card and in Sessions.
-- Sonnet or a lower effort uses less of your plan; Opus or a higher effort finds more in large or tricky PRs.
+- Sonnet, Haiku or a lower effort uses less of your plan; Opus, Fable or a higher effort finds more in large or tricky PRs.
 - Activity's **Models this week**: per kind and model, the passes, new findings a pass (your private reviews), the
   findings a later pass raised on code it had read (missed: a new finding on a file the PR did not change since that
   pass, `bin/passfound.py`), and the use in units a pass and its share. PR Watch cannot read your plan's 5-hour

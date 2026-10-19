@@ -12,6 +12,7 @@
   .dd [role=option] { padding: 7px 8px; border-radius: 9px; overflow-wrap: anywhere; }   /* wraps only once the window caps it */
   .dd [role=option].at { background: var(--grey-bg); }
   .dd [role=option].now { color: var(--hl); font-weight: 650; }
+  .dd .dd-line { color: var(--muted); font-weight: 450; }
   .dd [role=option].off { color: var(--muted); font-style: italic; font-weight: 450; }
   .dd-none { padding: 7px 8px; color: var(--muted); font-style: italic; white-space: nowrap; }
   .dd-frame { display: inline-block; vertical-align: top; }

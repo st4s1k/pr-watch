@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings' model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku, each with its version and its line
+
+- **Added** Every "Model per review" list now offers Default (recommended), Opus, Fable, Sonnet and Haiku, in the
+  order `/model` lists them. The box shows the name. The open list adds each model's version and line, for example
+  "Opus · Opus 5.5 · Best for everyday, complex tasks".
+- **Changed** A version comes from a session PR Watch started on that model. Else it comes from Claude Code's own
+  cache in `~/.claude.json`, else from a table shipped with each release. Nothing is fetched from the network.
+
 ## v1.180.0 · 2026-10-17
 
 ### Settings has a GitHub tab; Save and Undo last save keep Settings open

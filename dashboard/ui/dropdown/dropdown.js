@@ -3,8 +3,8 @@
 // 2026-10-09: "this way we have more control and don't rely on macos"). The list is as wide as its widest choice, at
 // most the window; it scrolls past about 10 rows; a screen reader reads it as a listbox. Its control keeps the focus:
 // ui/dropdown/dropopen.js opens the list under it, places it and takes the keys. A picker's choices live in its
-// data-choices, so markup drawn as text carries them ([{value, label, word?, title?, off?}]: title its hover words,
-// off a row that cannot be picked); a typed field's come from a named list (list()), the same for every field that
+// data-choices, so markup drawn as text carries them ([{value, label, line?, word?, title?, off?}]: line the words after
+// its name in the open list, title its hover words, off a row that cannot be picked); a typed field's come from a named list (list()), the same for every field that
 // names it. esc: common.js ----------
 const dropdown = (() => {
   const {html, render} = htmPreact;
@@ -76,7 +76,7 @@ const dropdown = (() => {
     return html`<div class="dd" id=${id} role="listbox" aria-label=${label} onMouseDown=${e => e.preventDefault()}>
       ${shown.length ? shown.map((c, i) => html`<div role="option" id=${`${id}-${i}`} key=${i} class=${look(c, i)} title=${c.title}
           aria-selected=${i === at ? "true" : "false"} aria-disabled=${c.off ? "true" : undefined} onClick=${() => onPick(c)}
-          onMouseMove=${() => i !== at && onHover(i)}>${c.label}</div>`)
+          onMouseMove=${() => i !== at && onHover(i)}>${c.label}${c.line ? html`<span class="dd-line"> · ${c.line}</span>` : ""}</div>`)
         : html`<div class="dd-none">No match for “${said}”</div>`}</div>`;
   }
 

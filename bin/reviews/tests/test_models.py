@@ -16,6 +16,10 @@ KINDS = ["full", "recheck", "mine_first", "mine_recheck", "description", "confli
          "building"]
 
 
+FIVE = [["default", "Default (recommended)"], ["opus", "Opus"], ["fable", "Fable"], ["sonnet", "Sonnet"],
+        ["haiku", "Haiku"]]                            # /model's list, in its order
+
+
 def config(**review):
     return {"auto_review": review}
 
@@ -95,9 +99,8 @@ class Rules(unittest.TestCase):
                                                for field in ("model", "effort")))
         recheck = rules["auto_review.models.mine_recheck.model"]
         self.assertEqual((recheck["label"], recheck["choices"], recheck["rule"], recheck["match"]),
-                         ("Your private recheck", [["opus", "Opus"], ["sonnet", "Sonnet"],
-                                                   ["default", "Default (Claude Code's)"]],
-                          "opus, sonnet or default", "^(opus|sonnet|default)$"))
+                         ("Your private recheck", FIVE, "default, opus, fable, sonnet or haiku",
+                          "^(default|opus|fable|sonnet|haiku)$"))
         self.assertEqual([key for key, rule in rules.items() if "trial" in rule], [], "the trial is gone")
         self.assertEqual(rules["auto_review.models.full.effort"]["rule"], "default, low, medium, high, xhigh or max")
 
@@ -105,17 +108,32 @@ class Rules(unittest.TestCase):
         named = api.model_rules(listed, {"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh",
                                                                          "sonnet": "high"}})
         plain = api.model_rules(listed)
-        self.assertEqual(named["auto_review.models.full.model"]["choices"],
-                         [["opus", "Opus"], ["sonnet", "Sonnet"], ["default", "Default (Opus 5.5)"]])
+        self.assertEqual(named["auto_review.models.full.model"]["choices"], FIVE, "the model list says no version")
         self.assertEqual(named["auto_review.models.conflict.effort"]["choices"][0], ["default", "Default (Extra high)"],
                          "Claude Code's own model's effort, in its list's words")
         self.assertEqual(plain["auto_review.models.full.effort"]["choices"][0], ["default", "Default (Claude Code's)"])
         self.assertEqual(api.model_rules(listed, {"model": "", "effort": {"default": "high"}})
-                         ["auto_review.models.full.model"]["choices"][-1], ["default", "Default (Claude Code's)"],
-                         "none known: Claude Code's")
+                         ["auto_review.models.full.effort"]["choices"][0], ["default", "Default (High)"])
         self.assertEqual({key: (rule["rule"], rule.get("label"), rule["match"]) for key, rule in named.items()},
                          {key: (rule["rule"], rule.get("label"), rule["match"]) for key, rule in plain.items()},
                          "only the words change: Save's rules and the rows' labels stay")
+
+    def test_the_model_list_is_model_s_five_in_its_order_with_their_lines(self):
+        """The maintainer, 2026-10-15: "why are not these models used in dropdowns ... as in /model command": Default
+        (recommended), Opus, Fable, Sonnet, Haiku; the box says the name, the open list the version and the line."""
+        rule = api.model_rules(listed)["auto_review.models.full.model"]
+        self.assertEqual(rule["choices"], FIVE)
+        self.assertEqual(rule["lines"], {
+            "default": "Claude Code's", "opus": "Opus 5.5 · Best for everyday, complex tasks",
+            "fable": "Fable 5.1 · Most capable for your hardest and longest-running tasks",
+            "sonnet": "Sonnet 5.5 · Efficient for routine tasks", "haiku": "Haiku 5.5 · Fastest for quick answers"})
+        self.assertEqual(api.NAMED_MODELS, ["opus", "fable", "sonnet", "haiku"], "the models a row names")
+        known = api.model_rules(listed, {"models": {"default": "Opus 5.5 · Best", "fable": "Fable 5.2 · Test"}})
+        self.assertEqual({value: line for value, line in known["auto_review.models.full.model"]["lines"].items()
+                          if value in ("default", "fable", "haiku")},
+                         {"default": "Opus 5.5 · Best", "fable": "Fable 5.2 · Test",
+                          "haiku": "Haiku 5.5 · Fastest for quick answers"}, "what is known wins, else the table")
+        self.assertNotIn("lines", api.model_rules(listed)["auto_review.models.full.effort"])
 
     def test_the_effort_s_default_says_the_effort_of_the_model_the_row_is_on(self):
         rules = api.model_rules(listed, {"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh",
@@ -123,12 +141,14 @@ class Rules(unittest.TestCase):
         by_model = rules["auto_review.models.mine_recheck.effort"]["byModel"]
         defaults = {model: choices[0][1] for model, choices in by_model.items()}
         self.assertEqual(defaults, {"opus": "Default (Extra high)", "sonnet": "Default (High)",
-                                    "default": "Default (Extra high)"}, "a model no row can pick is left out")
+                                    "fable": "Default (Low)", "haiku": "Default (Claude Code's)",
+                                    "default": "Default (Extra high)"}, "each model a row can pick has its list")
         values = [value for value, _ in rules["auto_review.models.full.effort"]["choices"]]
         self.assertEqual([value for value, _ in by_model["sonnet"]], values, "only the Default's words change")
         odd = api.model_rules(listed, {"effort": {"opus": "extreme"}})["auto_review.models.full.effort"]["byModel"]
         self.assertEqual({model: choices[0][1] for model, choices in odd.items()},
                          {"opus": "Default (extreme)", "sonnet": "Default (Claude Code's)",
+                          "fable": "Default (Claude Code's)", "haiku": "Default (Claude Code's)",
                           "default": "Default (Claude Code's)"}, "a level of another kind as it is; none known")
         self.assertNotIn("byModel", rules["auto_review.models.full.model"])
 

@@ -19,6 +19,9 @@ from reviews import claudedefaults  # noqa: E402
 import settingsread  # noqa: E402
 
 
+ROWS = ("default", "opus", "fable", "sonnet", "haiku")   # the rows of Settings' model list
+
+
 class Case(unittest.TestCase):
     def setUp(self):
         self.home = tempfile.mkdtemp(prefix="pr-watch-claudedefaults-")
@@ -54,6 +57,10 @@ class Case(unittest.TestCase):
 
     def own(self):
         return claudedefaults.own(self.config)
+
+    def own_efforts(self):
+        """own() without its versions and lines (Versions has those): the model and the effort of each row."""
+        return {key: value for key, value in self.own().items() if key != "models"}
 
 
 class Model(Case):
@@ -93,14 +100,14 @@ class Model(Case):
         self.session("s1", "default", "claude-opus-5-5")
         self.settings(model=["opus"], effortLevel=True, env={"CLAUDE_CODE_EFFORT_LEVEL": 3},
                       modelSettings={"claude-opus-5-5": {"effortLevel": ["xhigh"]}})
-        self.assertEqual(self.own(), {"model": "Opus 5.5", "effort": {"default": "", "opus": "", "sonnet": ""}})
+        self.assertEqual(self.own_efforts(), {"model": "Opus 5.5", "effort": dict.fromkeys(ROWS, "")})
 
     def test_neither_known_says_none(self):
         self.session("s1", "sonnet", "claude-sonnet-5-5")
         self.assertEqual(self.own()["model"], "")
         with open(os.path.join(self.claude, "settings.json"), "w") as out:
             out.write("{not json")
-        self.assertEqual(self.own(), {"model": "", "effort": {"default": "", "opus": "", "sonnet": ""}},
+        self.assertEqual(self.own_efforts(), {"model": "", "effort": dict.fromkeys(ROWS, "")},
                          "a settings.json that does not read: none")
 
     def test_a_model_s_id_in_words(self):
@@ -131,8 +138,8 @@ class Effort(Case):
         self.session("s1", "default", "claude-opus-5-5")
         self.session("s2", "sonnet", "claude-sonnet-5-5")
         self.settings(effortLevel="high", modelSettings=self.PER_MODEL)
-        self.assertEqual(self.own(), {"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh",
-                                                                      "sonnet": "high"}},
+        self.assertEqual(self.own_efforts(), {"model": "Opus 5.5", "effort": {
+            "default": "xhigh", "opus": "xhigh", "sonnet": "high", "fable": "high", "haiku": "high"}},
                          "Claude Code's own model and Opus: their entry; Sonnet has none: the top key")
 
     def test_the_env_still_wins_over_a_model_s_entry(self):
@@ -161,21 +168,24 @@ class Effort(Case):
         self.session("s0", "default", "claude-opus-5-5")
         self.assertEqual(self.effort(), "xhigh", "one on Claude Code's own model ran on that very alias")
         self.session("s1", "opus", "claude-opus-5-5")
-        self.assertEqual(self.own()["effort"], {"default": "xhigh", "opus": "xhigh", "sonnet": "high"})
+        self.assertEqual(self.own()["effort"], {"default": "xhigh", "opus": "xhigh", "sonnet": "high",
+                                                "fable": "high", "haiku": "high"})
         self.session("s2", "sonnet", "claude-sonnet-5-5")
         self.settings(effortLevel="high", modelSettings={"claude-sonnet-5-5": {"effortLevel": "low"}},
                       env={"ANTHROPIC_MODEL": "sonnet[1m]"})
-        self.assertEqual(self.own(), {"model": "Sonnet", "effort": {"default": "low", "opus": "high", "sonnet": "low"}},
+        self.assertEqual(self.own_efforts(), {"model": "Sonnet", "effort": {
+            "default": "low", "opus": "high", "sonnet": "low", "fable": "high", "haiku": "high"}},
                          "the env's alias too, its context's size left out")
 
     def test_a_model_with_no_id_known_takes_the_top_key(self):
         self.settings(effortLevel="high", modelSettings=self.PER_MODEL)
-        self.assertEqual(self.own()["effort"], {"default": "high", "opus": "high", "sonnet": "high"},
+        self.assertEqual(self.own()["effort"], dict.fromkeys(ROWS, "high"),
                          "no session yet tells what any model is")
 
     def test_with_no_session_on_it_opus_is_claude_code_s_own_model_when_that_is_an_opus(self):
         self.settings(effortLevel="high", model="claude-opus-5-5[1m]", modelSettings=self.PER_MODEL)
-        self.assertEqual(self.own()["effort"], {"default": "xhigh", "opus": "xhigh", "sonnet": "high"},
+        self.assertEqual(self.own()["effort"], {"default": "xhigh", "opus": "xhigh", "sonnet": "high",
+                                                "fable": "high", "haiku": "high"},
                          "a new install: Sonnet is no Opus")
         self.session("s1", "opus", "claude-fable-5-1")
         self.settings(effortLevel="medium", model="claude-opus-5-5", modelSettings=self.PER_MODEL)
@@ -188,6 +198,42 @@ class Effort(Case):
             self.settings(effortLevel="high", modelSettings=odd)
             self.assertEqual(self.effort(), "high", odd)
 
+
+
+class Versions(Case):
+    """Each model of /model's list with its version and line: a session's model id, else Claude Code's cache, else
+    the table shipped with PR Watch (bin/reviews/models.py TABLE)."""
+    def cache(self, text):
+        with open(os.path.join(self.claude, ".claude.json"), "w") as out:
+            out.write(text)
+
+    def test_a_session_s_model_id_wins_over_the_table(self):
+        self.session("s1", "sonnet", "claude-sonnet-5-6")
+        self.assertTrue(self.own()["models"]["sonnet"].startswith("Sonnet 5.6 · Efficient"))
+
+    def test_a_session_that_ran_as_another_family_never_names_the_row(self):
+        self.session("s1", "opus", "claude-sonnet-5-5")
+        self.assertEqual(self.own()["models"]["opus"], "Opus 5.5 · Best for everyday, complex tasks")
+
+    def test_the_cache_s_fable_line_is_used(self):
+        self.cache(json.dumps({"additionalModelOptionsCache": [
+            {"value": "claude-fable-5-1[1m]", "label": "Fable", "description": "Fable 5.2 · Test line"}]}))
+        self.assertEqual(self.own()["models"]["fable"], "Fable 5.2 · Test line")
+
+    def test_a_broken_cache_falls_back_to_the_table(self):
+        fable = "Fable 5.1 · Most capable for your hardest and longest-running tasks"
+        for text in ("not json", "[]", json.dumps({"additionalModelOptionsCache": "odd"}),
+                     json.dumps({"additionalModelOptionsCache": [{"value": 1, "description": 2}, "odd"]})):
+            self.cache(text)
+            self.assertEqual(self.own()["models"]["fable"], fable, text)
+        os.remove(os.path.join(self.claude, ".claude.json"))
+        self.assertEqual(self.own()["models"]["fable"], fable, "no file")
+
+    def test_default_takes_its_model_s_version_and_line(self):
+        self.settings(model="claude-opus-5-5")
+        self.assertEqual(self.own()["models"]["default"], "Opus 5.5 · Best for everyday, complex tasks")
+        self.settings(model="gpt-x")
+        self.assertEqual(self.own()["models"]["default"], "", "no family known: nothing to say")
 
 
 class Opening(Case):

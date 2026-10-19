@@ -40,11 +40,11 @@ class Settings(unittest.TestCase):
         self.assertEqual(sorted(rules), sorted(f"auto_review.models.{kind}.{field}" for kind in KINDS
                                                for field in ("model", "effort")))
         recheck = rules["auto_review.models.mine_recheck.model"]
-        self.assertEqual(recheck["match"], "^(opus|sonnet|default)$", "Settings' own pattern (bin/settings/ one_of())")
+        self.assertEqual(recheck["match"], "^(default|opus|fable|sonnet|haiku)$", "Settings' own pattern (bin/settings/ one_of())")
         self.assertEqual((recheck["label"], recheck["choices"], recheck["rule"]),
-                         ("Your private recheck", [["opus", "Opus"], ["sonnet", "Sonnet"],
-                                                   ["default", "Default (Claude Code's)"]],
-                          "opus, sonnet or default"))
+                         ("Your private recheck", [["default", "Default (recommended)"], ["opus", "Opus"],
+                                                   ["fable", "Fable"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]],
+                          "default, opus, fable, sonnet or haiku"))
         self.assertEqual([key for key, rule in rules.items() if "trial" in rule], [], "the trial is gone")
         self.assertEqual(rules["auto_review.models.full.effort"]["rule"], "default, low, medium, high, xhigh or max")
         self.assertFalse({"auto_review.model", "auto_review.effort"} & set(setup.RULES), "no field shows the old keys")
@@ -62,7 +62,7 @@ class Settings(unittest.TestCase):
         errors, clean = setup.validate(dict(base, auto_review={"model": "sonnet", "effort": "extreme", "models": {
             "conflict": {"model": "gpt"}, "channel": {"effort": "extreme"}}}), remote=False)
         self.assertEqual({key: value for key, value in errors.items() if key.startswith("auto_review")},
-                         {"auto_review.models.conflict.model": "opus, sonnet or default",
+                         {"auto_review.models.conflict.model": "default, opus, fable, sonnet or haiku",
                           "auto_review.models.channel.effort": "default, low, medium, high, xhigh or max"})
         self.assertEqual((clean["auto_review"]["model"], clean["auto_review"]["effort"]), ("sonnet", ""),
                          "an old key written by hand that is no choice is dropped, never refused: no field shows it")

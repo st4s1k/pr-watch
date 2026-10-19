@@ -171,16 +171,14 @@ Key `auto_review.stay_open_minutes`, default `30`. Rule: a whole number of minut
 
 Which Claude model and effort each kind of session runs with, a row each: full review of others' PRs, their recheck,
 your first private review (and Review now's full one), your private recheck, the description-only pass, the conflict
-pass, the failing-check pass, the session that answers yours (the review's session, reopened for a question your session asks), and PR Watch's own session on a ticket you start on My tickets, two rows ("Planning a ticket" until you press Build it, "Building a ticket" from then on, in the same conversation). Model: Opus, Sonnet or Default (what Claude Code uses when you open it). Effort: Default,
-or Low to Max. Each Default says what it is, as Claude Code picks it: "Default (Opus 5.5)" (the env `ANTHROPIC_MODEL`,
-else `model` in Claude Code's settings.json, else the model a background session of PR Watch ran on), "Default
-(Extra high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else the row's model's own `modelSettings.<its id>.effortLevel`,
+pass, the failing-check pass, the session that answers yours (the review's session, reopened for a question your session asks), and PR Watch's own session on a ticket you start on My tickets, two rows ("Planning a ticket" until you press Build it, "Building a ticket" from then on, in the same conversation). Model: the five models Claude Code's `/model` lists, in its order: Default (recommended, what Claude Code uses when you open it), Opus, Fable, Sonnet and Haiku. The box says the name; the open list adds each one's version and line, as `/model` does ("Opus · Opus 5.5 · Best for everyday, complex tasks"). A version comes from the model a session PR Watch started on it ran with, else from Claude Code's own cache (`additionalModelOptionsCache` in its `.claude.json`), else from a table PR Watch ships with each release; never from the network. Default's line is the model Claude Code uses here (the env `ANTHROPIC_MODEL`, else `model` in its settings.json, else the model a background session of PR Watch ran on). Effort: Default,
+or Low to Max. The effort's Default says what it is, as Claude Code picks it: "Default (Extra high)" (the env `CLAUDE_CODE_EFFORT_LEVEL`, else the row's model's own `modelSettings.<its id>.effortLevel`,
 else `effortLevel`; it changes with the row's model), "Default (Claude Code's)" when PR Watch cannot tell; read as
-Settings opens. Opus or a higher effort finds more in large or tricky code; Sonnet or a lower effort
-uses less of your plan.
+Settings opens. Opus or a higher effort finds more in large or tricky code; Fable is the most capable for the hardest, longest tasks; Sonnet, Haiku or a lower effort
+use less of your plan.
 
 - Defaults: **Default for every kind**, model and effort. Each session runs as one you open in Claude Code would.
-  Choose Opus or Sonnet per kind to change it.
+  Choose a model per kind to change it.
 - A recheck that self-start turns into a full review (most of the PR changed, a merge commit) keeps the recheck's
   model: the kind is decided as the session starts.
 - Each session's model shows on its card and in Sessions; Activity has a line per kind and model for the week.
@@ -188,7 +186,7 @@ uses less of your plan.
 Key `auto_review.models.<kind>` = `{"model", "effort"}`, kinds `full`, `recheck`, `mine_first`, `mine_recheck`,
 `description`, `conflict`, `checks` (the failing-check pass), `channel` (the session that answers yours; its key kept from when it answered on a
 channel), `planning` and `building` (PR Watch's own session on a ticket, before and after Build it; an older `implementing` is read as both until a Save writes the two); default Claude Code's own model and effort (`default`). Rules: model
-opus, sonnet or default; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
+default, opus, fable, sonnet or haiku; effort default, low, medium, high, xhigh or max. An empty value is its default. Save keeps
 each kind's value, as every setting keeps its default once saved.
 
 The older single keys, which Settings no longer shows, are still read until the first Save: set, each is every kind's

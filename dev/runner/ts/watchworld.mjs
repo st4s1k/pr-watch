@@ -4,6 +4,7 @@
 // its restart in its own tmux pane.
 import { spawnSync } from 'node:child_process'
 import { readdirSync, statSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { PS, psLines } from '../../devboard/hooks/reader/procs.ts'
@@ -21,6 +22,23 @@ const mtime = (path) => {                           // null when none
   } catch {
     return null
   }
+}
+
+// The newest write of any Claude session's transcript (~/.claude/projects/*/*.jsonl), seconds since 1970; null: none
+function claudeWrite() {
+  const root = join(homedir(), '.claude', 'projects')
+  let newest = null
+  try {
+    for (const d of readdirSync(root)) {
+      for (const n of readdirSync(join(root, d)).filter((n) => n.endsWith('.jsonl'))) {
+        const m = mtime(join(root, d, n))
+        if (m !== null && (newest === null || m > newest)) newest = m
+      }
+    }
+  } catch {
+    return null
+  }
+  return newest === null ? null : newest / 1000
 }
 
 // The watchdog's code: the runner's TypeScript (not its tests) and the board's readers it reads with, each file's
@@ -55,6 +73,7 @@ export function watchWorld(given) {
     held: () => waits.paused() || !!waits.red(),
     steps: (answer) => readText(answer + '.live'),
     asleep: clocksSlept,
+    claudeAt: claudeWrite,
     dark: darkWake,
     code: () => codeStamp(f.t),
     again: () => {                                  // its pane's process ended and the watchdog started in it afresh

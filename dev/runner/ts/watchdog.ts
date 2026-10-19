@@ -23,6 +23,7 @@ export const LOOK = 60                              // seconds between two looks
 const SEEN_STUCK = '.watchdog-stuck'                // the stuck stages a doctor had: "<lane> <stage> <id>", a line each
 const ALWAYS = [TESTS]                              // loops that start again whenever their session is gone, seen
 // running before or not (2026-10-15: the tests job ended at 03:08 and nothing started it again)
+const CLAUDE_QUIET = '.watchdog-claude-quiet'        // the stuck one it said "Claude is not answering" for: "<lane> <stage> <id>"
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
@@ -33,6 +34,7 @@ export type WatchWorld = ControlWorld & DoctorWorld & {
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
   steps(answer: string): string                     // a runner session's steps, as live.py writes them (<answer>.live)
   asleep(): number | null                           // seconds the Mac's clocks slept since it started; null: not read
+  claudeAt(): number | null                         // seconds since 1970 of the newest Claude transcript write; null: not read
   dark(): boolean                                   // the Mac is in dark wake now: no screen, slow (darkwake.ts)
   code(): string                                    // the watchdog's code as one stamp: it changes when a file does
   again(): void                                     // the watchdog started again on the new files, in its own pane
@@ -102,15 +104,31 @@ async function down(w: WatchWorld, l: Lane, k: Look, wasUp: boolean): Promise<bo
 // That hang may get a doctor again: its doctor did not run, or its session went on after it (a later hang is another)
 const forget = (w: WatchWorld, key: string) => w.write(SEEN_STUCK, w.read(SEEN_STUCK).replace(`${key}\n`, ''))
 
+// Every Claude session silent as long as the stuck one: Claude's service stalls, not that session (2026-10-19: all sat
+// silent 11:19-11:40, and a doctor spent one of three tries). Said once; no doctor until some session moves again.
+function claudeSilent(w: WatchWorld, key: string, quiet: Date, what: string) {
+  const at = w.claudeAt()
+  if (at === null || at > quiet.getTime() / 1000) {
+    if (w.read(CLAUDE_QUIET)) w.write(CLAUDE_QUIET, '')
+    return false
+  }
+  if (w.read(CLAUDE_QUIET).trim() !== key) {
+    w.write(CLAUDE_QUIET, `${key}\n`)
+    w.say(`watchdog: Claude is not answering, waiting (${what})`)
+  }
+  return true
+}
+
 // A stage or session stuck: one doctor, which ends the hung process; still stuck after it, the lane restarts
 async function stuck(w: WatchWorld, l: Lane, k: Look, look: () => Look): Promise<boolean> {
   const s = stuckIn(l, k)
   const key = s && `${l.key} ${s.stage} ${s.id}`
   if (!s || !key || w.read(SEEN_STUCK).split('\n').includes(key)) return false
+  const quiet = lifeOf(s, k)
+  if (claudeSilent(w, key, quiet && quiet > s.since ? quiet : s.since, `${l.name} ${s.stage}`)) return false
   w.write(SEEN_STUCK, [...w.read(SEEN_STUCK).split('\n').filter(Boolean).slice(-20), key].join('\n') + '\n')
   const runs = (at: Look) => hoursMinutes(awake(s.since, at.now, at.asleep))   // the Mac's sleep not counted
   const what = `${s.stage} stuck ${runs(k)} (${usually(s.usual)})`
-  const quiet = lifeOf(s, k)
   const cure = await doctor(w, l, what, `${l.name}'s ${s.stage} is stuck: it runs ${runs(k)} awake (${usually(s.usual)}), ` +
     `no new line or step from it since ${hm(quiet && quiet > s.since ? quiet : s.since)}. Its processes (pid · running ` +
     `for · command):\n${procsOf(k).join('\n')}\n${k.lock ? `The ship lock (state/.ship.lock) is held by ${k.lock}.\n` : ''}` +

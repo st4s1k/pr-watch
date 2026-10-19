@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch sees a build of any tool, and its sessions wait for one safely
+
+- **Added** PR Watch now sees a running build of Maven, Gradle, npm, yarn, pnpm, Go, Cargo, pytest or tox, not only
+  Maven. The review lock's "Updated" time refreshes more slowly while any of them runs.
+- **Added** `bin/buildwait.py` waits until no build runs. It never counts itself or the shell that calls it. It gives
+  up after 20 minutes with a line naming the build. The `pr-implement` and `pr-fix` skills wait with it before a
+  repo's full test run, and `pr-fix` may run it.
+- **Fixed** A session's own `while pgrep` loop matched its own shell and waited 40 minutes for no build. It now
+  waits with `buildwait.py`, which cannot do that.
+
 ## v1.190.0 · 2026-10-19
 
 ### A session says what it waits for, and a hook makes it say so

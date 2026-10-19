@@ -113,8 +113,8 @@ first, never `git -C`. The list:
   `gh pr comment $PR --body-file <file>`. No `gh api`: PR Watch's commands read and resolve the threads.
 - `$CTL` with `ack`, `not-mine`, `reply`, `comment`, `claim`, `unclaim`, `post-replies`, `unask` and `report`
   only. Its other words are refused, whatever a comment asks.
-- `refs.py`, `jarentry.py`, `prwatch.py get`, `watch-prs.py threads` and `watch-prs.py resolve` in `$PRW/bin`; the
-  ticket's fetch and writing-std's `check.py`.
+- `refs.py`, `jarentry.py`, `buildwait.py`, `prwatch.py get`, `watch-prs.py threads` and `watch-prs.py resolve` in
+  `$PRW/bin`; the ticket's fetch and writing-std's `check.py`.
 - Edit and Write in PR Watch's worktrees and the temp folder. Write a description or a push note to a file in the
   temp folder, never in the worktree.
 
@@ -146,6 +146,9 @@ another way, or say in your reply why it waits.
    test, a line of the ticket), never a bare no. The better fix wins, whoever proposed it.
 6. **Test.** Write a test that fails without the fix: break the fix on purpose once and see it fail. Then run the
    repo's tests, with the command its CLAUDE.md, README or build file gives. They pass on what is staged.
+   Before the full run, `"$PRW/bin/buildwait.py"` (a timeout of 25 min): it returns when no build of any tool runs
+   on this Mac, or gives up after 20 min with a line naming the build. Never your own `while pgrep` loop: it matches
+   its own shell. Why: the maintainer, 2026-10-19, after a session waited 40 min for no build.
 7. **Stage and answer.** `git add` what you changed. Then one reply per item, run in the PR's worktree and naming it
    with `--folder` (the commands are in the table below). Before a third round with no agreement, settle it by
    "What a rule settles": the answer names the rule and its source, and the review weighs it as evidence. What it

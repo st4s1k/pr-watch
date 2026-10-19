@@ -9,18 +9,25 @@ changes with it, their files already in done); one that is not moves there at on
 A removal and an item written within 10 minutes of each other are applied both or neither (2026-10-07 03:26: an
 item failed beside the removal of the item it replaced; the removal went through and the queue lost that item).
 
+Each item lands with the strings of tests/strings.sh put out of it (runner/stringscrub.py, as queue-add.py does): the
+commit hook refuses them, and one hand-written item naming a team repo held the whole queue commit for three hours
+(2026-10-19).
+
 Prints one line per file: what was applied, for the runner's commit ("dropped <title start>", or the item's title),
 then a tab and the file's name; or why not, for queue.log ("not queued: <file>: <why>", "not dropped: <file>:
 <why>")."""
 import glob
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import queuefile  # noqa: E402
+import stringscrub  # noqa: E402
 
 MOMENT = 600                                          # seconds: files written this close came from the same moment
 LANE = "queue" if sys.argv[3:4] == ["queue"] else None   # every item in the Queue: the tools' work.md
+REPO = ""                                             # the repo WORK.md is in (main()): whose strings check it meets
 
 
 def drop(text, f):
@@ -32,7 +39,9 @@ def drop(text, f):
 
 
 def put(text, f):
-    pos, item = os.path.basename(f).split("-", 1)[0], open(f).read()
+    pos, (item, scrubbed) = os.path.basename(f).split("-", 1)[0], stringscrub.scrub(open(f).read(), REPO)
+    if scrubbed:                                      # an item written straight into the inbox (2026-10-19)
+        sys.stderr.write(f"{os.path.basename(f)}: {stringscrub.said(scrubbed)}\n")   # to queue.log
     if not pos.isdigit():
         raise queuefile.NotApplied("its name does not start with its place (<NN>-<name>.item)")
     return queuefile.insert(text, int(pos), item, LANE)[0], queuefile.title(queuefile.block_of(item.strip()))
@@ -66,8 +75,17 @@ def held_by(f):
     return f"held: {os.path.basename(f)} from the same moment was not {'dropped' if is_removal(f) else 'queued'}"
 
 
+def repo_of(path):
+    """The repo WORK.md is in: its tests/strings.sh is the one the queue commit's hook runs."""
+    ran = subprocess.run(["git", "-C", os.path.dirname(os.path.abspath(path)), "rev-parse", "--show-toplevel"],
+                         capture_output=True, text=True)
+    return ran.stdout.strip() if ran.returncode == 0 else os.path.dirname(os.path.abspath(path))
+
+
 def main():
+    global REPO
     path, inbox = sys.argv[1], sys.argv[2]
+    REPO = repo_of(path)
     files = sorted(glob.glob(os.path.join(inbox, "remove-*.txt"))) + sorted(glob.glob(os.path.join(inbox, "*.item")))
     before = open(path).read()
     held = {}

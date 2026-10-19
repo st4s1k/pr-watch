@@ -510,6 +510,9 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   build's base (a "WORK.md: queued ..." commit, pushed to main alone before that build starts); no stop needed.
   Position by the rule in DECISIONS (size ascending, then bug > behaviour > feature > docs > polish), counted on the
   queue as it will be when the runner next looks (the item being built has removed itself by then).
+- An item lands with the personal and company strings of `tests/strings.sh` put out of it (`runner/stringscrub.py`,
+  shared with `queue-add.py`): a home path as ~, a team repo as "team-repo"; the commit hook would refuse the whole
+  queue change for one.
 - `inbox/remove-<name>.txt`: its first line is the title start of a queued item to drop, from the Queue or Waiting for
   the maintainer (`inbox/bugs/remove-*.txt`: from the Bugs).
 - The runner applies the inbox with `runner/inbox-apply.py` (2026-10-07: an item failed while the removal beside it

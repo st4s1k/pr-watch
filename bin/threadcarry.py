@@ -217,10 +217,13 @@ def held(tell):
     return (tell.get("told") or {}).get("status") in messenger.MISSED
 
 
+RESENDS = 3                                           # a timed-out message goes again this many times
+
+
 def retried(config, repo_name, number, tell, listed):
     """A message that did not go goes again at the next look once its cause is past: the ticket's session is another
     one now (the card's name menu, a claim), or, for one not reached, another process of its session runs (a resumed
-    session), never the one it missed; a send that got no answer in time goes once more when its session is listed idle.
+    session), never the one it missed; a send that got no answer in time goes again (up to RESENDS times) when its session is listed idle.
     Its telling starts again as Tell again starts it, the open findings first (with the PR's Auto-fix on); a Send press
     it carried is owed again. Else it waits for Tell again: no new try each turn.
     Returns the telling. listed(): Claude Code's session list, read only when needed."""
@@ -232,11 +235,11 @@ def retried(config, repo_name, number, tell, listed):
     if not moved and told.get("status") == messenger.UNREACHED:
         row = health.newest(told.get("session"), listed())
         moved = bool(row) and row["pid"] != told.get("pid")
-    if not moved and not tell.get("resent") and told.get("status") == "failed" \
+    if not moved and (tell.get("resent") or 0) < RESENDS and told.get("status") == "failed" \
             and ticketsend.no_answer(told.get("notice")):
         row = health.newest(told.get("session"), listed())
-        moved = bool(row) and not row["busy"]             # a timeout is no lasting cause: once, when it is idle
-        tell = dict(tell, resent=True) if moved else tell
+        moved = bool(row) and not row["busy"]             # a timeout is no lasting cause: up to RESENDS times, when idle
+        tell = dict(tell, resent=(tell.get("resent") or 0) + 1) if moved else tell
     if not moved:
         return tell
     devtell.change(config, repo_name, number, {"told": None, "resent": tell.get("resent")})

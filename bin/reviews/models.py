@@ -3,11 +3,15 @@ review", auto_review.models.<kind> = {"model", "effort"}. A kind left out, or a 
 the old single auto_review.model and auto_review.effort when set (for every kind, as before), else DEFAULTS: Claude
 Code's own model and effort for every kind (OWN), so a new install spends what its user's Claude Code would, not Opus
 on a plan whose Claude Code runs Sonnet. OWN is Claude Code's own: no --model or --effort, so the session runs with
-what Claude Code uses when you open it; Settings says what that is, "Default (Opus 5.5)", "Default (Extra high)"
-(own_name(), claudedefaults.py); the effort is what the row's model gets, as Claude Code keeps an effort per model
-(rules()' byModel). Save keeps each kind's value, as every field of Settings keeps its default once saved: from then
-on the old keys and DEFAULTS no longer reach it. No field shows the old keys any more: Save keeps one only while it is
-one of OLD's choices, and drops one written by hand that is not (nothing in Settings could fix it).
+what Claude Code uses when you open it. A model list offers what Claude Code's /model lists, in its order: Default
+(recommended), Opus, Fable, Sonnet, Haiku; the box says the name, the open list adds the version and the line
+("Opus 5.5 · Best for everyday, complex tasks", lines()): from a session PR Watch started on it, else Claude Code's
+own cache, else TABLE, shipped with each release (claudedefaults.py known()), never a network call. An effort list's
+Default says what it is, "Default (Extra high)" (own_name(), claudedefaults.py); the effort is what the row's model
+gets, as Claude Code keeps an effort per model (rules()' byModel). Save keeps each kind's value, as every field of
+Settings keeps its default once saved: from then on the old keys and DEFAULTS no longer reach it. No field shows the
+old keys any more: Save keeps one only while it is one of OLD's choices, and drops one written by hand that is not
+(nothing in Settings could fix it).
 
 A session's kind is decided as it starts (kind_of()), from what the start knows: a recheck that self-start turns into
 a full review (bin/selfrecheck.py decide()) keeps the recheck's model. The kind, model and effort go into the
@@ -47,15 +51,21 @@ EFFORTS = [["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Ex
 OLD = {"model": ["sonnet", "opus"], "effort": [value for value, _ in EFFORTS]}   # the single keys': "" Claude Code's
 UNKNOWN = "Claude Code's"                              # OWN's words when PR Watch cannot tell what it is
 Choices = Sequence[Sequence[str]]                      # [[value, label]]
+RECOMMENDED = "Default (recommended)"                  # OWN's name in a model list, as /model says it
+TABLE = (                                              # /model's models, in its order: (value, name, version, line)
+    ("opus", "Opus", "Opus 5.5", "Best for everyday, complex tasks"),
+    ("fable", "Fable", "Fable 5.1", "Most capable for your hardest and longest-running tasks"),
+    ("sonnet", "Sonnet", "Sonnet 5.5", "Efficient for routine tasks"),
+    ("haiku", "Haiku", "Haiku 5.5", "Fastest for quick answers"),
+)
 
 
 def own_name(said: Optional[str] = "") -> str:
-    """OWN's choice in words: "Default (Opus 5.5)", "Default (Extra high)"; "Default (Claude Code's)" when not
-    known."""
+    """OWN's effort choice in words: "Default (Extra high)"; "Default (Claude Code's)" when not known."""
     return f"Default ({said or UNKNOWN})"
 
 
-CHOICES = {"model": [["opus", "Opus"], ["sonnet", "Sonnet"], [OWN, own_name()]],
+CHOICES = {"model": [[OWN, RECOMMENDED], *[[value, name] for value, name, _, _ in TABLE]],
            "effort": [[OWN, own_name()], *EFFORTS]}
 NAMED = [value for value, _ in CHOICES["model"] if value != OWN]   # the models a row names: claude's --model
 DEFAULTS = {kind: {"model": OWN, "effort": OWN} for kind, _ in KINDS}   # Claude Code's own: no flag
@@ -73,7 +83,7 @@ def old(review: Any, field: str) -> str:
 
 
 def said(choices: Choices) -> str:
-    """A list's rule in words: "opus, sonnet or default"."""
+    """A list's rule in words: "default, opus, fable, sonnet or haiku"."""
     values = [value for value, _ in choices]
     return ", ".join(values[:-1]) + " or " + values[-1]
 
@@ -84,28 +94,38 @@ def level_name(level: str) -> str:
 
 
 def owned(choices: Choices, own: Optional[str]) -> List[List[str]]:
-    """A list's choices, OWN's saying what it is (`own`, in words): "Default (Opus 5.5)"."""
+    """A list's choices, OWN's saying what it is (`own`, in words): "Default (Extra high)"."""
     return [[value, own_name(own) if value == OWN else name] for value, name in choices]
+
+
+def lines(own: Mapping[str, Any]) -> Dict[str, str]:
+    """Each model choice's line in its open list: "Opus 5.5 · Best for everyday, complex tasks". `own`
+    (claudedefaults.py own()) holds what is known for a value in its "models"; else TABLE's; OWN's, none known:
+    "Claude Code's"."""
+    known: Mapping[str, Any] = own["models"] if isinstance(own.get("models"), dict) else {}
+    found = {value: str(known.get(value) or f"{version} · {line}") for value, _, version, line in TABLE}
+    return {OWN: str(known.get(OWN) or UNKNOWN), **found}
 
 
 def rules(match: Callable[[Choices], str], own: Optional[Mapping[str, Any]] = None) -> Dict[str, Dict[str, Any]]:
     """Settings' rules (bin/setup.py RULES) of each kind's two lists; a kind's model rule also carries its row's
-    label. match(choices): the pattern a list's value matches (Settings' own, bin/settings/ one_of()). own: what
-    Claude Code's own is (claudedefaults.py own()): {"model": in words, "effort": {a model list's value: the
-    effort level it runs at}}, shown in OWN's choice: "Default (Opus 5.5)", "Default (Extra high)". The effort rule's
-    byModel: its choices for each model the row can pick, the list the page shows while the row is on it; its choices
-    are Claude Code's own model's."""
+    label and the "lines" of its choices (lines()). match(choices): the pattern a list's value matches (Settings' own,
+    bin/settings/ one_of()). own: what Claude Code's own is (claudedefaults.py own()): {"models": {a model list's
+    value: its version and line}, "effort": {a model list's value: the effort level it runs at}}; an effort list's
+    Default says it: "Default (Extra high)". The effort rule's byModel: its choices for each model the row can pick,
+    the list the page shows while the row is on it; its choices are Claude Code's own model's."""
     own = own or {}
     levels: Mapping[str, Any] = own["effort"] if isinstance(own.get("effort"), dict) else {}
     by_model = {value: owned(CHOICES["effort"], level_name(str(levels.get(value) or "")))
                 for value, _ in CHOICES["model"]}
-    lists = {"model": owned(CHOICES["model"], own.get("model")), "effort": by_model[OWN]}
+    lists = {"model": CHOICES["model"], "effort": by_model[OWN]}
+    extra = {"model": {"lines": lines(own)}, "effort": {"byModel": by_model}}
     found = {}
     for kind, label in KINDS:
         for field, choices in lists.items():
             found[f"auto_review.models.{kind}.{field}"] = dict(
-                {"match": match(choices), "choices": choices, "rule": said(choices)},
-                **({"label": label} if field == "model" else {"byModel": by_model}))
+                {"match": match(choices), "choices": choices, "rule": said(choices)}, **extra[field],
+                **({"label": label} if field == "model" else {}))
     return found
 
 

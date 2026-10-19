@@ -4432,11 +4432,29 @@ class Pages(unittest.TestCase):
                                 ["Description-only pass", "default", "default"], ["Conflict pass", "gpt", "default"],
                                 ["Failing-check pass", "default", "default"], ["Answering your session", "default", "default"],
                                 ["Planning a ticket", "default", "default"], ["Building a ticket", "default", "default"]])
-        self.assertEqual(page.js("$('f_auto_review_models_full_model').textContent"), "Default (Opus 5.5)",
-                         "the row says what Claude Code runs here")
+        self.assertEqual(page.js("$('f_auto_review_models_full_model').textContent"), "Default (recommended)",
+                         "the box says the name only, as /model does")
         self.assertEqual(page.js("document.querySelectorAll('#modelField .mtrial').length"), 0, "no row says trial")
         self.assertEqual(page.js("dropdown.choices($('f_auto_review_models_full_model')).map(o => o.value + '=' + o.label)"),
-                         ["opus=Opus", "sonnet=Sonnet", "default=Default (Opus 5.5)"])
+                         ["default=Default (recommended)", "opus=Opus", "fable=Fable", "sonnet=Sonnet", "haiku=Haiku"])
+        page.js("location.hash = '#settings/auto_review.models.full.model'; 0")   # its section, Reviews, shows
+        page.wait("document.activeElement.id === 'f_auto_review_models_full_model'")
+        page.js("$('f_auto_review_models_full_model').click(); 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"),
+                         ["Default (recommended) · Opus 5.5 · Best for everyday, complex tasks",
+                          "Opus · Opus 5.5 · Best for everyday, complex tasks",
+                          "Fable · Fable 5.1 · Most capable for your hardest and longest-running tasks",
+                          "Sonnet · Sonnet 5.5 · Efficient for routine tasks", "Haiku · Haiku 5.5 · Fastest for quick answers"],
+                         "the open list adds each model's version and line (a session's, the cache's, else the table's)")
+        page.key("Escape", 27)                            # closes the list, not Settings
+        page.wait("!document.getElementById('ddList')")
+        for word in ("haiku", "fable"):
+            page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
+            page.call("Input.insertText", {"text": word})
+            self.assertTrue(page.js("document.getElementById('modelField').getClientRects().length > 0"),
+                            f"Settings' search for {word} finds Model per review")
+        page.key("Escape", 27)
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
         efforts = "dropdown.choices($('f_auto_review_models_KIND_effort')).map(o => o.label)"
         self.assertEqual(page.js(efforts.replace("KIND", "full")),
                          ["Default (Extra high)", "Low", "Medium", "High", "Extra high", "Max"],
@@ -4456,13 +4474,13 @@ class Pages(unittest.TestCase):
                          "a list of the sheet's own says its default too")
         self.assertEqual(page.js("[[...document.querySelectorAll('#cfgForm .field.bad')].map(f => f.querySelector('.name').textContent),"
                                  " document.getElementById('e_f_auto_review_models_conflict_model').textContent]"),
-                         [["Conflict pass · model"], "opus, sonnet or default"], "only the list at fault")
+                         [["Conflict pass · model"], "default, opus, fable, sonnet or haiku"], "only the list at fault")
         page.js("(() => { const f = document.getElementById('f_auto_review_models_conflict_effort'); f.value = 'low';"
                 " f.dispatchEvent(new Event('input', {bubbles: true})); })()")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgForm .field.bad')].length"), 1,
                          "a change of the other list leaves the wrong one red")
         self.assertEqual(page.js("(async () => (await post('/api/config', {config: readForm(), check: true})).errors)()"),
-                         {"auto_review.models.conflict.model": "opus, sonnet or default"})
+                         {"auto_review.models.conflict.model": "default, opus, fable, sonnet or haiku"})
         page.js("(() => { for (const [id, v] of [['f_auto_review_models_conflict_model', 'sonnet'], ['f_auto_review_models_mine_recheck_model', 'opus']]) {"
                 " const f = document.getElementById(id); f.value = v; ['input', 'change'].forEach(t => f.dispatchEvent(new Event(t, {bubbles: true}))); } })()")
         self.assertEqual(page.js("[document.querySelectorAll('#cfgForm .field.bad').length, document.getElementById('cfgSave').hidden,"

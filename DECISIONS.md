@@ -1738,8 +1738,8 @@ shipped is in `CHANGELOG.md`.
   which ones have been closed and what was their job and so on".
 - **Each kind of session has its own model and effort; Claude Code's own by default, for every kind.** Settings →
   Reviews → Model per review: a row per kind (full review of others' PRs, their recheck, your first private review,
-  your private recheck, description-only, conflict, answering your session: key `channel`), each a model (Opus,
-  Sonnet, Claude Code's default) and an effort (Claude Code's default, Low to Max):
+  your private recheck, description-only, conflict, answering your session: key `channel`), each a model (Default, Opus,
+  Fable, Sonnet, Haiku: Claude Code's /model list, in its order) and an effort (Claude Code's default, Low to Max):
   `auto_review.models.<kind>` (bin/reviews/models.py, the one table: Settings' rows and rules come from it). Save keeps
   each kind's value, as every field keeps its default once saved: a config saved before keeps what it holds.
   The old single `auto_review.model` and `effort`, no longer shown, are every kind's default until then; one that is
@@ -1765,6 +1765,9 @@ shipped is in `CHANGELOG.md`.
   for everyone": a plan whose Claude Code runs Sonnet would spend its limit on Opus. Planning and building apart
   (2026-10-15, after the dev runners' plan/build split): "I wanna try this plan and implement thing on PR Watch as
   well, where we choose models in settings"; to two rows and a restart at Build it in the same conversation: "yes".
+  The model list is Claude Code's /model list (2026-10-15, the maintainer, showing /model beside Settings: "why are not
+  these models used in dropdowns ... as in /model command", then "queue both"): Default (recommended), Opus, Fable,
+  Sonnet, Haiku, so a row can name any model Claude Code offers.
 - **A Default choice in Settings says what it is: "Default (Opus 5.5)", "Default (high)", "Default (Full review)".**
   Claude Code's own model and effort are read, never written, as Claude Code picks them: the env first
   (`ANTHROPIC_MODEL`, `CLAUDE_CODE_EFFORT_LEVEL`, from settings.json's "env" or the process), then `model` and
@@ -1772,6 +1775,11 @@ shipped is in `CHANGELOG.md`.
   Code's own model, else one on Opus, never one on Sonnet (it says nothing of the default). None known:
   "Default (Claude Code's)" (bin/reviews/claudedefaults.py; GET /api/config reads it, dashboard/settingsread.py).
   Why: the maintainer (2026-10-06): "I want to see next to default in parenthesis what is the default".
+  The model list's Default reads "Default (recommended)" in the box, as /model says it, and its version and line in
+  the open list ("Opus 5.5 · Best for everyday, complex tasks"); the efforts keep "Default (High)". Every model has its
+  version and line there, each known, not guessed: the model a session PR Watch started on it ran with, then Claude
+  Code's own cache (`additionalModelOptionsCache` in .claude.json), then bin/reviews/models.py TABLE, shipped with each
+  release; never a network call (the maintainer, 2026-10-15: "queue both").
 - **A background session's allowed list stays tight: a step it is refused gets a plain pr-watch command, or its exact
   spelling on the list, never a broader rule.**
   Why: the session runs with nobody watching; a broad rule (any Bash, rm anywhere) would let a review do anything on

@@ -33,23 +33,17 @@ const THEMES = [                                        // every theme kept in u
   {id: "steampunk", name: "Steampunk", family: "steampunk", mode: "dark"},
 ];
 const THEME_KEY = "prwatch.theme";
-const THEME_ICON = {                                    // the header's button: a theme's own, else its family's
+const THEME_ICON = {                                    // the header's button: the theme's mode
   auto: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v11a5.5 5.5 0 0 0 0-11z" fill="currentColor" stroke="none"/></svg>',
   light: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg>',
   dark: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M13.2 10.1A5.6 5.6 0 0 1 5.9 2.8a5.6 5.6 0 1 0 7.3 7.3z"/></svg>',
-  github: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="3.6" r="1.7"/><circle cx="4" cy="12.4" r="1.7"/><circle cx="12" cy="12.4" r="1.7"/><path d="M4 5.3v5.4M12 10.7V6.6a2 2 0 0 0-2-2H7.6"/><path d="M9.2 3l-1.6 1.6 1.6 1.6"/></svg>',
-  ocean: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 6.2c1.6 0 1.6-1.7 3.25-1.7S6.4 6.2 8 6.2s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/><path d="M1.5 11c1.6 0 1.6-1.7 3.25-1.7S6.4 11 8 11s1.6-1.7 3.25-1.7 1.65 1.7 3.25 1.7"/></svg>',
-  cosmic: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M6.5 1.8c.5 2.9 1.4 3.8 4.3 4.3-2.9.5-3.8 1.4-4.3 4.3-.5-2.9-1.4-3.8-4.3-4.3 2.9-.5 3.8-1.4 4.3-4.3z"/><path d="M12 9.6c.25 1.4.7 1.85 2.1 2.1-1.4.25-1.85.7-2.1 2.1-.25-1.4-.7-1.85-2.1-2.1 1.4-.25 1.85-.7 2.1-2.1z"/></svg>',
-  steampunk: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><circle cx="8" cy="7.6" r="5.6"/><path d="M8 2.7v.9M3.76 5.15l.78.45M12.24 5.15l-.78.45M8 7.6l2.4-2.4M8 13.2V15M6.3 15h3.4"/><circle cx="8" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>',
-  spring: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 2.4C7.6 2.4 3 4.9 3 9.8c0 1.5.5 2.8 1.3 3.8 5.7 0 9.3-3.9 9.3-11.2z"/><path d="M2.4 14.3c2.2-3.4 4.8-5.8 8.1-7.6"/></svg>',
-  springnight: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13.6 4.4C8.6 4.4 5 6.5 5 10.6c0 1.2.4 2.3 1.1 3.1 4.7 0 7.5-3.3 7.5-9.1z"/><path d="M4.4 14.3c1.8-2.8 3.9-4.8 6.6-6.3"/><path d="M4.2 1.6c.2 1.3.6 1.7 1.9 1.9-1.3.2-1.7.6-1.9 1.9-.2-1.3-.6-1.7-1.9-1.9 1.3-.2 1.7-.6 1.9-1.9z"/></svg>',
 };
 
 // ---------- the families: what each has, and what an Auto paints ----------
 function themeById(id) { return THEMES.find(t => t.id === id); }
 function themeKnown(id) { return !!themeById(id); }
 function themeName(id) { return (themeById(id) || themeById("auto")).name; }
-function themeIcon(id) { const theme = themeById(id) || themeById("auto"); return THEME_ICON[theme.id] || THEME_ICON[theme.family]; }
+function themeIcon(id) { const theme = themeById(id) || themeById("auto"); return THEME_ICON[theme.mode]; }
 function themeFamilyOf(id) { const theme = themeById(id) || themeById("auto"); return THEME_FAMILIES.find(f => f.id === theme.family); }
 function themeIn(family, mode) { const theme = THEMES.find(t => t.family === family && t.mode === mode); return theme ? theme.id : null; }
 function themeModes(family) { return THEME_MODES.filter(m => themeIn(family, m.id)); }   // the modes it has, in order

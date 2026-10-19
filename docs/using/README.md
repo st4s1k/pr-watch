@@ -10,7 +10,7 @@ Back to the [README](../../README.md). One task in a line or two: [How do I…](
 From the top:
 
 1. **The header**, one row: the title, the status, **Check now**, the picker (**every 1m**: how often it checks),
-   and on the right Update, the version, the coffee, the theme, the bell (notifications), ⚙ Settings and **Power**.
+   and on the right Update, the version, the coffee, the theme (a sun, moon or half moon), the bell (notifications), Settings (a cog) and **Power**.
 2. **The main column**: the tab bar (**All**, one tab per repo, **My PRs**, each counting the PRs that wait for
    you, then **My tickets**), then the PRs in bands by who has the next move: **Your turn** first. Each band is one
    surface, each PR a row in it.

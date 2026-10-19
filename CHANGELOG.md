@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The header's theme button shows the mode, and Settings is a cog
+
+- **Changed** The theme button in the header shows a sun for Light, a moon for Dark and a half moon for Auto, in every family. GitHub's button was the app's own pull-request glyph. The theme menu is unchanged.
+- **Changed** Settings in the header, and in the activity list, is now a cog with teeth. It no longer looks like the Light sun.
+
 ### The README says what PR Watch does
 
 - **Changed** The README says what PR Watch is and what it does, in five short groups. Its picture is the main

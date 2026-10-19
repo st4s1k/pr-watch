@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.196.4 · 2026-10-19
 
 ### An idle session on an older Claude Code restarts on the installed one
 - **Fixed** A session PR Watch started now restarts on the installed Claude Code when it is idle and runs an older

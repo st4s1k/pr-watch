@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finding told to a busy session is sent again
+
+- **Fixed** A finding told to a session whose send timed out was sent once, so the findings stayed unsent until you pressed Tell again. PR Watch now sends it again after 20 seconds, unless the session's log already holds it, and then types it into the session's window. Only when all fail does Errors get a warning.
+
 ## v1.188.0 · 2026-10-19
 
 ### PR Watch's sessions set a wait mark when they ask someone outside GitHub

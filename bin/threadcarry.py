@@ -239,13 +239,20 @@ def retried(config, repo_name, number, tell, listed):
     return devtell.of(config, repo_name, number)
 
 
+def waits_for_fixer(config, repo_name, number, to_you):
+    """True when a change handed for a story's PR that builds by itself has no fix session to take it yet: it waits for
+    that session (the story's implementing session is never told it) instead of being passed."""
+    return any(one.get("kind") == thread.CHANGE for one in to_you) and bool(
+        ticketsession.of_pr(config, repo_name, number, selfreview.read(config, repo_name, number)).get("fix"))
+
+
 def your_side(config, repo_name, number, to_you, now, sessions, send=None, found=()):
     """What plan() says goes to your side; what it cannot give (nobody there to take it) is passed, but while the
     ticket's session is one Auto-fix started that is not seen running yet (it waits for it). First, the review's
     answers to a reply of another session than the one told go back to it (bin/threadsender.py; found: Claude Code's
     session list); one whose send failed goes with the rest. To a session Auto-fix started, a message first names the
     PR's worktree, made for it when there is none (bin/devcheckouts.py). Returns (what to log, True when its messages
-    are passed: given, or nobody to take them; False when they wait: behind another message, or its send failed)."""
+    are passed: given, or nobody to take them, except a handed change for a fix session still to come; False when they wait: behind another message, or its send failed)."""
     tell = devtell.of(config, repo_name, number)
     target = tellable(tell, sessions)
     groups, rest = threadsender.split(to_you, found, tell, target)
@@ -260,7 +267,8 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     if "owed" in settles and tell.get("owed"):
         devtell.change(config, repo_name, number, {"owed": None})
     if not planned:
-        return [], not ticketsession.unseen(config, repo_name, number)
+        return [], not (ticketsession.unseen(config, repo_name, number)
+                        or waits_for_fixer(config, repo_name, number, to_you))
     target, what, text, settles, ids, carries = planned
     if settles != "owed":                                 # not Stop telling's line: PR Watch's own gets its folder
         text = devcheckouts.with_folder(config, repo_name, number, target, text, now)

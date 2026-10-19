@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A change PR Watch hands for a PR waits for its fix session
+
+- **Fixed** A change PR Watch hands for a PR of a story that builds by itself is no longer lost. Before, a change
+  handed with no fix session yet was dropped. Now it waits and goes to the fix session once that runs. The story's
+  implementing session never gets it.
+
 ## v1.186.0 · 2026-10-19
 
 ### A story's session shows its PRs' state at the bottom of its window

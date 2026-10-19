@@ -1,5 +1,7 @@
 # Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
 
+- 20:40 watch round: runners fine; PR Watch checks stop at 20:00 (working hours 08-20, after_hours_interval 0: the maintainer's setting, not a fault); #109 still held by the handed trap, way through re-sent to API-4664 (delivered): f1 resend, push word after 08:00. Disk 8154 ops/s (round 1 above 6000).
+
 - 18:40 #109 push held: pushready says 'h1, h3 wait for the review to read the fix' (closed 15:33 after last read 15:28, same patch: queued bug 'Handed changes closed with no new code never hold Auto-push'). Sent API-4664 the #108 workaround (re-send unchanged work via f1, test line to ee6f305): send timed out, may have landed (last 'failed' one did). Proposed bug to the maintainer: auto-rebase tries GitHub's head of a PR whose handed move is done, then says stuck 'yours to do' (c67cc11d on #109).
 
 - 18:20 #109 review answer on h2 (record 54d4c562f250: range-diff ee6f305 vs 3b4d1af, only args/imports, ready; test line needs the run on ee6f305) refused by threadreply.py (queued bug: handed changes). Relay to API-4664 failed: SendMessage fails twice, tmux paste denied by auto mode. Waits for the maintainer to paste it.

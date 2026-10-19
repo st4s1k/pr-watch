@@ -25,6 +25,8 @@ import unittest
 
 KEPT_READS = "gh-etags"                                  # gh's answers kept for its next read (core/ghreads.py)
 FAKES = ".fake-gh"
+APPLE_CACHE = os.path.join("Library", "Caches", "com.apple.python")   # a Python child whose environment is scrubbed (the
+                                                         # setup's gh call) saves its bytecode there, late: no change
 WORK_FOLDERS = (os.path.join(FAKES, "tmux"),)            # a fake's folder, made by any call (a read too): what is
                                                          # in it counts, the folder alone does not
 READS = {                                                # each fake's record of its calls: the calls that only read
@@ -40,7 +42,7 @@ READS = {                                                # each fake's record of
 
 
 def moving(path):
-    return path.endswith(".lock") or KEPT_READS in path.split(os.sep)
+    return path.endswith(".lock") or KEPT_READS in path.split(os.sep) or path.startswith(APPLE_CACHE)
 
 
 def calls_of(path):
@@ -84,6 +86,9 @@ def files_of(home):
                         found[path] = f"{hashlib.sha1(source.read()).hexdigest()} {os.stat(full).st_mode:o}"
             except OSError:                              # gone while it was read: as good as gone
                 continue
+    for path in (os.path.join("Library", "Caches"), "Library"):   # the folders only that cache made: no change either
+        if found.get(path) == "folder" and not any(other.startswith(path + os.sep) for other in found):
+            del found[path]
     return found
 
 

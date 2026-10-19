@@ -52,12 +52,19 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    row its name and its effect from the live week: "the whole week · they never wait"; "all but my work days · 8 % a
    work day: stop at 84 % now"; "all but a fixed share · 20 % kept: stop at 80 % now"; "up to the calendar · 40 %
    ahead at most: pause at 89 %" (its second box: "5 % ▲▼ lower to go on: at 84 %"); "their own budget · 40 % of the
-   week, spread evenly". Only builds wait; your sessions and PR Watch's never. "no pause from Sun 20:00" stays.
+   week, spread evenly"; "their own rate · 5 % a day, no catching up" (the maintainer, 2026-10-19: "controlling the
+   rate of change for the usage build line would be nice, as a separate control in dropdown, the rate of change
+   control code can be even reuse in auto mode", then "yes, speed limit, fold it in"): a speed limit, not a budget in
+   other units: the builds' line starts each day at their use at the day's start (the reset's hour) and climbs at the
+   rate; a quiet day is not carried over; builds wait above it; its box sets the % a day. Only builds wait; your
+   sessions and PR Watch's never. "no pause from Sun 20:00" stays.
    Work days: Mon-Fri; counted are today, when a work day, and each work day after it whose date is before the
    reset's date (the Monday of the reset never counts; Sat and Sun keep 0). Kept = the per-day share × those days,
    at most 100; the line: "Thu, Fri left: 16 % stays yours · builds stop at 84 %".
-   gate.json gets "mode" ("whole" | "workdays" | "share" | "calendar" | "budget") and "keep_day" (8); each choice keeps
-   its own numbers (keep, points, gap, budget), so a switch back finds them. Today's gate.json maps once: budget set →
+   gate.json gets "mode" ("whole" | "workdays" | "share" | "calendar" | "budget" | "rate") and "keep_day" (8), "rate"
+   (5); each choice keeps its own numbers (keep, points, gap, budget, rate), so a switch back finds them. The budget's
+   line and the rate's are one function in budget.ts (a line from a start point at a slope; buildsPath already takes
+   one), for usage/budget.py the same; auto (item 3) reuses it. Today's gate.json maps once: budget set →
    budget; the switch on → calendar; keep on → share; else whole. The charts' red line is where builds stop under the
    pick. Where: usage.py --gate (keep_of, wait_kept), budget.py, devboard hooks/gate.ts, components/GateRows.tsx,
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
@@ -70,7 +77,8 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Auto has no number box. It learns the maintainer's average work day from the last 4 weeks of logs: their own
    sessions and PR Watch's, never the runners' (usage/builds.py tells those), in % of the week (7.6 % on 2026-10-15),
    worked out again once a day. It keeps that × the work days left (the work days rule of "Builds may use"); the
-   rest is the builds' even line from now to the reset, as the budget's line; builds wait above it. The menu row:
+   rest is the builds' even line from now to the reset, as the budget's line; builds wait above it. That line is
+   item 2's shared rate line (a start point and a slope), its rate worked out: what is left over the time to the reset. The menu row:
    "auto · keeps your 7.6 % a work day, the rest evenly"; the card's line: "you use about 7.6 % a work day · Thu, Fri
    left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly". gate.json "mode": "auto".
    Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;

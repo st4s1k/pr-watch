@@ -150,7 +150,7 @@
 - Cloud number-after-title (dev/inbox/17-number-after-title.item, not in WORK.md), session_01NixkUt3zHkaduk8mjGs8Kb,
   billed past the $2 credit (the maintainer: "let it use a bit of usage"). LANDED, v1.177.2, inbox file deleted, branch deleted.
 - Credit: one-time, all used. Cloud code kept (origin only now, a076076d); every runner's cloud switch off.
-- Personal copy releases: dev/release-mirror.sh (release.sh runs it); the maintainer ran the catch-up 2026-10-17. Pre-existing on main: test_mytickets click-card, test_architecture NoCache + 3 ratchet.
+- Personal copy releases: dev/release-mirror.sh (release.sh runs it through git config prwatch.afterRelease, which dev/setup.sh sets); the maintainer ran the catch-up 2026-10-17. Pre-existing on main: test_mytickets click-card, test_architecture NoCache + 3 ratchet.
 
 # Then (2026-10-17 ~11:40, pr-watch-dev, before /clear)
 

@@ -19,6 +19,8 @@
 # githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
 #         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer
 # rust    Rust (rustup, the minimal profile, both Mac targets): bin/prw, PR Watch's own commands in Rust, is built with it
+# mirror  where origin has a second push address on github.com (the personal copy), git config prwatch.afterRelease
+#         dev/release-mirror.sh, so bin/release.sh copies each release there; run once when set, to catch up
 # check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
@@ -27,14 +29,14 @@ WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}
 FOLDERS="dev bugs fix bugfix park park-bugs queue queue-bugs release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
-PARTS="work state agent board hooks memory githooks rust check"
+PARTS="work state agent board hooks memory githooks rust mirror check"
 missing=""                               # what this Mac still needs: one command a line
 
 say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,22p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,24p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
 
 work() {
@@ -173,6 +175,18 @@ rust() {
   else say "cargo: rustup failed (offline?)"; need "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path"; return; fi
   if "$(dirname "$cargo")/rustup" target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null 2>&1; then say "targets: aarch64-apple-darwin and x86_64-apple-darwin"
   else say "targets: not added"; need "$(dirname "$cargo")/rustup target add aarch64-apple-darwin x86_64-apple-darwin"; fi
+}
+
+mirror() {
+  echo "Personal copy, prwatch.afterRelease"
+  local step=dev/release-mirror.sh
+  if ! git -C "$REPO" remote get-url --push --all origin 2>/dev/null | grep -q '^https://github.com/'; then
+    say "origin has no second push address on github.com: nothing to set"
+  elif [ "$(git -C "$REPO" config --get prwatch.afterRelease)" = "$step" ]; then say "$step"
+  else
+    git -C "$REPO" config prwatch.afterRelease "$step" && say "$step (set); catching up:"
+    (cd "$REPO" && bash "$step" 2>&1 | sed 's/^/    /') || say "the catch-up failed: run $step"
+  fi
 }
 
 check() {

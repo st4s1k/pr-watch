@@ -1,7 +1,7 @@
 #!/bin/bash
 # release-mirror.sh: copies each release of the company repo that the personal copy (st4s1k/pr-watch, memory
 # personal-github-copy) lacks: its notes, its DMG and .sha256, oldest first, the newest marked Latest. The tags are
-# there already (origin pushes to both). bin/release.sh runs it after each release when dev/ is there; by hand it
+# there already (origin pushes to both). bin/release.sh runs it after each release (git config prwatch.afterRelease, set by dev/setup.sh); by hand it
 # catches up. Prints one line per release copied; a failure says which and exits 1.
 set -eo pipefail
 # both read from origin: its fetch address is the company repo, a second push address on github.com the personal copy;

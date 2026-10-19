@@ -30,36 +30,101 @@ class Case(unittest.TestCase):
 
 class Body(Case):
 
-    def test_the_running_lock_has_its_line_its_stepper_and_what_it_did(self):
-        steps = {1: [(BOOK, "claim", BOOK_WHY)], 3: [("read", "read `a.py`", "to see it")] * 2}
-        body = api.running_body(3, "reading the code, 1 of 2 files", "", NO_TICKET, steps, "", 4)
+    def test_the_running_lock_has_its_line_its_stepper_and_the_questions(self):
+        plan = {"questions": [{"q": "Does it lock?", "source": "AC 1", "ok": True, "answer": "Yes."}]}
+        body = api.running_body(3, "reading the code, 1 of 2 files", "", NO_TICKET, plan, "", 4)
         self.assertTrue(body.startswith("**Reviewing** · step 3 of 6 · reading the code, 1 of 2 files · 4 min · "
                                         "Ticket skipped: no ticket\n\n$`\\begin{array}{llllll}"), body)
         self.assertEqual(body.count("\\color{#8c959f}{\\rule{72px}{6px}}"), 4, "Ticket skipped and three to come")
         self.assertNotIn("| Step |", body, "the steps table goes: the stepper says it")
-        self.assertIn("<b>What the review did</b> (3 actions)", body)
-        self.assertIn("$\\color{orange}{\\textsf{working, 2 actions so far}}$", body, "the counts stay, in the fold")
+        self.assertNotIn("What the review did", body, "the actions stay on the card")
+        self.assertIn("<b>What the review is checking</b> \u00b7 1 question so far", body)
         self.assertRegex(body, r"\n\nUpdated \d\d:\d\d UTC", "the time the dashboard reads back")
         waiting = api.running_body(None, "starting", "the ticket", {}, {}, "**a workflow**")
-        self.assertTrue(waiting.startswith("**Reviewing** · starting  \n\u23F3 **Waiting for:** the ticket\n\n#### "),
+        self.assertTrue(waiting.startswith("**Reviewing** \u00b7 starting  \n\u23F3 **Waiting for:** the ticket\n\n#### "),
                         waiting)
         self.assertNotIn("$`", waiting, "no stepper before the status names a step")
         self.assertIn("#### Current step, in detail\n\n**a workflow**", waiting)
-
-    def test_a_body_over_github_s_limit_shows_fewer_rows_per_step(self):
-        built = []
-
-        def build(limit):
-            built.append(limit)
-            return "x" * (lockbody.BODY_LIMIT + 1 if limit > 1 else 10)
-        self.assertEqual(lockbody.within_limit(build), "x" * 10)
-        self.assertEqual(built, [actions.MAX_ROWS, 6, 1])
 
     def test_its_times_say_utc_first(self):
         moment = datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc)
         said = lockbody.utc_time(moment)
         self.assertTrue(said.startswith("08:57 UTC"), said)
         self.assertTrue(said == "08:57 UTC" or said.startswith("08:57 UTC (") and " GMT" in said, said)
+
+
+class Questions(Case):
+    URL = "https://github.example/o/r/pull/97#discussion_r14751"
+
+    def plan(self):
+        self.status = os.path.join(self.folder, "status")
+        for argv in (["ask", self.status, "AC 1", "Does it keep the months ahead?"],
+                     ["ask", self.status, "ticket, Logs", "Does the line say how many it made?"]):
+            self.assertEqual(api.review_plan(argv)[0], 0)
+        return api.review_plan
+
+    def test_ask_answer_searched_limit_round_trip_into_the_fold(self):
+        run = self.plan()
+        self.assertEqual(run(["answer", self.status, "1", "yes", "Yes: 2 months ahead."]), (0, "question 1 answered"))
+        self.assertEqual(run(["answer", self.status, "2", "no", "No: it logs `duration_ms` only.", self.URL])[0], 0)
+        self.assertEqual(run(["searched", self.status, "16", "503", "0", "No earlier comment touches these."])[0], 0)
+        self.assertEqual(run(["limit", self.status, "The `test` check was still running."])[0], 0)
+        moment = datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc)
+        body = api.final_body(self.status, moment, {}, {}, "4600d2e" + "0" * 33, 1)
+        top, fold = body.split("\n\n<details>", 1)
+        self.assertIn("\\textsf{Verdict}", top, "the line and the stepper stay above the fold")
+        self.assertTrue(fold.startswith("<summary><b>What the review checked</b> \u00b7 2 questions, 16 files, its limits"
+                                        "</summary>"), fold)
+        self.assertEqual(body.count("<details>"), 2, "the fold and How this review works")
+        order = [fold.index(part) for part in ("#### Checked on purpose", "#### Searched broadly",
+                                               "#### Not checked", "How this review works")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("\u2705 **Does it keep the months ahead?** \u00b7 AC 1\nYes: 2 months ahead.", fold)
+        self.assertIn(f"\u274C **Does the line say how many it made?** \u00b7 ticket, Logs\nNo: it logs `duration_ms` only. "
+                      f"[See the comment]({self.URL}).", fold)
+        self.assertIn("\u2705 Read all 16 changed files, 503 lines, for anything else: found nothing new.\n"
+                      "No earlier comment touches these.", fold)
+        self.assertIn("\u26AA The `test` check was still running.", fold)
+        self.assertNotIn("actions", body)
+        self.assertNotIn("bookkeeping", body)
+
+    def test_running_at_step_2_all_open_and_the_first_is_checking_now(self):
+        run = self.plan()
+        body = api.running_body(2, "reading the ticket", "", {}, api.load_plan(self.status), "", 1)
+        self.assertIn("<summary><b>What the review is checking</b> \u00b7 2 questions so far</summary>", body)
+        self.assertIn("\u23F3 **Checking now: Does it keep the months ahead?** \u00b7 AC 1", body)
+        self.assertIn("\u23F3 **Does the line say how many it made?** \u00b7 ticket, Logs", body)
+        run(["answer", self.status, "1", "yes", "Yes."])
+        body = api.running_body(3, "x", "", {}, api.load_plan(self.status), "", 1)
+        self.assertIn("\u23F3 **Checking now: Does the line say how many it made?**", body, "the next open one")
+        self.assertIn("\u2705 **Does it keep the months ahead?** \u00b7 AC 1\nYes.", body)
+
+    def test_a_search_that_found_something_is_a_cross_and_a_plan_with_no_step_shows_no_fold(self):
+        run = self.plan()
+        run(["searched", self.status, "3", "40", "2"])
+        body = api.final_body(self.status, datetime.now(timezone.utc), {}, {})
+        self.assertIn("\u274C Read all 3 changed files, 40 lines, for anything else: found 2: see the comments.", body)
+        self.assertNotIn("<details>", api.running_body(None, "starting", "", {}, api.load_plan(self.status), "", 1),
+                         "before the status names a step")
+
+    def test_no_plan_no_fold(self):
+        moment = datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc)
+        body = api.final_body(os.path.join(self.folder, "none"), moment, {}, {}, None, None)
+        self.assertTrue(body.startswith("**Reviewed** \u00b7 "), body)
+        self.assertNotIn("<details>", body)
+        self.assertEqual(body.count("\n\n"), 1, "the line and the stepper only")
+
+    def test_texts_have_no_mentions_or_math_and_bad_arguments_exit_2(self):
+        run = self.plan()
+        run(["answer", self.status, "1", "yes", "Uses @Transactional for $5."])
+        self.assertNotIn("@Transactional", api.final_body(self.status, datetime.now(timezone.utc), {}, {}))
+        run(["ask", self.status, "the change", "Does it return List<Order>?"])
+        self.assertIn("List&lt;Order&gt;", api.running_body(2, "x", "", {}, api.load_plan(self.status), "", 1))
+        self.assertIn("&#36;5", api.final_body(self.status, datetime.now(timezone.utc), {}, {}))
+        self.assertEqual(run(["answer", self.status, "9", "yes", "x"])[0], 2)
+        self.assertEqual(run(["answer", self.status, "1", "maybe", "x"])[0], 2)
+        self.assertEqual(run(["nonsense"])[0], 2)
+        self.assertEqual(run([])[0], 2)
 
 
 class Finished(Case):
@@ -69,7 +134,7 @@ class Finished(Case):
                 out.write(json.dumps({"message": {"content": [{"type": "tool_use", "id": f"t{index}", "name": name,
                                                                "input": given}]}}) + "\n")
 
-    def test_the_finished_lock_folds_to_one_line_and_the_card_keeps_every_row(self):
+    def test_the_finished_lock_is_one_line_and_the_card_keeps_every_row(self):
         self.log(("Bash", {"command": "'/x/bin/watch-prs.py' claim api 7 s1"}),
                  ("Bash", {"command": "gh pr diff 7", "description": "Read the diff — to see what changed"}),
                  ("Bash", {"command": "gh pr checks 7"}))
@@ -86,8 +151,8 @@ class Finished(Case):
                         body)
         self.assertIn("\\color{#8c959f}{\\textsf{Find}} & \\color{#8c959f}{\\textsf{Comments}}", body,
                       "never entered: grey in the stepper")
-        self.assertIn("<summary><b>What the review did</b> (3 actions)</summary>", body)
-        self.assertNotIn("| Step |", body, "no steps table")
+        self.assertNotIn("What the review did", body, "the actions stay on the card")
+        self.assertNotIn("<details>", body, "no questions: no fold")
         self.assertTrue(api.final_body(self.status, moment, {}, began).startswith("**Reviewed** · 2 steps skipped · "
                                                                                    "finished 08:57 UTC"))
         self.assertNotIn("<details>", api.final_body(self.status, moment, {}, began), "no actions: no fold")

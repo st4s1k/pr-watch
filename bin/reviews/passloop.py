@@ -18,7 +18,7 @@ from core.log import one_line  # noqa: E402
 from reviews import records, steps  # noqa: E402
 
 SCRIPT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "review-status.py")
-SIDECARS = (".pass.json", ".steps.json", steps.SKIPPED, ".workflows", ".agents.json", ".interval", ".log")
+SIDECARS = (".pass.json", ".steps.json", ".plan.json", steps.SKIPPED, ".workflows", ".agents.json", ".interval", ".log")
 NO_LOCK = "-"                                          # no lock on the PR: the loop keeps the card's counts only
 
 

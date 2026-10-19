@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review's lock shows its questions, its broad search and its limits
+
+- **Added** The review's lock on a PR now has one closed fold under its line and stepper, `What the review checked`.
+  It holds what the review checked on purpose, each question with its answer, what it read for anything else, and
+  what it did not check. The session writes them with the new `bin/review-plan.py`.
+- **Changed** The list of the review's actions is no longer on the PR. The card keeps it under "What it did".
+
 ## v1.203.2 · 2026-10-19
 
 ### A handed change already on the PR says "done, on the PR"

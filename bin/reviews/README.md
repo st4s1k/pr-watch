@@ -14,7 +14,8 @@ job per module:
   its finished steps kept at its end, stopped with it (`stop_loops()`, which was `prwatch.stop_status_loops`).
 - `stepsfile.py`: `<status>.steps.json`, the loop's file beside the status: where each step began in the session's
   log, what the running lock shows, the finished steps.
-- `lockbody.py`: the body of the "reviewing" lock while the pass runs and once it ended, within GitHub's size limit.
+- `lockbody.py`: the body of the "reviewing" lock while the pass runs and once it ended: its line, stepper and the questions' fold.
+- `lockqa.py`: `<status>.plan.json` (`bin/review-plan.py` writes it): the review's questions, its broad search and its limits, and the lock's fold "What the review checked".
 - `stepper.py`: the stepper the lock opens with under its line of words: one coloured bar and name per step, as math.
 - `workflows.py`: the lock's tables of the workflows attached to a pass.
 - `passcard.py`: what the reviewing card reads of a pass's files, never GitHub.
@@ -61,8 +62,8 @@ job per module:
 - `keepgoing.py`: an Opus session that runs alone keeps going: Anthropic's standing paragraph ends its first prompt, and
   one idle with its steps open is told what is still open, at most twice a task.
 
-DECISIONS.md: "Reviews run in the background", "A review shows on the PR what it did", "A reviewing card lists the
-review's six steps and what it did, live, from the pass's own files", "A review's commands say why, and pr-watch's own
+DECISIONS.md: "Reviews run in the background", "The lock shows the review's questions, its broad search and its
+limits", "A reviewing card lists the review's six steps and what it did, live, from the pass's own files", "A review's commands say why, and pr-watch's own
 sessions are held to it", "Each kind of session has its own model and effort", "Every session PR Watch starts is kept
 4 weeks, live or ended", "A pass never starts for a head already reviewed with nothing new since".
 
@@ -124,6 +125,7 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | `SessionLog`, `actions_per_step` | a session's tool calls, read as the log grows; each call in its step | `bin/review-status.py` |
 | `load_starts`, `save_starts`, `lock_shows` | the step starts of this session's log; them and what the lock shows, kept for the card | `bin/review-status.py` |
 | `running_body`, `final_steps`, `final_body`, `finished_steps`, `workflow_tables` | the lock's body while it runs and once it ended, the card's finished steps, the workflows' tables | `bin/review-status.py` |
+| `load_plan`, `review_plan` | the questions a pass wrote for the lock; `bin/review-plan.py`'s work | `bin/review-status.py`, `bin/review-plan.py` |
 | `utc_time` | a time every reader of a PR shares: "08:57 UTC (11:57 GMT+3)" | `bin/planlimit.py` (the lock's dismissal: when a pass goes on after the plan's reset) |
 | `pass_progress`, `pass_reviewed` | what the reviewing card shows of a running pass, and of the last one that ended | `bin/background.py`, `bin/sessionend.py` |
 | `others_since`, `keep_silent`, `since_line`, `no_mark_refused`, `carried_findings`, `found_marks` | who wrote since a PR's mark; the silent approvals kept; start-pass's since line; why end-pass refuses `--no-mark`; what a new mark keeps; what a pass's end records it found (ready, held, clean, your approval dropped) | `bin/watch-prs.py` |

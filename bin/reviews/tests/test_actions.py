@@ -1,6 +1,5 @@
-"""What the review did (bin/reviews/actions.py): the rows of the lock's folded "What the review did" and of the
-reviewing card are the same, step by step, and add up to each step's count; a finished pass keeps every row. Plain
-functions. Seconds."""
+"""What the review did (bin/reviews/actions.py): the reviewing card's rows, step by step, add up to each step's
+count; a finished pass keeps every row. Plain functions. Seconds."""
 import os
 import sys
 import unittest
@@ -19,7 +18,7 @@ def book(what):
 
 class Rows(unittest.TestCase):
 
-    def test_the_rows_are_the_locks_and_add_up_to_each_steps_count(self):
+    def test_the_rows_are_the_cards_and_add_up_to_each_steps_count(self):
         code = [("read", "read `a.py`", "to see it"), ("read", "read `a.py`", "to see it"), book("lock"),
                 ("check", "read the CI checks", "")]
         steps = {1: [book("start of pass")], 3: code}
@@ -30,7 +29,11 @@ class Rows(unittest.TestCase):
         self.assertEqual(actions.counts(steps), {1: 1, 3: 4})
         many = [("read", f"read {number}", "") for number in range(5)]
         self.assertEqual(actions.action_rows(many, 3), [("read 0", "", 1), ("read 1", "", 1), ("and 3 more", "…", 3)])
-        self.assertEqual(actions.actions_table(code, 15).splitlines()[0], "| What it did | Why | × |")
+        self.assertEqual(actions.action_rows(code, 15)[0], ("read `a.py`", "to see it", 2))
+
+    def test_a_question_written_for_the_lock_is_a_bookkeeping_row_that_moves_the_count(self):
+        call = ("Bash", {"command": "'/x/bin/review-plan.py' ask /x/status 'AC 1' 'Does it lock?'"})
+        self.assertEqual(actions.act(*call, roots=()), (BOOK, "status"))
 
     def test_a_finished_pass_keeps_every_row_in_the_order_they_ran(self):
         """Item: "A finished review is one line on its card; "What it did" opens its steps in a panel": the panel shows

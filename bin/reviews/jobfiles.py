@@ -119,9 +119,9 @@ def point(path: str, target: str) -> None:
 
 
 def scripts(here: str) -> List[str]:
-    """pr-watch's scripts a review session runs, in `here` (link()'s bin): watch-prs.py, review-status.py and refs.py.
-    Its library reads go through libfile()."""
-    return [os.path.join(here, name) for name in ("watch-prs.py", "review-status.py", "refs.py")]
+    """pr-watch's scripts a review session runs, in `here` (link()'s bin): watch-prs.py, review-status.py, refs.py and
+    review-plan.py (the lock's questions). Its library reads go through libfile()."""
+    return [os.path.join(here, name) for name in ("watch-prs.py", "review-status.py", "refs.py", "review-plan.py")]
 
 
 def libfile(here: str) -> str:

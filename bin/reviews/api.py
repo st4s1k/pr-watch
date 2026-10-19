@@ -1,5 +1,5 @@
 """Reviews, a plugin (README.md beside it: what it takes, what it gives, the files it owns): the review passes PR Watch
-runs in Claude Code sessions. Moved in parts: here are a pass's six steps, its status loop, its lock's body and what
+runs in Claude Code sessions. Moved in parts: here are a pass's six steps, its status loop, its lock's body (its line, stepper and the fold of the questions it checked, lockqa.py) and what
 its card shows, a PR's mark, what the review did, a session's tool calls, the model per kind of session and Claude
 Code's own, the sessions' log and memory, the switches that take PRs off the queue, the state folder's records, and the
 sessions' files: the running jobs and their links, a first prompt, what a running review reads, a start between two
@@ -14,7 +14,7 @@ import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
-                     jobwait, keepgoing, launch, lockbody, memory, messages, models, passcard, passend, passloop,
+                     jobwait, keepgoing, launch, lockbody, lockqa, memory, messages, models, passcard, passend, passloop,
                      passmark, queue, queueorder, readsnow, ready, records, rogue, sessionend, startpick, startsoon,
                      startstep, steps, stepsfile, switchoff, turn, workflows)
 
@@ -51,6 +51,7 @@ SessionLog, actions_per_step = actions.SessionLog, actions.per_step
 load_starts, save_starts, lock_shows = stepsfile.load_starts, stepsfile.save_starts, stepsfile.shown
 running_body, final_steps, final_body, finished_steps = (lockbody.running_body, lockbody.final_steps,
                                                          lockbody.final_body, lockbody.finished_steps)
+load_plan, review_plan = lockqa.load, lockqa.command   # the questions the lock shows, and review-plan.py's work
 utc_time = lockbody.utc_time                           # a time every reader of a PR shares: "08:57 UTC (11:57 GMT+3)"
 workflow_tables = workflows.workflow_tables
 # what the reviewing card shows of a pass this Mac runs, never from GitHub: while it runs, and once it ended

@@ -21,10 +21,12 @@ Usage (run in the background, keep the task id):
                         session when it launches a workflow. Labels "verify:<lens>:<n>" and "critic"
                         get a description without an entry. Never put a finding's text here: the
                         body of a REQUEST_CHANGES reads as an objection.
+<status-file>.plan.json  written by review-plan.py (bin/reviews/lockqa.py): the questions the review asks, its broad
+                        search and its limits, the lock's fold "What the review checked".
 [session-dir]           ~/.claude/projects/<project>/<session-id>. Gives two things:
                         - <session-dir>.jsonl, the session's own log: each review step shows how many
-                          tool calls ("actions") it took, so a solo review shows movement too, and a folded
-                          "What the review did" lists them per step (repo-relative paths only; pr-watch's own
+                          tool calls ("actions") it took, so a solo review shows movement too, and the card's
+                          "What it did" lists them per step (repo-relative paths only; pr-watch's own
                           bookkeeping one row per step; never a finding or this Mac's paths);
                         - <session-dir>/subagents/workflows: for the workflow runs attached to this
                           review only, one more table per phase ("k of n done").
@@ -45,11 +47,11 @@ When to push:
     60 s, + 10 s per check running, + 30 s while a build of any tool runs here (bin/buildprocs.py), at most 180 s.
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
 The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes each step's count and
-the rows of "What the review did" into <status-file>.steps.json ("shown") as soon as they change: the dashboard's
+the rows of the card's "What it did" into <status-file>.steps.json ("shown") as soon as they change: the dashboard's
 card follows them (bin/reviews/passcard.py; the lock's body: bin/reviews/lockbody.py).
 Stops by itself when the PR is CLOSED or MERGED. DRY_RUN=1 prints the body once and exits.
 
---final pushes the finished body once, every step done, one line and the stepper with the rest folded, prints the
+--final pushes the finished body once, every step done, one line and the stepper with the fold of what it checked, prints the
 time it finished and exits. The line names the commit reviewed and the open comments, from <status-file>.pass.json.
 Run it after stopping the loop and right before the lock is dismissed: the lock is taken off in the last step, so the
 loop itself can never show that step done. The step counts come from <status-file>.steps.json, which the loop keeps;
@@ -243,7 +245,7 @@ while os.path.exists(status):
     moved = (current, detail, waiting, milestone) != last_key
     if now >= retry_at and (since is None or (last_key and current != last_key[0]) or (moved and since >= MILESTONE_PUSH)
                             or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
-        body = reviews.running_body(current, detail, waiting, skips, steps, workflows,
+        body = reviews.running_body(current, detail, waiting, skips, reviews.load_plan(status), workflows,
                                     reviews.pass_minutes(status))
         if current is not None:
             reviews.save_starts(status, transcript, calls_at_start, shown)   # the card's "changed at" moves too

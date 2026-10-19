@@ -33,9 +33,9 @@ Why one per call: a background session runs in don't-ask mode, and a compound co
 
 **Every Bash description is "<what it does> — to <why>"**, the why being what the review wants to know: "read the
 REST exception handler at the PR head — to see how errors map to HTTP status", "read the PR's check states —
-to know if CI is green on this head". It is shown on the PR (§5, "What the review did"), so it is plain, and never
+to know if CI is green on this head". It is shown on the review's card under "What it did", so it is plain, and never
 what it found: no verdict or suspicion as fact ("broken", "a bug", "leaks", "missing"); those come only as comments,
-after they are verified (a why that reads like one is dropped from the table). pr-watch's own scripts and the
+after they are verified (a why that reads like one is dropped from the card). pr-watch's own scripts and the
 skills' helpers need none. In a background session pr-watch refuses a description without " — to <why>".
 Why: the maintainer: "it would be nice to see why the agent is performing these actions, not just that it is doing
 them"; then "there's no why here": the rule stood only in §5, deep in this skill, and a session wrote none in 30
@@ -71,7 +71,8 @@ user is leaving themselves comments".
   its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: `grep` or `rg`, or `git show
   <commit>:<path>`), `refs.py`, `prw libfile` and `config.sh`, `grep`, `rg` and `find`, and the Read, Grep and Glob
   tools where there are some; it writes only its
-  findings file and its status file (below); anything else is refused.
+  findings file and its status file (below); anything else is refused. No `review-plan.py` either: there is no lock
+  to show the questions on.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
   add `--recheck` or `--text`). It prints the head, the
   base, the settings, the earlier findings (id, file:line, mark, problem) and the findings file to write. After
@@ -362,7 +363,7 @@ on its fixed list is refused, and nobody is there to allow it. A compound comman
 refused this way; the session found another way for five, but its finished lock stayed on the PR in full. A
 backslash before a space is refused whatever the list says (seen live: `git blame -L /a\ ==\ b/,+1`): quote that
 argument (`-L '/a == b/,+1'`). So each call is one command with its values written in: `<owner/repo>`, `<pr>` and
-`<session>` from the prompt, `<repo>` its short name there, `<watch-prs.py>`, `<review-status.py>`, `<refs.py>` and
+`<session>` from the prompt, `<repo>` its short name there, `<watch-prs.py>`, `<review-status.py>`, `<review-plan.py>`, `<refs.py>` and
 `<prw>` the paths the prompt gives for pr-watch's scripts, written exactly as it spells them (quoted when they
 have a space; never a path built from a folder: the list does not match it), and what an earlier call printed
 (`<head>`, `<marker-id>`).
@@ -602,6 +603,20 @@ or `.venv/lib` (Python), `~/go/pkg/mod` (Go) or `~/.cargo/registry/src` (Cargo).
 
 It reads only inside those caches; no `unzip`: it is not on the list.
 
+**Write the questions the change must answer, once you have the ticket and the diff.** One question per acceptance
+criterion and per explicit ask of the ticket (its source: "AC 1", "ticket", a requirement's name), then the change's
+own (source "the change": what the diff touches that the ticket does not name), then the standing ones (source
+"always": CI on this head, earlier comments answered). Each is a plain yes-or-no sentence. They show on the PR in the
+lock's fold "What the review checked", where the author reads what is checked on purpose. Why: the maintainer,
+2026-10-09: the review should show its questions, not only its actions.
+
+<!-- one plain command per Bash call -->
+```bash
+<review-plan.py> ask <status-file> <source> <question>
+```
+
+It prints the question's number. A private review writes none.
+
 ## 4. Find, disprove, then check it is not a decision already taken
 
 **What to raise: logic and flow, not small stuff.** Raise what changes behaviour or misleads: an acceptance criterion
@@ -688,6 +703,23 @@ removed it. Real case: `app.region` vs `app.default_region` was raised across tw
 had settled it weeks earlier and deleted the override on that decision.
 
 What does not survive goes in "Checked and clean" in the record, never on the PR.
+
+**Answer each question as checked, never half-way.** One line with what decided it: yes, or no. A question you
+could not settle is answered no with "not settled: <why>", and its why is also a limit, never a yes. After you post
+a comment (§5), answer its question again with the comment's `html_url` (the `#discussion_r…` link) as the last
+argument: the lock links it. Before the verdict, write the broad search and each thing you did not check:
+
+<!-- one plain command per Bash call -->
+```bash
+<review-plan.py> answer <status-file> <n> yes <answer>
+<review-plan.py> answer <status-file> <n> no <answer> <comment-link>
+<review-plan.py> searched <status-file> <files> <lines> <found> <earlier-comments>
+<review-plan.py> limit <status-file> <not-checked>
+```
+
+`searched` takes the changed files and lines you read for anything else, and how many new problems that found.
+Never a finding's text in an answer beyond the one line that says what decided it. The lock shows each next time its
+counts move (each call is one row of bookkeeping).
 
 ## 5. Write and post
 
@@ -816,18 +848,18 @@ runs.
   math: a bar per step and its name under it, green done, blue now (amber while it waits for someone), grey to
   come or skipped. Why (2026-10-12): "can we do something beautiful there as well?". Tested on Enterprise 3.17:
   inline SVG and data: images are stripped, `<span style=…>` loses its style, but math `\color` survives.
-- **Counts per step** are in the fold below: N is the tool calls the session made in that step ("actions"; "step"
-  means only the six), read from its own log, so a solo review shows movement too; a refused call and a command
-  with no description and no known pattern (nothing to say) are not counted. Why: the maintainer: "what do steps
-  mean? is it unknown how many steps are there?"
-- **Under it, folded: "What the review did (N actions)"**, one fold per step (the running one open, orange; the
-  others folded, green), each a table `What it did | Why | ×`: the session's own description of each command
-  (and of each helper agent), files read by their repo-relative path, searches by their pattern, what it posted
-  and what pr-watch's own scripts did in fixed words, and pr-watch's own bookkeeping as one row per step. Its ×
-  column adds up to the step's count. Never a finding's text, never this Mac's paths or user name. Why: "for the
-  author to understand what is being checked", folded so it is not noisy.
+- **Counts per step** are on the review's card: N is the tool calls the session made in that step ("actions";
+  "step" means only the six), read from its own log, so a solo review shows movement too; a refused call and a
+  command with no description and no known pattern (nothing to say) are not counted. Why: the maintainer: "what do
+  steps mean? is it unknown how many steps are there?"
+- **Under it, one closed fold: "What the review checked"** ("is checking" while it runs), from what the session
+  wrote with `review-plan.py`: **Checked on purpose** (each question, ✅ or ❌ with the comment's link, ⏳ while
+  open), **Searched broadly** (the files and lines read for anything else) and **Not checked** (the limits), then
+  "How this review works". The actions (every command, its why and ×) are not on the PR: the card keeps them. Why:
+  the maintainer, 2026-10-09: "for the author to understand what is being checked", and the list of actions was
+  noise there.
 - **Every description is "<what it does> — to <why>"** (the rule is at the top, with the commands). The Why
-  column is the why; a table with none (an older pass, a step of only bookkeeping) has no Why column.
+  column of the card is the why; a step with none (an older pass, a step of only bookkeeping) has no Why column.
 - **Counts are only what is known.** `k of n done` and `step 4 of 6` are exact; an action count is how
   many tool calls with a row happened so far. There is no "N / total": an agent's total is not known in advance,
   and an estimate from past runs is a guess (why: "don't guess … I asked if you know precisely").
@@ -904,7 +936,7 @@ background session"); by hand:
 
 1. Stop the loop — `rm "$STATUS"`, then `TaskStop` its task — so it cannot write over the final body.
 2. Push the finished body once: one line, `**Reviewed** <short sha> · <N comments | nothing to fix> · finished
-   <time>`, the stepper all green (a skipped step grey), and under it the folded "What the review did".
+   <time>`, the stepper all green (a skipped step grey), and under it the closed fold "What the review checked".
 3. Dismiss with `Lock off: this review no longer holds the merge.` (GitHub needs a message; the time is in the
    body already).
 4. **Leave it shown; do not fold or blank it**: dismissed, it blocks nothing, and it is the record of what

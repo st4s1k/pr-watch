@@ -63,7 +63,8 @@ class Changes(unittest.TestCase):
         changes = [{"tool_name": "Edit", "tool_input": {"file_path": "/a"}}, bash("rm x"),
                    bash("'/x/bin/watch-prs.py' mark api 7"), bash("gh api repos/a/b/issues/1/comments -f body=x"),
                    bash("gh api graphql -f query='mutation { x }'"), bash("gh api repos/a/b --method=PATCH"),
-                   bash("gh pr review 7 --approve"), bash("git -C /x commit -m y"), bash("git push")]
+                   bash("gh pr review 7 --approve"), bash("git -C /x commit -m y"), bash("git push"),
+                   bash("'/x/bin/review-plan.py' answer /x/status 1 yes Yes.")]
         reads = [{"tool_name": "Read", "tool_input": {"file_path": "/a"}}, bash("gh api repos/a/b/pulls/1"),
                  bash("gh api graphql -f query='{ viewer { login } }'"), bash("gh api -X GET repos/a/b -f q=1"),
                  bash("gh pr view 7"), bash("gh auth status"), bash("git -C /x --no-pager log -3"), bash("git fetch"),

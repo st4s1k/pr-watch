@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from guard import api, memory  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["check", "git_reads", "git_reads_refused", "grown", "limits", "searches", "searches_refused", "settings"]
+GIVES = ["allowed", "check", "git_reads", "git_reads_refused", "grown", "limits", "searches", "searches_refused", "settings"]
 WORK = "/state/checkouts/.dev/api-199"
 
 
@@ -234,6 +234,26 @@ class Hook(unittest.TestCase):
             with open(more, "w") as out:
                 json.dump({"api#200": {"folder": other, "branch": "feature/ABC-2"}}, out)
             self.assertEqual(self.run_hook(write, limits).returncode, 0, "given after the launch: no new launch")
+
+    def test_a_word_a_release_gave_after_the_launch_is_said_allowed_so_the_launch_s_list_does_not_refuse_it(self):
+        """Bug (2026-10-19, v1.190.0): Fixing #108 and #109, started before it, were refused `pr-watch-ctl.sh now`: the
+        permission list of a launch never grows, the guard's words did."""
+        ctl = os.path.join(REPO, "bin", "pr-watch-ctl.sh")
+        with tempfile.TemporaryDirectory() as folder:
+            more = os.path.join(folder, "s1.json")
+            limits = api.limits([WORK], ctl_words=("ack",), more=more)
+            now = json.dumps({"tool_name": "Bash", "cwd": WORK, "tool_input": {"command": f"'{ctl}' now"}})
+            done = self.run_hook(now, limits)
+            self.assertEqual((done.returncode, done.stdout), (2, ""), "not given yet")
+            with open(more, "w") as out:
+                json.dump({api.NOW: {"ctl_words": ["ack", "now"]}}, out)
+            done = self.run_hook(now, limits)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertEqual(json.loads(done.stdout)["hookSpecificOutput"]["permissionDecision"], "allow")
+            chained = json.dumps({"tool_name": "Bash", "cwd": WORK, "tool_input": {"command": f"'{ctl}' now; ls"}})
+            self.assertEqual(self.run_hook(chained, limits).stdout, "", "a second command is left to the launch's list")
+            plain = json.dumps({"tool_name": "Bash", "tool_input": {"command": "gh pr view 199"}, "cwd": WORK})
+            self.assertEqual(self.run_hook(plain, limits).stdout, "", "allowed by the guard, not lent")
 
     def test_without_its_limits_it_says_how_it_runs(self):
         done = subprocess.run([sys.executable, api.HOOK], input="{}", capture_output=True, text=True, timeout=60)

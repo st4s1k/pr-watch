@@ -276,6 +276,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/fullreview.py` | `bin/reviews/` | reviews, the rest |
 | `bin/ghbrowser.py` | `bin/guard/` | the guard, the rest |
 | `bin/handchange.py` | `bin/handed/` | handed changes, the rest |
+| `bin/handgrants.py` | `bin/handed/` | handed changes, the rest |
 | `bin/interdiff.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/jarentry.py` | `bin/guard/` | the guard, the rest |
 | `bin/jobfiles.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |

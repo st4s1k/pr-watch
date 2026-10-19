@@ -7,6 +7,7 @@ import { BUGS as BUG_TAG, TOOLS as TOOLS_TAG } from '../../devboard/hooks/reader
 import { lockOf, lockStatus } from '../../devboard/hooks/reader/originlock.ts'
 import { BUGS, ERRORS, HEALTH, LANES, PAUSE_LANES, pauseFile, QUEUE, RUNNER_PAUSES, TESTS, TOOLS } from
   '../../devboard/hooks/reader/watchlanes.ts'
+import { addHeld, heldStart } from './heldflight.ts'
 import { pauseAtFile } from './pauseat.ts'
 
 export type TmuxWorld = {
@@ -169,7 +170,9 @@ function pauseTests(w: ControlWorld) {
 // job's: it looks again within its nap of 2 min
 export function resume(w: ControlWorld, lane = '') {
   if (!known(w, lane)) return 2
+  const held = heldStart(w)                         // the tools build's clock stops at a pause: its time is kept
   w.remove(lane ? pauseFile(lane) : 'PAUSED')
+  if (!lane || lane === 'tools') addHeld(w, held)
   if (lane === 'tests') {
     w.say('tests: resume pressed')
     w.print('the tests job resumed: it tests the newest release within 2 min')

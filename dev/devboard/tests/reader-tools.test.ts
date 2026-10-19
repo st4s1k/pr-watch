@@ -121,3 +121,14 @@ test('parked items, and what each asks', async () => {
   expect(read.waiting).toEqual(['Parked one'])                                                     // the file at the tools root
   expect(read.questions).toEqual([{ title: 'Parked one.', question: 'Parked by the tools runner.' }])
 })
+
+test('a paused build stops its clock at the pause; Resume adds only the time since (held)', () => {
+  const record = { item: 'x.', stage: 'build', since: ago(1440 + 22), branch: 'b' }
+  const pausedAt = new Date(NOW.getTime() - 1440 * 60000)             // paused 22 min into the build, read a day later
+  const f = toolsFlight(NOW, record, pausedAt)!
+  expect([f.built, f.stages[0]!.value]).toEqual([22, '22'])
+  expect(f.since.endsWith('22 min')).toBe(true)
+  expect(toolsFlight(NOW, record)!.built).toBeUndefined()             // not paused: the wall clock
+  const resumed = toolsFlight(NOW, { ...record, since: ago(1440 + 30), held: { build: 1440 * 60 } })!   // paused a day, back now
+  expect(resumed.stages[0]!.value).toBe('30')
+})

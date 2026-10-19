@@ -277,3 +277,15 @@ test('restart-wait lets be a runner that runs on without its STOP file, after tw
   assert.deepEqual([w.slept, w.started, w.killed], [[3], [], []])
   assert.deepEqual(marks(w), [])
 })
+
+test('resume adds the time the tools build was held to its record; none while another Pause still holds it', () => {
+  const flight = JSON.stringify({ item: 'x', stage: 'build', held: { build: 60 } })
+  const w = controlWorld({ files: { 'PAUSED-tools': '2026-10-07T17:32:00\n', 'tools-flight.json': flight } })   // now 18:02
+  resume(w, 'tools')
+  assert.deepEqual(JSON.parse(w.files.get('tools-flight.json')).held, { build: 60 + 1800 })
+  const both = controlWorld({ files: { PAUSED: '2026-10-07T17:32:00\n', 'PAUSED-tools': '2026-10-07T17:40:00\n', 'tools-flight.json': flight } })
+  resume(both, 'tools')                              // the top line's Pause still holds it
+  assert.deepEqual(JSON.parse(both.files.get('tools-flight.json')).held, { build: 60 })
+  resume(both)
+  assert.deepEqual(JSON.parse(both.files.get('tools-flight.json')).held, { build: 60 + 1800 })   // from the earlier one
+})

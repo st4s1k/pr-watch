@@ -88,7 +88,9 @@ It holds two cards, one under the other, each as wide as it allows ("so one card
 runner's state (below), and SETTINGS, their session settings (below). Each In flight card (the runner's, the bug runner's, the Dev tools fold's) has its
 own [ Pause ] beside [ Watch ]: that runner only (`run-queue.sh pause <runner>`), [ Resume ] while you paused it, the
 card saying "‖ Paused by you since 21:04 · goes on where it stopped at Resume" (the maintainer, 2026-10-09: "I wish I
-could choose which runners to leave going overnight"). One block each:
+could choose which runners to leave going overnight"). The tools card of a paused build stops its clock and says "paused · 22 min built"
+in amber (the maintainer, 2026-10-17: "build is paused why does it show 1178 min building?"); Resume adds the held time to
+state/tools-flight.json (`held`), so the count goes on from there. One block each:
 
 1. **Runner**: running or stopped (tmux `pr-watch-queue`), its last line, waiting at the gate for room and until when.
 2. **Watchdog**: running or not (tmux `pr-watch-watchdog`), doctor sessions in the last 12 h (of 3, the lane with

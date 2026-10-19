@@ -8,7 +8,7 @@ ended, has Start or Resume: the same start, in the repo it had, its own branch a
 move to the repo your user named that could not start is a Resume there too (moving()).
 Build it, on a plan that is ready: the session is told (`acts.tell`, through the messenger), or, when Settings'
 building row names another model than it runs on, its window starts again in the same conversation with the word as
-its first message (`acts.switch`); the one Jira write came when its session started (move.at_start()). Each act is
+its first message (`acts.switch`); the Jira moves are move.py's. Each act is
 one line in actions.log. My tickets' flow starts and builds by itself the same way (autoplan.py: auto "plan";
 autobuild.py: its own Build it).
 
@@ -224,7 +224,7 @@ def say(config: dict, acts: Acts, story: str, record: dict, text: str) -> tuple:
 def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT, by: str = "Build it") -> tuple:
     """Build it on ticket `key`: kept first (a second press is refused), then its session told `text`; (200, {"ok":
     True}), else (4xx, {"ok": False, "message": why}). A message the session holds for your approval: the row says to
-    approve it there. No Jira move: its start made it (move.at_start()). by: who said it, in actions.log (the flow's
+    approve it there. No Jira move: the start's is move.py's. by: who said it, in actions.log (the flow's
     Build: autobuild.py)."""
     config = config_of(host, state_dir)
     row, _ = row_of(state_dir, key)

@@ -435,6 +435,74 @@ class Pages(unittest.TestCase):
         self.assertIn("config changed: Start in my session: ticket-workflow", self.box.state_file("settings.log"))
         self.assertEqual(page.errors(), [])
 
+    def test_jira_moves_four_rows_of_our_dropdowns_saved_with_save(self):
+        """Item "Settings › Tickets › Jira moves" (mockups/jira-moves, A): under Your instructions, four rows
+        (Work starts, Its PR opens, Its PR merges, A story's last subtask merges), each two of the app's own lists, a
+        status and How (By itself, Ask me), never the system's select; the new install's defaults; a pick is a change
+        for Save, which writes tickets.jira_moves; Settings' search finds the part by its name and a row's."""
+        page = self.page(self.url + "#settings/tickets", ready="!!document.querySelector('#jiraMovesField[data-loaded]')")
+        field = "#jiraMovesField"
+        self.assertEqual(page.js(f"document.querySelectorAll('{field} select').length"), 0)
+        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} .jhead span')].map(s => s.textContent)"),
+                         ["When", "Jira status", "How"])
+        self.assertEqual(page.js(f"[...document.querySelectorAll('{field} .jrow .jw')].map(s => s.firstChild.textContent)"),
+                         ["Work starts", "Its PR opens", "Its PR merges", "A story's last subtask merges"])
+        boxes = f"[...document.querySelectorAll('{field} button.ddbox[data-key]')].map(b => [b.dataset.key, b.textContent])"
+        self.assertEqual(page.js(boxes), [
+            ["tickets.jira_moves.start.status", "In Progress"], ["tickets.jira_moves.start.how", "By itself"],
+            ["tickets.jira_moves.pr.status", "Pending"], ["tickets.jira_moves.pr.how", "By itself"],
+            ["tickets.jira_moves.merge.status", "Closed"], ["tickets.jira_moves.merge.how", "By itself"],
+            ["tickets.jira_moves.story.status", "Ready to Test"], ["tickets.jira_moves.story.how", "Ask me"]])
+        self.assertEqual(page.js("dropdown.choices(document.querySelector('[data-key=\"tickets.jira_moves.pr.status\"]'))"
+                                 ".map(c => c.label)[0]"), "— (no move)")
+        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "nothing changed yet")
+        set_to = ("((key, value) => { const c = document.querySelector(`[data-key=\"${key}\"]`); c.value = value;"
+                  " for (const type of ['input', 'change']) c.dispatchEvent(new Event(type, {bubbles: true})); })")
+        page.js(f"{set_to}('tickets.jira_moves.pr.status', 'In Review'); {set_to}('tickets.jira_moves.pr.how', 'ask');"
+                f" {set_to}('tickets.jira_moves.merge.status', '—'); 0")
+        page.wait("!document.getElementById('cfgSave').hidden")
+        page.click("#cfgSave")
+        moves = lambda: json.loads(self.box.read("config.json")).get("tickets", {}).get("jira_moves")   # noqa: E731
+        self.assertTrue(self.box.wait_for(lambda: moves() is not None), page.js("$('toastText').textContent"))
+        self.assertEqual(moves(), {"start": {"status": "In Progress", "how": "auto"},
+                                   "pr": {"status": "In Review", "how": "ask"}, "merge": {"status": "—", "how": "auto"},
+                                   "story": {"status": "Ready to Test", "how": "ask"}})
+        page.js("document.getElementById('cfgSearch').focus(); 0")
+        for text in ("jira moves", "last subtask"):
+            page.js("document.getElementById('cfgSearch').select(); 0")
+            page.call("Input.insertText", {"text": text})
+            self.assertEqual(page.js(f"!document.querySelector('{field}').classList.contains('nohit')"), True, text)
+        self.assertEqual(page.errors(), [])
+
+    def test_my_tickets_row_asks_jira_move_and_move_posts(self):
+        """Item "Settings › Tickets › Jira moves" (mockups/jira-moves, C): a row whose move is asked says the question
+        with Move (primary) and Not now under it; each press posts "jiramove" with the point and the answer; a row
+        with a move done says its words, muted, with no button. The gallery's rows, the presses caught."""
+        page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
+        page.js("window.done = []; myTickets.draw(document.querySelector('.tickets-frame'), {answer: {login: true,"
+                " note: '', stale: false, refused: false, count: 2, points: true, flow: {}, groups: [{"
+                " id: 'open', title: '', note: '', fold: false, rows: [{key: 'API-9', title: 'T', url: '#', status: 'In Review',"
+                " tone: 'rev', points: '1 pt', priority: '↓ Low', ptone: '', hover: '', now: null, button: null, menu: [],"
+                " jira: {text: 'Its last subtask merged. Move API-9 to Ready to Test in Jira?', ask: {point: 'story'}}},"
+                " {key: 'API-8', title: 'U', url: '#', status: 'Pending', tone: 'prog', points: '1 pt', priority: '↓ Low',"
+                " ptone: '', hover: '', now: null, button: null, menu: [], jira: {text: 'Moved to Pending', ask: null}}]}]},"
+                " local: true, onAct: async (key, act, more) => { done.push([key, act, more]); return {ok: true}; }}); 0")
+        line = ".tickets-frame .tkrow[data-key='API-9'] .tkjira"
+        self.assertEqual(page.js(f"document.querySelector(\"{line}\").firstChild.textContent.trim()"),
+                         "Its last subtask merged. Move API-9 to Ready to Test in Jira?")
+        self.assertEqual(page.js(f"[...document.querySelectorAll(\"{line} button\")].map(b => [b.textContent, b.classList.contains('primary')])"),
+                         [["Move", True], ["Not now", False]])
+        page.click(f"{line} button.primary")
+        page.wait("done.length === 1")
+        page.click(f"{line} button:not(.primary)")
+        page.wait("done.length === 2")
+        self.assertEqual(page.js("done"), [["API-9", "jiramove", {"point": "story", "yes": True}],
+                                          ["API-9", "jiramove", {"point": "story", "yes": False}]])
+        said = ".tickets-frame .tkrow[data-key='API-8'] .tkjira"
+        self.assertEqual(page.js(f"[document.querySelector(\"{said}\").textContent, document.querySelectorAll(\"{said} button\").length]"),
+                         ["Moved to Pending", 0])
+        self.assertEqual(page.errors(), [])
+
     def test_a_ticket_s_menu_opens_your_session_and_its_terminal(self):
         """Item "Your instructions: …", part 2: on the Mac a row's ⋯ menu has Start in my session; its press posts
         "mine" for the row, then opens the terminal on your session; Open terminal opens it again. Escape closes the
@@ -3611,7 +3679,7 @@ class Pages(unittest.TestCase):
             "github": ["github_host", "me", "checkField"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
-            "automation": ["tickets.auto_plan", "tickets.auto_build", "tickets.in_progress_at_start", "tickets.ask_reviewers",
+            "automation": ["tickets.auto_plan", "tickets.auto_build", "tickets.ask_reviewers",
                            "tickets.finish_in_jira",
                            "auto_review.mine.on", "auto_fix.on", "auto_fix.new_prs", "auto_push.on", "post_every_reply.on",
                            "ask_again.on", "auto_rebase.on", "solve_conflicts.on", "auto_merge.on",
@@ -3622,7 +3690,8 @@ class Pages(unittest.TestCase):
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
             "mine": ["auto_merge.method"],
-            "tickets": ["instrField", "tickets.testing_statuses", "tickets.at_once", "mySessionField"],
+            "tickets": ["instrField", "tickets.jira_moves.start.status", "tickets.testing_statuses", "tickets.at_once",
+                        "mySessionField"],
             "repos": ["repoField", "reference_repos", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
@@ -3634,8 +3703,9 @@ class Pages(unittest.TestCase):
                   "([...document.querySelectorAll('#cfgForm [data-key]')])")
         outside, drawn, distinct, sheet, models = page.js(fields)
         self.assertTrue(models, "Model per review's lists come with the rules")
-        self.assertEqual([outside, drawn, distinct], [0, sheet + models, sheet + models],
-                         "every field once, each in a section: the sheet's and each kind's two lists of Model per review")
+        self.assertEqual([outside, drawn, distinct], [0, sheet + models + 8, sheet + models + 8],
+                         "every field once, each in a section: the sheet's, each kind's two lists of Model per review "
+                         "and Jira moves' eight lists")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
         self.assertEqual([page.js(shown), page.js(current)], [["general"], ["general"]])
@@ -3675,8 +3745,8 @@ class Pages(unittest.TestCase):
             page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
             page.call("Input.insertText", {"text": text})
             return page.js(found)
-        jira = search("Jira")
-        self.assertEqual(jira[0], ["Jira", ["Jira site", "Jira team", "Tickets folder"]])
+        jira = dict(search("Jira"))
+        self.assertEqual(jira["Jira"], ["Jira site", "Jira team", "Tickets folder"], "the Jira section, with the rows that say Jira in others")
         self.assertEqual(search("Reference repos"), [["Repos & rules", ["Reference repos"]]], "found in Repos & rules")
         hits = dict(search("notifications"))
         self.assertIn("Notifications", hits["Checking"], "found under its section's name")

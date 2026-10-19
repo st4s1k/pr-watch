@@ -1,70 +1,169 @@
-"""The one Jira write of My tickets: once PR Watch's session on a ticket runs (its start "started", by your Start or
-by Plan by itself), the next check moves the ticket from To Do to In Progress (at_start()), so your team and another
-PR Watch see it taken: planning is work on it too. Only a ticket Jira says is in To Do (its status category "new")
-moves; to the transition whose target is named In Progress, else the first whose target is "in progress" (Jira's
-status category "indeterminate"). Its words stay in the start's "moved": one move per start, none for Build it, Stop,
-an ended session or a Resume of a start that moved. A Jira call that failed keeps nothing: it shows in the Errors
-panel, and the next check tries again. PR Watch's own code makes the move, never a session or a prompt. Off with
-Settings › Automation's In Progress when it starts (flow.moves()). A subtask of a story that is not yours (family.foreign())
-never moves: its session goes on, but PR Watch writes nothing there. One line in actions.log (Activity)."""
+"""Jira moves, made by PR Watch's own code, one transition each, never by a session or a prompt (the guard keeps Jira
+writes out of the sessions). Each point of a ticket's work (movepoints.py) moves it to the Jira status Settings ›
+Tickets › Jira moves maps it to (jiramoves.py): By itself, at the next check, or Ask me, a question on the ticket's row
+that Move answers (answer()) and Not now drops. A move is the transition Jira offers whose target is that status, by its
+name; none is no move, and the row says why: "Not moved: Jira offers no move from In Review to Pending". The start only
+moves a ticket Jira has in To Do, and nothing leaves Jira's done category. What each point did is kept in
+<state_dir>/tickets/moves.json, {"KEY:point": {key, point, status, state, said, why, at}}: "asked", "declined", "done" (it
+moved, or was there) and "unreachable" are final; a failed Jira call is "failed", with its words on the row, in Errors, and is
+tried again at the next check. A subtask of a story that is not yours never moves (family.foreign()). One line in
+actions.log (Activity) per move."""
 from __future__ import annotations
 
+import os
 import sys
+from datetime import datetime
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import jira  # noqa: E402
+from core import clock, files, jira, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import failures, family, flow, read, search, starts  # noqa: E402
+from tickets import failures, fields, jiramoves, movepoints, read, search  # noqa: E402
 
-DOING = "indeterminate"                                # Jira's status category of the work in progress
-TARGET = "in progress"                                 # the target status preferred, by its name
-FAILED = "{key}: its move to In Progress in Jira failed"   # in the Errors panel, followed by why
+FILE = "moves.json"
+FAILED = "{key}: its move to {status} in Jira failed"   # in the Errors panel, followed by why
+ASKED = "{words}. Move {key} to {status} in Jira?"
+KEPT = 86400                                           # s the words of a move stay on the row: a day
+DONE = ("Moved", "Already")                            # the words of a move that is done
 
 
 def issue(key: str) -> str:
     return f"/rest/api/3/issue/{key}"
 
 
-def transition(listed: list) -> dict | None:
-    """The transition to take of Jira's list: to In Progress by name, else the first into "in progress"."""
-    into = [one for one in listed if ((one.get("to") or {}).get("statusCategory") or {}).get("key") == DOING]
-    return next((one for one in into if ((one.get("to") or {}).get("name") or "").strip().lower() == TARGET),
-                into[0] if into else None)
+def path(state_dir: str) -> str:
+    return os.path.join(state_dir, fields.FOLDER, FILE)
 
 
-def to_in_progress(host: Host, site: str, state_dir: str, key: str) -> str:
-    """Moves ticket `key` to In Progress when Jira has it in To Do: what it did, in the row's words ("Moved to In
-    Progress", "Left in In Review: not To Do", "Not moved: Jira offers no move to In Progress"). jira.Failed when a
-    call failed."""
-    fields = (host.jira.call(site, issue(key) + "?fields=status").get("fields") or {})
-    status = fields.get("status") or {}
-    if (status.get("statusCategory") or {}).get("key") != search.TODO:
-        return f"Left in {status.get('name') or 'its status'}: not To Do"
-    chosen = transition(host.jira.call(site, issue(key) + "/transitions").get("transitions") or [])
+def kept(state_dir: str) -> dict:
+    """{"KEY:point": its record} as kept, {} before the first."""
+    return files.read_json(path(state_dir))
+
+
+def _keep(state_dir: str, now: datetime, key: str, point: str, status: str, state: str, said: str, why: str) -> None:
+    """The record of `key`'s `point`; once the ticket moved ("done"), the questions its other points still ask are
+    taken back ("declined"): a Move on them would send it backwards."""
+    with files.locked(path(state_dir)):
+        data = kept(state_dir)
+        if state == "done":
+            for other in data.values():
+                if other["key"] == key and other["state"] == "asked":
+                    other.update(state="declined", said="")
+        data[f"{key}:{point}"] = {"key": key, "point": point, "status": status, "state": state, "said": said,
+                                  "why": why, "at": now.strftime(clock.STAMP)}
+        files.write_json(path(state_dir), data)
+
+
+def transition(listed: list, status: str) -> dict | None:
+    """The transition of Jira's list whose target is named `status`, its case ignored; None for none."""
+    return next((one for one in listed if ((one.get("to") or {}).get("name") or "").strip().lower()
+                 == status.strip().lower()), None)
+
+
+def to_status(host: Host, site: str, state_dir: str, key: str, status: str, point: str, why: str = "") -> str:
+    """Moves ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Left in Y: not
+    To Do" for a start of a ticket not in To Do, "Left in Y: done", "Not moved: Jira offers no move from Y to X").
+    jira.Failed when a call failed."""
+    now = (host.jira.call(site, issue(key) + "?fields=status").get("fields") or {}).get("status") or {}
+    name, category = now.get("name") or "its status", (now.get("statusCategory") or {}).get("key")
+    if name.strip().lower() == status.strip().lower():
+        return f"Already in {status}"
+    if category == search.DONE:
+        return f"Left in {name}: done"
+    if point == "start" and category != search.TODO:
+        return f"Left in {name}: not To Do"
+    chosen = transition(host.jira.call(site, issue(key) + "/transitions").get("transitions") or [], status)
     if not chosen:
-        return "Not moved: Jira offers no move to In Progress"
+        return f"Not moved: Jira offers no move from {name} to {status}"
     host.jira.call(site, issue(key) + "/transitions", {"transition": {"id": chosen["id"]}})
-    moved = (chosen.get("to") or {}).get("name") or "In Progress"
-    host.log(state_dir, f"{key}: moved to {moved} in Jira, its session started")
+    moved = (chosen.get("to") or {}).get("name") or status
+    host.log(state_dir, f"{key}: moved to {moved} in Jira, {why[:1].lower() + why[1:]}")
     return f"Moved to {moved}"
 
 
-def at_start(host: Host, state_dir: str) -> None:
-    """After each check: each start whose session runs and made no move yet moves its ticket (to_in_progress()), its
-    words kept in its record's "moved"; a failed Jira call keeps nothing and goes to the Errors panel until a later
-    check moves it. Nothing while Settings' switch is off, nor under a story someone else has."""
+def _final(said: str) -> str:
+    return "done" if said.startswith(DONE) else "unreachable"
+
+
+def follow(host: Host, state_dir: str) -> None:
+    """After each check: each point reached (movepoints.found()) not handled yet moves its ticket (to_status()), or is
+    asked on its row, as Settings says; a failed Jira call goes to the Errors panel and is tried again at the next
+    check. A "merge" with no move is kept ("none"): the story's move counts it after the session's entry is gone."""
     config = dict(host.config(), state_dir=state_dir)
-    if not flow.moves(config):
+    wanted, site, data = jiramoves.rows(config), read.site_of(config), kept(state_dir)
+    seen = {record["key"] for record in data.values() if record.get("point") == "merge"}
+    reached = movepoints.found(state_dir, seen)
+    _forget_failures(host, state_dir, data, {(key, point) for key, point, _ in reached}, wanted)
+    for key, point, words in reached:
+        status, how = wanted[point]
+        before = (data.get(f"{key}:{point}") or {}).get("state")
+        if before not in (None, "failed"):
+            continue
+        now = host.clock()
+        if status is None:
+            if point == "merge":
+                _keep(state_dir, now, key, point, "", "none", "", words)
+        elif how == "ask":
+            _keep(state_dir, now, key, point, status, "asked", ASKED.format(words=words, key=key, status=status), words)
+        else:
+            _move(host, site, state_dir, now, (key, point, words), status)
+
+
+def _move(host: Host, site: str, state_dir: str, now: datetime, reached: tuple, status: str) -> None:
+    key, point, words = reached
+    what = FAILED.format(key=key, status=status)
+    try:
+        said = to_status(host, site, state_dir, key, status, point, words)
+    except jira.Failed as failure:
+        failures.failed(host, state_dir, what, failure)
+        _keep(state_dir, now, key, point, status, "failed",
+              f"Move to {status} failed: {log.one_line(failure, 200)}; tried again at the next check", words)
         return
-    theirs = family.foreign(read.kept(state_dir))
-    for story, record in starts.kept(state_dir).items():
-        if record.get("state") != "started" or "moved" in record or story in theirs:
+    failures.worked(host, state_dir, what)
+    _keep(state_dir, now, key, point, status, _final(said), said, words)
+
+
+def _forget_failures(host: Host, state_dir: str, data: dict, reached: set, wanted: dict) -> None:
+    """A failed move that is not tried again (its point is no longer reached, or its row names another status or no
+    move) goes from the Errors panel and from the file."""
+    for slot, record in data.items():
+        key, point = record["key"], record["point"]
+        if record["state"] != "failed" or ((key, point) in reached and wanted[point][0] == record["status"]):
             continue
-        what = FAILED.format(key=record["key"])
-        try:
-            moved = to_in_progress(host, read.site_of(config), state_dir, record["key"])
-        except jira.Failed as failure:
-            failures.failed(host, state_dir, what, failure)
+        failures.worked(host, state_dir, FAILED.format(key=key, status=record["status"]))
+        with files.locked(path(state_dir)):
+            now = kept(state_dir)
+            now.pop(slot, None)
+            files.write_json(path(state_dir), now)
+
+
+def answer(host: Host, state_dir: str, key: str, point: str, yes: bool) -> tuple:
+    """Move (`yes`) or Not now on the question of `key`'s row: (200, {"ok", "message" when not}). Move makes the move
+    at once; a failed call answers not ok and the question stays."""
+    record = kept(state_dir).get(f"{key}:{point}") or {}
+    if record.get("state") != "asked":
+        return 200, {"ok": False, "message": "There is nothing to move."}
+    now, status = host.clock(), record["status"]
+    if not yes:
+        _keep(state_dir, now, key, point, status, "declined", "", record.get("why") or "")
+        return 200, {"ok": True}
+    config = dict(host.config(), state_dir=state_dir)
+    try:
+        said = to_status(host, read.site_of(config), state_dir, key, status, point, record.get("why") or "")
+    except jira.Failed as failure:
+        return 200, {"ok": False, "message": f"Move to {status} failed: {log.one_line(failure, 200)}"}
+    _keep(state_dir, now, key, point, status, _final(said), said, record.get("why") or "")
+    return 200, {"ok": True}
+
+
+def said(state_dir: str, now: datetime) -> dict:
+    """{key: {"text", "ask": {"point"} or None}}: what each ticket's row says of its Jira moves: the question it waits
+    on (the newest), else the words of the newest move of the last day."""
+    found = {}
+    for record in sorted(kept(state_dir).values(), key=lambda one: one.get("at") or ""):
+        seen = clock.since(record.get("at"), now)
+        asked = record.get("state") == "asked"
+        if not asked and (not record.get("said") or record.get("state") == "declined" or seen is None or seen > KEPT):
             continue
-        failures.worked(host, state_dir, what)
-        starts.settle(state_dir, story, record, dict(record, moved=moved))   # changed meanwhile: no longer To Do
+        if asked or not (found.get(record["key"]) or {}).get("ask"):
+            found[record["key"]] = {"text": record["said"], "ask": {"point": record["point"]} if asked else None}
+    return found

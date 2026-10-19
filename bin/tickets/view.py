@@ -111,34 +111,37 @@ def priority(name: str) -> dict:
     return {"priority": f"{arrow} {name}" if arrow else name, "ptone": ptone}
 
 
-def drawn(row: dict, said: dict | None, act: dict | None, shown: dict | None, menu: list | None) -> dict:
-    """A row as the tab draws it: its facts' words, what happens now (said), its button, card and ⋯ menu."""
+def drawn(row: dict, said: dict | None, act: dict | None, shown: dict | None, menu: list | None,
+          jira: dict | None = None) -> dict:
+    """A row as the tab draws it: its facts' words, what happens now (said), its button, card and ⋯ menu, and what
+    its Jira moves say ("jira": move.said()'s {"text", "ask"}, None for none)."""
     parent = row.get("parent")
     hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type"))
                        if part)
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": tone(row), "points": points(row.get("points")), **priority(row.get("priority") or ""),
-            "now": said, "button": act, "card": shown, "menu": menu or []}
+            "now": said, "button": act, "card": shown, "menu": menu or [], "jira": jira}
 
 
 def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, menu: list | None = None,
-         heads: dict | None = None) -> dict:
+         heads: dict | None = None, jira: dict | None = None) -> dict:
     """One row's words; mine: own.lines()' while PR Watch's session is on the ticket, its button the row's and its card
     (card.py) the one a click on the row opens, else None (a Done ticket's work is over: its row leaves it out); menu:
-    its ⋯ menu's items (mysession.menus()); heads: act_of()'s."""
+    its ⋯ menu's items (mysession.menus()); heads: act_of()'s; jira: the row's Jira moves (drawn())."""
     own_words = None if search.done(row) else dict(mine or {}) or None
     shown = own_words.pop("card", None) if own_words else None
     act = act_of(row, own_words, bool(on), heads or {})
-    return drawn(row, own_words or now_line(on, now), act, shown, menu)
+    return drawn(row, own_words or now_line(on, now), act, shown, menu, jira)
 
 
-def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None) -> dict:
+def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None,
+           jira: dict | None = None) -> dict:
     """The grey row of a ticket someone else's: whose it is (THEIRS), or "Queued · 1st" on a story Plan starts next
     (mine); a story of your subtasks keeps its Start or Resume (heads) and its menu."""
     whose = None if row.get("stub") else dict(THEIRS, text=row.get("assignee") or NOBODY)   # a story not read
     said = dict(mine) if mine else whose
     act = None if mine else (heads or {}).get(row["key"])
-    return dict(drawn(row, said, act, None, menu), theirs=True)
+    return dict(drawn(row, said, act, None, menu, jira), theirs=True)
 
 
 def rank(shown: dict) -> int:
@@ -312,19 +315,20 @@ def said_held(read: dict, units: list, lines: dict) -> None:
 
 
 def view(read: dict, login: bool, on: dict, now: datetime, mine: dict | None = None, menus: dict | None = None,
-         heads: dict | None = None) -> dict:
+         heads: dict | None = None, jira: dict | None = None) -> dict:
     """The tab's answer: {"login", "note", "stale" (the rows are an older read's), "refused", "count" (the tickets not
     done), "points" (the column shows), "groups" (groups())}. read: the kept read of the config's site ({} for none);
     on: who is on each ticket, who.facts()' {key: {kind: what}}; mine: {key: own.line()} of the tickets PR Watch's
     sessions are on; menus: {key: its row's menu} (mysession.menus()); heads: {story: its Start or Resume or None}
-    (storystart.buttons())."""
-    read, mine, menus, heads = (read, mine or {}, menus or {}, heads or {}) if login else ({}, {}, {}, {})
+    (storystart.buttons()); jira: {key: its Jira moves' words} (move.said())."""
+    read, mine, menus, heads, jira = ((read, mine or {}, menus or {}, heads or {}, jira or {}) if login
+                                      else ({}, {}, {}, {}, {}))
     heads = {**heads, **dict.fromkeys(family.held(read))}   # a unit that starts nothing has no Start
     rows, units = read.get("rows") or [], family.units(read)
     lines = {one["key"]: line(one, who.first(on, one["key"], search.story(one)), now, mine.get(one["key"]),
-                              menus.get(one["key"]), heads) for one in rows}
+                              menus.get(one["key"]), heads, jira.get(one["key"])) for one in rows}
     for head, _, others in units:                         # the rows someone else's: a story, its other subtasks
-        lines.update({one["key"]: theirs(one, mine.get(one["key"]), menus.get(one["key"]), heads)
+        lines.update({one["key"]: theirs(one, mine.get(one["key"]), menus.get(one["key"]), heads, jira.get(one["key"]))
                       for one in [head, *others] if one["key"] not in lines})
     said_held(read, units, lines)
     return {"login": login, "note": note(read, login, now), "stale": bool(read.get("failedAt") and rows),

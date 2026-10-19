@@ -175,7 +175,7 @@ a.item:hover { background: var(--grey-bg); }
   width: 100%; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg);
   color: var(--text); font: inherit; }
 .field textarea { min-height: 56px; resize: vertical; }
-.field .ddbox { min-width: 160px; }                    /* a choice (ui/dropdown/) */
+.field:not(.jmoves) .ddbox { min-width: 160px; }       /* a choice (ui/dropdown/); Jira moves' lists are as wide as their column */
 .field.bad:not(.repos):not(.rulesf) input, .field.bad textarea, .repo-row.bad input, .rdetails input.bad { border-color: var(--red); }   /* over the plain border above */
 .field.bad:not(.rulesf) input:focus-visible, .repo-row.bad input:focus-visible, .bad textarea:focus-visible, input.bad:focus-visible { outline-color: var(--red); }
 /* Settings: a header (title, search, ✕), the sections on the left, one section at a time on the right, the Save bar
@@ -2494,7 +2494,7 @@ const SECTIONS = [
   ["automation", "Automation", "What PR Watch does by itself, in the order it happens. Turn off a step to do it by hand. The same switches show on My tickets and My PRs."],
   ["reviews", "Reviews", "What a review may do, its limits, and the model per kind of session."],
   ["mine", "My PRs", "How Merge merges your PRs."],
-  ["tickets", "Tickets", "Your instructions, testing statuses and how many sessions work at once."],
+  ["tickets", "Tickets", "Your instructions, the Jira moves, testing statuses and how many sessions work at once."],
   ["repos", "Repos & rules", "The repos you watch, the ones reviews read for decisions and contracts, and what a review may do per repo or author."],
   ["jira", "Jira", "Where Claude reads your Jira tickets and keeps its notes on them."],
   ["updates", "Updates", "How new releases of PR Watch come in."],

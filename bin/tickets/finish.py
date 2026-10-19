@@ -1,14 +1,14 @@
 """After its PR merges, PR Watch's session on the ticket finishes the delivery (Settings › Automation › Finish in Jira,
-on by default): the PR's description made true, the QA note in the story's status comment, the ticket moved in Jira
-(the pr-implement skill's "After the merge"). This keeps who owes it: <state_dir>/tickets/finish.json, {KEY: {"story",
+on by default): the PR's description made true, the QA note in the story's status comment (the pr-implement skill's
+"After the merge"); the ticket's moves in Jira are PR Watch's (move.py). This keeps who owes it: <state_dir>/tickets/finish.json, {KEY: {"story",
 "repo", "since": the step "pr"'s time, "merged": {"number", "sha", "at"} once PR Watch saw the merge, "told" when its
 session got the word, "resumed" when a session that had ended was started again for it, "over" once given up}}.
-owe() adds each ticket at step "pr"; follow() looks for its merge, tells the story's session once ("merged-<KEY>"), or
-starts again, once, the session that ended on that ticket (the next check tells it); the session's `step <KEY> done`
-drops the entry. mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
+owe() adds each ticket at step "pr"; follow() looks for its merge, whatever the switch (Jira moves follow it), tells the
+story's session once ("merged-<KEY>"), or starts again, once, the session that ended on that ticket (the next check
+tells it); the session's `step <KEY> done` drops the entry. mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
 did not say done within LIMIT of the word (of the merge seen, when it could not be told) is one error in Errors, and
 the entry is over: the session ends as before. So is the entry of a PR closed without a merge.
-A merge older than STALE (a PR merged before this was on) is not finished."""
+A merge older than STALE (a PR merged before this was on), or seen while the switch is off, is not finished."""
 from __future__ import annotations
 
 import os
@@ -61,11 +61,10 @@ def owed(config: dict, state_dir: str, key: str) -> bool:
 
 
 def follow(host: Host, state_dir: str, on, acts: start.Acts, reads: prs.Reads) -> None:
-    """After each check, with Finish in Jira on: each ticket owed (owe()) whose PR merged is finished by its session
-    (see the module); `on(config)`: who is on each ticket, as start.start() asks."""
+    """After each check: each ticket owed (owe()) is looked for its PR's merge, whatever Finish in Jira says (Jira
+    moves follow the merge: move.py); with Finish in Jira on, its session finishes the delivery (see the module);
+    `on(config)`: who is on each ticket, as start.start() asks."""
     config = start.config_of(host, state_dir)
-    if not flow.finishes(config):
-        return
     owe(state_dir)
     for key, entry in kept(state_dir).items():
         if entry.get("over"):
@@ -74,8 +73,10 @@ def follow(host: Host, state_dir: str, on, acts: start.Acts, reads: prs.Reads) -
             _change(state_dir, key, None)
         else:
             entry = entry if entry.get("merged") else _look(host, state_dir, config, reads, key, entry)
-            if entry:
+            if entry and flow.finishes(config):
                 _tell(host, state_dir, config, on, acts, key, entry)
+            elif entry:                                   # seen with the switch off: Jira moves have it, no session is told
+                _change(state_dir, key, {"over": True})
 
 
 def _change(state_dir: str, key: str, change: dict | None) -> None:

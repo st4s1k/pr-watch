@@ -27,15 +27,6 @@ A plan that is ready is built without your **Build it**: the change, a test per 
 
 Key `tickets.auto_build`, default `false`.
 
-### In Progress when it starts
-
-Once PR Watch's session on a ticket starts, by your **Start** or by **Plan**, the next check moves the ticket from To
-Do to In Progress in Jira. Your team then sees it taken. It moves only a ticket in To Do, once per start: **Build
-it**, **Stop** and **Resume** move nothing. A subtask that waits moves when its own session starts. When Jira does
-not answer, the Errors panel says so and the next check tries again. Off: PR Watch never moves a ticket.
-
-Key `tickets.in_progress_at_start`, default `true`.
-
 ### Ask for reviewers
 
 At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
@@ -49,11 +40,10 @@ Key `tickets.ask_reviewers`, default `true`.
 
 After PR Watch's session opens its PR, it keeps one status comment on the story in Jira and edits it as the work goes.
 Once the PR merges, PR Watch tells the session. It makes the PR's description true, writes what QA can test in the
-**For QA** part of the comment (or "No" and why, for test code, build or docs), and moves the ticket by Jira's own
-steps: a subtask to Closed, a story to Ready to Test when QA has something, else to Closed. Then it says done, and the
-row says "Closed in Jira · nothing for QA" or "Ready to Test in Jira". The session stays open until then, and the
+**For QA** part of the comment (or "No" and why, for test code, build or docs). It moves nothing: the moves in Jira are
+Settings › Tickets › **Jira moves**. Then it says done. The session stays open until then, and the
 story's next subtask waits for it. A session that has not said done two hours after the word is one error in the
-Errors panel. A status Jira does not offer is a question on the ticket's card. Off: the session writes nothing to Jira
+Errors panel. Off: the session writes nothing to Jira
 after the merge, no status comment included.
 
 Key `tickets.finish_in_jira`, default `true`.

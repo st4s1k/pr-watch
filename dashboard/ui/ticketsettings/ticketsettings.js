@@ -1,7 +1,7 @@
 // ---------- Settings › Tickets: its rows of the page's FIELDS table, and Your instructions at its top ----------
 // FIELDS: Testing statuses and Sessions at once ([key, label, kind, help, section]; the flow's switches are in
-// Settings › Automation, ui/automation/), checked as you type and by Save with the rules bin/tickets/flow.py sends; mount(form, local): Your instructions (ui/instructions/) at the section's top
-// and Start in my session (ui/mysession/) at its end, each time Settings draws its form (local: the page runs on the
+// Settings › Automation, ui/automation/), checked as you type and by Save with the rules bin/tickets/flow.py sends; mount(form, local): Your instructions (ui/instructions/) at the section's top,
+// Jira moves (ui/jiramoves/) under it and Start in my session (ui/mysession/) at its end, each time Settings draws its form (local: the page runs on the
 // Mac, where they change).
 const ticketSettings = (() => {
   const FIELDS = [
@@ -11,6 +11,7 @@ const ticketSettings = (() => {
   const mount = (form, local) => {
     const section = form.querySelector("#sec_tickets");
     instructionsList.mount(section, local);
+    jiraMoves.mount(section);
     mySessionPick.mount(section, local);
   };
   return {FIELDS, mount};

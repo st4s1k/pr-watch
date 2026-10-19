@@ -2,16 +2,16 @@
 config.json's block "tickets". Plan (`auto_plan`): PR Watch plans each To Do ticket of your active sprints that nobody
 is on and nothing blocks (autoplan.py). Build (`auto_build`): every plan that is ready is built without your Build it,
 whatever its points (autobuild.py). `at_once`, 1 to 4: how many of PR Watch's sessions on your tickets may plan or build at once. Each runs inside the working hours
-only: it is automatic work. In Progress when it starts (`in_progress_at_start`, on by default): once a start's
-session runs, the next check moves its ticket from To Do to In Progress (move.at_start(), moves()). Testing statuses
-(`testing_statuses`, none by default): the names, split by commas, of statuses that count as testing besides those
-with "test" or "QA" in their name (testing.py). Ask for reviewers (`ask_reviewers`, on by default): at the check
+only: it is automatic work. Jira moves (`jira_moves`, jiramoves.py): each point of a ticket's work and the Jira
+status it moves the ticket to, by itself or asked first (move.py). Testing statuses (`testing_statuses`, none by
+default): the names, split by commas, of statuses that count as testing besides those with "test" or "QA" in their
+name (testing.py). Ask for reviewers (`ask_reviewers`, on by default): at the check
 after the session's PR is first seen, a PR GitHub requested nobody on gets one recent reviewer of its repo
 (reviewers.py, bin/reviewask/). Finish in Jira (`finish_in_jira`, on by default): after the session's PR merges, the
 session finishes the delivery in Jira (finish.py). The PR opens ready for review: nothing marks a draft ready. An old config's
 `auto_ready` is read as nothing and drops at the next save.
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them) and, with
-In Progress when it starts and Ask for reviewers, in Settings › Automation; Sessions at once is in Settings › Tickets
+Ask for reviewers, in Settings › Automation; Sessions at once is in Settings › Tickets
 (RULES). What the plugin cannot
 read itself comes from the top (Facts)."""
 from __future__ import annotations
@@ -22,11 +22,9 @@ from typing import Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
 BLOCK = "tickets"                                      # its block of config.json
-MOVE = "in_progress_at_start"                         # Settings › Automation's In Progress when it starts
 ASK = "ask_reviewers"                                  # Settings › Automation's Ask for reviewers
 FINISH = "finish_in_jira"                              # Settings › Automation's Finish in Jira
-DEFAULTS = {"auto_plan": False, "auto_build": False, "at_once": 1, MOVE: True,
-            "testing_statuses": "", ASK: True, FINISH: True}
+DEFAULTS = {"auto_plan": False, "auto_build": False, "at_once": 1, "testing_statuses": "", ASK: True, FINISH: True}
 PLAN, BUILD = "auto_plan", "auto_build"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
 NAMES = {"plan": PLAN, "build": BUILD}   # the page's names of the switches, in the flow's order
@@ -53,18 +51,13 @@ def on(config: dict, switch: str) -> bool:
     return block(config).get(switch) is True
 
 
-def moves(config: dict) -> bool:
-    """In Progress when it starts: on unless config.json says false."""
-    return block(config).get(MOVE) is not False
-
-
 def asks(config: dict) -> bool:
     """Ask for reviewers: on unless config.json says false."""
     return block(config).get(ASK) is not False
 
 
 def finishes(config: dict) -> bool:
-    """Finish in Jira: after its PR merges, the session writes the QA note and moves the ticket (finish.py); on unless
+    """Finish in Jira: after its PR merges, the session writes the QA note (finish.py); on unless
     config.json says false."""
     return block(config).get(FINISH) is not False
 

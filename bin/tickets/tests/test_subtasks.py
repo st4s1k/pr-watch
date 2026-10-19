@@ -87,12 +87,15 @@ class MergeLook(unittest.TestCase):
         self.assertIn("createdAt", kit.github.calls[0][1][-3])
 
 
+NO_MOVES = {point: {"status": "—"} for point in ("start", "pr", "merge", "story")}   # these tests are not Jira moves
+
+
 class Next(unittest.TestCase):
 
     def kit(self, answer, rows=None, held=None, finish=False):
         """finish: Finish in Jira on (finish.py); off here, so a merged ticket's session is not kept for its delivery."""
         rows = [STORY, *(rows or [sub("ABC-11"), sub("ABC-12"), sub("ABC-13")])]
-        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1], "tickets": {"finish_in_jira": finish}},
+        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1], "tickets": {"finish_in_jira": finish, "jira_moves": NO_MOVES}},
                   answers={LIST: answer, ("api", "graphql"): refs()})
         self.addCleanup(kit.close)
         self.state, self.acts = kit.state_dir, FakeActs()
@@ -246,12 +249,13 @@ class Next(unittest.TestCase):
         self.follow(kit)
         self.follow(kit)
         self.assertEqual(self.acts.launched, [], "you claimed it")
-        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 1,
-                         "a backlog one asked GitHub nothing; its PR's merge, once found, is kept")
+        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 2,
+                         "a backlog one asked GitHub nothing; ABC-11's merge, once found, is kept: by finish.py, "
+                         "whatever its switch (Jira moves follow it), and by subtasks.py")
         claims.unclaim(self.state, "ABC-12")
         self.follow(kit)
         self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
-        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 1,
+        self.assertEqual(len([call for call in kit.github.calls if call[1][:2] == LIST]), 2,
                          "its PR merged: kept, never asked again")
 
     def test_when_none_that_waited_may_start_its_session_ends_and_github_is_asked_once(self):

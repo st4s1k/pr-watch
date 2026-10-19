@@ -1,11 +1,11 @@
 """My tickets: your Jira tickets, done or not, read at a check and kept in the state folder, the tab's words, and
 Start and Build it: PR Watch's own session on a ticket, and its card's Send, choice and Stop (README.md beside it: what
-it takes, what it gives, the files it owns). Its one Jira write: once that session runs, the next check moves the ticket
-from To Do to In Progress (move.py).
+it takes, what it gives, the files it owns). Its Jira writes, the moves Settings › Tickets › Jira moves maps (jiramoves.py),
+are move.py's.
 register(host) reads Jira after each check, in its own process (read.py); routes(host, on, acts) are the tab's
 addresses, wired by the dashboard with what is on each ticket from its side (`on`) and what it does for a start
 (`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
-hooks it): a story's next subtask (subtasks.py), the Jira move of each start whose session runs (move.at_start()),
+hooks it): a story's next subtask (subtasks.py), the Jira moves of each point reached (move.follow()),
 then My tickets' flow, Plan and Build by themselves, and Ask for reviewers (flow.py: the switches; `facts`: flow.Facts); step(),
 ask(), unask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), through
 pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left you (left.py); move_repo()
@@ -27,7 +27,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, branches, buildwait, claims,  # noqa: E402
                      dialog, dialogpick, drafts, extraprompt, failures, family, fields, finish, flow, instructions,
-                     jiracomments, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
+                     jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
                      search, skillload, start, starts, stop, storystart, subtasks, view, who,
                      work as ticketwork)
 
@@ -56,9 +56,9 @@ finishes = flow.finishes                               # (config) -> Finish in J
 Claimed = claims.Claimed                               # step() and ask() on a ticket you claimed: its session stops
 FOLLOW = "My tickets' look after the check broke"      # its failure in the Errors panel
 BROKE = "My tickets' {step} by itself broke"           # a step of My tickets' flow that broke, there too
-MOVE = "My tickets' move to In Progress broke"
+MOVE = "My tickets' Jira moves broke"
 FINISH = "My tickets' word to a session whose PR merged broke"
-MERGED = "My tickets' end of a session whose PR merged broke"   # the session of a ticket whose PR merged, there too         # the Jira move of the starts that run, there too
+MERGED = "My tickets' end of a session whose PR merged broke"   # the session of a ticket whose PR merged, there too
 Left = left.Left                                       # before_push() on a ticket that left you: its session stops
 Gone = extraprompt.Gone                                # extra() with an instruction's file, skill or text gone
 
@@ -85,7 +85,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     mine = {**autoplan.queued(config, state_dir, kept, found), **shown}
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
-    return dict(view.view(kept, login, found, host.clock(), mine, menus, heads), flow=flow.switches(config))
+    said = move.said(state_dir, host.clock())
+    return dict(view.view(kept, login, found, host.clock(), mine, menus, heads, said), flow=flow.switches(config))
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
@@ -107,6 +108,8 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
     STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key),
     CHOOSE: lambda host, state_dir, on, acts, key, asked: dialogpick.choose(host, state_dir, acts, key, asked),
     MINE: lambda host, state_dir, on, acts, key, asked: mysession.start(host, state_dir, on, acts, key),
+    jiramoves.MOVE: lambda host, state_dir, on, acts, key, asked: move.answer(
+        host, state_dir, key, str(asked.get("point") or ""), asked.get("yes") is True),
 }
 
 
@@ -126,6 +129,9 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
                                   (drafts.py)
         GET  /api/tickets/comments {"key"}: the comments your Jira account posted on the story and its subtasks,
                                   newest first, read from Jira (jiracomments.py)
+        GET  /api/tickets/jiramoves  Settings › Tickets' Jira moves: the rows, the project's statuses (jiramoves.py)
+        POST /api/tickets/jiramoves/read   the same, the statuses read from Jira again
+        POST /api/tickets/jiramove  Move or Not now on {"key", "point", "yes"}: a row's question (move.answer())
         GET  /api/tickets/instructions          your instructions, the watched repos, the installed skills and
                                                 Start in my session's skill
         POST /api/tickets/instructions/add      {"kind", "where", "value"}: one more, at the list's end
@@ -139,6 +145,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
             ("GET", COMMENTS): lambda query, state_dir: jiracomments.listed(host, state_dir, _asked(query, "key")),
             ("GET", DRAFT): lambda query, state_dir: drafts.read(state_dir, _asked(query, "key"),
                                                                  _asked(query, "name")),
+            **jiramoves.routes(host),
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES},
             **{("POST", path): _change(host, path) for path in CHANGES}}
 
@@ -247,8 +254,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     ended (start.sweep()), then each story whose ticket is over (its PR merged or closed, or it left you) starts the
     next subtask that waits for it, or, inside the working hours, one of an active sprint assigned to you since
     (subtasks.py), then each session whose ticket's PR merged ends after the stay-open time (mergedend.py), then each
-    start whose session runs moves its
-    ticket to In Progress (move.at_start(), also outside the working hours). Then My tickets' flow, each step while its
+    point of a ticket's work reached moves it in Jira, or asks (move.follow(), also outside the working hours). Then My tickets' flow, each step while its
     switch is on and inside the working hours: Build (autobuild.py), Ask for reviewers (reviewers.py), then Plan (autoplan.py). on,
     acts: as answer()'s; facts: Facts. Never raises: each step that breaks goes to the Errors panel on its own, and
     the others still run."""
@@ -264,7 +270,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     for what, step in ((FINISH, lambda: finish.follow(host, state_dir, on, acts, reads)),
                        (FOLLOW, lambda: subtasks.follow(host, state_dir, on, acts, working, reads)),
                        (MERGED, lambda: mergedend.end(host, state_dir, acts, reads)),
-                       (MOVE, lambda: move.at_start(host, state_dir)),
+                       (MOVE, lambda: move.follow(host, state_dir)),
                        (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
                        (BROKE.format(step="Ask for reviewers"), lambda: reviewers.ask_all(host, state_dir, on, working)),
                        (BROKE.format(step="Plan"), lambda: autoplan.plan(host, state_dir, on, acts, working))):
@@ -364,6 +370,6 @@ def register(host: Host) -> None:
     """Its block of config.json, "tickets" (My tickets' flow: flow.DEFAULTS). Reads Jira after each check of the
     watcher, logged in, in a process of its own (read.at_check()); then, at the first check after a read that worked,
     looks for the branches on origin that name its tickets."""
-    host.on("settings", lambda: {flow.BLOCK: dict(flow.DEFAULTS)})
+    host.on("settings", lambda: {flow.BLOCK: dict(flow.DEFAULTS, jira_moves=jiramoves.DEFAULT)})
     host.on("check", lambda config, state_dir, at: read.at_check(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: branches.fresh(host, config, state_dir))

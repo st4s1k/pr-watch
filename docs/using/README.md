@@ -61,11 +61,12 @@ it reads the ticket and the reference repos, checks the repo and plans one test 
 picks the repo where the parent's other PRs are. Without those, it takes the repo the title's `[Tag]` or the Jira
 component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. Else your first repo,
 and the session asks. Your answer steers it. A PR comment your answer asks for, it posts. A Jira comment, it writes to
-the ticket's folder for you to post: PR Watch writes nothing to Jira but the one move below. Name another repo PR
+the ticket's folder for you to post: PR Watch writes nothing to Jira but its moves. Name another repo PR
 Watch watches in your answer, and the session moves there. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
-**Build it**. Once the session starts, the next check moves the ticket from To Do to In Progress: PR Watch's one
-write to Jira (Settings › Automation › **In Progress when it starts**). Build it tells the session to build. It picks its
+**Build it**. PR Watch moves the ticket in Jira at each point Settings › Tickets › **Jira moves** names (its session started, its PR
+opened, its PR merged, a story's last subtask merged), by itself or asked first: a move asked says *"Its last subtask
+merged. Move ABC-9 to Ready to Test in Jira?"* under the row, with **Move** and **Not now**. Build it tells the session to build. It picks its
 base itself, never asking you: an open PR's branch whose code the work needs, else main. The session then opens its
 PR, *"PR #201 · on My PRs"*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per

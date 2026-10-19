@@ -34,9 +34,8 @@ const tourSettingsChapter = (() => {
     ...section("automation", "Automation.", "Each step PR Watch takes by itself. Turn one off to do it by hand.", [
       [field("tickets.auto_plan"), "Plan by itself.", "Your To Do tickets get a session that writes a plan."],
       [field("tickets.auto_build"), "Build by itself.", "A ready plan is built, with a test per criterion and a PR."],
-      [field("tickets.in_progress_at_start"), "In Progress at start.", "PR Watch moves a ticket to In Progress once its session starts."],
       [field("tickets.ask_reviewers"), "Ask for reviewers.", "A ready PR nobody was asked on gets one recent reviewer, in turn."],
-      [field("tickets.finish_in_jira"), "Finish in Jira.", "After a merge, the session writes the QA note and moves the ticket."],
+      [field("tickets.finish_in_jira"), "Finish in Jira.", "After a merge, the session writes the QA note."],
       [field("auto_review.mine.on"), "Private review.", "Each new PR and push of yours gets a private review."],
       [field("auto_fix.on"), "Fix.", "Findings, comments and failing checks go to the PR's session to fix."],
       [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours starts with Fix on."],
@@ -66,8 +65,9 @@ const tourSettingsChapter = (() => {
         "Each session's model and effort, as /model lists them."]]),             // them, taller than a phone
     ...section("mine", "My PRs.", "How Merge merges your own PRs.", [
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
-    ...section("tickets", "Tickets.", "Your instructions, testing statuses and sessions at once.", [
+    ...section("tickets", "Tickets.", "Your instructions, Jira moves, testing statuses and sessions at once.", [
       ["#instrField", "Your instructions.", "Your own files, skills and text, on top of PR Watch's own skill."],
+      ["#jiraMovesField", "Jira moves.", "Each point of the work moves the ticket in Jira, by itself or asked."],
       [field("tickets.testing_statuses"), "Testing statuses.", "A ticket of yours in these stays yours, whoever tests it."],
       [field("tickets.at_once"), "Sessions at once.", "How many tickets PR Watch plans or builds at the same time, 1 to 4."],
       ["#mySessionField", "Start in my session.", "Pick a skill: a ticket's ⋯ menu then opens your own session with it."]]),

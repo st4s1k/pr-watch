@@ -24,7 +24,6 @@ session pushed e1e208d over ebf11b6 on team-repo #107 (2026-10-19) and the PR's 
 no way to move (no git reset in its list). A worktree on a commit of GitHub's history of the branch moves; one with
 a commit of its own is left and told once for each head.
 """
-import glob
 import os
 import sys
 import traceback
@@ -34,7 +33,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 from core import files  # noqa: E402
 import devhands  # noqa: E402
-import devstart  # noqa: E402
+import handgrants  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
@@ -70,10 +69,7 @@ TOLD = "fixmove-told.json"                              # {"<repo>#<PR>": {"head
 def guard_base(config, repo_name, number, branch, base):
     """The grants files that name what a session may do (guard.grown()) learn `base`, the commit `branch` now sits
     on (None: the entry goes): every file in devgrants/ and the one of each started session of the PR."""
-    key = thread.key_of(repo_name, number)
-    mine = [devhands.grants_path(config, kept["session"]) for kept in devstart.read(config).values()
-            if kept.get("state") == "started" and kept.get("pr") == key and kept.get("session")]
-    for path in dict.fromkeys([*glob.glob(os.path.join(config["state_dir"], devhands.GRANTS, "*.json")), *mine]):
+    for path in handgrants.grant_files(config, thread.key_of(repo_name, number)):
         with files.locked(path):                       # two rebases at once each keep their branch's entry
             data = files.read_tables(path)
             bases = {name: sha for name, sha in data.get(guard.BASES, {}).items() if name != branch}

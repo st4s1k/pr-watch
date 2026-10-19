@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.join(REPO, "dashboard"))
 from myprs import api as myprs  # noqa: E402
 import cardread  # noqa: E402
 import commentreport  # noqa: E402
+import devhands  # noqa: E402
 import devtell  # noqa: E402
 import findingwords  # noqa: E402
 import fixplace  # noqa: E402
@@ -49,6 +50,7 @@ import threadhint  # noqa: E402
 import threadreply  # noqa: E402
 from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from guard import api as guard  # noqa: E402
 from handed import api as handed  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
@@ -874,6 +876,45 @@ class Handed(Base):
         code, said = handchange.hand(self.config, "api", 199, "Drop the lock's timer", "https://chat.example/p1",
                                      self.BY, now=T0)
         self.assertEqual((code, said), (0, "h1: handed to the PR's fix session · on its My PRs card until it is done"))
+
+    def lent(self, command, session="s1"):
+        """Whether a running session's guard says `command` allowed in the PR's worktree, as its hook reads it."""
+        where = devhands.worktree_path(self.config, "api", 199)
+        limits = guard.limits([where], branches=[BRANCH], ctl_words=("ack",),
+                              more=devhands.grants_path(self.config, session))
+        call = {"tool_name": "Bash", "cwd": where, "tool_input": {"command": command}}
+        return guard.allowed(call, guard.grown(limits))
+
+    def running_session(self, session="s1"):
+        path = devhands.grants_path(self.config, session)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        prwatch.write_json(path, {})
+
+    def test_a_handed_rebase_lets_the_running_session_run_that_rebase_in_its_worktree_and_nothing_else_new(self):
+        """Bug (2026-10-19): Fixing #108, in don't-ask mode, was refused `git rebase --onto` for the move PR Watch
+        handed it: a hand added no grant."""
+        old, new = "76cfc80" + "0" * 33, "e1e208d" + "0" * 33
+        self.running_session()
+        self.assertFalse(self.lent(f"git rebase --onto {new} {old}"), "no hand yet")
+        what = f"Rebase this branch yourself onto {new[:7]}: PR Watch cannot, it conflicts. Run `git rebase --onto {new} {old}`."
+        self.assertEqual(handchange.hand(self.config, "api", 199, what, "", self.BY, now=T0)[0], 0)
+        self.assertTrue(self.lent(f"git rebase --onto {new} {old}"))
+        self.assertTrue(self.lent("git rebase --continue"))
+        self.assertTrue(self.lent("git rebase --abort"))
+        self.assertFalse(self.lent(f"git rebase --onto {old} {new}"), "another sha")
+        self.assertFalse(self.lent(f"git rebase --onto {new} {old}; rm -rf ."), "a second command")
+        self.assertFalse(self.lent("git cherry-pick " + new), "not named")
+        self.assertFalse(self.lent("git push origin main"))
+
+    def test_a_hand_naming_a_commit_to_carry_lets_the_session_cherry_pick_that_sha(self):
+        sha = "ab12cd3" + "4" * 33
+        self.running_session()
+        what = f"If the pushed head differs, git cherry-pick {sha} onto it."
+        self.assertEqual(handchange.hand(self.config, "api", 199, what, "", self.BY, now=T0)[0], 0)
+        self.assertTrue(self.lent(f"git cherry-pick {sha}"))
+        self.assertTrue(self.lent("git cherry-pick --continue"))
+        self.assertFalse(self.lent("git cherry-pick " + "9" * 40))
+        self.assertFalse(self.lent("git rebase --continue"), "no rebase was handed")
 
     def nothing_to_fix(self):
         """Both findings agreed not a problem: no finding open, nothing fixed locally."""

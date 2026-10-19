@@ -399,3 +399,15 @@ test('a release not checked out ends its run: the job waits to try again, no sui
   assert.equal(await lookOnce(w), false)
   assert.deepEqual(w.tasks, [])
 })
+
+test('every Claude session silent as long as the stuck one: said once, no doctor; one moves again: a doctor', async () => {
+  const w = watchWorld({ ...HUNG, claude: NOW - 250 * 60 })
+  assert.equal(await lookOnce(w), false)
+  assert.equal(await lookOnce(w), false)
+  assert.deepEqual(w.tasks, [])
+  assert.equal(w.said.filter((s) => s.startsWith('watchdog: Claude is not answering, waiting')).length, 1)
+  w.claudeAt = () => NOW - 60
+  w.results = [{ result: 'READY - doctor · found nothing' }]
+  assert.equal(await lookOnce(w), true)
+  assert.deepEqual(w.tasks, ['doctor'])
+})

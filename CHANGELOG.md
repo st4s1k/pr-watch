@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's own session may mark a handed change done after an update
+
+- **Added** A session you started on a ticket can now run `pr-watch-ctl.sh change-done` for a change handed to it. It was refused with "only with ack, report…" under v1.182.0.
+- **Fixed** PR Watch gave a ticket's session only its Jira keys after an update, not the `pr-watch-ctl.sh` words. It now gives it both at each check.
+
 ## v1.188.1 · 2026-10-19
 
 ### A finding told to a busy session is sent again

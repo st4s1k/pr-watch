@@ -2653,7 +2653,11 @@ shipped is in `CHANGELOG.md`.
   is not in the page (`ui/ticketcard/` loads with the tab): `dashboard_bytes` unchanged. Why: on 2026-10-16 a story's
   row said "Building · opening the draft PR" from 18:18 to the next morning while its session waited since 22:42 on
   a subtask's question, and a restart dropped a question nobody had answered. The maintainer: "yes" to "Waits for
-  you" in amber, "but there was no input box", and "yes" to the terminal dialog on the card.
+  you" in amber, "but there was no input box", and "yes" to the terminal dialog on the card. Then (2026-10-19): the card has a part
+  "Jira comments · N" after Acceptance, closed: the comments your Jira account posted on the story and its subtasks, read
+  from Jira when the card opens, newest first, each with ↗ to it; read only, no cache (`bin/tickets/jiracomments.py`,
+  `ui/jiracomments/`). Why: on 2026-10-16 comments drafted by a story's session went up by hand and nothing on the card
+  showed what was posted where. The maintainer: "wanna be able to track the comments posted related to the ticket".
 - **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
   pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
   that, by writing-std. It notes each one under `## Posted` in `plan.md`. A Jira comment waits in a file for you to

@@ -26,8 +26,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, autoplan, branches, buildwait, claims,  # noqa: E402
-                     dialog, dialogpick, drafts, extraprompt, failures, family, fields, flow, instructions, keys,
-                     left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
+                     dialog, dialogpick, drafts, extraprompt, failures, family, fields, flow, instructions,
+                     jiracomments, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
                      search, skillload, start, starts, stop, storystart, subtasks, view, who,
                      work as ticketwork)
 
@@ -41,6 +41,7 @@ START, BUILD = "/api/tickets/start", "/api/tickets/build"
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 CHOOSE = "/api/tickets/choose"                         # the card's choice of Claude Code's question dialog
 MINE = "/api/tickets/mine"                             # a row's Start in my session
+COMMENTS = "/api/tickets/comments"                     # the Jira comments of a story's card (jiracomments.py)
 DRAFT = "/api/tickets/draft"                           # the text of a draft a question names (drafts.py)
 INSTRUCTIONS = "/api/tickets/instructions"             # Settings › Tickets' list; its changes, each its own address
 CHANGES = {INSTRUCTIONS + "/add": instructions.add, INSTRUCTIONS + "/edit": instructions.edit,
@@ -121,6 +122,8 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/mine    Start in my session on {"key"}: your own session on it (mysession.py)
         GET  /api/tickets/draft   {"key", "name"}: the text of a draft a question names, only in that ticket's folder
                                   (drafts.py)
+        GET  /api/tickets/comments {"key"}: the comments your Jira account posted on the story and its subtasks,
+                                  newest first, read from Jira (jiracomments.py)
         GET  /api/tickets/instructions          your instructions, the watched repos, the installed skills and
                                                 Start in my session's skill
         POST /api/tickets/instructions/add      {"kind", "where", "value"}: one more, at the list's end
@@ -131,6 +134,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
             ("GET", INSTRUCTIONS): lambda query, state_dir: (200, _yours(host, state_dir)),
+            ("GET", COMMENTS): lambda query, state_dir: jiracomments.listed(host, state_dir, _asked(query, "key")),
             ("GET", DRAFT): lambda query, state_dir: drafts.read(state_dir, _asked(query, "key"),
                                                                  _asked(query, "name")),
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES},

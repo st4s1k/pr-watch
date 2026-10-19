@@ -1,8 +1,9 @@
 # Settings → Tickets
 
-What happens to your Jira tickets by itself, your own rules for PR Watch's session on them, and the skill your own
-session starts with. Back to [Configuration](../README.md) or the [README](../../../README.md).
-The switches themselves sit in the flow at the top of the **My tickets** tab: **Plan** and **Build**
+Your own rules for PR Watch's session on a ticket, the testing statuses, how many sessions work at once, and the
+skill your own session starts with. Back to [Configuration](../README.md) or the [README](../../../README.md).
+Its switches (**Plan**, **Build**, In Progress when it starts, Ask for reviewers) are in
+[Automation](../automation/README.md), and **Plan** and **Build** also in the flow at the top of the **My tickets** tab
 ([The dashboard → My tickets](../../using/README.md)).
 
 While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
@@ -46,24 +47,6 @@ branch, a write in your own checkout and a write to Jira; a step it refuses is l
 
 On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
 Each change is a line in `settings.log`, shown in Activity.
-
-### In Progress when it starts
-
-Once PR Watch's session on a ticket starts, by your **Start** or by **Plan**, the next check moves the ticket from To
-Do to In Progress in Jira. Your team then sees it taken. It moves only a ticket in To Do, once per start: **Build
-it**, **Stop** and **Resume** move nothing. A subtask that waits moves when its own session starts. When Jira does
-not answer, the Errors panel says so and the next check tries again. Off: PR Watch never moves a ticket.
-
-Key `tickets.in_progress_at_start`, default `true`.
-
-### Ask for reviewers
-
-At the check after PR Watch's session opens its PR, GitHub has asked its code owners. When it asked nobody and
-nobody reviewed the PR yet, PR Watch asks one person who reviewed the repo's PRs merged in the last 30 days. They take
-turns by login, so the next PR asks the next one. Never a bot, never you. One line in Activity says whom it asked. When
-GitHub refuses, the Errors panel says so and the next check asks again. Off: nobody is asked.
-
-Key `tickets.ask_reviewers`, default `true`.
 
 ### Testing statuses
 

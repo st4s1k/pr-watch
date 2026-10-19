@@ -1,4 +1,4 @@
-"""Ask for reviewers (My tickets' flow, bin/tickets/reviewers.py; Settings › Tickets): when
+"""Ask for reviewers (My tickets' flow, bin/tickets/reviewers.py; Settings › Automation): when
 GitHub requested nobody but bots on PR Watch's session's PR (no code owners) and no person reviewed it yet, one person
 who reviewed the repo's PRs merged in the last 30 days is requested, in turn by login, so the next PR asks the next
 one. Never a bot (GitHub's Bot type, or a login ending "[bot]"), never you, never a PR's author on their own PR.

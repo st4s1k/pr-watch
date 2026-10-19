@@ -1,0 +1,7 @@
+/* Settings › Automation (ui/automation/): the head of each group. Values from mockups/automation-tab's extra.css
+   (.agroup); the rows are Settings' own. */
+@layer components {
+  .agroup { margin: 16px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--title); font-weight: 650; font-size: 13px; }
+  #settings.searching .agroup { display: none; }   /* a search shows the matching rows only */
+  .secsub + .agroup { border-top: 0; padding-top: 0; margin-top: 4px; }
+}

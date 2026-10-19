@@ -2,6 +2,7 @@
 everywhere sets its key and keeps the rest; a repo's writes only off; a switch with none per repo, or an unknown repo,
 stops. Plain functions: seconds. The command that flips them, prwatch.py set-auto-rebase …: tests/test_rebase.py."""
 import os
+import re
 import sys
 import unittest
 
@@ -9,6 +10,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from settings import api  # noqa: E402
+from settings import switches  # noqa: E402
 
 
 class Flip(unittest.TestCase):
@@ -46,6 +48,15 @@ class Flip(unittest.TestCase):
         self.assertEqual(raw, {"tickets": {"at_once": 2, "auto_plan": True, "auto_build": True}})
         with self.assertRaises(KeyError):
             api.flip(raw, "set-ticket-ready", False)
+
+    def test_every_stepper_key_is_an_automation_row(self):
+        """Settings › Automation turns the keys the steppers of My PRs and My tickets turn (one state, two places)."""
+        with open(os.path.join(REPO, "dashboard", "ui", "automation", "automation.js")) as source:
+            rows = re.findall(r'^\s*\["([\w.]+)", .*"automation"\],$', source.read(), re.M)
+        for action in ("set-auto-review", "set-auto-rebase", "set-auto-fix", "set-auto-push", "set-auto-merge",
+                       "set-mine-review", "set-ticket-plan", "set-ticket-build"):
+            self.assertIn(switches.SWITCHES[action][0], rows, action)
+        self.assertEqual(len(rows), 17)
 
 
 if __name__ == "__main__":

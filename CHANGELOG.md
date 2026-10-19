@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings has an Automation tab: every step PR Watch takes by itself, in the order it happens, each with its switch
+- **Added** Settings has a new tab, **Automation**, after Checking. It lists every step PR Watch takes by itself.
+  Three groups follow the order things happen: Your tickets, Your PRs and Teammates' PRs. Each row has its switch and
+  one line of what it does; More shows the rest. The switches on My tickets and My PRs stay and turn the same keys.
+- **Added** Five switches show in Settings for the first time. They are **Plan by itself** (`tickets.auto_plan`),
+  **Build by itself** (`tickets.auto_build`), **Fix** (`auto_fix.on`), **Push the fixes** (`auto_push.on`) and
+  **Merge when approved** (`auto_merge.on`). Each is the same switch as its step in the flows.
+- **Changed** The switches that sat in Reviews, My PRs and Tickets moved to Automation. Their keys and values are
+  unchanged. Numbers and lists stay where they were. Reviews lost Automatic review, Approve when nothing is
+  outstanding, Suggest how to resolve conflicts, Look into failing checks, Rebase when main moves and Private review.
+  My PRs lost New PRs start with Fix on, Solve conflicts by itself, Ask again after fixes and Post every reply.
+  Tickets lost In Progress when it starts and Ask for reviewers.
+- **Changed** The flow at the top of My tickets now says where it stops, such as `· stops at Merge: off`. It names
+  the first switch that is off, from Plan to Merge.
+
 ## v1.181.0 · 2026-10-19
 
 ### Settings' model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku, each with its version and its line

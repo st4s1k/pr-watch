@@ -8,7 +8,7 @@ fixed, as pr-watch's message after the push says (bin/pushseen.py):
 Each goes through Post's path (bin/teamcomments/post.py): once, in your user's name, as a reply in the comment's
 thread; one that timed out is not posted again until the next read shows it did not land; the comment counts as
 answered at once. Each thread is read again on GitHub first: one where a reply of yours is there already gets nothing.
-The replies of comments said fixed whose fix that push carried, and with Post every reply on (Settings › My PRs) the
+The replies of comments said fixed whose fix that push carried, and with Post every reply on (Settings › Automation) the
 "not changed" ones once no push is due (nothing fixed waits to be pushed: they go up with the fixes' replies after
 it, or at once when there is none): such a comment then holds Merge until its author reads your reply
 (bin/teamcomments/readback.py). Off, a "not changed" reply waits for your user's Post on the card. It refuses while

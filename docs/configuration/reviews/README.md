@@ -1,76 +1,14 @@
 # Settings → Reviews
 
-What a review does by itself, and how much of your Claude plan it may use. Back to
+What a review may do, its limits, and how much of your Claude plan it may use. The switches that start a review are in [Automation](../automation/README.md). Back to
 [Configuration](../README.md) or the [README](../../../README.md). How reviews run:
 [Reviews with Claude Code](../../reviews/README.md).
 
 Open it with ⚙, or the link `#settings/reviews`. Rules in [Repos & rules](../repos-and-rules/README.md#rules)
-change Auto approve, Suggest how to resolve conflicts, Investigate failing checks and What a review may do per repo
-or author.
+change What a review may do per repo or author, and the Automation switches Approve when nothing is outstanding,
+Suggest how to resolve conflicts and Look into failing checks.
 
 ![Settings, Reviews](settings-reviews.png)
-
-### Automatic review
-
-A Claude Code session reviews new events by itself: a new PR, a push, a reply. Off: PRs are reviewed only when you
-ask, so no session starts by itself and no usage, and Review now still runs one at the level set below. A rule that gives Full
-review or Comments only still starts its PRs: the switch is the lowest rule for everyone
-([Rules](../repos-and-rules/README.md#rules)). To stop every review, use Shut down or Manual. A pass already
-running finishes (Stop on its card ends it). The switch is also on the dashboard and in the menu-bar panel.
-
-Key `auto_review.enabled`, default `true`.
-
-### Auto approve when nothing is outstanding
-
-Only for PRs that get Full review: by default reviews leave comments only. Off (manual approve): you stay the
-one who signs off. A review that finds nothing says "ready for approval", and the card waits under Ready for your
-approval with **Approve**, which approves only the head that was reviewed. On (auto approve): the review approves by
-itself.
-
-Key `auto_approve`, default `false`.
-
-### Suggest how to resolve conflicts with main
-
-A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution, with a
-snippet; the author decides. Your own PRs get it on their My PRs card, nothing on GitHub. When main moves, pr-watch
-tries each open PR's merge into main itself, in its own clone, at no usage; only a PR in conflict gets a short pass
-(the review queue's, after the full reviews), once per conflict: main moving again with the same conflict starts
-nothing. No lock, approval or change request. The comment is replaced when the conflicting files change, and deleted
-when the conflict is gone. It counts toward the daily limit; the size limit counts only the PR's diff in the
-conflicting files. A Not reviewed PR gets nothing.
-
-Key `suggest_conflicts`, default `true`; rules may set it per repo or author.
-
-### Investigate failing checks
-
-A PR whose required check fails gets a short pass that reads the failed job's log, its attempts on the same commit
-and main's last runs of the same workflow, and says per check what failed, why (the PR, a flaky test, or infra: the
-runner, the network, a service) and a suggested fix, with a snippet when the fix is in the code; the author decides.
-A check GitHub does not require gets no pass, and a pass never suggests splitting the PR. Others' PRs: a "Failing
-checks" section in the PR's triage note, one fold per check, or one comment of its own while the PR has none; a check
-that turns green leaves it, and it goes when none is left. Your own PRs: under the check on their My PRs card,
-nothing on GitHub. Once per failing check and head, counted toward the daily limit; it waits after the full reviews
-of its queue. A Not reviewed PR gets nothing.
-
-Key `investigate_checks`, default `true`; rules may set it per repo or author.
-
-### Auto-rebase my PRs when main moves
-
-A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on
-today's main. The cost: every push reruns CI, and where the repo dismisses approvals on push, it drops them. Skips
-show in red on its My PRs card. The same switch sits at the right of the My PRs title; it is one for every repo.
-More in [My PRs](../../using/my-prs/README.md#auto-rebase).
-
-Key `auto_rebase.on`, default `false`.
-
-### Auto-review my PRs
-
-Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off:
-none starts by itself and the ones in the queue leave it; **Review now** on a My PRs card still runs one. Automatic
-review off stops these too. The same switch is Review, in the flow under the My PRs title, and in the menu-bar
-panel. More in [My PRs](../../using/my-prs/README.md#the-private-review).
-
-Key `auto_review.mine.on`, default `true`.
 
 ### What a review may do
 
@@ -81,7 +19,7 @@ or a person. **Not reviewed**: no review by itself and no Your turn card; the PR
 The list's Default says which: "Default (Comments only)".
 
 Key `review_level`, default `comments` (`full`, `comments` or `none`). Rule: Full review, Comments only or Not reviewed.
-Only when you ask (`ask`) is the Automatic review switch off here; a rule may answer it too.
+Only when you ask (`ask`) is the Automatic review switch (in [Automation](../automation/README.md)) off here; a rule may answer it too.
 
 ### Auto review up to (lines)
 

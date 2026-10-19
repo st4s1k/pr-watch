@@ -789,7 +789,7 @@ class Carry(unittest.TestCase):
 
 class NewPrsStartWithFixOn(unittest.TestCase):
     """A PR of yours first seen at a check (threadcarry.forget) starts with its Auto-fix on while New PRs start with
-    Fix on (Settings › My PRs, on by default), so its findings reach its session with nobody pressing anything. The
+    Fix on (Settings › Automation, on by default), so its findings reach its session with nobody pressing anything. The
     maintainer, 2026-10-13: "my tickets flow enabled starts everything, with auto fix on that pr enabled"."""
 
     setUp, save_review, look, send, run_once = Carry.setUp, Carry.save_review, Carry.look, Carry.send, Carry.run_once

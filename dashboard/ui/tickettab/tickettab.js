@@ -69,5 +69,7 @@ const ticketTab = (() => {
     return true;
   }
 
-  return {KEY, HASH, place};
+  const stale = () => { askedAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again
+
+  return {KEY, HASH, place, stale};
 })();

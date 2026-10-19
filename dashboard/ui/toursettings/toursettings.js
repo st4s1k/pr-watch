@@ -31,13 +31,25 @@ const tourSettingsChapter = (() => {
       [field("after_hours_interval"), "Outside the hours.", "How often it checks outside your hours. No notifications then, only a critical error."],
       [field("notifications"), "Notifications.", "A Mac notification for each new PR event and each error."],
       [field("errors.still_failing_minutes"), "Still failing after.", "How long before an error that goes on notifies again. 0: it never repeats."]]),
-    ...section("reviews", "Reviews.", "What a review does by itself, its model, and how much it may use.", [
-      [field("auto_review.enabled"), "Automatic review.", "On, Claude reviews new PRs and new pushes by itself. Off: you only get notified."],
-      [field("auto_approve"), "Auto approve.", "On, a review with nothing outstanding approves by itself. Off: you press Approve."],
+    ...section("automation", "Automation.", "Each step PR Watch takes by itself. Turn one off to do it by hand.", [
+      [field("tickets.auto_plan"), "Plan by itself.", "Your To Do tickets get a session that writes a plan."],
+      [field("tickets.auto_build"), "Build by itself.", "A ready plan is built, with a test per criterion and a PR."],
+      [field("tickets.in_progress_at_start"), "In Progress at start.", "PR Watch moves a ticket to In Progress once its session starts."],
+      [field("tickets.ask_reviewers"), "Ask for reviewers.", "A ready PR nobody was asked on gets one recent reviewer, in turn."],
+      [field("auto_review.mine.on"), "Private review.", "Each new PR and push of yours gets a private review."],
+      [field("auto_fix.on"), "Fix.", "Findings, comments and failing checks go to the PR's session to fix."],
+      [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours starts with Fix on."],
+      [field("auto_push.on"), "Push the fixes.", "The fixes go up once the review has read them."],
+      [field("post_every_reply.on"), "Post every reply.", "Your session's replies that change nothing go up by themselves too."],
+      [field("ask_again.on"), "Ask again after fixes.", "A push that loses someone's approval asks them to review again."],
+      [field("auto_rebase.on"), "Rebase when main moves.", "A PR that falls behind main is rebased and pushed."],
+      [field("solve_conflicts.on"), "Solve conflicts.", "A conflict with main goes to the PR's session by itself."],
+      [field("auto_merge.on"), "Merge when approved.", "An approved PR with green checks and nothing open is merged."],
+      [field("auto_review.enabled"), "Automatic review.", "On, Claude reviews teammates' new PRs and pushes by itself. Off: you only get notified."],
+      [field("auto_approve"), "Approve when clear.", "On, a review with nothing outstanding approves by itself. Off: you press Approve."],
       [field("suggest_conflicts"), "Suggest conflict fixes.", "A PR in conflict with main gets one comment on how to resolve it."],
-      [field("investigate_checks"), "Investigate failing checks.", "A failing check gets a short pass: what failed, why, and a suggested fix."],
-      [field("auto_rebase.on"), "Auto-rebase my PRs.", "Your PRs that fall behind main are rebased and pushed at each check."],
-      [field("auto_review.mine.on"), "Auto-review my PRs.", "Your own PRs get a private review by themselves after each push."],
+      [field("investigate_checks"), "Look into checks.", "A failing check gets a short pass: what failed, why, and a suggested fix."]]),
+    ...section("reviews", "Reviews.", "What a review may do, its limits and its model.", [
       [field("review_level"), "What reviews may do.", "Comments only by default. Full review may approve. Rules set it per repo or person."],
       [field("auto_review.max_lines"), "Auto review up to.", "A PR with more lines only notifies you. Empty: no limit."],
       [field("auto_review.max_per_day"), "Auto reviews per day.", "After this many in a day, events only notify you. Empty: no limit."],
@@ -51,16 +63,10 @@ const tourSettingsChapter = (() => {
       [field("auto_review.stay_open_minutes"), "Open for questions.", "After its pass, a session stays open this long for your questions."],
       [["#modelField > .name", "#modelField > .help", "#modelField .mrow"], "Model per review.",   // its first row: all of
         "Each session's model and effort, as /model lists them."]]),             // them, taller than a phone
-    ...section("mine", "My PRs.", "What happens to your own PRs by itself.", [
-      [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours gets its Auto-fix on, so it is fixed by itself."],
-      [field("solve_conflicts.on"), "Solve conflicts.", "A conflict with main goes to the PR's session by itself."],
-      [field("ask_again.on"), "Ask again after fixes.", "A push that loses someone's approval asks them to review again."],
-      [field("post_every_reply.on"), "Post every reply.", "Your session's replies that change nothing go up by themselves too."],
+    ...section("mine", "My PRs.", "How Merge merges your own PRs.", [
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
-    ...section("tickets", "Tickets.", "What happens to your Jira tickets by itself.", [
+    ...section("tickets", "Tickets.", "Your instructions, testing statuses and sessions at once.", [
       ["#instrField", "Your instructions.", "Your own files, skills and text, on top of PR Watch's own skill."],
-      [field("tickets.in_progress_at_start"), "In Progress at start.", "PR Watch moves a ticket to In Progress once its session on it starts."],
-      [field("tickets.ask_reviewers"), "Ask for reviewers.", "A ready PR nobody was asked on gets one recent reviewer, in turn."],
       [field("tickets.testing_statuses"), "Testing statuses.", "A ticket of yours in these stays yours, whoever tests it."],
       [field("tickets.at_once"), "Sessions at once.", "How many tickets PR Watch plans or builds at the same time, 1 to 4."],
       ["#mySessionField", "Start in my session.", "Pick a skill: a ticket's ⋯ menu then opens your own session with it."]]),

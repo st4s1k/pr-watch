@@ -2712,7 +2712,7 @@ class Components(ReadOnly):
         self.assertEqual((flow["names"], flow["on"], flow["bound"]), (["Plan", "Build"], [True, False], 0))
         self.assertLess(max(flow["widths"]) - min(flow["widths"]), 1, "two equal columns")
         self.assertLess(abs(flow["tail"][1] - 2 * flow["widths"][0]), 1, "the words' column twice as wide")
-        self.assertEqual(flow["tail"][0], "then My PRs: Review, Fix, Push, Merge")
+        self.assertEqual(flow["tail"][0], "then My PRs: Review, Fix, Push, Merge · stops at Build: off")
         self.assertLess(max(flow["tracks"]) - min(flow["tracks"]), 1, "the switches on one level")
         self.assertLess(abs(flow["tail"][2] - flow["tracks"][0]), 6, "the words level with the switches")
         page.js(f"(f => {{ f.style.width = f.parentElement.style.width = '258px'; }})({frame}); 0")

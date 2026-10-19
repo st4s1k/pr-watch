@@ -180,7 +180,7 @@ class Checks(unittest.TestCase):
         cfg = config([{"repo": "auth", "auto_approve": True}, {"repo": "auth", "group": "dotnet", "review_level": "full"}])
         given = rulecheck.table(cfg)["rules"][1]["defaults"]
         self.assertEqual(given["auto_approve"], {"value": True, "from": '"In auth, PRs by anyone get approval auto"'})
-        self.assertEqual(given["suggest_conflicts"], {"value": True, "from": "Settings › Reviews"})
+        self.assertEqual(given["suggest_conflicts"], {"value": True, "from": "Settings › Automation"}, "a switch is there")
 
 
 class Grid(unittest.TestCase):

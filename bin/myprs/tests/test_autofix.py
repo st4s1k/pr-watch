@@ -77,7 +77,7 @@ class PerPr(unittest.TestCase):
 
 
 class NewPrs(unittest.TestCase):
-    """New PRs start with Fix on (auto_fix.new_prs, Settings › My PRs; on by default). The maintainer, 2026-10-13: "my
+    """New PRs start with Fix on (auto_fix.new_prs, Settings › Automation; on by default). The maintainer, 2026-10-13: "my
     tickets flow enabled starts everything, with auto fix on that pr enabled, as opposed to disabled by default"."""
 
     def setUp(self):

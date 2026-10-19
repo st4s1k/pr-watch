@@ -15,11 +15,12 @@ key in `config.json`, its default and its rule.
 - [General](general/README.md): the title, the theme, how long a merged PR stays.
 - [GitHub](github/README.md): your GitHub host and login, and a check that each repo can be read.
 - [Checking](checking/README.md): how often it checks, the working hours, notifications.
-- [Reviews](reviews/README.md): automatic review, auto approve, what a review may do, its limits, the model and effort
-  per kind of review.
+- [Automation](automation/README.md): every step PR Watch takes by itself, in the order it happens, each with its
+  switch.
+- [Reviews](reviews/README.md): what a review may do, its limits, the model and effort per kind of review.
 - [My PRs](my-prs/README.md): how Merge merges your PRs.
-- [Tickets](tickets/README.md): your own instructions on top of PR Watch's skill, how many points Build takes by
-  itself, how many sessions work at once, and the skill your own session starts with.
+- [Tickets](tickets/README.md): your own instructions on top of PR Watch's skill, the testing statuses, how many
+  sessions work at once, and the skill your own session starts with.
 - [Repos & rules](repos-and-rules/README.md): the repos you watch, reference repos, rules per repo or author, groups,
   team presets.
 - [Jira](jira/README.md): the Jira site and team, the tickets folder.
@@ -87,8 +88,9 @@ in seconds.
 | `title`, `merged_keep` | [General](general/README.md) |
 | `github_host`, `me` | [GitHub](github/README.md) |
 | `check_interval`, `working_hours`, `after_hours_interval`, `notifications`, `errors` | [Checking](checking/README.md) |
-| `auto_review`, `auto_approve`, `review_level` | [Reviews](reviews/README.md) |
-| `auto_merge` | [My PRs](my-prs/README.md) |
+| `auto_review` (limits and workers), `review_level` | [Reviews](reviews/README.md) |
+| `auto_approve`, `auto_rebase`, `auto_fix`, `auto_push`, `ask_again`, `post_every_reply`, `solve_conflicts`, `suggest_conflicts`, `investigate_checks`, and the switches inside `auto_review`, `auto_merge` and `tickets` | [Automation](automation/README.md) |
+| `auto_merge` (the method) | [My PRs](my-prs/README.md) |
 | `tickets` | [Tickets](tickets/README.md) |
 | `repos`, `reference_repos`, `rules`, `groups` | [Repos & rules](repos-and-rules/README.md) |
 | `jira_site`, `jira_team`, `tickets_dir` | [Jira](jira/README.md) |

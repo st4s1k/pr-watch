@@ -6,7 +6,7 @@ bin/threadhint.py), to fix them, run the repo's tests and stage the change; no c
 settled, the PR's Auto-push tells it to push them in the PR's one commit (bin/pushfixes.py). Off, nothing goes to
 your sessions by itself for that PR; Send to my session still tells them, to read. Kept per PR in
 <state_dir>/autofix.json ({"<repo>#<PR>": true or false}: false, turned off, stays off); each flip a settings.log
-line. New PRs start with Fix on (auto_fix.new_prs, Settings › My PRs; on by default): a PR of yours first seen at a
+line. New PRs start with Fix on (auto_fix.new_prs, Settings › Automation; on by default): a PR of yours first seen at a
 check gets its Auto-fix on (meet()); off, it stays off until you turn it on. The PRs open when meet() first runs are
 not new: they keep what they had.
 

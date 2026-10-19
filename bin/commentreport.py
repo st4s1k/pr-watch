@@ -12,7 +12,7 @@ is (bin/fixplace.py), and refused at once when it cannot hold the fix: "Say wher
 or --diff <file>"; your call: only your user can decide it, say why; not changed: say why. --reply (optional): your
 reply to the teammate, shown under the comment until a reply of yours is on GitHub: your user's Post on the My PRs
 card posts it there, or, with the PR's Auto-push on, your session once its push is seen (bin/postreplies.py): a
-fix's, and with Post every reply on (Settings › My PRs) a "not changed" one too, posted now when no push is due.
+fix's, and with Post every reply on (Settings › Automation) a "not changed" one too, posted now when no push is due.
 The word shows under the comment on its card, and "your call" needs your user's call (bin/needsyou.py: the card,
 Needs you, the menu bar, one notification). A fix goes to the review as "fixed locally" with that folder or diff
 (bin/teamcarry.py ask_review(): now, or once the review is at the PR's head), so it reads that local work again

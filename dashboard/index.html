@@ -2491,9 +2491,10 @@ const SECTIONS = [
   ["general", "General", "Your name on this page, and how it looks."],
   ["github", "GitHub", "Your GitHub host and login, and whether PR Watch can read each repo."],
   ["checking", "Checking", "How often pr-watch looks at GitHub, and when it tells you."],
-  ["reviews", "Reviews", "What a review does by itself, and how much of your plan it may use."],
-  ["mine", "My PRs", "What happens to your own PRs by itself."],
-  ["tickets", "Tickets", "What happens to your Jira tickets by itself."],
+  ["automation", "Automation", "What PR Watch does by itself, in the order it happens. Turn off a step to do it by hand. The same switches show on My tickets and My PRs."],
+  ["reviews", "Reviews", "What a review may do, its limits, and the model per kind of session."],
+  ["mine", "My PRs", "How Merge merges your PRs."],
+  ["tickets", "Tickets", "Your instructions, testing statuses and how many sessions work at once."],
   ["repos", "Repos & rules", "The repos you watch, the ones reviews read for decisions and contracts, and what a review may do per repo or author."],
   ["jira", "Jira", "Where Claude reads your Jira tickets and keeps its notes on them."],
   ["updates", "Updates", "How new releases of PR Watch come in."],
@@ -2518,12 +2519,7 @@ const FIELDS = [
   ["jira_team", "Jira team", "text", "Your team's value in the ticket's Team field, so Claude can tell your team's tickets from others'. Optional.", "jira"],
   ["tickets_dir", "Tickets folder", "text", "Where Claude keeps its notes on each ticket and its review records.", "jira"],
   ["reference_repos", "Reference repos", "textarea", "Local git folders the review skills read for decisions and contracts, one per line. Read at their latest main, fetched first; your files and branches there are never changed. Optional.", "repos"],
-  ["auto_review.enabled", "Automatic review", "checkbox", "A coding-agent session reviews new events by itself. Off: you only get notified, and the session is never woken (no usage), but for the authors a rule in Repos & rules turns on; a background pass already running finishes (Stop on its card ends it).", "reviews"],
-  ["auto_approve", "Auto approve when nothing is outstanding", "checkbox", "Off (manual approve): you stay the one who signs off, pr-watch prepares it. A review that finds nothing outstanding says so in a comment, and its card moves to Ready for your approval, with an Approve button. On: the review approves by itself. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
-  ["suggest_conflicts", "Suggest how to resolve conflicts with main", "checkbox", "A PR in conflict with main gets one comment: per file, what each side changed and a suggested resolution; the author decides. Your own PRs: on their My PRs card, nothing on GitHub. pr-watch finds the conflicts itself when main moves, at no usage; only a conflict starts a short pass, once per conflict, counted toward the daily limit. The comment goes when the conflict does. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
-  ["investigate_checks", "Investigate failing checks", "checkbox", "A PR whose required check fails gets a short pass that reads the job's log, its attempts and main's last runs, and says per check what failed, why (the PR, a flaky test, or infra) and a suggested fix; the author decides. Others' PRs: a Failing checks section in the triage note, or one comment while there is none, gone when the checks turn green. Your own PRs: under the check on their My PRs card, nothing on GitHub; a required one is yours to fix, so its verdict names the fix. Once per failing check and head (your PRs: once per failure), counted toward the daily limit. Rules (in Repos & rules) can set it per repo or author.", "reviews"],
-  ["auto_rebase.on", "Auto-rebase my PRs when main moves", "checkbox", "A PR of yours that falls behind main is rebased on main and pushed by itself, at each check, so its checks run on today's main. The cost first: every push reruns CI, and where the repo dismisses approvals on push, it drops them. It skips (in red on its My PRs card) on conflicts, a failed check, someone else's commits, or your local unpushed or uncommitted work; nothing is overwritten. A repo's Auto-rebase check (its ⋯ in Repos & rules) runs before each push. One switch for every repo, the same as the one by the My PRs title.", "reviews"],
-  ["auto_review.mine.on", "Auto-review my PRs", "checkbox", "Your own PRs get their private review by themselves: a new PR, a push, an edit of the title or description. Off: none starts by itself and the ones in the queue leave it; Review now on a My PRs card still runs one. Automatic review off stops these too. Review, in the flow under the My PRs title, does the same.", "reviews"],
+  ...automationSettings.FIELDS,                        // Settings › Automation's (ui/automation/)
   ...mineSettings.FIELDS,                              // Settings › My PRs' own (ui/minesettings/)
   ...ticketSettings.FIELDS,                            // Settings › Tickets' own (ui/ticketsettings/)
   ["review_level", "What a review may do", "select", "Comments only (default): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request. Full review: comments, the lock, and its verdict; pick it here or per repo or person. Not reviewed: no review by itself and no Your turn card; the PR shows folded under Not reviewed, and Review now on it runs Comments only. Only when you ask is Automatic review off: Review now still runs one, at this level. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
@@ -2662,6 +2658,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   drawNav();
   showSection(cfgSection);
+  automationSettings.mount($("cfgForm"));               // Automation's group heads (ui/automation/)
   ticketSettings.mount($("cfgForm"), LOCAL_PAGE);       // Tickets' Your instructions and Start in my session (ui/ticketsettings/)
   if (cfgSearchText()) searchSettings();
   dimHours();
@@ -3263,7 +3260,7 @@ const autoAllOn = () => {                              // Automatic review for a
 };
 function dimLine(row, on = autoAllOn()) {              // off for all: the repo's switch greyed and disabled, keeping its position
   const sw = row.querySelector(".rsw .switch");
-  sw.classList.toggle("dim", !on); sw.title = on ? "" : repoList.allOffHover("in Reviews");
+  sw.classList.toggle("dim", !on); sw.title = on ? "" : repoList.allOffHover("in Automation");
   sw.querySelector("input").disabled = !on || row.classList.contains("gone");
 }
 const dimRepoLines = () => { const on = autoAllOn(); $("repoRows").querySelectorAll(".rline").forEach(row => dimLine(row, on)); };
@@ -3409,14 +3406,14 @@ async function sendConfig(check) {
     if (check) { drawConfig(cfg, {}); say(`${repoCount} repo${repoCount === 1 ? "" : "s"} and your login read: all good`); return; }
     cfgLoaded = data.config || cfg; cfgErrors = {}; drawConfig(cfgLoaded, {}, true);   // what was saved is what Settings shows: no change counted
     cfgDrawn = formNow(); cfgEdited(); configUndo.refresh($("cfgUndo")); settingsGithub.saved($("cfgNote"), clockTime(new Date()), data.applied);
-    loadRefs(); load(); $("sh_" + cfgSection).focus(); return true;   // the reference repos' lines read again; the focus stays in the section as Discard's
+    loadRefs(); ticketTab.stale(); load(); $("sh_" + cfgSection).focus(); return true;   // the reference repos' lines read again; the focus stays in the section as Discard's
   } catch (failure) {
     say("The dashboard did not answer.");
   } finally { setSaving(false); }
 }
 async function undoConfig() {                          // Settings' bar, and the page's red line: only what it changes (ui/configundo/)
   const done = await configUndo.open({ask, esc, when, toast, timeText, fields: FIELDS, sections: SECTIONS, sectionOf: sectionOfKey, form: $("cfgForm"), rules: cfgRules});
-  if (done) { if ($("settings").classList.contains("open")) loadConfig(); load(); }
+  if (done) { if ($("settings").classList.contains("open")) loadConfig(); ticketTab.stale(); load(); }
 }
 $("gearBtn").onclick = openSettings;
 $("cfgClose").onclick = tryCloseSettings;

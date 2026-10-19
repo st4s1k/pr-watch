@@ -154,7 +154,7 @@ class MyTickets(unittest.TestCase):
                                  f" s.querySelector('b').dataset.help, s.querySelector('input').checked,"
                                  f" s.querySelector('input').hasAttribute('data-switch')]), f.querySelector('.flowtail').textContent,"
                                  f" f.previousElementSibling === null && f.parentElement.previousElementSibling.className])({flow})"),
-                         [[["Plan", "ticket_plan", False, False], ["Build", "ticket_build", False, False]], "then My PRs: Review, Fix, Push, Merge", "bandnote"])
+                         [[["Plan", "ticket_plan", False, False], ["Build", "ticket_build", False, False]], "then My PRs: Review, Fix, Push, Merge · stops at Plan: off", "bandnote"])
         self.assertIn("Only Start plans a ticket.", page.js("switchHelp.text('ticket_plan')"))
         page.click(".tkflow .flowstep:first-child input")
         page.wait("document.querySelector('.tkflow .flowstep').classList.contains('on')")

@@ -10,20 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)*
-   Pinned: right after "The tools runner builds its items in a cloud session; this Mac checks, merges and releases them."
-   The maintainer, 2026-10-16: "yes". The cloud trial's report: on unchanged main on Linux, the type check cannot run
-   (devboard/tsconfig.json extends .claude-plugin/types/, which the Linux Claude Code install does not have), 24
-   Python tests fail (the screenshot and mockup tests, the check.sh tests, test_usagetenths, one test_testsjob, one
-   test_toolsrunner), 4 runner tests fail (one tests-job sleep test, three worktree-lock tests), and a
-   node-compile-cache folder left in the temp folder fails the readers part. The full check takes 8.5 minutes, so a
-   cloud build spends 17 minutes on a baseline run and its own.
-   Expected: devboard/check.sh passes on unchanged main in a Linux cloud session. The mod types come from the repo or
-   are fetched; a test that needs macOS (osascript, Ghostty, screenshots) is skipped on Linux and says so in one line;
-   the temp-folder check ignores Node's compile cache.
-   Tests: check.sh in a Linux cloud session on main says ALL BOARD CHECKS PASSED; on this Mac the same tests still run.
-
-2. **The app's queue and bug runners can build their items in a cloud session, each by its own switch, off by default.** *(M · feature)*
+1. **The app's queue and bug runners can build their items in a cloud session, each by its own switch, off by default.** *(M · feature)*
    The tools runner does it since 5c78b9a9 (runner/ts/cloud.ts, cloudworld.mjs; specs/cloud-builds.md). The app's two
    runners (dev/run-queue.sh) have the cloud setting in state/sessions.json but do not read it ("Left" in the spec).
    The maintainer, 2026-10-16: "yes" to the runners building in the cloud until the included credit expires
@@ -32,7 +19,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    SETTINGS card gets the cloud switch for both lanes, each off by default; off, the lane builds on this Mac as today
    (the maintainer, 2026-10-17: "I want it to be optional toggle, off by default"). Tests: as the tools runner's (cloud.test.mjs,
    cloudworld.test.mjs) for each lane.
-3. **A paused build's In flight card stops its clock: "paused · 22 min built", not "building · 1178 min".** *(S · bug)*
+2. **A paused build's In flight card stops its clock: "paused · 22 min built", not "building · 1178 min".** *(S · bug)*
    The maintainer, 2026-10-17: "build is paused why does it show 1178 min building?", then "not priority" to queueing it.
    Pinned: last (the maintainer: "not priority").
    The tools build paused at 15:33 after 22 minutes still showed "building since 15:11 · 1178 min" the next day: the
@@ -42,7 +29,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    into its build, read a day later, says 22 min, not 1440+; after Resume the count adds only the time since.
 
 
-4. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+3. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -64,7 +51,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-5. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+4. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1082,3 +1069,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   under its head, no line wrapped (widest 79 columns). The model reads "Sonnet 5.5", the effort "by size: S medium, else
   high". Workflows and Cloud show for all three runners as grey ○ off or green ● on; a press flips them. Under 79
   columns the heads go and each line's controls stack under its name. Board 1.51.2; the board reloads by itself.
+- **The dev board's check passes on Linux, so a cloud build can judge its own work.** *(M · behaviour)* 330cae7: The
+  board's check, devboard/check.sh, now passes on Linux as well as on the Mac. A clone with no Claude Code types uses
+  the repo's copy (devboard/plugin-types/) and says so. Where lsof is missing, the stale-lock check and the leftovers
+  check read /proc. The sleep clock, the picture's dpi (no sips) and a few tests that depended on the Mac or on root or
+  on a long temp path are fixed. The cloud prompt no longer says to ignore failures. Nothing changes on the Mac; the
+  runners pick it up at their restart.

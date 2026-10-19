@@ -148,16 +148,18 @@ test('dropped twice: the record follows the last title', async () => {
   expect(await follows([dropped(NEW), again, ...ship(LAST)], done)).toEqual(['fixed in v1.152.2', true, LAST.slice(0, -1)])
 })
 
-// A made-up git on main: its commits (sha, seconds, subject) and the tags holding a commit
-const git = (commits: string[][], tags: Record<string, string> = {}) => (argv: string[]) => {
-  if (argv.includes('log')) return commits.map((c) => c.join('\x1f')).join('\n')
+// A made-up git on main: its commits (sha, seconds, subject, body), the tags holding a commit and its WORK.md
+const git = (commits: string[][], tags: Record<string, string> = {}, work = '') => (argv: string[]) => {
+  if (argv.includes('log')) return commits.map((c) => c.join('\x1f') + '\x1e').join('\n')
   if (argv.includes('tag')) return tags[argv[argv.indexOf('--contains') + 1]!] ?? ''
+  if (argv.includes('show')) return work
   return undefined
 }
 const secs = (iso: string) => String(new Date(iso).getTime() / 1000)
-const land = async (title: string, commits: string[][], tags: Record<string, string> = {}, files: Record<string, string> = {}) => {
-  const e = [{ id: 'a', taken: TAKEN, outcome: outcome('bug', title) }]
-  const [rows] = await errors(fakeIo({ files: { [STORE]: JSON.stringify(e), ...files }, now: NOW, runs: git(commits, tags) }), STORE, [], INBOX)
+const land = async (title: string, commits: string[][], tags: Record<string, string> = {}, files: Record<string, string> = {},
+  work = '', id = 'a') => {
+  const e = [{ id, taken: TAKEN, outcome: outcome('bug', title) }]
+  const [rows] = await errors(fakeIo({ files: { [STORE]: JSON.stringify(e), ...files }, now: NOW, runs: git(commits, tags, work) }), STORE, [], INBOX)
   return [rows[0]!.status, rows[0]!.done]
 }
 const AFTER = secs('2026-10-07T12:00:00')
@@ -169,4 +171,26 @@ test('a bug landed by hand or from the cloud is fixed in the release holding it,
   expect(await land(t, [['c2', AFTER, 'WORK.md: dropped A running fix session; it is done']])).toEqual(['dropped', true])
   expect(await land(t, [['c1', secs('2026-10-01T12:00:00'), t]])).toEqual(['queued', false])       // before it was taken
   expect(await land(t, [['c3', AFTER, 'Another title.']])).toEqual(['queued', false])               // a title still in WORK.md
+})
+
+// The maintainer, 2026-10-19: "are these always here?", on three bugs that ended under another title or by hand
+const ID = '1247a2c96ec2'
+const BUGS = (...items: string[]) => '# WORK\n\n## Bugs (in order)\n\n' + items.map((t, i) => `${i + 1}. **${t}** *(S · bug)*`).join('\n') + '\n'
+
+test('a bug shipped under a new title is followed by its error record in the commit', async () => {
+  const t = 'A conflict pass is refused `git merge-tree --write-tree`.'
+  const shipped = ['c1', AFTER, 'A conflict pass may run its trial merge', `Error ${ID}: the trial merge was refused.`]
+  expect(await land(t, [shipped], { c1: 'v1.174.6' }, {}, BUGS('Another bug.'), ID)).toEqual(['fixed in v1.174.6', true])
+  const other = ['c1', AFTER, 'Another fix', 'Error 1247a2c96ec2f: not this one.']       // a longer id is another record
+  expect(await land(t, [other], {}, {}, BUGS(t), ID)).toEqual(['queued', false])
+})
+
+test('a queued bug gone from WORK.md and the inboxes with no commit is dropped', async () => {
+  const t = 'A fix session reads its ticket whole when rtk shortens command output.'
+  expect(await land(t, [], {}, {}, BUGS('Another bug.'))).toEqual(['dropped', true])
+  expect(await land(t, [], {}, {}, BUGS(t))).toEqual(['queued', false])
+  expect(await land(t, [], {}, {}, BUGS('A fix session reads its ticket whole\n   when rtk shortens command output.'))).toEqual(['queued', false])
+  expect(await land(t, [], {}, { [INBOX + '/03-error-a.item']: `**${t}** *(S · bug)*` }, BUGS())).toEqual(['queued', false])
+  expect(await land(t, [], {}, {}, BUGS('Its new title.') + `   Error record: ${ID}.\n`, ID)).toEqual(['queued', false])
+  expect(await land(t, [], {}, {}, '')).toEqual(['queued', false])                     // main's WORK.md not read: no word
 })

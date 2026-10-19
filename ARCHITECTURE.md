@@ -266,6 +266,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/fixhold.py` | `bin/devsession/` | the dev session |
+| `bin/fixmove.py` | `bin/devsession/` | the dev session |
 | `bin/fixsession.py` | `bin/devsession/` | the dev session |
 | `bin/fixplace.py` | `bin/thread/` | the threads, the rest |
 | `bin/fixtools.py` | `bin/guard/` | the guard, the rest |

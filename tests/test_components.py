@@ -2149,6 +2149,21 @@ class Components(ReadOnly):
         self.assertEqual(drawn(out)[:2], [0, ["3 out of scope", False, 3]])
         self.assertEqual(drawn(met)[:2], [2, None])
 
+    def test_an_opened_out_of_scope_fold_stays_open_through_a_redraw(self):
+        """Each status read draws the cards again: the out-of-scope fold you opened stays open, folded stays folded,
+        and another PR's fold stays closed."""
+        page = self.dashboard()
+        pr = lambda n: {"repo": "api", "number": n, "review": {"acs_from": "Acceptance criteria", "acs_numbered": True,
+                        "acs": [{"ac": "1", "says": "Out", "verdict": "out of scope"}]}}
+        redraw = (f"(ad.innerHTML = criteriaUi.html({json.dumps(pr(1))}) + criteriaUi.html({json.dumps(pr(2))}), criteriaUi.bind(ad),"
+                  " [...ad.querySelectorAll('details.acout')].map(d => d.open))")
+        settle = "new Promise(done => setTimeout(() => done(0), 50))"   # its toggle event comes after the change's task
+        page.js(f"window.ad = document.createElement('div'); document.body.append(ad); {redraw};"
+                f" ad.querySelector('details.acout').open = true; {settle}")
+        self.assertEqual(page.js(redraw), [True, False], "opened, it stays open; the other PR's stays closed")
+        page.js(f"ad.querySelector('details.acout').open = false; {settle}")
+        self.assertEqual(page.js(redraw), [False, False], "folded again, it stays folded")
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the

@@ -8,6 +8,11 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### The out-of-scope fold stays open
+
+- **Fixed** On a My PRs card, the `out of scope` fold you open stays open. Before, it closed again each time the
+  page read the status, about every few seconds.
+
 ### A fix session's worktree follows PR Watch's rebase of its PR
 
 - **Fixed** After PR Watch rebases a PR its own fix session is working on, the session's worktree now moves to the new

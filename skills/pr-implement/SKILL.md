@@ -306,6 +306,9 @@ Nothing else is written anywhere.
 
 - **A question asked and then not waited for is a guess.** After `$CTL ask`, end your turn. The answer is PR Watch's
   next message.
+- **A question to someone outside GitHub sets the wait mark.** Ask the architect, or anyone on Slack or Jira: run
+  `$CTL wait <repo> <pr> "<who>" "<what>"` at once, and `$CTL unwait <repo> <pr>` when the answer is in. PR Watch's
+  ready check reads it. Why: the maintainer, 2026-10-19: "nothing to discuss with architector" before a PR is ready.
 - **A long wait in your turn hides PR Watch's next message.** A CI run, a teammate, a rebase check: start a background
   agent (the Agent tool) that waits and reports, then end your turn, so your user's answer lands at once. Why: the
   maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to

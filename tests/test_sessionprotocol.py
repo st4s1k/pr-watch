@@ -408,6 +408,19 @@ class Protocol(Setup):
         self.assertEqual(code, 0, "not-mine with nothing open still refuses the PR")
         self.assertEqual(devtell.refused(devtell.of(self.config, "api", 199), "id-API-12")["ids"], ["f1", "f2"])
 
+    def test_a_refused_answer_lists_the_open_handed_changes_among_the_known_ids(self):
+        """A session read "known: none" with a change open and thought change-done would be refused."""
+        from handed import api as handed, store
+        self.told(["f1", "f2"])
+        self.settle_findings()
+        state_dir = self.config["state_dir"]
+        for what in ("one", "two", "three"):
+            handed.add(state_dir, "api", 199, what, "", "API-7", "2026-10-08T15:00:00Z")
+        handed.mark(state_dir, "api", 199, "h1", did="done")
+        store.close(state_dir, "api", 199, ["h3"], "replaced by h4")
+        code, said = answers.answer(self.config, "api", 199, thread.ACK, "all", "", who("API-12"), T0 + 10 * MIN)
+        self.assertEqual((code, said), (0, "api #199: nothing open, no ack needed; known: f1, f2, h2"))
+
     # ---------- nobody claimed it ----------
 
     def test_nobody_on_it_waits_for_a_session_and_auto_fix_starts_one_after_10_min(self):

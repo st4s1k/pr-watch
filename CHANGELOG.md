@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.197.0 · 2026-10-19
 
 ### A reference repo change after the private review makes the PR not ready, and a short pass checks it
 - **Added** A change to a file of your reference repos that the private review read now makes the review out of date. The card says "Changed since its private review: architecture changed", named by the repo's own name. A change to other files changes nothing. With no reference repos, nothing is kept or checked.

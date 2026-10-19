@@ -11,6 +11,8 @@ import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { clashWorld } from './clashworld.mjs'
 import { cloudWorld } from './cloudworld.mjs'
+import { groomOn } from './groom.ts'
+import { groomWorld } from './groomworld.mjs'
 import { hold } from './hold.ts'
 import { nowNamed } from './inbox.ts'
 import { lockWorld } from './lockworld.mjs'
@@ -83,6 +85,7 @@ export function toolsWorld(f) {
       return { title: readWork('first', work), text: readWork('text', work) }
     },
     unreadLine: () => readWork('unread', mainWork()),
+    groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
     queueTree: (commit) => treeAt(commit),
     applyInbox: () => (isDir(inbox) ? runner('inbox-apply.py', inTree('work.md'), inbox, 'queue') : { ok: true, out: '' }),
     sortList: () => {

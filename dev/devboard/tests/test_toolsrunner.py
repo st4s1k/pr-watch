@@ -302,6 +302,7 @@ class Loop(ToolsHome):
     def setUp(self):
         super().setUp()
         self.fake_usage()
+        write(os.path.join(self.t, "state", ".groom-tools.lock"), str(os.getpid()))   # a groom lock held: no groom session
         self.env.update(STOP_FILE=os.path.join(self.t, "state", "STOP-tools"))
 
     def loop(self, **env):

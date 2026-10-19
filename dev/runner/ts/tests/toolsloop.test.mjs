@@ -166,17 +166,17 @@ test("the tools' inbox put in work.md and the queue groomed, in a tree at main, 
   const w = toolsKit()
   w.inbox = { ok: true, out: 'Small.\t01-small.item\nnot queued: 02-bad.item: no bold title first\n' }
   w.sorted = ['2 → 1 Small.']
-  groomTools(w)
+  assert.deepEqual(groomTools(w), ['Small.'])      // pushed: the titles added
   assert.deepEqual(w.said, ['  not queued: 02-bad.item: no bold title first', '  groomed: 2 → 1 Small.'])
   assert.deepEqual(w.steps, ['queue tree main000000', 'commit work.md: queued Small.; groomed: 1 moved by the queue rule',
     'hold ship', 'push', 'let go ship', 'take 01-small.item', 'drop tree'])
   const none = toolsKit()
-  groomTools(none)
+  assert.deepEqual(groomTools(none), [])
   assert.deepEqual([none.said, none.steps], [[], ['queue tree main000000', 'drop tree']])
   const moved = toolsKit()
   moved.sorted = ['2 → 1 Small.']
   moved.mains = [false]
-  groomTools(moved)
+  assert.deepEqual(groomTools(moved), [])           // the push lost: nothing to groom yet
   assert.equal(moved.said.at(-1), "  the tools' queue change waits: main moved under it; again at the next pass")
   assert.ok(!moved.steps.some((s) => s.startsWith('take')))
 })
@@ -218,4 +218,13 @@ test('a build that parks on a cheaper model gets one more in a fresh worktree, o
   opus.sessions = [{ result: 'PARKED the look is open' }]
   await buildItem(opus, ITEM, SMALL)
   assert.equal(opus.opts.length, 1)
+})
+
+test('the loop grooms after the inbox, with the titles added once pushed', async () => {
+  const w = toolsKit()
+  w.items = [ITEM]
+  w.inbox = { ok: true, out: 'Small.\t01-small.item\n' }
+  w.sessions = [{ result: 'PARKED x' }]
+  await toolsLoop(w)
+  assert.deepEqual(w.grooms[0], ['Small.'])
 })

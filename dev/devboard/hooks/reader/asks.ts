@@ -1,4 +1,4 @@
-// The daily groom's questions, only while their item is still somewhere (seen 2026-10-07 17:54: /progress and the
+// The groom's questions, only while their item is still somewhere (seen 2026-10-07 17:54: /progress and the
 // board still asked "drop it?" about two bugs the maintainer had dropped by hand at 16:11). An ask whose item is in no
 // list any more (the Queue, the Bugs, Waiting, the inboxes, the tools' queue) is not shown; the next groom starts its
 // record afresh (runner/groom.py begin), so it is gone from state/groom.json then too.

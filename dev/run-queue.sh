@@ -59,7 +59,7 @@
 # starts: --model, --effort, and with workflows on a build may run its review as one workflow.
 # Groomed by itself (the maintainer, 2026-10-07: "you can even groom the queue"): each pass puts its list in order
 # (runner/groom.py: "Pinned: first" items on top, then size, then kind, move-outs last; each move in queue.log), the
-# tools runner the tools' work.md; once a day one short groom session (runner/ts/groom.ts) drops what it proves
+# tools runner the tools' work.md; after each add one short groom session (runner/ts/groom.ts) drops what it proves
 # shipped or there twice, and asks the maintainer about the rest (state/groom.json, the dev board's Waiting on the side).
 # Paused (the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
 # "when connection reappears resume", "resumed automatically if healthcheck is green", "operations that don't require

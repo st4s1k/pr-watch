@@ -1,6 +1,6 @@
 """records.py: what the runner's Python parts share for their own files: a JSON record read and saved in one step (never
-half written), an entry added to it under a lock (two at once both kept), a short name made from a title, and a new
-file under a name not taken yet. groom.py and docsweep.py use it."""
+half written), a record changed or an entry added to it under a lock (two at once both kept), a short name made
+from a title, and a new file under a name not taken yet. groom.py and docsweep.py use it."""
 import copy
 import fcntl
 import json
@@ -26,14 +26,19 @@ def save(path, record):
     os.replace(tmp, path)
 
 
-def append(path, empty, kind, entry):
-    """<entry> added at the end of the record's <kind> list. Under a lock: a session that notes two things at once
-    keeps both."""
+def update(path, empty, change):
+    """The record changed by <change>(record), which edits it in place, and saved. Under a lock: two at once keep both."""
     with open(path + ".lock", "a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         record = load(path, empty)
-        record.setdefault(kind, []).append(entry)
+        change(record)
         save(path, record)
+
+
+def append(path, empty, kind, entry):
+    """<entry> added at the end of the record's <kind> list. Under a lock: a session that notes two things at once
+    keeps both."""
+    update(path, empty, lambda record: record.setdefault(kind, []).append(entry))
 
 
 def slug(title):

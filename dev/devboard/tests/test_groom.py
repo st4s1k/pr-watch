@@ -310,7 +310,7 @@ class Daily(unittest.TestCase):
         repo(tools, {"work.md": "# Tools queue\n\n## Queue (in order)\n\n1. **Shipped one.** *(S · polish)* x\n"
                                 "2. **Kept one.** *(M · feature)* x\n"})
         G.WORK_MD = os.path.join(tools, "work.md")
-        G.main(["begin"])
+        G.main(["begin", "queues"])
 
     def tearDown(self):
         G.WORK_MD, G.RECORD, G.INBOX, G.text_of = self.saved
@@ -323,8 +323,21 @@ class Daily(unittest.TestCase):
 
     def test_the_next_groom_clears_the_last_ones_questions(self):
         G.main(["ask", "tools", "Kept", "maybe in abc1234"])
-        G.main(["begin"])
+        G.main(["begin", "tools"])
         self.assertEqual([json.load(open(G.RECORD))[k] for k in ("dropped", "asks")], [[], []])
+
+    def test_a_scope_begins_afresh_without_wiping_the_others_and_its_summary_counts_only_its_own(self):
+        G.main(["ask", "tools", "Kept", "maybe in abc1234"])
+        G.text_of = lambda lane: WORK
+        G.main(["drop", "bugs", "A big", "v1.90.1 fixed it"])
+        G.main(["begin", "queues"])                                             # the tools' question stays
+        self.assertEqual(json.load(open(G.RECORD))["asks"], [{"list": "tools", "title": "Kept one", "why": "maybe in abc1234"}])
+        self.assertEqual(json.load(open(G.RECORD))["dropped"], [])
+        G.main(["drop", "bugs", "A big", "v1.90.1 fixed it"])
+        self.assertEqual(G.summary("tools"), "0 dropped · 1 asked: Kept one (tools: maybe in abc1234)")
+        self.assertEqual(G.summary("queues"), "1 dropped: A big bug (bugs: v1.90.1 fixed it) · 0 asked")
+        with self.assertRaises(SystemExit):
+            G.main(["begin"])
 
     def test_pr_watch_items_leave_through_the_runners_inboxes_and_questions_are_kept_for_the_maintainer(self):
         G.text_of = lambda lane: WORK
@@ -333,7 +346,7 @@ class Daily(unittest.TestCase):
         G.main(["ask", "queue", "A polish", "maybe in v1.89.0"])
         self.assertEqual(open(os.path.join(G.INBOX["bugs"], "remove-groom-a-big-bug.txt")).read(), "A big bug\n")
         self.assertEqual(open(os.path.join(G.INBOX["waiting"], "remove-groom-another-question.txt")).read(), "Another question\n")
-        self.assertEqual(G.summary(), "2 dropped: A big bug (bugs: v1.90.1 fixed it); Another question (waiting: answered on 10-06)"
+        self.assertEqual(G.summary("queues"), "2 dropped: A big bug (bugs: v1.90.1 fixed it); Another question (waiting: answered on 10-06)"
                                       " · 1 asked: A polish (queue: maybe in v1.89.0)")
         with self.assertRaises(SystemExit):
             G.main(["drop", "queue", "Not there", "x"])

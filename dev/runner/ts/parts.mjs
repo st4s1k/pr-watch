@@ -7,7 +7,7 @@ import { queueFlakes } from './bugitems.ts'
 import { saveWorld } from './buildworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
-import { groomDay } from './groom.ts'
+import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { hold } from './hold.ts'
 import { saveQueue } from './inbox.ts'
@@ -54,8 +54,9 @@ export const PARTS = {
   hold: { args: '<lock folder> <pid> [what]', run: ([lock, pid, what = 'step by hand']) => {   // returns once that
     hold(lockWorld(f), lock, pid, { who: f.who, what, then: `takes its ${what}` })   // lock is held for that pid
   } },
-  'groom-day': { args: '', run: async () => {     // the daily groom session, when a day went by
-    await groomDay(groomWorld(f))
+  groom: { args: '<queues|tools>', run: async ([scope]) => {   // the groom session for what is wanted (nothing
+    if (scope !== 'queues' && scope !== 'tools') return wrong('groom <queues|tools>')   // wanted: none)
+    await groomOn(groomWorld(f, scope), '', [])
   } },
   'docs-day': { args: '', run: async () => {      // the daily docs sweep, when a day went by
     await docsDay(docsWorld(f))

@@ -1,8 +1,8 @@
 // The feature and bug runners' loop (it was run-queue.sh's loop): one queue item at a time, item N+1 built on item N
 // while N ships beside it (one build and one ship at a time). Each pass: STOP, the usage gate, the lock on origin
-// (originlock.ts: one Mac builds), the daily groom (groom.ts) and docs sweep (docsweep.ts), the inbox on the base
-// (inbox.ts), the first item of the runner's list, the waits (waits.ts), one build session in ../pr-watch; READY
-// ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
+// (originlock.ts: one Mac builds), the daily docs sweep (docsweep.ts), the inbox on the base (inbox.ts), the groom
+// after an add (groom.ts), the first item of the runner's list, the waits (waits.ts), one build session in
+// ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
 // after two parked items in a row; the bug runner waits for a bug instead of ending. A session stopped by the
 // account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
@@ -35,7 +35,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   list: string                                      // its WORK.md list: Queue (Bugs)
   onMain(sha: string): boolean                      // the commit is already on origin/main (its item shipped)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
-  groom(): Promise<unknown>                         // the daily groom session (groom.ts)
+  groom(list: string, added: string[]): Promise<unknown>   // the groom after an add (groom.ts)
   docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
   queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
@@ -169,7 +169,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         lock.wait(w)
         continue
       }
-      await w.groom()                               // once a day: what shipped or is there twice leaves the lists
       await w.docs()                                // once a day: a page that no longer matches the app is queued
       w.fetch()
       if (base && !start && w.onMain(base)) base = ''   // its item shipped: main's list is the one to read
@@ -188,6 +187,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         w.takeInbox(taken.files)
         base = ''                                   // the item before shipped or parked: main has what it left
       }
+      await w.groom(w.list, used !== from ? taken.added : [])   // an item added (or one left wanted): the groom looks
       w.queueBase(used)
       const work = w.workAt(used)
       const item = firstItem(work, w.list)          // the item being shipped removed itself there

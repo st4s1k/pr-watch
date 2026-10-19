@@ -23,8 +23,9 @@ export type InboxWorld = {
   queueError?(): string                             // why the last queueTree or commitQueue failed, '' when it did not
 }
 
-// What a pass took: the commit the next item builds on, and the inbox files in it (none when nothing changed)
-export type Taken = { commit: string; files: string[] }
+// What a pass took: the commit the next item builds on, the inbox files in it (none when nothing changed) and the
+// titles of the items added (a removal adds none; the groom looks at those: groom.ts)
+export type Taken = { commit: string; files: string[]; added: string[] }
 
 export type SaveWorld = {
   fetch(): void                                     // git fetch origin in ../pr-watch, its SSH noise left out
@@ -41,7 +42,7 @@ const REFUSED = /^not (queued|dropped): /           // a file inbox-apply.py did
 // That commit and the inbox files it took, or <commit> and none when nothing changed. <file>: the queue's file, the
 // commit's first word (the tools runner's: work.md)
 export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Taken {
-  const none = { commit, files: [] }
+  const none: Taken = { commit, files: [], added: [] }
   if (!w.queueTree(commit)) return sayOnce(w, 'inbox not applied', none)
   const applied = w.applyInbox()
   if (!applied.ok) w.say('  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)')
@@ -58,7 +59,8 @@ export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Tak
   const made = parts.length ? w.commitQueue(`${file}: ${parts.join('; ')}`) : ''
   if (!made && parts.length) return sayOnce(w, '', none)
   lastSaid.delete(w)
-  return made ? { commit: made, files: took.map(([, file]) => file).filter((f): f is string => !!f) } : none
+  const added = took.map(([what]) => what!).filter((what) => !what.startsWith('dropped '))
+  return made ? { commit: made, files: took.map(([, file]) => file).filter((f): f is string => !!f), added } : none
 }
 
 // A failure of the queue folder said in queue.log once, until a pass works (never a silent idle: 2026-10-19)

@@ -111,8 +111,8 @@ state with the board.
    the order) is never lost: it is pushed to main alone before its build starts (`push.ts`'s `pushQueueChange`, under
    the ship lock; an item being shipped first, so the change goes on top of it), and its inbox files move to
    inbox/done/ only then (bash moved them at the apply; 2026-10-07: a build cut by the usage limit took five changes
-   with it). ts hands each part its STOP file (STOP), so bash and node name it once. The daily groom runs in the loop
-   (`ts groom-day` stays, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
+   with it). ts hands each part its STOP file (STOP), so bash and node name it once. The groom runs in the loop
+   after an add (groom.ts; `ts groom <queues|tools>` runs what is wanted, by hand); a node failing there now stops the runner. devboard/hooks/reader/ and
    statefiles.ts count as runner files for the tools runner's restart: a loop in node keeps the code it started with.
    `save_queue` keeps its bash name for Stop's end (`ts save-queue`). The tools runner's land lock holds node's own
    pid. Gone, as nothing calls them any more: run-queue.sh's `first_item` and `replay`, common.sh's `ready`, `hold`,
@@ -131,7 +131,7 @@ state with the board.
    the restart (`restart.ts`), Stop and Start (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`,
    `watchworld.mjs`), the health loop, the loops (tests, errors, loop: the tools runner's with LANE=tools), the
    shipping by hand (ship, park, push) and the fix session by hand (`fix.ts`). The parts alone stay for a hand run
-   (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom-day, replay, fix-tree,
+   (`runner/ts/parts.mjs`: tests-state, queue-flakes, session, ready, nap, hold, groom, replay, fix-tree,
    watch-look, save-queue; tools-watch until 2026-10-08, when the watchdog took every lane: specs/watchdog.md); `ship <sha> [answer file] [title]` is one command for both (the ship beside the next build
    names its answer file, and its item's title as its build started: a park finds the item by it). The answer files
    and the end files the bash read are gone, with them the bash retries: node runs the whole

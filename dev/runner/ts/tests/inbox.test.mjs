@@ -25,7 +25,7 @@ function inbox({ out = '', ok = true, moved = [], tree = true, committed = 'q1',
 
 test('new items, a removal and the moves the order made: one commit, its message the bash one, the files it took', () => {
   const w = inbox({ out: 'A new bug.\t01-bug.item\ndropped Old\tremove-old.txt\n', moved: ['4 → 1 A small behaviour.'] })
-  assert.deepEqual(applyInbox(w, 'base'), { commit: 'q1', files: ['01-bug.item', 'remove-old.txt'] })
+  assert.deepEqual(applyInbox(w, 'base'), { commit: 'q1', files: ['01-bug.item', 'remove-old.txt'], added: ['A new bug.'] })
   assert.deepEqual(w.commits, ['WORK.md: queued A new bug.; dropped Old; groomed: 1 moved by the queue rule'])
   assert.deepEqual(w.said, ['  groomed: 4 → 1 A small behaviour.'])
 })
@@ -45,19 +45,25 @@ test('a file not applied is said, and the rest goes on', () => {
 })
 
 test('only the order moved: one commit, no file taken', () => {
-  assert.deepEqual(applyInbox(inbox({ moved: ['2 → 1 X.'] }), 'base'), { commit: 'q1', files: [] })
+  assert.deepEqual(applyInbox(inbox({ moved: ['2 → 1 X.'] }), 'base'), { commit: 'q1', files: [], added: [] })
+})
+
+test('the titles added: the queued ones, never a removal', () => {
+  const w = inbox({ out: 'One.\t01-a.item\ndropped Old\tremove-old.txt\nTwo.\t02-b.item\n' })
+  assert.deepEqual(applyInbox(w, 'base').added, ['One.', 'Two.'])
+  assert.deepEqual(applyInbox(inbox({ out: 'dropped Old\tremove-old.txt\n' }), 'base').added, [])
 })
 
 test('an apply that failed whole is said; nothing new: the commit as it was, none made', () => {
   const w = inbox({ ok: false })
-  assert.deepEqual(applyInbox(w, 'base'), { commit: 'base', files: [] })
+  assert.deepEqual(applyInbox(w, 'base'), { commit: 'base', files: [], added: [] })
   assert.deepEqual(w.said, ['  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)'])
   assert.deepEqual(w.commits, [])
 })
 
 test('no queue folder, or a commit that failed: the commit as it was, its files left in the inbox', () => {
-  assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', tree: false }), 'base'), { commit: 'base', files: [] })
-  assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', committed: '' }), 'base'), { commit: 'base', files: [] })
+  assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', tree: false }), 'base'), { commit: 'base', files: [], added: [] })
+  assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', committed: '' }), 'base'), { commit: 'base', files: [], added: [] })
 })
 
 test('a queue folder that fails says why once, until a pass works', () => {

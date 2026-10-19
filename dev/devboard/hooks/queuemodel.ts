@@ -1,4 +1,4 @@
-// The runners' lists as the reader (reader/queue.ts) gives them, typed: each item, the flaky tests, the daily groom
+// The runners' lists as the reader (reader/queue.ts) gives them, typed: each item, the flaky tests, the groom
 // and docs sweep, what waits for the maintainer. model.ts gives them on with the rest.
 
 export type QueueItem = {
@@ -13,7 +13,7 @@ export type QueueItem = {
 }
 export type Flaky = { time: string; commit: string; test: string }
 
-// The daily groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
+// The groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
 export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
 
 // An item waiting for the maintainer, as written (its bold words), and what it asks (reader/parked.ts)

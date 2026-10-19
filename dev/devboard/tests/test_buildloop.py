@@ -68,7 +68,7 @@ class BuildLoop(ShipHome):
         super().setUp()
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
         self.fake_usage()
-        write(os.path.join(self.t, "state", ".groomed"), "")                      # groomed today: no groom session
+        write(os.path.join(self.t, "state", ".groom.lock"), str(os.getpid()))     # a groom lock held: no groom session
         write(os.path.join(self.t, "state", ".docswept"), "")                     # swept today: no docs sweep
         self.env.update(STOP_FILE=os.path.join(self.t, "state", "STOP"))
         self.inbox = os.path.join(self.t, "inbox")

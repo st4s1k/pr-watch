@@ -188,7 +188,7 @@ class Skill(unittest.TestCase):
             self.assertIn('`$CTL unask <KEY> "<why>"`', fix.read(), "so too from a fix of its draft PR")
         self.assertIn("`$CTL repo $KEY <repo>`, then stop", self.text, "the repo your user names")
         for part in ('"$PRW/bin/refs.py" sync', '"$PRW/bin/prwatch.py" repos', "$WORK/plan.md", "$WORK/notes.md",
-                     "gh pr create --draft", "git push -u origin HEAD:<your branch>", "the jira-ticket skill",
+                     "gh pr create", "git push -u origin HEAD:<your branch>", "the jira-ticket skill",
                      "the writing-std skill", "the pr-fix skill", "$CTL report", "jira-fetch.sh", "jira-render.py"):
             self.assertIn(part, self.text)
         self.assertNotIn("jira-sync", self.text, "its sync writes a WORK.md in your own ticket folders")
@@ -198,7 +198,8 @@ class Skill(unittest.TestCase):
         self.assertIn("Your base is origin/main, or the\n   branch of an open PR your change needs", self.text)
         self.assertIn("when it says\n   Jira links them, that branch is your base", self.text)
         self.assertIn("never ask your user", self.text)
-        self.assertIn("gh pr create --draft --base <your base>", self.text)
+        self.assertIn("gh pr create --base <your base>", self.text)
+        self.assertNotIn("--draft", self.text, "it opens its PR ready for review")
         self.assertNotIn("--base main", self.text)
         self.assertIn("\nBase: main,", self.text, "plan.md says its base and why")
 

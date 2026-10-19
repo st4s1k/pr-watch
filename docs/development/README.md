@@ -186,6 +186,8 @@ before releases (`## <date> · <title>`) stay as they are.
    one stops it.
 6. It creates the GitHub release (`gh release create`) with that section as its notes, as a draft until the DMG and
    its `.sha256` are attached (`gh release upload`), then publishes it.
+7. It runs this copy's own step after a release, if `git config prwatch.afterRelease` names one (a command, run from
+   the repo's top folder). A step that fails only warns.
 
 If the build or the push fails, it takes the commit and the tag back: nothing is released; run it again.
 

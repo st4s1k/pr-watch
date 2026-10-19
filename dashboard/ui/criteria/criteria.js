@@ -36,7 +36,10 @@ const criteriaUi = (() => {
   function html(pr) {                                   // each criterion, the line of none, or "" (no ticket, a review from before it)
     const r = pr.review || {}, rows = r.acs || [];
     if (!rows.length) return r.noCriteria ? none(r) : "";
-    return `<div class="aclist"><div class="acrows">${rows.map(row => rowHtml(row, numbered(r))).join("")}</div>${source(r)}</div>`;
+    const list = rs => `<div class="acrows">${rs.map(row => rowHtml(row, numbered(r))).join("")}</div>`;
+    const out = rows.filter(row => row.verdict === "out of scope"), shown = rows.filter(row => !out.includes(row));
+    const fold = out.length ? `<details class="acout"><summary>${out.length} out of scope</summary>${list(out)}</details>` : "";
+    return `<div class="aclist">${shown.length ? list(shown) : ""}${fold}${source(r)}</div>`;
   }
   function words(pr) {                                  // its summary as HTML, the met count bold: "AC <b>4</b> of 6 met · 1 partly"; or ""
     const r = pr.review || {}, rows = r.acs || [];
@@ -51,6 +54,8 @@ const criteriaUi = (() => {
     "numbers only": {pr: card(NUMBERS)},
     "named by a word": {pr: card(NUMBERS.slice(0, 2).concat(criterion("Metric", "Counts each rejected control.", "partly"),
       criterion("WARN log", "Logs a WARN line for each skipped row.", "partly")))},
+    "some out of scope": {pr: card(NUMBERS.slice(0, 1).concat(criterion("4", "Sends no mail.", "out of scope"),
+      criterion("5", "Moves the batch job.", "out of scope")))},
     "a name past 9em": {pr: card(NUMBERS.slice(0, 1).concat(criterion("Observability requirements", "Traces each payment.", "met")))},
   }}), {summary, html, words});
 })();

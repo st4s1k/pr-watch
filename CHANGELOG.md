@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A card's criteria hide the out-of-scope ones
+
+- **Added** On a My PRs card, the criteria in the Review fold no longer list the out-of-scope ones. They wait at the
+  end under a closed fold, for example `3 out of scope`, that opens them in place.
+- **Changed** The summary line stays the same. With every criterion out of scope, the fold is still closed. The tour's
+  Review stop names the fold.
+
 ## v1.184.0 · 2026-10-19
 
 ### After its PR merges, PR Watch's session finishes the delivery in Jira

@@ -45,6 +45,9 @@ it: the desktop app's folder has a space).
    agent (the Agent tool) that waits and reports, then end your turn. PR Watch's next message then lands at once.
    Why: the maintainer, 2026-10-16, on a session that missed their answer while it waited: "implementation just has
    to delegate better".
+7. **A question to someone outside GitHub sets the wait mark.** Ask the architect, or anyone on Slack or Jira: run
+   `$CTL wait <repo> <pr> "<who>" "<what>"` at once, and `$CTL unwait <repo> <pr>` when the answer is in. PR Watch's
+   ready check reads it. Why: the maintainer, 2026-10-19: "nothing to discuss with architector" before a PR is ready.
 
 ## What a rule settles, and the one thing you ask
 

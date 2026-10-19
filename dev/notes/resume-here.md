@@ -1,3 +1,26 @@
+# Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
+
+- #108: PR Watch gave the push word at 17:32 (fixpush.json offered = patch id 8d0e5c3, NOT a commit), but its
+  actions.log has no "told to push" line and Fixing #108 sits idle at 6097c0b; GitHub 07fa0e4. Told API-4664 so
+  (17:50); it asked Fixing #108 whether the word arrived and sends me the exact answer. If lost: queue a bug
+  (offered recorded, word not sent/logged; check bin/pushfixes.py offer()/told()) and the way through for the fix
+  session goes via API-4664 only. #109 waits for #108's push. Monitor (bash ls-remote loop) was watching heads.
+- Today's #108 blocks, each worked around: open replaced h1-h3 held Auto-push (fix session closed them); then
+  closed-after-last-read h1-h3 "unread" (re-sent work via f1); then f1 Tests line (review's text, settled 14:31Z).
+- WAITS FOR THE MAINTAINER: groom found a clash: bug 7 "A handed change is never put to the review to answer"
+  vs bug "Handed changes closed with no new code never hold Auto-push, and the review can answer a handed change"
+  (2nd half). I recommended: keep bug 7, rewrite the push-trap bug (no review answer for handed changes; new code
+  still read by the review; first half stays). Asked "rewrite it that way?" - no answer yet. Rewrite = remove+add
+  in dev/inbox/bugs unless the bug runner already started it (then a follow-up item).
+- Groom also: "docs/using/cards ... Waiting on the author" maybe done (picture not reshot); 7 test-failure bugs
+  v1.180-182 maybe fixed: recheck after the tests job on v1.193.2.
+- Queued today (this session): bugs Open terminal after "did not get the findings", Dependabot never turns main
+  red, session reads its open list (pr-watch-ctl.sh open), handed push trap; tools item "groom on each add"
+  (Queue+Bugs together, tools alone; daily groom goes). Swapped: reference-repo recheck (was "architecture"),
+  Ready point 5 names no role. Fixed: bug inbox stuck since 13:30 (company string in item 30; c342adc1).
+- Hierarchy lesson (memory sessions-report-to-dev "Reading counts too"): never read a fix/review session's window or
+  its messages (talk.json); ask API-4664. PR Watch's own records (fixpush, handed, actions.log) are fine for app bugs.
+
 # Now (2026-10-19 ~15:50, pr-watch-dev)
 - 16:15 swapped in dev/inbox: reference-repo recheck (was "An architecture change…") and Ready (point 5 names no role).
   After the runner's apply: each in WORK.md once, the old titles gone (queue.log "dropped").

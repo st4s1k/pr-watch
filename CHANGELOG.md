@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a click on a ticket's row
+
+- **Fixed** Nothing changes for you, only a test. `test_a_click_on_a_row_pr_watchs_session_holds_opens_its_card_and_stop_ends_its_session` failed since v1.180.0
+  because it expected the old text of a failed send. It now expects the text the app shows.
+
 ## v1.192.9 · 2026-10-19
 
 ### Fixed a failing test of the private review's jar line

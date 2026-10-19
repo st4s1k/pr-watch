@@ -95,7 +95,9 @@ row, its name after its switch; every phone keeps the row.
   (*"build failed: TierUsageIT"*). A long one takes a second line, never cut with "…".
 - The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
   told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
-  calls, a failing check nobody has, the conflict). Red groups come first, then amber, then blue. A row whose time
+  calls and the conflict; with none, no heading). A failing check that is not required is no one's: one closed fold,
+  *"2 not required"*. An item whose send to the session failed stays under that session, which says when PR Watch
+  sends again. Red groups come first, then amber, then blue. A row whose time
   differs from its group's says its own at its end (*"stuck 22 min"*).
 - The session told heads its group with how it got the PR and when it was told; behind a fold, the other sessions
   on the ticket, which get nothing. Its name there is the session's menu when the sentence does not hold it.

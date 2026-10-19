@@ -10,6 +10,12 @@ built; none is queued.
 
 Open as of 2026-10-03 03:40 (asked again that night; delete each once answered or queued):
 
+- 2026-10-19, disk load (dev/notes/disk-load-2026-10-19.md, pros and cons there): (a) `cp -c` copies in the tests,
+  advised yes; (b) end idle review sessions after an hour, advised not now; (c) the maintainer adds
+  tickets/.pr-watch/checkouts to Spotlight's privacy list and kills the old test run (59432 62848). Also: the clash
+  of the two handed-change bugs (keep "never put to the review", rewrite the other), and queue the bug "auto-rebase
+  of a PR whose handed move is done says stuck, yours to do".
+
 - 2026-10-13: (a) after a rebase or retarget, tell the PR's session ("rebased #197 onto main cd3771b, patches
   unchanged" / "not rebased: conflict in X.java, yours to do"); (b) `pr-watch-ctl.sh switches <repo> <pr>` prints
   Auto-fix, Auto-push, Auto-merge, Auto-rebase and the hours. Both queued 2026-10-13 ("yes, queue both"). On ship of (b), tell the

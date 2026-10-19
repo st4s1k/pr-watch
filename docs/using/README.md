@@ -43,6 +43,10 @@ card shows each question under its key with its own box, and the row says *"Wait
 also says the newest step among them, *"ABC-12 · Plan"*. When the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
 shows the steps, the repo and why, and the criteria.
+The part **Jira comments · N**, closed at first, lists each comment you posted in Jira on the story or one of its
+subtasks, newest first: its time, the ticket's key, its first line and ↗ to the comment in Jira. A changed comment adds
+*"edited 17:31"*. With none, it says *"No comments posted yet."*; when Jira cannot be read, *"Can't read Jira
+comments: …"* and why. It reads Jira when the card opens and writes nothing there.
 Its buttons are **Open terminal** (on the Mac), **Open in Jira** and **Stop**. Stop keeps the branch, the worktree
 and the plan for **Resume**. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your

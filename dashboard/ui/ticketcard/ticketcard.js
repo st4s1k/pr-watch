@@ -7,7 +7,8 @@
 // "· approve it in its session" while Claude Code holds it); one refused brings the box back with your words and the
 // reason under it, red (ui/mytickets/ keeps both while the card folds). Steps: done green with ✓, the current one
 // amber or blue; Repo: the repo and why, and what else it needs; Acceptance: each criterion of its plan with its
-// status; then the buttons: the row's Build it (on a phone, where the row has no room for it), Open terminal (on the
+// status; Jira comments: what your account posted for the story and its subtasks (ui/jiracomments/), closed;
+// then the buttons: the row's Build it (on a phone, where the row has no room for it), Open terminal (on the
 // Mac, while its session runs), Open in Jira, and Stop while it runs.
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Look: specs/mytickets-design.png, its first ticket opened (mockups/mytickets2, extra.css .tcard and its parts).
@@ -37,8 +38,9 @@ const ticketCard = (() => {
 
   // c: the row's card; r: its row (key, url, button); busy: a press waits; local: the page runs on the Mac;
   // onAct(act): a press ("stop", or the row's own); onTerm(button): Open terminal; sent(q): your answer {text, why} to
-  // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onChoose(dialog, n): a choice
-  function TicketCard({c, r, busy, local, onAct, onTerm, sent, onAnswer, onChoose}) {
+  // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onChoose(dialog, n): a choice;
+  // stamp: changes when the tab's read does (its Jira comments read again); readComments: theirs, the server's by default
+  function TicketCard({c, r, busy, local, onAct, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
     const qs = c.questions || [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key);
     return html`<div class="tkcard" data-key=${r.key}>
       <p class="tsay">${c.say} <span class=${"towner " + c.tone}>${c.owner}</span></p>
@@ -49,6 +51,7 @@ const ticketCard = (() => {
         c.repo.needs && html`<div class="tdim">${c.repo.needs}</div>`}</div>`)}
       ${named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
+      <${jiraComments.JiraComments} k=${r.key} stamp=${stamp} read=${readComments}/>
       <div class="tbtns">
         ${r.button && r.button.primary && html`<button class="small primary rowact" disabled=${busy}
           onClick=${() => onAct(r.button.act)}>${r.button.label}</button>`}
@@ -61,8 +64,9 @@ const ticketCard = (() => {
   }
 
   const draw = (el, {c, r, busy = false, local = true, onAct = () => {}, onTerm = () => {}, sent = null,
-    onAnswer = () => {}, onChoose = () => {}}) => render(html`<${TicketCard} c=${c} r=${r} busy=${busy} local=${local}
-      onAct=${onAct} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onChoose=${onChoose}/>`, el);
+    onAnswer = () => {}, onChoose = () => {}, stamp, readComments}) => render(html`<${TicketCard} c=${c} r=${r} busy=${busy}
+      local=${local} onAct=${onAct} onTerm=${onTerm} sent=${() => sent} onAnswer=${onAnswer} onChoose=${onChoose}
+      stamp=${stamp} readComments=${readComments}/>`, el);
 
   // the samples, for the gallery here and on My tickets: asks you, plan ready, answered, held, building, ended
   const steps = (at, tone) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name,
@@ -99,7 +103,9 @@ const ticketCard = (() => {
       owner: "Yours to resume.", tone: "you", steps: steps(0, "you"), empty: "No plan yet.", term: false, stop: false}),
   };
   const row = {key: "API-191", url: "#", button: null};
-  return Object.assign(part("ticketcard", {draw, frame: "ticketcard-frame", states: {
+  const quiet = () => Promise.resolve({ok: true, rows: []});   // the gallery reads no Jira: none posted
+  const shown = states => Object.fromEntries(Object.entries(states).map(([name, props]) => [name, {readComments: quiet, ...props}]));
+  return Object.assign(part("ticketcard", {draw, frame: "ticketcard-frame", states: shown({
     "asks you": {c: samples.asks, r: row},
     "plan ready": {c: samples.ready, r: Object.assign({}, row, {button: {label: "Build it", act: "build", primary: true}})},
     "your answer sending": {c: samples.asks, r: row, busy: true, sent: {text: "Both, Voided and Cancelled"}},
@@ -112,5 +118,5 @@ const ticketCard = (() => {
     "building, a second repo": {c: samples.building, r: row},
     "its session ended": {c: samples.ended, r: row},
     "on the phone: no terminal": {c: samples.asks, r: row, local: false},
-  }}), {TicketCard, samples});
+  })}), {TicketCard, samples});
 })();

@@ -1,0 +1,28 @@
+/* The Jira comments part of a story's opened card (ui/jiracomments/jiracomments.js): a <details> with the shared caret,
+   a row per comment on one line (time and key, first line cut with …, ↗), 12 rows high then it scrolls. Narrow, as on a
+   phone, My tickets' band (a container, as ui/ticketcard/ticketcard.css) stacks a row: time and key and ↗ on one line,
+   the first line under it. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .tpart.jcpart { display: block; --jc-row: 28px; }     /* the card's parts are a grid: this one is a fold */
+  .jcpart > summary > b { color: var(--muted); font-weight: 600; font-size: 12.5px; }
+  .jcbody { min-width: 0; margin-top: 4px; }
+  .jcwait, .jcnone, .jcfail { margin: 0; padding: 4px 0; font-size: 12.5px; }
+  .jcwait, .jcnone { color: var(--muted); }
+  .jcfail { color: var(--red); font-weight: 600; }
+  .jcrows { max-height: calc(12 * var(--jc-row)); overflow-y: auto; }
+  .jcrow { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+    box-sizing: border-box; height: var(--jc-row); border-top: 1px solid var(--line); }
+  .jcrow:first-child { border-top: 0; }
+  .jcmeta { color: var(--muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .jcline { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .jcgo { color: var(--blue); font-size: 12.5px; text-decoration: none; }
+  @container (max-width: 760px) {
+    .tpart.jcpart { --jc-row: 52px; }
+    .jcrow { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 2px 12px; align-content: center; }
+    .jcmeta { grid-column: 1; grid-row: 1; }
+    .jcgo { grid-column: 2; grid-row: 1; }
+    .jcline { grid-column: 1 / -1; grid-row: 2; }
+  }
+  .jiracomments-frame { max-width: 640px; padding: var(--space-s); container-type: inline-size; }   /* the gallery's frame, a container as the band is */
+  .jiracomments-frame.narrow { max-width: 360px; }
+}

@@ -81,13 +81,13 @@ const myTickets = (() => {
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
   };
   // [the row, its card under it when opened, a story's subtasks while they show], each keyed; t: the tab's {points,
-  // onAct, opened, flip, local, onTerm, flipStory}; sub: a story's subtask
+  // onAct, opened, flip, local, onTerm, flipStory, stamp: its read's note, so a card's Jira comments read again}; sub: a story's subtask
   const row = (r, t, sub) => {
     const open = !!r.card && t.opened.has(r.key);
     const flip = r.card ? () => t.flip(r.key) : r.subtasks ? () => t.flipStory(r.key) : null;   // its card, else its subtasks
     const click = flip && (event => { if (!inside(event)) flip(); });
     return [rowLine(r, t, open, click, flip && keyed(flip), sub), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
-      c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor}
+      c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)}
       onAct=${act => press(r.key, act, t.onAct)()}/>`,
       ...(r.subtasks && shows(r) ? r.subtasks.flatMap(s => row(s, t, true)) : [])];
@@ -125,7 +125,7 @@ const myTickets = (() => {
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
     const flipStory = key => { flipped.has(key) ? flipped.delete(key) : flipped.add(key); drawAgain(); };
-    const t = {points: a.points, onAct, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
+    const t = {points: a.points, stamp: a.note, onAct, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "") + (a.points ? "" : " nopoints");
     return html`<section class=${cls} aria-label="My tickets">

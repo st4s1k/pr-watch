@@ -41,7 +41,8 @@ builds one of your tickets. A plain list: where it applies (**Every repo**, or o
   Where it says otherwise, `pr-implement`'s step holds: the plan and its stop, the questions to you, the branch, the
   push, the PR and Jira. So a skill that says "never push" still gets you a PR.
 - **Add text**: rules you write here. Each text is kept as a file of its own in `<state folder>/instructions/`, never
-  in `config.json`.
+  in `config.json`. A text says who reads it: every session that reads your instructions, or only the story's session
+  (the private reviews and fix sessions then leave it out).
 
 The order: every repo's come first, then the repo's own, each in the list's order. Where two differ, the later one
 wins, so a repo's own rules win. All three win over `pr-implement` where they differ: the branch's name, the

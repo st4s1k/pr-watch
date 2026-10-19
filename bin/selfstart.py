@@ -24,7 +24,11 @@ from rebase.api import RANGE_PAIRED  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
 import ticketkey  # noqa: E402
+import ticketsession  # noqa: E402
 from tickets import api as tickets  # noqa: E402
+
+
+ANSWERS_TO = "you answer to: {name}, your story's session: your problems go to it with `pr-watch-ctl.sh report`"
 
 
 def after_rebase(old, head):
@@ -114,6 +118,10 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     print(ticketkey.ticket_line(ticket))
     for line in tickets.rules_lines(config["state_dir"], ticket and ticket[0], repo["name"]):   # its session's rules
         print(line)
+    boss = ticketsession.above(config, repo["name"], number, dict(
+        branch=pr.get("headRefName"), title=pr.get("title"), ticket=ticket and ticket[0]))   # the session it answers to
+    if boss:
+        print(ANSWERS_TO.format(name=boss["name"]))
     if changed:
         print(myprs.TICKET_CHANGED_LINE.format(say=myprs.ticket_words(old)))
     if not short:                                         # a short pass leaves the criteria as they are

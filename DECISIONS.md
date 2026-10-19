@@ -841,7 +841,9 @@ shipped is in `CHANGELOG.md`.
   (pr-fix, in the PR's own worktree), which Auto-fix starts at once once it has work, with no wait for a claim, named
   "<the PR's key> · Fixing #<PR>" ("ABC-121 · Fixing #199"); none of your sessions is picked for it, the story's
   implementing session neither. That session builds only: plan, code, tests, draft PR, your answers; it hears one
-  line each time a fix session of its story pushes. The PR's merge or close ends its fix session. A long wait (a CI
+  line each time a fix session of its story starts and pushes, and hands each PR's rebase, test run and push to that
+  PR's fix session with `change` (pr-implement's "Who you work with"). The fix session's first prompt names the story's
+  session it answers to. The PR's merge or close ends its fix session. A long wait (a CI
   run, a teammate, a rebase check) goes to a background agent (pr-fix, pr-implement; Agent is on the fix session's
   list), so a message lands at once. PR Watch's messengers are named "PR Watch · to <the key of the session told>".
   With Build by itself off, or outside the automatic flow, nothing changes: the ticket's session gets them, and
@@ -3090,17 +3092,28 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-07), after a dev session asked "should I tell the pr-watch session…?" and a review
   asked "Send it to <the session> and mark f1?" in windows nobody reads: "how do I avoid session insecurity?", then "ok"
   to: sessions bring the content, PR Watch owns how it travels.
-- **A private review's report goes to its ticket's session and to pr-watch-dev by itself.** A report a private review
-  files (its window's record says private; a reopened one too) goes, in one line from a fixed template
-  (`devtell.reported()`), to the PR's ticket's session and to the session named pr-watch-dev when one runs: "<KEY>
-  review of #<n> reported: <its text> (record <id>)"; pr-watch-dev's line adds that answers go to the ticket's session,
-  never the review. The messenger sends them in a process of its own (`bin/reporttell.py`, on the host's
-  report.filed point), so the review's command does not wait. Any other report, and one on a PR whose ticket has no
-  session, stays a record only.
+- **A private review's report goes to its story's session only.** A report a private review files (its window's
+  record says private; a reopened one too) goes, in one line from a fixed template (`devtell.reported()`), to the PR's
+  story's session (`ticketsession.above()`): "<KEY> review of #<n> reported: <its text> (record <id>)". In the
+  automatic flow that is the story's implementing session, not the PR's fix session. The messenger sends it in a
+  process of its own (`bin/reporttell.py`, on the host's report.filed point), so the review's command does not wait.
+  Any other report, and one on a PR whose story has no session, stays a record only. Nothing further up gets it: the
+  story's session passes on what is PR Watch's, by the way your instructions say.
   Why: the maintainer (2026-10-16): "issues can arise in review, so if implementation is leader, review sessions
   should communicate it the issues", "and it in return communicates issues to you", "what can be automated should be
-  automated, AI only where strictly necessary". A review's report went nowhere a session reads, and the ticket's
-  session relayed it by hand. A review ends when its pass ends, even with 0 findings, so it never gets the answer.
+  automated, AI only where strictly necessary". Then 2026-10-19, through API-4664: "it's a hierarchy", "each level in
+  the hierarchy should know about the rules up to the top level they answer to", "you know only down to who you can
+  reach ... review is out of your reach on hierarchy". The report no longer also went to pr-watch-dev.
+- **Each session knows one level up and one down, from its skill and its first prompt.** The skill holds the rule
+  ("Who you work with" in pr-implement, pr-fix and pr-review), the first prompt the names ("You answer to ABC-8 ·
+  Implementing, your story's session", the line self-start prints for a private review). A fix session and a review
+  name no level above the story's session, and the shipped app never names pr-watch-dev. A text of Your instructions
+  may be for the story's session alone (`"reach": "story"`): the private reviews read `instructions-shared.md`, the
+  page without such texts. Never a session's memory: it is tied to the worktree folder and goes with it.
+  Why: the maintainer, 2026-10-19: "you should've delegated, it's not pr-watch-dev domain of responsibility to decide
+  how you do your work here"; where the rules live: "yes, queue it", to the skill holding the rule, the first prompt
+  the names, Your instructions the link to pr-watch-dev. The dashboard's size baseline (`dashboard_bytes`) was
+  raised for the reach choice in a text's editor; it was already over by 992 bytes before.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
 - **The queue is ordered by kind group, then size, then importance: behaviour, feature and polish first, then every
   other kind (bug, docs), then the move-outs; in each, S before M before L before XL; within a size, bug > behaviour >

@@ -65,6 +65,21 @@ class Instructions(Folders):
         self.assertTrue(lines[2].endswith("config changed: your instructions: skill ticket-workflow (trading) added"),
                         lines[2])
 
+    def test_add_keeps_a_texts_reach(self):
+        story = {"kind": "text", "where": "", "value": "Tell the story's session.", "reach": "story"}
+        self.assertEqual(instructions.add(self.state, story, REPOS, self.home), (200, {"ok": True}))
+        self.add("text", "Cents.")
+        kept = instructions.items(self.state)
+        self.assertEqual([one.get("reach") for one in kept], ["story", None], "no reach asked, none kept")
+        self.assertEqual(instructions.edit(self.state, {"id": 1, "value": "Tell it."}, REPOS, self.home)[0], 200)
+        self.assertEqual(instructions.items(self.state)[0].get("reach"), "story", "an edit that says nothing keeps it")
+        self.assertEqual(instructions.edit(self.state, {"id": 1, "value": "Tell it.", "reach": ""}, REPOS,
+                                           self.home)[0], 200)
+        self.assertNotIn("reach", instructions.items(self.state)[0], "every session again")
+        for asked in ({"kind": "file", "value": "~/Notes/coding-rules.md", "reach": "story"},
+                      {"kind": "text", "value": "x", "reach": "everyone"}):
+            self.assertEqual(instructions.add(self.state, asked, REPOS, self.home)[0], 400, asked)
+
     def test_what_cannot_be_kept_is_refused_with_why(self):
         refused = [self.add("file", "~/Notes/gone.md"), self.add("file", "Notes/coding-rules.md"),
                    self.add("skill", "not-installed"), self.add("skill", instructions.OWN),
@@ -149,6 +164,22 @@ class Extra(Folders):
         self.assertIn("Trading: money in cents.", page)
         self.assertNotIn("Payments", page)
         self.assertIn("never merge, push to main or another branch than your own", page, "the limits stay above them all")
+
+    def test_a_story_only_text_stays_out_of_the_shared_file(self):
+        self.add("text", "Cents.")
+        instructions.add(self.state, {"kind": "text", "value": "Tell the story's session.", "reach": "story"}, REPOS,
+                         self.home)
+        extraprompt.write(self.state, "trading", self.folder, "pr-implement", self.home)
+        shared = os.path.join(self.folder, extraprompt.SHARED)
+        with open(shared) as page:
+            self.assertIn("Cents.", page.read())
+        self.assertIn("Tell the story's session.", self.written())
+        with open(shared) as page:
+            self.assertNotIn("Tell the story's session.", page.read())
+        instructions.remove(self.state, {"id": 1})
+        extraprompt.write(self.state, "trading", self.folder, "pr-implement", self.home)
+        self.assertFalse(os.path.exists(shared), "only texts for the story's session: nothing for the reviews")
+        self.assertIn("Tell the story's session.", self.written())
 
     def test_a_skill_of_yours_wins_over_pr_implement_and_only_the_guard_s_limits_stand_above_it(self):
         self.add("skill", "ticket-workflow")

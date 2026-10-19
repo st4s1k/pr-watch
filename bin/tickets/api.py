@@ -237,7 +237,7 @@ def skills(state_dir: str, repo: str, folder: str, skill: str) -> str:
 
 def rules_lines(state_dir: str, key: str | None, repo: str) -> list:
     """A private review's start line naming your rules for the ticket of a PR that PR Watch's session on it made in
-    `repo` (its instructions.md, rules.py); [] with none."""
+    `repo` (its instructions-shared.md, rules.py); [] with none."""
     return rules.start_lines(state_dir, key, repo)
 
 

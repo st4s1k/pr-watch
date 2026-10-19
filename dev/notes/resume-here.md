@@ -1,3 +1,10 @@
+# Now (2026-10-19 ~15:50, pr-watch-dev)
+
+- 15:35 answer to API-4664 landed (its screen repeats the plan); no resend.
+- GitHub still old: #107 e1e208d, #108 07fa0e4, #109 3b4d1af. #108's full build on 6097c0b still running
+  (Fixing #108); push on PR Watch's word. #109 stopped its Maven run, waits for #108's head from API-4664.
+- API-4664 watches GitHub and tells dev only if #108 lands off 6097c0b (then dev moves #109).
+
 # Now (2026-10-19 ~15:25, pr-watch-dev)
 
 - #108/#109: API-4664 moved them locally (6097c0b on e1e208d, ee6f305 on it); dev moved .dev/team-repo-108/-109

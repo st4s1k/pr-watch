@@ -195,6 +195,8 @@ something, it should be rare, because most of the cases it asks can be robust go
    message: `$CTL change <repo> <PR> "<what to change>" [--why <link>]`. It shows on the PR's card until that session
    says it is done, and Auto-push pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
    messages: answer and push them by the pr-fix skill.
+   A message that timed out never reaches you: before you reply or ack an item you have not read, read it word for
+   word with `$CTL open <repo> <PR>`, never from a summary.
 
 A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and PR.
 The next one starts only once the PR before it is open, merged or closed, as a new session of PR Watch's in the same

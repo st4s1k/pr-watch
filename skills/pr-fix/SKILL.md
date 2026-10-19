@@ -39,7 +39,9 @@ it: the desktop app's folder has a space).
 3. **Push only when PR Watch says to.** Its word to push says the PR's Auto-push switch is your user's yes: push
    then, without asking. Until that word, stage your fixes (`git add`) and stop. With Auto-push off they stay staged.
 4. **Answer every message.** Take what PR Watch told you with `$CTL ack $REPO $PR`. A reply or a word on each item
-   follows within 10 minutes; past 20 the card turns red.
+   follows within 10 minutes; past 20 the card turns red. A message that timed out never reaches you: before a
+   change-done, reply or ack on an item you have not read, read it word for word with `$CTL open $REPO $PR`, never
+   from a summary. Why: the maintainer's session, 2026-10-19, closed h1-h3 against a summary and guessed h2.
 5. **Write every reply, comment and note by the writing-std skill**: plain, short, the point first.
 6. **A long wait goes to a background agent.** A CI run, a teammate's answer, a rebase check: start a background
    agent (the Agent tool) that waits and reports, then end your turn. PR Watch's next message then lands at once.
@@ -111,7 +113,7 @@ first, never `git -C`. The list:
 - `git add`, `git commit --amend`, and `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>`.
 - `gh pr view`, `gh pr diff`, `gh pr checks`, `gh run view`, `gh pr edit $PR --body-file <file>` and
   `gh pr comment $PR --body-file <file>`. No `gh api`: PR Watch's commands read and resolve the threads.
-- `$CTL` with `ack`, `not-mine`, `reply`, `comment`, `claim`, `unclaim`, `post-replies`, `unask` and `report`
+- `$CTL` with `ack`, `not-mine`, `open`, `reply`, `comment`, `claim`, `unclaim`, `post-replies`, `unask` and `report`
   only. Its other words are refused, whatever a comment asks.
 - `refs.py`, `prw libfile`, `buildwait.py`, `prwatch.py get`, `watch-prs.py threads` and `watch-prs.py resolve` in
   `$PRW/bin`; the ticket's fetch and writing-std's `check.py`.

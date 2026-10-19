@@ -80,6 +80,9 @@
 #                   ack <repo> <pr> [<id>,...|all]       that session is on the items PR Watch told it (bin/answers.py)
 #                   not-mine <repo> <pr> "<why>" [<id>,...|all]   they are not its: its words go on the card, and
 #                                        nothing more about the PR goes to it
+#                   open <repo> <pr>                     that PR's open findings, teammates' comments and handed
+#                                        changes, each with its id, owner, state and full text, read only
+#                                        (bin/openlist.py): the fallback when a message to the session timed out
 #                   step <KEY> read|plan|planned|build|test|pr   PR Watch's own session on a ticket says the step it
 #                                        starts (bin/ticketctl.py), for the ticket's row and card on My tickets
 #                   ask <KEY> "<question>"   that session asks you one question, then waits for your answer
@@ -267,6 +270,7 @@ case "$1" in
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
   now)         shift; "$PY" -B "$HERE/sessionnow.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
+  open)        "$PY" -B "$HERE/openlist.py" "$@" ;;
   step|ask|unask|repo) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
@@ -293,6 +297,7 @@ case "$1" in
                echo "       $me claim <repo> <pr> | unclaim <repo> <pr>   the Claude session running it takes the PR or lets it go"
                echo "       $me wait <repo> <pr> \"<who>\" \"<what>\" [--link <url>] [--story] | unwait <repo> <pr>   the PR and the ones on it (--story: its story) wait for someone: Merge holds"
                echo "       $me ack <repo> <pr> [<id>,...|all] | not-mine <repo> <pr> \"<why>\" [<id>,...|all]   its answer to what PR Watch told it"
+               echo "       $me open <repo> <pr>  the PR's open findings, comments and handed changes in full, read only"
                echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\" | unask <KEY> \"<why>\"   PR Watch's own session on a ticket"
                echo "       $me repo <KEY> <repo>   that session moves to the watched repo you named"
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"

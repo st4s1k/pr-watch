@@ -13,7 +13,7 @@ import { pad } from '../text.ts'
 import { drawing } from '../ui/context.ts'
 import { Dropdown } from '../ui/Dropdown.tsx'
 import { inside } from '../ui/Card.tsx'
-import { Line } from '../ui/Line.tsx'
+import { Gap, Line } from '../ui/Line.tsx'
 import { Words } from '../ui/Words.tsx'
 import { EdgeCard, EdgeHead } from '../ui/layers.tsx'
 import { LANES, options, shown, STAGES, type Lane, type Part } from '../settings.ts'
@@ -70,11 +70,13 @@ function Stageline({ id, line, width, onPick }: LineProps) {
   return <Box key={id + 'line'} flexDirection="row" width={width}>{name}{picks}{switches}</Box>
 }
 
-// A runner's block: its name and what its sessions are, then its plan line and its build line
+// A runner's block: an empty line (the maintainer, 2026-10-19: "need some space before Queue runner, Bug runner, Tools
+// runner"), its name and what its sessions are, then its plan line and its build line
 function Settings({ lane, d, width, onSet }: { lane: Lane; d: BoardData; width: number; onSet: OnSet }) {
   const { Box } = drawing().el
   const id = 'set-' + (lane || 'runner') + '-'
   return <Box key={id + 'block'} flexDirection="column" width={width}>
+    <Gap key={id + 'gap'} />
     <Line key={id + 'words'} width={width} segs={[{ t: pad(NAME[lane][0], 14), b: true, c: 'permission' }, { t: NAME[lane][1], d: true }]} />
     {linesOf(lane, d).map((line) => <Stageline id={id + line.stage + '-'} line={line} width={width}
       onPick={(part, value) => onSet(lane, part, value)} />)}

@@ -145,6 +145,21 @@ class Setup(unittest.TestCase):
         self.assertEqual(ran.returncode, 2)
         self.assertIn("run it in the clone, not a worktree", ran.stdout)
 
+    def test_a_second_push_address_on_github_sets_the_step_after_each_release_and_runs_it_once(self):
+        os.makedirs(self.home)                                           # the fake gh logs its calls there
+        ran = self.setup("mirror")
+        self.assertIn("nothing to set", ran.stdout)                      # origin pushes to one host only
+        git(self.clone, "remote", "set-url", "--add", "--push", "origin", "https://github.example.com/acme/pr-watch.git")
+        git(self.clone, "remote", "set-url", "--add", "--push", "origin", "https://github.com/me/pr-watch.git")
+        ran = self.setup("mirror")
+        self.assertEqual(git(self.clone, "config", "prwatch.afterRelease"), "dev/release-mirror.sh")
+        self.assertIn("(set); catching up:", ran.stdout)
+        self.assertIn("gh release list", "\n".join(self.calls()))        # the catch-up ran
+        before = len(self.calls())
+        ran = self.setup("mirror")
+        self.assertNotIn("catching up", ran.stdout)                      # set already: runs nothing
+        self.assertEqual(len(self.calls()), before)
+
 
 if __name__ == "__main__":
     unittest.main()

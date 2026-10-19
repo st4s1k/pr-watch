@@ -10,14 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **setup.sh sets the step after each release to copy it to the personal copy.** *(S · bug)*
-   2026-10-19: `bin/release.sh` named `dev/release-mirror.sh`, against the rule that the app names no `dev/` folder
-   (test_devtree failed). It now runs the command in `git config prwatch.afterRelease` instead. This clone has no such
-   setting yet (a build may not set it), so releases stop reaching the personal copy until it is set. `dev/setup.sh`
-   sets `git config prwatch.afterRelease dev/release-mirror.sh` when origin has a second push address on github.com,
-   and runs it once on this Mac to catch up. Also fix release-mirror.sh's header line ("when dev/ is there") and the
-   line in notes/resume-here.md.
-2. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+1. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -46,7 +39,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-3. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+2. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -66,7 +59,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 ## Waiting for the maintainer
 
 Nothing waits.
-
+- **setup.sh sets the step after each release to copy it to the personal copy.** *(S · bug)* Parked by the tools runner
+  on 2026-10-19 17:57: it clashes with main (setup.sh): rebase it by hand. Its branch:
+  tools/setup-sh-sets-the-step-after-each-releas (git log -p
+  origin/main..tools/setup-sh-sets-the-step-after-each-releas). Back into the Queue by hand once settled. The item:
+  2026-10-19: `bin/release.sh` named `dev/release-mirror.sh`, against the rule that the app names no `dev/` folder
+  (test_devtree failed). It now runs the command in `git config prwatch.afterRelease` instead. This clone has no such
+  setting yet (a build may not set it), so releases stop reaching the personal copy until it is set. `dev/setup.sh` sets
+  `git config prwatch.afterRelease dev/release-mirror.sh` when origin has a second push address on github.com, and runs
+  it once on this Mac to catch up. Also fix release-mirror.sh's header line ("when dev/ is there") and the line in
+  notes/resume-here.md.
 
 ## Done
 

@@ -50,7 +50,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     gate: () => gates.shift() ?? true,
     lock: () => locks.shift() ?? '',                 // the lock on origin: why it waits; none left: held
     gateFile: () => gateFiles.shift() ?? '',
-    groom: async () => step('groom'),
+    groom: async (list, added) => step(`groom ${list} ${added.join('; ')}`.trim()),   // the groom after an add
     docs: async () => step('docs'),
     fetch: () => {},
     onMain: (sha) => (w.onMainShas ?? []).includes(sha),   // the commits already on origin/main
@@ -135,8 +135,8 @@ const ready = (sha, title = 'x') => ({ result: `READY ${sha} ${title}` })
 test('an item built on main and shipped beside the next pass; the queue empty: done once the ship ended', async () => {
   const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
   assert.equal(await buildLoop(w, ''), 'done')
-  assert.deepEqual(w.steps, ['dev tree', 'groom', 'docs', 'base main0', 'session build', 'ship sha1', 'groom', 'docs',
-    'base sha1'])
+  assert.deepEqual(w.steps, ['dev tree', 'docs', 'groom Queue', 'base main0', 'session build', 'ship sha1', 'docs',
+    'groom Queue', 'base sha1'])
   assert.deepEqual(w.said, ['start: First.', 'the queue is empty: done'])
   assert.equal(w.tasks[0], buildPrompt('PROMPT\n', 'main0', DEV, false, false, 'First.'))
 })
@@ -263,8 +263,8 @@ test('a build that fails, is cut or whose item parks: its queue change and inbox
   for (const [end, ship] of [[{ result: '' }, ''], [{ limited: true }, ''], [ready('a'), 'parked']]) {
     const w = world({ items: ['A.', ''], sessions: [end, ready('a')], ships: [ship || 'shipped'], inbox: ['New.\t01-new.item'] })
     await buildLoop(w, '')
-    assert.deepEqual(w.steps.slice(1, 7), ['groom', 'docs', 'push queue q-main0 from main0', 'take 01-new.item',
-      'base q-main0', 'session build'])
+    assert.deepEqual(w.steps.slice(1, 7), ['docs', 'push queue q-main0 from main0', 'take 01-new.item',
+      'groom Queue New.', 'base q-main0', 'session build'])
   }
   const failed = world({ items: ['A.'], sessions: [{ result: '' }] })
   assert.equal(await buildLoop(failed, ''), 'stopping')
@@ -282,7 +282,8 @@ test('a queue change while an item ships: that ship ends first, the change pushe
   const at = (s) => w.steps.indexOf(s)
   assert.ok(at('shipped a') < at('push queue q-a from a'))
   assert.ok(at('push queue q-a from a') < at('take 01-new.item'))
-  assert.equal(w.steps[at('take 01-new.item') + 1], "base q-a'")      // the sha main has: built on it
+  assert.equal(w.steps[at('take 01-new.item') + 1], 'groom Queue New.')   // after the change is on main
+  assert.equal(w.steps[at('take 01-new.item') + 2], "base q-a'")      // the sha main has: built on it
   assert.match(w.tasks[1], /build on commit q-a', not origin\/main/)
   assert.ok(w.said.includes('start: B.'))                             // nothing is being shipped under it
   assert.ok(!w.steps.some((s) => s.startsWith('replay')))             // a fixed a (a2) is on main under the change
@@ -293,7 +294,8 @@ test('a queue change while the item before parks: only the change goes to main, 
   w.applyInbox = () => ({ ok: true, out: w.tasks.length === 1 ? 'New.\t01-new.item' : '' })
   assert.equal(await buildLoop(w, ''), 'done')
   const at = w.steps.indexOf('push queue q-a from a')                 // replayed from a: a itself stays off main
-  assert.deepEqual(w.steps.slice(at, at + 4), ['push queue q-a from a', 'take 01-new.item', 'base q-a', 'session build'])
+  assert.deepEqual(w.steps.slice(at, at + 5), ['push queue q-a from a', 'take 01-new.item', 'groom Queue New.',
+    'base q-a', 'session build'])
   assert.ok(!w.steps.some((s) => s.startsWith('replay')))
 })
 
@@ -346,7 +348,7 @@ test('the bug runner: an empty Bugs list waits for a bug, said once, then builds
 test('a commit to ship first: said, and the first item builds on it', async () => {
   const w = world({ items: ['A.', ''], sessions: [ready('a')] })
   assert.equal(await buildLoop(w, 'first00aaa'), 'done')
-  assert.deepEqual(w.steps.slice(0, 5), ['dev tree', 'ship first00aaa', 'groom', 'docs', 'base first00aaa'])
+  assert.deepEqual(w.steps.slice(0, 5), ['dev tree', 'ship first00aaa', 'docs', 'groom Queue', 'base first00aaa'])
   assert.equal(w.said[0], 'shipping first00 first (the next item builds on it meanwhile)')
   assert.equal(w.said[1], 'start: A. (while the item before is tested)')
 })
@@ -389,7 +391,8 @@ test('a STOP while paused before the item: the queue change already on main, the
 test('the queue empty after a removal: the queue change pushed before the end; nothing new: no push', async () => {
   const empty = world({ items: [''], inbox: ['dropped A.\tremove-a.txt'] })
   assert.equal(await buildLoop(empty, ''), 'done')
-  assert.deepEqual(empty.steps.slice(3, 5), ['push queue q-main0 from main0', 'take remove-a.txt'])
+  assert.deepEqual(empty.steps.slice(2, 5), ['push queue q-main0 from main0', 'take remove-a.txt', 'groom Queue'])   // a
+  // removal adds nothing to look at
   const stuck = world({ items: ['A.', 'A.', 'A.'], sessions: [ready('a1'), ready('a2')], inbox: [] })
   stuck.ship = (sha) => (stuck.steps.push(`ship ${sha}`), Promise.resolve('shipped'))
   assert.equal(await buildLoop(stuck, ''), 'stopping')
@@ -500,7 +503,7 @@ test('cloud on: the gate does not hold it; the branch taken, dropped, shipped as
   const w = cloudWorld({ items: ['First.', ''], gates: [false] })
   assert.equal(await buildLoop(w, ''), 'done')
   assert.deepEqual(w.steps.slice(3, 9), ['base main0', 'start cloud', 'take cloud/first', 'drop cloud/first',
-    'ship cloud1', 'groom'])
+    'ship cloud1', 'docs'])
   assert.ok(!w.steps.includes('session build'))
   assert.ok(!w.said.some((l) => l.startsWith('paused by the usage gate')))
   assert.ok(w.said.includes('  building in the cloud: https://claude.ai/code/session_01abc (its branch: cloud/first)'))
@@ -559,4 +562,15 @@ test("its task: the build prompt, the note with branch, base and list (Bugs for 
   bugs.remote = { 'cloud/bug': 'cloud1' }
   await buildLoop(bugs, '')
   assert.match(bugs.tasks[0], /^PROMPT\n\nCLOUD cloud\/bug main0 Bugs\n\nYour item: Bug\.$/)
+})
+
+test('the groom after an add: a pass that applies one bug names it; one that only removes names none', async () => {
+  const added = world({ lane: 'bugs', items: ['Bug.', ''], sessions: [ready('b1')], inbox: ['A new bug.\t01-bug.item'] })
+  await buildLoop(added, '')
+  const grooms = added.steps.filter((s) => s.startsWith('groom'))
+  assert.equal(grooms[0], 'groom Bugs A new bug.')
+  assert.ok(grooms.slice(1).every((s) => s === 'groom Bugs'))        // later passes added nothing
+  const removed = world({ lane: 'bugs', items: ['Bug.', ''], sessions: [ready('b1')], inbox: ['dropped Old\tremove-old.txt'] })
+  await buildLoop(removed, '')
+  assert.ok(removed.steps.every((s) => !s.startsWith('groom') || s === 'groom Bugs'))
 })

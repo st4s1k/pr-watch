@@ -139,8 +139,8 @@ answering your session).
 - Sonnet, Haiku or a lower effort uses less of your plan; Opus, Fable or a higher effort finds more in large or tricky PRs.
 - Activity's **Models this week**: per kind and model, the passes, new findings a pass (your private reviews), the
   findings a later pass raised on code it had read (missed: a new finding on a file the PR did not change since that
-  pass, `bin/passfound.py`), and the use in units a pass and its share. PR Watch cannot read your plan's 5-hour
-  window: units weigh tokens as the plan does, so the shares compare.
+  pass, `bin/passfound.py`), and the use in units a pass and its share. Units weigh tokens as the plan does, so the
+  shares compare; ⚙ Settings → Usage shows them in % of your plan, once you turn the read on.
 
 **Where.** In the repo's local folder (`folder` in ⚙ Settings → Repos).
 

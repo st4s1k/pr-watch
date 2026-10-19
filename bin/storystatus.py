@@ -51,16 +51,23 @@ def previous(path):
         return []
 
 
-def write(config, repos):
-    """The file of each running story with an open PR of yours in `repos` ({repo name: its cards}); a PR the last file
-    listed that is not open now reads "merged"."""
-    running = tickets.started(config["state_dir"])
+def by_story(config, repos, running):
+    """{story: [(repo name, card)]} of the open PRs of yours in `repos` ({repo name: its cards}) that belong to a story
+    in `running` (tickets.started()). The check's status lines and its wakes (bin/storywake.py) both read it."""
     stories = {}
     for repo_name, cards in repos.items():
         for pr in cards.get("mine") or []:
             story = story_of(config, repo_name, pr)
             if story in running:
                 stories.setdefault(story, []).append((repo_name, pr))
+    return stories
+
+
+def write(config, repos):
+    """The file of each running story with an open PR of yours in `repos` ({repo name: its cards}); a PR the last file
+    listed that is not open now reads "merged"."""
+    running = tickets.started(config["state_dir"])
+    stories = by_story(config, repos, running)
     for story, record in running.items():
         found = stories.get(story, [])
         open_branches = {pr.get("branch"): pr["number"] for _, pr in found}

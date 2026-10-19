@@ -21,8 +21,6 @@ import queuefile  # noqa: E402
 DEV = paths.work("dev")
 
 
-
-
 def title(text):
     return re.match(queuefile.BOLD, " ".join(text.split())).group(1)      # one that runs onto its next lines too
 
@@ -102,6 +100,16 @@ def scrub(text):
     return text, count + done
 
 
+def with_record(name, text):
+    """An item the errors triage queues (error-<id>) names its error record, so a commit or a removal that names it
+    ends the record's Errors line whatever the item's title becomes (the maintainer, 2026-10-19: "are these always
+    here?")."""
+    m = re.fullmatch(r"error-([0-9a-f]+)", name)
+    if not m or re.search(rf"(^|[^0-9a-f]){m.group(1)}([^0-9a-f]|$)", text):
+        return text
+    return text + f"\nError record: {m.group(1)}."
+
+
 def main():
     args = [a for a in sys.argv[1:] if a not in ("--dry-run", "--force")]
     if len(args) != 2:
@@ -110,7 +118,7 @@ def main():
     why = queuefile.unreadable(text)                   # read as the runner's apply will read it (2026-10-07)
     if why:
         sys.exit(f"not queued: {why}")
-    text, scrubbed = scrub(text)
+    text, scrubbed = scrub(with_record(name, text))
     if scrubbed:
         print(f"scrubbed {scrubbed} personal or company string{'s' if scrubbed != 1 else ''} (tests/run.sh's check)")
     if queuefile.unconfirmed(text) and "--force" not in sys.argv:

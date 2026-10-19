@@ -114,6 +114,21 @@ function follow(entries: Entry[], log: string[], requeued: Requeue[]): Followed 
   return { state, moved, want }
 }
 
+// The error records each followed title came from: its own entries', and those of the titles it was queued again for
+function recordsOf(entries: Entry[], moved: Map<string, string>): Map<string, string[]> {
+  const ids = new Map<string, string[]>()
+  for (const e of entries) {
+    const o = outcomeOf(e)
+    if (!o || !QUEUED.includes(str(o.kind)) || !str(o.title) || !str(e.id)) continue
+    const seen = new Set<string>()                   // a loop ends where it began
+    for (let t = key(o.title); !seen.has(t); t = key(moved.get(t) ?? t)) {
+      seen.add(t)
+      ids.set(t, [...(ids.get(t) ?? []), str(e.id)])
+    }
+  }
+  return ids
+}
+
 // Where it is, whether it is finished (× may clear it) and the title its item is queued under now, when it was dropped
 // and queued again under a new one ('' when not)
 function status(e: Entry, followed: Followed): [string, boolean, string] {
@@ -144,7 +159,9 @@ export async function errors(io: Io, path: string, log: string[], inbox: string)
   const entries = (Array.isArray(found) ? found : []).filter((e) => e && typeof e === 'object' && !Array.isArray(e)) as Entry[]
   const followed = follow(entries, log, entries.some((e) => QUEUED.includes(str(outcomeOf(e)?.kind))) ? await requeues(io, inbox) : [])
   // an item that landed or was dropped outside the bug runner (by hand, from the cloud): main's own commits say so
-  const open = new Map([...followed.want].filter(([t]) => ['queued', 'building'].includes(followed.state.get(t) ?? '')))
+  const ids = recordsOf(entries, followed.moved)
+  const open = new Map([...followed.want].filter(([t]) => ['queued', 'building'].includes(followed.state.get(t) ?? ''))
+    .map(([t, taken]) => [t, { taken, ids: ids.get(t) ?? [], queued: followed.state.get(t) === 'queued' }]))
   for (const [t, end] of await landed(io, open)) followed.state.set(t, end)
   const rows = entries.map((e) => {
     const [s, finished, now] = status(e, followed)

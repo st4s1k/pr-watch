@@ -410,7 +410,10 @@ board's Errors card shows each record, what the triage decided and, for a bug, w
 shipping, fixed in vX.Y.Z, parked or dropped, from the bug runner's lines). A bug dropped and queued again under a new
 title in the same change (its removal and its item in inbox/bugs/done: the same name, or written in the same moment)
 is followed under the new title, "→ bug queued: <new title> · fixed in v1.152.2"; dropped with no new item, it says
-"dropped" and is done (`runner/requeued.py`, the board's `reader/requeued.ts`).
+"dropped" and is done (`runner/requeued.py`, the board's `reader/requeued.ts`). An item the triage queues names its
+error record ("Error record: <id>", added by `queue-add.py`) and its build's commit names it too ("Error <id>"): a
+commit on main naming the record ends it "fixed in vX.Y.Z" under any title, and a queued item gone from main's
+WORK.md and the inboxes, by title and by record, says "dropped" (the board's `reader/landed.ts`).
 Session settings (2026-10-06, the maintainer: "it's the model and effort for the spawned sessions for build test and
 so on"; specs/session-settings.md): each session the runner starts (build, fix, rebase, doctor, triage; the bug runner
 and the tools runner their own) reads its lane's settings from `state/sessions.json` (the dev board writes it; `runner/settings.py`) as it

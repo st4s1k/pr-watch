@@ -49,6 +49,7 @@ const mineMove = (() => {
   const yourOpen = (c, line) => ({what: c.open ? count(c.open, c.word) : "", line});
   const own = c => c.t.ticket ? [{pick: c.t.ticket}, "'s session"] : [{pick: "this PR's session"}];
   const untold = c => ({tone: "amber", yours: true, words: [who(c), ` did not get the findings: ${tellingUi.status(c.t)}.`],   // Tell again: its menu
+    act: ownerUi.started(c.t) && TERM,
     row: yourOpen(c, `${c.name} did not get the findings`)});
   const SESSION = {                                     // the session told (bin/devtell.py's state), with open items
     telling: c => tellingUi.untold(c.t) ? untold(c)

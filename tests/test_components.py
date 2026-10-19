@@ -3024,6 +3024,10 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"[said()[0], dropdown.choices({pick}).map(o => o.label).slice(-1)[0], el.querySelectorAll('.linkbtn').length]"),
                          ["Your move: API-12 did not get the findings: not sent: the messenger did not start.", "Tell again", 0],
                          "its last message did not go: Tell again in the menu, no button")
+        page.js("drawn('started', {told: {at: 'x', what: 'f1', status: 'failed', notice: 'claude: no answer in 120 s'}}); 0")
+        self.assertEqual(page.js("[said()[0], [...el.querySelectorAll('.linkbtn')].map(b => b.textContent)]"),
+                         ["Your move: API-12 did not get the findings: not sent: claude: no answer in 120 s. Open terminal", ["Open terminal"]],
+                         "a session PR Watch started that did not get the findings: Open terminal after the sentence")
         page.js("""drawn('telling', {rest: [{session: 's9', name: 'WEB-3', busy: false, since: null, asked: 'tidy the login'},
             {session: 's8', name: 'API-9', busy: true, since: null, asked: ''}]}); 0""")
         self.assertEqual(page.js("el.querySelectorAll('.mmalso').length"), 0, "nobody else on the ticket: no fold")

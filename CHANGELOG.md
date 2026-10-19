@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Open terminal after a refused findings sentence
+- **Fixed** A session PR Watch started that did not get the findings now has Open terminal after the sentence "did not get the findings". Before, you could not watch it from the card. Tell again stays in the session name's menu.
+
 ## v1.196.4 · 2026-10-19
 
 ### An idle session on an older Claude Code restarts on the installed one

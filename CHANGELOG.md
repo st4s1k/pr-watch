@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.182.0 · 2026-10-19
 
 ### Settings has an Automation tab: every step PR Watch takes by itself, in the order it happens, each with its switch
 - **Added** Settings has a new tab, **Automation**, after Checking. It lists every step PR Watch takes by itself.

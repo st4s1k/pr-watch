@@ -16,6 +16,10 @@ into `prs-status.txt` in the ticket's folder; it costs no Claude turn.
 The same lines, headed "Your story's PRs now:", go under every message PR Watch sends the session and are added
 to every prompt you type there, so it never answers from an old picture.
 
+PR Watch's code also wakes the session with one message, once each, and only when a PR of the story merged or was
+closed, a criterion is missed or partly met, or a PR is stuck with nobody on it. It never wakes it for findings, checks
+that are not required or rebases that went fine.
+
 After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
 note in the story's one status comment, and the ticket moved. When it says done, the ticket's row reads "Closed in
 Jira · nothing for QA" or "Ready to Test in Jira".

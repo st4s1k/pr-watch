@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's session hears only what is its own job
+
+- **Added** A story's session now gets one message when a PR of the story merges or closes. It also gets one when the review finds a criterion missed or partly met. A PR stuck with nobody able to act on it sends one too. Each message says what to do, for example "api #113 merged: start the next subtask if it waits on it." Each state is sent once.
+- **Added** Nothing is sent for findings, checks that are not required or rebases that went fine. Nothing goes to a session you stopped telling, or that said a PR is not its own. Code decides this at each check with no Claude turn. It keeps its marks in `prs-told.json` in the ticket's folder.
+
 ## v1.191.1 · 2026-10-19
 
 ### Fixed three failing tests in test_server

@@ -69,19 +69,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 ## Waiting for the maintainer
 
 Nothing waits.
-- **setup.sh sets the step after each release to copy it to the personal copy.** *(S · bug)* Parked by the tools runner
-  on 2026-10-19 17:57: it clashes with main (setup.sh): rebase it by hand. Its branch:
-  tools/setup-sh-sets-the-step-after-each-releas (git log -p
-  origin/main..tools/setup-sh-sets-the-step-after-each-releas). Back into the Queue by hand once settled. The item:
-  2026-10-19: `bin/release.sh` named `dev/release-mirror.sh`, against the rule that the app names no `dev/` folder
-  (test_devtree failed). It now runs the command in `git config prwatch.afterRelease` instead. This clone has no such
-  setting yet (a build may not set it), so releases stop reaching the personal copy until it is set. `dev/setup.sh` sets
-  `git config prwatch.afterRelease dev/release-mirror.sh` when origin has a second push address on github.com, and runs
-  it once on this Mac to catch up. Also fix release-mirror.sh's header line ("when dev/ is there") and the line in
-  notes/resume-here.md.
 
 ## Done
 
+- **setup.sh sets the step after each release to copy it to the personal copy.** *(S · bug)* 89a8fc7e: parked on a clash with the Rust part in setup.sh; rebased by hand on 2026-10-19 (both parts kept), test_setup passed. Not set on this Mac yet: the maintainer runs `dev/setup.sh mirror` (it copies releases to the personal account).
 - **The tools runner can build its items in a cloud session; this Mac checks, merges and releases them.** *(L · feature)* 4108b978 + 7ad75a2c: built in a cloud session on 2026-10-16 (about 45 minutes), then fixed here so the cloud session starts from the github.com copy and its branch is looked for there, not on GitHub Enterprise; all five board checks passed. Off by default: the tools line of the SETTINGS card turns it on. The app's queue and bug runners have the setting but do not read it yet (specs/cloud-builds.md, Left). Board 1.50.0; live at the runners' restart.
 - **The Sessions card opens, lists, ends and names every session.** *(M · feature)* d970cb73: built in a cloud session on 2026-10-16 (the cloud trial: 49 minutes, $6 of the included credit), brought to main and checked by hand by the dev session (two clashes; all five board checks passed). Board 1.49.0; the session names are live at the runners' restart.
 - **The dev board names its session pr-watch-dev again; /devboard full is gone; Sessions lists your sessions.** *(S · behaviour)* eb560b06: by hand by the dev session on 2026-10-15 (the maintainer: "gotta move back to naming the session for the devboard pr-watch-dev, as it was before, in project dir and so on, the split doesn't work as well as I hoped", "devboard full doesn't do anything useful, get rid of it as well", "also 0 busy"). /devboard names its session pr-watch-dev; the status line shows there or while the board is open. The Sessions card listed none because Claude Code's disableAgentView setting turns off `claude agents --json`; it now reads Claude Code's own session records, and its title counts the runners as busy. The board finds the clone from where the session started, so a shell cd before a reload no longer loses /devboard. The board's checks pass (tests, types, plugin, readers, runner). Board 1.45.0.

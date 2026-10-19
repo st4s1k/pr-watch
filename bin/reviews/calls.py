@@ -1,5 +1,5 @@
 """A review session's tool calls, judged: the why each Bash description gives ("<what it does> — to <why>", as the
-pr-review skill asks; the lock's "What the review did" reads it, actions.py), the hook that refuses a call without
+pr-review skill asks; the card's "What it did" reads it, actions.py), the hook that refuses a call without
 one (`background.py why`, hook_settings()), and whether a call changes something (changes(): the hook refuses that
 too while a newer review of its PR runs, bin/newerreview.py). Plain functions of the call: nothing is read or run."""
 from __future__ import annotations
@@ -18,8 +18,8 @@ WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)
 WHY_ASKED = "to the description: what you want to know"         # background.py why: its refusal, and what
 WHY_REFUSED = f"Add ' — to <why>' {WHY_ASKED}"                    # review-status.py finds a refused call by
 GH_FIELDS = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "prw", "config.sh", "threadreply.py", "selfmark.py",
-             "localreview.py", "threadread.py", "settlefinding.py", "pr-watch-ctl.sh")   # pr-watch's own: no why
+OWN_STEPS = ("watch-prs.py", "review-status.py", "review-plan.py", "refs.py", "prw", "config.sh", "threadreply.py",
+             "selfmark.py", "localreview.py", "threadread.py", "settlefinding.py", "pr-watch-ctl.sh")   # pr-watch's own: no why
 READ_GIT = {"log", "show", "diff", "status", "blame", "rev-parse", "ls-files", "ls-tree", "grep", "cat-file",
             "range-diff", "merge-base", "describe", "shortlog", "rev-list", "name-rev", "reflog", "fetch", "help",
             "version", "for-each-ref", "show-ref", "whatchanged", "diff-tree", "diff-files", "diff-index"}
@@ -39,9 +39,9 @@ def gh_writes(command: str) -> bool:
 
 def why_refusal(call: Any) -> str:
     """Why a session's tool call is refused, "" when it may run: a Bash call whose description has no " — to <why>".
-    None needed where the table on the PR never shows the description: pr-watch's own scripts, the skills' helpers,
-    rm in its own folder, a post on GitHub and the setup lookups (fixed words, bookkeeping), and a helper agent's call
-    (the table shows the agent's own description)."""
+    None needed where the card never shows the description: pr-watch's own scripts, the skills' helpers, rm in its
+    own folder, a post on GitHub and the setup lookups (fixed words, bookkeeping), and a helper agent's call (the
+    card shows the agent's own description)."""
     if not isinstance(call, dict) or call.get("tool_name") != "Bash" or not isinstance(call.get("tool_input"), dict) \
             or call.get("agent_id"):
         return ""
@@ -68,7 +68,7 @@ def hook_settings(here: str) -> str:
 def changes(call: Any) -> bool:
     """True for a tool call that changes something: Edit and Write, a gh call that posts or edits (gh api with
     fields, gh pr review, comment, edit, …), a git command other than reading, rm, and pr-watch's own write steps
-    (watch-prs.py, review-status.py). Reading stays allowed."""
+    (watch-prs.py, review-status.py, review-plan.py). Reading stays allowed."""
     if not isinstance(call, dict):
         return False
     if call.get("tool_name") in EDITS:
@@ -83,7 +83,7 @@ def changes(call: Any) -> bool:
     if not words:
         return False
     first = os.path.basename(words[0])
-    if first in ("rm", "watch-prs.py", "review-status.py", "mv", "cp", "tee", "touch", "mkdir"):
+    if first in ("rm", "watch-prs.py", "review-status.py", "review-plan.py", "mv", "cp", "tee", "touch", "mkdir"):
         return True
     if first == "gh":                                     # gh api: only one that posts; gh pr review, comment, …
         if words[1:2] == ["api"]:

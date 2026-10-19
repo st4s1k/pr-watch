@@ -1,7 +1,6 @@
-"""What the review did: every action of a pass, in plain words, per step, from the session's own log. The lock's
-folded "What the review did" (review-status.py, lockbody.py) and the reviewing card (card_did(), saved in
-<status>.steps.json by the loop, read by passcard.py) are made of the same rows. Never a finding's text, never this
-Mac's paths or user name."""
+"""What the review did: every action of a pass, in plain words, per step, from the session's own log. The reviewing
+card's "What it did" (card_did(), saved in <status>.steps.json by the loop, read by passcard.py) is made of its rows.
+Never a finding's text, never this Mac's paths or user name."""
 from __future__ import annotations
 
 import json
@@ -14,7 +13,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import commands  # noqa: E402
 from reviews import calls as callrules  # noqa: E402
 from reviews.searchcalls import bash_search  # noqa: E402
-from reviews.steps import REVIEW_STEPS, coloured, plural  # noqa: E402
+from reviews.steps import REVIEW_STEPS  # noqa: E402
 
 Call = Tuple[str, Dict[str, Any], str, Any]            # (tool name, its input, the session's folder, its id)
 Done = Tuple[str, str, str]                            # (kind, what it did, why)
@@ -224,7 +223,7 @@ def act(name: str, given: Mapping[str, Any], roots: Collection[str]) -> Optional
                           (r"watch-prs\.py['\"]?\s+(?:release|mark|end-pass|self-end)\b", "end of pass"),
                           (r"watch-prs\.py['\"]?\s+(?:hide|tidy)\b|/dismissals|minimizeComment|REQUEST_CHANGES",
                            "lock"),
-                          (r"review-status\.py|^\s*rm\s|\.workflows\b|\.agents\.json", "status"),
+                          (r"review-status\.py|review-plan\.py|^\s*rm\s|\.workflows\b|\.agents\.json", "status"),
                           (r"config\.sh|gh\s+repo\s+view|gh\s+auth\b", "setup"),
                           (r"\b(?:selfmark|settlefinding|threadread|localreview)\.py['\"]?\s", "findings"),
                           (r"pr-watch-ctl\.sh['\"]?\s+(?!reply\b)\S", "session")):
@@ -289,13 +288,6 @@ def per_step(calls: List[Call], starts: Mapping[int, int], refused: Collection[A
     return steps
 
 
-def cell_text(text: Any) -> str:
-    """Text for a table cell that renders as written: a backslash or pipe cannot break the row, HTML or math cannot
-    start, and "@Transactional" is no mention of a GitHub user."""
-    return (str(text).replace("\\", "\\\\").replace("|", "\\|").replace("<", "&lt;").replace(">", "&gt;")
-            .replace("$", "&#36;").replace("@", "@\u2060").replace("\n", " "))
-
-
 def action_rows(done: Iterable[Done], limit: int) -> List[Tuple[str, str, int]]:
     """One step's rows, [(what it did, why, ×)]: repeats of the same what and why merged, at most `limit` of the
     review's own then "and N more", pr-watch's bookkeeping one row last. The × add up to the step's count."""
@@ -317,16 +309,6 @@ def action_rows(done: Iterable[Done], limit: int) -> List[Tuple[str, str, int]]:
     return found
 
 
-def actions_table(done: List[Done], limit: int) -> str:
-    """One step's actions as "What it did | Why | ×" (action_rows()). No row of the review's own with a why (an older
-    pass, a step of only bookkeeping): no Why column, so its heading never squeezes."""
-    whys = any(why for kind, _, why in done if kind != BOOK)
-    row = lambda text, why, count: f"| {text} | {why} | {count} |" if whys else f"| {text} | {count} |"
-    lines = ["| What it did | Why | × |", "|---|---|---|"] if whys else ["| What it did | × |", "|---|---|"]
-    rows = [row(cell_text(text), cell_text(why), count) for text, why, count in action_rows(done, limit)]
-    return "\n".join(lines + rows)
-
-
 def ran_rows(done: Iterable[Done]) -> List[Tuple[str, str, int, str]]:
     """One step's every row in the order they ran, [(what it did, why, ×, kind)]: repeats of the same row merged where
     it first ran, nothing cut; pr-watch's bookkeeping as "pr-watch bookkeeping: <what>", kind BOOK."""
@@ -344,7 +326,7 @@ def by_step(steps: Mapping[int, List[Done]],
 
 
 def card_did(steps: Mapping[int, List[Done]], limit: int = MAX_ROWS) -> List[List[Any]]:
-    """"What the review did" on the reviewing card: [[step name, what it did, why, ×]], the lock's rows step by
+    """"What the review did" on the reviewing card: [[step name, what it did, why, ×]], the card's rows step by
     step."""
     return by_step(steps, lambda done: action_rows(done, limit))
 
@@ -358,30 +340,3 @@ def finished_did(steps: Mapping[int, List[Done]]) -> List[List[Any]]:
 def counts(steps: Mapping[int, List[Any]]) -> Dict[int, int]:
     """{step: its action count} of per_step()'s steps: the card's counts, as the lock says them."""
     return {number: len(done) for number, done in steps.items()}
-
-
-def fold(summary: str, inner: str, is_open: bool = False) -> str:
-    """A fold GitHub keeps: each level indented with <dl><dd> (a quote block greys the text), a <br> gap first."""
-    return (f"<details{' open' if is_open else ''}><summary>{summary}</summary>\n<dl><dd>\n<br>\n\n{inner}\n\n"
-            f"</dd></dl>\n</details>")
-
-
-def step_state(number: int, steps: Mapping[int, List[Any]], current: Optional[int]) -> str:
-    """The words of a step's state in its fold: "done, 11 actions", "working, 6 actions so far"."""
-    count = len(steps.get(number, []))
-    if number == current:
-        return f"working, {plural(count, 'action')} so far"
-    return f"done, {plural(count, 'action')}"
-
-
-def actions_fold(steps: Mapping[int, List[Done]], current: Optional[int] = None, limit: int = MAX_ROWS) -> str:
-    """The folded "What the review did": one fold per step that had actions, the running step's open."""
-    parts = []
-    for number, (name, _) in enumerate(REVIEW_STEPS, start=1):
-        if not steps.get(number):
-            continue
-        state = coloured(step_state(number, steps, current), "orange" if number == current else "green")
-        parts.append(fold(f"<b>{number}. {name}</b> · {state}", actions_table(steps[number], limit),
-                          is_open=number == current))
-    total = sum(len(done) for done in steps.values())
-    return fold(f"<b>What the review did</b> ({plural(total, 'action')})", "\n\n".join(parts)) if parts else ""

@@ -5566,7 +5566,7 @@ class SessionSteps(unittest.TestCase):
         prompt = background.prompt_of(config, {"name": "api", "repo": "acme/api", "host": "github.com"}, 215,
                                       "b1b2b3b4-0000-4000-8000-000000000215", own, app)
         rules = reviewtools.allowed_tools(config, own, app, background.spelled)
-        given = {f"<{name}>": f"'{app}/{name}'" for name in ("watch-prs.py", "review-status.py", "refs.py")}
+        given = {f"<{name}>": f"'{app}/{name}'" for name in ("watch-prs.py", "review-status.py", "refs.py", "review-plan.py")}
         given["<status-file>"] = f"'{own}'/status"
         for key, path in given.items():
             self.assertIn(path, prompt, key)

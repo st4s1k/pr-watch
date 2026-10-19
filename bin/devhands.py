@@ -152,9 +152,13 @@ def ticket_rules():
 
 
 def with_status(settings, path):
-    """The --settings JSON `settings` with a statusLine that prints the file `path` (bin/storystatus.py writes it)."""
+    """The --settings JSON `settings` with a statusLine that prints the file `path` (bin/storystatus.py writes it) and
+    a UserPromptSubmit hook that adds its lines to each prompt typed (bin/storyfooter.py)."""
     data = json.loads(settings)
     data["statusLine"] = {"type": "command", "command": f"cat {shlex.quote(path)} 2>/dev/null"}
+    footer = os.path.join(HERE, "storyfooter.py")
+    data.setdefault("hooks", {}).setdefault("UserPromptSubmit", []).append(
+        {"hooks": [{"type": "command", "command": f"{shlex.quote(sys.executable)} {shlex.quote(footer)} {shlex.quote(path)}"}]})
     return json.dumps(data)
 
 

@@ -4,7 +4,7 @@
     {"<repo name>#<number>": {"h1": {"what", "why" (a link or a few words, "" for none), "by" (the session that handed
                                      it), "at", "done" (none while open: {"did", "at", "head" (the PR's head the fix is
                                      staged on), "folder" or "diff" (where it is: bin/fixplace.py), "asked" (the head
-                                     the review was asked to read it at), "pushed" (the push that carried it)})}}}
+                                     the review was asked to read it at), "pushed" (the push that carried it)}), "closed" (a newer move replaced it: "replaced by h3")}}}
 
 Ids run h1, h2, … per PR, never reused while the PR is open."""
 import os
@@ -75,3 +75,12 @@ def done(state_dir, repo_name, number, change_id, did, at, head, folder="", diff
         changes[change_id] = dict(changes[change_id], done={"did": did, "at": at, "head": head, **place})
         return True
     return edit(state_dir, repo_name, number, put)
+
+
+def close(state_dir, repo_name, number, change_ids, why):
+    """The open changes among change_ids closed with `why` ("replaced by h3"): no longer waited for, listed settled."""
+    def put(changes):
+        for change_id in change_ids:
+            if change_id in changes and not changes[change_id].get("done"):
+                changes[change_id] = dict(changes[change_id], closed=why)
+    edit(state_dir, repo_name, number, put)

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed old moves staying open on a PR's card
+- **Fixed** A handed move a newer one replaces, or a push already did, now leaves the card's open list. Before, the
+  card of #108 showed three moves open when only the last was real. Now the older ones fold under settled as "replaced
+  by h3", or "done in <sha>" when the PR already has that head.
+
 ## v1.196.0 · 2026-10-19
 
 ### A session reads a pinned library's own files from any package cache

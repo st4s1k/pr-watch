@@ -134,7 +134,7 @@ def cards(config, repos, sessions, past):
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
                               activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait,
-                              handed=handedchanges.card(config["state_dir"], repo["name"], pr["number"]),
+                              handed=handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"]),
                               solve=solveconflict.card(config, repo["name"], pr)))
     return found
 

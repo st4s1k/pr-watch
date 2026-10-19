@@ -53,6 +53,7 @@ def hand(config, repo_name, number, what, why, by, now=None):
     if not commentreport.card_pr(config, repo_name, number):
         return 1, NOT_MINE.format(repo=repo_name, pr=int(number))
     change_id = handed.add(config["state_dir"], repo_name, number, what, why, by, now.strftime(prwatch.STAMP))
+    handed.replace_moves(config["state_dir"], repo_name, number, change_id)
     handgrants.grant(config, repo_name, number, what)    # before the message: the session may run it when it reads it
     thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [change_id],
                HANDED.format(id=change_id, by=by, why=f" ({why})" if why else "", what=what), now,

@@ -12,4 +12,5 @@ FOLDER, PREFIX = store.FOLDER, store.PREFIX
 of, add, done, mark = store.of, store.add, store.done, store.mark   # the PR's changes; one handed, done, its fields
 flow, unasked = settled.flow, settled.unasked          # what Auto-push waits for; the fixes the review was not asked
 fixes, pushed = settled.fixes, settled.pushed          # the push's words; the push carried these
-card = settled.card                                    # (state_dir, repo name, number) -> the card's list
+card = settled.card                                    # (state_dir, repo name, number, the PR's head) -> the card's list
+replace_moves = settled.replace_moves                  # a new move hand closes the older open ones

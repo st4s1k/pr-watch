@@ -1,14 +1,39 @@
-# PR watch
+# PR Watch
 
-**Your team's pull requests, watched from your Mac, so reviews start on time and nothing merges on stale checks.**
+**A Mac app that watches your team's pull requests, shows whose move it is, and lets Claude Code review and fix
+them.**
 
-![The dashboard in each theme: Light, GitHub Light, Ocean Breeze, Spring, Spring Night, Steampunk, GitHub Dark, Dark and Cosmic](docs/using/themes/themes.png)
+![PR Watch's main page in the Spring Night theme: your turn first, then a review running, then the author's turn](docs/using/dashboard-all.png)
 
-- **Watches** your repos every minute, even with no app open.
-- **Tells you** when a PR is opened, pushed or answered.
-- **Puts your turn first**, each card with its reason.
-- **Reviews with Claude Code**, and shows each step as it runs.
-- **Keeps itself current**: one click installs a new version.
+PR Watch checks your GitHub repos every minute in the background, even with no window open. It puts your turn first.
+With Claude Code, it also reviews PRs, fixes yours and works on your Jira tickets.
+
+## What it does
+
+**Watch**
+- Sorts PRs by who has the next move, each with its reason.
+- Tells you when a PR is opened, pushed or answered.
+
+**Review**
+- Reviews teammates' PRs with Claude Code in your working hours, each step shown live.
+- Holds the merge while it reviews, then leaves plain comments and a verdict.
+
+**My PRs**
+- Reviews your PRs in private first. That review never reaches GitHub.
+- Review, Fix, Push and Merge are switches. A session fixes the findings, and PR Watch merges once approved and
+  green.
+- Rebases on main, re-runs failed checks, and hands conflicts to a session.
+
+**My tickets**
+- Lists your Jira tickets by sprint.
+- **Start** opens a session that plans one test per acceptance criterion and asks only what blocks it. On
+  **Build it** it writes the code and opens the PR.
+
+**Everywhere**
+- The menu bar shows your turn, and its panel acts without the dashboard.
+- Your phone shows the same page on the same Wi-Fi.
+- **Errors** lists every problem once, with what to do.
+- Nine themes, a tour, one-click updates.
 
 ## Install
 
@@ -17,26 +42,20 @@
 3. Open it from Applications. macOS blocks it once because it is not signed: click **Done**, then **Open Anyway** in
    System Settings → Privacy & Security. [Step by step](docs/install/README.md#the-app-is-not-signed).
 
-To change the code, clone this repo and double-click **`Install PR Watch.command`**.
-[More](docs/install/README.md#from-a-git-checkout).
+The first run checks what your Mac needs, such as `gh` logged in, then asks for your repos.
+Claude Code is optional. [More](docs/install/README.md).
 
-The first run opens the setup. It checks what your Mac needs, then asks for your repos.
+## For developers
 
-## More
+Clone this repo and double-click **`Install PR Watch.command`**. Then read [Development](docs/development/README.md)
+and [How it works](docs/how-it-works/README.md).
 
-All of them in [docs](docs/README.md):
+## Docs
 
-- [How do I…](docs/using/how-do-i/README.md): the common tasks, each in a line or two.
-- [Install](docs/install/README.md): the setup step by step, what it needs, the unsigned app, updating, uninstall.
-- [Using the dashboard](docs/using/README.md): one page per part with its picture: the header, cards, My PRs, the
-  queue, Errors, the logs, the menu-bar panel, the phone, themes, updates, the tour.
-- [Configuration](docs/configuration/README.md): ⚙ Settings, one page per section with its picture, team presets.
-- [Reviews with Claude Code](docs/reviews/README.md): automatic reviews, background sessions, limits, permissions.
-- [How it works](docs/how-it-works/README.md): the watcher, the dashboard, where each file lives, and why it is light.
-- [Troubleshooting](docs/troubleshooting/README.md): not logged in, no notifications, no update, a stuck lock.
-- [Development](docs/development/README.md): the tests, the pictures, building the app, releases.
+All in [docs](docs/README.md): [How do I…](docs/using/how-do-i/README.md) ·
+[Using the dashboard](docs/using/README.md) · [Configuration](docs/configuration/README.md) ·
+[Reviews](docs/reviews/README.md) · [Troubleshooting](docs/troubleshooting/README.md).
 
 ---
 
-Like PR watch? **Buy me a coffee**: the button in the dashboard header, or the line on the setup page's last step,
-shows how (the details live in [`support.json`](support.json)).
+Like PR Watch? **Buy me a coffee** with the button in the dashboard header ([how](support.json)).

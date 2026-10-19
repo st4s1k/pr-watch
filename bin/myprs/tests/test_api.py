@@ -12,9 +12,11 @@ from myprs import api  # noqa: E402
 import typecheck  # noqa: E402
 
 GIVES = ["auto_fix_enabled", "auto_fix_on", "auto_fix_switch", "auto_fixes", "base_tips", "behind_main",
-         "check_criteria", "compare_wanted", "compared", "criteria_fields", "criteria_lines", "criteria_record",
-         "drop_auto_fixes", "fetch_starts", "is_text", "keep_compare", "kept_code", "known_auto_fixes", "lacks",
-         "last_id", "mark_critical", "meet_auto_fixes", "missing_checks", "put_auto_fix", "text_instead", "text_lines", "text_refusal", "title_fields"]
+         "check_criteria", "compare_wanted", "compared", "criteria_fields", "criteria_gaps", "criteria_lines",
+         "criteria_record", "drop_auto_fixes", "fetch_starts", "is_text", "keep_compare", "kept_code",
+         "known_auto_fixes", "lacks", "last_id", "mark_critical", "meet_auto_fixes", "missing_checks", "put_auto_fix",
+         "reads_ticket", "text_instead", "text_lines", "text_refusal", "ticket_changes", "ticket_fields", "ticket_marked",
+         "ticket_prints", "ticket_snapshot", "ticket_spent", "ticket_unqueued", "ticket_words", "title_fields"]
 
 
 class Contract(unittest.TestCase):

@@ -12,6 +12,8 @@ from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one
 - `findingids.py`: the ids of a private review's findings: a new one numbers on from the highest the record has,
   open or fixed.
 - `findingtitle.py`: a private review's finding's title, at most 8 words, the words its row on the card shows.
+- `ticketchange.py`: the ticket a private review read and its story, as a print of their text and comments, and
+  what changed in Jira since ("API-4816 edited"): the mark that makes the review out of date and queues a recheck.
 
 Still at the top, coming in the next parts: the private review's record (`bin/selfreview.py`, `bin/selfcarry.py`),
 its passes (`bin/selfstart.py`, `bin/selfrecheck.py`, `bin/passfound.py`, `bin/localreview.py`) and the My PRs card
@@ -20,8 +22,8 @@ criterion by criterion, critical first", "An edit of only the title or descripti
 
 ## What it takes
 
-- From the host (`core/host.py`): `github.once` (one gh try, for the red line's compare and a base's head) and
-  `clock()` (how long a failed compare is not asked again).
+- From the host (`core/host.py`): `github.once` (one gh try, for the red line's compare and a base's head),
+  `clock()` (how long a failed compare is not asked again) and `jira` (login and call: the prints of a ticket).
 - From core: `core.files` (a file written whole, under its lock), `core.log` (one line in `settings.log`, one line of
   text).
 - From the thread feature's api: `key_of` (a PR's key, `"<repo>#<PR>"`).
@@ -50,6 +52,10 @@ the api when their callers (the private review's record and passes) move in.
 | `meet_auto_fixes(config, prs)`, `known_auto_fixes` | each open PR of yours not seen before kept, its Auto-fix on while New PRs start with Fix on (`auto_fix.new_prs`); every PR seen, on or off | `bin/threadcarry.py` |
 | `last_id(record)` | the highest number of a record's finding ids, open or fixed (`f2`: 2; none: 0) | `bin/selfreview.py`, `bin/localreview.py` |
 | `TITLE_FILE_PART`, `title_fields(item, before)` | the findings file's part on a finding's title; the title the record keeps (none given: the earlier one's) | `bin/selfreview.py` |
+| `ticket_prints(host, site, keys)`, `ticket_snapshot(host, site, key, at)` | the print of each ticket (its text, its comments), one Jira search per 100 (a key gone: each alone); the record's print of a ticket and its story, or None | `bin/selfticket.py`, `bin/selfstart.py` |
+| `ticket_changes(read, now)` | what changed since the print: `"API-4816 edited, API-4800 new comment"`, or `""` | `bin/selfticket.py` |
+| `ticket_marked`, `ticket_words`, `ticket_unqueued`, `ticket_spent`, `reads_ticket`, `ticket_fields` | the review out of date for its ticket; the card's words; no recheck queued for the mark yet; its recheck ended with no new print (one more); a pass that reads the ticket; the record's print and mark after a pass | `bin/selfreview.py`, `bin/selfnews.py`, `dashboard/mine.py`, `bin/selfstart.py` |
+| `TICKET_CHANGED`, `TICKET_READ`, `TICKET_REREAD`, `TICKET_CHANGED_LINE` | the record's mark and print, the start file's read again, self-start's line | `bin/selfticket.py`, `bin/selfreview.py`, `bin/selfstart.py` |
 
 ## The files it owns
 

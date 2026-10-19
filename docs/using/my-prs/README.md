@@ -134,6 +134,10 @@ row, its name after its switch; every phone keeps the row.
   with **Review now** (not with **Go first**), and by itself when the PR changed a lot since its last full review
   (40 % of its lines or more; measured when a push adds commits, not across a rebase) or a merge commit came since
   the last review (Update branch: it can hold any edit).
+- The review keeps what it read of the ticket and its story. An edit of either, or a new Jira comment on either,
+  makes the review out of date. The card says *"Changed since its private review: API-4816 edited"*. A recheck then
+  starts by itself, with no wait for your pushes. It reads the ticket again first and checks each criterion again.
+  This needs My tickets' Jira login.
 - A rebase of yours that changes no patch needs no new review, as after **Auto-rebase**: when `git range-diff` finds
   each commit the same (and no merge commit), the review moves to the new head, findings and marks kept, their lines
   moved, and the card says *"carried over from 1a2b3c4 after a rebase on main a718468"*. A PR built on another one,

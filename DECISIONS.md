@@ -1178,6 +1178,16 @@ shipped is in `CHANGELOG.md`.
   queues that review in its place); Review now on a PR with nothing queued is a full review.
   Why: on 2026-10-03, 8 full private reviews in one afternoon came from description edits alone, the head unchanged;
   the maintainer: "I wish to automate what can be automated" and "be more conservative on the token usage".
+- **A ticket edit or a new Jira comment after the private review makes the review out of date.** The review keeps a
+  print of its ticket and the ticket's story: their text, their comments' count and last edits. My tickets' Jira read
+  at each check compares it (`bin/selfticket.py`, one search for every key). A change marks the review
+  (`ticketChanged`): the card says "Changed since its private review: API-4816 edited", the PR is not ready, and the
+  next check queues one recheck, with no wait for pushes. That recheck reads the ticket again first and makes the
+  criteria table again; its end drops the mark. Edited back: the mark goes. No Jira login: no marks. A review from
+  before keeps the ticket as it is then, with no mark. Code: `bin/myprs/ticketchange.py`.
+  Why: the maintainer, 2026-10-19: "the question is when it is really ready, when there are no comments, no gaps, no
+  dependencies, nothing to discuss with architector, everything is green and it satisfies everything", and "by
+  satisfies everything I mean the latest status quo, architecture + ticket + slack + jira corrections".
 - **A My PRs card that needs work on the branch gives a line and a prompt; it changes nothing on GitHub unless you
   press Rebase now, or Auto-rebase is on: then My PRs rebases and pushes a PR of yours that fell behind main.** A branch behind main (its
   Stale main check red, or main's head not in it) or in conflict with main says so in red, with Copy as prompt; that

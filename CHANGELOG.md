@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket edit or a new Jira comment after the private review makes the PR not ready and starts a recheck by itself
+- **Added** The private review of your PR now keeps what it read of the ticket and its story. An edit of either, or a
+  new Jira comment, makes the review out of date.
+- **Added** The card then says *"Changed since its private review: API-4816 edited"*, and the PR is not ready.
+- **Added** The next check starts a recheck by itself, with no wait for your pushes. It reads the ticket again first
+  and checks each criterion again.
+- **Changed** This runs with My tickets' Jira read, so it needs your Jira login. A Jira that fails shows in the
+  Errors panel and marks nothing.
+
 ## v1.192.11 · 2026-10-19
 
 ### Fixed two failing tests of the ticket session's skill

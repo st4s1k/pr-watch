@@ -4,7 +4,7 @@
     {"<repo name>#<number>": {"h1": {"what", "why" (a link or a few words, "" for none), "by" (the session that handed
                                      it), "at", "done" (none while open: {"did", "at", "head" (the PR's head the fix is
                                      staged on), "folder" or "diff" (where it is: bin/fixplace.py), "asked" (the head
-                                     the review was asked to read it at), "pushed" (the push that carried it)}), "closed" (a newer move replaced it: "replaced by h3")}}}
+                                     the review was asked to read it at), "read" (when it counted as read: no new code, or the review's answer), "pushed" (the push that carried it)}), "closed" (a newer move replaced it: "replaced by h3")}}}
 
 Ids run h1, h2, … per PR, never reused while the PR is open."""
 import os

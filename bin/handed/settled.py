@@ -13,7 +13,8 @@ MOVE = re.compile(r"\bonto ([0-9a-f]{7,40})\b")        # a hand to move the bran
 
 def flow(state_dir, repo_name, number, head=None, since=None):
     """{"open": the changes not done yet, "fixed": the ones done on `head` (the PR's head the review read at) and not
-    pushed, "unread": of those, the ones done after `since` (the review's last read of your local work)}, each a list
+    pushed, "unread": of those, the ones done after `since` (the review's last read of your local work) and not read: a
+    change done with no new code, or answered by the review (bin/threadreply.py), counts as read}, each a list
     of ids."""
     found = {"open": [], "fixed": [], "unread": []}
     for change_id, change in store.of(state_dir, repo_name, number).items():
@@ -24,7 +25,7 @@ def flow(state_dir, repo_name, number, head=None, since=None):
             found["open"].append(change_id)
         elif not done.get("pushed") and done.get("head") == head:
             found["fixed"].append(change_id)
-            if not since or str(done.get("at") or "") > since:
+            if not done.get("read") and (not since or str(done.get("at") or "") > since):
                 found["unread"].append(change_id)
     return found
 
@@ -33,7 +34,7 @@ def unasked(state_dir, repo_name, number, head):
     """[(id, change)] done on `head` (the review's), not pushed, the review not asked to read it at that head."""
     return [(change_id, change) for change_id, change in store.of(state_dir, repo_name, number).items()
             if not change.get("closed") and (change.get("done") or {}).get("head") == head
-            and not change["done"].get("pushed")
+            and not change["done"].get("pushed") and not change["done"].get("read")
             and change["done"].get("asked") != head]
 
 

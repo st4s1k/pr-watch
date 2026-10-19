@@ -47,6 +47,7 @@ import ticketflow  # noqa: E402
 import ticketgoon  # noqa: E402
 import ticketmine  # noqa: E402
 import ticketsend  # noqa: E402
+import storystatus  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 SOURCE = "My tickets"                                  # in the Errors panel
@@ -225,6 +226,11 @@ def limits_of(config, story, held, hands, where, session, subtasks=UNREAD):
                         jira_keys=family_keys(key, story, subtasks))
 
 
+def status_of(config, key):
+    """The file the session's status line prints: its PRs' state (bin/storystatus.py), in the ticket's folder."""
+    return os.path.join(tickets.folder(config["state_dir"], key), storystatus.FILE)
+
+
 def system_of(config, record):
     """The skills file of the session in `record`, for a window that starts again on the same conversation (see
     tickets.skills()); "" when the folder or the skill is gone."""
@@ -255,7 +261,8 @@ def begin(config, story, held, now, hands):
     flags, model = reviews.model_chosen(config, reviews.BUILDING if held.get("build") else reviews.PLANNING)
     leave(config, held, hands)
     prompt = first_prompt(config, story, held, where, extra) + reviews.standing_paragraph(model)   # on Opus: last
-    hands.launch(config, repo, window, where, session, name, prompt, limits, flags, system=system)
+    hands.launch(config, repo, window, where, session, name, prompt, limits, flags, system=system,
+                 status=status_of(config, held["key"]))
     known = keys[1:] or (held.get("subtasks") if held["key"] == story else None)   # Jira silent: the ones it had
     subtasks = {"subtasks": known} if known else {}        # their steps and questions are the session's too
     return dict({field: value for field, value in held.items() if field not in ("from", "subtasks")}, state="started",
@@ -314,7 +321,8 @@ class Acts:
         key, session = record["key"], record["session"]
         limits = limits_of(config, story, record, hands, record["where"], session)
         hands.launch(config, repo, record["tmux"], record["where"], session, record.get("name"), text, limits, flags,
-                     system=system_of(config, record), resume=True)
+                     system=system_of(config, record), resume=True,
+                     status=status_of(config, key))
         reviews.session_started(config, {"tmux": record["tmux"], "session": session, "repo": record["repo"], **model},
                                 now, job=f"building {key}", ender=ENDER)
         prwatch.log_action(config["state_dir"], f"{key}: PR Watch's session went on as building "

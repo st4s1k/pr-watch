@@ -10,6 +10,10 @@ While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds
 like `ABC-121 · Fixing #199`. The PR's findings, teammates' comments and failing checks go there, never to the story's
 implementing session, which only builds and hears one line on each push. The PR's merge ends its fix session.
 
+The status line at the bottom of a story's session window shows its PRs' state, one line each, such as
+`#107 check red`, `#108 2 findings`, `#110 waits on #109` or `#113 merged`. PR Watch's code writes it at each check
+into `prs-status.txt` in the ticket's folder; it costs no Claude turn.
+
 After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
 note in the story's one status comment, and the ticket moved. When it says done, the ticket's row reads "Closed in
 Jira · nothing for QA" or "Ready to Test in Jira".

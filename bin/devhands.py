@@ -12,7 +12,9 @@ temp folder, pushes only to its own branches with a lease, never merges and neve
 a comment or a ticket says. Each step raises Refused with why, in the card's or the row's words. The tests give the
 starters fakes of Hands.
 """
+import json
 import os
+import shlex
 import subprocess
 import sys
 
@@ -149,6 +151,13 @@ def ticket_rules():
             *jobfiles.ctl_tools(HERE, background.spelled)]
 
 
+def with_status(settings, path):
+    """The --settings JSON `settings` with a statusLine that prints the file `path` (bin/storystatus.py writes it)."""
+    data = json.loads(settings)
+    data["statusLine"] = {"type": "command", "command": f"cat {shlex.quote(path)} 2>/dev/null"}
+    return json.dumps(data)
+
+
 def auth(where, repo):
     """git's environment for a folder of PR Watch's clone (core/git.py)."""
     return credentials(where, repo)
@@ -222,7 +231,7 @@ class Hands:
         return git(where, "worktree", "remove", where).returncode == 0
 
     def launch(self, config, repo, window, where, session, name, text, limits, flags=(), rules=None, system="",
-               resume=False):
+               resume=False, status=""):
         """Claude Code in its window, `text` its first prompt, with the guard on top, its `limits` (guard.limits());
         flags: its --model and --effort (bin/reviews/models.py), none for Claude Code's own; rules: its permission
         flags, Auto-fix's fixed list (pr_rules()), else the session on a ticket's (ticket_rules()); system: a file
@@ -230,12 +239,14 @@ class Hands:
         `session` already exists, so it goes on in the same conversation (`--resume`, its name kept) with `text` its
         next message, on the new flags: the window it ran in is replaced. The window stays after it ends, for how it
         ended (the starters' ended()). Its permission mode is kept for the messenger (core/ownmodes.py), so PR
-        Watch's messages to it are never held for a click in its window."""
+        Watch's messages to it are never held for a click in its window. status: a file its status line prints at the
+        bottom of its window (with_status()), "" for none."""
         import background
         claude, env = tools.find("claude"), auth(where, repo)
         rules = ticket_rules() if rules is None else rules
         who = ["--resume", session] if resume else ["--session-id", session, "--name", name]
         command, settings = firstprompt.command(config, session, claude, text), guard.settings(limits)
+        settings = with_status(settings, status) if status else settings
         if tmux.server_of(window):                        # last: the window a check looks at is gone for no longer
             tmux.kill(window)
         ownmodes.keep(config["state_dir"], session, rules)

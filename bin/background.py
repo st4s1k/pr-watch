@@ -650,7 +650,7 @@ def reviewed_at(config, repo, number, pr):
     """The head of the last private review of this PR when it is the PR's head and of its title and description as
     they are (gh's headRefOid, title, body), else None."""
     record = localreview.record_at(config, repo, number, pr["headRefOid"], selfreview.read(config, repo["name"], number))
-    return record["head"] if selfreview.current(record, pr["headRefOid"], selfreview.text_hash(pr)) else None
+    return record["head"] if selfreview.up_to_date(record, pr["headRefOid"], selfreview.text_hash(pr)) else None
 
 
 def review_mine(config, repo, number, by="the dashboard", turn=None):

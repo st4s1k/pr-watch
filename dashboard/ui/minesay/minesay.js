@@ -39,7 +39,7 @@ const mineSay = (() => {
       : `In line for its private review: ${s.when.replace(/^#\d+( · )?/, "")}.`,
     behind: pr => pr.behindMain.conflicts ? `In conflict with ${pr.behindMain.branch || "main"}.` : `Behind ${pr.behindMain.branch || "main"}.`,
     basemoved: () => "The PR it builds on moved.",
-    unreviewed: pr => pr.review ? "Changed since its private review." : "No private review yet.",
+    unreviewed: pr => pr.review ? (pr.ticketChanged ? `Changed since its private review: ${pr.ticketChanged}.` : "Changed since its private review.") : "No private review yet.",
     clean: pr => red(pr) ? "Nothing open from the review." : pr.reviewDecision === "APPROVED" ? "Approved, nothing open."
       : pr.draft ? "Nothing open. It is a draft." : "Nothing open: it waits for a teammate's approval.",
     checks: pr => pr.reviewDecision === "APPROVED" ? "Approved and nothing open." : STATE.clean(pr),   // mockups/ci-running

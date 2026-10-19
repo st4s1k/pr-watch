@@ -104,7 +104,7 @@ def read(config, repo, pr, sessions):
     name, number, head = repo["name"], pr["number"], pr.get("head") or ""
     review = selfreview.read(config, name, number)
     record = localreview.record_at(config, repo, number, head, review)
-    current = selfreview.current(record, head) and not selfreview.edited(record, head)
+    current = selfreview.up_to_date(record, head)
     return dict(of(pr, record, needsyou.of(config, name, number, record, head, current),
                    teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
                    rebased(rebase.results(prwatch.HOST, config, name).get(int(number)), head),

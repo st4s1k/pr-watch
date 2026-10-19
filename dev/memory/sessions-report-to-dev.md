@@ -45,6 +45,12 @@ report, its state), I ask the story's session; it asks them and brings me the an
 review sessions for stuff that you need and give it to you"). PR Watch's automatic copy of a review's report to me
 (bin/reporttell.py) goes against this: queued for removal in bug 36.
 
+**Reading counts too (the maintainer, 2026-10-19, "doesn't it violate the rule about the hierarchy scope?"):** on
+#108 I read Fixing #108's tmux window and the review's reply in PR Watch's state (talk.json), then relayed the
+review's text and exact commands for the fix session. Out of reach, both. A stuck PR: I ask the story's session
+"why no push yet?" and it finds out below. What I may read myself is PR Watch's own rules and state about the
+app (pushready, handed records) to find an app bug, never a lower session's window or its messages.
+
 **Where the chain's rules live (agreed 2026-10-19, "yes, queue it"):** the skill each session starts with holds its
 rule (pr-implement, pr-fix, pr-review), the first prompt holds the names, the "Tell pr-watch-dev" Text goes to story
 sessions only, never memory. Queued as bug inbox 36 ("Each PR Watch session knows the sessions it reaches").

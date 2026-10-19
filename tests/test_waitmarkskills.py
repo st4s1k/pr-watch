@@ -18,6 +18,16 @@ class WaitMarkInSkills(unittest.TestCase):
                 self.assertIn("$CTL unwait <repo> <pr>", text)
                 self.assertIn("outside GitHub", text)
 
+    def test_each_skill_names_now_for_a_turn_that_ends_with_work_going(self):
+        for skill in ("pr-implement", "pr-fix"):
+            with open(os.path.join(REPO, "skills", skill, "SKILL.md"), encoding="utf-8") as source:
+                text = " ".join(source.read().split())
+            with self.subTest(skill=skill):
+                self.assertIn('$CTL now <KEY or repo pr> "<doing>"', text)
+                self.assertIn("--waits", text)
+                self.assertIn("$CTL now", text)
+                self.assertIn("--clear", text)
+
 
 if __name__ == "__main__":
     unittest.main()

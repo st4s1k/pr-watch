@@ -74,6 +74,9 @@
 #                   wait <repo> <pr> "<who>" "<what>" [--link <url>] [--story] | unwait <repo> <pr>   the PR waits
 #                                        for someone outside GitHub (bin/waitmark.py): it and the PRs stacked on it
 #                                        (--story: every PR of its ticket) amber, Merge holds them until unwait
+#                   now <KEY or repo pr> "<doing>" [--waits "<what>" --on "<who>"] | now <KEY or repo pr> --clear
+#                                        that session's line: what it does and what it waits for (bin/sessionnow.py),
+#                                        for its card; set whenever its turn ends with work still going
 #                   ack <repo> <pr> [<id>,...|all]       that session is on the items PR Watch told it (bin/answers.py)
 #                   not-mine <repo> <pr> "<why>" [<id>,...|all]   they are not its: its words go on the card, and
 #                                        nothing more about the PR goes to it
@@ -262,6 +265,7 @@ case "$1" in
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
+  now)         shift; "$PY" -B "$HERE/sessionnow.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
   step|ask|unask|repo) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;

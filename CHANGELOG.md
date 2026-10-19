@@ -16,6 +16,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## v1.185.1 · 2026-10-19
 
+### Sessions leave the code they touch a bit cleaner
+
+- **Changed** The implementing and fixing sessions now follow the boy-scout rule. Near their change, they may fix a stale
+  comment, remove an unused import, make a name clear, or turn a second copy into one helper. Behaviour stays the same,
+  and the PR's description names the cleanup in one line.
+- **Changed** The review no longer raises such a cleanup as out of scope. It raises one only when it changes behaviour
+  or reaches far past the change.
+
 ### The out-of-scope fold stays open
 
 - **Fixed** On a My PRs card, the `out of scope` fold you open stays open. Before, it closed again each time the

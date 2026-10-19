@@ -24,6 +24,7 @@ function world(it) {
   mkdirSync(join(t, 'runner'), { recursive: true })
   for (const name of ['settings.py', 'paths.py']) copyFileSync(join(RUNNER, name), join(t, 'runner', name))
   writeFileSync(join(t, 'runner', 'prompt-cloud.md'), 'CLOUD {BRANCH}\n')
+  writeFileSync(join(t, 'runner', 'prompt-cloud-app.md'), 'CLOUD APP {BRANCH}\n')
   const origin = join(home, 'origin.git')
   const repo = join(home, 'clone')
   const wt = join(home, 'wt')
@@ -112,4 +113,10 @@ test('the cloud branch: looked for on origin, taken into the item\'s branch, del
   w.dropCloud('cloud/x', later)
   assert.equal(w.remoteSha('cloud/x'), '')
   assert.equal(w.takeCloud('cloud/x', later), false)   // gone: git cannot take it
+})
+
+test("the note is the lane's own: prompt-cloud.md for tools, prompt-cloud-app.md else", (it) => {
+  const { t, repo, wt } = world(it)
+  assert.equal(cloudWorld({ t, lane: 'tools' }, repo, wt).cloudNote(), 'CLOUD {BRANCH}\n')
+  for (const lane of ['', 'bugs']) assert.equal(cloudWorld({ t, lane }, repo, wt).cloudNote(), 'CLOUD APP {BRANCH}\n')
 })

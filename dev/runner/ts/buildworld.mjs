@@ -2,8 +2,9 @@
 // folder and the queue's own folder; runner/inbox-apply.py and groom.py, the inbox files moved to done; usage.py's
 // gate; the daily groom (groomworld.mjs) and docs sweep (docsweepworld.mjs); a build session in ../pr-watch; the ship
 // beside the next build, in a node of its own; the replay, the park and the queue change's push (shipworld.mjs); what
-// the build folder has uncommitted kept on a branch before each build (keepwork.mjs). Its folders and its STOP file:
-// world.mjs's folders(); what else the lane has of its own (its inbox, list and queue folder) from LANE.
+// the build folder has uncommitted kept on a branch before each build (keepwork.mjs); a cloud build (cloudworld.mjs).
+// Its folders and its STOP file: world.mjs's folders(); what else the lane has of its own (its inbox, list and queue
+// folder) from LANE.
 import { spawn } from 'node:child_process'
 import {
   closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync,
@@ -12,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
 import { groomDay } from './groom.ts'
@@ -94,6 +96,7 @@ export function buildWorld(f) {
     ...pass,
     ...saveWorld(f),
     ...planWorld(f),
+    ...cloudWorld(f, f.repo, f.dev),
     lane: f.lane,
     dev: f.dev,
     list: lane.list,

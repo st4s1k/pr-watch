@@ -345,7 +345,7 @@ def remember(config, repo_name, number, target, now, what, status, notice=None, 
                                                 "what": what, "status": status, "notice": notice or None, "log": log,
                                                 "ids": list(ids) or None, "pressed": pressed or None}})
     if status not in messenger.MISSED:
-        change(config, repo_name, number, {"resent": None})   # a timeout may be sent again once more
+        change(config, repo_name, number, {"resent": None})   # its timeouts are counted afresh
     if status in TOOK:
         thread.told(config["state_dir"], repo_name, number, ids, now)
 

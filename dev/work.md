@@ -10,12 +10,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The Errors card closes a queued bug that shipped under another title or was dropped by hand.** *(S · bug)* Seen 2026-10-19: the card shows "3 in progress", all "queued" since Fri 16 Oct, though all three are done. "A conflict pass is refused git merge-tree --write-tree" shipped as "A conflict pass may run its trial merge" (CHANGELOG). The two rtk bugs ("A fix session reads its ticket whole when rtk shortens command output", "A background pass reads the ticket cut short when a hook of yours has rtk") were dropped when rtk was removed on 2026-10-17, with no "dropped" record. The tools item "The Errors card follows a queued bug to its end" matches only on the same title. Expected: an error's queued bug is followed by the item's own key (written into the item when it is queued, carried into its commit and into a drop), not its title; an item gone from WORK.md's Bugs with no commit carrying its key shows "dropped" after the next apply. Once, clear these three: the merge-tree one "fixed in" the release that shipped it, the rtk ones "dropped: rtk removed". Test first: a bug shipped under a new title with its key shows "fixed in vX"; one removed by hand shows "dropped".
-   Confirmed: the maintainer asked "are these always here?" (2026-10-19); queued as a bug by the dev session.
-2. **A build waiting to go live says why it waits now: once the clone has the build, its Live line says "goes live at the runner's next look", not the old reason.** *(S · bug)*
+1. **A build waiting to go live says why it waits now: once the clone has the build, its Live line says "goes live at the runner's next look", not the old reason.** *(S · bug)*
    The maintainer, 2026-10-19, on the Dev tools In flight card at 11:06: "so this looks correct?" The tools build pushed ad59b25 at 10:45 and its Live line said "waits: the clone has commits of its own not on GitHub"; the clone took the commit about 10:55, but the card kept that reason and its clock (21 min) until the runner looked again after its usage-gate pause. The board reads the note from tools-flight.json, which only the runner writes. Expected: the board checks the clone itself when the stage is live with a clone wait (its main holds the flight's commit: git merge-base --is-ancestor); when it does, the Live line says "goes live at the runner's next look" and the title line "waits for the runner"; the runner's own note still wins once it writes one. Same for the queue and bug runners' In flight cards if they show a clone wait. Tests first: a fixture live with the clone note, the clone holding the commit, reads "goes live at the runner's next look".
    Confirmed: "queue the Live line fix" (the maintainer, 2026-10-19).
-3. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+2. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -44,7 +42,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-4. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+3. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1068,3 +1066,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   session's transcript was written since the stuck stage or session went quiet, the watchdog says "Claude is not
   answering, waiting" once in queue.log and sends no doctor; when some session moves again and the one is still silent,
   it gets its doctor as before. Live at the runners' restart.
+- **The Errors card closes a queued bug that shipped under another title or was dropped by hand.** *(S · bug)* c174055:
+  An Errors line for a queued bug is now followed by its error record, not only its title: a commit on main whose
+  message names the record ("Error 1247a2c96ec2") ends it "fixed in vX" under any title, and a queued bug gone from
+  main's WORK.md and the inboxes, by title and by record, says "dropped". The three stuck lines end by themselves at the
+  board's next read: the merge-tree one "fixed in v1.174.6", the two rtk ones "dropped". From now on queue-add.py writes
+  "Error record: <id>" into an item the triage queues, and the build prompt asks its commit to name it. The board
+  reloads by itself; the build prompt is live at the runners' restart. The Python errorstore follow() (errorwatch.py
+  --list and --clear) is not changed.

@@ -52,6 +52,11 @@
   .tkrow .tklive { grid-column: 2 / -1; margin-top: -4px; color: var(--muted); font-size: 12px; white-space: nowrap;
     overflow: hidden; text-overflow: ellipsis; }         /* what its session does and waits for (bin/sessionlive.py) */
   .tkrow.sub .tklive { padding-left: 36px; }
+  .tkrow .tkjira { grid-column: 2 / -1; margin-top: -4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
+    color: var(--muted); font-size: 12px; }              /* its Jira moves (bin/tickets/move.py): the words, or the question */
+  .tkrow .tkjira.ask { color: var(--text); font-size: 12.5px; }
+  .tkrow.sub .tkjira { padding-left: 36px; }
+  .tkjira button.small { padding: 2px 12px; font-size: 12.5px; }
   .tstate { display: flex; align-items: center; gap: 10px; min-width: 0; justify-content: space-between; }
   .tstate .pstate { min-width: 0; }
   .tstate button.small { padding: 2px 12px; font-size: 12.5px; }

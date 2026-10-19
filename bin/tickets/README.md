@@ -4,8 +4,9 @@ My tickets: the Jira tickets assigned to you, done or not, for the dashboard's M
 (`dashboard/ui/mytickets/`). It reads Jira at each check of the watcher, in a process of its own the check
 never waits for (`bin/ticketread.py`), one read at a time, and at once when the tab opens with a read older than one
 check. It keeps one read in the state folder; the tab draws what it read. Start on a
-To Do ticket starts PR Watch's own Claude session on it (`start.py`); once it runs, the next check moves the ticket
-from To Do to In Progress (`move.py`): its one write to Jira. A click on the row of a ticket that session holds opens its card
+To Do ticket starts PR Watch's own Claude session on it (`start.py`); at each point of its work (it started, its PR opened or
+merged, a story's last subtask merged) the next check moves the ticket in Jira, or asks, as Settings › Tickets › Jira
+moves says (`jiramoves.py`, `move.py`): its only writes to Jira. A click on the row of a ticket that session holds opens its card
 (`card.py`): you answer its question there (`answer.py`), a story's session's questions under its subtasks' keys too
 (`storywork.py`), pick a choice of Claude Code's own question dialog open in its window (`dialog.py`, `dialogpick.py`),
 and stop it (`stop.py`). My tickets' flow does Start, Build
@@ -54,9 +55,9 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 | Name | What it does |
 |---|---|
 | `register` | hooks `settings`: its block of config.json, `tickets` (`flow.DEFAULTS`); hooks `check`: Jira read in a process of its own (`read.at_check()`), then at the first check after a read that worked the branches on origin that name its tickets (`branches.py`) |
-| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card), `POST /api/tickets/choose` (`{"key", "id", "question", "choice"}`: a choice of the dialog in its window, `dialogpick.py`) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); `GET /api/tickets/comments` (`{"key"}`: the Jira comments your account posted on the story and its subtasks, `{ok, rows}` or `{ok, message}`, `jiracomments.py`); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
+| `routes(host, on, acts)` | the tab's addresses, `GET /api/tickets` (the kept read's words), `POST /api/tickets/read` (Jira read first when due: the tab opened), `POST /api/tickets/start` and `POST /api/tickets/build` (`{"key"}`: Start or Resume, Build it), `POST /api/tickets/answer` (`{"key", "text"}`: Send on the card), `POST /api/tickets/stop` (`{"key"}`: Stop on the card), `POST /api/tickets/choose` (`{"key", "id", "question", "choice"}`: a choice of the dialog in its window, `dialogpick.py`) and `POST /api/tickets/mine` (`{"key"}`: Start in my session, on the Mac only); `GET /api/tickets/jiramoves` (`{names, projects, at, rows}`: Settings › Tickets › Jira moves, the project's statuses and each point's `{status, how}`), `POST …/jiramoves/read` (the statuses read again) and `POST /api/tickets/jiramove` (`{"key", "point", "yes"}`: Move or Not now on a row's question, `move.answer()`); `GET /api/tickets/comments` (`{"key"}`: the Jira comments your account posted on the story and its subtasks, `{ok, rows}` or `{ok, message}`, `jiracomments.py`); each `{ok, message, answer}`. Your instructions: `GET /api/tickets/instructions` (`{items, repos, skills, mine}`), `POST …/add` (`{kind, where, value}`), `…/edit` (`{id, where, value}`), `…/remove` (`{id}`) and `…/mine` (`{skill}`: Start in my session's, `""` for none), each `{ok, message}` and the list |
 | `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
-| `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story done with its ticket (its PR open, merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then each merged ticket's session is told to finish the delivery (`finish.py`), then each session whose PR merged ends after the stay-open time (`mergedend.py`); then My tickets' flow inside the working hours, Build, Ask for reviewers, then Plan (`autobuild.py`, `reviewers.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
+| `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story done with its ticket (its PR open, merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then each merged ticket's session is told to finish the delivery (`finish.py`), then each session whose PR merged ends after the stay-open time (`mergedend.py`); then the Jira moves (`move.follow()`); then My tickets' flow inside the working hours, Build, Ask for reviewers, then Plan (`autobuild.py`, `reviewers.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr`, `done` (the delivery after the merge is finished: `work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`). An open question stays: only your answer or `unask()` takes it |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
@@ -98,6 +99,9 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 - `<state_dir>/tickets/<KEY>/instructions.md`: your instructions as the start wrote them; gone at a start with none. `instructions-shared.md` beside it: the same without the texts for the story's session alone; the private reviews read it.
 - `<state_dir>/instructions/mine.json`: Start in my session's skill, `{skill}`, `""` for none. A change is a
   `config changed: Start in my session: …` line in settings.log.
+- `<state_dir>/tickets/moves.json`: what each Jira move did, `{"KEY:point": {key, point, status, state, said, why,
+  at}}`, written whole under its lock (`move.py`); `projectstatuses.json`: the project's status names kept a day,
+  `{at, site, projects, names}` (`jiramoves.py`).
 - `<state_dir>/tickets/mysessions.json`: the session Start in my session opened last on each ticket, written whole
   under its lock: `{KEY: {session, name, tmux, where, repo, skill, at}}`. Its claim is in `claims.json`, by "Start in
   my session".
@@ -259,12 +263,15 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   and question go. A repo not watched, the same repo, or a ticket whose PR is open is refused, with why. The
   old session ends only just before the new one launches; a start that fails keeps it, and Start then starts it
   there again (`start.moving()`). Stop, or a start that never finishes, ends the old session too (`end_moved()`).
-- **The move** (`move.at_start()`, after each check, also outside the working hours): once a start's session runs
-  (`started`), by Start or by Plan, the ticket moves to In Progress, only from To Do (`move.py`: the transition to In
-  Progress by name, else the first into "in progress"). The start keeps the words in `moved`, so it moves once: Build
-  it, Stop, an ended session and a Resume move nothing. A Jira call that failed keeps nothing: it shows in the
-  Errors panel, and the next check tries again. A subtask that waits moves when its own session starts.
-  Settings › Automation's In Progress when it starts (`tickets.in_progress_at_start`, on by default) turns it off.
+- **The moves** (`move.follow()`, after each check, also outside the working hours): each point of a ticket's work
+  (`movepoints.py`: `start` once its session runs, `pr` once its PR opened, `merge` once a subtask's PR merged, `story`
+  once a story's last subtask merged or a ticket with no parent's PR merged) moves the ticket to the status of its row
+  in `tickets.jira_moves` (`jiramoves.py`), By itself, or asks on its row (Ask me: `answer()`, Move or Not now). One
+  Jira transition whose target is that status by its name (`move.to_status()`), a start only from To Do, none out of
+  Jira's done category. What each did is in `<state_dir>/tickets/moves.json`, `{"KEY:point": {key, point, status,
+  state, said, why, at}}`: `asked`, `declined`, `done` and `unreachable` are final; a failed Jira call is `failed`,
+  goes to the Errors panel and is tried again at the next check. A start whose record keeps `moved` (before Jira
+  moves) moved already. Nothing moves under a story that is not yours.
 - **Build it** shows on a plan that is ready (`planned`). It tells the session. A message that did not reach the
   session says why on the row. One Claude Code holds for your approval: the row says "Approve Build it in its
   session". A second press while the first tells is refused.
@@ -283,7 +290,7 @@ to the Errors panel, and the others still run).
 The switches are the stepper at the top of the tab (`dashboard/ui/mineflow/`, the tab's answer's `"flow"`:
 `flow.switches()`); the page turns one as My PRs' are turned (`pr-watch-ctl.sh ticket-plan-on`, …: `prwatch.py
 set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. Sessions at once is in Settings
-› Tickets, and In Progress when it starts (`flow.moves()`) and Ask for reviewers are in Settings › Automation; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
+› Tickets, and Ask for reviewers are in Settings › Automation; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
 
 - **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each story, and
   each ticket of its own, with a To Do ticket of your active sprints that nobody is on and that no open "is blocked

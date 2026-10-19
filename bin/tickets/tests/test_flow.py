@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from core.words import ordinal  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, autobuild, buildwait, claims, flow, own, pick, plan, read, starts, work  # noqa: E402
+from tickets import api, autobuild, buildwait, claims, flow, jiramoves, move, own, pick, plan, read, starts, work  # noqa: E402
 from tickets.tests.startfixtures import ISSUE, MOVES, REPOS, SITE, TO_DO, TRANSITIONS, Setup, row  # noqa: E402
 
 SOON, LATER = "2026-10-14T15:00:00.000Z", "2026-10-21T15:00:00.000Z"
@@ -60,14 +60,9 @@ class Settings(unittest.TestCase):
         kit = Kit()
         self.addCleanup(kit.close)
         api.register(kit)
-        self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "at_once": 1, "in_progress_at_start": True,
+        self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "at_once": 1,
                                                  "testing_statuses": "", "ask_reviewers": True,
-                                                 "finish_in_jira": True})
-
-    def test_in_progress_when_it_starts_is_on_unless_it_says_false(self):
-        self.assertEqual([flow.moves({"tickets": block}) for block in ({}, {"in_progress_at_start": "no"},
-                                                                       {"in_progress_at_start": False})],
-                         [True, True, False])
+                                                 "finish_in_jira": True, "jira_moves": jiramoves.DEFAULT})
 
     def test_the_stepper_reads_its_two_switches_and_settings_checks_its_two_numbers(self):
         self.assertEqual(flow.switches({}), {"plan": False, "build": False}, "all off by default")
@@ -250,11 +245,11 @@ class Follow(Setup):
         api.answer(kit, self.state, lambda config: {}, self.acts)
         self.assertEqual(self.jira.calls, [], "the tab drawn asks Jira nothing")
         api.follow(kit, self.state, lambda config: {}, self.acts, FakeFacts(hours=False))
-        self.assertEqual(starts.kept(self.state)["ABC-8"]["moved"], "Moved to In Progress")
+        self.assertEqual(move.kept(self.state)["ABC-8:start"]["said"], "Moved to In Progress")
 
     def test_a_step_that_breaks_stops_no_other(self):
         kit = self.kit([inside("ABC-7"), inside("ABC-8")], repos=REPOS[:1])
-        kit.settings_now["tickets"] = {"auto_plan": True}
+        kit.settings_now["tickets"] = {"auto_plan": True, "jira_moves": {"pr": {"status": "—"}}}
         files.write_json(starts.path(self.state), running("ABC-6", moved="Moved to In Progress"))
         work.step(self.state, "ABC-6", "pr", kit.clock())
         asked = []

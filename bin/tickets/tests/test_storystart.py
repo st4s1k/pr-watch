@@ -71,15 +71,17 @@ class StartAStory(Setup):
 
     def test_only_your_subtask_starts_and_moves_nothing_goes_to_the_teammate_s_or_nobody_s(self):
         kit = self.kit([story(), sub("ABC-11")], repos=REPOS[:1], jira_answers={
-            move.issue("ABC-11"): TO_DO, move.issue("ABC-11") + "/transitions": TRANSITIONS})
+            move.issue("ABC-11"): TO_DO, move.issue("ABC-11") + "/transitions": TRANSITIONS,
+            move.issue("ABC-1"): TO_DO, move.issue("ABC-1") + "/transitions": TRANSITIONS})
         files.write_json(read.path(self.state), dict(read.kept(self.state), family=[
             dict(sub("ABC-12"), assignee="Ana Lopes"), dict(sub("ABC-13"), assignee="")]))
         self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
         held = starts.kept(self.state)["ABC-1"]
         self.assertEqual((held["key"], "waiting" in held), ("ABC-11", False), "the others are listed only")
         files.write_json(starts.path(self.state), {"ABC-1": dict(held, state="started", session="s-11")})
-        move.at_start(kit, self.state)
-        self.assertEqual({path.split("/")[5].split("?")[0] for _, path, _ in self.jira.calls}, {"ABC-11"}, "only yours moves")
+        move.follow(kit, self.state)
+        self.assertEqual({path.split("/")[5].split("?")[0] for _, path, _ in self.jira.calls}, {"ABC-1", "ABC-11"},
+                         "only yours moves, and its story")
         self.assertEqual(self.jira.calls[-1][2], {"transition": {"id": "21"}})
 
     def test_a_story_whose_subtasks_are_all_others_or_done_starts_nothing_and_says_so(self):

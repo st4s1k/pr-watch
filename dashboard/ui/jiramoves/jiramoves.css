@@ -1,0 +1,19 @@
+/* Settings › Tickets, "Jira moves" (ui/jiramoves/): the name over its line, the four rows as wide as the section: When,
+   a Jira status, How. Values from mockups/jira-moves's extra.css (.tsr, .jlist, .jhead, .jrow, .jw, .tdim); the lists are
+   the app's own (ui/dropdown/). */
+@layer components {
+  .field.jmoves { display: block; padding: 10px 0; font-size: 13px; }
+  .field.jmoves .help { margin: 4px 0 8px; }
+  .field.jmoves .jlist { margin-top: 4px; }
+  .jhead, .jrow { display: grid; grid-template-columns: minmax(0, 1fr) 150px 110px; gap: 10px; align-items: center; padding: 6px 0; }
+  .jhead { color: var(--muted); font-size: 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
+  .jrow { border-bottom: 1px solid var(--line); }
+  .jw { font-weight: 600; display: flex; flex-direction: column; padding-top: 0; }
+  .jw .tdim { font-weight: 400; color: var(--muted); font-size: 12.5px; }
+  .jrow .ddbox { width: 100%; box-sizing: border-box; --dd-py: 4.5px; }   /* the mockup's box height */
+  @media (max-width: 620px) {                           /* a phone: each row's two lists under its name */
+    .jhead { display: none; }
+    .jrow { grid-template-columns: 1fr 1fr; }
+    .jrow .jw { grid-column: 1 / -1; }
+  }
+}

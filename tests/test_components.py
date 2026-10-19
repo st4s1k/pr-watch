@@ -1375,7 +1375,7 @@ class Components(ReadOnly):
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("""window.setMine = (ci, more) => { const one = state.myPrs[0];   // set again before each look
             state.myPrs = [Object.assign({}, one, {ci, behindMain: null, current: true, queued: null, background: null,
-              startsByItself: false, conflict: null, rebase: null, follows: null, thread: null, calls: [],
+              startsByItself: false, conflict: null, rebase: null, follows: null, thread: null, ready: null, calls: [],
               review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}}, more)];
             tab = MINE_TAB; renderPrs(); return 0; }; 0""")
         run = "https://github.com/acme/api/actions/runs/7/job/8"
@@ -1560,19 +1560,19 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"{replied}, {opened}, {rows}"),
                          [["fsettle fs-fixed", "fixed, pushed 4a1b2c3 · replied · inside the transaction now", "Moved it.\nSee the diff.", None]],
                          "posted: no Post again, and the line says it is replied")
-        say = lambda more: page.js(f"(pr => (s => [mineSay.sentence(pr, s), mineSay.waits(pr, s)])(mineState(pr)))"  # noqa: E731
+        say = lambda more: page.js(f"(pr => mineSay.sentence(pr, mineState(pr)))"  # noqa: E731
                                    f"(Object.assign({{}}, state.myPrs[0], {json.dumps(more)}))")
         four = {"threads": [dict(base, id=f"T{n}", comments=[said(n, "lena")]) for n in range(1, 5)], "changesRequested": []}
         mine = {"current": True, "calls": [], "ci": None, "thread": None, "reviewDecision": None, "draft": False,
                 "behindMain": None, "queued": None, "background": None, "conflict": None, "startsByItself": False}
         head = page.js("state.myPrs[0].head")
         self.assertEqual(say(dict(mine, review={"head": head, "findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=four)),
-                         ["4 open findings wait for you.", "waits for you"], "never Nothing open while a comment is open")
-        self.assertEqual(say(dict(mine, review={"head": head, "findings": [{"id": "f1"}]}, fromReviewers=four))[0],
+                         "4 open findings wait for you.", "never Nothing open while a comment is open")
+        self.assertEqual(say(dict(mine, review={"head": head, "findings": [{"id": "f1"}]}, fromReviewers=four)),
                          "5 open findings wait for you.", "yours and the teammates' counted together")
         answered = {"threads": [dict(t, answered=True) for t in four["threads"]], "changesRequested": []}
         self.assertEqual(say(dict(mine, review={"head": head, "findings": [{"id": "f1", "mark": "done"}]}, fromReviewers=answered)),
-                         ["Nothing open: it waits for a teammate's approval.", "waits for an approval"], "answered ones are not open")
+                         "Nothing open: it waits for a teammate's approval.", "answered ones are not open")
         self.assertEqual(page.errors(), [])
 
     def test_a_resolved_thread_says_resolved_a_reply_on_github_takes_the_draft_and_two_commits_say_so(self):
@@ -1751,7 +1751,7 @@ class Components(ReadOnly):
         base = {"current": True, "calls": [], "ci": None, "thread": None, "reviewDecision": None, "draft": False,
                 "behindMain": None, "queued": None, "background": None, "conflict": None, "startsByItself": False,
                 "rebase": None, "fromReviewers": None}
-        say = lambda more: page.js(f"(pr => (s => [mineSay.sentence(pr, s), mineSay.waits(pr, s)])(mineState(pr)))"  # noqa: E731
+        say = lambda more: page.js(f"(pr => mineSay.sentence(pr, mineState(pr)))"  # noqa: E731
                                    f"(Object.assign({{}}, state.myPrs[0], {json.dumps(base)}, {json.dumps(more)}))")
         head = page.js("state.myPrs[0].head")
         two = {"head": head, "reviewedAt": "2026-10-08T14:59:00Z", "findings": [{"id": "f1", "severity": "critical"}, {"id": "f2"}]}
@@ -1759,53 +1759,49 @@ class Components(ReadOnly):
         tell = lambda state: {"tell": {"state": state, "name": "API-12", "number": 90}}  # noqa: E731
         green = {"state": "green", "failing": [], "running": 0}
         self.assertEqual(say({"review": two, "thread": tell("telling"), "ci": green}),
-                         ["2 open findings wait for API-12. Checks green.", "waits for API-12"], "card-structure.png's row")
-        for state, who in (("off", "you"), ("stopped", "you"), ("starting", "the session Auto-fix starts")):   # the rest: whose move says it
-            self.assertEqual(say({"review": two, "thread": tell(state)})[1], f"waits for {who}", state)
+                         "2 open findings wait for API-12. Checks green.", "card-structure.png's row")
         repo = page.js("state.myPrs[0].repo")
         named = lambda name, **told: {"tell": dict({"state": "telling", "name": name, "number": 90}, **told)}  # noqa: E731
-        self.assertEqual(say({"review": two, "thread": named(f"API-12-{repo}")}), ["2 open findings wait for API-12.",
-                         "waits for API-12"], "its short name, as its items' owner lines say it")
-        self.assertEqual(say({"review": two, "thread": named(None)})[1], "waits for your session")
-        self.assertEqual(say({"review": two})[0], "2 open findings wait for you.", "nothing told: you")
+        self.assertEqual(say({"review": two, "thread": named(f"API-12-{repo}")}), "2 open findings wait for API-12.",
+                         "its short name, as its items' owner lines say it")
+        self.assertEqual(say({"review": two}), "2 open findings wait for you.", "nothing told: you")
         red = {"state": "red", "running": 0, "failing": [{"name": "lint", "required": False}, {"name": "test", "required": True}]}
         self.assertEqual(say({"review": clean, "ci": red, "reviewDecision": "APPROVED"}),
-                         ["Nothing open from the review. The check test failed.", "test failed"],
-                         "a required check named first, before the approval")
-        self.assertEqual(say({"review": clean, "ci": dict(red, state="amber", failing=red["failing"][:1])})[0],
+                         "Nothing open from the review. The check test failed.", "a required check named first, before the approval")
+        self.assertEqual(say({"review": clean, "ci": dict(red, state="amber", failing=red["failing"][:1])}),
                          "Nothing open: it waits for a teammate's approval. The check lint failed, but it is not required.")
         self.assertEqual(say({"review": clean, "reviewDecision": "APPROVED", "ci": dict(green, state="running")}),
-                         ["Approved, nothing open. Checks running.", "approved"])
-        self.assertEqual(say({"review": clean, "draft": True}), ["Nothing open. It is a draft.", ""])
-        self.assertEqual(say({"review": None, "current": False}), ["No private review yet.", ""])
-        self.assertEqual(say({"review": clean, "current": False})[0], "Changed since its private review.")
-        self.assertEqual(say({"review": clean, "current": False, "changedSince": "API-4816 edited"})[0],
+                         "Approved, nothing open. Checks running.")
+        self.assertEqual(say({"review": clean, "draft": True}), "Nothing open. It is a draft.")
+        self.assertEqual(say({"review": None, "current": False}), "No private review yet.")
+        self.assertEqual(say({"review": clean, "current": False}), "Changed since its private review.")
+        self.assertEqual(say({"review": clean, "current": False, "changedSince": "API-4816 edited"}),
                          "Changed since its private review: API-4816 edited.", "why: its ticket changed in Jira")
-        self.assertEqual(say({"review": clean, "current": False, "changedSince": "architecture changed"})[0],
+        self.assertEqual(say({"review": clean, "current": False, "changedSince": "architecture changed"}),
                          "Changed since its private review: architecture changed.", "why: a reference repo changed")
-        self.assertEqual(say({"review": None, "current": False, "startsByItself": True})[0],
+        self.assertEqual(say({"review": None, "current": False, "startsByItself": True}),
                          "Waits for its private review, which starts by itself.")
         self.assertRegex(say({"review": None, "current": False, "queued": {"why": "auto", "at": "2026-10-08T14:59:00Z",
-                                                                           "place": 2}})[0], r"^In line for its private review: \S")
+                                                                           "place": 2}}), r"^In line for its private review: \S")
         self.assertEqual(page.js("mineSay.sentence(Object.assign({}, state.myPrs[0], {queued: {pushes: 2, quietUntil: 'x'}, ci: null,"
                                  " calls: []}), {kind: 'queued', when: '#90 · waits until you stop pushing · starts 16:07'})"),
                          "Waits until you stop pushing, then its private review starts.", "a sentence, never waits twice")
         ran = {"phase": "reviewing", "startedAt": "2026-10-08T14:59:00Z"}
-        self.assertEqual(say({"background": ran})[0], "The private review runs.")
-        self.assertEqual(say({"background": dict(ran, asking=True)})[0], "The private review runs and may be waiting for your answer.")
-        self.assertEqual(say({"review": clean, "behindMain": {"branch": "main", "behind": 2}})[0], "Behind main.")
-        self.assertEqual(say({"review": clean, "behindMain": {"branch": "main", "behind": 2, "conflicts": True}})[0],
+        self.assertEqual(say({"background": ran}), "The private review runs.")
+        self.assertEqual(say({"background": dict(ran, asking=True)}), "The private review runs and may be waiting for your answer.")
+        self.assertEqual(say({"review": clean, "behindMain": {"branch": "main", "behind": 2}}), "Behind main.")
+        self.assertEqual(say({"review": clean, "behindMain": {"branch": "main", "behind": 2, "conflicts": True}}),
                          "In conflict with main.")
-        self.assertEqual(say({"review": clean, "behindMain": {"branch": "feature/x", "pr": 72, "behind": 1}})[0],
+        self.assertEqual(say({"review": clean, "behindMain": {"branch": "feature/x", "pr": 72, "behind": 1}}),
                          "The PR it builds on moved.")
         named = dict(base, review=two, thread={"tell": {"state": "telling", "name": "<b>API-12</b>", "number": 90}})
         page.js(f"state.myPrs = [Object.assign({{}}, state.myPrs[0], {json.dumps(named)})]; tab = MINE_TAB; renderPrs(); 0")
         card = page.js("(c => [[...c.children].map(e => e.className).slice(0, 3), c.querySelector('.mmsay').textContent,"
-                       " c.querySelector('.mwhen').textContent, getComputedStyle(c.querySelector('.mmsay')).fontSize,"
+                       " getComputedStyle(c.querySelector('.mmsay')).fontSize,"
                        " c.querySelector('.mmwho').querySelectorAll('b, i').length])"
                        "(document.querySelector('.minecard.open'))")
-        self.assertEqual(card, [["top", "mmove", "mstrip"], "<b>API-12</b> gets 2 findings next.", "waits for <b>API-12</b>", "14.5px", 0],
-                         "whose move first under the row, 14.5 px (mockups/mycard-rival: .rv-say), then where it stands; a"
+        self.assertEqual(card, [["top", "mready", "mmove"], "<b>API-12</b> gets 2 findings next.", "14.5px", 0],
+                         "ready or not first under the row, then whose move, 14.5 px (mockups/mycard-rival: .rv-say); a"
                          " session's name is text, never markup")
         self.assertEqual(page.errors(), [])
 
@@ -1831,7 +1827,7 @@ class Components(ReadOnly):
         ci = lambda *checks: {"state": "running", "running": len(checks), "passed": 8, "failing": [],  # noqa: E731
                               "runningChecks": list(checks)}
         pr = lambda more: f"Object.assign({{}}, state.myPrs[0], {json.dumps(base)}, {json.dumps(more)})"  # noqa: E731
-        say = lambda more: page.js(f"(pr => (s => [s.kind, s.word, s.colour, mineSay.sentence(pr, s), mineSay.waits(pr, s, when)])"  # noqa: E731
+        say = lambda more: page.js(f"(pr => (s => [s.kind, s.word, s.colour, mineSay.sentence(pr, s), ciRunning.waits(pr, when)])"  # noqa: E731
                                    f"(mineState(pr)))({pr(more)})")
         merges = {"kind": "checks", "text": f"waits for test (running since {at})"}
         self.assertEqual(say({"ci": ci(run("test")), "merge": merges}),
@@ -1846,11 +1842,11 @@ class Components(ReadOnly):
                          ["Waits for 2 checks", "blue", "Approved and nothing open. The checks test and polaris still run.",
                           f"test, polaris running since {at} · approved"], "two: both named, ci-running.png, 4")
         self.assertEqual(say({"ci": ci(run("labeler", False))}),
-                         ["clean", "Nothing found", "green", "Approved, nothing open. Checks running.", "approved"],
+                         ["clean", "Nothing found", "green", "Approved, nothing open. Checks running.", ""],
                          "one GitHub does not require: as today")
         red = dict(ci(run("test")), state="red", failing=[{"name": "lint", "required": True}])
         self.assertEqual(say({"ci": red}), ["clean", "Nothing found", "red", "Nothing open from the review. The check lint failed.",
-                                            "lint failed"], "a failed one: as today")
+                                            f"running since {at} · approved"], "a failed one: as today")
         self.assertEqual(say({"ci": ci(run("test")), "review": dict(base["review"], findings=[{"id": "f1"}])})[0], "findings",
                          "something open: its own words, the check only in its sentence")
         failed = dict(ci(run("test")), failing=[{"name": "labeler", "required": False}])
@@ -1858,7 +1854,8 @@ class Components(ReadOnly):
         self.assertEqual(say({"ci": ci(run("test")), "calls": [{"id": "f1"}]})[0], "clean", "a call of yours: as today")
 
         named = {"kind": "waits", "text": f"waits for test (running since {at})"}   # Merge waits for labeler too
-        page.js(f"state.myPrs = [{pr({'ci': ci(run('test'), run('labeler', False)), 'merge': named})}]; tab = MINE_TAB; renderPrs(); 0")
+        waiting = {"ready": False, "approval": True, "missing": [{"point": 6, "kind": "running", "say": "test running", "owner": "GitHub"}]}
+        page.js(f"state.myPrs = [{pr({'ci': ci(run('test'), run('labeler', False)), 'merge': named, 'ready': waiting})}]; tab = MINE_TAB; renderPrs(); 0")
         row = page.js("(c => [c.classList.contains('open'), c.querySelector('.pstate').className, c.querySelector('.why').textContent,"
                       " c.querySelector('.mwhen').textContent, (m => [m.backgroundColor, m.boxShadow])(getComputedStyle(c.querySelector('.mk'))),"
                       " document.querySelector('.band.mine .bandnote .counts').textContent])(document.querySelector('.minecard'))")
@@ -3103,6 +3100,56 @@ class Components(ReadOnly):
                          [["Approved, nothing open.", ""], 0], "nobody's move: the state's words")
         self.assertEqual(page.js("(p => [getComputedStyle(p).fontSize, getComputedStyle(p).lineHeight])(el.querySelector('.mmsay'))"),
                          ["14.5px", "21.025px"], "mockups/mycard-rival, extra.css: .rv-say")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_ready_card_says_ready_and_else_each_missing_point(self):
+        """Item: "A My PRs card says "Ready." only when nothing is left; else "Not ready:" and each missing point with who
+        must act". The opened card's first line (ui/mineready/): "Ready." in green, "· waits for an approval" while it
+        has none; else "Not ready:" and each missing point with its owner; the closed row says "ready" or the first
+        point. A review that runs or did not read the head leaves the row's own line (its queue)."""
+        page = self.page("/gallery?only=mineready", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.el = document.createElement('div'); document.body.append(el); 0")
+        line = lambda ready: page.js(f"(el.innerHTML = mineReady.line({{ready: {json.dumps(ready)}}}), "  # noqa: E731
+                                     "[el.textContent, (el.querySelector('.ok') || {}).textContent || '', "
+                                     "(e => e ? getComputedStyle(e).color : '')(el.querySelector('.ok'))])")
+        ready = {"ready": True, "approval": True, "missing": []}
+        found = line(ready)
+        self.assertEqual(found[:2], ["Ready.", "Ready."], "ready: the word, in green")
+        self.assertEqual(found[2], page.js("(e => (e.style.color = 'var(--green)', document.body.append(e), getComputedStyle(e).color))"
+                                           "(document.createElement('i'))"), "the theme's green")
+        self.assertEqual(line(dict(ready, approval=False))[0], "Ready. · waits for an approval")
+        missing = [{"point": 1, "kind": "findings", "say": "2 findings · Fixing #107", "owner": "Fixing #107"},
+                   {"point": 6, "kind": "conflict", "say": "Conflicts with main · Fixing #107", "owner": "Fixing #107"}]
+        self.assertEqual(line({"ready": False, "approval": True, "missing": missing})[0],
+                         "Not ready: 2 findings · Fixing #107 · Conflicts with main · Fixing #107")
+        row = lambda ready: page.js(f"mineReady.row({{ready: {json.dumps(ready)}}}, () => '17:24')")  # noqa: E731
+        self.assertEqual([row(ready), row(dict(ready, approval=False)), row({"ready": False, "missing": missing})],
+                         ["ready", "ready · waits for an approval", "2 findings · Fixing #107"])
+        self.assertEqual(row({"ready": False, "missing": [{"kind": "reviewing", "say": "Private review runs", "owner": "the review"}]}),
+                         "", "a review that runs: the row keeps its own line")
+        self.assertEqual(page.js("[mineReady.line({}), mineReady.row({}, () => ''), mineReady.yours({})]"), ["", "", True])
+        self.assertEqual(page.js("mineReady.yours({ready: {missing: [{owner: 'Fixing #107'}]}})"), False)
+        self.assertEqual(page.js("mineReady.yours({ready: {missing: [{owner: 'the review'}, {owner: 'you'}]}})"), True,
+                         "a point of yours among the others: still your move")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_failing_check_a_session_is_on_is_not_your_move(self):
+        """Item, #107: the row said "Your move · 1 failing check" while its fix session worked on the PR. A missing point
+        a session owns is never "Your move": the row says the point, in blue, and the opened sentence does not call it
+        yours."""
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.MOVE)
+        row = ("(r => r && [r.word, r.colour])(mineMove.row(drawnWith.pr,"
+               " Object.assign({word: '2 findings', colour: 'amber', when: '#74'}, drawnWith.s), drawnWith.view))")
+        page.js("moveAs(null, {review: {findings: []}, ci: {state: 'red', failing: [{name: 'build', required: true}]}}, true,"
+                " {kind: 'clean'}); 0")
+        self.assertEqual(page.js(row), ["Your move · 1 failing check", "amber"], "nothing says a session is on it: yours")
+        page.js("drawnWith.pr.ready = {ready: false, approval: true, missing: [{point: 6, kind: 'failing',"
+                " say: 'build failed · API-12', owner: 'API-12'}]}; 0")
+        self.assertEqual(page.js(row), ["build failed · API-12", "blue"], "its fix session owns it: not your move")
+        self.assertNotIn("Your move", page.js("(mineMove.draw(el, drawnWith), el.textContent)"))
+        page.js("drawnWith.pr.ready.missing[0].owner = 'you'; 0")
+        self.assertEqual(page.js(row)[0], "Your move · 1 failing check", "ready's owner is you: still yours")
         self.assertEqual(page.errors(), [])
 
     def test_the_closed_row_says_whose_move_it_is_as_the_sentence_does(self):

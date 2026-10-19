@@ -16,6 +16,8 @@ from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one
   what changed in Jira since ("API-4816 edited"): the mark that makes the review out of date and queues a recheck.
 - `refschange.py`: the reference-repo files a private review read, and which of them a repo's main changed since
   ("architecture changed"): the mark that makes the review out of date and queues a short pass on the change.
+- `ready.py`: when a PR of yours is ready on its head (seven points), else each point missing in a few words with
+  who must act.
 
 Still at the top, coming in the next parts: the private review's record (`bin/selfreview.py`, `bin/selfcarry.py`),
 its passes (`bin/selfstart.py`, `bin/selfrecheck.py`, `bin/passfound.py`, `bin/localreview.py`) and the My PRs card
@@ -52,6 +54,7 @@ the api when their callers (the private review's record and passes) move in.
 | `auto_fix_on`, `auto_fixes`, `auto_fix_switch` | a PR's Auto-fix on, the PRs whose Auto-fix is on, the card's switch | `bin/devtell.py`, `bin/threadcarry.py`, `dashboard/minethread.py`, … |
 | `put_auto_fix`, `drop_auto_fixes` | a PR's switch set (a `settings.log` line), the switches of PRs merged or closed gone | `dashboard/minethread.py`, `bin/threadcarry.py` |
 | `meet_auto_fixes(config, prs)`, `known_auto_fixes` | each open PR of yours not seen before kept, its Auto-fix on while New PRs start with Fix on (`auto_fix.new_prs`); every PR seen, on or off | `bin/threadcarry.py` |
+| `ready(facts, record, main, stack, who)` | `{"ready", "approval", "missing": [{"point", "kind", "say", "owner"}]}`: ready when the review, comments, criteria, waits, checks and your calls leave nothing; a point a session owns names that session | `dashboard/mine.py` |
 | `last_id(record)` | the highest number of a record's finding ids, open or fixed (`f2`: 2; none: 0) | `bin/selfreview.py`, `bin/localreview.py` |
 | `TITLE_FILE_PART`, `title_fields(item, before)` | the findings file's part on a finding's title; the title the record keeps (none given: the earlier one's) | `bin/selfreview.py` |
 | `ticket_prints(host, site, keys)`, `ticket_snapshot(host, site, key, at)` | the print of each ticket (its text, its comments), one Jira search per 100 (a key gone: each alone); the record's print of a ticket and its story, or None | `bin/selfticket.py`, `bin/selfstart.py` |

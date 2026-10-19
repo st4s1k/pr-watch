@@ -191,7 +191,7 @@ class Colours(unittest.TestCase):
 
     def test_every_theme_has_its_family_icon_and_swatch(self):
         """Every theme belongs to a family and has a mode; a family with Light and Dark has Auto too, one with one
-        mode has no Auto. The header's button shows the theme's icon (else its family's), the pickers its swatch."""
+        mode has no Auto. The header's button shows the mode's icon (sun, moon, half moon), the pickers its swatch."""
         with open(os.path.join(REPO, "dashboard", "theme.js")) as source:
             script = source.read()
         with open(TOKENS) as source:
@@ -211,9 +211,24 @@ class Colours(unittest.TestCase):
         icons = re.search(r"const THEME_ICON = \{(.*?)\n\};", script, re.S).group(1)
         for theme, family, mode in listed:
             with self.subTest(theme=theme):
-                self.assertTrue(re.search(rf"\n  {theme}: '<svg ", icons) or re.search(rf"\n  {family}: '<svg ", icons))
+                self.assertRegex(icons, rf"\n  {mode}: '<svg ")
                 if mode != "auto":
                     self.assertRegex(tokens, rf"--sw-{theme}: ")
+
+    def test_the_header_shows_the_mode_and_settings_is_a_cog(self):
+        """The theme button is a sun, a moon or Auto's half moon in every family (GitHub's was the app's own
+        pull-request glyph); Settings is a toothed cog, not a circle with rays like the sun."""
+        with open(os.path.join(REPO, "dashboard", "theme.js")) as source:
+            script = source.read()
+        icons = re.search(r"const THEME_ICON = \{(.*?)\n\};", script, re.S).group(1)
+        self.assertEqual(re.findall(r"\n  (\w+): '<svg ", icons), ["auto", "light", "dark"])
+        self.assertIn("THEME_ICON[theme.mode]", script)
+        for path in ("dashboard/ui/shell/shell.js", "dashboard/index.html"):
+            with open(os.path.join(REPO, path)) as source:
+                text = source.read()
+            with self.subTest(path=path):
+                self.assertRegex(text, r'<circle cx="8" cy="8" r="2\.1"/>(\'\s*\+ \')?<path d="M6\.88 3\.13')
+                self.assertNotIn("M8 1.5v2M8 12.5v2", text)
 
     def page_is_readable(self, name):
         """A theme that paints its own page: section titles, muted lines, links and "your turn" sit on it, so each

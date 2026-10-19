@@ -345,7 +345,7 @@ export function register(on: On) {
     const width = cols - 2 * PAD.x
     const laid = laidFor(width, context, () => drawWith(context, () => asking.held ? <TakeOver held={asking.held} home={asking.home}
       data={board.data} problem={board.problem} width={width} on={{ yes: () => takeOver($), no: () => keepThere($) }} /> : <Board data={board.data} width={width} problem={board.problem}
-      on={actions($)} view={{ toggles: view.toggles, tops: view.tops, selected: view.selected, picks: view.picks, previews: view.previews, notes: board.notes,
+      on={actions($)} view={{ toggles: view.toggles, tops: view.tops, selected: view.selected, picks: view.picks, previews: view.previews, hovers: view.hovers, notes: board.notes,
         chart: view.chart, updated: board.updated?.version }} />))   // a scroll alone keeps the board laid out (laid.ts)
     look.moving = laid.moving
     look.pulsing = laid.pulsing

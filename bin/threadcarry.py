@@ -220,8 +220,9 @@ def held(tell):
 def retried(config, repo_name, number, tell, listed):
     """A message that did not go goes again at the next look once its cause is past: the ticket's session is another
     one now (the card's name menu, a claim), or, for one not reached, another process of its session runs (a resumed
-    session), never the one it missed. Its telling starts again as Tell again starts it, the open findings first (with
-    the PR's Auto-fix on); a Send press it carried is owed again. Else it waits for Tell again: no new try each turn.
+    session), never the one it missed; a send that got no answer in time goes once more when its session is listed idle.
+    Its telling starts again as Tell again starts it, the open findings first (with the PR's Auto-fix on); a Send press
+    it carried is owed again. Else it waits for Tell again: no new try each turn.
     Returns the telling. listed(): Claude Code's session list, read only when needed."""
     told = tell.get("told") or {}
     if told.get("status") not in messenger.MISSED:
@@ -231,9 +232,14 @@ def retried(config, repo_name, number, tell, listed):
     if not moved and told.get("status") == messenger.UNREACHED:
         row = health.newest(told.get("session"), listed())
         moved = bool(row) and row["pid"] != told.get("pid")
+    if not moved and not tell.get("resent") and told.get("status") == "failed" \
+            and ticketsend.no_answer(told.get("notice")):
+        row = health.newest(told.get("session"), listed())
+        moved = bool(row) and not row["busy"]             # a timeout is no lasting cause: once, when it is idle
+        tell = dict(tell, resent=True) if moved else tell
     if not moved:
         return tell
-    devtell.change(config, repo_name, number, {"told": None})
+    devtell.change(config, repo_name, number, {"told": None, "resent": tell.get("resent")})
     if told.get("pressed"):                               # a Send press: yours, owed again
         tellcard.owe(config, repo_name, number, told.get("ids") or [])
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: what did not reach "

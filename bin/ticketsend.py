@@ -75,6 +75,12 @@ def timed_out(notice):
     return "timed out" in str(notice)
 
 
+def no_answer(notice):
+    """True for a send that got no answer in time (timed_out()'s words, or messenger's "no answer in N s"): the session
+    was busy, not gone, and the message may be sent again once it is idle."""
+    return timed_out(notice) or "no answer in" in str(notice)
+
+
 def tell(config, record, text, once="", hands=None, retry=None):
     """(status, notice) of `text` to the record's session ({name, session, where, tmux}): "sent" (its notice says when
     typed into its window, or "" ), "held" with Claude Code's notice, "not reached" with GONE, or "failed" with why.

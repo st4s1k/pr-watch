@@ -10,17 +10,14 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A build waiting to go live says why it waits now: once the clone has the build, its Live line says "goes live at the runner's next look", not the old reason.** *(S · bug)*
-   The maintainer, 2026-10-19, on the Dev tools In flight card at 11:06: "so this looks correct?" The tools build pushed ad59b25 at 10:45 and its Live line said "waits: the clone has commits of its own not on GitHub"; the clone took the commit about 10:55, but the card kept that reason and its clock (21 min) until the runner looked again after its usage-gate pause. The board reads the note from tools-flight.json, which only the runner writes. Expected: the board checks the clone itself when the stage is live with a clone wait (its main holds the flight's commit: git merge-base --is-ancestor); when it does, the Live line says "goes live at the runner's next look" and the title line "waits for the runner"; the runner's own note still wins once it writes one. Same for the queue and bug runners' In flight cards if they show a clone wait. Tests first: a fixture live with the clone note, the clone holding the commit, reads "goes live at the runner's next look".
-   Confirmed: "queue the Live line fix" (the maintainer, 2026-10-19).
-2. **setup.sh sets the step after each release to copy it to the personal copy.** *(S · bug)*
+1. **setup.sh sets the step after each release to copy it to the personal copy.** *(S · bug)*
    2026-10-19: `bin/release.sh` named `dev/release-mirror.sh`, against the rule that the app names no `dev/` folder
    (test_devtree failed). It now runs the command in `git config prwatch.afterRelease` instead. This clone has no such
    setting yet (a build may not set it), so releases stop reaching the personal copy until it is set. `dev/setup.sh`
    sets `git config prwatch.afterRelease dev/release-mirror.sh` when origin has a second push address on github.com,
    and runs it once on this Mac to catch up. Also fix release-mirror.sh's header line ("when dev/ is there") and the
    line in notes/resume-here.md.
-3. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+2. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -49,7 +46,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-4. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+3. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1082,3 +1079,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   "Error record: <id>" into an item the triage queues, and the build prompt asks its commit to name it. The board
   reloads by itself; the build prompt is live at the runners' restart. The Python errorstore follow() (errorwatch.py
   --list and --clear) is not changed.
+- **A build waiting to go live says why it waits now: once the clone has the build, its Live line says "goes live at the
+  runner's next look", not the old reason.** *(S · bug)* f7b972d: The Dev tools In flight card checks the clone itself
+  when the build is live with a clone wait: once the clone's main holds what GitHub's main has, the Live line says "goes
+  live at the runner's next look" and the title line "waits for the runner". The runner's own note still wins once it
+  writes one. The board reloads by itself.

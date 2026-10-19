@@ -6,16 +6,18 @@
 #       repo it takes updates from (host/owner/repo) in UPSTREAM. Then <out>/PR-Watch-vX.Y.Z.dmg (the app and an
 #       Applications link: drag one onto the other), checked to open (hdiutil verify; a broken one stops the build)
 #       and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the SHA-256. The version is this copy's by default
-#       (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon.
+#       (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon. Its bin/prw (PR Watch's commands, rust/prw) is built
+#       by cargo for each CPU and signed in the app; <out>/prw-vX.Y.Z and prw-vX.Y.Z.sha256 are that same file, for
+#       the checkouts that have no cargo (bin/updates/prwbinary.py). No cargo: the build stops (dev/setup.sh rust).
 #   bin/build-app.sh --link <path>.app
 #       the app of this git checkout (install.sh puts it on the Desktop, bin/reapply.py rebuilds it): it runs the
-#       checkout's own files with its config ($PR_WATCH_CONFIG, or config.json here). This Mac's CPU only, no DMG;
-#       the old app is swapped out only once the new one is built.
+#       checkout's own files with its config ($PR_WATCH_CONFIG, or config.json here). This Mac's CPU only, no DMG, no
+#       bin/prw of its own (the checkout's: install.sh); the old app is swapped out only once the new one is built.
 # Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
 # hardened runtime, and the DMG; without it the app is signed ad hoc (macOS then asks once: Open Anyway).
 # Notarizing, only when signed: PR_WATCH_NOTARY_PROFILE (a `notarytool store-credentials` profile), or
 # PR_WATCH_NOTARY_APPLE_ID + PR_WATCH_NOTARY_PASSWORD (an app-specific password) + PR_WATCH_NOTARY_TEAM_ID.
-# PR_WATCH_UPSTREAM (host/owner/repo) replaces the repo read from the origin remote. SWIFTC replaces swiftc.
+# PR_WATCH_UPSTREAM (host/owner/repo) replaces the repo read from the origin remote. SWIFTC replaces swiftc, CARGO cargo.
 set -euo pipefail
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 PY=/usr/bin/python3
@@ -64,6 +66,20 @@ for pid in "${pids[@]}"; do wait "$pid" || fail "swiftc failed (the lines above)
 if [ ${#binaries[@]} = 1 ]; then cp "${binaries[0]}" "$APP/Contents/MacOS/PR Watch"
 else lipo -create -output "$APP/Contents/MacOS/PR Watch" "${binaries[@]}"; fi
 
+# 1b. bin/prw for a release: one cargo build per CPU, then one file for both (an app has no Rust to build it with)
+if [ -z "$LINK" ]; then
+  CARGO=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
+  [ -x "$CARGO" ] || fail "no cargo: dev/setup.sh rust"
+  prws=()
+  for arch in $ARCHS; do
+    case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
+    CARGO_TARGET_DIR="$REPO_DIR/rust/target" "$CARGO" build --release --locked --target "$triple" --manifest-path "$REPO_DIR/rust/Cargo.toml" \
+      || fail "cargo failed (the lines above); dev/setup.sh rust adds both Mac targets"
+    prws+=("$REPO_DIR/rust/target/$triple/release/prw")
+  done
+  if [ ${#prws[@]} = 1 ]; then cp "${prws[0]}" "$WORK/prw"; else lipo -create -output "$WORK/prw" "${prws[@]}"; fi
+fi
+
 # 2. Info.plist; the app of a checkout names the checkout and its config
 sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
   "$REPO_DIR/app/Info.plist.template" > "$APP/Contents/Info.plist"
@@ -91,6 +107,7 @@ if [ -z "$LINK" ]; then
       support.json config.example.json CHANGELOG.md install.sh uninstall.sh) |
     while IFS= read -r -d '' file; do [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"; done |
     tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
+  install -m 755 "$WORK/prw" "$RES/bin/prw"
   echo "$VERSION" > "$RES/VERSION"
   # What it ships in skills/: an update keeps the files a person changed there before it swaps the app (update.py)
   (cd "$RES" && find skills ! -type d ! -name .DS_Store -print0 | xargs -0 shasum -a 256) > "$RES/skills.sha256"
@@ -103,10 +120,12 @@ if [ -z "$LINK" ]; then
   else say "no GitHub origin remote: this app cannot look for updates (set PR_WATCH_UPSTREAM=host/owner/repo)"; fi
 fi
 
-# 5. Signed: Developer ID with the hardened runtime, or ad hoc
+# 5. Signed: Developer ID with the hardened runtime, or ad hoc; bin/prw first, then the app that seals it
 if [ -n "$IDENTITY" ]; then
+  [ -z "$LINK" ] && codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP/Contents/Resources/pr-watch/bin/prw"
   codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP"
 else
+  [ -z "$LINK" ] && codesign --force --sign - "$APP/Contents/Resources/pr-watch/bin/prw"
   codesign --force --sign - "$APP"
 fi
 codesign --verify --strict "$APP"
@@ -126,6 +145,10 @@ mkdir -p "$OUT"
 rm -rf "${OUT:?}/$NAME.app"
 ditto "$APP" "$OUT/$NAME.app"
 say "app: $OUT/$NAME.app ($VERSION, $ARCHS)"
+rm -f "$OUT/prw-$VERSION" "$OUT/prw-$VERSION.sha256"             # bin/prw as signed, for a checkout with no cargo
+install -m 755 "$OUT/$NAME.app/Contents/Resources/pr-watch/bin/prw" "$OUT/prw-$VERSION"
+(cd "$OUT" && shasum -a 256 "prw-$VERSION") > "$OUT/prw-$VERSION.sha256"
+say "prw: $OUT/prw-$VERSION"
 [ $DMG = 1 ] || exit 0
 
 # 6. The DMG: the app and a link to Applications; signed, notarized and stapled when the keys are there

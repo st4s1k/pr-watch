@@ -119,14 +119,14 @@ def point(path: str, target: str) -> None:
 
 
 def scripts(here: str) -> List[str]:
-    """pr-watch's scripts a review session runs, in `here` (link()'s bin): watch-prs.py, review-status.py, refs.py and
-    jarentry.py (jar())."""
-    return [os.path.join(here, name) for name in ("watch-prs.py", "review-status.py", "refs.py")] + [jar(here)]
+    """pr-watch's scripts a review session runs, in `here` (link()'s bin): watch-prs.py, review-status.py and refs.py.
+    Its library reads go through libfile()."""
+    return [os.path.join(here, name) for name in ("watch-prs.py", "review-status.py", "refs.py")]
 
 
-def jar(here: str) -> str:
-    """jarentry.py in `here`: a review reads a file inside a dependency jar in the local Maven folder with it."""
-    return os.path.join(here, "jarentry.py")
+def libfile(here: str) -> str:
+    """prw in `here`: a review reads a file of a library the repo pins, in a package cache, with `prw libfile`."""
+    return os.path.join(here, "prw")
 
 
 def ctl(here: str) -> str:

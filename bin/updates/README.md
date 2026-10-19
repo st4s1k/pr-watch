@@ -15,6 +15,7 @@ in from the top (the items "Move-out: updates into a plugin" and "Move-out: upda
 - `look.py`: what is known here, the full look and the quick one, their records in the Errors panel, the status a
   page reads.
 - `releasefiles.py`: what a release changes, job files or the app's.
+- `prwbinary.py`: `bin/prw` (rust/prw) in a checkout: built with cargo, else the release's prebuilt, its SHA-256 checked.
 - `jobwords.py`: the running jobs in words, and a wait with the jobs that run now.
 - `hold.py`: whether a release may install now (ask, wait, finish, stop), the automatic update's wait, Check for
   updates with auto-update on.
@@ -81,6 +82,7 @@ first; one that needs the top's parts takes `Top` second.
 | `fetched_ref(config)` | the upstream ref (`origin/main`) once fetched; RuntimeError when there is none | `bin/setup.py` (Update from branch) |
 | `app_version()`, `app_upstream()`, `own_changelog()` | the desktop app's version, where its releases are, its CHANGELOG.md | `bin/setup.py` |
 | `upstream_of(url)` | a git remote's host and owner/repo | `bin/update.py place` (`bin/release.sh`, `bin/build-app.sh`) |
+| `get_prw(repo_dir)` | `bin/prw` made current (a line saying what was done; RuntimeError with why) | `bin/update.py prw` (`install.sh`) |
 | `last_seen(top, state_dir)` | the release What's new last showed: the page's, else the one the last update in `actions.log` came from | `dashboard/server.py` (`/api/status`'s `whatsNewSeen`) |
 | `register(host)` | its address on the `routes` point | `bin/prwatch.py` (`FEATURES`) |
 | `Top` | what the top's parts must be | `bin/updatetop.py`, `tests/test_updatetop.py` |

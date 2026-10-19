@@ -1,0 +1,9 @@
+[package]
+name = "prw"
+version = "0.1.0"
+edition = "2021"
+description = "PR Watch's own commands"
+publish = false
+
+[dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }

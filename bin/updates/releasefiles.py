@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.installed import NOT_IN_COPY  # noqa: E402
 
 JOB_PATHS = ("bin/", "skills/", "launchd/")
-APP_PATHS = ("dashboard/", "presets/", "app/", "docs/", "tests/", ".github/", ".gitignore", "ARCHITECTURE.md",
+APP_PATHS = ("dashboard/", "presets/", "app/", "rust/", "docs/", "tests/", ".github/", ".gitignore", "ARCHITECTURE.md",
              "CHANGELOG.md", "CLAUDE.md", "DECISIONS.md", "README.md", "WORK.md", "Install PR Watch.command",
              "config.example.json", "install.sh", "uninstall.sh", "support.json",
              "VERSION", "UPSTREAM", "skills.sha256")       # the last three: written into the app by bin/build-app.sh

@@ -90,8 +90,8 @@ send = messages.send
 # scripts, the versions kept for them; a job's end tries a waiting automatic update (the top's retry_update())
 running_jobs, stop_jobs, job_ended = jobfiles.running, jobfiles.stop, jobwait.ended
 link_scripts, keep_for_jobs, prune_links = jobfiles.link, jobfiles.keep, jobfiles.prune
-job_scripts, jar_script, ctl_script, ctl_tools, script_tools = (jobfiles.scripts, jobfiles.jar, jobfiles.ctl,
-                                                                jobfiles.ctl_tools, jobfiles.script_tools)
+job_scripts, libfile_path, ctl_script, ctl_tools, script_tools = (jobfiles.scripts, jobfiles.libfile, jobfiles.ctl,
+                                                                   jobfiles.ctl_tools, jobfiles.script_tools)
 KEPT_VERSIONS = jobfiles.KEPT                          # <state_dir>/app-old/<version>/: a version kept for its jobs
 # a new session's first prompt, kept off tmux's command line
 first_prompt_command, drop_first_prompt = firstprompt.command, firstprompt.drop

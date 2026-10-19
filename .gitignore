@@ -1,6 +1,7 @@
 config.json
 *.tmp
 *.lock
+!/rust/Cargo.lock
 state/
 *.log
 *.out
@@ -10,3 +11,5 @@ __pycache__/
 config.json.bak
 *.bak
 dist/
+/bin/prw
+/rust/target/

@@ -183,8 +183,9 @@ that PR, with the claim and release steps and the session's id.
   issue reads, stay refused (`--disallowedTools`), also in a reopened session. `gh run list -w` runs: there it picks a
   workflow. Any other way to ask gh for a page opens nothing: each review and pass runs with `GH_BROWSER=true`, a
   command that does nothing.
-- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`, `jarentry.py`: a file inside a dependency
-  jar in `~/.m2/repository`), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
+- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`, `prw libfile`: a file of a library the repo
+  pins, in a package cache: Maven's or Gradle's jars, this checkout's `node_modules` or `.venv`, Go's or Cargo's
+  cache), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
   notices) and the skills' helpers (also written `~/.claude/skills/...`).
 - Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
   folder.

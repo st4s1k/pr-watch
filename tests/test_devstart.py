@@ -199,7 +199,7 @@ class DevStart(Setup):
             text = source.read()
         self.assertTrue(text.startswith("---\nname: pr-fix\n"), "its frontmatter on line 1, its name its folder's")
         for part in ("$CTL reply $REPO $PR", "$CTL comment $REPO $PR", "$CTL post-replies $REPO $PR",
-                     "$CTL ack $REPO $PR", "$CTL report", '"$PRW/bin/refs.py" sync', "jarentry.py",
+                     "$CTL ack $REPO $PR", "$CTL report", '"$PRW/bin/refs.py" sync', "prw\" libfile",
                      "--force-with-lease=<branch>:<old head>", "gh pr edit $PR --body-file", "gh pr comment $PR",
                      "the jira-ticket skill", "the writing-std skill"):
             self.assertIn(part, text)

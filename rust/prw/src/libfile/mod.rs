@@ -1,0 +1,88 @@
+//! `prw libfile <path> [<entry>]`: a file of a library the repo pins, read from a package cache. What the version a
+//! repo pins really ships, which the reference repos (read at their latest main) cannot say. It only reads, and only
+//! inside the caches in caches.rs: a review's allowed list stays tight, so no unzip is on it.
+//!
+//!     libfile <jar>              the jar's entries, one per line
+//!     libfile <folder>           the folder's files, relative, sorted
+//!     libfile <file>             that file's text
+//!     libfile <jar|folder> <folder>/   what is under that folder
+//!     libfile <jar|folder> <entry>     that entry's text
+//!
+//! Exit 1: no such entry or folder, or the entry is not text; 2: no such path, a path not in a cache, or an
+//! archive that cannot be read.
+mod archive;
+mod caches;
+mod folder;
+
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use caches::Caches;
+
+/// Why a call ends without text: the exit code and the line for stderr (without its "libfile: ").
+pub struct Failure {
+    pub code: u8,
+    pub message: String,
+}
+
+pub type Reply = Result<String, Failure>;
+
+pub fn fail(code: u8, message: String) -> Failure {
+    Failure { code, message }
+}
+
+/// The bytes as text, or exit 1 saying `name` is not text.
+pub fn text(bytes: Vec<u8>, name: &str) -> Reply {
+    let size = bytes.len();
+    String::from_utf8(bytes).map_err(|_| fail(1, format!("{name} is not text ({size} bytes)")))
+}
+
+/// The lines as the output: one per line, each ended.
+pub fn lines(names: &[String]) -> String {
+    names.iter().map(|name| format!("{name}\n")).collect()
+}
+
+pub fn run(args: &[String]) -> ExitCode {
+    match read(args) {
+        Ok(out) => {
+            print!("{out}");
+            ExitCode::SUCCESS
+        }
+        Err(failure) => {
+            eprintln!("libfile: {}", failure.message);
+            ExitCode::from(failure.code)
+        }
+    }
+}
+
+fn read(args: &[String]) -> Reply {
+    let (shown, entry) = match args {
+        [path] => (path, ""),
+        [path, entry] => (path, entry.as_str()),
+        _ => return Err(fail(2, "usage: prw libfile <path> [<entry>]".into())),
+    };
+    let home = env::var("HOME").map_err(|_| fail(2, "HOME is not set".into()))?;
+    let caches = Caches::here(&home);
+    let real = fs::canonicalize(expand(shown, &home)).map_err(|_| fail(2, format!("no such file: {shown}")))?;
+    caches.check(&real, shown)?;
+    if real.is_dir() {
+        folder::read(&caches, &real, shown, entry)
+    } else if real.extension().is_some_and(|ext| ext == "jar") {
+        archive::read(&real, shown, entry)
+    } else if entry.is_empty() {
+        text(fs::read(&real).map_err(|why| fail(2, format!("{shown} could not be read: {why}")))?, shown)
+    } else {
+        Err(fail(2, format!("{shown} is not a jar or a folder: it has no entry {entry}")))
+    }
+}
+
+/// `path` with a leading `~/` as the home folder.
+fn expand(path: &str, home: &str) -> PathBuf {
+    match path.strip_prefix("~/") {
+        Some(rest) => Path::new(home).join(rest),
+        None if path == "~" => PathBuf::from(home),
+        None => PathBuf::from(path),
+    }
+}

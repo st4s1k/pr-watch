@@ -104,6 +104,8 @@ gh auth status --hostname "$host" >/dev/null 2>&1 \
 say "gh is logged in to $host"
 if [ $DMG = 1 ]; then
   command -v swiftc > /dev/null || fail "no swiftc to build the desktop app: xcode-select --install (or --no-dmg)"
+  command -v cargo > /dev/null || [ -x "${CARGO:-$HOME/.cargo/bin/cargo}" ] \
+    || fail "no cargo to build the desktop app's bin/prw: dev/setup.sh rust (or --no-dmg)"
 fi
 DIST=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-dist.XXXXXX")
 trap 'rm -f "$NOTES"; rm -rf "$DIST"' EXIT
@@ -170,7 +172,7 @@ if [ $DRY = 1 ]; then
   echo "  commit that as \"Release $VERSION\", tag it $VERSION$([ $DMG = 1 ] && echo ", build the DMG from it"), push the commit and the tag to $upstream"
   echo "  run gh release create $VERSION$([ $PRE = 1 ] && echo " as a pre-release (beta)")$([ $DMG = 1 ] && echo " as a draft") with these notes:"
   sed 's/^/    /' "$NOTES"
-  [ $DMG = 0 ] || echo "  attach the DMG and its .sha256 (gh release upload), then publish it (gh release edit)"
+  [ $DMG = 0 ] || echo "  attach the DMG, bin/prw (prw-$VERSION) and their .sha256 (gh release upload), then publish it (gh release edit)"
   exit 0
 fi
 "$PY" bin/update.py cut "$VERSION" > "$NOTES"
@@ -186,7 +188,8 @@ $2"
 }
 if [ $DMG = 1 ]; then
   dmg=$(build) || take_back "the desktop app did not build (the lines above)" "Fix it, or release with --no-dmg"
-  say "built $(basename "$dmg")"
+  prw="$DIST/prw-$VERSION"
+  say "built $(basename "$dmg") and $(basename "$prw")"
 fi
 git push --quiet --atomic "$remote" "HEAD:refs/heads/$branch" "refs/tags/$VERSION" \
   || take_back "the push failed" "If $upstream moved meanwhile: git pull --ff-only, then run it again"
@@ -197,7 +200,7 @@ create=(--title "$VERSION" --notes-file "$NOTES" --verify-tag)
 gh release create "$VERSION" "${create[@]}" || {
   attach="" beta=""                                # app installs see it only with its DMG
   [ $DMG = 0 ] || attach="
-  gh release upload $VERSION $dmg $dmg.sha256"
+  gh release upload $VERSION $dmg $dmg.sha256 $prw $prw.sha256"
   [ $PRE = 0 ] || beta=" --prerelease"             # by hand too: a beta, or every install takes it untested
   report "gh release create failed" "The tag is pushed; app installs wait for the release$([ $DMG = 1 ] && echo " and \
 its DMG"), and so do git checkouts that read the release list. Make it by hand with the commands bin/release.sh printed."
@@ -205,14 +208,14 @@ its DMG"), and so do git checkouts that read the release list. Make it by hand w
   gh release create $VERSION --notes-file <its section of CHANGELOG.md>$beta$attach"
 }
 if [ $DMG = 1 ]; then
-  gh release upload "$VERSION" "$dmg" "$dmg.sha256" || {
+  gh release upload "$VERSION" "$dmg" "$dmg.sha256" "$prw" "$prw.sha256" || {
     report "the DMG was not attached, so it is still a draft" "Attach it and publish it by hand, with the two commands \
 bin/release.sh printed."
     fail "the DMG was not attached, so $VERSION is still a draft; attach it and publish it by hand:
-  bin/build-app.sh --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256
+  bin/build-app.sh --version $VERSION && gh release upload $VERSION dist/$(basename "$dmg") dist/$(basename "$dmg").sha256 dist/prw-$VERSION dist/prw-$VERSION.sha256
   gh release edit $VERSION --draft=false"
   }
-  say "attached $(basename "$dmg") and its .sha256"
+  say "attached $(basename "$dmg"), $(basename "$prw") and their .sha256"
   gh release edit "$VERSION" --draft=false > /dev/null || {
     report "it is still a draft" "Publish it by hand: gh release edit $VERSION --draft=false"
     fail "$VERSION is still a draft; publish it by hand: gh release edit $VERSION --draft=false"

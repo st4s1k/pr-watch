@@ -3492,3 +3492,12 @@ shipped is in `CHANGELOG.md`.
   permission list never grows.
   Why: Fixing #108 was refused a handed rebase and sat idle an hour; Fixing #108 and #109 were refused
   `pr-watch-ctl.sh now`.
+- **PR Watch's commands in Rust are subcommands of one binary, `prw` (trial, 2026-10-19).** The source is `rust/` (one
+  cargo workspace, crate `prw`); `prw libfile <path> [<entry>]` is the first and replaced `bin/jarentry.py`. The
+  binary is `bin/prw` (built, never tracked): the app's build puts one signed file for both CPUs in it, a checkout
+  builds it with cargo or downloads the release's `prw-<tag>` (SHA-256 checked) in `./install.sh`. `libfile` reads a
+  file only inside six caches (Maven's and Gradle's jars, this checkout's `node_modules` and `.venv/lib`, Go's and
+  Cargo's), by real path, so no link or `..` leaves them. "This checkout" is the nearest folder up from the working
+  directory that holds `.git`. This does not reopen "PR Watch stays Python": the trial measures, the maintainer decides.
+  Why: the maintainer, 2026-10-19, "trial", after asking for PR Watch to assume only Git, GitHub, Jira and the tools it
+  runs on; a Maven-only jar reader gave a Gradle, npm, Go or Python repo nothing.

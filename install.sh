@@ -120,6 +120,14 @@ else echo "$out" | grep -v '^readable' >&2; fail "fix the repo names (owner/name
 say "state folder: $STATE"
 run mkdir -p "$STATE"
 
+# 4b. bin/prw: PR Watch's own commands in Rust (a session reads a pinned library's files with `prw libfile`): built
+#     here when cargo is, else the release's prebuilt. The app has its own. Never fails the install.
+if [ $IN_APP = 0 ]; then
+  if [ $DRY = 1 ]; then run "$PY" "$REPO_DIR/bin/update.py" prw
+  elif out=$("$PY" "$REPO_DIR/bin/update.py" prw 2>&1); then say "$out"
+  else say "WARNING: no bin/prw: sessions cannot read a library's files (install Rust: dev/setup.sh rust, or https://rustup.rs; then ./install.sh). $out"; fi
+fi
+
 # 5. LaunchAgent: starts bin/pr-watchd.py every 10 s (prwatch.TICK), also after a restart or reboot; a start checks
 #    only when a check is due, check_interval seconds after the end of the last one. Manual (check_interval 0): no
 #    check at load, and a start every 5 min (prwatch.UPDATE_TICK) that only looks for updates, so only Check now

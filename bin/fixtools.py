@@ -41,9 +41,9 @@ GH_NEVER = {"gh pr edit": ("--base", "-B")}           # options of an allowed gh
 # word, a teammate's comment could talk it into `auto-merge-on` or `shutdown` (the maintainer, 2026-10-13: limit it)
 CTL_WORDS = ("ack", "not-mine", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
              "report", "now")
-# PR Watch's reads and its thread steps, (script, its one command or "" for any): the reference repos, a file in a
-# dependency jar, the wait for a running build, the config, the PR's review threads and the resolving of one
-SCRIPTS = (("refs.py", ""), ("jarentry.py", ""), ("buildwait.py", ""), ("prwatch.py", "get"), ("watch-prs.py", "threads"),
+# PR Watch's reads and its thread steps, (script, its one command or "" for any): the reference repos, a file of a
+# pinned library, the wait for a running build, the config, the PR's review threads and the resolving of one
+SCRIPTS = (("refs.py", ""), ("prw", "libfile"), ("buildwait.py", ""), ("prwatch.py", "get"), ("watch-prs.py", "threads"),
            ("watch-prs.py", "resolve"))
 
 

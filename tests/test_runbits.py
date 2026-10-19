@@ -38,6 +38,7 @@ def named_scripts():
     found |= {"skills/" + path[len(top) + 1:] for path in starts for top in SKILLS
               if path.startswith(top + "/") and "*" not in path}
     found |= {f"bin/{name}" for name in reviews.OWN_STEPS if os.path.exists(os.path.join(BIN, name))}
+    found.discard("bin/prw")                           # built from rust/ (install.sh, the app's build), never tracked
     return sorted(found)
 
 

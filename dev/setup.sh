@@ -18,6 +18,7 @@
 # memory  Claude's memory notes for this clone: ~/.claude/projects/<the clone's path>/memory, a link to dev/memory
 # githooks core.hooksPath at dev/git-hooks, for every worktree: pre-commit refuses personal and
 #         company strings (tests/strings.sh), commit-msg drops Claude's Co-Authored-By and footer
+# rust    Rust (rustup, the minimal profile, both Mac targets): bin/prw, PR Watch's own commands in Rust, is built with it
 # check   gh logged in to origin's host, Claude Code logged in; for each one missing, the one command that fixes it
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
@@ -26,14 +27,14 @@ WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}
 FOLDERS="dev bugs fix bugfix park park-bugs queue queue-bugs release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
-PARTS="work state agent board hooks memory githooks check"
+PARTS="work state agent board hooks memory githooks rust check"
 missing=""                               # what this Mac still needs: one command a line
 
 say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,23p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,22p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
 
 work() {
@@ -162,6 +163,16 @@ githooks() {
   if [ "$(git -C "$REPO" config core.hooksPath)" = dev/git-hooks ]; then say "dev/git-hooks"
   else git -C "$REPO" config core.hooksPath dev/git-hooks && say "dev/git-hooks (set)"
   fi
+}
+
+rust() {
+  echo "Rust"
+  local cargo=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
+  if [ -x "$cargo" ]; then say "cargo: there"
+  elif curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path >/dev/null 2>&1; then say "cargo: installed by rustup, in $HOME/.cargo/bin"
+  else say "cargo: rustup failed (offline?)"; need "curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path"; return; fi
+  if "$(dirname "$cargo")/rustup" target add aarch64-apple-darwin x86_64-apple-darwin >/dev/null 2>&1; then say "targets: aarch64-apple-darwin and x86_64-apple-darwin"
+  else say "targets: not added"; need "$(dirname "$cargo")/rustup target add aarch64-apple-darwin x86_64-apple-darwin"; fi
 }
 
 check() {

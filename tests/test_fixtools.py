@@ -102,7 +102,7 @@ class FixedList(unittest.TestCase):
                         "gh run view 4711 --log-failed", "gh pr edit 199 --body-file /tmp/body.md",
                         "gh pr comment 199 --body-file /tmp/note.md",
                         f"{ctl} ack api 199", f"{ctl} reply api 199 f1 \"Fixed.\" --diff -", f"{refs} sync",
-                        f"'{APP}/jarentry.py' ~/.m2/repository/acme/lib.jar", f"'{APP}/prwatch.py' get reference_repos",
+                        f"'{APP}/prw' libfile ~/.m2/repository/acme/lib.jar", f"'{APP}/prwatch.py' get reference_repos",
                         f"'{APP}/watch-prs.py' threads api 199", f'"{APP}/watch-prs.py" resolve api PRRT_kwDOA1',
                         "~/.claude/skills/jira-ticket/jira-fetch.sh ABC-121",
                         "~/.claude/skills/writing-std/check.py /tmp/note.md"):

@@ -11,7 +11,7 @@ import sys
 from typing import TYPE_CHECKING
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from updates import appreleases, checkout, hold, jobwords, look, state, swap, whatsnew  # noqa: E402
+from updates import appreleases, checkout, hold, jobwords, look, prwbinary, state, swap, whatsnew  # noqa: E402
 from updates.apply import apply  # noqa: E402,F401
 from updates.auto import auto, retry  # noqa: E402,F401
 from updates.top import Top  # noqa: E402,F401  (what the top's parts must be: bin/updatetop.py, a test's own)
@@ -38,6 +38,8 @@ fetched_ref = checkout.fetched_ref
 # the desktop app: its version, where its releases are, its own CHANGELOG.md; a git remote's host and owner/repo
 app_version, app_upstream, own_changelog, upstream_of = appreleases.app_version, appreleases.app_upstream, \
     appreleases.own_changelog, appreleases.place
+# bin/prw, PR Watch's own commands in Rust: built with cargo, else the release's prebuilt (install.sh)
+get_prw = prwbinary.get
 # What's new: the release it last showed (the page's, else the one the last update came from)
 last_seen = whatsnew.last_seen
 

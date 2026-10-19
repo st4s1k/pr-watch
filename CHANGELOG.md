@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.193.1 · 2026-10-19
 
 ### A review that is still working is not shown as waiting for your answer
 - **Fixed** A review that is busy no longer shows "May be waiting for your answer" 3 minutes after its start. PR Watch

@@ -261,7 +261,8 @@ class MyTickets(unittest.TestCase):
         page.js("(t => { t.value = '  Both: Voided and Cancelled '; t.closest('.abox').querySelector('button').click(); })"
                 "(document.querySelector('.tkcard .abox textarea'))")   # Send: no process of its session runs here
         page.wait(f"({state} || '').trim().startsWith('Its session did not get your answer')")
-        why = "Its session did not get your answer: the session is gone: no process of it runs"
+        why = ("Its session did not get your answer: its session is gone: no process of it runs. PR Watch marks it ended "
+               "at its next check: then press Resume on its row and send your answer again")
         self.assertEqual(page.js(f"{state}.trim()"), why, "the messenger's why, on the row")
         page.wait(f"!!{card}.querySelector('.abox textarea')")
         self.assertEqual(page.js(f"[{card}.querySelector('.abox textarea').value, {card}.querySelector('.abwhy').textContent,"

@@ -279,7 +279,7 @@ def begin(config, repo_name, number, review, of, claimed, label, ids, labels, no
     start. One that takes the PR from a session of yours takes its ticket (bin/takeover.py: handover()). of: the PR's
     ticket (ticketsession.of_pr())."""
     import pushfixes                                      # here: it imports needsyou, which reads this module
-    ticket, (role, name) = of["key"], fixsession.started(of, repo_name, number) if of.get("fix") else (
+    ticket, (role, name) = of["key"], fixsession.started(config, of, repo_name, number) if of.get("fix") else (
         ROLE.format(label=label, repo=repo_name), session_name(config, label))
     branch, repo = devhands.branch_of(review), devhands.watched(config, repo_name)
     hands.ready(config, now)
@@ -305,6 +305,8 @@ def begin(config, repo_name, number, review, of, claimed, label, ids, labels, no
         raise
     takeover.handover(config, ticket, {"session": session, "name": name}, claimed.get("because") or takeover.NOBODY,
                       now)
+    if of.get("fix"):                                     # the story's session hears it started, and hands it the PR
+        fixsession.begun(config, of, repo_name, number, name)
     return where, session, name
 
 

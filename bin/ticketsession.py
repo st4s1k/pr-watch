@@ -50,6 +50,7 @@ import ticketkey  # noqa: E402
 import ticketroot  # noqa: E402
 import tiekey  # noqa: E402
 from core import files  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 FILE = "ticketsessions.json"                           # in the state folder
@@ -278,10 +279,26 @@ def record(config, ticket):
     return (read(config).get(ticket["key"]) if ticket["key"] else None) or {}
 
 
+def live(kept):
+    """A ticket's record while its session is not seen gone, else None."""
+    return kept if kept.get("session") and not kept.get("ended") else None
+
+
 def current(config, repo_name, number):
     """The PR's ticket's record while its session is not seen gone, else None."""
-    kept = record(config, of_pr(config, repo_name, number, selfreview.read(config, repo_name, number)))
-    return kept if kept.get("session") and not kept.get("ended") else None
+    return live(record(config, of_pr(config, repo_name, number, selfreview.read(config, repo_name, number))))
+
+
+def above(config, repo_name, number, review=None):
+    """{session, name} of the session the PR's other sessions answer to: its story's, which a story that builds by
+    itself keeps apart from the PR's own fix session (bin/fixsession.py); None while that one is gone or not
+    started. A private review's report goes to it and no further. review: the PR's, when given; else its record, else
+    what the first review's start printed (it has no record before its pass ends)."""
+    review = review or selfreview.read(config, repo_name, number) or \
+        files.read_json(selfreview.start_path(config, repo_name, number))
+    of = of_pr(config, repo_name, number, review)
+    kept = fixsession.story_session(config, of["ticket"]) if of.get("fix") else live(record(config, of))
+    return {"session": kept["session"], "name": kept.get("name")} if kept else None
 
 
 def unseen(config, repo_name, number):

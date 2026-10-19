@@ -54,6 +54,12 @@ prints the record's id.
 Why: the maintainer: sessions bring what went wrong, PR Watch owns how it travels; a question asked in a session's
 window ("should I tell the pr-watch session?") is one nobody reads.
 
+## Who you work with
+
+In private mode you answer to the story's session: the one self-start's `you answer to:` line names. Your problems go
+to it, with `<pr-watch-ctl.sh> report` as above: PR Watch delivers the report to that session and to no other. A
+review of someone else's PR has no story's session above it: its reviewer is your user.
+
 ## Private mode: a review of your own PR, nothing on GitHub
 
 The dashboard's My PRs page starts it ("Review your own PR ... in private mode"). The PR is the reviewer's own:

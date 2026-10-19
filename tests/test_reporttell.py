@@ -1,7 +1,8 @@
-"""A report a private review files (pr-watch-ctl.sh report) goes to the PR's ticket's session and to pr-watch-dev when
-one runs, one line each naming the record; any other report stays a record only (bin/reporttell.py, its words
-devtell.reported()). The maintainer, 2026-10-16: "and it in return communicates issues to you", "what can be automated
-should be automated". No sandbox: temporary folders, a fake session list and the send given."""
+"""A report a private review files (pr-watch-ctl.sh report) goes to the PR's story's session only, one line naming the
+record; any other report stays a record only (bin/reporttell.py, its words devtell.reported()). The maintainer,
+2026-10-16: "and it in return communicates issues to you", "what can be automated should be automated"; 2026-10-19:
+"it's a hierarchy", "review is out of your reach". No sandbox: temporary folders, a fake session list and the send
+given."""
 import json
 import os
 import shutil
@@ -68,27 +69,39 @@ class Told(unittest.TestCase):
     def tell(self, background=WINDOW):
         return reporttell.tell(self.config, background, "ea7258966106", TEXT, send=self.send, found=self.found)
 
-    def test_a_private_reviews_report_goes_to_its_ticket_session_and_to_pr_watch_dev(self):
+    def test_a_private_reviews_report_goes_to_its_storys_session_only(self):
         self.claim()
-        self.assertEqual(self.tell(), ["API-12", "pr-watch-dev"])
-        line = f"API-12 review of #107 reported: {TEXT} (record ea7258966106)"
-        self.assertEqual(self.sent, [
-            ("API-12", "/work/api", line),
-            ("pr-watch-dev", "/work/pr-watch",
-             line + " Answer API-12, the ticket's session, never the review: a review ends with its pass.")])
+        self.assertEqual(self.tell(), ["API-12"], "pr-watch-dev runs, and is not told")
+        self.assertEqual(self.sent, [("API-12", "/work/api",
+                                      f"API-12 review of #107 reported: {TEXT} (record ea7258966106)")])
 
-    def test_with_no_pr_watch_dev_only_the_ticket_session_hears_it(self):
+    def test_in_the_automatic_flow_the_report_goes_to_the_story_session_not_the_fix_session(self):
+        self.config["tickets"] = {"auto_build": True}
+        os.makedirs(os.path.join(self.config["state_dir"], "tickets"))
+        prwatch.write_json(os.path.join(self.config["state_dir"], "tickets", "starts.json"), {
+            "API-12": {"key": "API-12", "state": "started", "session": "id-impl", "name": "API-12 · Implementing"}})
+        fixer = session("API-12 · Fixing #107")
+        ticketsession.claim(self.config, "api#107", fixer, "test", T0, by="session")
+        self.found = [fixer, session("API-12 · Implementing", "/work/impl") | {"session": "id-impl"}]
+        self.assertEqual(self.tell(), ["API-12 · Implementing"])
+        self.assertEqual([(name, cwd) for name, cwd, _ in self.sent], [("API-12 · Implementing", "/work/impl")])
+
+    def test_the_first_reviews_report_finds_its_story_by_the_start_file_before_any_record_exists(self):
         self.claim()
-        self.found = [self.ticket]
+        os.remove(selfreview.record_path(self.config, "api", 107))
+        self.assertEqual(self.tell(), [], "no record and no start file: no ticket")
+        prwatch.write_json(selfreview.start_path(self.config, "api", 107),
+                           {"head": "1" * 40, "branch": "API-12-retry", "title": "Retry", "ticket": "API-12"})
         self.assertEqual(self.tell(), ["API-12"])
-        self.assertEqual([text for _, _, text in self.sent],
-                         [f"API-12 review of #107 reported: {TEXT} (record ea7258966106)"])
 
-    def test_a_reopened_private_review_is_one_too(self):
-        self.claim()
-        self.window(reviews.reopened_name("api", 107), private=True, kept="reopened.json")
-        self.assertEqual(reporttell.tell(self.config, reviews.reopened_name("api", 107), "ea7258966106", TEXT,
-                                         send=self.send, found=self.found), ["API-12", "pr-watch-dev"])
+    def test_a_story_session_that_is_not_started_is_not_above_the_fix_session(self):
+        self.config["tickets"] = {"auto_build": True}
+        os.makedirs(os.path.join(self.config["state_dir"], "tickets"))
+        starts = os.path.join(self.config["state_dir"], "tickets", "starts.json")
+        for state in ("ended", "starting", "failed"):
+            prwatch.write_json(starts, {"API-12": {"key": "API-12", "state": state, "session": "id-impl",
+                                                   "name": "API-12 · Implementing"}})
+            self.assertIsNone(ticketsession.above(self.config, "api", 107), state)
 
     def test_a_review_of_a_pr_no_ticket_session_made_sends_nothing(self):
         self.assertEqual(self.tell(), [])

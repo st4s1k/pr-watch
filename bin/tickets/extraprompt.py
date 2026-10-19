@@ -9,7 +9,9 @@ the skills load at the start (skillload.py). The one exception: a skill's step t
 word goes by PR Watch's switch for that step.
 The first prompt only names that file: a long text on tmux's command line would not start. A file, a skill or a text
 that is gone raises Gone: no start, and the ticket's row says which. The guard stays above them all: whatever they
-say, it refuses a merge, a push to main or another branch, and a write in your checkout."""
+say, it refuses a merge, a push to main or another branch, and a write in your checkout.
+A text with the reach "story" is for the story's session alone: the private reviews read instructions-shared.md, the
+same page without such texts (rules.py), never instructions.md."""
 from __future__ import annotations
 
 import os
@@ -20,6 +22,7 @@ from core import files  # noqa: E402
 from tickets import instructions  # noqa: E402
 
 FILE = "instructions.md"                               # in the ticket's folder, written at each start
+SHARED = "instructions-shared.md"                      # beside it: without the texts for the story's session alone
 TOP = ("# Your user's instructions\n\n"
        "They come on top of the {skill} skill and win over it, in this order: where two differ, the later one wins "
        "(a repo's own come after every repo's). That holds for a file, a text and a skill alike, and for the "
@@ -74,15 +77,24 @@ def page(state_dir: str, items: list, skill: str, at: str | None = None) -> str:
     return "\n".join(parts)
 
 
+def forget(target: str) -> None:
+    """A page of a start before goes."""
+    try:
+        os.remove(target)
+    except FileNotFoundError:
+        pass
+
+
 def write(state_dir: str, repo: str, folder: str, skill: str, at: str | None = None) -> str:
-    """At a start in `repo`: the instructions written to <folder>/instructions.md, and the sentence the first prompt
-    adds (LINE); "" with none for that repo, and an instructions.md of a start before goes. Raises Gone."""
-    target, picked = os.path.join(folder, FILE), chosen(instructions.items(state_dir), repo)
-    if not picked:
-        try:
-            os.remove(target)
-        except FileNotFoundError:
-            pass
-        return ""
-    files.write_text(target, page(state_dir, picked, skill, at))
-    return LINE.format(skill=skill, path=target)
+    """At a start in `repo`: the instructions written to <folder>/instructions.md, and without the texts for the
+    story's session alone to <folder>/instructions-shared.md (none left: no such file); the sentence the first prompt
+    adds (LINE); "" with none for that repo, and the pages of a start before go. Raises Gone."""
+    target, shared = os.path.join(folder, FILE), os.path.join(folder, SHARED)
+    picked = chosen(instructions.items(state_dir), repo)
+    everyone = [one for one in picked if one.get("reach") != instructions.STORY]
+    for kept, page_of in ((target, picked), (shared, everyone)):
+        if page_of:
+            files.write_text(kept, page(state_dir, page_of, skill, at))
+        else:
+            forget(kept)
+    return LINE.format(skill=skill, path=target) if picked else ""

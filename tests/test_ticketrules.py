@@ -19,6 +19,8 @@ from core import files  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
+import ticketsession  # noqa: E402
+import tiekey  # noqa: E402
 from tickets import extraprompt, read, rules, starts, work  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
@@ -42,13 +44,13 @@ class Rules(unittest.TestCase):
         os.makedirs(selfreview.folder(self.config, "api"))
 
     def started(self, story, record, rule=RULE):
-        """PR Watch's session on `story` as kept, and the instructions.md its start wrote (none with no rule)."""
+        """PR Watch's session on `story` as kept, and the instructions-shared.md its start wrote (none with no rule)."""
         files.write_json(starts.path(self.state), {story: dict({"state": "started", "repo": "api"}, **record)})
         folder = work.folder(self.state, record["key"])
         os.makedirs(folder, exist_ok=True)
         if rule:
-            files.write_text(os.path.join(folder, extraprompt.FILE), f"# Your user's instructions\n\n{rule}\n")
-        return os.path.join(folder, extraprompt.FILE)
+            files.write_text(os.path.join(folder, extraprompt.SHARED), f"# Your user's instructions\n\n{rule}\n")
+        return os.path.join(folder, extraprompt.SHARED)
 
     def start(self, branch="abc-11-retry", title="[ABC-11] Retry the upload"):
         """self-start's printout for PR 5."""
@@ -70,6 +72,21 @@ class Rules(unittest.TestCase):
                                                            "subtask": True}]})
         path = self.started("ABC-1", {"key": "ABC-1", "subtasks": ["ABC-12"]})
         self.assertEqual(rules.start_lines(self.state, "ABC-12", "api"), [rules.LINE.format(path=path)])
+
+    def test_a_review_reads_the_shared_rules_without_story_only_texts(self):
+        shared = self.started("ABC-11", {"key": "ABC-11"})
+        folder = os.path.dirname(shared)
+        files.write_text(os.path.join(folder, extraprompt.FILE), "# Your user's instructions\n\nTell a session above.\n")
+        said = self.start()
+        self.assertIn(rules.LINE.format(path=shared), said.splitlines())
+        self.assertNotIn(os.path.join(folder, extraprompt.FILE), said)
+
+    def test_a_private_reviews_start_names_the_session_it_answers_to(self):
+        self.assertNotIn("you answer to:", self.start(), "no session on the ticket")
+        row = {"session": "id-impl", "name": "ABC-11 · Implementing", "pid": 7}
+        ticketsession.claim(self.config, tiekey.of("ABC-11", "api"), row, "test", prwatch.clock(), by="session")
+        self.assertIn("you answer to: ABC-11 · Implementing, your story's session: your problems go to it with "
+                      "`pr-watch-ctl.sh report`", self.start().splitlines())
 
     def test_a_pr_no_ticket_session_made_has_no_line(self):
         self.assertNotIn("ticket's rules", self.start(), "no session on the ticket")

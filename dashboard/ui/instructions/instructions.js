@@ -3,7 +3,8 @@
 // a file, Add a skill, Add text, and the guard's line under it. The server keeps it (bin/tickets/instructions.py,
 // GET /api/tickets/instructions); each change acts at once (POST …/add, …/edit, …/remove), as Phone's switch does,
 // so it is never a change for Save. Edit and an Add open the editor in the row's place: where (ui/dropdown/), then
-// the path, the skill or the text; Save or Enter keeps it (a text: ⌘Enter), Cancel or Escape drops it, and one
+// the path, the skill or the text (a text also says who reads it: every session, or the story's session only); Save or
+// Enter keeps it (a text: ⌘Enter), Cancel or Escape drops it, and one
 // refused says why under it, as a × refused says it under the list. A file, skill or text that is gone is red on its
 // row, its why on hover: a start would stop on it; a repo no longer watched is grey, and an edit keeps it. On the
 // phone the list only shows: its changes answer on the Mac only. The box carries data-loaded once the list came. The
@@ -17,9 +18,10 @@ const instructionsList = (() => {
   const GUARD = "Never, whatever these say: merge, push to main or another branch, work in your checkout. A guard refuses those commands.";
   const MAC = "Change them on the Mac itself.", OFF = "No longer watched: it applies to no start.";
   const EVERY = "Every repo", FILE_HINT = "~/Notes/coding-rules.md";
+  const REACH = [["", "Every session reads it"], ["story", "Only the story's session"]];   // a text's reach (instructions.py)
   let answer = {items: [], repos: [], skills: []}, editing = null, error = "", box = null, busy = false, local = true;
   let sent = 0;                                          // the changes sent: a load asked before one is dropped
-  // editing: {id (null: a new one), kind, where, value}
+  // editing: {id (null: a new one), kind, where, value, reach (a text's: "" or "story")}
 
   const firstLine = text => (String(text || "").split("\n").find(line => line.trim()) || "").trim();
   const shown = item => item.kind === "skill" ? `${item.value}, loaded at the start` : item.kind === "text" ? firstLine(item.text) : item.value;
@@ -30,7 +32,7 @@ const instructionsList = (() => {
     const gone = item.gone ? " gone" : "", hover = item.gone || (item.kind === "text" ? item.text : item.value);
     const off = item.watched === false;
     return `<div class="irow" data-id="${item.id}"><span class="iw${off ? " off" : ""}"${off ? ` title="${OFF}"` : ""}>${esc(item.where || EVERY)}</span>`
-      + `<span class="ik">${KINDS[item.kind]}</span><span class="iv${gone}" title="${esc(hover)}">${esc(shown(item))}</span>`
+      + `<span class="ik">${KINDS[item.kind]}${item.reach === "story" ? " · story's session only" : ""}</span><span class="iv${gone}" title="${esc(hover)}">${esc(shown(item))}</span>`
       + (local ? `<button type="button" class="linkbtn" data-iedit="${item.id}">Edit</button>`
         + `<button type="button" class="linkbtn danger" data-iremove="${item.id}" aria-label="Remove ${esc(shown(item))}">×</button>` : "")
       + `</div>`;
@@ -52,6 +54,7 @@ const instructionsList = (() => {
       + valueField()
       + `<button type="button" class="small primary" data-isave${busy ? " disabled" : ""}>Save</button>`
       + `<button type="button" class="linkbtn" data-icancel>Cancel</button>`
+      + (editing.kind === "text" ? `<div class="ireach">${dropdown.box(dropdown.pairs(REACH), editing.reach || "", `data-ifield="reach" aria-label="Who reads it"`)}</div>` : "")
       + (error ? `<div class="err">${esc(error)}</div>` : "") + `</div>`;
   }
 
@@ -61,6 +64,7 @@ const instructionsList = (() => {
     const field = name => drawn.querySelector(`[data-ifield="${name}"]`);
     editing.where = field("where").value;
     if (field("value")) editing.value = field("value").value;
+    if (field("reach")) editing.reach = field("reach").value;
   }
 
   function draw() {
@@ -87,13 +91,13 @@ const instructionsList = (() => {
 
   function save() {
     keep();
-    const {id, kind, where, value} = editing;
-    send(id === null ? "add" : "edit", id === null ? {kind, where, value} : {id, where, value});
+    const {id, kind, where, value, reach} = editing, own = kind === "text" ? {reach: reach || ""} : {};
+    send(id === null ? "add" : "edit", id === null ? {kind, where, value, ...own} : {id, where, value, ...own});
   }
 
   function open(kind, item) {                           // the editor, for a new one of kind or for item
-    editing = item ? {id: item.id, kind: item.kind, where: item.where, value: item.kind === "text" ? item.text : item.value}
-      : {id: null, kind, where: "", value: ""};
+    editing = item ? {id: item.id, kind: item.kind, where: item.where, value: item.kind === "text" ? item.text : item.value,
+      reach: item.reach || ""} : {id: null, kind, where: "", value: "", reach: ""};
     error = ""; draw();
   }
 

@@ -81,6 +81,15 @@ class CardsKeepIt(unittest.TestCase):
         self.github.runs = [run("build", "failure", at="2026-10-08T15:10:00Z", sha="d" * 40)]
         self.assertEqual(self.read()["redSince"], "2026-10-08T14:02:00Z", "from the last check's cards")
 
+    def test_a_red_dependabot_run_never_turns_main_red(self):
+        self.github.runs = [run("build"), run("Dependabot", "failure")]
+        ci = self.read()
+        self.assertEqual((ci["state"], ci["failing"], ci["redSince"]), ("green", [], None))
+
+    def test_a_red_build_with_a_red_dependabot_run_names_only_the_build(self):
+        self.github.runs = [run("build", "failure"), run("Dependabot", "failure")]
+        self.assertEqual(self.read()["failing"], [failed("build")])
+
     def test_a_failed_read_of_main_leaves_the_cards_read(self):
         self.github.failure = "HTTP 502"
         ci = self.read()

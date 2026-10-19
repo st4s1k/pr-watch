@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failed Dependabot job no longer turns a repo's main red
+
+- **Fixed** A repo's dot on the Repos list no longer turns red when a Dependabot job fails. Those jobs are dependency
+  upkeep, not main's build. "Main went red" and "red since" follow the build checks only.
+
 ## v1.197.0 · 2026-10-19
 
 ### A reference repo change after the private review makes the PR not ready, and a short pass checks it

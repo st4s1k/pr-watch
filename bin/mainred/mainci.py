@@ -12,7 +12,7 @@ cards as "mainCi":
 One read per repo: the check runs on the default branch's newest commit, GitHub's latest of each name. A plain REST
 read through the reader the cards' read gives (its gh), so it goes with the ETag of its last answer
 (bin/core/ghreads.py): an unchanged main costs no rate. A read that fails keeps the last state and says so (error).
-Commit statuses (the older API) are not read, nor the repo's Stale main check, as on the cards.
+Commit statuses (the older API) are not read, nor the repo's Stale main check, as on the cards, nor Dependabot's jobs (dependency upkeep, not main's build).
 """
 from __future__ import annotations
 
@@ -27,6 +27,8 @@ Reader = Callable[..., Any]                            # gh(host, *args): GitHub
 
 RUNS = ("[.check_runs[] | {name: .name, status: .status, conclusion: .conclusion, url: .details_url, sha: .head_sha, "
         "started: .started_at, completed: .completed_at}]")
+NOT_MAINS = (checkstate.STALE_MAIN, "dependabot")      # checks that are not main's build: Dependabot's upkeep jobs (their
+#                                                        run's event, `dynamic`, is not in the check-runs read: the name)
 PER_PAGE = 100                                         # check runs on one commit: no repo has more
 UNREAD = {"state": "unknown", "sha": None, "commit": None, "failing": [], "running": 0, "redSince": None,
           "readAt": None}
@@ -49,7 +51,7 @@ def red_since(state: str, failing: List[Dict[str, Any]], before: Optional[Mappin
 
 def of(runs: List[Dict[str, Any]], before: Optional[Mapping[str, Any]], now: str) -> Ci:
     """Main's CI from its check runs as read now (ask()); before: the last check's (None: not read yet)."""
-    runs = [run for run in runs if str(run.get("name") or "").strip().lower() != checkstate.STALE_MAIN]
+    runs = [run for run in runs if str(run.get("name") or "").strip().lower() not in NOT_MAINS]
     states = [(checkstate.of(run), run) for run in runs]
     failing = sorted(({"name": run.get("name"), "url": run.get("url"), "at": run.get("completed") or now}
                       for state, run in states if state == "red"), key=lambda check: check["at"])

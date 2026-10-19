@@ -33,6 +33,8 @@ The dot before each repo's name is main's own checks, on its newest commit:
 - **Blue**: they still run. A click opens the commit's checks, to watch them run.
 - **A grey ring**: not read yet, or main has no checks. A click opens nothing.
 
+Dependabot's jobs and the Stale main check do not count: a failed Dependabot job never turns the dot red.
+
 On a phone, a tap shows what the dot means, and a second tap opens its page. When a read of GitHub
 fails, the dot keeps its last colour and its words say when it was last read.
 

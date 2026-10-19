@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed three failing tests in test_server
+
+- **Fixed** Nothing changes for you, only tests. Three `test_server` tests failed since v1.177.2 because features had changed.
+- **Fixed** `test_support_details_come_from_support_json` failed alone: setup's `gh` call saves a Python cache in the sandbox. The read-only check now ignores that cache.
+- **Fixed** The Auto-fix card test now turns Enable Auto-fix off first, as it is on by default. It reads only its own PR's key in `autofix.json`.
+- **Fixed** The repo-down test now ages the pause past one minute, as a shorter drop shows nothing.
+
 ## v1.191.0 · 2026-10-19
 
 ### PR Watch sees a build of any tool, and its sessions wait for one safely

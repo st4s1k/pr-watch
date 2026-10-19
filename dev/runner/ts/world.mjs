@@ -59,9 +59,12 @@ export const firstLine = (text) => text.split('\n').find((l) => l.trim()) ?? ''
 // own Pause holds it, the top line's still does
 export const noRunner = (f) => ({ ...f, pauses: '' })
 
-const SLEPT = 'import time; c = time.clock_gettime; print(int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
+// Linux has no CLOCK_UPTIME_RAW: its CLOCK_BOOTTIME counts sleep and CLOCK_MONOTONIC does not (the Mac's two, the other way)
+const SLEPT = 'import time; c = time.clock_gettime; ' +
+  'print(int(c(time.CLOCK_BOOTTIME) - c(time.CLOCK_MONOTONIC)) if hasattr(time, "CLOCK_BOOTTIME") ' +
+  'else int(c(time.CLOCK_MONOTONIC) - c(time.CLOCK_UPTIME_RAW)))'
 
-// Seconds this Mac's clocks slept since it started: Python's clock that counts sleep minus the one that does not
+// Seconds this Mac's (or Linux's) clocks slept since it started: Python's clock that counts sleep minus the one that does not
 // (node's own clocks all count it: its hrtime is the Mac's continuous clock); null when Python failed. Both count dark
 // wake as awake. The watchdog reads it
 export const clocksSlept = () => {

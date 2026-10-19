@@ -71,6 +71,7 @@ export const view = {
   open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then
   picks: { ...FIRST_PICKS } as Picks,
   previews: {} as Previews,           // each queue's pause here under the pointer (queuehit.tsx), as a row of its own
+  hovers: {} as Previews,             // each queue's item whose title is under the pointer: drawn whole (queuehit.tsx)
   chart: 'week' as Chart,             // the Usage card's: the week or the day
   lastWheel: -Infinity,               // when the wheel last moved a list: a row at most every STEP_MS
   laid: null as Node | null,          // the board as last drawn, `laidCols` wide: where a wheel tick lands

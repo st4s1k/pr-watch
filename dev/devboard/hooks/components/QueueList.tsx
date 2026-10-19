@@ -12,14 +12,17 @@
 // make as a row of its own right before that item (the maintainer, 2026-10-14: "insert the preview as a new row in the
 // queue, visually, so that it doesn't overlap with a real queue item"); a click places it (input.ts), and the line
 // stands right before that item as a Pause's ("‖ Paused here by you", the rest a faded amber); with the
-// pointer on its ‖ it reads "✕ Remove pause" and a click takes it away. Not on the item being built: it has started
+// pointer on its ‖ it reads "✕ Remove pause" and a click takes it away. Not on the item being built: it has started.
+// With the pointer on an item's title (the maintainer, 2026-10-19: "I want to see the full text on hover for an item in
+// the queue, I see only ... at the end of the line"), its row unfolds to the whole title, wrapped under it, the rows
+// below a line or more down; away, it folds back to one line cut with …
 import { faintAt, type Cut } from '../forecast.ts'
 import type { BoardData, QueueItem } from '../model.ts'
 import type { LaneDef } from '../lanes.ts'
 import { fileLink } from '../links.ts'
 import { LISTS, queueCuts, type QueueKey } from '../lists.ts'
 import { hex } from '../palette.ts'
-import { cut, pad, padStart, width as textWidth, type Seg, type TextSeg } from '../text.ts'
+import { cut, pad, padStart, width as textWidth, wrap, type Seg, type TextSeg } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import { drawing } from '../ui/context.ts'
 import { LAYER } from '../ui/layers.tsx'
@@ -29,7 +32,7 @@ import { List, type ListProps, type PickProps } from '../ui/List.tsx'
 import { chip, kindSeg, spinner } from '../ui/segs.ts'
 
 type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; items: QueueItem[]; empty: string; lines?: Cut[]
-  paused?: string; preview?: string }
+  paused?: string; preview?: string; hover?: string }
 
 // Whose list: what its pause line says stops
 const RUNNER: Record<QueueKey, string> = { queue: 'the runner', bugs: 'the bug runner', tools: 'the tools runner' }
@@ -66,17 +69,27 @@ export const partsNote = (i: QueueItem) =>
 // How an item under a line looks: dim under the window's, dim grey (fainter) under the week's
 const FADE: Record<Cut['faint'], Partial<TextSeg>> = { window: { d: true }, week: { d: true, c: 'inactive' } }
 
-function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null) {
+// The columns an item's title has: the card's, less its number, its tag and its parts note
+const titleRoom = (i: QueueItem, iw: number, kindW: number) =>
+  Math.max(1, iw - kindW - 2 - 4 - (partsNote(i) ? textWidth(partsNote(i)) + 2 : 0))
+
+// Its title's lines: one, cut with …; the one under the pointer (<hover>) whole, wrapped to its room
+const titleLines = (i: QueueItem, iw: number, kindW: number, hover?: string) =>
+  !i.building && i.title === hover ? wrap(i.title, titleRoom(i, iw, kindW)) : [cut(i.title, titleRoom(i, iw, kindW))]
+
+function itemLine(list: string, i: QueueItem, k: number, n: number, iw: number, kindW: number, faint: Cut['faint'] | null, hover?: string) {
   const fade = faint ? FADE[faint] : null
   const kindSegment: TextSeg = i.building ? { t: pad(BUILDING, kindW), c: 'permission' }
     : fade ? { t: pad(tagWords(i), kindW), ...fade } : { ...kindSeg(i.size, i.kind), t: pad(tagWords(i), kindW) }
   const note = partsNote(i)
   const right: TextSeg[] = note ? [{ t: note + '  ', d: true }, kindSegment] : [kindSegment]
   const lead: Seg[] = i.building ? [{ t: ' ' }, spinner('spin-' + list), { t: '  ' }] : [{ t: padStart(String(n), 2) + '  ', d: true }]
-  const text = cut(i.title, Math.max(1, iw - kindW - 2 - 4 - (note ? textWidth(note) + 2 : 0)))
+  const [text = '', ...more] = titleLines(i, iw, kindW, hover)
   const name: Seg = i.building ? { key: 'shine-' + list, columns: textWidth(text), draw: { kind: 'shimmer', text, live: true } }
-    : { t: i.title, href: fileLink(i.spec), ...fade }
-  return <Line key={list + k} width={iw} segs={[...lead, name]} right={right} />
+    : { t: more.length ? text : i.title, href: fileLink(i.spec), ...fade }
+  const first = <Line key={list + k} width={iw} segs={[...lead, name]} right={right} />
+  return more.length ? [first, ...more.map((t, m) => <Line key={list + k + '-' + m} width={iw} segs={[{ t: '    ' }, { t, href: fileLink(i.spec), ...fade }]} />)]
+    : first
 }
 
 // "── window resets 03:50 · ≈ 6 % left ─────", "── the week runs out here · resets Mon 08:00 ─────": dim, the card's width;
@@ -106,17 +119,17 @@ const fadedAmber = () => hex(drawing().palette.warningLo)
 
 // The queue's own hit layer over its rows (queuehit.tsx), keyed as the list card's (input.ts knows the list by it), with
 // what each row shown is: its "pause here" lives in it
-function hitLayer(list: QueueKey, rows: QueueRow[], paused?: string, preview?: string) {
+function hitLayer(list: QueueKey, rows: QueueRow[], paused?: string, preview?: string, hover?: string) {
   const { Box, Client } = drawing().el
   return (
     <Box key={LAYER + list} position="absolute" top={0} left={0} right={0} bottom={0}>
-      <Client key={'hit-' + list} module="../queuehit.tsx" props={{ rows, ...(paused ? { paused } : {}), ...(preview ? { preview } : {}) }}
+      <Client key={'hit-' + list} module="../queuehit.tsx" props={{ rows, ...(paused ? { paused } : {}), ...(preview ? { preview } : {}), ...(hover ? { hover } : {}) }}
         width="100%" height="100%" />
     </Box>
   )
 }
 
-function QueueList({ list, title, items, lines = [], paused, preview, ...card }: QueueListProps) {
+function QueueList({ list, title, items, lines = [], paused, preview, hover, ...card }: QueueListProps) {
   const iw = inside(card.width)
   const entries: Entry[] = items.map((item, at) => ({ item, at }))
   for (const c of [...lines].reverse()) entries.splice(c.at, 0, { line: c })   // the later first: places stay right
@@ -125,10 +138,13 @@ function QueueList({ list, title, items, lines = [], paused, preview, ...card }:
   const kindW = Math.max(0, ...items.map((i) => textWidth(i.building ? BUILDING : tagWords(i))))   // all: no jump as it scrolls
   return <List list={list} title={title} items={entries} words={() => [counts(items)]} status={queueStatus(items)} {...card}
     row={(e, _, k) => 'line' in e ? cutLine(list, e.line, k, iw, numbers[e.line.at] || 0)
-      : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at))}
-    hit={(shown) => hitLayer(list, shown.map((e): QueueRow => ('line' in e ? (e.line.pause ? { pause: true }
-      : e.line.preview ? { preview: items[e.line.at]!.title } : {})
-      : e.item.building ? {} : { item: { n: numbers[e.at] || 0, title: e.item.title } })), paused, preview)} />
+      : itemLine(list, e.item, k, numbers[e.at] || 0, iw, kindW, faintAt(lines, e.at), hover)}
+    hit={(shown) => hitLayer(list, shown.flatMap((e): QueueRow[] => {
+      if ('line' in e) return [e.line.pause ? { pause: true } : e.line.preview ? { preview: items[e.line.at]!.title } : {}]
+      if (e.item.building) return [{}]
+      const item = { n: numbers[e.at] || 0, title: e.item.title }
+      return [{ item }, ...titleLines(e.item, iw, kindW, hover).slice(1).map((): QueueRow => ({ item, more: true }))]
+    }), paused, preview, hover)} />
 }
 
 // A lane's queue: its list, its title, what it says when empty

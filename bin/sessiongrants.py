@@ -10,6 +10,8 @@ Why: on 2026-10-16, under v1.174.12, a ticket's fix session started before v1.17
 words were fixed in its --settings at its launch, so the change it was handed could not be marked done. Under
 v1.174.6, a story's session started under v1.174.5 was refused a comment on its own subtask: its launch had no Jira
 keys.
+Why: on 2026-10-19, under v1.182.0, a ticket's own session fixing its PR (API-4814 · Fixing #107) was refused
+`change-done` after v1.175.0: only Auto-fix's session got the words; the ticket's got Jira keys alone.
 """
 import os
 import sys
@@ -28,10 +30,11 @@ from tickets import api as tickets  # noqa: E402
 
 def held_now(config):
     """{session id: what it holds now} of each of PR Watch's sessions that runs: Auto-fix's, its words; the one on a
-    ticket, its family's keys."""
+    ticket, its family's keys and the same words (it fixes its PR too)."""
     fixers = {kept["session"]: {"ctl_words": list(fixtools.CTL_WORDS)} for kept in devstart.read(config).values()
               if kept.get("state") == "started" and kept.get("session")}
-    return {**fixers, **{record["session"]: {"jira_keys": family(config, story, record)}
+    return {**fixers, **{record["session"]: {"jira_keys": family(config, story, record),
+                                                         "ctl_words": list(fixtools.CTL_WORDS)}
                          for story, record in tickets.started(config["state_dir"]).items()
                          if record.get("session") and record.get("key")}}
 

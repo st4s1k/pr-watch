@@ -4,8 +4,8 @@
 // docs sweep's: docsweepworld.mjs; the shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools
 // runner's: toolsworld.mjs.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, statSync,
-  writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, renameSync,
+  statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fileStamp, ymdhm } from '../../devboard/hooks/reader/clock.ts'
@@ -198,7 +198,8 @@ const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
 export function folders(env = process.env) {
   const s = join(T, 'state')
   const repo = env.PR_WATCH_REPO || dirname(T)
-  const w = env.PR_WATCH_WORK || join(dirname(repo), 'pr-watch-work')   // the work folders, together beside the clone
+  const w0 = env.PR_WATCH_WORK || join(dirname(repo), 'pr-watch-work')   // the work folders, together beside the clone
+  const w = existsSync(w0) ? realpathSync(w0) : w0   // setup.sh's link to pr-watch-work.noindex: the real folder, always
   const work = (name) => join(w, name)               // every work folder: dev, bugs, fix, bugfix, ship, tools ...
   const lane = env.LANE ?? ''
   const bugs = lane === 'bugs'

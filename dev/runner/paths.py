@@ -20,7 +20,9 @@ import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the tools root: <clone>/dev
 REPO = os.environ.get("PR_WATCH_REPO") or os.path.dirname(ROOT)       # the pr-watch clone
-WORK = os.environ.get("PR_WATCH_WORK") or os.path.join(os.path.dirname(REPO), "pr-watch-work")   # the work folders
+# the work folders; setup.sh keeps them in pr-watch-work.noindex (Spotlight skips it) with pr-watch-work a link to it, so
+# the real path is taken: the same answer through the link and through the folder
+WORK = os.path.realpath(os.environ.get("PR_WATCH_WORK") or os.path.join(os.path.dirname(REPO), "pr-watch-work"))
 USAGE = os.path.join(ROOT, "usage")
 STATE = os.path.join(ROOT, "state")
 os.makedirs(STATE, exist_ok=True)                   # a fresh folder has none: git keeps no state

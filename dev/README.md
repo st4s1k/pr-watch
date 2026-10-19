@@ -6,7 +6,8 @@ from any github host or machine, so pr-watch-tools has to become part of the rep
 where the clone is (`runner/paths.py`, `runner/ts/world.mjs`): the tools root is the clone's `dev/`, and each work
 folder is `work(<name>)`, together in `../pr-watch-work/` beside the clone (dev, bugs, fix, bugfix, park, park-bugs,
 queue, queue-bugs, release, ship, test, tools; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
-another place.
+another place. `setup.sh` keeps them really in `pr-watch-work.noindex` (Spotlight skips that name; the maintainer,
+2026-10-19: "yes") with `pr-watch-work` a link to it; both paths name the same folders.
 
 ## Continue on another Mac
 

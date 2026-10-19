@@ -4,7 +4,8 @@
 # missing or points elsewhere, and says what it did.
 #   dev/setup.sh              every part below
 #   dev/setup.sh <part>...    only those
-# work    the work folders, together in pr-watch-work beside the clone (PR_WATCH_WORK names another place), each a
+# work    the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in
+#         .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a
 #         worktree of this clone at origin/main: dev, bugs, fix, bugfix, park, park-bugs, queue, queue-bugs, release,
 #         ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
 # state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json, .test-later) where it has none. A
@@ -25,7 +26,7 @@
 set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
 REPO=$(dirname "$T")                     # the clone
-WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}
+WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}   # the link; the folders are really in $WORK.noindex
 FOLDERS="dev bugs fix bugfix park park-bugs queue queue-bugs release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
@@ -36,11 +37,35 @@ say() { echo "  $*"; }
 need() { missing="$missing$1"$'\n'; }
 
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
-for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,24p' "$0"; exit 2 ;; esac; done
+for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,25p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
+
+# Spotlight indexed the builds' and tests' files (2026-10-19: disk at 590 MB/s): the folders live in <WORK>.noindex, WORK
+# is a link to it. A real WORK folder is moved once, while no runner builds (STOPPED, or a Mac that never ran them).
+noindex() {
+  local real="$WORK.noindex"
+  if [ -L "$WORK" ]; then
+    if [ "$(readlink "$WORK")" = "$real" ]; then return 0; fi
+    say "pr-watch-work: a link elsewhere ($(readlink "$WORK")): left as it is"; return 0
+  fi
+  if [ -d "$WORK" ]; then
+    if [ -e "$real" ]; then say "pr-watch-work: $real is there too: left as it is, merge them by hand"; return 1; fi
+    if [ ! -e "$T/state/STOPPED" ] && [ -e "$T/state/queue.log" ]; then
+      say "pr-watch-work: moves at the next setup.sh with the runners stopped"; return 1
+    fi
+    mv "$WORK" "$real" || { say "pr-watch-work: the move failed"; return 1; }
+    ln -s "$real" "$WORK"
+    local wt
+    for wt in "$real"/*/; do [ -e "${wt}.git" ] && git -C "$REPO" worktree repair "${wt%/}" >/dev/null 2>&1; done
+    say "pr-watch-work: moved to $real, with a link in its place"
+    return 0
+  fi
+  mkdir -p "$real" && ln -s "$real" "$WORK" && say "pr-watch-work: made in $real, with a link"
+}
 
 work() {
   echo "Work folders, in $WORK"
+  noindex || return 0
   git -C "$REPO" fetch -q origin 2>/dev/null || say "no fetch from origin (offline?): the folders start at the origin/main this clone has"
   local name dir
   for name in $FOLDERS; do

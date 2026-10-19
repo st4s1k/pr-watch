@@ -2131,6 +2131,24 @@ class Components(ReadOnly):
         self.assertEqual(style("#toast", "boxShadow")[0], "none")
         self.assertEqual(page.errors(), [])
 
+    def test_out_of_scope_criteria_sit_under_a_closed_fold_of_their_own(self):
+        """Item: "A My PRs card's criteria fold hides the out-of-scope ones under a fold of their own". Two met and
+        three out of scope draw two rows and a closed fold "3 out of scope" holding the three; the summary is the same;
+        with every row out of scope the fold is still closed; with none out of scope there is no fold."""
+        page = self.dashboard()
+        met = [{"ac": str(n), "says": f"Met {n}", "verdict": "met"} for n in (1, 2)]
+        out = [{"ac": str(n), "says": f"Out {n}", "verdict": "out of scope"} for n in (3, 4, 5)]
+        def drawn(rows):
+            pr = {"review": {"acs_from": "Acceptance criteria", "acs_numbered": True, "acs": rows}}
+            return page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = criteriaUi.html({json.dumps(pr)});"
+                           " const f = d.querySelector('details.acout');"
+                           " return [[...d.querySelectorAll('.acrow')].filter(e => !e.closest('details')).length,"
+                           " f ? [f.querySelector('summary').textContent, f.open, f.querySelectorAll('.acrow').length] : null,"
+                           f" criteriaUi.words({json.dumps(pr)})]; }})()")
+        self.assertEqual(drawn(met + out), [2, ["3 out of scope", False, 3], "AC <b>2</b> of 5 met · 3 out of scope"])
+        self.assertEqual(drawn(out)[:2], [0, ["3 out of scope", False, 3]])
+        self.assertEqual(drawn(met)[:2], [2, None])
+
     def test_a_cards_findings_come_critical_first_with_the_tickets_criteria_folded_under_them(self):
         """Item: "The first private review goes through the ticket criterion by criterion, critical first". The word
         counts the critical ones ("2 findings · 1 critical"), a critical finding comes first with its word, and the
@@ -2197,7 +2215,7 @@ class Components(ReadOnly):
         self.assertEqual(long["lines"], [["1"], ["Observability", "requirements"]], "past 9em: between its words")
         self.assertLessEqual(float(long["column"][:-2]), 9 * long["em"] + 1)
         self.assertEqual(len(long["lefts"]), 1)
-        self.assertEqual([state["unflush"] for state in drawn.values()], [[], [], []], "every verdict flush right, as before")
+        self.assertEqual([state["unflush"] for state in drawn.values()], [[], [], [], []], "every verdict flush right, as before")
         self.assertEqual(page.errors(), [])
 
     def test_a_cards_criteria_are_named_as_the_ticket_names_them_and_none_is_said(self):

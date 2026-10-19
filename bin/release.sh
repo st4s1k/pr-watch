@@ -147,7 +147,16 @@ else
   say "taking the README pictures: $pictures"
   mkdir "$PICTURES"
   log=$(mktemp "${TMPDIR:-/tmp}/pr-watch-pictures.XXXXXX")
-  PICTURES=$PICTURES VERSION=$VERSION bash -c "$pictures" > "$log" 2>&1 || {
+  take_pictures() { PICTURES=$PICTURES VERSION=$VERSION bash -c "$pictures" > "$log" 2>&1; }
+  take_pictures || {
+    # a busy Mac can make Chrome miss one call (tests/browser.py): one more try, for that and nothing else
+    if grep -qE "Chrome did not answer in time|Chrome stopped answering" "$log"; then
+      say "Chrome did not answer: taking the pictures again"
+      take_pictures
+    else
+      false
+    fi
+  } || {
     tail -5 "$log" >&2
     fail "the README pictures failed: no release. Fix what their log says ($log), or release with --no-pictures"
   }

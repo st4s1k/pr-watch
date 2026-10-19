@@ -20,6 +20,9 @@ each, for the dev board's Errors card (runner/errorstore.py, state/errors.json).
   errorwatch.py --list                  every record kept, newest first, with where it is now, as JSON
   errorwatch.py --clear ID              that record's finished entries out of the store; prints how many
   errorwatch.py --clear-done            every finished entry out of the store; prints how many
+  errorwatch.py --clear-shown ID…       the board's × and Clear done: those records' decided entries out of the store,
+                                        as the board saw them finished (it also follows fixes landed from the cloud or
+                                        by hand, devboard reader/landed.ts, which this store cannot see); prints how many
 
 The runner depends on PR Watch, never the other way (the maintainer: "it's important that PR Watch doesn't depend on
 devboard, devboard is for development only"): it uses PR Watch's public command, pr-watch-ctl.sh `errors --json` and
@@ -232,6 +235,11 @@ def main(argv, now=None):
             untake(args, now)
         elif cmd == "--list":
             print(json.dumps(errorstore.listing(errorstore.load(), log_lines(), requeued.requeues())))
+        elif cmd == "--clear-shown":
+            kept = errorstore.load()
+            n = errorstore.clear_shown(kept, args)
+            errorstore.save(kept)
+            print(n)
         elif cmd == "--clear-done" or (cmd == "--clear" and args):
             kept = errorstore.load()
             n = errorstore.clear(kept, log_lines(), args[0] if cmd == "--clear" else None, requeued.requeues())

@@ -230,3 +230,10 @@ def clear(entries, log, i=None, requeued=()):
     drop = {(r["id"], r.get("taken")) for r in listing(entries, log, requeued) if r["done"] and i in (None, r["id"])}
     entries[:] = [e for e in entries if (e["id"], e.get("taken")) not in drop]
     return len(drop)
+
+
+def clear_shown(entries, ids):
+    """Records <ids>' decided entries out of the store, on the board's word that they are finished; how many."""
+    before = len(entries)
+    entries[:] = [e for e in entries if not (e["id"] in ids and e.get("outcome"))]
+    return before - len(entries)

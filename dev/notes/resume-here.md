@@ -1,5 +1,9 @@
 # Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
 
+- 17:55 #108 PUSHED at 6097c0b. The push word reached Fixing #108 ~20 min late, only through the hook, naming no
+  commit (patch id 8d0e5c3 confused it). Proposed bug to the maintainer (no answer yet): the push word goes at once
+  and names the commit to push. #109 runs its tests, then h2 and push on PR Watch's word.
+
 - #108: PR Watch gave the push word at 17:32 (fixpush.json offered = patch id 8d0e5c3, NOT a commit), but its
   actions.log has no "told to push" line and Fixing #108 sits idle at 6097c0b; GitHub 07fa0e4. Told API-4664 so
   (17:50); it asked Fixing #108 whether the word arrived and sends me the exact answer. If lost: queue a bug

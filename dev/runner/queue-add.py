@@ -69,29 +69,37 @@ def flakes_parked():
     return any("**" + t in x for t in PARK_UNTIL for x in texts)
 
 
-RUN_SH = os.path.join(paths.REPO, "tests", "run.sh")
+STRINGS_SH = os.path.join(paths.REPO, "tests", "strings.sh")
+
+
+def strings_pattern():
+    """The pattern of tests/strings.sh, the check the commit hook and the suite run: read from it, so the two never differ."""
+    try:
+        with open(STRINGS_SH) as f:
+            return next((m.group(1) for m in map(lambda l: re.search(r'git grep \$mode -n -i -E "([^"]+)"', l), f) if m), None)
+    except OSError:
+        return None
 
 
 def scrub(text):
-    """(text, how many): each personal or company string of tests/run.sh's check ("no personal or company strings in
-    tracked files") put as "…": an item lands in WORK.md, which that check reads (2026-10-06: queued items quoting a
-    repo's name failed v1.87.5's suite). The pattern is read from run.sh itself, so the two never differ."""
-    try:
-        found = next((m.group(1) for m in map(lambda l: re.search(r'git grep -n -i -E "([^"]+)"', l), open(RUN_SH)) if m), None)
-    except OSError:
-        found = None
+    """(text, how many): the strings of that check put out of the item, as it lands in WORK.md, which the check reads
+    (2026-10-06: queued items quoting a repo's name failed a suite; 2026-10-19: the bug runner's queue commit was refused
+    for a home path and a team repo's name and it sat idle two days). A home path becomes ~, a team repo "team-repo"."""
+    found = strings_pattern()
     if not found:
         return text, 0
-    count = 0
+    text, count = re.subn(r"/Users/[^/\s`'\"]+", "~", text)    # a home path whatever the user, before the words are looked at
+    done = 0
 
     def mark(m):                                          # the pattern's edges (the bare user id's) stay as they were
-        nonlocal count
-        count += 1
+        nonlocal done
+        done += 1
         word = m.group(0)
         lead = len(word) - len(word.lstrip("()[]{},;:. '\"/-"))
         tail = len(word) - len(word.rstrip("()[]{},;:. '\"/-"))
-        return word[:lead] + "…" + word[len(word) - tail:]
-    return re.sub(found, mark, text, flags=re.I | re.M), count
+        return word[:lead] + ("…" if re.search(r"\d", word) else "team-repo") + word[len(word) - tail:]
+    text = re.sub(found, mark, text, flags=re.I | re.M)
+    return text, count + done
 
 
 def main():
@@ -133,4 +141,5 @@ def main():
         print("wrote", out)
 
 
-main()
+if __name__ == "__main__":
+    main()

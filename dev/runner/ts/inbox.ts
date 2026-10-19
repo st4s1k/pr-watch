@@ -20,6 +20,7 @@ export type InboxWorld = {
   commitQueue(message: string): string              // WORK.md committed there: its sha, '' when it could not
   takeInbox(files: string[]): void                  // those inbox files moved to done/: their change is on main
   say(line: string): void                           // a queue.log line
+  queueError?(): string                             // why the last queueTree or commitQueue failed, '' when it did not
 }
 
 // What a pass took: the commit the next item builds on, and the inbox files in it (none when nothing changed)
@@ -41,7 +42,7 @@ const REFUSED = /^not (queued|dropped): /           // a file inbox-apply.py did
 // commit's first word (the tools runner's: work.md)
 export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Taken {
   const none = { commit, files: [] }
-  if (!w.queueTree(commit)) return none
+  if (!w.queueTree(commit)) return sayOnce(w, 'inbox not applied', none)
   const applied = w.applyInbox()
   if (!applied.ok) w.say('  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)')
   const lines = applied.out.split('\n').filter((l) => l.trim())
@@ -55,7 +56,20 @@ export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Tak
     ...(moved ? [`groomed: ${moved} moved by the queue rule`] : []),
     ...(numbered ? [`numbered: ${numbered} written as a bullet`] : [])]
   const made = parts.length ? w.commitQueue(`${file}: ${parts.join('; ')}`) : ''
+  if (!made && parts.length) return sayOnce(w, '', none)
+  lastSaid.delete(w)
   return made ? { commit: made, files: took.map(([, file]) => file).filter((f): f is string => !!f) } : none
+}
+
+// A failure of the queue folder said in queue.log once, until a pass works (never a silent idle: 2026-10-19)
+const lastSaid = new WeakMap<InboxWorld, string>()
+function sayOnce(w: InboxWorld, prefix: string, taken: Taken): Taken {
+  const why = w.queueError?.()
+  if (!why) return taken
+  const line = prefix ? `  ${prefix}: ${why}` : `  ${why}`
+  if (lastSaid.get(w) !== line) w.say(line)
+  lastSaid.set(w, line)
+  return taken
 }
 
 // The name an applied inbox file has now, among the inbox's <names>: its own, else the one queue-add.py gave it moving

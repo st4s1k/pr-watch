@@ -35,6 +35,8 @@ Usage:
                                      "## vX.Y.Z · <today>" (not with --dry-run) and prints the section: the
                                      release notes
     update.py summary                one line for `pr-watch-ctl.sh status`
+    update.py prw                    bin/prw (PR Watch's commands in Rust) made current: built with cargo, else the
+                                     release's prebuilt, its SHA-256 checked (install.sh); exit 1 with why
     update.py place <git remote url>  host/owner/repo of a GitHub remote (bin/release.sh and bin/build-app.sh
                                      write it into the app as its UPSTREAM); exit 1 for a local folder
     update.py auto                   automatic update (config "auto_update": true), started by the watcher once a check
@@ -104,6 +106,12 @@ def main():
         try:
             print(updates.cut_release(given or "", write="--dry-run" not in sys.argv), end="")
         except ValueError as failure:
+            sys.exit(str(failure))
+        return
+    if action == "prw":                                # install.sh, also with no config
+        try:
+            print(updates.get_prw(prwatch.REPO_DIR))
+        except RuntimeError as failure:
             sys.exit(str(failure))
         return
     if action == "place":                              # bin/release.sh and bin/build-app.sh, also with no config

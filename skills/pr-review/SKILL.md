@@ -63,7 +63,7 @@ user is leaving themselves comments".
 - **Nothing on GitHub:** no claim, no lock, no comment, no review, no approval, no status there, no triage note. The
   session may run only `gh pr view`, `diff`, `checks` and `list`, `gh run view` and `list`, git's reading commands in
   its folder (no `-C`; `git fetch` plain; no `git grep`, its `-O` runs a command: `grep` or `rg`, or `git show
-  <commit>:<path>`), `refs.py`, `jarentry.py` and `config.sh`, `grep`, `rg` and `find`, and the Read, Grep and Glob
+  <commit>:<path>`), `refs.py`, `prw libfile` and `config.sh`, `grep`, `rg` and `find`, and the Read, Grep and Glob
   tools where there are some; it writes only its
   findings file and its status file (below); anything else is refused.
 - **Start:** `watch-prs.py self-start <repo> <pr> <session>` (instead of `start-pass`; the prompt's own command may
@@ -357,7 +357,7 @@ refused this way; the session found another way for five, but its finished lock 
 backslash before a space is refused whatever the list says (seen live: `git blame -L /a\ ==\ b/,+1`): quote that
 argument (`-L '/a == b/,+1'`). So each call is one command with its values written in: `<owner/repo>`, `<pr>` and
 `<session>` from the prompt, `<repo>` its short name there, `<watch-prs.py>`, `<review-status.py>`, `<refs.py>` and
-`<jarentry.py>` the paths the prompt gives for pr-watch's scripts, written exactly as it spells them (quoted when they
+`<prw>` the paths the prompt gives for pr-watch's scripts, written exactly as it spells them (quoted when they
 have a space; never a path built from a folder: the list does not match it), and what an earlier call printed
 (`<head>`, `<marker-id>`).
 Its exit code shows in the result: no `echo $?`. Write files with the Write tool, only in the two folders the
@@ -580,18 +580,21 @@ Never `cat`, `Read` or `grep` those folders themselves: they hold the checked-ou
 Scope ("platform: fetch failed (<why>); read main at def5678 as of 2026-09-23 10:01 UTC"), and end every
 finding that rests on that repo with "(platform as of 2026-09-23 10:01 UTC)", in the comment and in the record.
 
-**What the version the service pins really ships: its jar, through `jarentry.py`.** Why: the reference repos are
-read at their latest main, so they cannot answer for an older version the service pins (1.6.0 when main is 1.9);
-a review was refused `unzip -p` on that jar and could not confirm its point (2026-10-08). Find the jar under
-`~/.m2/repository` with the Glob tool, then, the path as the prompt gives it:
+**What the version the repo pins really ships: its files in a package cache, through `prw libfile`.** Why: the
+reference repos are read at their latest main, so they cannot answer for an older version the repo pins (1.6.0 when
+main is 1.9); a review was refused `unzip -p` on that jar and could not confirm its point (2026-10-08), and a repo in
+another language has no jar. Find the jar or the folder with the Glob tool in the cache of the repo's tool: Maven's
+`~/.m2/repository` or Gradle's `~/.gradle/caches/modules-2` (jars), this checkout's `node_modules` (npm, yarn, pnpm)
+or `.venv/lib` (Python), `~/go/pkg/mod` (Go) or `~/.cargo/registry/src` (Cargo). Then, the path as the prompt gives it:
 
 ```bash
-"$PRW/bin/jarentry.py" <jar>                  # its entries, one per line
-"$PRW/bin/jarentry.py" <jar> META-INF/        # the entries under a folder
-"$PRW/bin/jarentry.py" <jar> <entry>          # one entry's text
+"$PRW/bin/prw" libfile <jar|folder>                  # its entries (a folder's files), one per line
+"$PRW/bin/prw" libfile <jar|folder> META-INF/        # the entries under a folder
+"$PRW/bin/prw" libfile <jar|folder> <entry>          # one entry's text
+"$PRW/bin/prw" libfile <file>                        # a file's text
 ```
 
-It reads only a jar in `~/.m2/repository`; no `unzip`: it is not on the list.
+It reads only inside those caches; no `unzip`: it is not on the list.
 
 ## 4. Find, disprove, then check it is not a decision already taken
 

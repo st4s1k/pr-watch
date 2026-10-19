@@ -291,7 +291,7 @@ Nothing else is written anywhere.
 | The ticket, its story and the story's subtasks | their text, links, comments, attachments' names | only a comment or a move your user's answer asks for (rule 6), your status comment and the moves after the merge; PR Watch makes the move to In Progress | the jira-ticket skill |
 | A comment or a move your user's answer asks for | their answer | that, nothing more, a Jira comment on the story, for a subtask; then `## Posted` in `plan.md` | `gh pr comment`, or `jira-comment.py` and `jira-transition.py` (rule 6) |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
-| The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py" <jar> [<entry>]` |
+| The library version pinned | its files in a package cache (Maven, Gradle, npm, Python, Go, Cargo) | — | `"$PRW/bin/prw" libfile <path> [<entry>]` |
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr\|done` |
 | The story's status comment | the story's comments | one comment, posted at the first PR, edited in place, never a second; For QA after the merge | `jira-comment.py <jira_site> <story> <file> [--update <id>]` ("The status comment") |
 | The ticket's status after the merge | the transitions Jira offers | one step at a time, by name: Closed or Ready to Test; then done | `jira-transition.py` and `$CTL step $KEY done` ("After the merge") |

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session reads a pinned library's own files from any package cache
+- **Added** A review or a fix session can now read the files of the library version a repo pins, whatever the repo is
+  written in. It reads from Maven's and Gradle's caches, this checkout's `node_modules` and `.venv`, Go's cache and
+  Cargo's cache, and only there. It does this with `prw libfile`, PR Watch's first command written in Rust. Before,
+  only Maven's jars could be read.
+- **Changed** `bin/prw` comes with the app and is built in by `bin/build-app.sh`. A checkout builds it with `cargo`
+  (`dev/setup.sh rust`), or downloads it from the release, during `./install.sh`. `bin/jarentry.py` is gone.
+
 ## v1.195.0 · 2026-10-19
 
 ### A handed rebase and a release's new command reach sessions already running

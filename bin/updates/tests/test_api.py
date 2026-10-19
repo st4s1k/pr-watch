@@ -13,7 +13,7 @@ from updates import api  # noqa: E402
 import typecheck  # noqa: E402
 
 GIVES = ["Top", "app_upstream", "app_version", "apply", "auto", "changelog", "check", "cut_release", "differs", "due",
-         "fetched_ref", "installing_now", "job_named", "last_seen", "look_now", "own_changelog", "quick_check",
+         "fetched_ref", "get_prw", "installing_now", "job_named", "last_seen", "look_now", "own_changelog", "quick_check",
          "read_state", "register", "release_key", "remember", "retry", "running", "skill_names", "status", "unfinished",
          "upstream_of", "version"]
 

@@ -35,7 +35,8 @@ skill's "In a background session" has each step). Report a PR Watch problem you 
 The web is off but for the OpenAPI spec pages: WebFetch of {spec_sites} only, to quote a rule from there; cite any \
 other spec by its name and section.
 pr-watch's scripts, written exactly so in each call: {watch}, {review_status}, {refs} (the reference repos: only it) \
-and {jar} <jar> [<entry>] (a file inside a dependency jar in ~/.m2/repository, as the version the service pins has it).
+and {libfile} libfile <path> [<entry>] (a file of a library the repo pins, in a package cache: Maven's or Gradle's jars, \
+Go's or Cargo's cache, or this checkout's node_modules or .venv).
 Start the pass in one call: {watch} start-pass {repo} {pr} {session}{flag} (it claims the head, posts the lock, starts \
 the status loop and prints what the pass needs; exit 3: another session has it, or the PR is not for a pass: stop, \
 nothing was posted). Its "review level" and "verdict" lines say what this pass may post: keep to them. Its \
@@ -138,9 +139,10 @@ def prompt_of(top: Top, config: Dict[str, Any], repo: Dict[str, Any], number: in
     """The session's prompt, its scripts in `here`; flag: start-pass's (Review now's full review: the top's
     full_flag()). A path with a space (the desktop app's) is quoted as in a shell, the scripts' as the list spells
     them (spelled()): a session that writes them as given is not refused."""
-    watch, review_status, refs_py, jar, ctl = (shlex.quote(path) for path in jobfiles.scripts(here) + [jobfiles.ctl(here)])
+    watch, review_status, refs_py, ctl = (shlex.quote(path) for path in jobfiles.scripts(here) + [jobfiles.ctl(here)])
+    libfile = shlex.quote(jobfiles.libfile(here))
     return PROMPT.format(pr=number, full=repo["repo"], url=pr_url(repo, number), session=session, flag=flag,
-                         name=records.session_name(repo["name"], number), repo=repo["name"], watch=watch, jar=jar,
+                         name=records.session_name(repo["name"], number), repo=repo["name"], watch=watch, libfile=libfile,
                          review_status=review_status, refs=refs_py, ctl=ctl, tickets=shlex.quote(config["tickets_dir"]),
                          own=shlex.quote(own), status=shlex.quote(own) + "/status", why=WHY_LINE,
                          spec_sites=" or ".join(top.spec_sites()),

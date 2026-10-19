@@ -1,7 +1,7 @@
 # The desktop app of each release: on a pushed tag vX.Y.Z, run the tests, build the app and its DMG
-# (bin/build-app.sh), and attach the DMG and its .sha256 to that release (bin/release.sh creates it; its own DMG,
-# built on the maintainer's Mac, is replaced by this one: its two files go first, so no app meets one build's DMG
-# with the other's .sha256).
+# (bin/build-app.sh), and attach the DMG, bin/prw (as prw-<tag>) and their .sha256 to that release (bin/release.sh
+# creates it; its own DMG and prw, built on the maintainer's Mac, are replaced by these: the .sha256 files go first, so
+# no app or checkout meets one build's file with the other's .sha256).
 # The runner: GitHub's macos-latest, or a self-hosted macOS runner whose label is in the repo variable
 # MACOS_RUNNER (an Enterprise host often has no GitHub-hosted macOS runners).
 # Signed and notarized only when these secrets exist: MACOS_CERTIFICATE (a Developer ID Application .p12, base64),
@@ -38,6 +38,14 @@ jobs:
           echo "GH_HOST=$host" >> "$GITHUB_ENV"
           echo "PR_WATCH_UPSTREAM=$host/$GITHUB_REPOSITORY" >> "$GITHUB_ENV"
 
+      - name: Rust
+        run: |
+          # bin/prw (rust/prw) is built here for both CPUs: rustup if the runner has none (as dev/setup.sh rust)
+          command -v cargo > /dev/null || [ -x "$HOME/.cargo/bin/cargo" ] \
+            || curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --no-modify-path
+          "$HOME/.cargo/bin/rustup" target add aarch64-apple-darwin x86_64-apple-darwin
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - name: Tests
         run: tests/run.sh
 
@@ -71,7 +79,7 @@ jobs:
             gh release view "$TAG" > /dev/null 2>&1 && break
             sleep 10
           done
-          for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg"; do
+          for name in "PR-Watch-$TAG.dmg.sha256" "PR-Watch-$TAG.dmg" "prw-$TAG.sha256" "prw-$TAG"; do
             gh release delete-asset "$TAG" "$name" --yes 2> /dev/null || true   # none: released with --no-dmg
           done
-          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256"
+          gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256" "dist/prw-$TAG" "dist/prw-$TAG.sha256"

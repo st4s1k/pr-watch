@@ -77,6 +77,19 @@ class Settings(unittest.TestCase):
             self.assertEqual(api.grown(limits), limits, "a file it cannot read gives nothing")
         self.assertNotIn("more", api.limits([WORK]), "a session with nothing to grow names no file")
 
+    def test_a_base_given_after_launch_is_read_from_the_more_file(self):
+        """PR Watch writes the new base of a branch it rebased (BASES) beside the worktrees: its entry is no folder."""
+        with tempfile.TemporaryDirectory() as folder:
+            more = os.path.join(folder, "s1.json")
+            limits = api.limits([WORK], branches=["feature/ABC-1"], more=more)
+            with open(more, "w") as out:
+                json.dump({api.BASES: {"feature/ABC-1": "a" * 40}, "api#199": {"folder": "/x", "branch": "b"}}, out)
+            grown = api.grown(limits)
+            self.assertEqual(grown["bases"], {"feature/ABC-1": "a" * 40})
+            self.assertEqual(grown["branches"], ["feature/ABC-1", "b"], "its entry gives no branch")
+            self.assertEqual(grown["folders"], [*limits["folders"], "/x"])
+            self.assertNotIn("bases", limits)
+
     def test_a_session_started_before_an_update_runs_the_words_pr_watch_gives_it_now(self):
         """Bug (2026-10-16, v1.174.12): a fix session started before v1.174.10 was refused `change-done`, its words
         fixed in its --settings at its launch. PR Watch writes the words it holds now into its `more` file (NOW)."""

@@ -9,6 +9,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
+import fixmove  # noqa: E402
 import prwatch  # noqa: E402
 import rebasetell  # noqa: E402
 import selfcarry  # noqa: E402
@@ -23,6 +24,7 @@ def main():
 
 
 if __name__ == "__main__":
+    fixmove.register(prwatch.HOST)                     # first: the fix session's worktree follows a push
     rebasetell.register(prwatch.HOST)                  # each push or skip: one line to the PR's ticket's session
     stackhand.register(prwatch.HOST)                   # a stacked move's conflict: a change for the PR's session
     main()

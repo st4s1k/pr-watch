@@ -1,7 +1,9 @@
 """Where PR Watch's own session may push: only its own branch, only on origin, overwriting only with
 --force-with-lease, never deleting a branch (a deleted PR branch closes its PR). Its own branch: one the limits name
 (the own fixer's: the PR's branch), or one with a key of the limits in its name (the implementing session's new
-branch: the claim makes sure nobody else has one)."""
+branch: the claim makes sure nobody else has one). A branch PR Watch rebased (the limits' "bases": branch → the commit
+it sits on) takes only a push built on that commit: its session's lease would pass, as origin has the new head
+already, and undo the rebase."""
 from __future__ import annotations
 
 import re
@@ -9,6 +11,7 @@ import sys
 from typing import Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import commands  # noqa: E402
 from guard import gitcall, paths  # noqa: E402
 from guard.words import short  # noqa: E402
 
@@ -18,6 +21,8 @@ EVERY = ("--all", "--mirror", "--tags", "--branches")
 LEASE = f"{GUARD}: overwrite a branch only with --force-with-lease: drop --force, -f and the + before a branch."
 DELETES = f"{GUARD}: this session never deletes a branch on GitHub."
 UNNAMED = f"{GUARD}: name the branch you push to: git push origin HEAD:<your branch>."
+BEHIND = (f"{GUARD}: pr-watch rebased {{branch}} onto {{base}}; this push is built on an older base and would undo "
+          "it. Work on the new head: pr-watch moves your worktree there and tells you.")
 
 
 def refusal(git: gitcall.Git, limits: Dict) -> str:
@@ -41,7 +46,18 @@ def refusal(git: gitcall.Git, limits: Dict) -> str:
             return UNNAMED
         if not own(target, limits):
             return f"{GUARD}: this session pushes only to {owned(limits)}, not to {target}."
+        base = (limits.get("bases") or {}).get(target)
+        if base and not built_on(base, spec, git.folder):
+            return BEHIND.format(branch=target, base=base[:7])
     return ""
+
+
+def built_on(base: str, spec: str, folder: Optional[str]) -> bool:
+    """What `spec` pushes has the commit `base` in its history. A base the folder does not know at all (git says 128:
+    another repo's branch of the same name) is no reason to refuse."""
+    source = spec.lstrip("+").split(":", 1)[0] or "HEAD"
+    done = commands.outside(["git", "-C", folder or ".", "merge-base", "--is-ancestor", base, source], timeout=10)
+    return done.returncode != 1
 
 
 def own(branch: str, limits: Dict) -> bool:

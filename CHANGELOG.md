@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session's worktree follows PR Watch's rebase of its PR
+
+- **Fixed** After PR Watch rebases a PR its own fix session is working on, the session's worktree now moves to the new
+  head. What it had staged and changed is kept, and the session is told. Before, the worktree stayed on the old head,
+  and the session's push with `--force-with-lease` would have undone the rebase.
+- **Changed** A change that conflicts on the new head waits in a stash named "pr-watch: before the rebase to <head>",
+  and the message names the files. PR Watch leaves a worktree it cannot move as it is, and tells the session. The
+  session's guard then refuses a push of that branch until it is built on the new head.
+
 ## v1.185.0 · 2026-10-19
 
 ### A card's criteria hide the out-of-scope ones

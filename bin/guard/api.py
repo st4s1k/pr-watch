@@ -24,6 +24,7 @@ HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
 MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools that can change something
 GUARD = paths.GUARD
 NOW = "now"                                            # the `more` file's entry of what the session holds now
+BASES = "bases"                                        # its entry of {branch: the commit PR Watch rebased it onto}
 
 
 def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[str] = (),
@@ -47,22 +48,25 @@ def grown(limits: Dict) -> Dict:
     and branch of each entry ({key: {"folder", "branch"}}: a PR of the session's ticket PR Watch made a worktree of
     for it, bin/devcheckouts.py), and the words and Jira keys its entry NOW names ({"ctl_words", "jira_keys"}: what
     the session holds under the running PR Watch, bin/sessiongrants.py), so a session started before an update gets
-    the update's. New words only for a session given words at its launch (none: it runs every word). As they are when
-    there is none or it does not read."""
+    the update's. New words only for a session given words at its launch (none: it runs every word). The commits a branch
+    PR Watch rebased sits on (BASES, bin/fixmove.py) are read by pushes.py. As they are when there is none or it does
+    not read."""
     try:
         with open(str(limits.get("more") or "")) as source:
             given = json.load(source)
     except (OSError, ValueError):
         return limits
     given = given if isinstance(given, dict) else {}
-    entries = [one for one in given.values() if isinstance(one, dict)]
-    grown = dict(limits, folders=_joined(limits.get("folders"), [one.get("folder") for one in entries]),
+    entries = [one for key, one in given.items() if key not in (NOW, BASES) and isinstance(one, dict)]
+    grown: Dict = dict(limits, folders=_joined(limits.get("folders"), [one.get("folder") for one in entries]),
                  branches=_joined(limits.get("branches"), [one.get("branch") for one in entries]))
     now = given[NOW] if isinstance(given.get(NOW), dict) else {}
     if limits.get("ctl_words") and isinstance(now.get("ctl_words"), list):
         grown["ctl_words"] = _joined(limits["ctl_words"], now["ctl_words"])
     if isinstance(now.get("jira_keys"), list) and now["jira_keys"]:
         grown["jira_keys"] = _joined(limits.get("jira_keys"), now["jira_keys"])
+    if isinstance(given.get(BASES), dict):
+        grown[BASES] = {str(branch): str(commit) for branch, commit in given[BASES].items()}
     return grown
 
 

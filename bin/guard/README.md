@@ -7,6 +7,8 @@ session cannot do these, and a refused call tells it why:
 
 - Merge a PR: `gh pr merge`, `gh api`'s merge addresses and mutations, a GitHub tool (MCP) that merges.
 - Push anywhere but its own branch on origin: another branch, another remote, `--all`, `--mirror`, `--tags`.
+- Push a branch PR Watch rebased from an older base: its worktree moves to the new head (`bin/fixmove.py`), and a
+  push not built on it is refused, as the lease would pass and undo the rebase.
 - Overwrite a branch without `--force-with-lease`: `--force`, `-f`, a `+` before the branch.
 - Delete a branch, its own too: a deleted PR branch closes the PR.
 - Change a branch through the API: `gh api` writing a ref or a file, a GitHub tool that pushes files.

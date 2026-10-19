@@ -119,6 +119,34 @@ class Rules(Fixture, unittest.TestCase):
                       f"git push -uf origin HEAD:{OWN}", f"git push origin +HEAD:{OWN}",
                       f"git push --force --force-with-lease origin HEAD:{OWN}"], LEASE)
 
+    def test_a_push_built_on_a_base_older_than_pr_watchs_rebase_is_refused(self):
+        """Bug (2026-10-19): after PR Watch rebased a PR, its fix session's push with the lease passed and undid the
+        rebase, as origin's branch was the new head already. PR Watch names the new base in the session's `more` file."""
+        def commit(name):
+            subprocess.run(["git", "-C", self.work, "-c", "user.name=t", "-c", "user.email=t@t", "commit",
+                            "--quiet", "--allow-empty", "-m", name], check=True)
+            return subprocess.run(["git", "-C", self.work, "rev-parse", "HEAD"], check=True, capture_output=True,
+                                  text=True).stdout.strip()
+
+        def at(sha):
+            subprocess.run(["git", "-C", self.work, "checkout", "--quiet", "--detach", sha], check=True)
+        base, newer = commit("B"), commit("B2")
+        self.limits["bases"] = {OWN: newer}
+        push = f"git push --force-with-lease origin HEAD:{OWN}"
+        at(base)
+        commit("C")
+        self.refused([push, f"git push origin HEAD:{OWN}"],
+                     f"PR Watch's guard: pr-watch rebased {OWN} onto {newer[:7]}; this push is built on an older base "
+                     "and would undo it. Work on the new head: pr-watch moves your worktree there and tells you.")
+        at(newer)
+        commit("D")
+        self.allowed([push])
+        self.limits["bases"] = {"feature/ABC-99-other": "1" * 40}
+        at(base)
+        self.allowed([push])
+        self.limits["bases"] = {OWN: "2" * 40}            # a commit this repo does not have: no reason to refuse
+        self.allowed([push])
+
     def test_a_branch_with_its_tickets_key_is_its_own_when_the_limits_name_keys(self):
         self.limits = api.limits([self.work], keys=["ABC-12", "ABC-13"])
         self.allowed(["git push -u origin HEAD:feature/ABC-12-retry", "git push origin HEAD:abc-13-upload",

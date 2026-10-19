@@ -24,7 +24,7 @@ type SessionSettingsProps = { data: BoardData; width: number; onSet: OnSet }
 const NAME: Record<Lane, [string, string]> = { '': ['Queue runner', 'builds · fixes · rebases · doctors · triage'],
   bugs: ['Bug runner', 'builds · fixes · rebases'], tools: ['Tools runner', 'builds · fixes'] }
 // The table's columns: a line's name, model, effort, workflows, cloud; its width is their sum
-const COLS = { name: 9, model: 24, effort: 31, workflows: 10, cloud: 5 }
+const COLS = { name: 9, model: 24, effort: 31, workflows: 10, cloud: 6 }
 const TABLE = COLS.name + COLS.model + COLS.effort + COLS.workflows + COLS.cloud
 const HEADS: [keyof typeof COLS, string][] = [['model', 'MODEL'], ['effort', 'EFFORT'], ['workflows', 'WORKFLOWS'], ['cloud', 'CLOUD']]
 
@@ -50,15 +50,17 @@ function Toggle({ id, sw, room, onPick }: { id: string; sw: Switch; room?: numbe
   const label = room ? mark : sw.part + ' ' + mark
   const tone = sw.on ? 'success' : 'inactive'
   const button = <Button key={id + sw.part} plain label={label} onPress={() => onPick(sw.part)}><Words seg={{ t: label, c: tone }} /></Button>
-  return room ? <Box key={id + sw.part + '-col'} width={room}>{button}</Box> : button
+  return room ? <Box key={id + sw.part + '-col'} width={room} flexShrink={0}>{button}</Box> : button
 }
 
 // One line: its name, then its dropdowns and switches each under its head, or, narrow, under its name
 function Stageline({ id, line, width, onPick }: LineProps) {
   const { Box } = drawing().el
   const table = width >= TABLE
-  const name = <Line key={id + 'name'} width={table ? COLS.name : width} segs={[{ t: pad('  ' + line.stage, COLS.name), c: 'warning' }]} />
-  const picks = line.picks.map((p) => <Box key={id + p.label + '-col'} width={table ? COLS[p.label] : undefined}>
+  const words = <Line key={id + 'name'} width={table ? COLS.name : width} segs={[{ t: pad('  ' + line.stage, COLS.name), c: 'warning' }]} />
+  // Fixed boxes that never shrink: a Line's text box grows, and unboxed it took the room the columns needed
+  const name = table ? <Box key={id + 'name-col'} width={COLS.name} flexShrink={0}>{words}</Box> : words
+  const picks = line.picks.map((p) => <Box key={id + p.label + '-col'} width={table ? COLS[p.label] : undefined} flexShrink={table ? 0 : undefined}>
     <Dropdown key={id + p.label} label={table ? undefined : p.label} options={p.options} value={p.value} onPick={(v: string) => onPick(p.part, v)} /></Box>)
   const switches = line.switches.map((sw) => <Toggle id={id.replace(/-(plan|build)-$/, '-')} sw={sw} room={table ? COLS[sw.part] : undefined} onPick={onPick} />)
   if (!table) {

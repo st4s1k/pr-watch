@@ -1,7 +1,7 @@
 // progress.py's JSON for the tests: the runner building, shipping, failing, stopping, stopped, paused; the bug runner
 // waiting, building, stopped; the tests job running, passed, failed, off; PR Watch's error records the runner
 // triaged. Nothing real runs.
-import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, ToolsDone, WeekSeries } from '../hooks/model.ts'
+import type { BoardData, Bugs, ErrorRow, Flight, Stage, StuckRow, TestsJob, Tools, ToolsDone, Usage, WeekSeries } from '../hooks/model.ts'
 
 const WAITS = (detail: string, weight = 1): Stage => ({ name: '', state: 'waits', value: '–', unit: '', detail, weight })
 const stages = (build: Partial<Stage>, check: Partial<Stage>, push: Partial<Stage> = WAITS('after the check'),
@@ -229,6 +229,17 @@ export const BUDGET: BoardData = { ...SHIPPING, usage: { ...SHIPPING.usage!, wee
   gate_budget: 60, gate_builds: 36.2, gate_held: true, gate_back: 'Fri 13:20', gate_opens: 'Sun 19:59', week_resets: 'Mon 19 07:59',
   series: BUDGET_WEEK } }
 
+// What builds may use (gate.json "mode"), one fixture each beside BUDGET's: the whole week, a share kept for each work day
+// left and a fixed one, the calendar, a budget, the rate; the week's pace line read on Thu 15 Oct 17:00, the reset Mon 19 Oct
+export const CHOICE_LINE = { from: '2026-10-12T07:59:00', to: '2026-10-19T07:59:00', now: '2026-10-15T17:00:00' }
+const choice = (usage: Partial<Usage>): BoardData => ({ ...SHIPPING, usage: { ...SHIPPING.usage!, week: 80, calendar: 49, pace: '31 % ahead',
+  gate_points: 40, gate_gap: 5, gate_keep_day: 8, gate_keep_set: 20, gate_rate: 5, gate_budget_set: 40, pace_line: CHOICE_LINE, ...usage } })
+export const CHOICES: BoardData[] = [choice({ gate_mode: 'whole', gate_on: false }),
+  choice({ gate_mode: 'workdays', gate_on: false, gate_keep: 16 }),
+  choice({ gate_mode: 'share', gate_on: false, gate_keep: 20 }),
+  choice({ gate_mode: 'calendar', gate_on: true }), choice({ gate_mode: 'budget', gate_on: true, gate_budget: 40, gate_builds: 12 }),
+  choice({ gate_mode: 'rate', gate_on: true, gate_rate_from: 20, gate_allowed: 2, gate_builds: 22.4 })]
+
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null }, IN_PARTS,
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,
   { ...SHIPPING, bugs: BUGS_BUILDING }, { ...RUNNING, bugs: BUGS_STOPPED }, { ...RUNNING, bugs: null }, { ...RUNNING, bugs: BUGS_OFF },
@@ -237,7 +248,7 @@ export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, 
   { ...RUNNING, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE } }, { ...SHIPPING, tools: { ...TOOLS_STOPPED, done: TOOLS_DONE } },
   { ...RUNNING, tests_job: { ...JOB_RUNNING, rerunning: 2, next: 'v1.72.4' } }, { ...FAILING, tests_job: { ...JOB_FAILED,
     failed: Array.from({ length: 5 }, (_, i) => ({ test: 'test_x.A.test_a_very_long_name_that_goes_on_and_on_' + i, error: '', queued: true, already: false })) } },
-  FILLED, WITH_SHARES, LOCK_WAITS, BUDGET, { ...BUDGET, usage: { ...BUDGET.usage!, gate_on: false } },
+  FILLED, WITH_SHARES, LOCK_WAITS, BUDGET, ...CHOICES,
   { ...SHIPPING, tests_job: JOB_CHANGED_RUNNING }, { ...RUNNING, tests_job: JOB_CHANGED }, { ...RUNNING, tests_job: JOB_NIGHTLY },
   { ...FAILING, tests_job: { ...JOB_FAILED, kind: 'changed', tests: 212 } }]
 

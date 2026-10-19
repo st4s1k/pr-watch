@@ -19,7 +19,7 @@
 import type { ImageSource } from 'claude-code'
 import { budgetPlan, type Plan } from './budget.ts'
 import { keeper, scale, sizeOf, type At } from './chart.ts'
-import { budgetOf, gateOf, keepLine, resumeOf } from './gate.ts'
+import { gateOf, keepLine, ownMode, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { mix, type Palette, type Rgb } from './palette.ts'
 import { base64 } from './base64.ts'
@@ -35,7 +35,7 @@ export const pauseLine = (s: WeekSeries, u: Usage) => gateLine(s, u, u.gate_poin
 export const resumeLine = (s: WeekSeries, u: Usage) => (resumeOf(u) < u.gate_points ? gateLine(s, u, resumeOf(u)) : null)
 
 function gateLine(s: WeekSeries, u: Usage, points: number): [At, At] | null {
-  if (!gateOf(u).on || budgetOf(u) != null || points >= 100) return null
+  if (!gateOf(u).on || ownMode(u) || points >= 100) return null
   const end = Math.min(s.opens, s.from + ((100 - points) / 100) * (100 - s.from))
   return end > s.from ? [[s.from, points], [end, points + ((end - s.from) / (100 - s.from)) * 100]] : null
 }
@@ -110,6 +110,6 @@ const kept = keeper()
 
 // The chart as an Image's source, drawn again only when a number in it changed (chart.ts)
 export const weekPicture = (s: WeekSeries, u: Usage, p: Palette, columns: number, rows: number, still = false): ImageSource =>
-  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, budgetOf(u), u.gate_on !== false, u.gate_next ?? null, p,
+  kept([s, weekTone(u), pauseLine(s, u), resumeLine(s, u), !!u.gate_held, u.gate_mode, u.gate_budget, u.gate_rate, u.gate_rate_from, u.gate_on !== false, u.gate_next ?? null, p,
     keepLine(u), columns, rows],
     () => weekPixels(s, u, p, columns, rows), still)

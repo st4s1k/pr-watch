@@ -18,7 +18,8 @@ const usagePy = (line = LINE) => (argv: string[]) => (argv[0] === '/usr/bin/pyth
 test("usage.py's line in numbers, with the gate's points and times; 0 points when gate.json is not there", async () => {
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 22, "on": false}' } })
   expect(await usage(io, filesOf(io))).toEqual({ window: 18, window_resets: '14:20', week: 76, week_resets: 'Mon 12 08:00', calendar: 27,
-    pace: '49 points ahead', gate_points: 22, gate_on: false, gate_gap: 5, gate_resume: true, gate_held: false, gate_back: 'Thu 14:20',
+    pace: '49 points ahead', gate_points: 22, gate_mode: 'whole', gate_on: false, gate_keep_day: 8, gate_keep_set: 20, gate_rate: 5,
+    gate_budget_set: 40, gate_gap: 5, gate_resume: true, gate_held: false, gate_back: 'Thu 14:20',
     gate_opens: 'Sun 20:00', gate_free: false, estimated: false })
   const none = fakeIo({ now: NOW, runs: usagePy('≈ 5 % of this 5 h window · 40 % of the week') })
   expect(await usage(none, filesOf(none))).toMatchObject({ week: 40, calendar: null, gate_points: 0, gate_on: true, estimated: true,
@@ -40,13 +41,31 @@ test("the resume line's gap from gate.json (5 when it says none), and a wait of 
   expect(await read(at('{"points": 22}', week(-4)))).toEqual([5, false])               // last week's wait holds nothing
 })
 
-test("the share kept for your own work from gate.json, its switch on unless false; none when it says none", async () => {
+test("gate.json's mode (an older file's words mapped), and the numbers of every choice with their defaults", async () => {
   const at = (gate: string) => fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: gate } })
-  const read = async (io: ReturnType<typeof at>) => { const u = await usage(io, filesOf(io)); return [u?.gate_keep, u?.gate_keep_on] }
-  expect(await read(at('{"points": 22, "keep": 20}'))).toEqual([20, true])
-  expect(await read(at('{"points": 22, "keep": 25, "keep_on": false}'))).toEqual([25, false])
-  expect(await read(at('{"points": 22}'))).toEqual([undefined, undefined])
-  expect(await read(at('{"points": 22, "keep": "x"}'))).toEqual([undefined, undefined])
+  const read = async (gate: string) => { const u = await usage(at(gate), filesOf(at(gate))); return [u?.gate_mode, u?.gate_on] }
+  expect(await read('{"points": 22, "budget": 40}')).toEqual(['budget', true])
+  expect(await read('{"points": 22}')).toEqual(['calendar', true])
+  expect(await read('{"points": 22, "on": false, "keep": 20}')).toEqual(['share', false])
+  expect(await read('{"points": 22, "on": false}')).toEqual(['whole', false])
+  expect(await read('{"mode": "rate", "on": false}')).toEqual(['rate', true])         // a valid mode wins
+  expect(await read('{"mode": "x", "on": false}')).toEqual(['whole', false])
+  const u = await usage(at('{"mode": "calendar", "budget": 55, "keep": 12, "keep_day": 6, "rate": 9}'), filesOf(at('{}')))
+  expect(u).toMatchObject({ gate_budget_set: 55, gate_keep_set: 12, gate_keep_day: 6, gate_rate: 9 })
+  expect([u?.gate_budget, u?.gate_keep]).toEqual([undefined, undefined])   // only in their own choice
+})
+
+test("the share kept for your own work: workdays a work day left, share its own number; none in the other choices", async () => {
+  const CALIBRATION = TOOLS + '/usage/usage-calibration.json'
+  const at = (gate: string) => fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: gate,
+    [CALIBRATION]: JSON.stringify({ week_reset: '2026-09-28T08:00:00', week_per_pct: 2e6 }) } })
+  const read = async (gate: string) => { const u = await usage(at(gate), filesOf(at(gate))); return [u?.gate_keep] }
+  expect(await read('{"mode": "share", "keep": 25}')).toEqual([25])
+  expect(await read('{"mode": "share"}')).toEqual([20])
+  expect(await read('{"mode": "workdays", "keep_day": 8}')).toEqual([24])        // Wed, Thu, Fri before the reset's Monday
+  expect(await read('{"mode": "workdays", "keep_day": 20}')).toEqual([60])
+  expect(await read('{"mode": "workdays", "keep_day": 8, "keep": 5}')).toEqual([24])
+  expect(await read('{"mode": "budget", "keep": 20}')).toEqual([undefined])
 })
 
 test("the live week's tenths as the gate reads them, when usage.py says them; the week shown stays whole", async () => {
@@ -67,6 +86,10 @@ test("the builds' budget from gate.json, their use from usage.py's words, their 
   const pause = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 35, "budget": "x"}' } })
   const u = await usage(pause, filesOf(pause))
   expect([u?.gate_budget, u?.gate_builds]).toEqual([undefined, undefined])   // no budget it can read: the pause line
+  const rate = LINE.replace(', on pace again', ', builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00), on pace again')
+  const day = fakeIo({ now: NOW, runs: usagePy(rate), files: { [STATE + '/gate.json']: '{"mode": "rate", "rate": 5}' } })
+  expect(await usage(day, filesOf(day))).toMatchObject({ gate_mode: 'rate', gate_rate: 5, gate_rate_from: 2, gate_allowed: 4, gate_builds: 5.1 })   // their use from the day's start on
+  expect((await usage(io, filesOf(io)))?.gate_rate_from).toBeUndefined()           // only a rate's words
   const none = fakeIo({ now: NOW, runs: (argv: string[]) => (argv.includes('--series') ? JSON.stringify({ ...series, builds: 'x' }) : usagePy()(argv)) })
   expect((await usage(none, filesOf(none), true))?.series?.builds).toBeUndefined()   // a series from before: no builds
 })

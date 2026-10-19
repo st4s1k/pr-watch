@@ -17,7 +17,7 @@
 // it when the builds' own use, what starts before it and its cost no longer fit under their line at its start. Pure, no $.
 import { allowedAt, budgetGoOn } from './budget.ts'
 import { waitOf, type Wait } from './dayview.ts'
-import { budgetOf, buildsOf, calendarOf, gateOf, goOn, pauseAt, usedOf } from './gate.ts'
+import { buildsOf, calendarOf, gateOf, goOn, ownMode, pauseAt, usedOf } from './gate.ts'
 import { fits, stillSpends } from './gateroom.ts'
 import type { QueueKey } from './lists.ts'
 import type { QueueItem, Usage } from './model.ts'
@@ -91,7 +91,7 @@ export function limits(u: Usage | null | undefined): Limit[] {
     const unit = u.week_unit
     const used = usedOf(u)                                 // the week as the gate reads it, with its tenths
     const g = gateOf({ ...u, calendar: calendarOf(u) })   // the exact calendar, as usage.py's gate looks
-    if (budgetOf(u) != null) {
+    if (ownMode(u)) {
       if (g.on && !u.gate_free) found.push(budgetLimit(u, unit))
     } else if (g.pauses && g.pause! < 100) {
       const room = (start: number) => {

@@ -120,11 +120,10 @@ Layout:
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
   the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
   under it grey lines, each led by its mark: the calendar and when the week resets, then the gate's rows, their
-  controls in a column that never moves (the mark, a switch [on]/[off], the points' box with room for three digits,
-  ▲ ▼, the arrow keys, or a click on the number to type it; then a dropdown for its mode, "Pause line ▾" or "Builds'
-  budget ▾", the builds' own budget, after Rules below; the resume line's row "resume gap"; the keep's row "keep", the
-  share of the week kept for your own work), and beside them their
-  words, wrapped (under them in a narrow card): where builds pause and, while they wait, "builds go on about Thu 14:20,
+  controls in one row, "┇ Builds may use [the whole week ▾]" (a dropdown of six choices, each with what it does now,
+  after Rules below), under it the choice's box (its number, ▲ ▼, the arrow keys, or a click on the number to type
+  it; the calendar's second box is the gap) with a word or two after it, then a line of what it does now, wrapped; in
+  the calendar's choice where builds pause and, while they wait, "builds go on about Thu 14:20,
   in about 18 h" (the time from the zig-zag where the week's hours were read, else usage.py's, with no how long); a
   press shows at once and is written to state/gate.json after a run of presses, the latest last, the chart following
   then; "no pause from Sun 20:00" last; any other line that does not fit drops its last part), Queue · Bugs (each under its own In flight card, Queue
@@ -296,21 +295,32 @@ points % of the week", which replaced 15 % ahead and a 4 %-a-day cap). A build t
 the same reset time) it starts again from the refill, kept in `state/usage-refill.json`; report
 each build's cost when it ships; a new Claude session every 2–3 queue items (long sessions cost more per reply).
 
-The gate's second mode, the builds' own budget (the maintainer, 2026-10-14: "will builds still happen the whole week
-alongside with my work?", then "A" with 40 %; `specs/board-ghostty.md`): `"budget": 40` in `state/gate.json`, set on
-the board by the gate row's dropdown ("gate: Builds' budget ▾") and its box (0 to 100). Only the builds are held. Their
-line runs from 0 at the week's start (or a refill) to the budget at the reset. A build waits while the runners' own
-use, the running builds and its cost are over that line. It also waits while the week plus them would pass 100 %.
-Nothing waits in the last 12 h. The runners' sessions are those whose ids the runners write in `sessions/*.txt.sid`,
-their agents too (`usage/builds.py`, the same rule as the board's `hooks/reader/shares.ts`). The gate itself is
-`usage/budget.py`. The maintainer's own sessions and PR Watch's are never held. Without "budget", the pause line as
-above.
+Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow
+beautifully", then "yes" to `mockups/usage-onemode`; `specs/board-ghostty.md`, "Builds may use"): `"mode"` in
+`state/gate.json`, set on the Usage card's one row, "Builds may use [the whole week ▾]". Only builds wait; the
+maintainer's own sessions and PR Watch's never. Six choices; each keeps its own numbers (`points`, `gap`, `resume`,
+`budget` 40, `keep` 20, `keep_day` 8, `rate` 5), so a switch back finds them:
 
-Before both modes, whatever else is set, the share of the week kept for the maintainer's own work (the maintainer,
-2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"): `"keep": 20` in `state/gate.json`, set
-on the board by the keep row's box and switch. A build waits while the week, the running builds and its cost are over
-100 % less it, with the Gate switch off, in budget mode and with today's override too. Both charts draw that line in
-red (`specs/board-ghostty.md`, "The share you keep").
+| Choice | `mode` | A build waits while … |
+| --- | --- | --- |
+| the whole week | `whole` | never |
+| all but my work days | `workdays` | the week, the running builds and its cost are over 100 % less `keep_day` × the work days left |
+| all but a fixed share | `share` | the same, less `keep` |
+| up to the calendar | `calendar` | the week is over the pace line plus `points`; then until it is `gap` points lower (the resume line); never in the last 12 h |
+| their own budget | `budget` | the builds' own use is over their line: 0 at the week's start (or a refill) to `budget` at the reset; or the week would pass 100 %; never in the last 12 h |
+| their own rate | `rate` | the builds' own use is over their line of the day: from their use at the day's start (the reset's hour) up by `rate` % a day; a quiet day is not carried over; same exceptions |
+
+Work days: Mon-Fri; counted are today, when a work day, and each work day after it whose date is before the reset's
+date (the reset's own Monday never counts; Sat and Sun keep 0). Kept = the per-day share × those days, at most 100
+(the maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work"; measured that day: their
+job work takes 37-46 % of a full week, 7.6 % a work day on average). Workdays and share hold whatever else is set:
+today's override and the week's last 12 h too; both charts draw their line in red. A `gate.json` from before the
+choices maps once, by `usage/budget.py` `mode_of` (the board's `hooks/reader/gatemode.ts` the same): `"mode"` valid:
+that; `"budget"` a number: budget; `"on"` not false: calendar; `"keep"` a number and `"keep_on"` not false: share;
+else whole. The file is not rewritten; the board's first write adds `"mode"`. The runners' sessions are those whose
+ids the runners write in `sessions/*.txt.sid`, their agents too (`usage/builds.py`, the same rule as the board's
+`hooks/reader/shares.ts`). The two own-line choices are one line from a start point at a slope (`usage/budget.py`
+`line_from`, the board's `hooks/gate.ts` `ownLine`).
 
 ## The queue runner
 

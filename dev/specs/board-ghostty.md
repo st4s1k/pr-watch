@@ -103,37 +103,50 @@ left today, middle block bars, right block bars and the chart. Build the right o
   the time is the zig-zag's and ", in about 18 h" follows, the time in green in the gate row's words.
 - The calendar and gate lines under the card stay as they are, with their marks.
 
-## The gate's rows
-The maintainer, 2026-10-14: "can you make this more structured, so that the controls don't move when I change value,
-it's just wrapped text that changes" (the controls sat after words whose width changed: "┇ pause 56 % · gate [on] 25 %
-▲▼", and the box widened at 100 %), then "yes build it" to:
+## Builds may use
+The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
+together somehow beautifully"; to two stacked dropdowns (`mockups/usage-modes`): "I don't understand how to use it";
+then "yes" to one sentence, `mockups/usage-onemode` (C). Before it (2026-10-14: "can you make this more structured, so
+that the controls don't move when I change value, it's just wrapped text that changes", then "yes build it") the gate
+had a row of controls per setting; the gate's switch, mode dropdown, resume row and keep row are now one row.
 ```
-┇ [on]   79 % ▲▼  Builds' budget ▾   of the week, spread evenly
-                                     builds used 37 % · their share by now: 30 % · 7 % over it
-                                     builds go on about Thu 15:41, in about 16 h, when their share reaches 37 %
-┇ [on]   25 % ▲▼  Pause line ▾       pause 56 % · builds go on about Thu 06:20, in about 18 h
-┇ [off]   5 % ▲▼  resume gap         builds go on at the pause line
+┇ Builds may use all but my work days ▾
+                        8 % ▲▼ for each work day left
+  Thu, Fri left: 16 % stays yours · builds stop at 84 %
 ```
-- A column of controls at the left of each gate row (`components/GateRows.tsx`): the mark, the switch, the box (room
-  for three digits, " 5 %", "79 %", "100 %", so ▲▼ never move), a space, then the mode's dropdown padded to its
-  longest choice, or the resume row's "resume gap" in the same width. Every gate row's controls start and end at the
-  same columns, whatever the value, the switch or the mode.
-- The row's words in a column 3 to the right of it, wrapped there between words (several lines when long), never
-  moving the controls; their colours and bold as before. A number keeps its unit ("56 %", "18 h"); "24 % over it"
-  stays whole. In pause mode the go-on joins the gate row's words ("pause 56 % · builds go on about …"), no row of its
-  own; in budget mode the state and the go-on go under row 1's words. With the resume line on, its words "resume
-  60 %"; off, "builds go on at the pause line".
-- In a card under 70 columns inside (the board's right column at every width up to about 220, a one-column board
-  under 74), the words go on the lines under the controls, from the card's left edge, still wrapped. In the
-  narrowest card (33) the space after the box goes; narrower than the controls, the dropdown takes a line of its own.
-- Every other row keeps its place: the calendar above, the resume row under a blank line, the share row, the legend
-  rows and "no pause from …" under them.
+- The row (`components/BuildsMay.tsx`): the mark, the grey words "Builds may use", the dropdown. A card too narrow for the
+  longest face beside the words (under 40 inside) puts the dropdown on the line under them, from column 2. The mark: red
+  for work days and a fixed share (where builds stop, the charts' red line), amber for the calendar, blue for the
+  builds' own line (budget, rate), grey for the whole week.
+- The choice's box (`gatebox.tsx`, `bare`: no switch; the number, "%", ▲ ▼, three digits' room so nothing moves), then
+  a word or two: work days "for each work day left" (0 to 20), a fixed share "kept for your own work" (0 to 100), the
+  calendar "ahead at most: pause at 89 %" (0 to 50) and a second box "lower to go on: at 84 %", the 84 green (the gap,
+  up to the pause points), budget "of the week, spread evenly", rate "a day, no catching up" (0 to 100). The whole week
+  has no box. Under the dropdown's column in a card 60 or more inside (two columns before it, so a one-digit number sits
+  right under it), else from column 2; the words wrap in what is left.
+- Then one line of what the choice does now, two spaces in, wrapped: work days "Thu, Fri left: 16 % stays yours ·
+  builds stop at 84 %" (or "no work day left · builds may use it all"), a fixed share "builds stop at 80 % of the week",
+  both with " · they wait now" in red once the week is past it; the calendar "pause 89 % · builds go on about Thu 06:20,
+  in about 18 h" (else "on pace"); budget and rate the state and the go-on lines below; the whole week "builds never
+  wait". "no pause from Sun 20:00" stays last where the last 12 h lift the gate (calendar, budget, rate), not for the
+  work days and the share, which have no such exception.
+- The menu: each row its name and its effect now, the words the maintainer's ("they never wait", "8 % a work day: stop at
+  84 % now", "20 % kept: stop at 80 % now", "40 % ahead at most: pause at 89 %", "40 % of the week, spread evenly",
+  "5 % a day, no catching up"). A pick writes `"mode"`; every number stays, so a switch back finds them.
+- The rate (the maintainer, 2026-10-19: "controlling the rate of change for the usage build line would be nice ... as a
+  separate control in dropdown", then "yes, speed limit, fold it in"): a speed limit, not a budget in other units. The
+  builds' line starts each day at their use at the day's start (the reset's hour) and climbs at the rate; a quiet day
+  is not carried over; builds wait above it. The state: "builds used 3 % today · their line now: 4 % · 1 % under it".
+  usage.py's words: "builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00)". On the charts the line is today's, drawn to
+  the day's end; the forecast goes on at its slope, so past today the picture is an upper bound.
+- Under the row everything else keeps its place: the calendar above, the rows of the builds' own line (below), the legend
+  rows and "no pause from …" under.
 - The box's number is an edit field (the maintainer, 2026-10-15: "all controls that have arrows for
   incrementing/decrementing numbers should be editable <editable number only> % ^v"): a click on it, or a digit,
   starts an edit, the field blue and underlined with a block where the next digit goes; digits only, three at most,
   Backspace takes one back; Enter, Tab or the pointer leaving the box keeps it (within the box's range), Escape drops
   it (where the terminal hands Escape to the box: Claude Code keeps it to give the focus back); ▲ ▼ step from the
-  typed number. The % never moves.
+  typed number. Each press shows at once and is written to gate.json after a run of presses.
 - The charts follow a run of presses GATE_MS (0.3 s) after its last press, not once gate.json is written (the
   maintainer, 2026-10-15: "it takes a couple of seconds to update the chart when changing budget value").
 
@@ -141,9 +154,9 @@ it's just wrapped text that changes" (the controls sat after words whose width c
 The maintainer, 2026-10-14: "will builds still happen the whole week alongside with my work?" The pause line caps
 only the week's total: the runners used about 30 % of the week in their first 16 h, then stopped for days. Chosen:
 "A" of `mockups/usage-builds-budget` (the chart draws the builds' own use and their even line), with a 40 % budget.
-- The mode: gate.json `"budget": 40` (whole % of the week); none, the pause line as before, unchanged. The gate row
-  names its mode in a dropdown after its box, "Pause line ▾" or "Builds' budget ▾" (no pill row; "The gate's rows"
-  above). A switch to the budget starts at 40 %; back to the pause line keeps the points, gap and resume switch.
+- The choice: gate.json `"mode": "budget"` and `"budget": 40` (whole % of the week), "their own budget" in the "Builds may
+  use" dropdown (no pill row; above). A switch to it starts at the budget kept, 40 % at first; every other number
+  stays. An older gate.json with a budget and no mode is this choice.
 - The builds' own use: the runners' sessions, by the ids the runners write in `sessions/*.txt.sid` (every session
   `runner/ts/session.ts` starts: the three runners' builds, fixes and rebases, the doctors, the errors triage, the
   groom), their agents' logs too; one rule in `usage/builds.py` and `hooks/reader/shares.ts`. Measured that day: the
@@ -157,22 +170,22 @@ only the week's total: the runners used about 30 % of the week in their first 16
   12 h hold nothing. The maintainer's own sessions and PR Watch's never wait. Whether builds wait is worked out again
   at each look from the builds' own course (state/gate-held.json tells the board). The wait's words and "on pace
   again about" say when the line reaches the builds.
-- The card (`components/Budget.tsx`), as the mockup, the gate in three rows (the maintainer, 2026-10-14, on "┇ builds
-  37 % of their 40 % · by now they may use 13 % · Builds' budget ▾ [on] 40 % ▲▼" over "builds go on about Sun 19:40,
-  in about 101 h": "this is a bit confusing", then "yes and fold in"): the setting, the state, the time.
-  - "┇ [on]   40 % ▲▼  Builds' budget ▾   of the week, spread evenly": the controls (the mark, blue as their line,
-    the switch and box, 0 to 100, the mode's dropdown), then the grey words in the text column (below). Off,
-    "builds never pause" in their place.
+- The card (`components/Budget.tsx` the words, `BuildsMay.tsx` the rows), as the mockup, the gate in three rows (the
+  maintainer, 2026-10-14, on "┇ builds 37 % of their 40 % · by now they may use 13 % · Builds' budget ▾ [on] 40 % ▲▼"
+  over "builds go on about Sun 19:40, in about 101 h": "this is a bit confusing", then "yes and fold in"): the
+  setting, the state, the time.
+  - "┇ Builds may use their own budget ▾" over its box "40 % ▲▼ of the week, spread evenly" (the mark blue as their
+    line, the box 0 to 100), then the grey state and time in the text column (below).
   - Under them in the text column, "builds used 37 % · their share by now: 13 % · 24 % over it": grey words, the
     numbers bold (the share blue); "24 % over it" red when over, "13 % under it" green when under ("just over it" when
     both show the same %), never broken over two lines. Off, "builds used 37 %" alone.
   - While they wait, under it "builds go on about Sun 20:00, in about 101 h, when their share reaches 38 %", the time
     green; when only the week's last 12 h let them, ", when the week's last 12 h start". Under their line, none.
-  - Each wraps in the text column; nothing drops by width any more ("The gate's rows" above).
+  - Each wraps, two spaces in; nothing drops by width any more ("Builds may use" above).
   Then "your sessions 23 % · PR Watch 8 % · together 14 % a day · the gate never stops these" (the maintainer, on "you
   23 % · … · never held": "I also don't understand this"), the numbers bold, "the gate never stops these" dropping
-  first, then "together …"; "┇ runs out about Fri 18:40 · at this week's pace" in red, the calendar, "no pause from
-  …". No resume row in this mode.
+  first, then "together …"; "┇ runs out about Fri 18:40 · at this week's pace" in red, "no pause from …" (the calendar
+  line is above the row now). No resume row in this choice.
 - One go-on time everywhere (the Day view's "next build waits till Sun 20:00" and the card's "go on about Sun 19:40"
   disagreed): the card's third row, the week chart's green ring and its time, and the Day view all say when the next
   build fits, as `dayroom.ts` and usage.py's gate say it (its own cost counted, to the minute; nothing holds in the
@@ -188,17 +201,18 @@ only the week's total: the runners used about 30 % of the week in their first 16
   forecast; its room line says "under the builds' line". The queues' "builds pause here · go on ≈ …" lines go by the builds' line (`forecast.ts`).
 
 ## The share you keep
-The maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work".
-- gate.json `"keep": 20`: a build waits while the week used, the builds running and its own cost are over 100 % less
-  the keep. usage.py --gate looks at it before every other rule: with the Gate switch off, in budget mode, with
-  today's override and in the week's last 12 h too. Its words: "Build waits for room: 79 % of the week is used; 20 %
-  is kept for your own work." No keep: as before.
-- The keep's row under the gate's rows, in both modes and with the gate off: "┇ [on]   20 % ▲▼  keep   builds stop at
-  80 % of the week", its mark red; past the line "· they wait now" in red. Its box (0 to 50) and its own switch (off:
-  gate.json `"keep_on": false`, the share kept; "builds may use the whole week"). Before gate.json has a keep, the
-  box shows 20, off.
-- Both charts draw the line at 100 % less the keep as a thin red dashed line across: the whole week on the week's
-  chart, the day on the Day view when it is within the day's height.
+The maintainer, 2026-10-15: "keep an eye on the usage, I want at least 20% left for my work". Since "Builds may use" two
+choices of the dropdown (before it a row of its own, in every mode, with a switch):
+- "all but my work days": `"mode": "workdays"`, `"keep_day": 8`: the share kept is 8 % for each work day left (Mon-Fri:
+  today, when a work day, and each work day after it whose date is before the reset's date, so Thu with a Monday reset is
+  Thu and Fri, 16 %; Sat and Sun keep 0), at most 100. "all but a fixed share": `"mode": "share"`, `"keep": 20`. A
+  build waits while the week used, the builds running and its own cost are over 100 % less it; whatever else is set,
+  today's override and the week's last 12 h too. Its words: "Build waits for room: 79 % of the week is used; 20 % is kept
+  for your own work."
+- The now-line says where builds stop, "Thu, Fri left: 16 % stays yours · builds stop at 84 %" or "builds stop at 80 % of the
+  week"; past the line " · they wait now" in red. The mark is red.
+- Both charts draw the line at 100 % less the share kept as a thin red dashed line across: the whole week on the week's
+  chart, the day on the Day view when it is within the day's height. None in the other choices.
 
 ## The day as a chart (Ghostty)
 The maintainer, 2026-10-12, on the week chart: "can this chart have another view for the week - day, this way I could

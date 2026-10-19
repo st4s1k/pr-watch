@@ -25,8 +25,9 @@ What plain text can't show:
   Buttons and the gate's box lie over the hit layers and take their own clicks. Checked in a real terminal (tmux).
   A click on a card's title line, or the border over it, folds the card to that line (▸), another opens it (▾); no
   Show or Hide button. Errors, Notifications, Sessions and the Dev tools are folded at first.
-- The gate: "[on]" / "[off]" flips with a click or Space; ▲ ▼ or, once clicked, the arrow keys and typed digits
-  change the points (0 to 50). Each press shows at once; gate.json is written 0.3 s after the last of a run of
+- The gate: "Builds may use [choice ▾]" picks what builds may use (the whole week, all but my work days, all but a fixed
+  share, up to the calendar, their own budget, their own rate); the choice's box (no switch): ▲ ▼ or, once clicked, the
+  arrow keys and typed digits change its number (the calendar's points 0 to 50). Each press shows at once; gate.json is written 0.3 s after the last of a run of
   presses, the latest value last, and a read that began before that never puts the older number back.
 - Toasts: once per session for a stop (either runner), a failed test, a new release, a tests job run that failed or
   a new Stuck row, read every 30 s.

@@ -4,7 +4,7 @@
 import { frame, placeAll, textOf, type Node } from '../hooks/layout.ts'
 import { colours, face, find, must, said } from './kit.tsx'
 
-// A text the gate's rows wrap (GateRows.tsx), its lines joined again: the line keyed `key`, then `key`-1, -2, …
+// A text the gate's rows wrap (BuildsMay.tsx), its lines joined again: the line keyed `key`, then `key`-1, -2, …
 export function unwrapped(b: Node, key: string) {
   const lines = [must(b, key)]
   for (let i = 1, n = find(b, key + '-1'); n; n = find(b, key + '-' + ++i)) lines.push(n)

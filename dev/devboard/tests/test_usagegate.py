@@ -10,11 +10,17 @@ keychain, no network: a made-up `security` on PATH), a temp HOME: never the live
     /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
 import json
+import importlib.util
 import os
 import unittest
 from datetime import datetime, timedelta
 
-from usagekit import DAY, UsageCase, read, write
+from usagekit import DAY, TOOLS, UsageCase, read, write
+
+# the gate's lines and modes, pure; loaded by its path under its own name (tests/budget.py is another module's)
+_spec = importlib.util.spec_from_file_location("usage_budget", os.path.join(TOOLS, "usage", "budget.py"))
+budget = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(budget)
 
 
 def hm(at):
@@ -335,7 +341,7 @@ class Budget(UsageCase):
         self.assertTrue(os.path.exists(held))                             # told to the board
         self.assertIn(f"builds 24.0 % of their 40 %, on pace again about {hm(start + 7 * DAY * 0.6)}, no pause from",
                       self.run_usage().stdout)
-        self.rule(points=0, budget=40, on=False)                          # the gate off: never
+        self.rule(points=0, budget=40, mode="whole")                      # builds never wait: the budget kept, not read
         self.assertEqual(self.gate(), (0, ""))
         self.assertFalse(os.path.exists(held))
 
@@ -392,12 +398,12 @@ class Budget(UsageCase):
 
 
 class Keep(UsageCase):
-    """gate.json's "keep": a share of the week kept for the maintainer's own work (the maintainer, 2026-10-15: "keep an
-    eye on the usage, I want at least 20% left for my work"), before every other rule."""
+    """The "share" choice: a share of the week kept for the maintainer's own work (the maintainer, 2026-10-15: "keep an
+    eye on the usage, I want at least 20% left for my work"); no override, no last-12-h exemption."""
 
     def test_a_build_waits_while_the_week_and_the_builds_pass_100_less_the_keep(self):
         reset = self.now + 3.5 * DAY                                      # the calendar at 50 %: the pause line at 90 %
-        self.rule(points=40, resume=False, keep=20)
+        self.rule(mode="share", points=40, keep=20)
         self.reading(79, reset)                                           # 79 + 1.5 over 80
         rc, said = self.gate("--cost", "1", "--running", "0.5")
         self.assertEqual(rc, 2)
@@ -406,27 +412,148 @@ class Keep(UsageCase):
         self.reading(77, reset)                                           # 77 + 1.5 under it
         self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
 
-    def test_the_keep_holds_whatever_else_is_set(self):
+    def test_the_share_holds_whatever_the_calendar_says_today_s_override_and_the_last_12_hours_too(self):
         reset = self.now + 3.5 * DAY
         self.reading(79, reset)
-        self.rule(points=40, on=False, keep=20)                           # the Gate switch off
-        self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)
-        self.rule(points=0, budget=80, keep=20)                           # budget mode: the builds' own use is 0
+        self.rule(mode="share", points=40, on=False, keep=20)             # the old switch is not read
         self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)
         write(os.path.join(self.state, "gate-override"), self.now.astimezone().strftime("%Y-%m-%d"))
         self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)   # today's override too
         self.reading(79, self.now + timedelta(hours=6))                   # the week's last 12 h too
         self.assertEqual(self.gate("--cost", "1", "--running", "0.5")[0], 2)
 
-    def test_no_keep_or_its_switch_off_the_gate_as_before(self):
+    def test_the_share_is_20_when_gate_json_has_none_and_every_number_stays_with_its_choice(self):
         reset = self.now + 3.5 * DAY
         self.reading(79, reset)
-        self.rule(points=40, on=False)
-        self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
-        self.rule(points=40, on=False, keep=20, keep_on=False)            # the keep box's switch off
-        self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
-        self.rule(points=40, on=False, keep="x")                          # not a number: none
-        self.assertEqual(self.gate("--cost", "1", "--running", "0.5"), (0, ""))
+        self.rule(mode="share", keep="x")                                 # not a number: 20
+        self.assertEqual(self.gate("--cost", "2")[0], 2)
+        self.rule(mode="share", keep=10, budget=40, rate=5, keep_day=8)   # the other choices' numbers do not count
+        self.assertEqual(self.gate("--cost", "2"), (0, ""))
+
+
+class Modes(UsageCase):
+    """gate.json's "mode": one of whole, workdays, share, calendar, budget, rate (the maintainer, 2026-10-15: "maybe a
+    dropdown with usage modes ... put them together somehow beautifully"; usage/budget.py mode_of)."""
+
+    def local(self, *when):
+        return datetime(*when).astimezone()
+
+    def test_the_work_days_left_count_today_and_each_work_day_before_the_resets_date(self):
+        reset = self.local(2026, 10, 19, 8, 0)                            # a Monday
+        left = lambda *now: budget.workdays_left(self.local(*now), reset)
+        self.assertEqual(left(2026, 10, 15, 17, 0), 2)                    # Thu: Thu, Fri
+        self.assertEqual(left(2026, 10, 16, 17, 0), 1)                    # Fri
+        self.assertEqual(left(2026, 10, 17, 9, 0), 0)                     # Sat: Sat and Sun keep 0
+        self.assertEqual(left(2026, 10, 19, 7, 0), 0)                     # Mon before the reset: its date never counts
+        self.assertEqual(budget.workdays_left(self.local(2026, 10, 19, 9, 0), self.local(2026, 10, 26, 8, 0)), 5)
+        after = lambda *now: budget.kept({"mode": "workdays", "keep_day": 8}, self.local(*now), reset)
+        self.assertEqual([after(2026, 10, 15, 17, 0), after(2026, 10, 16, 8, 0), after(2026, 10, 17, 8, 0)], [16, 8, 0])
+        self.assertEqual(budget.kept({"mode": "workdays", "keep_day": 8}, self.local(2026, 10, 19, 9, 0), self.local(2026, 10, 26, 8, 0)), 40)
+        self.assertEqual(budget.kept({"mode": "workdays", "keep_day": 20}, self.local(2026, 10, 19, 9, 0), self.local(2026, 10, 26, 8, 0)), 100)
+
+    def test_the_day_starts_at_the_resets_hour_and_minute(self):
+        reset = self.local(2026, 10, 26, 8, 0)
+        self.assertEqual(budget.day_start(self.local(2026, 10, 21, 17, 30), reset), self.local(2026, 10, 21, 8, 0))
+        self.assertEqual(budget.day_start(self.local(2026, 10, 21, 7, 30), reset), self.local(2026, 10, 20, 8, 0))
+
+    def test_an_old_gate_json_maps_to_a_mode_and_a_valid_mode_wins(self):
+        mode = budget.mode_of
+        self.assertEqual([mode({"budget": 40}), mode({"budget": 40, "keep": 20}), mode({"budget": 40, "on": False})],
+                         ["budget"] * 3)
+        self.assertEqual([mode({}), mode({"points": 5}), mode({"on": True, "keep": 20})], ["calendar"] * 3)
+        self.assertEqual([mode({"on": False, "keep": 20}), mode({"on": False, "keep": 20, "keep_on": True})], ["share"] * 2)
+        self.assertEqual([mode({"on": False}), mode({"on": False, "keep": 20, "keep_on": False}),
+                          mode({"on": False, "keep": "x"})], ["whole"] * 3)
+        self.assertEqual([mode({"mode": "rate", "on": False}), mode({"mode": "workdays", "budget": 40})], ["rate", "workdays"])
+        self.assertEqual(mode({"mode": "bogus", "on": False}), "whole")   # not a mode: the old file's words
+
+    def test_whole_never_waits_not_even_at_99(self):
+        held = os.path.join(self.state, "gate-held.json")
+        reset = self.now + 3.5 * DAY
+        self.rule(mode="whole", points=0)
+        self.reading(99, reset)
+        write(held, {"since": self.now.isoformat(), "week_reset": reset.isoformat()})
+        self.assertEqual(self.gate("--cost", "5", "--running", "5"), (0, ""))
+        self.assertFalse(os.path.exists(held))
+
+    def test_work_days_wait_when_the_week_is_over_100_less_the_keep_for_each_work_day_left(self):
+        reset = self.now + 3.5 * DAY
+        left = budget.workdays_left(self.now.astimezone(), reset.astimezone())
+        kept = min(100, 8 * left)
+        self.rule(mode="workdays", keep_day=8)
+        self.reading(100 - kept - 0.5, reset)
+        rc, said = self.gate("--cost", "1")
+        self.assertEqual(rc, 2)
+        self.assertIn(f"is used; {kept:g} % is kept for your own work.", said)
+        self.reading(100 - kept - 2, reset)
+        self.assertEqual(self.gate("--cost", "1"), (0, ""))
+        self.rule(mode="workdays", keep_day=8, keep=0, on=False)          # the other numbers and the old switch: nothing
+        self.assertEqual(self.gate("--cost", "1"), (0, ""))
+
+    def test_the_calendar_choice_is_the_pause_line_and_the_old_switch_is_not_read(self):
+        reset = self.now + 3.5 * DAY
+        self.rule(mode="calendar", points=0, on=False)
+        self.reading(55, reset)
+        rc, said = self.gate()
+        self.assertEqual(rc, 2)
+        self.assertIn("55 % of the week is used, the calendar is at 50 % (5 % ahead).", said)
+        self.rule(mode="calendar", points=10, gap=5, keep=20, budget=10)  # the other choices' numbers do not count
+        self.assertEqual(self.gate(), (0, ""))
+
+    def test_the_budget_choice_is_the_builds_own_line_without_a_budget_key_40(self):
+        reset = self.now + 3.5 * DAY                                      # the calendar at 50 %: their line at 20 %
+        self.the_week_with_builds(reset)
+        self.reading(60, reset)                                           # the builds 24 %
+        self.rule(mode="budget", on=False)
+        rc, said = self.gate()
+        self.assertEqual(rc, 2)
+        self.assertIn("the builds used 24 % of the week, their budget line is at 20 % (40 % at the reset).", said)
+        self.rule(mode="budget", budget=50)
+        self.assertEqual(self.gate(), (0, ""))
+
+    the_week_with_builds = Gate.the_week_with_builds
+
+    def rate_week(self, builds_today):
+        """The builds' use: 10000 units two days ago and, with `builds_today`, 20000 three hours ago; the maintainer's
+        10000; the week 50 %, the reset 3.5 days off, so the day starts 12 h ago."""
+        reset = self.now + 3.5 * DAY
+        self.runner("b1", self.now - 3 * DAY)
+        self.log("-Users-x-pr-watch", "b1", (self.now - 2 * DAY, 10000),
+                 *(((self.now - timedelta(hours=3), 20000),) if builds_today else ()))
+        self.log("-Users-x-pr-watch", "me", (self.now - 1.5 * DAY, 10000 if builds_today else 30000))
+        self.reading(50, reset)
+        return reset
+
+    def test_the_rate_choice_waits_over_the_days_line_and_not_after_a_quiet_day(self):
+        held = os.path.join(self.state, "gate-held.json")
+        reset = self.rate_week(True)                                      # 12.5 % at the day's start, 37.5 % now
+        self.rule(mode="rate", rate=5)                                    # the line today: 2.5 %, from 12.5 %
+        rc, said = self.gate()
+        self.assertEqual(rc, 2)
+        self.assertIn("the builds used 25.0 % today; their line is at 2.5 % (5 % a day from 12.5 % at "
+                      f"{reset.astimezone():%H:%M}).", said)
+        self.assertTrue(os.path.exists(held))
+        rc, said = self.gate("--cost", "1")                               # a cost: tomorrow's line starts at their use, so it climbs 1 %
+        end = budget.day_start(self.now, reset) + timedelta(hours=24)     # first: 1 % at 5 % a day is 4.8 h after the day ends
+        self.assertIn(f"Room about {room(end + timedelta(hours=4.8), self.now)}, no pause from", said)
+        self.assertIn("builds 25.0 % of their 2.5 % today (from 12.5 % at ", self.run_usage().stdout)
+        self.rule(mode="rate", rate=60)                                   # 30 % a day: they are under it
+        self.assertEqual(self.gate(), (0, ""))
+        self.assertFalse(os.path.exists(held))
+        self.rate_week(False)                                             # a quiet day: all before the day's start
+        self.rule(mode="rate", rate=5)
+        self.assertEqual(self.gate(), (0, ""))
+        self.rule(mode="budget", budget=5)                                # the budget's line would hold them
+        self.assertEqual(self.gate()[0], 2)
+
+    def test_the_pace_words_of_the_choices_without_a_line_of_their_own_say_no_builds(self):
+        reset = self.now + 3.5 * DAY
+        self.reading(55, reset)
+        for rule in ({"mode": "whole"}, {"mode": "workdays"}, {"mode": "share"}):
+            self.rule(**rule)
+            said = self.run_usage().stdout
+            self.assertIn("calendar 50 %, 5 % ahead", said)
+            self.assertNotIn("builds ", said.splitlines()[1])
 
 
 if __name__ == "__main__":

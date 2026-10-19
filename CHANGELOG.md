@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check pass leaves the queue when its checks go green
+
+- **Fixed** A failing-check pass no longer waits in line after its checks are green. It sat for over an hour behind another window of the same PR, because `take_next()` asked `still_due()` only when it picked the pass. It now asks while it holds the pass, and `checkpass.look()` takes the pass off the line at the check where its checks go green.
+
 ## v1.187.0 · 2026-10-19
 
 ### A story's session sees its PRs' state with every message

@@ -1,5 +1,7 @@
 # Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
 
+- 20:45 STATE for a new session: the maintainer is away; I am in charge (watch job every 20 min: runners, Mac load, app+dashboard, ticket board, sessions; it is session-only, so after /clear set it again with CronCreate from the same 6 steps). #109: Fixing #109 sent f1 and the test line; waits for the review's read and the push word after 08:00 (API-4664, 20:44). Open for the maintainer: dev/notes/disk-load-2026-10-19.md (4 choices) and open-questions memory (handed-bug clash, stale "stuck" alarm bug). Tools item queued: work folders in pr-watch-work.noindex.
+
 - 20:40 watch round: runners fine; PR Watch checks stop at 20:00 (working hours 08-20, after_hours_interval 0: the maintainer's setting, not a fault); #109 still held by the handed trap, way through re-sent to API-4664 (delivered): f1 resend, push word after 08:00. Disk 8154 ops/s (round 1 above 6000).
 
 - 18:40 #109 push held: pushready says 'h1, h3 wait for the review to read the fix' (closed 15:33 after last read 15:28, same patch: queued bug 'Handed changes closed with no new code never hold Auto-push'). Sent API-4664 the #108 workaround (re-send unchanged work via f1, test line to ee6f305): send timed out, may have landed (last 'failed' one did). Proposed bug to the maintainer: auto-rebase tries GitHub's head of a PR whose handed move is done, then says stuck 'yours to do' (c67cc11d on #109).

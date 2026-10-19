@@ -15,3 +15,7 @@ behaviour; a builder then builds the wrong thing.
 against DECISIONS.md and the day's yeses; drop with `inbox/remove-<name>.txt`, re-add a changed one with queue-add.py
 within 10 minutes of its removal (applied both or neither). Do it after a day of decisions, unasked. Related:
 [[queue-order]], [[settle-before-queue]].
+
+**When (the maintainer, 2026-10-19):** "groom the queues every time a new item is added, build and bugs go together,
+tools are another thing, groom it only when a tool item is added to the queue". Queued as the tools item "The queues
+are groomed each time an item is added"; until it ships, I groom Queue+Bugs by hand after I add to them.

@@ -22,7 +22,10 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   stuck only when its steps stop too: the newest step in its `<answer>.live` (live.py's) is a sign of life, as a line
   is. A build that reviews its diff writes no line for 20 min, but a step every minute (three false alarms on
   2026-10-08, each a doctor spent). The Mac's sleep is no run time and no quiet time: a stage is stuck only after
-  three times its usual time awake. On 2026-10-08 the lid was shut 04:34–10:56 and the watchdog called the tests job's
+  three times its usual time awake. Claude's service stalling is no stuck session: when no Claude session's transcript
+  (`~/.claude/projects/*/*.jsonl`) was written since the stuck one went quiet, the watchdog notes "Claude is not
+  answering, waiting" once in queue.log and sends no doctor until some session moves (2026-10-19: all sat silent
+  11:19–11:40 and a doctor spent one of three tries). On 2026-10-08 the lid was shut 04:34–10:56 and the watchdog called the tests job's
   suite stuck at "52 min (usually 15 min)", most of it asleep, twice. At each look the watchdog notes how long the Mac
   has slept since it started (`state/.mac-sleep`, a line a look, the last 24 h; `devboard/hooks/reader/sleep.ts`);
   between two notes the sleep is spread evenly; a reading up to 1 min lower than the last is the clock's drift, and a

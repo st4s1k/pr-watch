@@ -1779,8 +1779,10 @@ class Components(ReadOnly):
         self.assertEqual(say({"review": clean, "draft": True}), ["Nothing open. It is a draft.", ""])
         self.assertEqual(say({"review": None, "current": False}), ["No private review yet.", ""])
         self.assertEqual(say({"review": clean, "current": False})[0], "Changed since its private review.")
-        self.assertEqual(say({"review": clean, "current": False, "ticketChanged": "API-4816 edited"})[0],
+        self.assertEqual(say({"review": clean, "current": False, "changedSince": "API-4816 edited"})[0],
                          "Changed since its private review: API-4816 edited.", "why: its ticket changed in Jira")
+        self.assertEqual(say({"review": clean, "current": False, "changedSince": "architecture changed"})[0],
+                         "Changed since its private review: architecture changed.", "why: a reference repo changed")
         self.assertEqual(say({"review": None, "current": False, "startsByItself": True})[0],
                          "Waits for its private review, which starts by itself.")
         self.assertRegex(say({"review": None, "current": False, "queued": {"why": "auto", "at": "2026-10-08T14:59:00Z",

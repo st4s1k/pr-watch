@@ -92,7 +92,7 @@ TICKET_WHY = "to know what the PR must do"
 BOOK_WHY = "to keep the lock and the status current"
 LOCAL_PATH = re.compile(r"(?:~|/(?:Users|home|private|var|tmp|Applications|Volumes|opt|Library))/[^\s'\"`,;)]*")
 MAX_ROWS = 15
-READS = ((r"\brefs\.py['\"]?\s+(?:sync|status|ls|show|grep|permalink)\b", "read the reference repos"),   # no why given
+READS = ((r"\brefs\.py['\"]?\s+(?:sync|status|ls|show|grep|diff|permalink)\b", "read the reference repos"),   # no why given
          (r"\bprw['\"]?\s+libfile\s", "read a file of a pinned library"))
 _TOPLEVEL: Dict[str, Optional[str]] = {}
 

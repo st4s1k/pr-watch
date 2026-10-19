@@ -1,7 +1,8 @@
 """My PRs on the server: the cards, from the cards the watcher's check read (bin/cardread.py).
 
 The check is the one place that decides: a PR of yours that needs a private review (new, or pushed or edited since
-its last one, or its ticket changed in Jira since: "ticketChanged", bin/selfticket.py) is queued by that same check,
+its last one, or its ticket changed in Jira since or a reference repo changed a file it read: "changedSince",
+bin/selfticket.py, bin/selfrefs.py) is queued by that same check,
 right after it wrote the cards (bin/mineevent.py), so until then its card says "Starts by itself", never Review now.
 In Manual only Check now checks, so Review now stays.
 """
@@ -124,7 +125,7 @@ def cards(config, repos, sessions, past):
                               past=past(repo["name"], pr["number"]), queued=queued,
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
                               current=current, edited=selfreview.edited(record, pr["head"]),
-                              ticketChanged=myprs.ticket_words(record) if selfreview.current(record, pr["head"])
+                              changedSince=myprs.changed_words(record) if selfreview.current(record, pr["head"])
                               else None,
                               startsByItself=queues,
                               rebase=rebase.result_card(rebased.get(pr["number"]), pr["head"]),

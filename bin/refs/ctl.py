@@ -16,6 +16,9 @@ Usage:
                                      git grep at the commit read, in one repo or all: "<repo>:<path>:<line>:<text>".
                                      Options (-i, -w, -l, -E, -C 2, -e <pattern> ...) go before the pattern.
                                      Exit 1: no match
+    refs.py diff <repo> <from> [-- <path>...]
+                                     what changed in those paths (all, with none) between the commit <from> and the
+                                     commit read: for a pass that checks only a change
     refs.py permalink <repo> <path> [<line>|<from>-<to>]
                                      the web link to that file (or folder) at the commit read, on github.com or an
                                      Enterprise host (from origin's URL), for a comment or an answer
@@ -23,6 +26,8 @@ Usage:
 <repo> is the folder's name as status prints it (its last part, or more of its path when two folders share it:
 team1/platform) or its path. The default branch is origin's HEAD, else main, else master.
 A read notes on stderr when the repo was never fetched here, its last sync failed, or is over an hour old.
+A review's session (PR_WATCH_BACKGROUND) also keeps which files show and grep read, at which commit, in
+<state_dir>/refs-reads/<session>.json: ls, diff and permalink keep none.
 
 Environment: PR_WATCH_LOCAL_REMOTES_ONLY=1 fetches only from a remote that is a local folder (the test sandbox);
 PR_WATCH_NOW fixes the clock and PR_WATCH_FETCH_TIMEOUT the 60 s (tests).
@@ -84,6 +89,8 @@ def run(host: Host, load: Callable[[], Dict[str, Any]], args: List[str]) -> None
             reads.ls(host, config, *rest)
         elif action == "grep":
             sys.exit(0 if reads.grep(host, config, rest) else 1)
+        elif action == "diff" and len(rest) >= 2 and (len(rest) == 2 or rest[2] == "--"):
+            reads.diff(host, config, rest[0], rest[1], rest[3:])
         elif action == "permalink" and len(rest) in (2, 3):
             print(reads.permalink(host, config, *rest))
         else:

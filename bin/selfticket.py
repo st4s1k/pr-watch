@@ -7,9 +7,7 @@ goes to the Errors panel (source "Jira") and marks nothing."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import cardread  # noqa: E402
 from core import jira, log  # noqa: E402
-from core.files import locked  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -18,25 +16,13 @@ SOURCE, FAILED = "Jira", "The check of your PRs' tickets failed"
 AGAIN = "Your PRs keep their private reviews as they are; the next check reads Jira again."
 
 
-def reviewed(config):
-    """[(repo name, number, record)] of your open PRs on the last check's cards whose private review read a ticket."""
-    open_now = cardread.load(config)["repos"]
-    found = []
-    for repo in config.get("repos") or []:
-        for pr in (open_now.get(repo["name"]) or {}).get("mine") or []:
-            record = selfreview.read(config, repo["name"], pr["number"])
-            if record and record.get("ticket"):
-                found.append((repo["name"], pr["number"], record))
-    return found
-
-
 def check(host, config):
     """Each reviewed PR's ticket compared with Jira now: a change marked, one edited back unmarked. Never raises."""
     site = jira.site_of(config)
     if not site or not host.jira.login(site):
         return
     try:
-        found = reviewed(config)
+        found = selfreview.open_records(config, lambda record: bool(record.get("ticket")))
         keys = sorted({key for *_, record in found for key in (record.get(myprs.TICKET_READ) or {}).get("keys") or {}})
         now = myprs.ticket_prints(host, site, keys) if keys else {}
         for name, number, record in found:
@@ -55,15 +41,17 @@ def mark(host, config, site, name, number, record, now):
     if not read:
         taken = myprs.ticket_snapshot(host, site, record["ticket"], host.clock().strftime(prwatch.STAMP))
         if taken:
-            write(config, name, number, record, lambda fresh: fresh.setdefault(myprs.TICKET_READ, taken))
+            selfreview.update_same(config, name, number, record,
+                                   lambda fresh: fresh.setdefault(myprs.TICKET_READ, taken))
         return
     say = myprs.ticket_changes(read, now)
     if myprs.ticket_spent(record):                        # its recheck ended with no new print: queue another one
-        write(config, name, number, record, lambda fresh: (fresh.get(myprs.TICKET_CHANGED) or {}).pop("queued", None))
+        selfreview.update_same(config, name, number, record,
+                               lambda fresh: (fresh.get(myprs.TICKET_CHANGED) or {}).pop("queued", None))
         record = selfreview.read(config, name, number) or record
     if say == myprs.ticket_words(record) or not say and not myprs.ticket_marked(record):
         return
-    if write(config, name, number, record, lambda fresh: changed(host, fresh, say)) and say:
+    if selfreview.update_same(config, name, number, record, lambda fresh: changed(host, fresh, say)) and say:
         host.log(config["state_dir"], f"{name} PR {number}: {say} since its private review: a recheck goes in line "
                                       "at the next check")
 
@@ -76,16 +64,3 @@ def changed(host, record, say):
     queued = (record.get(myprs.TICKET_CHANGED) or {}).get("queued")
     record[myprs.TICKET_CHANGED] = {"say": say, "at": host.clock().strftime(prwatch.STAMP),
                                     **({"queued": True} if queued else {})}
-
-
-def write(config, name, number, record, change):
-    """change(record) applied to the record as it is now, under its lock, when it is still of the same review (a pass
-    may have ended meanwhile). True when written."""
-    path = selfreview.record_path(config, name, number)
-    with locked(path):
-        fresh = selfreview.read(config, name, number)
-        if not fresh or fresh.get("reviewedAt") != record.get("reviewedAt") or fresh.get("head") != record.get("head"):
-            return False
-        change(fresh)
-        prwatch.write_json(path, fresh)
-    return True

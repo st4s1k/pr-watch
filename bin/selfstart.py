@@ -17,6 +17,7 @@ import prwatch  # noqa: E402
 from core import jira  # noqa: E402
 import localreview  # noqa: E402
 import passfolder  # noqa: E402
+from refs import api as refs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase.api import RANGE_PAIRED  # noqa: E402
@@ -81,13 +82,21 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     if os.path.exists(draft):
         os.remove(draft)                                  # an older pass's, never read
     ticket, rebase = ticketkey.in_pr(config, pr), None if text_only else after_rebase(old, pr["headRefOid"])
-    kind, said = selfrecheck.decide(repo, pr, old, rebase) if recheck and not (text_only or who) else ("full", [])
-    whole = kind == "full" and not (text_only or who)    # a first review, Review now's, or a PR that changed a lot
     fetch = not (text_only or who)
+    if not who:
+        refs.forget_reads(config, reviews.session_name(repo["name"], number))   # this pass notes its own reads
     changed = bool(ticket) and fetch and myprs.ticket_marked(old)   # its ticket changed in Jira since: read again
+    due = fetch and myprs.refs_marked(old)               # a reference repo changed a file it read: checked in this pass
+    short = (due and recheck and not changed and bool(old.get("head")) and pr["headRefOid"].startswith(old["head"])
+             and (not old.get("text") or old["text"] == words))   # same head and text: only that change to check
+    if short:
+        kind, said = "recheck", [myprs.REFS_LINE.format(say=myprs.refs_words(old), commands=reference_diffs(old))]
+    else:
+        kind, said = selfrecheck.decide(repo, pr, old, rebase) if recheck and fetch else ("full", [])
+    whole = kind == "full" and fetch                     # a first review, Review now's, or a PR that changed a lot
     now = prwatch.clock().strftime(prwatch.STAMP)
     read = (myprs.ticket_snapshot(prwatch.HOST, jira.site_of(config), ticket[0], now)
-            if ticket and fetch and myprs.reads_ticket(old, ticket[0], whole or changed) else None)
+            if ticket and fetch and not short and myprs.reads_ticket(old, ticket[0], whole or changed) else None)
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
         **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/selfcarry.py
@@ -95,6 +104,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         **({myprs.TEXT_ONLY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
         **({} if text_only or who else {selfrecheck.KEY: kind}),   # self-end: its fullHead, or a recheck
         **({myprs.TICKET_READ: read} if read else {}), **({myprs.TICKET_REREAD: True} if changed else {}),
+        **({myprs.REFS_TO: myprs.refs_repos(old)} if due else {}), **({myprs.REFS_ONLY: True} if short else {}),
         **(more or {})))
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
@@ -106,9 +116,10 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         print(line)
     if changed:
         print(myprs.TICKET_CHANGED_LINE.format(say=myprs.ticket_words(old)))
-    for line in myprs.criteria_lines(ticket, old, fetch=fetch, again=whole or changed,   # one by one, whole past a hook
-                                     before=reviews.unshortened() if ticket and fetch else ""):
-        print(line)
+    if not short:                                         # a short pass leaves the criteria as they are
+        for line in myprs.criteria_lines(ticket, old, fetch=fetch, again=whole or changed,   # one by one, whole past
+                                         before=reviews.unshortened() if ticket and fetch else ""):   # a hook
+            print(line)
     for key in ("tickets_dir", "jira_site"):
         if config.get(key):
             print(f"{key}: {config[key]} (read only)")
@@ -130,7 +141,9 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         if old.get("text") and old["text"] != words:
             print("title or description: changed since the last review (gh pr view shows them): check each earlier "
                   "finding about them against the new text")
-    if not findings:
+    if short:
+        print(f"{earlier}: {len(findings)} stay as they are; name none of them \"earlier\" or \"fixed\"")
+    elif not findings:
         print(f"{earlier}: none" + (f" (reviewed at {old['head'][:7]})" if old.get("head") else ""))
     else:
         print(f"{earlier}, at {str(old.get('head'))[:7]} (id, file:line, mark, problem): name each one still "
@@ -140,7 +153,14 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
                  "never raise it as a new finding"))
         for item in findings:
             print(finding_line(item))
+    if due and not short:                                 # a pass that reads the PR anyway also checks the change
+        print(myprs.REFS_ALSO.format(say=myprs.refs_words(old), commands=reference_diffs(old)))
     return 0
+
+
+def reference_diffs(record):
+    """The `refs.py diff` commands for the repos the record's mark names, over the files its review read."""
+    return "; ".join(myprs.refs_commands(record.get(myprs.REFS_READ) or {}, myprs.refs_repos(record)))
 
 
 def finding_line(item):

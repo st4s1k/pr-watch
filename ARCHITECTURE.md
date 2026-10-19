@@ -338,6 +338,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/selfmark.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfnews.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfrecheck.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/selfrefs.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfticket.py` | `bin/myprs/` | My PRs, the rest |

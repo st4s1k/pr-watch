@@ -1911,6 +1911,37 @@ class Release(Copies):
         self.assertEqual(self.pictures(), [], "no picture taken lands in docs/")
         self.assertEqual(self.uploaded(), [])
 
+    def timing_out(self, times, message="Chrome did not answer in time"):
+        """A picture command that prints `message` and fails the first `times` runs, then takes the pictures."""
+        runs = os.path.join(self.box.home, "pictures-runs")
+        return runs, (f'echo run >> {runs} && [ "$(wc -l < {runs})" -gt {times} ] || '
+                      f'{{ echo "{message}" >&2; exit 3; }}; {self.PICTURES}')
+
+    def test_a_picture_command_that_times_out_once_runs_again(self):
+        for message in ("Chrome did not answer in time", "Chrome stopped answering"):
+            with self.subTest(message=message):
+                runs, command = self.timing_out(1, message)
+                result = self.release("v1.1.0", "--dry-run", "--no-dmg", RELEASE_PICTURES=command)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn("Chrome did not answer: taking the pictures again", result.stdout)
+                with open(runs) as log:
+                    self.assertEqual(len(log.read().splitlines()), 2)
+                os.remove(runs)
+
+    def test_a_picture_command_that_times_out_twice_stops_the_release(self):
+        runs, command = self.timing_out(2)
+        result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES=command)
+        self.nothing_released(result, "the README pictures failed: no release. Fix what their log says (")
+        with open(runs) as log:
+            self.assertEqual(len(log.read().splitlines()), 2)
+
+    def test_a_picture_command_that_fails_another_way_is_not_run_again(self):
+        runs, command = self.timing_out(5, "Chrome did not start")
+        result = self.release("v1.1.0", "--no-dmg", RELEASE_PICTURES=command)
+        self.nothing_released(result, "the README pictures failed: no release. Fix what their log says (")
+        with open(runs) as log:
+            self.assertEqual(len(log.read().splitlines()), 1)
+
     def test_the_app_takes_its_updates_from_the_github_remote(self):
         """The app's UPSTREAM file (bin/build-app.sh reads the origin; bin/release.sh passes its own remote the same
         way): host/owner/repo of an scp, https or ssh:// remote, none for a local folder."""

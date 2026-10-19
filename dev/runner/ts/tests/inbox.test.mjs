@@ -10,8 +10,9 @@ import { test } from 'node:test'
 import { applyInbox, firstItem, itemState, nowNamed, saveQueue } from '../inbox.ts'
 
 // A made-up queue folder: what inbox-apply.py and groom.py say, whether the folder and the commit go well
-function inbox({ out = '', ok = true, moved = [], tree = true, committed = 'q1' } = {}) {
+function inbox({ out = '', ok = true, moved = [], tree = true, committed = 'q1', error = '' } = {}) {
   const w = {
+    queueError: () => error,
     said: [], commits: [],
     queueTree: () => tree,
     applyInbox: () => ({ ok, out }),
@@ -57,6 +58,20 @@ test('an apply that failed whole is said; nothing new: the commit as it was, non
 test('no queue folder, or a commit that failed: the commit as it was, its files left in the inbox', () => {
   assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', tree: false }), 'base'), { commit: 'base', files: [] })
   assert.deepEqual(applyInbox(inbox({ out: 'New.\t01-new.item', committed: '' }), 'base'), { commit: 'base', files: [] })
+})
+
+test('a queue folder that fails says why once, until a pass works', () => {
+  const w = inbox({ out: 'New.\t01-new.item', tree: false, error: 'error: local changes would be overwritten' })
+  applyInbox(w, 'base')
+  applyInbox(w, 'base')
+  assert.deepEqual(w.said, ['  inbox not applied: error: local changes would be overwritten'])
+})
+
+test('a refused queue commit says why once', () => {
+  const w = inbox({ out: 'New.\t01-new.item', committed: '', error: 'queue change refused: WORK.md:3: a string' })
+  applyInbox(w, 'base')
+  applyInbox(w, 'base')
+  assert.deepEqual(w.said, ['  queue change refused: WORK.md:3: a string'])
 })
 
 test('an applied file by the name it has now: its own, else moved down a place by queue-add.py; gone: none', () => {

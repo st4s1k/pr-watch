@@ -92,6 +92,7 @@ export function buildWorld(f) {
   const shipping = shipWorld(f)
   const work = join(lane.queue, 'WORK.md')
   const runner = (name) => join(f.t, 'runner', name)
+  let queueError = ''                                // what the queue folder's last git step said when it failed
   return {
     ...pass,
     ...saveWorld(f),
@@ -106,12 +107,25 @@ export function buildWorld(f) {
     groom: () => groomDay(groomWorld(f)),
     docs: () => docsDay(docsWorld(f)),
     // the inbox, in the queue's own folder
-    queueTree: (commit) => (isDir(lane.queue) || gitOk(f.repo, 'worktree', 'add', '-q', '--detach', lane.queue, commit))
-      && gitOk(lane.queue, 'checkout', '-q', '--detach', commit) && gitOk(lane.queue, 'reset', '-q', '--hard', commit),
+    queueTree: (commit) => {                         // the tree is the runner's own: nothing in it is kept
+      const steps = [['worktree', 'add', '-q', '--detach', lane.queue, commit], ['checkout', '-q', '-f', '--detach', commit],
+        ['reset', '-q', '--hard', commit]]
+      for (const [i, args] of steps.entries()) {
+        if (i === 0 && isDir(lane.queue)) continue
+        const ran = git(i === 0 ? f.repo : lane.queue, ...args)
+        if (ran.status !== 0) return queueError = (ran.stderr ?? '').trim() || `git ${args[0]} failed`, false
+      }
+      return true
+    },
+    queueError: () => queueError,
     applyInbox: () => pythonLogged(f.log, runner('inbox-apply.py'), work, lane.inbox),
     sortList: () => splitLines(pythonLogged(f.log, runner('groom.py'), 'sort', work, lane.list.toLowerCase()).out)
       .filter(Boolean),
-    commitQueue: (message) => (gitOk(lane.queue, 'commit', '-qam', message) ? gitOut(lane.queue, 'rev-parse', 'HEAD') : ''),
+    commitQueue: (message) => {
+      const ran = git(lane.queue, 'commit', '-qam', message)
+      queueError = ran.status === 0 ? '' : `queue change refused: ${((ran.stdout ?? '') + (ran.stderr ?? '')).trim()}`
+      return ran.status === 0 ? gitOut(lane.queue, 'rev-parse', 'HEAD') : ''
+    },
     takeInbox: (files) => {                          // each by the name it has now; one gone meanwhile is left
       mkdirSync(join(lane.inbox, 'done'), { recursive: true })
       for (const file of files) {

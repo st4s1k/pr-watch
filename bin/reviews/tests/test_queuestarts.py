@@ -18,6 +18,7 @@ from core import files  # noqa: E402
 from reviews import api, ready, startstep  # noqa: E402
 from kit import Kit  # noqa: E402
 from reviews.tests.test_sessionfiles import Top  # noqa: E402
+from shortpasses import api as shortpasses, shortpass  # noqa: E402
 
 NOW = datetime(2026, 10, 15, 9, 0, tzinfo=timezone.utc)
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "octo-reviewer"}
@@ -73,6 +74,24 @@ class QueueAndStarts(unittest.TestCase):
         self.assertEqual(picked, (API, self.line()[0]))
         self.assertEqual([entry["pr"] for entry in self.line()], [8])
         self.assertEqual(said, [("api PR 7: background review not started: Auto review is off for api", None)])
+
+    def test_a_held_short_pass_whose_work_is_done_leaves_the_line_at_the_next_check(self):
+        due = {"value": ""}
+        stub = mock.Mock(NOUN="stub pass", GONE="nothing left to do", still_due=lambda config, repo, entry: due["value"])
+        shortpasses.register_kind("stubpass", "stubQueued", "stub", lambda: stub)
+        self.addCleanup(shortpass.TABLE.pop, "stubpass", None)
+        files.write_json(api.home(self.config, "queue.json"), [
+            {"repo": "api", "pr": 7, "lines": 3, "why": "auto", "at": "2026-10-15T08:00:00Z", "stubpass": {"head": "a"}}])
+        files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})   # a review's window is open
+        top = self.top(live_claims={}, working_hours={"active": True})
+        with mock.patch.object(ready, "active", return_value=(True, True)):
+            self.assertIsNone(api.take_next(top, self.config, {}, NOW, said=[]))
+            self.assertEqual(len(self.line()), 1, "still due: held")
+            due["value"] = None
+            said = []
+            self.assertIsNone(api.take_next(top, self.config, {}, NOW, said=said))
+        self.assertEqual(self.line(), [], "its work is done: off the line")
+        self.assertEqual(said, [("api PR 7: stub pass not started: nothing left to do", None)])
 
     def test_the_start_step_starts_nothing_while_the_top_says_the_plan_limit_holds(self):
         top = self.top(plan_holds=True)

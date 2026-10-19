@@ -86,6 +86,8 @@ def look(config, repo, cards, background_on, posts=True, forget=True, queue=None
             except Exception as failure:               # tried again at the next check: its record still differs
                 said.append(f"{name} PR {number}: failing checks not updated on GitHub: "
                             f"{prwatch.one_line(failure, 160)}")
+        if queue and failingchecks.required(kept.get("failing")) and not failingchecks.required(failing):
+            queue(repo, number, None, None, True, mine)     # its checks went green: a pass in line (held too) leaves
         if not fresh or first:
             continue
         if not mine and prwatch.pr_settings(config, repo, pr.get("author"))["review_level"] == "none":

@@ -57,7 +57,11 @@ def take_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int]
                 if shortpasses.kind(entry) and any(windows.get(name, shortpasses.kind(entry)) != shortpasses.kind(entry)
                                                    for name in (records.session_name(entry["repo"], entry["pr"]),
                                                                 records.reopened_name(entry["repo"], entry["pr"]))):
-                    continue                              # another pass's window, open for questions: after it closes
+                    kind = shortpasses.module(entry)      # another pass's window, open for questions: after it closes,
+                    if kind.still_due(config, by_name[entry["repo"]], entry) is None:   # unless its work is done now
+                        entries.remove(entry)
+                        said.append((f"{entry['repo']} PR {entry['pr']}: {kind.NOUN} not started: {kind.GONE}", None))
+                    continue
                 quiet = top.quiet_until(config, entry)
                 if quiet and quiet > now:                 # it waits for its author: a burst of events, one pass
                     continue

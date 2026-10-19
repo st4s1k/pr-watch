@@ -224,7 +224,7 @@ class Look(Base):
         self.assertIsNone(self.record().get("posted"))
         self.github.comments = []
         self.look(cards(failing=[check()]))            # red again at the same head: no new pass, its reading again
-        self.assertEqual(len(self.queued), 1)
+        self.assertEqual([args[3] for args in self.queued], ["auto", None], "the first pass, then its drop when green")
         self.assertEqual(self.github.writes()[-1], ("POST", "repos/acme/api/issues/12/comments"))
         self.assertIn("<b>test</b> (required)", self.github.body("POST"))
 
@@ -386,6 +386,18 @@ class Yours(Base):
 
 
 class Due(Base):
+
+    def test_a_pass_in_line_leaves_it_the_check_its_checks_go_green(self):
+        self.look(cards())
+        self.look(cards(failing=[check()]))
+        self.queued.clear()
+        self.look(cards(failing=[check()]))
+        self.assertEqual(self.queued, [], "still red: stays")
+        self.look(cards())
+        self.assertEqual(self.queued, [(API, 12, None, None, True, False)], "green: taken off the line")
+        self.queued.clear()
+        self.look(cards())
+        self.assertEqual(self.queued, [], "taken off once")
 
     def test_a_pass_in_line_starts_only_while_its_checks_still_fail_unread_at_its_head(self):
         self.look(cards())

@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import plistlib
+import pwd
 import shlex
 import shutil
 import signal
@@ -26,6 +27,18 @@ from sandbox import Sandbox, alive  # noqa: E402
 from test_server import PRESETS, Client  # noqa: E402
 
 SWIFTC = shutil.which("swiftc", path="/usr/bin")
+
+
+def rust():
+    """What build-app.sh needs to run cargo from the real home (the sandbox's HOME has none): {CARGO, RUSTUP_HOME,
+    CARGO_HOME}; None without cargo."""
+    home = pwd.getpwuid(os.getuid()).pw_dir
+    cargo = os.environ.get("CARGO") or shutil.which("cargo") or os.path.join(home, ".cargo", "bin", "cargo")
+    return {"CARGO": cargo, "RUSTUP_HOME": os.environ.get("RUSTUP_HOME", os.path.join(home, ".rustup")),
+            "CARGO_HOME": os.environ.get("CARGO_HOME", os.path.join(home, ".cargo"))} if os.path.exists(cargo) else None
+
+
+RUST = rust()
 NAME = "PR Watch.app"
 PART = os.path.join("Contents", "Resources", "pr-watch")
 UPSTREAM = "github.com/acme/pr-watch"
@@ -448,7 +461,7 @@ class Source(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
-@unittest.skipUnless(SWIFTC, "no swiftc (Apple's Command Line Tools)")
+@unittest.skipUnless(SWIFTC and RUST, "no swiftc (Apple's Command Line Tools), or no cargo: dev/setup.sh rust")
 class Built(unittest.TestCase, App):
     """One real build of v1.0.0 (this Mac's CPU), installed in the sandbox's Applications; and the v1.1.0 release
     made from it: its VERSION changed and signed again, in a DMG (also with a new skill and a changed watcher)."""
@@ -459,8 +472,8 @@ class Built(unittest.TestCase, App):
         try:
             cls.dist = os.path.join(cls.box.home, "dist")
             built = cls.box.run([os.path.join(REPO, "bin", "build-app.sh"), "--version", "v1.0.0", "--out", cls.dist,
-                                 "--arch", os.uname().machine], env={"SWIFTC": SWIFTC, "PR_WATCH_UPSTREAM": UPSTREAM},
-                                timeout=600)
+                                 "--arch", os.uname().machine], env={"SWIFTC": SWIFTC, "PR_WATCH_UPSTREAM": UPSTREAM, **RUST},
+                                timeout=900)
             assert built.returncode == 0, built.stdout + built.stderr
             cls.built = built.stdout
             cls.pristine = os.path.join(cls.dist, NAME)
@@ -484,6 +497,22 @@ class Built(unittest.TestCase, App):
         os.makedirs(self.apps)
         run("ditto", self.pristine, self.app, check=True)
         self.configure()
+
+    def test_the_apps_prw_reads_a_library_file_with_no_rust(self):
+        """bin/prw in the app is one signed file that runs where no Rust is, and the build wrote it for a release's
+        checkouts with its .sha256 (dist/prw-<version>)."""
+        library = os.path.join(self.box.home, "go", "pkg", "mod", "example.com", "lib@v1.0.0", "lib.go")
+        os.makedirs(os.path.dirname(library))
+        with open(library, "w") as out:
+            out.write("package lib\n")
+        prw = os.path.join(self.app, PART, "bin", "prw")
+        done = run(prw, "libfile", library, env={"HOME": self.box.home, "PATH": "/usr/bin:/bin"}, cwd=self.box.home)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "package lib\n", ""))
+        self.assertEqual(run("codesign", "--verify", "--strict", prw).returncode, 0)
+        shipped = os.path.join(self.dist, "prw-v1.0.0")
+        with open(shipped + ".sha256") as source:
+            self.assertEqual(source.read().split(), [sha256(shipped), "prw-v1.0.0"])
+        self.assertEqual(sha256(shipped), sha256(prw))
 
     def release(self, version, broken=False, grown=False):
         """A DMG of the built app as `version` (signed again ad hoc; broken: one of its files changed after
@@ -1379,7 +1408,8 @@ class Workflow(unittest.TestCase):
             self.assertEqual(signing["if"], "env.SIGNED == 'true'", "signed only when the secrets are there")
         else:
             runs = text
-        for command in ("tests/run.sh", 'bin/build-app.sh --version "$TAG" --out dist',
+        for command in ("tests/run.sh", 'bin/build-app.sh --version "$TAG" --out dist', 'rustup" target add',
+                        '"dist/prw-$TAG" "dist/prw-$TAG.sha256"',
                         'gh release delete-asset "$TAG" "$name" --yes',
                         'gh release upload "$TAG" "dist/PR-Watch-$TAG.dmg" "dist/PR-Watch-$TAG.dmg.sha256"'):
             self.assertIn(command, runs)

@@ -16,12 +16,13 @@ import reviewtools  # noqa: E402
 def allowed_tools(config, repo_name, spelled, here, number=None):
     """What a private pass may run without asking: the skill, reading files, gh pr view/diff/checks/list, gh run
     view (a failed job's log too: gh run view <run> --log-failed) and gh run list (a repo's past runs, to check a
-    claim about them), grep, rg and find (bin/guard/searchreads.py), git's reading commands (git fetch only plain: an option
-    of it runs a command; no -C: the prompt says git runs in its folder), watch-prs.py self-start and self-end, refs.py
-    (the reference repos, fetched and read), jarentry.py (a file inside a dependency jar), the skill's config.sh and the
-    ticket's fetch (printed only: denied_tools()), writing only in its repo's self-review folder and, for its own pass
-    on PR `number`, its status file (its card's steps: bin/reviews/passloop.py), what it needs to answer your session
-    (thread_tools()) and pr-watch-ctl.sh report (a PR Watch problem it notices); pr-watch's scripts in `here`."""
+    claim about them), grep, rg and find (bin/guard/searchreads.py), and git's reading commands (git fetch only
+    plain: an option of it runs a command; no -C: the prompt says git runs in its folder). Also watch-prs.py
+    self-start and self-end, refs.py (the reference repos, fetched and read), prw libfile (a file of a library the
+    repo pins, in a package cache), the skill's config.sh and the ticket's fetch (printed only: denied_tools()).
+    It writes only in its repo's self-review folder and, for its own pass on PR `number`, its status file (its
+    card's steps: bin/reviews/passloop.py). It also has what it needs to answer your session (thread_tools()) and
+    pr-watch-ctl.sh report (a PR Watch problem it notices); pr-watch's scripts are in `here`."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob"]
             + [f"Bash(gh {what} *)" for what in ("pr view", "pr diff", "pr checks", "pr list", "run view", "run list")]
@@ -29,8 +30,9 @@ def allowed_tools(config, repo_name, spelled, here, number=None):
             + ["Bash(git fetch)", "Bash(git fetch origin)"]
             + [f"Bash({start} {what} *)" for start in spelled(os.path.join(here, "watch-prs.py"))
                for what in ("self-start", "self-end")]
-            + [f"Bash({start} *)" for path in (os.path.join(here, "refs.py"), jobfiles.jar(here),
-                                               f"{skills}/pr-review/config.sh") for start in spelled(path)]
+            + [f"Bash({start} *)" for path in (os.path.join(here, "refs.py"), f"{skills}/pr-review/config.sh")
+               for start in spelled(path)]
+            + jobfiles.script_tools(jobfiles.libfile(here), spelled, "libfile")
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"]
             + [f"Bash({start} *)" for start in myprs.fetch_starts(spelled)]   # the ticket, printed
             + [f"Edit(/{selfreview.folder(config, repo_name)}/**)"]

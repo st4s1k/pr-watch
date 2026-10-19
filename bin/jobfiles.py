@@ -11,7 +11,7 @@ from reviews import api as reviews  # noqa: E402
 import reviewstop  # noqa: E402
 
 link, keep, prune = reviews.link_scripts, reviews.keep_for_jobs, reviews.prune_links
-scripts, jar, ctl, ctl_tools, script_tools = (reviews.job_scripts, reviews.jar_script, reviews.ctl_script,
-                                              reviews.ctl_tools, reviews.script_tools)
+scripts, libfile, ctl, ctl_tools, script_tools = (reviews.job_scripts, reviews.libfile_path, reviews.ctl_script,
+                                                  reviews.ctl_tools, reviews.script_tools)
 running = functools.partial(reviews.running_jobs, reviewstop)
 stop = functools.partial(reviews.stop_jobs, reviewstop)

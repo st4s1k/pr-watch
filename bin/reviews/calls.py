@@ -18,7 +18,7 @@ WHY = re.compile(r"\s+(?:[\u2014\u2013]|--?)\s+(?=to\b)", re.I)
 WHY_ASKED = "to the description: what you want to know"         # background.py why: its refusal, and what
 WHY_REFUSED = f"Add ' — to <why>' {WHY_ASKED}"                    # review-status.py finds a refused call by
 GH_FIELDS = re.compile(r"\s(?:-f|-F|--field|--raw-field|--input)\s|-X\s*(?:POST|PATCH|PUT|DELETE)\b")
-OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "jarentry.py", "config.sh", "threadreply.py", "selfmark.py",
+OWN_STEPS = ("watch-prs.py", "review-status.py", "refs.py", "prw", "config.sh", "threadreply.py", "selfmark.py",
              "localreview.py", "threadread.py", "settlefinding.py", "pr-watch-ctl.sh")   # pr-watch's own: no why
 READ_GIT = {"log", "show", "diff", "status", "blame", "rev-parse", "ls-files", "ls-tree", "grep", "cat-file",
             "range-diff", "merge-base", "describe", "shortlog", "rev-list", "name-rev", "reflog", "fetch", "help",

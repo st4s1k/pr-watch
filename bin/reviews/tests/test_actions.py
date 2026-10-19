@@ -68,10 +68,10 @@ class Rows(unittest.TestCase):
         what has nothing to say never drops a reference read, a jar read or a reply."""
         app = "'/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/"
         read, reply = ("read", "read the reference repos", ""), ("post", "reply on a finding's thread", "")
-        jar = ("read", "read a file inside a dependency jar", "")
+        jar = ("read", "read a file of a pinned library", "")
         for command, row in ((f"{app}refs.py' grep -n -e retry-policy architecture", read),
                              (f"{app}refs.py' sync", read),
-                             (f"{app}jarentry.py' /Users/me/.m2/repository/com/acme/events-1.6.0.jar META-INF/", jar),
+                             (f"{app}prw' libfile /Users/me/.m2/repository/com/acme/events-1.6.0.jar META-INF/", jar),
                              (f"{app}threadreply.py' api 7 f1 'fixed in 3a4b'", reply),
                              (f"{app}pr-watch-ctl.sh' reply api 7 f1 'fixed'", reply),
                              (f"{app}selfmark.py' api 7 f1 done 'fixed'", book("findings")),

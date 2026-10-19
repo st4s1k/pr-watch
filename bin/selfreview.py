@@ -2,7 +2,7 @@
 status. The pass runs as a background review session does (bin/background.py: in tmux, in the My PRs queue, its
 own number side by side: auto_review.at_once.mine), with a prompt and an allowed list of its own: read-only GitHub commands (gh pr
 view/diff/checks/list, gh run view/list), git's reading commands in its folder, the reference repos through refs.py,
-a dependency jar's files through jarentry.py, reading files, listing its record folder (bin/selftools.py), and
+a pinned library's files through prw libfile, reading files, listing its record folder (bin/selftools.py), and
 writing only its findings into <state_dir>/self-review/<repo>/.
 
 Files, per PR, in <state_dir>/self-review/<repo>/:
@@ -82,7 +82,8 @@ the person reads the findings on the My PRs page of the dashboard. Only read-onl
 view, diff, checks and list, gh run view and list), git's reading commands in this folder (no git -C: git runs here; \
 not git grep: search with grep or rg in Bash (or the Grep tool where there is one), ticket and records too, find \
 files with find (or Glob), or git show <commit>:<path>), the reference repos only through {refs} (sync first, then \
-grep, show, ls), a file in a jar in ~/.m2/repository through {jar} <jar> [<entry>] (no entry: its list), and reading files.
+grep, show, ls), {libfile} libfile <path> [<entry>] (a file of a library the repo pins, in a package cache; no entry: \
+its list), and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...), VAR=value or a backslash before a space (quote that argument).
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \
@@ -351,7 +352,7 @@ def prompt(config, repo, number, session, name, limit, stay, here, kind="full"):
     one of KINDS, what the pass reads."""
     values = dict(pr=number, full=repo["repo"], url=prwatch.pr_url(repo, number), session=session, name=name,
                   repo=repo["name"], watch=shlex.quote(os.path.join(here, "watch-prs.py")),
-                  refs=shlex.quote(os.path.join(here, "refs.py")), jar=shlex.quote(jobfiles.jar(here)),
+                  refs=shlex.quote(os.path.join(here, "refs.py")), libfile=shlex.quote(jobfiles.libfile(here)),
                   ctl=shlex.quote(jobfiles.ctl(here)),
                   draft=shlex.quote(draft_path(config, repo["name"], number)), limit=limit, stay=stay,
                   since=str((read(config, repo["name"], number) or {}).get("head") or "")[:7])   # a recheck's

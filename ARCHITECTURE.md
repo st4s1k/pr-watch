@@ -278,7 +278,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/handchange.py` | `bin/handed/` | handed changes, the rest |
 | `bin/handgrants.py` | `bin/handed/` | handed changes, the rest |
 | `bin/interdiff.py` | `bin/myprs/` | My PRs, the rest |
-| `bin/jarentry.py` | `bin/guard/` | the guard, the rest |
 | `bin/jobfiles.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/jobwait.py` | the host | none: its command line stays, an older install runs it by its path |
 | `bin/limitsaid.py` | `bin/reviews/` | reviews, the rest |

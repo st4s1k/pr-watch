@@ -1,4 +1,6 @@
 # Now (2026-10-19 ~15:50, pr-watch-dev)
+- 16:15 swapped in dev/inbox: reference-repo recheck (was "An architecture change…") and Ready (point 5 names no role).
+  After the runner's apply: each in WORK.md once, the old titles gone (queue.log "dropped").
 
 - 15:35 answer to API-4664 landed (its screen repeats the plan); no resend.
 - GitHub still old: #107 e1e208d, #108 07fa0e4, #109 3b4d1af. #108's full build on 6097c0b still running

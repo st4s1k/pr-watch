@@ -149,14 +149,16 @@ QUESTIONS = {      # the README's old "To / Do this" table, a heading of the pag
 class Docs(unittest.TestCase):
     def test_the_readme_is_short_and_the_details_are_in_docs(self):
         """The maintainer, 2026-10-12: "readme doesn't look friendly at all so much text". Under 400 words that a
-        reader sees, the themes picture, a link to each doc, to the list of them and to How do I…; no table: the
+        reader sees, the main page as its picture (2026-10-19: "need a nice theme there like spring night just showcasing
+        the main page"; the themes picture lives on docs/using/themes), a link to each doc, to the list of them and to How do I…; no table: the
         tasks are How do I…'s, and why PR Watch is light is How it works'."""
         readme = read("README.md")
         self.assertLess(len(words(readme)), 400)
         for page in ["docs/README.md", HOW_DO_I] + DOCS:
             with self.subTest(page=page):
                 self.assertIn(f"]({page})", readme)
-        self.assertIn("](docs/using/themes/themes.png)", readme)
+        self.assertIn("](docs/using/dashboard-all.png)", readme)
+        self.assertNotIn("themes.png", readme)
         self.assertNotIn("|---", readme)
         self.assertIn("## Why PR Watch is light", read("docs/how-it-works/README.md"))
 

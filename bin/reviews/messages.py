@@ -20,5 +20,7 @@ def send(config: Dict[str, Any], target: Dict[str, Any], text: str,
     """The message to the session (target: {name, session, cwd}), from the state folder, in the session's own mode
     when PR Watch started it: (status, notice). found: Claude Code's session list, read when not given."""
     state = config["state_dir"]
+    import storyfooter
+    text = storyfooter.added(state, target.get("session"), text)   # a story's session: its PRs now, added by code
     return messenger.send(target, text, state, health, models.flags(models.of(config, models.ANSWERS)), found,
                           ownmodes.of(state, target.get("session")) or messenger.MODE)

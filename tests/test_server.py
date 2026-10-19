@@ -983,22 +983,32 @@ class Changes(unittest.TestCase):
         mode = oct(os.stat(os.path.join(self.box.state, "dashboard-cards.json")).st_mode & 0o777)
         self.assertEqual(mode, "0o600")
 
+    def backdate_the_pause(self):
+        """A drop under a minute shows nothing (netpause.pause.unseen): the pause the cycle began is made a few minutes
+        old, as one that went on."""
+        found = json.loads(self.box.state_file("paused.json"))
+        found["since"] = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.box.put_state("paused.json", found)
+
     def test_repo_down_keeps_its_last_good_cards(self):
         """The check that cannot read a repo keeps its last good cards and says why; the next one that can, brings
         them back and closes the record."""
         cycle = ["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")]
         self.box.repo("acme/web", lambda r: r.update(error="error connecting to api.github.com"))
         self.box.run(cycle)
+        self.backdate_the_pause()
         d = self.api.status()
         web = next(r for r in d["repos"] if r["name"] == "web")
         self.assertTrue(web["stale"])
         self.assertEqual(len(web["prs"]), 3, "the last good PRs stay")
         self.assertEqual(d["github"]["repos"], ["web"])
         self.assertEqual((d["github"]["kind"], d["github"]["every"]), ("offline", False))
+        self.box.run(cycle)                               # the pause is over a minute old: its held record is written
         [record] = [r for message, r in errors(self.box).items() if message.startswith("Can't reach github.com")]
         self.assertEqual((record["source"], record["severity"], record["link"], record["message"]),
                          ("network", "info", None, "Can't reach github.com from this Mac · check the VPN or the network (web)"))
-        self.assertEqual(self.api.status()["errors"], {"open": 1, "worst": "info"}, "the Errors button's badge")
+        self.assertEqual(self.api.status()["errors"], {"open": 0, "worst": None},
+                         "that check went on and closed it; the drop it met again is under a minute: nothing shown")
         self.box.repo("acme/web", lambda r: r.pop("error"))
         self.box.run(cycle)
         self.assertFalse(next(r for r in self.api.status()["repos"] if r["name"] == "web").get("stale"))
@@ -2874,6 +2884,7 @@ class BackgroundSessions(unittest.TestCase):
         os.makedirs(os.path.join(self.box.state, "self-review", "api"), exist_ok=True)
         with open(os.path.join(self.box.state, "self-review", "api", "199.json"), "w") as out:
             json.dump(record, out)
+        self.box.edit_config(lambda c: c.update(auto_fix={"on": False}))    # on unless turned off (autofix.enabled)
         self.assertIsNone(mine(self.api.status())["autoFix"], "Enable Auto-fix off: no switch on the card")
 
         def flip(on, number=199):
@@ -2885,7 +2896,7 @@ class BackgroundSessions(unittest.TestCase):
         self.assertEqual((code, answer["message"]), (200, "api #199: Auto-fix on: f1 goes to its Claude session now, then "
                                                           "each new finding; no Claude session on feature/x to tell"))
         self.assertEqual(mine(answer["status"])["autoFix"], {"on": True})
-        self.assertEqual(json.load(open(os.path.join(self.box.state, "autofix.json"))), {"api#199": True})
+        self.assertTrue(json.load(open(os.path.join(self.box.state, "autofix.json")))["api#199"])
         self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
                       self.box.state_file("settings.log"))
         code, answer = flip(False)

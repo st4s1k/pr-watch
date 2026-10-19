@@ -1,7 +1,7 @@
 """dev/memory/: Claude's memory notes for this project, kept in the repo (the maintainer, 2026-10-13: "In the repo").
 Claude Code reads and writes them through a link from its own project folder, so a note it just wrote is on disk before
-anyone commits it. Each file there, tracked or not, passes the check of tests/run.sh ("no personal or company strings
-in tracked files"), its pattern read from run.sh itself so the two never differ; and each [[link]] in a note, and each
+anyone commits it. Each file there, tracked or not, passes the check of tests/strings.sh ("no personal or company strings
+in tracked files"), its pattern read from strings.sh itself so the two never differ; and each [[link]] in a note, and each
 line of the MEMORY.md index, names a note that is there. Reads files only, nothing runs. Seconds."""
 import os
 import re
@@ -13,9 +13,9 @@ REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def company_words(repo):
-    """The pattern of tests/run.sh's company-word check, as it is written there; None when run.sh has none."""
-    with open(os.path.join(repo, "tests", "run.sh")) as source:
-        found = (re.search(r'git grep -n -i -E "([^"]+)"', line) for line in source)
+    """The pattern of tests/strings.sh's company-word check, as it is written there; None when strings.sh has none."""
+    with open(os.path.join(repo, "tests", "strings.sh")) as source:
+        found = (re.search(r'git grep .* -i -E "([^"]+)"', line) for line in source)
         return next((m.group(1) for m in found if m), None)
 
 
@@ -56,7 +56,7 @@ class DevMemory(unittest.TestCase):
             self.skipTest("no dev/memory/ in this copy")
 
     def test_no_note_holds_a_company_or_personal_word(self):
-        self.assertIsNotNone(company_words(REPO), "tests/run.sh has no company-word check to read")
+        self.assertIsNotNone(company_words(REPO), "tests/strings.sh has no company-word check to read")
         self.assertEqual(words_left(REPO), [], "write the note with the neutral names (acme, api, API-123)")
 
     def test_every_link_and_index_line_names_a_note_that_is_there(self):
@@ -70,7 +70,7 @@ class Planted(unittest.TestCase):
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)
         os.makedirs(os.path.join(self.root, "tests"))
-        shutil.copy(os.path.join(REPO, "tests", "run.sh"), os.path.join(self.root, "tests", "run.sh"))
+        shutil.copy(os.path.join(REPO, "tests", "strings.sh"), os.path.join(self.root, "tests", "strings.sh"))
         self.memory = os.path.join(self.root, "dev", "memory")
         os.makedirs(self.memory)
         self.write("MEMORY.md", "- [Queue order](queue-order.md): size first\n")

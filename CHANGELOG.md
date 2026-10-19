@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.196.1 · 2026-10-19
 
 ### Fixed old moves staying open on a PR's card
 - **Fixed** A handed move a newer one replaces, or a push already did, now leaves the card's open list. Before, the

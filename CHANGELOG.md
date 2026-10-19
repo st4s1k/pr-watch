@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A handed change is no longer put to the review to answer
+
+- **Fixed** The review no longer tries to answer a change another session handed to the fix session. Before, the
+  message to the review named the change by id (`h3`), so the review ran its reply command on it and was refused.
+  The message now names no id and says only the fix session answers it with `change-done`.
+
 ## v1.197.1 · 2026-10-19
 
 ### A failed Dependabot job no longer turns a repo's main red

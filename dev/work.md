@@ -10,36 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
-   The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
-   together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
-   usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
-   Confirmed: "yes" (2026-10-15). Their reason: they pay the plan themselves; measured that day from 6 weeks of logs,
-   their job work takes 37-46 % of a full week, 7.6 % a work day on average, 15 % at most.
-   The Usage card's gate switch, mode dropdown, resume row and keep row become one row: "┇ Builds may use [choice ▾]",
-   under it the choice's box (and only calendar's second box), then one line of what it does now. Choices, each menu
-   row its name and its effect from the live week: "the whole week · they never wait"; "all but my work days · 8 % a
-   work day: stop at 84 % now"; "all but a fixed share · 20 % kept: stop at 80 % now"; "up to the calendar · 40 %
-   ahead at most: pause at 89 %" (its second box: "5 % ▲▼ lower to go on: at 84 %"); "their own budget · 40 % of the
-   week, spread evenly"; "their own rate · 5 % a day, no catching up" (the maintainer, 2026-10-19: "controlling the
-   rate of change for the usage build line would be nice, as a separate control in dropdown, the rate of change
-   control code can be even reuse in auto mode", then "yes, speed limit, fold it in"): a speed limit, not a budget in
-   other units: the builds' line starts each day at their use at the day's start (the reset's hour) and climbs at the
-   rate; a quiet day is not carried over; builds wait above it; its box sets the % a day. Only builds wait; your
-   sessions and PR Watch's never. "no pause from Sun 20:00" stays.
-   Work days: Mon-Fri; counted are today, when a work day, and each work day after it whose date is before the
-   reset's date (the Monday of the reset never counts; Sat and Sun keep 0). Kept = the per-day share × those days,
-   at most 100; the line: "Thu, Fri left: 16 % stays yours · builds stop at 84 %".
-   gate.json gets "mode" ("whole" | "workdays" | "share" | "calendar" | "budget" | "rate") and "keep_day" (8), "rate"
-   (5); each choice keeps its own numbers (keep, points, gap, budget, rate), so a switch back finds them. The budget's
-   line and the rate's are one function in budget.ts (a line from a start point at a slope; buildsPath already takes
-   one), for usage/budget.py the same; auto (item 3) reuses it. Today's gate.json maps once: budget set →
-   budget; the switch on → calendar; keep on → share; else whole. The charts' red line is where builds stop under the
-   pick. Where: usage.py --gate (keep_of, wait_kept), budget.py, devboard hooks/gate.ts, components/GateRows.tsx,
-   Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
-   (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
-   board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-2. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+1. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1085,3 +1056,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   rest, naming the decision or the other item. queue.log says what started it ("groom: 2 added to Bugs"). A removal or a
   reorder starts none, and a session cut by the usage limit is tried again at the next pass. Live at the runners'
   restart; the dev board reloads by itself.
+- **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L ·
+  feature)* b099993: The Usage card's gate switch, mode dropdown, resume row and keep row are now one row, "Builds may
+  use [choice ▾]", with six choices: the whole week, all but my work days (8 % kept for each work day left), all but a
+  fixed share (20 % kept), up to the calendar (the pause line, with its second box for where builds go on), their own
+  budget, and their own rate (a speed limit: the builds' line starts each day at their use and climbs 5 % a day). Each
+  menu row says what it does now; under the row sits the choice's box and one line of where builds stop or pause.
+  gate.json gets "mode", "keep_day" and "rate"; every number stays when the choice changes, and an older gate.json maps
+  once (budget set: budget; switch on: calendar; keep on: share; else whole). The board reloads by itself; usage.py
+  reads the new mode at the next build ask. The resume line's switch is gone: the board's first write turns the resume
+  line on. The "no pause from" line shows only where the last 12 h lift the gate.

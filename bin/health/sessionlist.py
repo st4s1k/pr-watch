@@ -130,7 +130,7 @@ def one_each(rows: Iterable[Session]) -> List[Session]:
 
 def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
     """[{pid, session, name, cwd, busy, waiting, tmux, pr_watch, headless, messaging, socket, started, updated, since,
-    apart}] of the sessions that run now (alive()), one row per session id (one_each()) (busy: anything but idle;
+    apart, version}] of the sessions that run now (alive()), one row per session id (one_each()) (busy: anything but idle;
     waiting: what it waits on in its window ("permission prompt"), "" when it waits on nothing; tmux: its tmux
     session's name; pr_watch: one pr-watch started; headless: a `claude -p` run, the queue runner's builds and
     pr-watch's own messenger; messaging: it takes Claude Code's session messages, at `socket`; started: when its
@@ -153,6 +153,7 @@ def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
                       "waiting": waiting(data), "tmux": tmux,
                       "pr_watch": tmux.startswith(TMUX_PREFIX), "headless": data.get("entrypoint") == "sdk-cli",
                       "messaging": takes_messages(data), "socket": str(data.get("messagingSocketPath") or ""),
+                      "version": str(data.get("version") or ""),
                       "started": data.get("startedAt") or 0, "updated": data.get("updatedAt") or 0,
                       "since": since(data.get("statusUpdatedAt") or data.get("updatedAt"))})
     return told_apart(one_each(found))

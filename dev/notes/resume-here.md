@@ -1,5 +1,7 @@
 # Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
 
+- 22:30 tests: about 19 test classes fail on v1.201-v1.203 with the disk quiet, so real. test_update.Release fails on "no cargo" (release.sh now needs cargo for the Rust trial; the test sandbox has none). The tests job queues what still fails after its rerun of v1.203.2 (~22:28): next round, check they are queued.
+
 - 21:15 Start on API-4953 (pressed by dev via the dashboard's POST /api/tickets/start, token + Origin) refused: "Your session is on it" (the maintainer's own session named with the key, and its WORK.md in the tickets folder: bin/ticketfacts.py). Asked the maintainer: end that session + rename its WORK.md to NOTES.md, then Start again. Proposed item: Start reachable remotely and a Hand over to PR Watch on a ticket you began.
 
 - 21:07 On the maintainer's word ("gotta allow multiple ticket implementation at the same time"): Sessions at once (tickets.at_once) 1 -> 2 in the app's config; a check-now made My tickets read Jira again (18:04Z): API-4953 Reopened, startable. Plan would not take it by itself: its sprint (22) is future, Plan takes active sprints only. The maintainer presses Start.

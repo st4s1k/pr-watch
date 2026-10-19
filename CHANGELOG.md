@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.198.0 · 2026-10-19
 
 ### Each PR Watch session shows live on its card what it does and what it waits for
 - **Added** Each PR Watch session now has one line. It is on its PR's opened card, in a new **Sessions** part, and under its row on My tickets. It says working or idle, what the session waits for and since when, and its background runs with how long each has run. For example "Implementing · idle · waits for Fixing #108's test run · since 13:45". PR Watch reads it each check from Claude Code's session list, the session's log and the line the session set with `pr-watch-ctl.sh now`. A session that set no line says only what is read.

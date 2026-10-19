@@ -3116,7 +3116,11 @@ shipped is in `CHANGELOG.md`.
   made clear, a second copy turned into one shared function, a long function split. Behaviour stays the same, the
   tests near it stay green, and it goes in the item's own commit. Small only: a cleanup past about one function, or
   one that reaches files the item does not touch (a move-out, a rename across files), becomes its own queue item.
-  Why: the maintainer, 2026-10-19: "let's adopt the boy-scout rule of coding for PR Watch and devboard/tools".
+  The skills that write code in the team's repos follow it too (ticket-workflow, code-style-rules, pr-implement,
+  pr-fix), the cleanup named in the PR's description; pr-review does not raise such a cleanup unless it changes
+  behaviour or reaches far past the change.
+  Why: the maintainer, 2026-10-19: "let's adopt the boy-scout rule of coding for PR Watch and devboard/tools", then
+  "update the skills, including ticket workflow, to follow the boy-scout rule".
 - **Guard tests hold the code to it, as ratchets that only go down** (`tests/test_architecture.py`, baseline in
   `tests/architecture.json`): the lines of the big files, `gh` started outside `core/github.py`'s `gh_run`, the time
   read outside the clock, colour values outside the tokens, the dashboard's always-loaded code. A new source file stays

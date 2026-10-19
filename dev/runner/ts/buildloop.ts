@@ -10,9 +10,12 @@
 // shipped or parked (2026-10-07: a build cut by the usage limit took five queue changes with it); its inbox files move
 // to done only then. Before each build, what its build folder has uncommitted goes on a branch (keep.ts), so a build
 // never meets an earlier one's leftovers. An item of size M or larger has a plan session first and its build follows
-// the plan, a failed build gets one more on Opus (plan.ts). Pure: the runner's world comes in as a BuildWorld, the real one in
-// buildworld.mjs.
+// the plan, a failed build gets one more on Opus (plan.ts). With the lane's cloud setting on, a cloud session builds the
+// item instead and its branch is shipped the same way (appcloud.ts). Pure: the runner's world comes in as a BuildWorld,
+// the real one in buildworld.mjs.
 import { tagOf } from '../../devboard/hooks/reader/items.ts'
+import { appCloud } from './appcloud.ts'
+import type { CloudWorld } from './cloud.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
@@ -25,7 +28,8 @@ export const LONGEST_NET_WAIT = 3600                // each time up to an hour
 export const MOST_PARKS = 2                         // items parked in a row before the runner stops
 
 export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld &
-  Pick<PlanWorld, 'read' | 'planFile' | 'session'> & {
+  Pick<PlanWorld, 'read' | 'planFile' | 'session'> &
+  CloudWorld & {
   lane: string                                      // '' the feature runner, bugs the bug runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (../pr-watch-work/bugs)
   list: string                                      // its WORK.md list: Queue (Bugs)
@@ -116,6 +120,32 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     }
     return true
   }
+  const parkIt = (sha: string, why: string, item: string, cannot: string) => {   // false: the runner stops
+    if (!w.park(sha, why, item)) {
+      w.say(cannot)
+      return false
+    }
+    if (!parked()) return false
+    base = ''
+    return true
+  }
+  const shipReady = async (built: string, item: string) => {   // a built commit, shipped beside the next build
+    let sha = built                                 // (false: the runner stops)
+    if (!(await finish())) return false
+    const shipped = w.lastShipped()
+    if (base && shipped !== base) {                 // the item before got a fix, or was replayed over a release
+      const moved = await w.replay(w.dev, sha, shipped, base)
+      if (!moved) {
+        return parkIt(sha, 'it does not rebase onto main after the item before it was fixed or parked', item,
+          `stopping: ${short(sha)} does not rebase onto the fixed item before`)
+      }
+      sha = moved
+    }
+    shipping = w.ship(sha, item)
+    base = sha
+    netWait = NET_WAIT
+    return true
+  }
   w.devTree()
   if (first) {
     w.say(`shipping ${short(first)} first (the next item builds on it meanwhile)`)
@@ -124,11 +154,12 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
   }
   try {
     for (;;) {
+      const cloudPass = w.cloudOn()                   // read once a pass: the gate and the build agree
       if (w.came(w.stop)) {
         if (!(await finish())) return 'stopping'
         return stopped(w, 'stopped (STOP file)')
       }
-      if (!w.gate()) {
+      if (!cloudPass && !w.gate()) {              // a cloud build spends the cloud credit, not the week
         if (!(await finish())) return 'stopping'
         gateWait(w)
         continue
@@ -182,6 +213,15 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
+      const cloud = cloudPass ? await appCloud(w, item, used, w.list) : null
+      if (cloud) {                                  // built in the cloud: its commit ships as a READY, or parks
+        if ('parked' in cloud) {
+          if (!(await finish())) return 'stopping'
+          if (!parkIt(cloud.sha, cloud.parked, item, `stopping: ${short(cloud.sha)} ${cloud.parked}`)) return 'stopping'
+        } else if (!(await shipReady(cloud.sha, item))) return 'stopping'
+        nap(w, BETWEEN, w.stop)
+        continue
+      }
       const bugs = w.lane === 'bugs'
       const end = (await planAndBuild(w, {   // fresh below never fails: an end always comes back
         slug: slugOf(item), size: tagOf(work, item)?.size ?? '',
@@ -195,26 +235,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         stage: () => {},                              // the plan and build sessions say it in queue.log themselves
       }))!
       if (end.result.startsWith('READY')) {
-        let sha = end.result.split(/\s+/)[1] ?? ''
-        if (!(await finish())) return 'stopping'
-        const shipped = w.lastShipped()
-        if (base && shipped !== base) {             // the item before got a fix, or was replayed over a release
-          const moved = await w.replay(w.dev, sha, shipped, base)
-          if (!moved) {
-            if (!w.park(sha, 'it does not rebase onto main after the item before it was fixed or parked', item)) {
-              w.say(`stopping: ${short(sha)} does not rebase onto the fixed item before`)
-              return 'stopping'
-            }
-            if (!parked()) return 'stopping'
-            base = ''
-            nap(w, BETWEEN, w.stop)
-            continue
-          }
-          sha = moved
-        }
-        shipping = w.ship(sha, item)
-        base = sha
-        netWait = NET_WAIT
+        if (!(await shipReady(end.result.split(/\s+/)[1] ?? '', item))) return 'stopping'
       } else if (end.result.startsWith('WAITING')) {
         if (!(await finish())) return 'stopping'
         if (w.pushQueue()) w.say('  pushed the queue change')

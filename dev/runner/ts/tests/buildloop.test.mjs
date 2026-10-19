@@ -9,6 +9,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildLoop, buildPrompt, NET_WAIT, planPrompt } from '../buildloop.ts'
+import { cloudPrompt } from '../cloud.ts'
 import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
@@ -31,6 +32,11 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     size: 'S',                                       // every item's size: an S item has no plan session
     steps: [], said: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
     titles: [], kept: [],                            // the title each ship and park was handed; each keep
+    cloud: false,                                    // the lane's cloud setting
+    started: { link: 'https://claude.ai/code/session_01abc', why: '' },   // what claude --cloud said
+    remote: {},                                      // origin's branches the cloud session pushes: each its sha
+    taken: true,                                     // the cloud's branch taken into the build folder
+    cloudSubject: 'The item',                        // the cloud's top commit's title
     came: (file) => file === STOP && w.stopping,
     stopped: () => '',
     paused: () => false,
@@ -56,7 +62,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     applyInbox: () => ({ ok: true, out: inbox.splice(0).join('\n') }),
     sortList: () => [],
     commitQueue: () => `q-${w.tree}`,
-    subject: (sha) => `WORK.md: queued (${sha})`,
+    subject: (sha) => (sha === 'cloud1' ? w.cloudSubject : `WORK.md: queued (${sha})`),
     queueBase: (sha) => step(`base ${sha}`),
     workAt: () => {
       const item = items.shift()
@@ -105,6 +111,21 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     pushQueue: () => (step('push queue'), true),
     setAside: (base) => step(`set aside ${base}`),
     keepWork: (dir, name, why) => (w.kept.push(`${dir} ${name} · ${why}`), left.shift() ?? null),
+    // a cloud build
+    cloudOn: () => w.cloud,
+    cloudNote: () => 'CLOUD {BRANCH} {BASE} {LIST}\n',
+    startCloud: (task) => {
+      step('start cloud')
+      w.tasks.push(task)
+      w.pushed = true                                // its branch is on origin from now on
+      return w.started
+    },
+    remoteSha: (branch) => (w.pushed ? w.remote[branch] ?? '' : ''),
+    takeCloud: (cloud) => {
+      step(`take ${cloud}`)
+      return w.taken
+    },
+    dropCloud: (cloud) => step(`drop ${cloud}`),
   }
   return w
 }
@@ -463,4 +484,79 @@ test('a base not on main yet (its item still shipping) stays the next base', asy
   w.head = 'main3'
   assert.equal(await buildLoop(w, ''), 'done')
   assert.match(w.tasks[1], /build on commit sha1, not origin\/main/)
+})
+
+// A cloud lane: its branch is on origin at once, at cloud1
+const cloudWorld = (opts) => Object.assign(world(opts), { cloud: true, remote: { 'cloud/first': 'cloud1' } })
+
+test('cloud off: built here as before, no cloud session', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1')] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.ok(!w.steps.includes('start cloud'))
+  assert.deepEqual(w.steps.slice(3, 6), ['base main0', 'session build', 'ship sha1'])
+})
+
+test('cloud on: the gate does not hold it; the branch taken, dropped, shipped as READY; no build session', async () => {
+  const w = cloudWorld({ items: ['First.', ''], gates: [false] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.steps.slice(3, 9), ['base main0', 'start cloud', 'take cloud/first', 'drop cloud/first',
+    'ship cloud1', 'groom'])
+  assert.ok(!w.steps.includes('session build'))
+  assert.ok(!w.said.some((l) => l.startsWith('paused by the usage gate')))
+  assert.ok(w.said.includes('  building in the cloud: https://claude.ai/code/session_01abc (its branch: cloud/first)'))
+  assert.deepEqual(w.titles, ['First.'])
+})
+
+test('cloud on, the item before still shipping: the cloud branch from main replayed onto it', async () => {
+  const w = cloudWorld({ items: ['A.', 'First.', ''], sessions: [ready('a')] })
+  w.cloudOn = () => w.steps.includes('ship a')      // A. builds here; First. in the cloud
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.ok(w.steps.includes(`replay ${DEV} cloud1 onto a from main0`))
+  assert.ok(w.steps.includes("ship cloud1'"))
+})
+
+test('the cloud branch does not rebase onto the item before: parked, the queue goes on from main', async () => {
+  const w = cloudWorld({ items: ['A.', 'First.', ''], sessions: [ready('a')] })
+  w.cloudOn = () => w.steps.includes('ship a')
+  w.replays = ['']
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.ok(w.steps.includes('park cloud1: it does not rebase onto the item before it'))
+  assert.ok(!w.steps.includes('ship cloud1'))
+  assert.equal(w.steps.filter((s) => s === 'base main0').length, 2)   // after the park: from main again
+})
+
+test('the cloud session parked: its words park the item, no ship', async () => {
+  const w = cloudWorld({ items: ['First.', ''] })
+  w.cloudSubject = 'PARKED the spec is unclear'
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.ok(w.steps.includes('park cloud1: the cloud session says: the spec is unclear'))
+  assert.ok(!w.steps.some((s) => s.startsWith('ship')))
+})
+
+test('no cloud session, or no branch in 3 h: built here by a session', async () => {
+  const none = cloudWorld({ items: ['First.', ''], sessions: [ready('sha1')] })
+  none.started = { link: '', why: 'not logged in' }
+  assert.equal(await buildLoop(none, ''), 'done')
+  assert.ok(none.said.includes('  no cloud session (not logged in): the item builds here'))
+  assert.ok(none.steps.includes('session build'))
+  const late = cloudWorld({ items: ['First.', ''], sessions: [ready('sha1')] })
+  late.remote = {}
+  assert.equal(await buildLoop(late, ''), 'done')
+  assert.ok(late.steps.includes('session build'))
+  const untaken = cloudWorld({ items: ['First.', ''], sessions: [ready('sha1')] })
+  untaken.taken = false
+  assert.equal(await buildLoop(untaken, ''), 'done')
+  assert.ok(untaken.steps.includes('drop cloud/first'))
+  assert.ok(untaken.steps.includes('session build'))
+})
+
+test("its task: the build prompt, the note with branch, base and list (Bugs for the bug runner), the item", async () => {
+  const w = cloudWorld({ items: ['First.', ''] })
+  await buildLoop(w, '')
+  assert.equal(w.tasks[0], cloudPrompt('PROMPT\n', 'CLOUD {BRANCH} main0 Queue\n', 'cloud/first', 'First.'))
+  assert.equal(w.tasks[0], 'PROMPT\n\nCLOUD cloud/first main0 Queue\n\nYour item: First.')
+  const bugs = cloudWorld({ lane: 'bugs', items: ['Bug.'] })
+  bugs.remote = { 'cloud/bug': 'cloud1' }
+  await buildLoop(bugs, '')
+  assert.match(bugs.tasks[0], /^PROMPT\n\nCLOUD cloud\/bug main0 Bugs\n\nYour item: Bug\.$/)
 })

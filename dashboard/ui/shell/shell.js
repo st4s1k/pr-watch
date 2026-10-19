@@ -105,7 +105,7 @@ const pageShell = (() => {
     return list.map(t => html`<button class=${"tab" + (t.on ? " on" : "")} key=${t.key} data-tab=${t.key} title=${t.title}
       onClick=${() => onChoose(t.key)}>${t.label}${t.err && html`<span class="badge err" title="GitHub error">!</span>`}${
       t.mine > 0 && html`<span class="badge me" title="your turn">${t.mine}</span>`}${
-      t.findings > 0 && html`<span class="badge" title="PRs with open findings">${t.findings}</span>`}</button>`);
+      t.findings > 0 && html`<span class="badge" title="PRs that need you">${t.findings}</span>`}</button>`);
   }
 
   // The tabs: All, each repo (the ones with an error first) and, but in the panel, My PRs and My tickets. repos: the

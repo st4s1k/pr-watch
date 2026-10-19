@@ -1006,6 +1006,24 @@ class Pages(unittest.TestCase):
     SURFACE = ("(card => (own => own !== 'rgba(0, 0, 0, 0)' ? own : getComputedStyle(card.closest('.band')).backgroundColor)"
                "(getComputedStyle(card).backgroundColor))")   # what a My PRs card's text sits on: its own surface, else the band's
 
+    def test_my_prs_tab_badge_counts_the_prs_the_header_says_need_you(self):
+        """A PR behind main needs you as a PR with a finding does: the tab's badge and the band's "need you" count both."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.install()
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard')")
+        page.js("""(() => { const one = state.myPrs[0], at = '2026-09-25T10:00:00Z';
+            const review = findings => ({head: one.head, reviewedAt: at, summary: '', fixed: [], findings: findings.map((p, i) =>
+              ({id: 'f' + i, file: 'src/a.py', line: 3, problem: p, fix: '', mark: '', since: 'earlier', link: one.url}))});
+            const pr = (number, extra) => Object.assign({}, one, {number, current: true, queued: null, background: null, behindMain: null,
+              review: review([])}, extra);
+            state.myPrs = [pr(3, {}), pr(2, {behindMain: {branch: 'main', main: 'a0a0a0a'}}), pr(1, {review: review(['The retry never stops.'])})];
+            render(); })(); 0""")
+        self.assertEqual(page.js("[document.querySelector('.tab.on .badge').textContent, document.querySelector('.band.mine .counts b').textContent]"),
+                         ["2", "2 need you"], "one finding and one behind main: both count, in the badge too")
+        self.assertEqual(page.errors(), [])
+
     def test_my_prs_a_colour_and_a_word_per_state_what_needs_you_first_every_card_folds(self):
         """Each card of yours has one colour (its edge, a small word on its first line): amber findings, red behind main
         or conflicts, blue reviewing, grey queued or not reviewed, green clean. What needs you comes first and opens;
@@ -1772,7 +1790,7 @@ class Pages(unittest.TestCase):
         and 390 px, code lines wrap (no sideways scroll) and a long box folds with Show all, and folds again with Show
         less (the maintainer: "having show all needs show less as well"), either kept across renders. A file heading is
         the name with its folder muted before it, the full path on hover. The band says "My PRs 2" with a short line under it;
-        the tab's badge counts PRs with open findings, as the other tabs count PRs. The open "Fixed since" list reads
+        the tab's badge counts PRs that need you, as the other tabs count PRs. The open "Fixed since" list reads
         the same way, muted, with a check before each: the maintainer: "this is ugly" (one run of path and line past
         the card's edge), and stays open or folded as it was left across status reads, until a new head."""
         box = Sandbox()
@@ -1808,7 +1826,7 @@ class Pages(unittest.TestCase):
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="document.querySelectorAll('.minecard .finding').length === 4")
         self.assertEqual(page.js("[document.querySelector('.tab.on').textContent.trim(), document.querySelector('.tab.on .badge').title]"),
-                         ["My PRs 2", "PRs with open findings"], "two PRs with 2 and 1 open findings: 2")
+                         ["My PRs 2", "PRs that need you"], "two PRs with 2 and 1 open findings: 2")
         self.assertEqual(page.js("[document.querySelector('.band.mine > h2').textContent, document.querySelector('.band.mine > .bandnote').textContent]"),
                          ["My PRs 2Auto-rebase?", "2 need you · private, nothing goes to GitHub"])
         place = "document.querySelector('#finding-api-199-f1 .fline')"

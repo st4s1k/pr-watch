@@ -1026,6 +1026,13 @@ class Handed(Base):
         self.assertEqual(code, 0, said)
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["f1", "h1"], None))
 
+    def test_a_change_done_on_a_clean_worktree_at_the_head_says_on_the_pr_not_staged(self):
+        """Bug (2026-10-19, #107): h5 was the PR's description only; the answer said staged and a read of local work."""
+        self.nothing_to_fix()
+        self.hand()
+        code, said = handchange.finish(self.config, "api", 199, "h1", "the PR's description says it", here=self.clone)
+        self.assertEqual((code, said), (0, f"h1: done, on the PR at {self.head[:7]} · on its My PRs card"))
+
     def test_a_change_done_with_new_code_waits_for_the_review_and_the_review_can_answer_it(self):
         self.settle_all()
         self.hand()

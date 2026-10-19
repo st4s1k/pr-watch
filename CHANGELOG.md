@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the Python cache in the ticket order
+
+- **Fixed** Nothing changes for you, only a test. `test_every_script_turns_the_cache_off_before_it_imports_ours` failed
+  because `bin/tickets/order.py` imported our code before it set `sys.dont_write_bytecode = True`. It now sets it first.
+
 ## v1.192.3 · 2026-10-19
 
 ### Fixed a failing test of a background review inside the app

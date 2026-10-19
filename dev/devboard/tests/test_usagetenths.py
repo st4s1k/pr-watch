@@ -97,6 +97,7 @@ class Tenths(UsageCase):
         self.assertEqual(read(anchor)["rose"], rose)
         self.assertIsNone(self.fetched(37, reset + 7 * DAY)["rose"])      # the same 37 % in a new week: none
 
+    @unittest.skipIf(os.geteuid() == 0, "runs as root: root reads a file with no read rights")
     def test_logs_it_cannot_read_leave_the_whole_percent(self):
         reset = self.now + 7 * DAY * (1 - 0.372)                          # the calendar at 37.2 %
         self.rule(points=0)

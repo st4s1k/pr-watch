@@ -240,7 +240,8 @@ Layout:
   `tests/*.test.ts`, each with 30 s to run on a busy Mac, `tests/test.ts`; `tests/kit.tsx`, the reader's in
   `tests/reader-*.test.ts` on a made-up world, `tests/world.ts`; `tests/writing.test.ts`, no sentence over 25 words
   on the board, `tests/sentences.ts`;
-  the type check, `tsc -p devboard --noEmit` with TypeScript 7; the plugin check; the Python and bash parts'
+  the type check, `tsc -p devboard --noEmit` with TypeScript 7 (a clone has no `.claude-plugin/types/`, which Claude
+  Code writes on load: the check then copies `devboard/plugin-types/` there); the plugin check; the Python and bash parts'
   `python3 -m unittest discover -s tests -p 'test_*.py'`; the runner's parts in TypeScript, `node --test
   runner/ts/tests/*.test.mjs`; `strings`, PR Watch's check for personal and company strings, `../tests/strings.sh`, which
   `git-hooks/pre-commit` runs on every commit too and `setup.sh` points git at; name some to run only those). Each test part runs with a temp folder of its own: a

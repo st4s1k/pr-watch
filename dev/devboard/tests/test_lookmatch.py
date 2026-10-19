@@ -535,6 +535,25 @@ class SideBySide(Folder):
             with self.subTest(dpi=dpi):
                 self.assertEqual(side.size(self.write("p.png", png(60, 30, dpi=dpi))), expected)
 
+    def test_set_dpi_writes_144_dpi_once(self):
+        """chrome.shoot() sets the dpi itself (sips is on the Mac only): one pHYs chunk, 144 dpi, the rest kept."""
+        pictures = os.path.join(ROOT, "pictures")
+        sys.path.insert(0, pictures)
+        self.addCleanup(sys.path.remove, pictures)
+        import chrome
+        spec = importlib.util.spec_from_file_location("side_by_side", SIDE)
+        side = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(side)
+        path = self.write("p.png", png(4, 2, dpi=72))
+        chrome.set_dpi(path)
+        with open(path, "rb") as f:
+            data = f.read()
+        self.assertEqual(data.count(b"pHYs"), 1)
+        self.assertEqual(data.index(b"pHYs"), 8 + 25 + 4)               # right after the signature and IHDR
+        self.assertEqual(side.size(path), (2, 1))
+        self.assertEqual(data.count(b"IDAT"), 1)
+        self.assertTrue(data.endswith(png(4, 2)[-12:]))                  # IEND kept
+
 
 if __name__ == "__main__":
     unittest.main()

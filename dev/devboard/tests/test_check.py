@@ -176,7 +176,7 @@ class LeftBehind(Check):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("FAIL  runner left behind", r.stdout)
         self.assertIn("      a process, stopped now: sleep 60\n", r.stdout)                       # it works in the folder
-        self.assertRegex(r.stdout, r"a process, stopped now: Python -c import time; time\.sleep\(60\) "
+        self.assertRegex(r.stdout, r"a process, stopped now: (Python|python3) -c import time; time\.sleep\(60\) "
                          + re.escape(self.tmp) + r"/devboard-check\.\w+/runner/loop\n")     # its command names it
         self.assertIn("FAILED: runner-left-behind", r.stdout)
         self.assertEqual([p for p in self.pids(pids) if alive(p)], [])
@@ -188,10 +188,56 @@ class LeftBehind(Check):
         self.assertNotIn("left behind", r.stdout)
         self.assertEqual(os.listdir(self.tmp), [])
 
+    def test_node_s_compile_cache_left_in_the_temp_folder_passes(self):
+        with open(os.path.join(self.root, "devboard", "tests", "test_leaves.py"), "w") as f:
+            f.write("import os, tempfile, unittest\n\n\nclass Leaves(unittest.TestCase):\n    def test_leaves(self):\n"
+                    "        d = os.path.join(tempfile.gettempdir(), 'node-compile-cache')\n"
+                    "        os.makedirs(d)\n        open(os.path.join(d, 'x'), 'w').close()\n")
+        r, _ = self.run_check("--no-update", "readers", TMPDIR=self.tmp)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("ok    readers", r.stdout)
+        self.assertNotIn("left behind", r.stdout)
+        self.assertEqual(os.listdir(self.tmp), [])
+
     @staticmethod
     def pids(path):
         with open(path) as f:
             return [int(p) for p in f.read().split()]
+
+
+class OwnTypes(Check):
+    """Item: a clone has no .claude-plugin/types (the engine writes them on load), so the type check fails on Linux."""
+
+    def setUp(self):
+        super().setUp()
+        self.own = os.path.join(self.root, "devboard", "plugin-types")
+        os.makedirs(os.path.join(self.own, "claude-code"))
+        with open(os.path.join(self.own, "tsconfig.json"), "w") as f:
+            f.write("{}\n")
+        with open(os.path.join(self.own, "claude-code", "index.d.ts"), "w") as f:
+            f.write("// Written by Claude Code 2.1.296.\n")
+        self.types = os.path.join(self.root, "devboard", ".claude-plugin", "types")
+
+    def test_a_clone_with_no_types_gets_the_repos_copy_and_says_so(self):
+        r, calls = self.run_check("--no-update", "types")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertTrue(os.path.exists(os.path.join(self.types, "claude-code", "index.d.ts")))
+        with open(os.path.join(self.types, ".gitignore")) as f:
+            self.assertEqual(f.read(), "*\n")
+        self.assertIn("types: none from Claude Code here; the repo's copy, from Claude Code 2.1.296", r.stdout)
+        self.assertIn("ok    types", r.stdout)
+        self.assertIn("tsc -p " + os.path.join(self.root, "devboard") + " --noEmit", calls)
+
+    def test_types_claude_code_wrote_are_left_as_they_are(self):
+        os.makedirs(self.types)
+        with open(os.path.join(self.types, "tsconfig.json"), "w") as f:
+            f.write("mine\n")
+        r, _ = self.run_check("--no-update", "types")
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertNotIn("the repo's copy", r.stdout)
+        self.assertEqual(sorted(os.listdir(self.types)), ["tsconfig.json"])
+        with open(os.path.join(self.types, "tsconfig.json")) as f:
+            self.assertEqual(f.read(), "mine\n")
 
 
 if __name__ == "__main__":

@@ -10,7 +10,8 @@
 # next run. A failed check says so with the end of its output; a failed type check names the TypeScript version that
 # raised it. Each test part (tests, readers, runner) runs with a temp folder of its own (TMPDIR): a process or a folder
 # it left behind fails the run, is named and is stopped or deleted (devboard/leftovers.sh). Exits 0 when every check
-# passed. --no-update: no look at npm.
+# passed. --no-update: no look at npm. A clone has no .claude-plugin/types (Claude Code writes them when it loads the
+# plugin): the type check then uses the repo's copy, devboard/plugin-types/.
 set -u
 D=$(cd "$(dirname "$0")" && pwd)    # the board's folder (devboard/)
 T=$(dirname "$D")                   # the tools root
@@ -42,12 +43,20 @@ run_check() {                       # run_check <name> <command...>: its output 
   return 1
 }
 
+own_types() {                       # no types from Claude Code here: the repo's copy, never over what is there
+  local t="$D/.claude-plugin/types" v
+  [ -f "$t/tsconfig.json" ] || [ ! -f "$D/plugin-types/tsconfig.json" ] && return 0
+  mkdir -p "$t" && cp -R "$D/plugin-types/." "$t/" && echo '*' > "$t/.gitignore" || return 0
+  v=$(sed -n '1s/^.*Claude Code \([0-9][^ ]*\)\.$/\1/p' "$t/claude-code/index.d.ts" 2>/dev/null)
+  echo "      types: none from Claude Code here; the repo's copy, from Claude Code ${v:-?}"
+}
+
 update=1; picked=()
 for a in "$@"; do
   case "$a" in
     --no-update) update="" ;;
     tests|types|plugin|readers|runner|strings) picked+=("$a") ;;
-    *) sed -n '2,14p' "$0"; exit 2 ;;
+    *) sed -n '2,16p' "$0"; exit 2 ;;
   esac
 done
 [ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner strings)
@@ -63,7 +72,7 @@ failed=""
 for c in "${picked[@]}"; do
   case "$c" in
     tests) TMPDIR=$(tmp_for tests) run_check tests claude plugin test "$D" ;;
-    types) run_check types tsc -p "$D" --noEmit ;;
+    types) own_types; run_check types tsc -p "$D" --noEmit ;;
     plugin) run_check plugin claude plugin validate "$D" ;;
     readers) TMPDIR=$(tmp_for readers) run_check readers \
       /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py' ;;

@@ -631,14 +631,16 @@ class Carry(unittest.TestCase):
         self.assertEqual(len(self.sent), 2)
         self.assertEqual(devtell.of(self.config, "api", 199)["told"]["status"], "sent", "the stuck line is gone")
 
-    def test_a_timeout_that_times_out_again_is_not_sent_a_third_time(self):
+    def test_a_timeout_that_times_out_again_goes_again_and_stops_after_three_resends(self):
+        """Seen 2026-10-19 (team-repo #107): it timed out twice and stayed unsent. One resend was too few."""
         self.answer = ("failed", "claude: no answer in 120 s")
         self.run_once()
-        self.assertEqual(self.due(T0 + timedelta(minutes=2)), [("api", 199)])
-        thread.release(self.config["state_dir"], "api", 199)
-        self.run_once(T0 + timedelta(minutes=2))
-        self.assertEqual(len(self.sent), 2)
-        self.assertEqual(self.due(T0 + timedelta(minutes=4)), [], "once only")
+        for minute in (2, 4, 6):
+            self.assertEqual(self.due(T0 + timedelta(minutes=minute)), [("api", 199)], f"resend {minute // 2}")
+            thread.release(self.config["state_dir"], "api", 199)
+            self.run_once(T0 + timedelta(minutes=minute))
+        self.assertEqual(len(self.sent), 4)
+        self.assertEqual(self.due(T0 + timedelta(minutes=8)), [], "three resends, then it waits for Tell again")
 
     def test_a_failure_that_is_no_timeout_is_not_sent_again_though_its_session_is_idle(self):
         self.answer = ("failed", "the messenger did not start")

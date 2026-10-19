@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A message that timed out twice goes again
+
+- **Changed** A message to a session that gets no answer in time now goes again up to three times, each time the
+  session is idle. Before, it went once and then showed as unsent until you pressed Tell again.
+
 ## v1.203.0 · 2026-10-19
 
 ### Settings › Tickets › Jira moves: each point of a ticket's work moves it in Jira, by itself or asked

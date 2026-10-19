@@ -9,8 +9,9 @@ with "test" or "QA" in their name (testing.py). Ask for reviewers (`ask_reviewer
 after the session's PR is first seen, a PR GitHub requested nobody on gets one recent reviewer of its repo
 (reviewers.py, bin/reviewask/). The PR opens ready for review: nothing marks a draft ready. An old config's
 `auto_ready` is read as nothing and drops at the next save.
-The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them), Sessions
-at once, In Progress when it starts and Ask for reviewers are in Settings › Tickets (RULES). What the plugin cannot
+The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them) and, with
+In Progress when it starts and Ask for reviewers, in Settings › Automation; Sessions at once is in Settings › Tickets
+(RULES). What the plugin cannot
 read itself comes from the top (Facts)."""
 from __future__ import annotations
 
@@ -20,8 +21,8 @@ from typing import Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
 BLOCK = "tickets"                                      # its block of config.json
-MOVE = "in_progress_at_start"                         # Settings › Tickets' In Progress when it starts
-ASK = "ask_reviewers"                                  # Settings › Tickets' Ask for reviewers
+MOVE = "in_progress_at_start"                         # Settings › Automation's In Progress when it starts
+ASK = "ask_reviewers"                                  # Settings › Automation's Ask for reviewers
 DEFAULTS = {"auto_plan": False, "auto_build": False, "at_once": 1, MOVE: True,
             "testing_statuses": "", ASK: True}
 PLAN, BUILD = "auto_plan", "auto_build"   # its switches

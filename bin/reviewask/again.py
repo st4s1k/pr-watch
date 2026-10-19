@@ -1,4 +1,4 @@
-"""Ask again after fixes (Settings › My PRs, `ask_again.on`, on by default): at each check, a person whose approval
+"""Ask again after fixes (Settings › Automation, `ask_again.on`, on by default): at each check, a person whose approval
 or change request on a PR of yours a push lost is asked to review again, once per push, once their comments on it
 are answered. Lost as Merge reads it (automerge's stands()): their review is of an earlier head that the head did
 not only rebase, or GitHub dismissed it at an earlier head. A push that only rebased (git range-diff "=") loses

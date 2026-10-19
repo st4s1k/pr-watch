@@ -8,7 +8,9 @@
 // vertical; every phone keeps the row. The page leaves <div data-mineflow>.
 // My tickets' flow is the same stepper (tickets(): Plan, Build, then the words "then My PRs: Review, Fix, Push,
 // Merge" in a wider last column), drawn by the tab (ui/mytickets/) in a <div class="flowbox">: its switches are
-// the tab's, each step's flip(on, its label) turns it (no data-switch: mineSwitches never binds them).
+// the tab's, each step's flip(on, its label) turns it (no data-switch: mineSwitches never binds them). Its last
+// words name the first switch that is off, from Plan to Merge, where the flow stops: "· stops at Merge: off". The
+// same switches are in Settings › Automation (ui/automation/).
 const mineFlow = (() => {
   const {html, render} = htmPreact;
   const STEPS = [{action: "mine-review", name: "Review"}, {action: "auto-fix", name: "Fix"},
@@ -39,12 +41,16 @@ const mineFlow = (() => {
   const steps = () => STEPS.map(s => Object.assign({}, s, mineSwitches.step(s.action)));
   const mount = root => root.querySelectorAll("[data-mineflow]").forEach(el => draw(el, {steps: steps()}));
   // My tickets' flow: on {plan, build} as the tab's answer says; onFlip(action, on, label) turns one
-  const tickets = (on, onFlip) => ({label: "What happens to your tickets", tail: TICKETS_TAIL, steps: TICKETS.map(s =>
+  // the first switch that is off, from Plan to Merge: where the flow stops (mineOn(action): a My PRs step is on)
+  const stop = (on, mineOn) => (TICKETS.find(s => !(on || {})[s.key]) || STEPS.find(s => !mineOn(s.action)) || {}).name;
+  const stopWords = (on, mineOn) => { const name = stop(on, mineOn); return name ? ` · stops at ${name}: off` : ""; };
+  const tickets = (on, onFlip, mineOn = action => mineSwitches.step(action).on) => ({label: "What happens to your tickets",
+    tail: TICKETS_TAIL + stopWords(on, mineOn), steps: TICKETS.map(s =>
     Object.assign({}, s, {label: `My tickets' ${s.name}`, on: !!(on || {})[s.key],
       flip: (now, control) => onFlip(s.action, now, control)}))});
   const ticketsSample = on => {                         // the tour's example, where the tab is not open
     const box = Object.assign(document.createElement("div"), {className: "flowbox"});
-    draw(box, tickets(on, () => {}));
+    draw(box, tickets(on, () => {}, () => true));
     return box;
   };
 
@@ -56,8 +62,9 @@ const mineFlow = (() => {
     "all on": sample(["Review", "Fix", "Push", "Merge"]),
     "Fix off: Push greyed, Merge on": sample(["Review", "Push", "Merge"], ["Push"]),
     "all off": sample([]),
-    "My tickets: Plan on": tickets({plan: true}, () => {}),
-    "My tickets: Plan and Build on": tickets({plan: true, build: true}, () => {}),
-    "My tickets: all off": tickets({}, () => {}),
+    "My tickets: Plan on": tickets({plan: true}, () => {}, () => true),
+    "My tickets: Plan and Build on": tickets({plan: true, build: true}, () => {}, () => true),
+    "My tickets: stops at Merge": tickets({plan: true, build: true}, () => {}, action => action !== "auto-merge"),
+    "My tickets: all off": tickets({}, () => {}, () => true),
   }}), {Flow, mount, tickets, ticketsSample});
 })();

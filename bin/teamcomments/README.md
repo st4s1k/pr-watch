@@ -40,7 +40,7 @@ again first (`fresh.py`): the check's read may be minutes old, and nothing goes 
 comments your session's word saw, or a teammate's comment did (it waits for a new word). The messages ask your session,
 after the push, to reply, resolve the threads that are fixed and keep open, with a reply saying why, the ones it
 disagrees with or that wait on something. With Auto-push on, your session posts a fix's reply itself after that push, by
-the same path (`bin/postreplies.py`). With **Post every reply** on (Settings › My PRs, `post_every_reply.on`, on by
+the same path (`bin/postreplies.py`). With **Post every reply** on (Settings › Automation, `post_every_reply.on`, on by
 default) a "not changed" reply goes up that way too, after the push or at once when no push is due; that comment then
 holds Merge until the teammate it answers reads your reply: they reply, resolve the thread, or approve the PR after
 it (the card's `unread`: "waits for <login> to read your reply", `readback.py`). An approving review's note holds

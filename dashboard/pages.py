@@ -40,7 +40,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/caret/caret.js", "ui/fol
          "ui/reviewmodels/reviewmodels.js", "ui/modelweek/modelweek.js", "ui/workers/workers.js",
          "ui/busyask/busyask.js", "ui/configundo/configundo.js", "ui/settingssum/settingssum.js", "ui/settingsgithub/settingsgithub.js",
          "ui/instructions/instructions.js", "ui/mysession/mysession.js", "ui/ticketsettings/ticketsettings.js",
-         "ui/minesettings/minesettings.js")
+         "ui/minesettings/minesettings.js", "ui/automation/automation.js")
 UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "ui/headerfit/headerfit.css", "ui/bell/bell.css", "ui/thememenu/thememenu.css",
           "ui/themetiles/themetiles.css", "ui/cidot/cidot.css", "ui/repos/repos.css", "ui/updatejobs/updatejobs.css",
           "ui/rebase/rebase.css", "ui/ci/ci.css", "ui/cirunning/cirunning.css", "ui/merged/merged.css", "ui/mergedlist/mergedlist.css", "ui/mineflow/mineflow.css",
@@ -53,7 +53,7 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/prrow/prrow.css", "ui/bandfold/bandfold.css", "ui/reviewrail/reviewrail.css", "ui/pager/pager.css", "ui/logrow/logrow.css",
           "ui/recent/recent.css", "ui/hairline/hairline.css",
           "ui/sessions/sessions.css", "ui/logsheet/logsheet.css",
-          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/instructions/instructions.css", "ui/switchhelp/switchhelp.css",
+          "ui/reviewmodels/reviewmodels.css", "ui/modelweek/modelweek.css", "ui/instructions/instructions.css", "ui/automation/automation.css", "ui/switchhelp/switchhelp.css",
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsgithub/settingsgithub.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/minestrip/minestrip.css", "ui/mineopen/mineopen.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")

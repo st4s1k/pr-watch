@@ -1,4 +1,4 @@
-"""Post every reply (Settings › My PRs, `post_every_reply.on`, on by default): your session's "not changed" reply to a
+"""Post every reply (Settings › Automation, `post_every_reply.on`, on by default): your session's "not changed" reply to a
 teammate's comment goes up by itself (bin/postreplies.py), and once posted the comment holds Merge until its author
 reads it: the teammate your reply answers (the thread's latest comment not yours) replies, resolves the thread, or
 approves the PR after your reply. The card says "waits for <login> to read your reply". An approving review's note

@@ -3,7 +3,7 @@
 // kind (a login's above a group's). Each rule reads as a sentence whose words are its dropdowns (ui/wordpick/); a new
 // rule, on no repo and no author yet, waits under the list and moves to the top of its group once its words name one.
 // Each rule answers one question, how its PRs are reviewed (RULE_PAGE.levels: four answers). config.json keeps the
-// rules lowest first: lines() reads them back in that order. The built-in rules (the switches, Settings › Reviews)
+// rules lowest first: lines() reads them back in that order. The built-in rules (the switches in Settings › Automation, What a review may do in Settings › Reviews)
 // are ui/rulebuiltin's, the lowest line of their group. esc: common.js ----------
 const RULE_PAGE = /*{{RULE_PAGE}}*/{};                 // bin/settings/ RULE_PAGE, as served
 const rulesList = (() => {
@@ -84,9 +84,9 @@ const rulesList = (() => {
   }
 
   // the whole list: rules in config order (lowest first), each row placed at the top of its zone as it comes; fallback:
-  // the settings in Reviews, what "default" stands for until the check says it for each rule
+  // the settings in Automation and Reviews, what "default" stands for until the check says it for each rule
   function field({rules, groups, errors, meant, fixed, fallback}) {
-    const given = Object.fromEntries(Object.entries(fallback).map(([key, value]) => [key, {value, from: "Settings › Reviews"}]));
+    const given = Object.fromEntries(Object.entries(fallback).map(([key, value]) => [key, {value, from: key === "review_level" ? "Settings › Reviews" : "Settings › Automation"}]));
     const box = document.createElement("div");
     const ranks = rules.map(rule => rank(rule.repo, rule.group || rule.author, groups));
     box.innerHTML = `<div id="ruleRows" data-slots="${ranks.join(",")}"><div class="rr-list">${groupsHtml(fixed)}</div>`

@@ -31,7 +31,7 @@ SAID = {ASK: "only when you ask"}                     # word there where it is n
 KIND = {0: "the fallback (Everyone)", 1: "a rule on a repo", 2: "a rule on a group", 3: "a rule on a login",
         4: "a rule on a repo and a group", 5: "a rule on a repo and a login"}
 STAYS = {5: "Repo + author", 4: "Repo + author", 3: "Authors", 2: "Authors", 1: "Each repo"}
-EVERYONE = "Everyone holds only the built-in rule: the Automatic review switch and Settings › Reviews."
+EVERYONE = "Everyone holds only the built-in rule: the Automatic review switch in Settings › Automation and Settings › Reviews."
 WHOSE = {0: "Everyone's", 1: "a repo's", 2: "a group's", 3: "a login's", 4: "a repo and group", 5: "a repo and login"}
 
 
@@ -193,9 +193,14 @@ def findings(config: Config, index: int, grid: Grid, every: List[str]) -> List[D
         [{"kind": "wins", "text": f'wins over "{text}" for {who(names, every)}'} for text, names in list(over.items())[:2]]
 
 
+def settings_place(key: str) -> str:
+    """Where the setting of a rule's key sits in Settings: What a review may do in Reviews, a switch in Automation."""
+    return "Settings › Reviews" if key == "review_level" else "Settings › Automation"
+
+
 def defaults(config: Config, index: int, grid: Grid) -> Dict[str, Dict[str, Any]]:
     """{key: {"value", "from"}} of each setting rule `index` leaves to the rules below it, as its PRs get it: the value
-    and where it comes from ("Settings › Reviews" or a rule in quotes), each None when they differ between its PRs."""
+    and where it comes from (settings_place(key) or a rule in quotes), each None when they differ between its PRs."""
     found = {}
     for key in (key for key in RULE_KEYS if key not in valid(config["rules"][index])):
         values, sources = set(), set()
@@ -204,9 +209,9 @@ def defaults(config: Config, index: int, grid: Grid) -> Dict[str, Dict[str, Any]
             if place is not None:
                 below = setters(layers[:place], key)[-1]
                 values.add(below[2][key])
-                sources.add("Settings › Reviews" if below[3] == GLOBAL else f'"{said(config, below)}"')
+                sources.add(settings_place(key) if below[3] == GLOBAL else f'"{said(config, below)}"')
         if not values:                                   # it matches no PR: what the settings in Reviews give
-            values, sources = {global_values(config)[key]}, {"Settings › Reviews"}
+            values, sources = {global_values(config)[key]}, {settings_place(key)}
         found[key] = {"value": next(iter(values)) if len(values) == 1 else None,
                       "from": next(iter(sources)) if len(sources) == 1 else None}
     return found

@@ -60,7 +60,7 @@ the ticket's folder for you to post: PR Watch writes nothing to Jira but the one
 Watch watches in your answer, and the session moves there. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
 **Build it**. Once the session starts, the next check moves the ticket from To Do to In Progress: PR Watch's one
-write to Jira (Settings › Tickets › **In Progress when it starts**). Build it tells the session to build. It picks its
+write to Jira (Settings › Automation › **In Progress when it starts**). Build it tells the session to build. It picks its
 base itself, never asking you: an open PR's branch whose code the work needs, else main. The session then opens its
 PR, *"PR #201 · on My PRs"*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
@@ -92,7 +92,7 @@ hover says what its switch does.
   panel says which ticket waits and why. That record goes once the build starts.
 
 At the check after the session's PR opens, when GitHub asked nobody to review (no code owners), PR Watch asks one
-recent reviewer of the repo, in turn ([Ask for reviewers](../configuration/tickets/README.md#ask-for-reviewers)).
+recent reviewer of the repo, in turn ([Ask for reviewers](../configuration/automation/README.md#ask-for-reviewers)).
 The session lists a test CI does not run in the PR under "Not run by CI".
 
 Settings › [Tickets](../configuration/tickets/README.md) holds the points Build takes and how many sessions work at

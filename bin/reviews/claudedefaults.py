@@ -1,6 +1,7 @@
 """Claude Code's own model and effort, the ones a session runs with when PR Watch passes no --model or --effort, for
-Settings' "Default" choices of Model per review: "Default (Opus 5.5)", "Default (Extra high)" (models.py rules();
-"Default (Claude Code's)" when PR Watch cannot tell). Read only, never written: Claude Code keeps them.
+Settings' "Default" choices of Model per review: the model list's line "Opus 5.5 · Best for everyday, complex tasks",
+the effort list's "Default (Extra high)" (models.py rules(); "Claude Code's" when PR Watch cannot tell). Read only,
+never written: Claude Code keeps them.
 
 Each as Claude Code picks it: its env variable first (settings.json's "env", then this process's), then settings.json.
 The model: ANTHROPIC_MODEL, else `model`, else the one a background session of PR Watch ran with (sessions.log,
@@ -13,6 +14,11 @@ own `modelSettings.<its id>.effortLevel` (Claude Code keeps an effort per model,
 a session on it ran as (as_id()); of Opus and Sonnet, the one the latest session PR Watch started on it ran with, else
 Claude Code's own model's when it is of that family (a new install: no session yet). An id with a date or a context's
 size ("[1m]") matches its plain key too. Only text counts.
+
+Each model of Settings' list also has its version and line ("Opus 5.5 · Best for everyday, complex tasks", own()'s
+"models"): the version from the id above, else Claude Code's own cache (`additionalModelOptionsCache` in its
+.claude.json: a value and a description "Fable 5.1 · Most capable …"), else models.TABLE, shipped with each release.
+Never a network call.
 
 GET /api/config reads them (dashboard/settingsread.py), so a change in Claude Code's settings shows at the next open
 of Settings.
@@ -155,17 +161,44 @@ def as_id(picked: str, ran: Mapping[str, str]) -> str:
     return next((found for found in told if found and family(found) == family(picked)), picked)
 
 
+def cache() -> List[Dict[str, str]]:
+    """The models Claude Code keeps in its .claude.json (`additionalModelOptionsCache`), those with a text value and
+    description; [] when the file is missing, not JSON, or holds no list."""
+    path = os.path.join(os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~"), ".claude.json")
+    try:
+        with open(path) as source:
+            found = json.load(source).get("additionalModelOptionsCache")
+    except (OSError, ValueError, AttributeError):
+        return []
+    return [entry for entry in found if isinstance(entry, dict) and isinstance(entry.get("value"), str)
+            and isinstance(entry.get("description"), str)] if isinstance(found, list) else []
+
+
+def known(found: str, cached: List[Dict[str, str]]) -> str:
+    """One model's version and line in words, "Opus 5.5 · Best for everyday, complex tasks": the version from its id
+    (`found`, an id or an alias), else the cache's entry of its family (`cached`: cache()), else models.TABLE's; the
+    line from the cache, else the table; "" for a model of no family either knows."""
+    kind = family(found)
+    entry = next((item["description"] for item in cached if family(item["value"]) == kind), "")
+    version, _, line = entry.partition(" · ") if " · " in entry else ("", "", entry)
+    row = next((row for row in models.TABLE if row[0] == kind), ("", "", "", ""))
+    return " · ".join(part for part in (name(found) if parts(found) else version or row[2], line or row[3]) if part)
+
+
 def own(config: Mapping[str, Any]) -> Dict[str, Any]:
     """{"model": "Opus 5.5", "effort": {"default": "xhigh", "opus": "xhigh", "sonnet": "high"}}: Claude Code's own
     model in words, and the effort each model a row of Settings can pick runs at (models.OWN: Claude Code's own model);
-    each "" when PR Watch cannot tell."""
+    each "" when PR Watch cannot tell; "models": {each of those models' value: its version and line (known())}."""
     kept = settings()
     starts = [line for line in history.lines(config) if line.get("event") == "start" and line.get("session")]
     ran = {told: ran_on(starts, told) for told in dict.fromkeys((*TOLD_BY, *models.NAMED))}
     default = model(chosen(kept, "ANTHROPIC_MODEL", "model"), ran)
-    known = as_id(default, ran)
-    ids = {models.OWN: known, **{named: ran[named] or (known if family(known) == named else "")
+    own_id = as_id(default, ran)
+    ids = {models.OWN: own_id, **{named: ran[named] or (own_id if family(own_id) == named else "")
                                  for named in models.NAMED}}
+    cached = cache()
     return {"model": name(default),
+            "models": {row: known(found if row == models.OWN or family(found) == row else row, cached)
+                       for row, found in ids.items()},   # a session that answered as another family says nothing of it
             "effort": {row: chosen(kept, "CLAUDE_CODE_EFFORT_LEVEL", "effortLevel", of(kept, found))
                        for row, found in ids.items()}}

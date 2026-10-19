@@ -11,6 +11,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-03): "no team lead view, it's a tool to help a dev review multiple PRs including his
   own". Then (2026-10-09): "wanna new view of jira tasks asignet to me, with details from jira like sprint and stuff,
   not much, enough to fit in a line", and "I want a feature to start implementing it".
+- **PR Watch knows only the tools it runs on: Git, GitHub, Jira, Claude Code, tmux and macOS.** Nothing in the app,
+  its skills or its docs assumes a repo's language, build tool, framework or test setup. Where it must touch one, it
+  goes through a table with a row per tool (bin/buildcommands.py is the model), and the examples come in more than
+  one language or none. The team presets are data, not code, and stay as they are (see "The public copy keeps the
+  presets out of it").
+  Why: the maintainer, 2026-10-19, asked "is PR watch java-centric?" after a session's wait for a Maven run hung:
+  "I want PR Watch to be agnostic of everything except the technologies it is using, like jira, git, github".
 - **The word stays "check"** for the watcher's look at GitHub: Check now, checking, last check, every 1m. The button
   says "Check now" in words, never an icon.
   Why: the maintainer rejected Refresh and asked for a debate; four agents (plain words, developer, Mac conventions,

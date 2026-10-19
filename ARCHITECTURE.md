@@ -240,6 +240,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/autotakes.py` | `bin/reviews/` | reviews, the rest |
 | `bin/background.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/buildcommands.py` | `bin/guard/` | the guard, the rest |
+| `bin/buildprocs.py` | `bin/guard/` | the guard, the rest |
+| `bin/buildwait.py` | `bin/guard/` | the guard, the rest |
 | `bin/busyfront.py` | `bin/reviews/` | reviews, the rest |
 | `bin/cardread.py` | `bin/cards/` | wave 2 (cards) |
 | `bin/channelsgone.py` | `bin/skills/` | skills, the rest |

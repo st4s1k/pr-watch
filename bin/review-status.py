@@ -42,7 +42,7 @@ When to push:
   - within 15 s of another milestone: the rest of the status line changes, or a workflow check finishes;
   - within 5 s of a new action in the running step, but at most once every 20 s for that alone;
   - otherwise on a heartbeat that refreshes the "Updated" time:
-    60 s, + 10 s per check running, + 30 s while a Maven build runs here, at most 180 s.
+    60 s, + 10 s per check running, + 30 s while a build of any tool runs here (bin/buildprocs.py), at most 180 s.
     More checks or a build means a longer step, so fewer refreshes are needed to show it moving.
 The loop looks every 5 s (PR_WATCH_STATUS_POLL: other seconds; local files only) and writes each step's count and
 the rows of "What the review did" into <status-file>.steps.json ("shown") as soon as they change: the dashboard's
@@ -68,6 +68,7 @@ no_lock = marker == "-"                                 # a pass without a lock 
 # <owner/repo> may also be a short name from config.json, or host/owner/repo; the host goes to gh via GH_HOST.
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import buildprocs  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 if repo.count("/") == 2:
@@ -98,7 +99,7 @@ def heartbeat(running):
             return int(override.read().strip())
     except (OSError, ValueError):
         pass
-    build = prwatch.outside(["pgrep", "-f", "plexus.classworlds|surefirebooter"], timeout=20).returncode == 0
+    build = bool(buildprocs.running(buildprocs.listing()))
     return min(180, 60 + 10 * running + (30 if build else 0))
 
 

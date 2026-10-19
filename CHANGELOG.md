@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's session sees its PRs' state with every message
+
+- **Added** Every message a story's session gets now carries its PRs' state as of now, such as `#107 check red`,
+  under "Your story's PRs now:". It covers messages PR Watch sends and prompts you type there.
+- **Added** The session never has to be asked to check, and no extra turn runs. A hook in its launch settings
+  (`bin/storyfooter.py`) adds the lines.
+
 ## v1.186.1 · 2026-10-19
 
 ### A change PR Watch hands for a PR waits for its fix session

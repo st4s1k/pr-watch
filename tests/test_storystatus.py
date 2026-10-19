@@ -62,7 +62,7 @@ class Status(unittest.TestCase):
     def test_the_launch_settings_name_the_command_that_prints_the_file(self):
         settings = json.loads(devhands.with_status('{"hooks": {}}', self.file))
         self.assertEqual(settings["statusLine"], {"type": "command", "command": f"cat {shlex.quote(self.file)} 2>/dev/null"})
-        self.assertEqual(settings["hooks"], {})
+        self.assertEqual(list(settings["hooks"]), ["UserPromptSubmit"], "and the hook that adds it to each prompt")
 
 
 if __name__ == "__main__":

@@ -13,6 +13,8 @@ implementing session, which only builds and hears one line on each push. The PR'
 The status line at the bottom of a story's session window shows its PRs' state, one line each, such as
 `#107 check red`, `#108 2 findings`, `#110 waits on #109` or `#113 merged`. PR Watch's code writes it at each check
 into `prs-status.txt` in the ticket's folder; it costs no Claude turn.
+The same lines, headed "Your story's PRs now:", go under every message PR Watch sends the session and are added
+to every prompt you type there, so it never answers from an old picture.
 
 After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
 note in the story's one status comment, and the ticket moved. When it says done, the ticket's row reads "Closed in

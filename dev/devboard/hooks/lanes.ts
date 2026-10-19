@@ -113,7 +113,8 @@ function readTools(d: BoardData): LaneState {
   const foot = lastDone(d)
   if (!f) return { flight: null, word: 'work.md', idle: [{ key: 'none', segs: [{ t: 'Nothing builds now.', c: 'inactive' }] }], foot }
   return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
-    status: [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : []),
+    status: f.built != null ? [{ t: 'paused · ' + f.built + ' min built', c: 'warning' as const, b: true }]   // the clock stops
+      : [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : []),
       ...(pageLink(f.link) ? [{ t: '   ' }, { t: 'cloud session', c: 'permission' as const, href: pageLink(f.link) }] : [])] }
 }
 

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the architecture counts
+
+- **Fixed** Nothing changes for you, only a test. `test_architecture` failed since v1.180.0 because files and the
+  page had grown past their counts, and new files had no row or count. The counts in `tests/architecture.json` and the rows in `ARCHITECTURE.md` now match.
+
 ## v1.192.7 · 2026-10-19
 
 ### Fixed a failing test: the release named a dev tools folder

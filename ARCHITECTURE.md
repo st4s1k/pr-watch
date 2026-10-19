@@ -362,6 +362,9 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/startfail.py` | `bin/reviews/` | reviews, the rest |
 | `bin/startsoon.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/stoppedlock.py` | `bin/reviews/` | reviews, the rest |
+| `bin/storyfooter.py` | `bin/tickets/` | tickets, the rest |
+| `bin/storystatus.py` | `bin/tickets/` | tickets, the rest |
+| `bin/storywake.py` | `bin/tickets/` | tickets, the rest |
 | `bin/takeover.py` | `bin/devsession/` | the dev session |
 | `bin/teamcarry.py` | `bin/teamcomments/` | team comments, the rest |
 | `bin/tellcard.py` | `bin/devsession/` | the dev session |

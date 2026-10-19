@@ -20,9 +20,11 @@ import devend  # noqa: E402
 import devstart  # noqa: E402
 import fixsession  # noqa: E402
 import selfreview  # noqa: E402
+import threadcarry  # noqa: E402
 import ticketsession  # noqa: E402
 from core import messenger  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 T0, FakeHands, session = devstart_tests.T0, devstart_tests.FakeHands, devstart_tests.session
 UPLOAD = "feature/ABC-122-upload"                      # a second subtask of the story ABC-120
@@ -147,6 +149,24 @@ class FixSession(devstart_tests.Setup):
         self.assertEqual(self.due(), [], "it is on the ticket: nothing starts")
         self.assertEqual(ticketsession.read(self.config)["ABC-120 in api"]["session"], "id-impl")
 
+    def test_a_change_handed_before_the_fix_session_starts_reaches_it_and_the_story_session_gets_nothing(self):
+        """2026-10-19: Auto-rebase handed #199's conflicting move with no fix session there; it was dropped, and the
+        fix session started after it never heard."""
+        thread.say(self.config["state_dir"], "api", 199, thread.PR_WATCH, thread.YOU, ["h1"],
+                   "h1 · PR Watch hands you a change: move this branch.", T0, kind=thread.CHANGE, who="PR Watch")
+        sent = []
+
+        def carry(found):
+            threadcarry.run(self.config, "api", 199, T0, found=found, look=self.look, review=False,
+                            send=lambda config, target, text: sent.append((target["name"], text)) or ("sent", ""))
+        carry(self.found)
+        self.assertEqual(sent, [], "nobody is the PR's session yet, the story's is never")
+        launched = self.start_both()
+        self.found += [session("ABC-121 · Fixing #199", self.where, sid=launched[199]["session"])]
+        carry(self.found)
+        self.assertEqual([name for name, _ in sent], ["ABC-121 · Fixing #199"])
+        self.assertIn("h1 · PR Watch hands you a change", sent[0][1])
+
 
 class MessengerName(unittest.TestCase):
 
@@ -159,3 +179,4 @@ class MessengerName(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

@@ -1,0 +1,115 @@
+"""When a PR of yours is ready, on its head, and what is missing when it is not. The maintainer, 2026-10-19: "the
+question is when it is really ready, when there are no comments, no gaps, no dependencies, nothing to discuss with
+the architect, everything is green and it satisfies everything". Seven points, in this order:
+1 the private review read this head and nothing of it is open; 2 every teammate comment is answered and read;
+3 every criterion is met (out of scope does not count); 4 nothing to wait for: no wait mark, the PR it builds on is
+merged; 5 no question open to anyone (no source yet: the wait mark of point 4 is the only one; "Questions for others"
+adds its own here); 6 every required check is green, the head is not behind main and has no conflict; 7 nothing
+waits for your call. of() reads the facts the card already has (bin/mergefacts.py) and answers for the card's first
+line, the closed row and the menu-bar panel: the words and who must act, a session by its short name, never "you"
+for what a session owns. An approval is not a point: a push dismisses it, and asking for it is the teammates' step."""
+from __future__ import annotations
+
+import sys
+from typing import Any, Dict, List, Optional
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from myprs import criteria  # noqa: E402
+
+Facts = Dict[str, Any]
+Item = Dict[str, Any]
+YOU = "you"
+
+
+def plural(count: int, one: str, many: Optional[str] = None) -> str:
+    return f"{count} {one if count == 1 else many or one + 's'}"
+
+
+def item(point: int, kind: str, say: str, owner: str, named: bool = True) -> Item:
+    """One missing point: its words end with the owner (" · Fixing #107") unless they already name them."""
+    return {"point": point, "kind": kind, "say": f"{say} · {owner}" if named else say, "owner": owner}
+
+
+def review(facts: Facts, record: Optional[Dict[str, Any]], gaps: Dict[str, str], who: Dict[str, Any]) -> List[Item]:
+    """Point 1: the private review runs, did not read this head, or leaves findings (those of a criterion are said
+    once, as the gap, those gone to you once, as your call) or fixes only in your checkout."""
+    if facts.get("reviewing"):
+        return [item(1, "reviewing", "Private review runs", "the review", False)]
+    if not facts.get("current"):
+        return [item(1, "unreviewed", "No private review of this head", "the review", False)]
+    sent = {str(one) for one in facts.get("callIds") or []}   # gone to you: your call (point 7), not the fixer's
+    left = [one for one in (record or {}).get("findings") or []
+            if isinstance(one, dict) and not one.get("mark") and str(one.get("id")) not in sent
+            and (one.get("where") or one.get("ac") not in gaps)]
+    found = [item(1, "findings", plural(len(left), "finding"), who["fixer"])] if left else []
+    if facts.get("local"):
+        found.append(item(1, "local", "Fixes not pushed", YOU))
+    return found
+
+
+def comments(facts: Facts, who: Dict[str, Any]) -> List[Item]:
+    """Point 2: a teammate's thread still open, and each teammate who has yet to read your "not changed" reply."""
+    found = []
+    if facts.get("comments"):
+        found.append(item(2, "comments", f"{plural(facts['comments'], 'comment')} open", who["fixer"]))
+    for login in facts.get("readers") or []:
+        found.append(item(2, "readers", f"Waits for {login} to read your reply", login, False))
+    return found
+
+
+def criteria_gaps(facts: Facts, record: Optional[Dict[str, Any]], who: Dict[str, Any]) -> List[Item]:
+    """Point 3: each criterion of the ticket partly met or missed, once the review read this head."""
+    if not facts.get("current"):
+        return []
+    return [item(3, "gap", f"AC {ac} {verdict}", who["fixer"])
+            for ac, verdict in criteria.gaps((record or {}).get("acs") or []).items()]
+
+
+def waits(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]) -> List[Item]:
+    """Point 4: it is a draft, the story waits for someone (its wait mark), or the PR is built on another PR of yours
+    not merged."""
+    found = [item(4, "draft", "It is a draft", YOU)] if facts.get("draft") else []
+    if facts.get("waitsFor"):
+        found.append(item(4, "wait", f"Waits for {facts['waitsFor']}", str(facts["waitsFor"]), False))
+    under = next((pr for pr in stack if pr.get("branch") == facts.get("base")), None) if facts.get("base") != main else None
+    if under and under.get("number") != facts.get("number"):
+        found.append(item(4, "base", f"Waits for #{under['number']} to merge", f"#{under['number']}", False))
+    return found
+
+
+def checks(facts: Facts, who: Dict[str, Any]) -> List[Item]:
+    """Point 6: a required check that fails (its session's name, else the fixer's), one that still runs (GitHub's),
+    a conflict with main, else a head that lacks main's commits (the rebase's owner: PR Watch while Auto-rebase is on)."""
+    ci, found = facts.get("ci") or {}, []
+    for check in ci.get("failing") or []:
+        if check.get("required"):
+            owner = (who.get("checks") or {}).get(check["name"]) or who["fixer"]
+            found.append(item(6, "failing", f"{check['name']} failed", owner))
+    for check in ci.get("runningChecks") or []:
+        if check.get("required"):
+            found.append(item(6, "running", f"{check['name']} running", "GitHub", False))
+    if (facts.get("behindMain") or {}).get("conflicts") or facts.get("mergeable") == "CONFLICTING":
+        found.append(item(6, "conflict", "Conflicts with main", who["conflict"]))
+    elif (facts.get("behindMain") or {}).get("branch") or (facts.get("staleMain") or {}).get("state") == "red" \
+            or (facts.get("behind") or 0) > 0:
+        found.append(item(6, "behind", "Behind main", who["rebase"]))
+    return found
+
+
+def calls(facts: Facts) -> List[Item]:
+    """Point 7: what waits for your call."""
+    count = int(facts.get("calls") or 0)
+    return [item(7, "calls", f"{count} {'needs' if count == 1 else 'need'} your call", YOU)] if count else []
+
+
+def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stack: List[Dict[str, Any]],
+       who: Dict[str, Any]) -> Dict[str, Any]:
+    """{"ready", "approval", "missing": [{"point", "kind", "say", "owner"}]} for one PR of yours.
+    facts: mergefacts.of() with "current" (the private review read this head and its title and description) and
+    "callIds" (the ids of your calls: a finding among them is yours, not the fixer's);
+    record: its private review; main: the repo's default branch; stack: the repo's PRs of yours ("number", "branch");
+    who: {"fixer", "checks": {name: who}, "conflict", "rebase"}, each already short, "you" when nobody is on it."""
+    gaps = criteria.gaps((record or {}).get("acs") or []) if facts.get("current") else {}
+    missing = (review(facts, record, gaps, who) + comments(facts, who) + criteria_gaps(facts, record, who)
+               + waits(facts, main, stack) + checks(facts, who) + calls(facts))
+    return {"ready": not missing, "approval": facts.get("reviewDecision") == "APPROVED", "missing": missing}

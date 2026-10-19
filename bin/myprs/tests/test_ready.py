@@ -1,0 +1,131 @@
+"""When a PR of yours is ready (bin/myprs/ready.py): all seven points hold on its head, else each point that does not
+holds the words it shows on the card and who must act. The maintainer, 2026-10-19: "the question is when it is really
+ready". Pure functions, no GitHub: seconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from myprs import ready  # noqa: E402
+
+WHO = {"fixer": "Fixing #107", "checks": {}, "conflict": "Fixing #107", "rebase": "you"}
+GREEN = {"state": "green", "failing": [], "runningChecks": []}
+FACTS = {"number": 107, "base": "main", "branch": "feature/a", "reviewDecision": "APPROVED", "mergeable": "MERGEABLE",
+         "current": True, "reviewing": False, "findings": 0, "local": 0, "comments": 0, "readers": [], "calls": 0,
+         "waitsFor": None, "ci": GREEN, "staleMain": None, "behind": 0, "behindMain": None}
+RECORD = {"findings": [], "acs": [{"ac": "1", "verdict": "met"}, {"ac": "2", "verdict": "out of scope"}]}
+
+
+def of(facts=None, record=RECORD, stack=(), who=WHO):
+    return ready.of(dict(FACTS, **(facts or {})), record, "main", list(stack), who)
+
+
+def alone(facts=None, record=RECORD, **more):
+    """The one missing point: (kind, say, owner)."""
+    found = of(facts, record, **more)
+    assert len(found["missing"]) == 1, found
+    return tuple(found["missing"][0][key] for key in ("kind", "say", "owner"))
+
+
+class TheSevenPoints(unittest.TestCase):
+
+    def test_all_seven_met_is_ready(self):
+        self.assertEqual(of(), {"ready": True, "approval": True, "missing": []})
+
+    def test_a_ready_one_without_an_approval_waits_for_it_only_by_a_flag(self):
+        found = of({"reviewDecision": None})
+        self.assertEqual((found["ready"], found["approval"], found["missing"]), (True, False, []))
+
+    def test_open_findings_are_the_fixers(self):
+        self.assertEqual(alone({"findings": 2}, {"findings": [{"id": "f1"}, {"id": "f2"}], "acs": []}),
+                         ("findings", "2 findings · Fixing #107", "Fixing #107"))
+
+    def test_a_finding_tied_to_a_gap_is_said_once_as_the_gap(self):
+        record = {"findings": [{"id": "f1", "ac": "3"}], "acs": [{"ac": "3", "verdict": "partly"}]}
+        self.assertEqual(alone({"findings": 1}, record), ("gap", "AC 3 partly · Fixing #107", "Fixing #107"))
+
+    def test_a_criterion_missed_and_one_out_of_scope(self):
+        record = {"findings": [], "acs": [{"ac": "4", "verdict": "missed"}, {"ac": "5", "verdict": "out of scope"}]}
+        self.assertEqual(alone(record=record), ("gap", "AC 4 missed · Fixing #107", "Fixing #107"))
+
+    def test_a_finding_gone_to_you_is_your_call_only(self):
+        record = {"findings": [{"id": "f1"}, {"id": "f2"}], "acs": []}
+        found = of({"findings": 2, "calls": 1, "callIds": ["f2"]}, record)["missing"]
+        self.assertEqual([(item["kind"], item["say"]) for item in found],
+                         [("findings", "1 finding · Fixing #107"), ("calls", "1 needs your call · you")])
+        only = of({"findings": 1, "calls": 1, "callIds": ["f1"]}, {"findings": [{"id": "f1"}], "acs": []})["missing"]
+        self.assertEqual([item["kind"] for item in only], ["calls"])
+
+    def test_a_draft_waits_for_you(self):
+        self.assertEqual(alone({"draft": True}), ("draft", "It is a draft · you", "you"))
+
+    def test_fixes_only_in_your_checkout(self):
+        self.assertEqual(alone({"local": 1}), ("local", "Fixes not pushed · you", "you"))
+
+    def test_a_review_that_runs(self):
+        self.assertEqual(alone({"reviewing": True}), ("reviewing", "Private review runs", "the review"))
+
+    def test_a_head_the_review_did_not_read(self):
+        self.assertEqual(alone({"current": False}), ("unreviewed", "No private review of this head", "the review"))
+
+    def test_an_open_comment(self):
+        self.assertEqual(alone({"comments": 1}), ("comments", "1 comment open · Fixing #107", "Fixing #107"))
+
+    def test_a_reader_who_has_not_read_the_reply(self):
+        self.assertEqual(alone({"readers": ["Lena"]}), ("readers", "Waits for Lena to read your reply", "Lena"))
+
+    def test_a_wait_mark(self):
+        self.assertEqual(alone({"waitsFor": "Lena"}), ("wait", "Waits for Lena", "Lena"))
+
+    def test_a_base_branch_not_merged_yet(self):
+        stack = [{"number": 108, "branch": "feature/base"}, {"number": 107, "branch": "feature/a"}]
+        self.assertEqual(alone({"base": "feature/base"}, stack=stack),
+                         ("base", "Waits for #108 to merge", "#108"))
+
+    def test_a_base_that_is_no_pr_of_yours_is_not_a_wait(self):
+        self.assertEqual(of({"base": "release"})["missing"], [])
+
+    def test_a_required_check_a_session_is_on_names_the_session(self):
+        ci = {"state": "red", "failing": [{"name": "test", "required": True}], "runningChecks": []}
+        who = dict(WHO, checks={"test": "API-12"})
+        self.assertEqual(alone({"ci": ci}, who=who), ("failing", "test failed · API-12", "API-12"))
+
+    def test_a_failing_check_nobody_is_on_is_the_fixers(self):
+        ci = {"state": "red", "failing": [{"name": "test", "required": True}], "runningChecks": []}
+        self.assertEqual(alone({"ci": ci}), ("failing", "test failed · Fixing #107", "Fixing #107"))
+
+    def test_a_check_it_does_not_require_is_no_missing_point(self):
+        ci = {"state": "amber", "failing": [{"name": "lint", "required": False}], "runningChecks": []}
+        self.assertEqual(of({"ci": ci})["missing"], [])
+
+    def test_a_required_check_that_runs_waits_for_github(self):
+        ci = {"state": "running", "failing": [], "runningChecks": [{"name": "test", "required": True},
+                                                                  {"name": "lint", "required": False}]}
+        self.assertEqual(alone({"ci": ci}), ("running", "test running", "GitHub"))
+
+    def test_a_conflict(self):
+        self.assertEqual(alone({"mergeable": "CONFLICTING"}),
+                         ("conflict", "Conflicts with main · Fixing #107", "Fixing #107"))
+
+    def test_a_conflict_the_trial_merge_found(self):
+        self.assertEqual(alone({"behindMain": {"conflicts": True}})[0], "conflict")
+
+    def test_behind_main_is_the_rebases(self):
+        self.assertEqual(alone({"behind": 3}), ("behind", "Behind main · you", "you"))
+        self.assertEqual(alone({"staleMain": {"state": "red"}}, who=dict(WHO, rebase="PR Watch"))[1:],
+                         ("Behind main · PR Watch", "PR Watch"))
+
+    def test_your_calls_are_yours(self):
+        self.assertEqual(alone({"calls": 2}), ("calls", "2 need your call · you", "you"))
+        self.assertEqual(alone({"calls": 1})[1], "1 needs your call · you")
+
+    def test_points_come_in_order(self):
+        found = of({"calls": 1, "comments": 1, "findings": 1, "mergeable": "CONFLICTING"},
+                   {"findings": [{"id": "f1"}], "acs": []})
+        self.assertEqual([item["point"] for item in found["missing"]], [1, 2, 6, 7])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -47,9 +47,9 @@ row, its name after its switch; every phone keeps the row.
 - The ones that need you come first, open; the rest are one line each. Within each state, the PR that last moved
   is on top. A click on the row opens or folds it, and its **›** turns (with the keys: Tab to the row, then
   Enter); it stays so until the card's word changes.
-- Under the row's state words, what it waits for and on whom: *"waits for API-12"* (the session told about it),
-  *"waits for you"* (nothing is told), *"waits for an approval"*, *"approved"*, or the
-  required check that failed (*"test failed"*).
+- Under the row's state words, *"ready"* (*"ready · waits for an approval"* while it has none) or the first thing
+  missing with who acts: *"2 findings · API-12"*, *"test failed · API-12"*, *"Conflicts with main · you"*. A thing a
+  session is on names that session, never you.
 - The row says whose move it is, as the opened card's sentence does. A session stuck: red **4 findings · stuck 49
   min**, *"waits for API-12"* under it (*"waits for the review"* when the review is stuck). Your move: amber **Your
   move · 1 failing check** (or your calls, an approval, the open items), with who is on the rest under it (*"API-7 on
@@ -58,8 +58,15 @@ row, its name after its switch; every phone keeps the row.
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
 - An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
-  row; one sentence that says whose move it is; where the PR stands; then its parts, each with its name in a muted
+  row; **Ready.** in green, or **Not ready:** and each missing point with who acts (the seven points below); one
+  sentence that says whose move it is; where the PR stands; then its parts, each with its name in a muted
   column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
+- A PR is **ready** when seven things hold on its head: the private review read it and nothing of it is open or
+  unpushed; every teammate comment is answered and read; every criterion of the ticket is met (out of scope does not
+  count); nothing is waited for (no wait mark, the PR it builds on is merged); no question is open to anyone (the
+  wait mark, for now); every required check is green and it is not behind main or in conflict; nothing waits for
+  your call. **Ready.** then adds *"· waits for an approval"* until a teammate approves; a push that dismisses an
+  approval is not a missing point.
 - The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
   min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
   is a menu: pick another session there, or **Stop telling**. With nobody's move, it says the state: *"Approved,

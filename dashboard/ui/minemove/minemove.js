@@ -20,6 +20,8 @@
 // in red, "waits for API-7"): a session stuck red, "4 findings · stuck 49 min", "waits for API-12"; a move of yours
 // amber, "Your move · " and what is yours, under it who is on the rest, else why. A session on it keeps the state's
 // own (amber findings, "waits for API-12"), and so do the states whose word is their own (reviewing, behind, …).
+// A move of yours while the first point PR Watch finds missing (ui/mineready/) is a session's: that point, blue (the
+// maintainer, 2026-10-19, on #107: "Your move · 1 failing check" while its fix session worked on it).
 const mineMove = (() => {
   const {html, render} = htmPreact;
   const count = mineSay.count;
@@ -42,7 +44,7 @@ const mineMove = (() => {
   const busy = (c, n) => onOthers(c, n) ? `${c.name} is on the other ${n === 1 ? "one" : n}` : "";   // "API-12 is on the other 2"
   const busyRow = (c, n) => onOthers(c, n) ? `${c.name} on ${count(n, c.word)}` : "";   // the row's: "API-12 on 2 items"
   const nobodys = (c, check) => (o => !o || o.kind === "waits")(((c.pr.thread || {}).owners || {})[ownerUi.checkId(check)]);
-  const checkYours = c => (c.pr.ci || {}).state === "red" && !!ciUi.first(c.pr) && nobodys(c, ciUi.first(c.pr));   // a required one, nobody on it
+  const checkYours = c => (c.pr.ci || {}).state === "red" && !!ciUi.first(c.pr) && nobodys(c, ciUi.first(c.pr)) && mineReady.yours(c.pr);   // a required one, nobody on it
   const yourChecks = c => ciUi.failing(c.pr).filter(check => check.required && nobodys(c, check)).length;
 
   // row: {what, line}, the closed row's words (row()); a move of yours says its open items unless it names its own
@@ -103,7 +105,10 @@ const mineMove = (() => {
   }
   const COUNTED = ["findings", "clean", "checks", "unreviewed"];   // the states whose word the move may say; the rest keep theirs
   function row(pr, s, view = ownerUi.view()) {         // the closed row's state, its line (HTML) as s.line; null: the state's own
-    const said = COUNTED.includes(s.kind) && move(pr, s, view), r = said && said.row;   // a red move or one of yours
+    const said = COUNTED.includes(s.kind) && move(pr, s, view);
+    const own = said && (said.yours || !said.row && (pr.ci || {}).state === "red") && mineReady.owned(pr);   // a session's, not "Your move"
+    if (own) return Object.assign({}, s, {word: esc(own.say), colour: "blue", mark: "", line: ""});
+    const r = said && said.row;                          // a red move or one of yours
     if (!r) return null;
     const word = said.yours ? ["Your move", r.what].filter(Boolean).join(" · ") : r.what;
     return Object.assign({}, s, {word: esc(word), colour: said.yours ? "amber" : "red", mark: "", line: esc(r.line)});

@@ -19,6 +19,7 @@ import localreview  # noqa: E402
 import mergefacts  # noqa: E402
 import minereview  # noqa: E402
 import needsyou  # noqa: E402
+import owners  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 from rebase import api as rebase  # noqa: E402
@@ -39,6 +40,11 @@ import solveconflict  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from waits import api as waits  # noqa: E402
+
+
+ON_IT = ("telling", "no messaging", "started")           # the states of the session told that are on the PR (ui/minemove/)
+NOT_ON_IT = ("failed", "not delivered", "not reached", "held")   # its last message did not reach it, or it waits for you
+CHECK_OWNERS = ("on it", "sent", "stuck", "approval")    # the owners of a failing check that are a session at work
 
 
 def hands_over(config, active):
@@ -121,6 +127,8 @@ def cards(config, repos, sessions, past):
             calls = needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current, listed)
             reviewers = teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)
             wait = waitmark.card(config, marks, repo["name"], pr["number"], records.get(pr["number"]) or pr)
+            thread, solve = threadcard.of(config, repo["name"], pr["number"], record, listed), solveconflict.card(
+                config, repo["name"], pr)
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
                                   (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]))
@@ -133,16 +141,33 @@ def cards(config, repos, sessions, past):
                               startsByItself=queues,
                               rebase=rebase.result_card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
-                              thread=threadcard.of(config, repo["name"], pr["number"], record, listed),
+                              thread=thread, ready=myprs.ready(
+                                  dict(facts, current=current, callIds=[one["id"] for one in calls]), record, repo.get("branch"), stack,
+                                  ready_owners(config, repo["name"], thread, solve)),
                               settle=pushfixes.top(debates, push), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
                               activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait,
                               handed=handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"]),
-                              solve=solveconflict.card(config, repo["name"], pr),
+                              solve=solve,
                               live=sessionlive.card(config, repo["name"], pr["number"], running, listed,
                                                     prwatch.clock())))
     return found
+
+
+def ready_owners(config, repo_name, thread, solve):
+    """Who must act on what a PR of yours lacks to be ready (myprs.ready): the session told while it is on the PR
+    ("fixer"), the session on each failing check ("checks": {name: who}), who resolves the conflict (its Solve, else
+    the fixer) and who rebases it (PR Watch while Auto-rebase is on, else the fixer); "you" when no session is on it."""
+    told = (thread or {}).get("tell") or {}
+    fixer = "you"
+    if told.get("state") in ON_IT and (told.get("told") or {}).get("status") not in NOT_ON_IT:
+        fixer = owners.short(told["name"], repo_name) if told.get("name") else "the session Auto-fix started"
+    on_checks = {key[len("check:"):]: one["who"] for key, one in ((thread or {}).get("owners") or {}).items()
+                 if key.startswith("check:") and one.get("kind") in CHECK_OWNERS}
+    return {"fixer": fixer, "checks": on_checks,
+            "conflict": owners.short(solve["who"], repo_name) if solve else fixer,
+            "rebase": "PR Watch" if rebase.on(config) else fixer}
 
 
 def follows(stack, number, rebased):

@@ -13,7 +13,7 @@ import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from myprs import autofix, behind, criteria, findingids, findingtitle, missingchecks, textpass  # noqa: E402
-from myprs import refschange, ticketchange  # noqa: E402
+from myprs import ready as readiness, refschange, ticketchange  # noqa: E402
 
 # the red line of a PR whose branch lacks its base's head: the base's heads the read knows, what a branch lacks of
 # its base (one gh try, kept per head and base head), a compare kept with the card, and the card's line
@@ -34,6 +34,8 @@ is_text, kept_code = textpass.is_text, textpass.kept
 auto_fix_enabled, auto_fix_on, auto_fixes, auto_fix_switch = autofix.enabled, autofix.active, autofix.read, autofix.card
 put_auto_fix, drop_auto_fixes = autofix.put, autofix.drop
 meet_auto_fixes, known_auto_fixes = autofix.meet, autofix.known   # a new PR's met (New PRs start with Fix on); each seen
+# whether a PR of yours is ready on its head (seven points): each point missing, in a few words, with who must act
+ready = readiness.of
 # a private review's finding ids: the highest number its record has, open or fixed; a new one numbers on from it
 last_id = findingids.last_id
 # a private review's finding's title: the findings file's part, and the title the record keeps (at most 8 words)

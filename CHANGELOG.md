@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card says Ready only when nothing is left
+- **Added** A card of your PR now starts with "Ready." in green when nothing is left, or "Not ready:" and each missing point with who acts. Ready means seven things hold on the head. The review leaves nothing open and comments are answered. Criteria are met and nothing is waited for. No question is open. Checks are green, not behind main. Nothing waits for your call. The closed row and the menu-bar panel say "ready" or the first missing point.
+- **Changed** A missing point a session is on names that session, never "Your move". A conflict names who resolves it, and a bare time no longer stands in for it.
+- **Fixed** A row no longer says "Your move · 1 failing check" while the PR's fix session works on it.
+
 ## v1.199.2 · 2026-10-19
 
 ### A release takes its README pictures again when Chrome stops answering

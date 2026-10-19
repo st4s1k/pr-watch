@@ -1258,8 +1258,8 @@ function mineCard(pr, s = mineState(pr)) {             // the row, its words who
   const rail = running ? mineRowUi.rail(stageLine.stages(pr, stageProps(pr, "mine")), b.progress,   // only while it runs
     queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
   return `<div class="card minecard s-${(moveRow || s).colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
-    + mineRowUi.top(pr, moveRow || s, {open, fact: moveRow ? "" : esc(mineSay.waits(pr, s, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
-    + (open ? mineMove.slot(pr) + mineStrip.html(pr) + mineParts.html(pr, s) + bar : "") + "</div>";
+    + mineRowUi.top(pr, moveRow || s, {open, fact: moveRow ? "" : esc(mineReady.row(pr, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
+    + (open ? mineReady.line(pr) + mineMove.slot(pr) + mineStrip.html(pr) + mineParts.html(pr, s) + bar : "") + "</div>";
 }
 function mineButton(pr, s, onBar) {                    // its card's button: Review now, Go first or Stop (the panel's row too); on the card's bar its session's own Stop
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};
@@ -2332,7 +2332,7 @@ function panelLists() {                                 // the four tiles' lists
     const r = pr.review, open = pr.current && anyOpen(r);
     const copy = open ? `<button data-copy="${esc(key(pr))}" title="The open findings as text, to paste into a session open in this repo">Copy prompt</button>`
       : pr.behindMain ? `<button data-rebase="${esc(key(pr))}" title="The branch's state as text, to paste into a session open in this repo">Copy prompt</button>` : "";
-    return panelPr(pr, {html: s.panel ? esc(s.panel) : s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase()), colour: s.colour},
+    return panelPr(pr, {html: esc(mineReady.row(pr, when)) || (s.panel ? esc(s.panel) : s.word.replace(/^(<svg[\s\S]*?<\/svg>)?(.)/, (m, svg, c) => (svg || "") + c.toLowerCase())), colour: (pr.ready || {}).ready ? "green" : s.colour},   // ui/mineready/: "ready", or the first point missing
       copy + rebaseUi.nowButton(pr, true) + mineButton(pr, s, false).replace(/class="linkbtn /g, 'class="').replace("data-bg-act=", "data-mine data-bg-act=") + endRow(pr));
   };
   return {

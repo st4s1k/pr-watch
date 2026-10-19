@@ -1,9 +1,7 @@
 // ---------- My PRs: what a PR of yours waits for, and on whom, in words ----------
 // The maintainer (2026-10-08, on #90's card): "invisible spoilers, a lot of information, no structure": the card
-// never said what it waits for or on whom. waits() is the closed row's line under its state words ("waits for
-// API-12"), "" where the state's own fact stays, when whose move it is does not say it (ui/minemove/'s row(): a
-// session stuck, your calls, a session that did not get the findings or is not on them); sentence() is the state's
-// words, then its checks ("Checks green."): the opened card's sentence when nobody's move comes before them. Built
+// never said what it waits for or on whom. sentence() is the state's words, then its checks ("Checks green."): the
+// opened card's sentence when nobody's move comes before them (the closed row's line: ui/mineready/). Built
 // from what the status already has: the state (the page's mineState), the session told (pr.thread.tell), the
 // teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the required ones that run:
 // ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as its items' owner
@@ -49,22 +47,11 @@ const mineSay = (() => {
     green: () => "Checks green.", running: pr => ciRunning.sentence(pr) || "Checks running.",
     red: pr => `The check ${ciUi.first(pr).name} failed.`, amber: pr => `The check ${ciUi.first(pr).name} failed, but it is not required.`,
   };
-  const WAITS = {                                       // the closed row's line by state kind; the others keep their fact
-    findings: pr => `waits for ${open(pr) ? who(pr) : "you"}`,
-    checks: (pr, when) => ciRunning.waits(pr, when),   // "running since 17:24 · then Merge merges it"
-    clean: pr => red(pr) ? `${ciUi.first(pr).name} failed` : pr.reviewDecision === "APPROVED" ? "approved"
-      : pr.draft ? "" : "waits for an approval",
-  };
-
   function sentence(pr, s) {                            // plain text; "" for nothing to say
     const first = STATE[s.kind] ? STATE[s.kind](pr, s) : "";
     const ci = CHECKS[(pr.ci || {}).state];
     return [first, ci && ci(pr)].filter(Boolean).join(" ");
   }
 
-  function waits(pr, s, when) {                         // plain text: what the closed row waits for, or ""
-    return WAITS[s.kind] ? WAITS[s.kind](pr, when) : "";
-  }
-
-  return {sentence, waits, open, short, count};
+  return {sentence, open, short, count};
 })();

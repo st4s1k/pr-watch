@@ -898,7 +898,7 @@ class Pages(unittest.TestCase):
                           for extra in ("{background: {phase: 'reviewing', startedAt: '2026-09-25T10:00:00Z'}}",
                                         "{queued: {place: 1}}")], [None, None], "no hint while it runs or waits in line")
         line = ("(q => { const d = document.createElement('div'); d.innerHTML = mineCard(Object.assign({},"
-                " state.myPrs[0], {queued: q})); return d.querySelector('.state').textContent + ' ' + d.querySelector('.mwhen').textContent; })")
+                " state.myPrs[0], {queued: q, ready: null})); return d.querySelector('.state').textContent + ' ' + d.querySelector('.mwhen').textContent; })")
         self.assertEqual([page.js(f"{line}({q})") for q in ("{why: 'auto', place: 2}", "{why: 'auto', place: 1}")],
                          ["Queued 2nd", "Queued starts next"], "its place in its own queue")
         page.js("state.background = Object.assign({}, state.background, {atOnce: {prs: 1, mine: 2},"
@@ -924,7 +924,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"{line}({waits.replace('Date.now() + 300000', 'Date.now() - 1000')})"),
                          "Queued starts next", "the wait is over")
         soon = ("(more => { const was = state.background; state.background = Object.assign({}, was, {active: true});"
-                f" const d = {opened}(Object.assign({{}}, state.myPrs[0], {{current: false, review: null, queued: null, background: null}}, more));"
+                f" const d = {opened}(Object.assign({{}}, state.myPrs[0], {{current: false, review: null, queued: null, background: null, ready: null}}, more));"
                 " state.background = was;"
                 " return [(d.querySelector('.state').textContent + ' ' + ((d.querySelector('.mwhen') || {}).textContent || '')).trim(), !!d.querySelector('.cardbar .revnow')]; })")
         self.assertEqual(page.js(f"{soon}({{startsByItself: true}})"),
@@ -5357,9 +5357,9 @@ class Pages(unittest.TestCase):
     OPEN_ALL = ("document.querySelectorAll('.minecard .mofold, .minecard details.mrfold').forEach(d => d.open = true);"
                 " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.",
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Its parts.", "Open.",
                   "Who has it.", "Settled.", "Checks.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Who has it.", "Settled.", "Checks.", "Review.",
+    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Who has it.", "Settled.", "Checks.", "Review.",
                   "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
@@ -5426,15 +5426,16 @@ class Pages(unittest.TestCase):
         self.assertEqual([s["title"] for s in stops], self.MINE_STOPS)
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "real data wins")
         parts = {s["title"]: s["parts"] for s in stops}
-        self.assertEqual([parts[t] for t in ("A PR of yours.", "Whose move.", "Where it stands.")], [["top"], ["mmove"], ["mstrip"]],
-                         "its row, then whose move it is, then where it stands (ui/minemove/, ui/minestrip/)")
+        self.assertEqual([parts[t] for t in ("A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.")],
+                         [["top"], ["mready"], ["mmove"], ["mstrip"]],
+                         "its row, then ready or not, then whose move it is, then where it stands (ui/mineready/, ui/minemove/, ui/minestrip/)")
         self.assertEqual(parts["Its parts."], ["mpname"] * 3, "the names of the parts it has: Open, Checks, Review")
         self.assertEqual([parts[t] for t in ("Open.", "Checks.", "Review.")], [["mpart open"], ["mpart checks"], ["mpart review"]],
                          "then its parts, each by its name (ui/mineparts/)")
         self.assertEqual([parts[t] for t in ("Who has it.", "Settled.")], [["mogh"], [""]],
                          "inside Open: its first owner's head, then the settled line (a summary, no class; ui/mineopen/)")
         self.assertEqual(page.js("TOUR.find(c => c.id === 'mine').stops.find(s => s.title === 'A PR of yours.').text"),
-                         "Whose move it is, and what waits. Click the row to open or fold it.", "the stop says the row folds")
+                         "Ready, or the first thing missing and who acts. Click to open.", "the stop says the row opens")
         self.assertEqual(parts["Auto-fix."], ["fixslot"])
         self.assertIn("revnow", parts["Review now."][0])
         self.assertEqual(parts["More actions."], ["cbmorebtn"], "the card's ⋯: Waits for someone… is in it")

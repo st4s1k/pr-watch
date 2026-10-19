@@ -58,6 +58,8 @@ const TOUR = (() => {
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
       {id: "f2", file: "src/payments/client.py", line: 12, problem: "The timeout is not passed on to the call."},
       {id: "f3", severity: "minor", file: "src/payments/names.py", line: 3, problem: "A name is unclear.", mark: "fixed"}]},
+    ready: {ready: false, approval: false, missing: [{point: 1, kind: "findings", say: "2 findings \u00b7 PAY-12", owner: "PAY-12"},
+      {point: 6, kind: "running", say: "test running", owner: "GitHub"}]},   // its first line (ui/mineready/)
     wait: {ticket: "PAY-12", mark: null},              // its ⋯ menu's Waits for someone… (ui/waitmark/)
     thread: {tell: {name: "PAY-12-payments", state: "telling", told: {status: "delivered", at: ago(240)}},
       owners: {f1: {kind: "on it", who: "PAY-12", since: ago(180)}, f2: {kind: "sent", who: "PAY-12", at: ago(240)}}},
@@ -166,7 +168,9 @@ const TOUR = (() => {
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
       {at: `${openCard} > .top`, or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",
-        text: "Whose move it is, and what waits. Click the row to open or fold it.", example: mine("you have no open PR right now.")},
+        text: "Ready, or the first thing missing and who acts. Click to open.", example: mine("you have no open PR right now.")},
+      {at: `${openCard} > .mready`, title: "Ready or not.", text: "Ready when nothing is left; else each missing point and who acts.",
+        example: opened},
       {at: `${openCard} > .mmove`, title: "Whose move.", text: "Who acts next, and the one thing to do. The name switches the session.",
         example: opened},
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Review, Fix, Push, Merge: green is done, a halo is now, hollow is ahead.",

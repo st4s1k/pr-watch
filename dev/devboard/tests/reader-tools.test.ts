@@ -132,3 +132,22 @@ test('a paused build stops its clock at the pause; Resume adds only the time sin
   const resumed = toolsFlight(NOW, { ...record, since: ago(1440 + 30), held: { build: 1440 * 60 } })!   // paused a day, back now
   expect(resumed.stages[0]!.value).toBe('30')
 })
+
+const WAITING = JSON.stringify({ item: 'x', stage: 'live', since: ago(21), note: 'waits: the clone has commits of its own not on GitHub' })
+const live = async (note: string, code: number) => {
+  const io = fakeIo({ files: { [FLIGHT]: WAITING.replace(/"note":"[^"]*"/, `"note":${JSON.stringify(note)}`) } })
+  const run = io.run
+  io.run = async (argv) => argv.includes('merge-base') ? { code, out: '', cut: false } : run(argv)
+  return (await tools(io, filesOf(io), [], [])).flight!
+}
+
+test("live with a clone wait, the clone holds the build: it goes live at the runner's next look", async () => {
+  const f = await live('waits: the clone has commits of its own not on GitHub', 0)
+  expect(f.note).toBe('waits for the runner')
+  expect(f.stages.find((s) => s.name === 'Live')!.detail).toBe("goes live at the runner's next look")
+})
+
+test('the clone does not hold it yet, or the runner wrote its own note: the note stays', async () => {
+  expect((await live('waits: the clone has commits of its own not on GitHub', 1)).note).toContain('commits of its own')
+  expect((await live("waits for the runners' restart", 0)).note).toBe("waits for the runners' restart")
+})

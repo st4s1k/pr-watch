@@ -150,6 +150,23 @@ async function heldSince(io: Io, f: Files): Promise<Date | null> {
   return times.length ? new Date(Math.min(...times.map((t) => t.getTime()))) : null
 }
 
+// The Live stage's words once the clone has the build though the record still says it waits (its note starts "waits:",
+// the runner's own words once it writes one stay). The maintainer, 2026-10-19: "so this looks correct?"
+const CLONE_WAIT = 'waits:'
+export const NEXT_LOOK = "goes live at the runner's next look"
+async function cloneHas(io: Io, record: Record_ | null) {
+  if (str(record?.stage) !== 'live' || !str(record?.note).startsWith(CLONE_WAIT)) return false
+  const ran = await io.run(['git', '-C', io.tools, 'merge-base', '--is-ancestor', 'origin/main', 'main'])
+  return ran.code === 0
+}
+
+// The item in flight, its Live stage worded for a clone that took the build
+async function flightOf(io: Io, record: Record_ | null, held: Date | null) {
+  const flight = toolsFlight(io.now, record, held)
+  if (!flight || !(await cloneHas(io, record))) return flight
+  return { ...flight, note: 'waits for the runner', stages: stages(io.now, { ...record!, note: NEXT_LOOK }, held) }
+}
+
 // The dev board's Dev tools fold and its NOW card
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
@@ -157,7 +174,7 @@ export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Pro
   const branch = str(record?.branch)
   const parked = parkedTools(live)
   const q = toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
-  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: toolsFlight(io.now, record, await heldSince(io, f)), waiting: titles(parked),
+  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: await flightOf(io, record, await heldSince(io, f)), waiting: titles(parked),
     questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record),
     done: await toolsDone(io, str(record?.stage) === 'live' ? plain(str(record?.item)) : '') }
 }

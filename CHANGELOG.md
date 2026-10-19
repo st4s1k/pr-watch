@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Handed changes done with no new code no longer hold Auto-push
+
+- **Fixed** Auto-push no longer waits for the review to read a handed change done with no new code. It used to wait
+  for a read of work that had not changed.
+- **Fixed** The review can now answer a handed change by its id, such as `h3`, with `threadreply.py`. Its answer
+  counts as the read.
+
 ## v1.199.0 · 2026-10-19
 
 ### A session reads its PR's open list word for word

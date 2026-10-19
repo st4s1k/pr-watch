@@ -1015,6 +1015,36 @@ class Handed(Base):
                       "timer", text)
         self.assertIn(f"{devtell.change_command('api', 199)} <h-id> \"<what you did, one line>\"", text)
 
+    def test_a_change_done_with_no_new_code_needs_no_read_before_the_push(self):
+        """Bug (2026-10-19, #108): h1-h3 were done as covered by a push, after the review's last read, and the push
+        waited for a read of work that had not changed."""
+        self.settle_all()
+        self.hand()
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        code, said = handchange.finish(self.config, "api", 199, "h1", "covered by what is staged", now=later,
+                                       here=self.clone)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["f1", "h1"], None))
+
+    def test_a_change_done_with_new_code_waits_for_the_review_and_the_review_can_answer_it(self):
+        self.settle_all()
+        self.hand()
+        self.write("src/db.py", DB.replace("db line 9\n", "no timer\n"))
+        git(self.clone, "add", "src")
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        self.assertEqual(handchange.finish(self.config, "api", 199, "h1", "no timer", now=later, here=self.clone)[0], 0)
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
+                         ([], "h1 waits for the review to read the fix"))
+        code, said = threadreply.reply(self.config, "api", 199, "h1", "read it, fine", thread.REVIEW)
+        self.assertEqual(code, 0, said)
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["f1", "h1"], None))
+
+    def test_only_the_review_may_name_a_handed_change_and_only_one_that_is_done(self):
+        self.settle_all()
+        self.hand()
+        self.assertEqual(threadreply.reply(self.config, "api", 199, "h1", "fine", thread.REVIEW)[0], 1, "not done yet")
+        self.assertEqual(threadreply.reply(self.config, "api", 199, "h9", "fine", thread.REVIEW)[0], 1, "not known")
+
     def command(self, *args, background=""):
         out = io.StringIO()
         with mock.patch.object(sys, "argv", ["handchange.py", *args]), \

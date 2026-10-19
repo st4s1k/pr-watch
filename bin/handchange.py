@@ -30,6 +30,7 @@ import commentreport  # noqa: E402
 import devtell  # noqa: E402
 import fixplace  # noqa: E402
 import handgrants  # noqa: E402
+import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
@@ -84,6 +85,20 @@ def ask_reviews(config, now, numbers):
     return sum(ask_review(config, repo_name, number, now) for repo_name, number in numbers if repo_name)
 
 
+def unchanged(config, repo_name, number, review, diff, folder):
+    """True when the work the fix session names is the one the review last read (the same patch at the head it
+    reviewed): a change done with no new code has nothing to read."""
+    if not localreview.current(review) or not (diff or folder):
+        return False
+    message = {"diff": diff} if diff else {"folder": folder}
+    place, _ = localreview.in_place(config, repo_name, f"{repo_name} #{number}", review, message)
+    if not place:
+        return False
+    folder_of, work = place[0], place[1]
+    return localreview.patch_id(localreview.HERE if folder_of == localreview.SENT else folder_of, work) \
+        == review["local"]["patch"]
+
+
 def finish(config, repo_name, number, change_id, did, now=None, session=None, diff=None, folder=None, here=None):
     """The fix session's word that it staged the change, where, told to the review: (exit code, what to print).
     session, diff, folder, here: as commentreport.report() takes them."""
@@ -106,6 +121,8 @@ def finish(config, repo_name, number, change_id, did, now=None, session=None, di
         return 1, f"{repo_name} #{number}: nothing sent: {refused}"
     handed.done(state_dir, repo_name, number, change_id, " ".join(did.split()), now.strftime(prwatch.STAMP), head,
                 folder=kept, diff=diff)
+    if unchanged(config, repo_name, number, review, diff, kept):
+        handed.mark(state_dir, repo_name, number, change_id, read=now.strftime(prwatch.STAMP))
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {devtell.who(config, repo_name, number)} did "
                                   f"{change_id}: {prwatch.one_line(did, 160)}")
     ask_review(config, repo_name, number, now)            # the review reads it before the fix session pushes it

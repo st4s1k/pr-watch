@@ -178,7 +178,7 @@ const TOUR = (() => {
       {at: `${partOf("open")} > .mpbody > .mofold > summary`, title: "Settled.",
         text: "Items fixed or set aside, in one line. Click it to see them.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "How its checks on GitHub went. A failed one is also an open item.", example: opened},
-      {at: partOf("review"), title: "Review.", text: "How the criteria went. The fold has the summary and what the review did.",
+      {at: partOf("review"), title: "Review.", text: "How the criteria went. Out-of-scope ones sit in a fold of their own.",
         example: opened},
       {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session, else PR Watch's own, fixes this PR. Off by default.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only

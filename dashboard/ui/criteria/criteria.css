@@ -13,6 +13,8 @@
   .aclist .acv { justify-self: end; font-size: 12px; font-weight: 600; color: var(--muted); }   /* flush right in the shared column */
   .aclist .ac-met .acv { color: color-mix(in srgb, var(--green) 75%, var(--text)); }
   .aclist .ac-partly .acv, .aclist .ac-missed .acv, .aclist .ac-partly .acn, .aclist .ac-missed .acn { color: var(--red); }
+  .aclist .acout { margin: 8px 0 0 13px; } .aclist .acout > summary { width: fit-content; font-size: 13px; font-weight: 600; color: var(--blue); }
+  .aclist .acout .acrows { margin-left: 0; }
   .aclist .acsrc { margin: 12px 0 0 13px; font-size: 12px; color: var(--muted); }
   .aclist .acsrc b { color: var(--text); font-weight: 500; }
   .acnone { color: var(--muted); } .acnone b { color: var(--text); font-weight: 600; }

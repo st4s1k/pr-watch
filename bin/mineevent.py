@@ -1,8 +1,9 @@
 """A PR of yours seen by the watcher's check (bin/pr-watchd.py), the one place that decides: what it
 means for the My PRs queue (bin/background.py). One never reviewed in private (new), one pushed since its review (a
 private review), one whose title or description alone was edited at the head reviewed (a short pass on the text:
-bin/myprs/textpass.py), or one whose ticket changed in Jira since (a recheck that reads it again, with no wait for
-your pushes: bin/selfticket.py) goes in line, decided as an event: the working hours, the size and daily limits, its
+bin/myprs/textpass.py), one whose ticket changed in Jira since (a recheck that reads it again, with no wait for
+your pushes: bin/selfticket.py), or one whose reference repo changed a file its review read (a short pass on the
+change: bin/selfrefs.py) goes in line, decided as an event: the working hours, the size and daily limits, its
 repo's Auto review; counted when "auto" (once in line). With automatic review or My PRs' Auto review off
 (bin/minereview.py) none does, and nothing is marked seen: on again, the next check queues what came meanwhile."""
 import os
@@ -21,6 +22,7 @@ EVENTS = {                                             # what selfnews.news() sa
     "pushed": ("pushed {head}", "private review"),
     "edited": ("title or description edited", "short pass on the title and description"),
     "ticket": ("ticket changed since its private review", "recheck"),
+    "refs": ("reference repo changed since its private review", "short pass on the change"),
 }
 
 
@@ -43,7 +45,8 @@ def seen(config, repo, number, head, lines, text=None):
         what = "pushed" if waiting else what              # in line already: a push into its entry
     event, called = EVENTS[what]
     event = event.format(head=head[:7])
-    kind = dict(private=True, pushed=what != "ticket", head=head, text=text, text_only=what == "edited")   # bin/myprs/textpass.py
+    kind = dict(private=True, pushed=what not in ("ticket", "refs"), head=head, text=text,
+                text_only=what == "edited")                # bin/myprs/textpass.py
     read = readsnow.already_read(readsnow.reads_now(config, repo["name"], number), head, text)   # kept, never
     auto, words = prwatch.review_decision(config, repo, lines, author=repo["me"])   # shown: it runs only if that pass records nothing
     if auto:

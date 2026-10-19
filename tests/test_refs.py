@@ -154,6 +154,61 @@ class Refs(unittest.TestCase):
         self.assertIn("notes.md", missing.stderr)
         self.assertIn("no reference repo platform; known: architecture", self.refs("show", "platform", ADR).stderr)
 
+    def reads_of(self, session="review-api-5"):
+        path = os.path.join(self.box.state, "refs-reads", session + ".json")
+        if not os.path.exists(path):
+            return None
+        with open(path) as source:
+            return json.load(source)
+
+    def test_a_sessions_reads_are_noted(self):
+        self.refs("sync")
+        self.refs("show", "architecture", ADR)
+        self.assertIsNone(self.reads_of(), "no session: nothing noted")
+        session = {"PR_WATCH_BACKGROUND": "review-api-5"}
+        self.refs("show", "architecture", ADR, env=session)
+        self.refs("grep", "One schema", "architecture", env=session)
+        self.refs("grep", "-l", "events", "architecture", "--", "api", env=session)    # no match: no file
+        self.refs("grep", "-c", "Status", "architecture", env=session)
+        self.refs("ls", "architecture", "api", env=session)
+        self.refs("permalink", "architecture", "api/accounts.yaml", env=session)
+        self.assertEqual(self.reads_of(), {"architecture": {ADR: self.latest,
+                                                            "docs/adr/0002-one-schema-repo.md": self.latest}})
+        self.refs("grep", "-l", "openapi", "architecture", env=session)
+        self.assertEqual(self.reads_of()["architecture"]["api/accounts.yaml"], self.latest, "a -l's names too")
+        self.box.push_to("architecture", {ADR: "# Use events\nStatus: superseded\n"}, "supersede")
+        self.refs("sync")
+        self.refs("show", "architecture", ADR, env=session)
+        self.assertEqual(self.reads_of()["architecture"][ADR], self.latest, "the first commit a path was read at")
+
+    def test_a_line_of_context_that_looks_like_a_match_notes_no_path(self):
+        self.box.push_to("architecture", {"cfg.yaml": "key: a\nat:10:30:00\n"})
+        self.refs("sync")
+        session = {"PR_WATCH_BACKGROUND": "review-api-5"}
+        self.refs("grep", "-A", "1", "key", "architecture", env=session)
+        self.assertEqual(list(self.reads_of()["architecture"]), ["cfg.yaml"], "the file, never 'cfg.yaml-2-at'")
+
+    def test_diff_from_a_commit_the_folder_lacks_shows_the_files_whole(self):
+        self.refs("sync")
+        shown = self.refs("diff", "architecture", "0123456789abcdef0123456789abcdef01234567", "--", ADR)
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn("Status: accepted", shown.stdout)
+        self.assertIn("rewritten", shown.stderr)
+
+    def test_diff_shows_the_change_since_a_commit(self):
+        self.refs("sync")
+        changed = self.box.push_to("architecture", {ADR: "# Use events\nStatus: superseded\n",
+                                                    "api/accounts.yaml": "openapi: 3.1.0\n"}, "supersede")
+        self.refs("sync")
+        shown = self.refs("diff", "architecture", self.latest, "--", ADR, "docs/adr/0002-one-schema-repo.md")
+        self.assertEqual(shown.returncode, 0, shown.stderr)
+        self.assertIn("-Status: accepted", shown.stdout)
+        self.assertIn("+Status: superseded", shown.stdout)
+        self.assertNotIn("openapi", shown.stdout, "only the paths asked")
+        self.assertEqual(self.refs("diff", "architecture", self.latest, "--", "docs/adr/0002-one-schema-repo.md").stdout,
+                         "", "an unchanged file shows nothing")
+        self.assertEqual(changed, self.saved()[self.arch]["sha"])
+
     def test_reads_stay_on_the_commit_read_until_the_next_sync(self):
         self.refs("sync")
         self.box.push_to("architecture", {ADR: "# Use events\nStatus: superseded\n"}, "supersede")

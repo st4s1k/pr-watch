@@ -9,7 +9,7 @@ last fetch and has Fetch now. Moved in from the top (the item "Move-out: the ref
 ## What it takes
 
 - From core: `core.git` (git in the folders, the calls to origin), `core.clock` (`STAMP`, `parse_stamp`, `span`),
-  `core.files` (`write_json`), `core.host` (its type).
+  `core.files` (`locked`, `read_json`, `write_json`), `core.host` (its type).
 - From the host: `clock` (the time a fetch is recorded at, and how old it is) and `report` / `recovered` (a failed
   fetch in the Errors panel, and when it works again).
 - From the dashboard, as an argument of `register`: its settings now (`dashboard/server.py`'s `settings_now`).
@@ -25,8 +25,11 @@ It hooks one point, `routes`: `GET /api/refs` (the repos as the last fetch left 
 | Name | What it does | Who calls it |
 |---|---|---|
 | `register(host, settings)` | hooks Settings' addresses; `settings()` is config.json as the dashboard has it now | `dashboard/server.py` |
-| `run_ctl(host, load, args)` | the command line: `sync`, `status`, `ls`, `show`, `grep`, `permalink` (`refs.py` with no arguments prints them) | `bin/refs.py` |
+| `run_ctl(host, load, args)` | the command line: `sync`, `status`, `ls`, `show`, `grep`, `diff <repo> <from> [-- <path>...]` (what changed in those paths since a commit), `permalink` (`refs.py` with no arguments prints them) | `bin/refs.py` |
 | `default_branch(path, recorded=None)` | origin's default branch as a folder has it: the last sync's, else origin/HEAD's, else main, else master | `bin/passfolder.py` (where a pass's folder starts when its PR's head cannot be fetched) |
+| `sync(host, config)`, `status(config)` | the fetch of every repo, and what the last one recorded (no network) | `bin/selfrefs.py` |
+| `changed(config, name, since, paths)` | of `paths`, those the commit read changed since the commit `since`; all of them when the folder lacks `since` (a force-push) | `bin/selfrefs.py` |
+| `reads_of(config, session)`, `forget_reads(config, session)` | the files a review's session read (`{repo: {path: commit}}`), and dropping them | `bin/selfreview.py`, `bin/selfstart.py` |
 
 `bin/refs.py` stays the command's path: review sessions, the skills (`check-reference`'s `refs.sh`, pr-review,
 pr-fix, pr-implement) and their permission rules name it.
@@ -35,7 +38,9 @@ pr-fix, pr-implement) and their permission rules name it.
 
 `<state_dir>/refs.json`: per folder, what the last syncs recorded: its name, the default branch, the commit read,
 the last good fetch and the last failure. `refs.json.lock`: one sync at a time (a review pass and Fetch now wait
-for each other). `reference_repos` in config.json is Settings'.
+for each other). `<state_dir>/refs-reads/<session>.json`: what a review's session (`PR_WATCH_BACKGROUND`) read with `show` and `grep`:
+`{repo name: {path: the commit it was first read at}}`, kept by its self-end in the review's record
+(`bin/myprs/refschange.py`). `reference_repos` in config.json is Settings'.
 
 ## Its parts
 
@@ -43,7 +48,7 @@ for each other). `reference_repos` in config.json is Settings'.
 |---|---|
 | `api.py` | what it gives |
 | `refs.py` | which repos, what the last syncs recorded, and their fetch |
-| `reads.py` | what a pass reads at the commit read: a file, a folder's names, a git grep, a web link |
+| `reads.py` | what a pass reads at the commit read: a file, a folder's names, a git grep, a diff since a commit, a web link; and which files a review's session read |
 | `ctl.py` | the command line |
 | `routes.py` | Settings' addresses |
 

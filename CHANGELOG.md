@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A reference repo change after the private review makes the PR not ready, and a short pass checks it
+- **Added** A change to a file of your reference repos that the private review read now makes the review out of date. The card says "Changed since its private review: architecture changed", named by the repo's own name. A change to other files changes nothing. With no reference repos, nothing is kept or checked.
+- **Added** The review's session notes the reference-repo files it read with `refs.py show` and `refs.py grep`, and the commit it read them at. Each check fetches those repos while a PR of yours holds such reads.
+- **Added** A short pass then checks only that change, with the new `refs.py diff <repo> <commit> -- <path>...`, and asks one thing: does it contradict the PR? Earlier findings, criteria and summary stay. A pass that reads the PR anyway gets the same ask.
+
 ## v1.196.5 · 2026-10-19
 
 ### Open terminal after a refused findings sentence

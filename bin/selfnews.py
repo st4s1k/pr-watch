@@ -1,7 +1,8 @@
 """What the watcher saw on a PR of yours since its last private review (bin/selfreview.py): a new PR, a push, an
-edit of its title or description, or a change of its ticket in Jira, once each (news()), and what the dashboard's
-cards ask of a head without recording it (unseen()). Kept in the PR's record ("pushSeen", "textSeen", "text",
-"ticketChanged") and, for one never reviewed here, in <state_dir>/self-review/<repo>/<pr>.seen.json: {"head"}."""
+edit of its title or description, a change of its ticket in Jira, or a change in a reference repo's file it read,
+once each (news()), and what the dashboard's cards ask of a head without recording it (unseen()). Kept in the PR's
+record ("pushSeen", "textSeen", "text", "ticketChanged", "refsChanged") and, for one never reviewed here, in
+<state_dir>/self-review/<repo>/<pr>.seen.json: {"head"}."""
 import json
 import os
 import sys
@@ -24,8 +25,9 @@ def news(config, repo, number, head, text=None):
     review), "pushed" once per head when it was reviewed here before at another head (a new push is reviewed again),
     "edited" once per text when it was reviewed at this head with another title or description (an edit is reviewed
     again, as a push), "ticket" once per mark when its ticket or the ticket's story changed in Jira since it was
-    reviewed (bin/selfticket.py: a recheck reads the ticket again), else None. A record without its text takes this
-    one, unchanged. Records what it saw, so the next check does not ask again."""
+    reviewed (bin/selfticket.py: a recheck reads the ticket again), "refs" once per mark when a reference repo's main
+    changed a file it read since (bin/selfrefs.py: a short pass checks the change), else None. A record without its
+    text takes this one, unchanged. Records what it saw, so the next check does not ask again."""
     path = selfreview.record_path(config, repo["name"], number)
     with locked(path):
         record = selfreview.read(config, repo["name"], number)
@@ -38,6 +40,10 @@ def news(config, repo, number, head, text=None):
                     record[myprs.TICKET_CHANGED]["queued"] = True
                     prwatch.write_json(path, record)
                     return "ticket"
+                if myprs.refs_unqueued(record):           # a reference repo changed a file it read: one short pass
+                    record[myprs.REFS_CHANGED]["queued"] = True
+                    prwatch.write_json(path, record)
+                    return "refs"
                 if not text or record.get("text") == text or record.get("textSeen") == text:
                     return None
                 if not record.get("text"):                # from before the hash was kept: unchanged
@@ -57,12 +63,13 @@ def news(config, repo, number, head, text=None):
 
 
 def unseen(config, repo_name, number, head):
-    """What news() says of `head` alone, without recording it: "new", "pushed", "ticket" or None (the dashboard's
-    cards ask)."""
+    """What news() says of `head` alone, without recording it: "new", "pushed", "ticket", "refs" or None (the
+    dashboard's cards ask)."""
     record = selfreview.read(config, repo_name, number)
     if record and record.get("head"):
         if head.startswith(record["head"]):
-            return "ticket" if myprs.ticket_unqueued(record) else None   # its ticket changed: starts by itself
+            return ("ticket" if myprs.ticket_unqueued(record)   # its ticket changed: starts by itself
+                    else "refs" if myprs.refs_unqueued(record) else None)
         return None if record.get("pushSeen") == head else "pushed"
     try:
         with open(seen_path(config, repo_name, number)) as source:

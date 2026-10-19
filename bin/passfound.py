@@ -20,6 +20,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import git  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 import selfreview  # noqa: E402
 
 READS_CODE = {reviews.PRIVATE_KINDS["full"], reviews.PRIVATE_KINDS["recheck"]}   # the private passes that read code
@@ -63,6 +64,8 @@ def record(config, ended):
     numbers must not stop a pass's end."""
     try:
         review = selfreview.read(config, ended.get("repo"), ended.get("pr")) or {}
+        if review.get(myprs.REFS_ONLY):
+            return                                     # a short pass on a reference repo's change read no code
         if str(review.get("reviewedAt") or "") < str(ended.get("startedAt") or "~"):
             return                                     # it recorded nothing (--none): the record is an earlier pass's
         new = [item for item in review.get("findings") or [] if isinstance(item, dict) and item.get("since") == "new"]

@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from refs import api  # noqa: E402
 import typecheck  # noqa: E402
 
-GIVES = ["default_branch", "register", "run_ctl"]
+GIVES = ["changed", "default_branch", "forget_reads", "reads_of", "register", "run_ctl", "status", "sync"]
 
 
 class Contract(unittest.TestCase):

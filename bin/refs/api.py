@@ -21,6 +21,10 @@ if TYPE_CHECKING:
 # origin's default branch as a folder has it (the last sync's, else origin/HEAD's, else main, else master): a pass's
 # folder starts there when its PR's head cannot be fetched (bin/passfolder.py)
 default_branch = refs.default_branch
+# the fetch of every repo and what the last one recorded (no network), the files of a list a repo's commit read changed
+# since a commit, and the files a review's session read (kept per session; gone with forget_reads)
+sync, status, changed = refs.sync, refs.status, refs.changed
+reads_of, forget_reads = refs.reads_of, refs.forget_reads
 
 
 def register(host: Host, settings: routes.Settings) -> None:

@@ -2,7 +2,7 @@
 """The reference repos' command line: its words are the refs plugin's (bin/refs/ctl.py; refs.py with no arguments
 prints them), run on the app's host. Sessions, skills and their permission rules name this path.
     refs.py sync | status | ls <repo> [<dir>] | show <repo> <path> | grep [<option>...] <pattern> [<repo>]
-            | permalink <repo> <path> [<line>|<from>-<to>]"""
+            | diff <repo> <from> [-- <path>...] | permalink <repo> <path> [<line>|<from>-<to>]"""
 import os
 import sys
 

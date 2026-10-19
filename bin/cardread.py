@@ -26,6 +26,7 @@ from myprs import api as myprs  # noqa: E402
 import minechecks  # noqa: E402
 import minecommits  # noqa: E402
 import prwatch  # noqa: E402
+import storystatus  # noqa: E402
 from core import checkstate, clock, reviewdecision  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: the six steps the lock names)
 
@@ -363,6 +364,10 @@ def save(config, read, errors):
         else:
             cards[name] = kept(before.get(name), repo, errors.get(name) or "not read", now)
     write(config, {"fetchedAt": now, "repos": cards})
+    try:
+        storystatus.write(config, cards)               # the stories' sessions' status lines: no Claude turn
+    except Exception as failure:
+        print(f"status lines: {prwatch.one_line(failure, 200)}", file=sys.stderr)
 
 
 def look(repo):

@@ -10,6 +10,7 @@ import { hm, iso } from './clock.ts'
 import { asRecord, exists, out, readJson, str, type Io } from './io.ts'
 import { paused, stopped, tagged, TOOLS } from './lanes.ts'
 import type { Files } from './paths.ts'
+import { pauseFile } from './watchlanes.ts'
 import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
 import { itemsIn } from './parked.ts'
@@ -69,9 +70,18 @@ function minutes(now: Date, start: unknown, end?: unknown) {
   return began ? Math.max(0, Math.floor((ended.getTime() - began.getTime()) / 60000)) : null
 }
 
+// A stage's minutes: its wall clock, less the time a pause held it before (record.held[stage], seconds, which Resume
+// adds: runner/ts/control.ts); a stage paused now stops at the pause (the maintainer, 2026-10-17: "build is paused why
+// does it show 1178 min building?")
+function builtMinutes(now: Date, record: Record_, stage: string, start: unknown, end: unknown, pausedAt: Date | null | false) {
+  const wall = minutes(pausedAt || now, start, end)
+  const held = Number(asRecord(record.held)[stage]) || 0
+  return wall === null ? null : Math.max(0, wall - Math.floor(held / 60))
+}
+
 // The stages (TOOLS_STAGES): done before the one it is in, that one running (its time in minutes: Build, Check) or
 // held (no time: Merge, Live), waiting after
-export function stages(now: Date, record: Record_): Stage[] {
+export function stages(now: Date, record: Record_, pausedAt: Date | null = null): Stage[] {
   const at: Record_ = { ...asRecord(record.at) }
   const stage = str(record.stage) || 'build'
   if (!(stage in at)) at[stage] = str(record.since)
@@ -79,7 +89,7 @@ export function stages(now: Date, record: Record_): Stage[] {
   const current = keys.includes(stage) ? keys.indexOf(stage) : keys.length
   return TOOLS_STAGES.map((s, i): Stage => {
     const { name, weight } = s
-    const took = minutes(now, at[s.key], i + 1 < keys.length ? at[keys[i + 1]!] : undefined)
+    const took = builtMinutes(now, record, s.key, at[s.key], i + 1 < keys.length ? at[keys[i + 1]!] : undefined, i === current && pausedAt)
     const timed = s.time === 'minutes'
     if (i < current) {
       const done = took !== null && timed
@@ -94,11 +104,13 @@ export function stages(now: Date, record: Record_): Stage[] {
 }
 
 // The item in flight in the shape of the runners' (In flight's), with its stage, branch and note
-export function toolsFlight(now: Date, record: Record_ | null): ToolsFlight | null {
+export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | null = null): ToolsFlight | null {
   if (!record) return null
   const began = iso(record.since)
-  return { item: plain(str(record.item)), size: str(record.size), kind: str(record.kind), commit: '', stages: stages(now, record), next: null,
-    stage: str(record.stage) || 'build', since: began ? hm(began) + ' · ' + minutes(now, record.since) + ' min' : '',
+  const stage = stages(now, record, pausedAt).find((x) => x.state === 'running')
+  return { item: plain(str(record.item)), size: str(record.size), kind: str(record.kind), commit: '', stages: stages(now, record, pausedAt), next: null,
+    ...(pausedAt && stage ? { built: Number(stage.value) || 0 } : {}),
+    stage: str(record.stage) || 'build', since: began ? hm(began) + ' · ' + builtMinutes(now, record, str(record.stage) || 'build', record.since, undefined, pausedAt) + ' min' : '',
     note: str(record.note), branch: str(record.branch), by: str(record.by) || 'runner', link: str(record.link) }
 }
 
@@ -128,6 +140,16 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
   return { running: alive, state, last: last.slice(11), stopped: stop, item: state === 'building' ? plain(str(record?.item)) : '' }
 }
 
+// When the tools build was paused: the top line's Pause or its own (state/PAUSED, PAUSED-tools), the earlier; null when not
+async function heldSince(io: Io, f: Files): Promise<Date | null> {
+  const times = []
+  for (const name of ['PAUSED', pauseFile('tools')]) {
+    const at = iso(((await io.read(f.at(name))) ?? '').trim())
+    if (at) times.push(at)
+  }
+  return times.length ? new Date(Math.min(...times.map((t) => t.getTime()))) : null
+}
+
 // The dev board's Dev tools fold and its NOW card
 export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Promise<Tools> {
   const record = await readFlight(io, f)
@@ -135,7 +157,7 @@ export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Pro
   const branch = str(record?.branch)
   const parked = parkedTools(live)
   const q = toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
-  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: toolsFlight(io.now, record), waiting: titles(parked),
+  return { queue: { ...q, next: await specsFound(io, q.next) }, flight: toolsFlight(io.now, record, await heldSince(io, f)), waiting: titles(parked),
     questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record),
     done: await toolsDone(io, str(record?.stage) === 'live' ? plain(str(record?.item)) : '') }
 }

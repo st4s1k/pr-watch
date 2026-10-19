@@ -104,3 +104,9 @@ test('a click on its line opens it, another folds it; its list scrolls with its 
   await clickTitle(ui, 'devtools-edge')                                          // its top border folds it too
   expect(await ui.find({ key: 'tools-flight' })).toBeUndefined()
 })
+
+test('a paused build\'s In flight says "paused · N min built", not the time since it began', () => {
+  const flight = { ...WITH.tools!.flight!, built: 22 }
+  const card = must(board({ ...WITH, tools: { ...WITH.tools!, flight } }, 95, { tools: true }), 'tools-flight')
+  expect(said(must(card, 'tf-meta'))).toBe('M · feature   paused · 22 min built')
+})

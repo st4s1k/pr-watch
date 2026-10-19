@@ -253,7 +253,8 @@ export type ErrorCounts = { handled_today: number; in_progress: number; done: nu
 // The tools' own queue (work.md) and the item in flight there (state/tools-flight.json, which whoever builds writes
 // with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
 // min"), `branch` what it is built on, `by` who builds it (runner: the tools runner; hand)
-export type ToolsFlight = Flight & { stage: string; since: string; note: string; branch: string; by?: string; link?: string }
+// `built`: set while it is paused, the minutes built so far
+export type ToolsFlight = Flight & { built?: number; stage: string; since: string; note: string; branch: string; by?: string; link?: string }
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string }
 // An item that went live: its title, when ("15:30") and its commit

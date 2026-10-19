@@ -11,7 +11,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import gitreads  # noqa: E402
+from guard import api as guard  # noqa: E402
 import permrules  # noqa: E402
 from sandbox import Sandbox  # noqa: E402
 
@@ -90,8 +90,8 @@ class Conflicts(unittest.TestCase):
         self.assertIn("conflict-start api 230", prompt)
         rules = permrules.launched(started)
         tools, refused = rules["allow"], rules["deny"]
-        self.assertEqual([tool for tool in tools if tool.startswith("Bash(git")], gitreads.allowed(), "git's reads")
-        self.assertEqual([rule for rule in refused if rule in gitreads.denied()], gitreads.denied(), refused)
+        self.assertEqual([tool for tool in tools if tool.startswith("Bash(git")], guard.git_reads(), "git's reads")
+        self.assertEqual([rule for rule in refused if rule in guard.git_reads_refused()], guard.git_reads_refused(), refused)
         self.assertFalse([tool for tool in tools if tool.startswith("Bash(gh")], tools)
         for write in ("git push origin feat", "git commit -am x", "git reset --hard", "git checkout main",
                       "git diff --output=/tmp/x", "gh pr comment 230 -b x"):
@@ -198,10 +198,11 @@ class Session(unittest.TestCase):
         self.assertIn("(it keeps the file unchanged on the My PRs card). There is nothing to read back.",
                       self.step3(True))
 
-    def test_the_list_has_no_gh_and_only_its_two_commands_and_git_s_reads(self):
+    def test_the_list_has_no_gh_and_only_its_two_commands_the_searches_and_git_s_reads(self):
         tools = self.conflicts.allowed_tools("/own", self.background.spelled, "/bin")
         self.assertEqual([tool for tool in tools if tool.startswith("Bash(") and not tool.startswith("Bash(git ")],
-                         ["Bash(/bin/watch-prs.py conflict-start *)", "Bash(/bin/watch-prs.py conflict-end *)"])
+                         ["Bash(/bin/watch-prs.py conflict-start *)", "Bash(/bin/watch-prs.py conflict-end *)"]
+                         + guard.searches())
         self.assertIn("Bash(git diff *)", tools)
         self.assertNotIn("Bash(git push *)", tools)
 

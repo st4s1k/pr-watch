@@ -25,7 +25,9 @@ def bash_search(command: str) -> Optional[Tuple[str, Dict[str, str]]]:
         folders = [word for word in words[1:2] if not word.startswith(("-", "(", "!"))]
         named = next((value for test, value in zip(words, words[1:]) if test in FIND_NAMES), "")
         return "Glob", {"pattern": named, "path": folders[0] if folders else ""}
-    given, plain, after = "", [], None  # type: str, List[str], Optional[str]
+    given = ""
+    plain: List[str] = []
+    after: Optional[str] = None
     for word in words[1:]:
         if after:
             given, after = (word if after in ("-e", "--regexp") else given), None

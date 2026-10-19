@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review whose Claude Code froze starts again
+
+- **Fixed** A review whose Claude Code froze no longer sits until it wakes by itself. If its window shows the same
+  spinner for 10 min and its transcript does not grow, PR Watch ends it. Errors says "Claude Code froze in the
+  review of <repo> #<number>; started again", and the review goes back in line once.
+- **Fixed** A second freeze of the same review stays stopped and is said in Errors. A frozen window gets no "go on"
+  message any more.
+
 ## v1.193.2 · 2026-10-19
 
 ### My PRs' tab badge counts the PRs that need you

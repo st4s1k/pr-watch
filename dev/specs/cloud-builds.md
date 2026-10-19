@@ -7,9 +7,9 @@ started 18 commits behind main: two clashes, fixed by hand, then all five board 
 
 ## What you see
 
-- The SETTINGS card: the tools runner's build line has a button "cloud off" beside "workflows off"; a press turns it
-  on (state/sessions.json, `"cloud": true` in the lane; `runner/settings.py tools --cloud` says on or off). Default
-  off. The app's two runners have the setting in the file, no button yet: their loops do not read it (below, "Left").
+- The SETTINGS card: all three build lines (queue, bugs, tools) have a button "cloud off" beside "workflows off"; a
+  press turns it on (state/sessions.json, `"cloud": true` in the lane; `runner/settings.py <lane> --cloud` says on or
+  off). Default off.
 - The tools In flight card, while a cloud session builds: its Build stage says "building in the cloud", and its meta
   line ends "cloud session", the session's page on ⌘Click (tools-flight.py `--link`).
 - queue.log, one line each: "building in the cloud: <link> (its branch: cloud/<slug>)", "the cloud session pushed
@@ -35,14 +35,29 @@ started 18 commits behind main: two clashes, fixed by hand, then all five board 
 5. No session (claude --cloud failed or printed no link), no branch in 3 h, or git could not take it: the item builds
    here as before, its plan session first for M and larger.
 
+## The app's queue and bug runners (runner/ts/appcloud.ts, buildloop.ts)
+
+With the lane's cloud setting on, after "start: <item>" the loop asks appCloud instead of planning and building here:
+
+1. `claude --cloud` in the clone, as above; its task is runner/prompt.md and runner/prompt-cloud-app.md (this clone is
+   the pr-watch repo, the Mac's live folder's paths are its dev/, branch cloud/<slug> from main's head, its item removed
+   from WORK.md's Queue or Bugs list, test
+   first and no full suite, push once, a PARKED answer pushed as a commit titled "PARKED <why>"), then the item.
+2. The branch waited for (3 h), taken into the build folder, deleted from origin at once (its commits stay in
+   ../pr-watch's objects).
+3. Its top commit titled "PARKED …": the item parks with those words, as the tools'.
+4. Else the commit is moved onto the item being shipped (rebase.ts, runner/rebase-resolve.sh) when there is one; it
+   does not move: parked, "it does not rebase onto the item before it".
+5. Then it ships as a READY from a local build does (shipReady in buildloop.ts): beside the next build (ship.ts).
+6. No session, no branch in 3 h, or git could not take it: the item builds here as before, queue.log says why in one
+   line, as the tools'.
+
+The usage gate does not hold a cloud build, in either loop (it spends the cloud credit, not the week). A cloud build
+that falls back to building here runs past a closed gate.
+
 ## Left
 
-- The app's queue runner and bug runner (run-queue.sh, runner/ts/buildloop.ts): the same, with cloud.ts's inCloud,
-  the branch replayed onto the base the way a parked build is (rebase.ts, runner/rebase-resolve.sh), what the local
-  build runs (the parse check), then ship.ts. Then the SETTINGS card's cloud button for them (settings.ts's
-  CLOUD_LANES).
-- The usage gate still holds a cloud build back, though it does not use the plan's week.
-- STOP-tools waits for the cloud's branch as for a local build (stop after its item): up to 3 h.
+- STOP-tools (STOP for the app's runners) is not seen while the runner waits for the cloud's branch: up to 3 h.
 - Not kept across a restart: a runner restarted while it waits starts a new cloud session (cloud/<slug>-2); the first
   one's branch stays on origin. A branch pushed after the 3 h stays on origin too.
 - Not tried for real yet from the runner's tmux: `claude --cloud` with no terminal, and a cloud session pushing a branch

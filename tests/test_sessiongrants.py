@@ -57,9 +57,11 @@ class Writes(unittest.TestCase):
                                                        "family": [{"key": "ABC-13", **subtask}]})
         sessiongrants.write(self.config)
         now = files.read_json(devhands.grants_path(self.config, "t1"))[guard.NOW]
-        self.assertEqual(now, {"jira_keys": ["ABC-1", "ABC-11", "ABC-13", "ABC-12"]})
+        words = list(fixtools.CTL_WORDS)
+        self.assertEqual(now, {"jira_keys": ["ABC-1", "ABC-11", "ABC-13", "ABC-12"], "ctl_words": words},
+                         "it fixes its PR too: it marks a handed change done (bug 2026-10-19, API-4814, v1.182.0)")
         self.assertEqual(files.read_json(devhands.grants_path(self.config, "t2"))[guard.NOW],
-                         {"jira_keys": ["ABC-21", "ABC-2"]}, "a subtask's session: its ticket and its story")
+                         {"jira_keys": ["ABC-21", "ABC-2"], "ctl_words": words}, "a subtask's session: its ticket and its story")
         self.assertFalse(os.path.exists(devhands.grants_path(self.config, "t3")), "an ended session gets nothing")
 
     def test_it_writes_only_what_changed(self):

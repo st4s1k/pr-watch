@@ -183,7 +183,7 @@ that PR, with the claim and release steps and the session's id.
   issue reads, stay refused (`--disallowedTools`), also in a reopened session. `gh run list -w` runs: there it picks a
   workflow. Any other way to ask gh for a page opens nothing: each review and pass runs with `GH_BROWSER=true`, a
   command that does nothing.
-- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `refs.py`, `prw libfile`: a file of a library the repo
+- pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `review-plan.py` (the lock's questions), `refs.py`, `prw libfile`: a file of a library the repo
   pins, in a package cache: Maven's or Gradle's jars, this checkout's `node_modules` or `.venv`, Go's or Cargo's
   cache), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
   notices) and the skills' helpers (also written `~/.claude/skills/...`).
@@ -196,7 +196,7 @@ that PR, with the claim and release steps and the session's id.
   say one plain command per call, and the GraphQL steps are pr-watch commands (`watch-prs.py hide`, `resolve`,
   `threads`).
 - Every command says why it runs: its description is "<what it does> — to <why>" (the prompt asks for it, and
-  the Why column of **What the review did** shows it). A session hook refuses a command without one, with what to
+  the card's **What it did** shows it). A session hook refuses a command without one, with what to
   add; pr-watch's own scripts, the skills' helpers, posts on GitHub (their rows have fixed words) and helper agents
   need none. The hook is passed with the session
   (`--settings`), never written into your `~/.claude/settings.json`.
@@ -457,19 +457,23 @@ and a stepper of the six steps under it: a bar per step and its name, green done
 someone, grey to come or skipped. It is one line of inline math, which GitHub Enterprise draws (it strips SVG).
 
 - While it runs: "**Reviewing** · step 3 of 6 · reading the code, 9 of 19 files · 4 min", a skipped step adding
-  "· Ticket skipped: no ticket", what it waits for under it, and "Updated 09:02 UTC" at the end.
+  "· Ticket skipped: no ticket", what it waits for under it, then one closed fold, **What the review is checking** ·
+  "3 questions so far": the questions it asks of this PR, the first one it has not answered yet marked "Checking
+  now". "Updated 09:02 UTC" at the end.
 
 **The finished lock** stays on the PR, dismissed so it holds nothing.
 
 - One line, "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC (12:06 GMT+3)": the commit it reviewed, its open
-  comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then **What the
-  review did** folded: per step what it read, searched, checked and posted ("done, 14 actions"), each row with why
-  ("read the PR's check states | to know if CI is green on this head"). A table with no why in it (an older pass, a
-  step of only pr-watch's bookkeeping) has no Why column.
+  comments ("nothing to fix" with none), "· 1 step skipped" when one was. The stepper under it, then one closed fold,
+  **What the review checked** · "7 questions, 16 files, its limits". The session writes it with `review-plan.py`.
+  Inside: **Checked on purpose** (each question with its source, ✅ or ❌ and one line of what decided it; a ❌ links
+  its comment), **Searched broadly** (the files and lines it read for anything else, and what that found), **Not
+  checked** (what it left out, one line each) and **How this review works** (the six steps in a line each). A pass
+  that wrote no questions shows no fold. The list of its actions is not on the PR: the card keeps it.
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.
 
-**The same on the card.** The status loop writes each step's count and the rows of What the review did into
+**The same on the card.** The status loop writes each step's count and the rows of What it did into
 `<status>.steps.json` as they change, and `--final` the finished steps with every row and its kind (also with no
 lock: `-`); the reviewing card reads them there (`bin/reviews/passcard.py`), never from GitHub, and the finished
 card's What it did panel shows every row, with when the pass ran from its session's record. A private review has no lock: `self-start` writes its status

@@ -482,7 +482,7 @@ shipped is in `CHANGELOG.md`.
   progress"; the GitHub data is read at each check, the local files at no cost.
 - **A reviewing card lists the review's six steps and what it did, live, from the pass's own files; a private
   review's too.** Under "Reviewing · 3/6 Code": each step with its mark (✓ done, a spinner, · waiting, – skipped),
-  what it does (a skipped one: why) and its action count, then "What the review did · N actions" folded, the lock's
+  what it does (a skipped one: why) and its action count, then "What the review did · N actions" folded, its
   rows (step, what, why, ×); a skipped step's bar segment grey. When the pass ends: one line, "✓ Reviewed in 6 min
   · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped") with "What it did" at its right, no step lines
   and no table, until the PR's next pass; on a My PRs card it is the Review part's last line. "What it did" opens a
@@ -2157,26 +2157,31 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06), on releases reaching every install untested since the runner ships without
   waiting for the tests: "Many apps have Dev build or Nightly, or Beta, like steam, firefox, some playstore apps,
   something in that manner yes would be nice, off by default, but allowed to opt in".
-- **A review shows on the PR what it did.** The lock's status names the six steps ("Step 4 of 6") and counts what the
-  review did in each as actions ("done, 14 actions"); a folded "What the review did" lists them per step in a table
-  whose counts add up (the review's own words for each command, files read, searches, one row for pr-watch's
-  bookkeeping), never a finding or a local path. Each row says why in its own column, as what the review wanted to
-  know ("<what> — to <why>"), never a verdict. The finished status stays shown, one line with the rest folded;
-  only the latest pass's; the dismissal says "Lock off: this review no longer holds the merge." Spec and accepted
-  examples: `dev/specs/actions.md` (the maintainer's tools folder).
-  Why: the maintainer: "for transparency, for the author to understand what is being checked"; "steps" meant two
-  things; the old dismissal repeated the finish time. The why: "it would be nice to see why the agent is performing
-  these actions, not just that it is doing them"; a suspicion stays out until it is a verified comment.
-  Then (2026-10-12) the lock opens with one line of plain words, never a heading or a quote, and a stepper of the six
+- **The lock shows the review's questions, its broad search and its limits.** Under the lock's line and stepper, one
+  closed fold, "What the review checked" ("is checking" while it runs): "Checked on purpose" (each question the
+  review set itself, ✅ or ❌ with a one-line answer and the link of its comment, ⏳ while open, "Checking now" on the
+  first open one), "Searched broadly" (the changed files and lines read for anything else, and what that found),
+  "Not checked" (one line each) and "How this review works". The session writes them with `bin/review-plan.py`
+  (`<status>.plan.json`); a pass with none shows no fold. The list of the review's actions is not on the PR: the
+  card keeps it ("What it did": the review's own words for each command, files read, searches, one row for
+  pr-watch's bookkeeping, each row with its why as "<what> — to <why>", never a finding or a local path). The
+  finished lock stays shown, only the latest pass's; the dismissal says "Lock off: this review no longer holds the
+  merge." Spec: `dev/specs/lockqa.md` (the maintainer's tools folder).
+  Why: the maintainer, 2026-10-09: "I want to be able to communicate the AI algorithm and thinking for the author,
+  for transparency, so that they would understand what is happening and why", then "something like that" on the
+  posted example: an action log shows keystrokes, not thinking, and grows with every review. Before it (the
+  maintainer): "for transparency, for the author to understand what is being checked"; "it would be nice to see why
+  the agent is performing these actions, not just that it is doing them".
+  The lock opens (2026-10-12) with one line of plain words, never a heading or a quote, and a stepper of the six
   steps under it: a bar and a name per step, green done, blue now, amber while it waits for someone, grey to come or
-  skipped (the line says why). The steps table goes; the counts stay in the fold. Running: "**Reviewing** · step 3
-  of 6 · reading the code · 4 min"; finished: "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the
-  maintainer: "can we do something beautiful there as well?", then "yes, A2 works, queue it" and "a6b". GitHub
-  Enterprise strips SVG and images, but draws inline math. Mockups: `mockups/lockstepper` in the maintainer's tools.
+  skipped (the line says why). Running: "**Reviewing** · step 3 of 6 · reading the code · 4 min"; finished:
+  "**Reviewed** 4600d2e · 1 comment · finished 09:06 UTC". Why: the maintainer: "can we do something beautiful there
+  as well?", then "yes, A2 works, queue it" and "a6b". GitHub Enterprise strips SVG and images, but draws inline
+  math. Mockups: `mockups/lockstepper` in the maintainer's tools.
 - **A review's commands say why, and pr-watch's own sessions are held to it.** The session's prompt asks for
   "<what it does> — to <why>" on every Bash call, and a hook passed with the session (`--settings`, never your own
-  settings) refuses one without it; pr-watch's own steps, posts and helper agents need none, since the table never
-  shows their descriptions. A refused call is not counted; a table with no why has no Why column. A command with no
+  settings) refuses one without it; pr-watch's own steps, posts and helper agents need none, since the card never
+  shows their descriptions. A refused call is not counted. A command with no
   description and no known pattern (it said only "ran a command") is no row and not counted; pr-watch's own scripts
   keep a row in fixed words.
   Why: the maintainer: "there's no why here"; the rule stood deep in the skill and a session wrote none in 30

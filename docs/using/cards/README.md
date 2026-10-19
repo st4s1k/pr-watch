@@ -33,8 +33,8 @@ in place; a click on that card's row makes it a line again. There is no switch f
   branch, title and description name no ticket says **no ticket**: its review skips the Ticket step. Under that line
   a pass run on this Mac lists the six steps, live, as its status on GitHub does: each one ✓ done, working (a
   spinner), · waiting or – skipped (with why: *"no ticket named in the branch, title or description"*), what it does
-  and its action count (*"done · 3 actions"*). Under them, folded, **What the review did · 7 actions**: the same rows
-  as GitHub's table (step, what, why, ×). In the bar a skipped step is grey. When the review ends the card keeps one
+  and its action count (*"done · 3 actions"*). Under them, folded, **What the review did · 7 actions**: the rows
+  of the review's actions (step, what, why, ×). In the bar a skipped step is grey. When the review ends the card keeps one
   line, **✓ Reviewed in 6 min · 6 steps · 61 actions** (a skipped step: *"4 steps done, 2 skipped"*), until the PR's
   next pass. **What it did** at its right opens a panel over the page: every step on the left, the picked step's
   every action on the right, in the order they ran, with why under each. PR Watch's own bookkeeping is faint, never

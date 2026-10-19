@@ -1,30 +1,19 @@
 """The body of a review's "reviewing" lock (review-status.py pushes it): while the pass runs, one line of words and
-the stepper of the six steps, the folded "What the review did" and the workflows' tables (running_body()); once it
-ended, one line and the stepper with the rest folded (final_body()), and the card's finished steps (finished_steps()).
-Within GitHub's size limit: fewer rows per step when it would be over. Its times say UTC first, the time every reader
-of the PR shares."""
+the stepper of the six steps, the fold of the questions it checks (lockqa.py) and the workflows' tables
+(running_body()); once it ended, one line and the stepper with the fold of what it checked (final_body()), and the card's
+finished steps (finished_steps()). The actions stay on the card. Its times say UTC first, the time every reader of the
+PR shares."""
 from __future__ import annotations
 
 import sys
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from reviews import actions, steps as passsteps, stepsfile  # noqa: E402
+from reviews import actions, lockqa, steps as passsteps, stepsfile  # noqa: E402
 from reviews.steps import REVIEW_STEPS  # noqa: E402
 
-BODY_LIMIT = 60000                                     # GitHub refuses a review body over 65536 characters
 Steps = Mapping[int, List[Any]]                        # {step: [(kind, what it did, why)]}: actions.per_step()
-
-
-def within_limit(build: Callable[[int], str]) -> str:
-    """build(limit) at the most rows per step that keeps the body within GitHub's size limit."""
-    body = ""
-    for limit in (actions.MAX_ROWS, 6, 1):
-        body = build(limit)
-        if len(body) <= BODY_LIMIT:
-            return body
-    return body
 
 
 def utc_time(moment: Optional[datetime] = None) -> str:
@@ -40,21 +29,18 @@ def utc_time(moment: Optional[datetime] = None) -> str:
     return f"{moment:%H:%M} UTC ({local:%H:%M} GMT{'+' if minutes > 0 else '-'}{hours}{f':{rest:02d}' if rest else ''})"
 
 
-def running_body(current: Optional[int], detail: str, waiting: str, skips: passsteps.Skips, steps: Steps,
+def running_body(current: Optional[int], detail: str, waiting: str, skips: passsteps.Skips, plan: lockqa.Plan,
                  workflows: str, minutes: Optional[int] = None) -> str:
     """The lock while the pass runs: the line of words and the stepper (`minutes`: since the pass began, None when not
-    known), the folded "What the review did" (`steps`, the session log's actions so far), the workflows' tables
-    (workflows.py), and when it was updated."""
-    def build(limit: int) -> str:
-        body = passsteps.headline(current, detail, waiting, skips, minutes)
-        if current is not None:
-            done = actions.actions_fold(steps, current, limit)
-            body += f"\n\n{done}" if done else ""
-        if workflows:
-            name = REVIEW_STEPS[current - 1][0] if current is not None else "Current step"
-            body += f"\n\n#### {name}, in detail\n\n" + workflows
-        return body + f"\n\nUpdated {utc_time()}."
-    return within_limit(build)
+    known), the fold of the questions so far (`plan`: lockqa.load()), the workflows' tables (workflows.py), and when it
+    was updated."""
+    body = passsteps.headline(current, detail, waiting, skips, minutes)
+    checking = lockqa.checked_fold(plan, True) if current is not None else ""
+    body += f"\n\n{checking}" if checking else ""
+    if workflows:
+        name = REVIEW_STEPS[current - 1][0] if current is not None else "Current step"
+        body += f"\n\n#### {name}, in detail\n\n" + workflows
+    return body + f"\n\nUpdated {utc_time()}."
 
 
 def final_steps(status: str, transcript: Optional[str]) -> Tuple[Dict[int, List[Any]], Dict[int, int]]:
@@ -75,14 +61,11 @@ def final_steps(status: str, transcript: Optional[str]) -> Tuple[Dict[int, List[
 def final_body(status: str, moment: datetime, steps: Steps, began: Mapping[int, int], head: Optional[str] = None,
                comments: Optional[int] = None) -> str:
     """One line and the stepper (`head`: the commit reviewed; `comments`: the review's open comments; each left out
-    when not known), then the folded "What the review did"."""
+    when not known), then the closed fold of what the review checked (lockqa.py), none without questions."""
     gone = passsteps.final_skips(steps, began, passsteps.skipped(status))
     top = passsteps.finished_head(head, comments, gone, utc_time(moment))
-
-    def build(limit: int) -> str:
-        done = actions.actions_fold(steps, None, limit)
-        return f"{top}\n\n{done}" if done else top
-    return within_limit(build)
+    checked = lockqa.checked_fold(lockqa.load(status), False)
+    return f"{top}\n\n{checked}" if checked else top
 
 
 def finished_steps(status: str, steps: Steps, began: Mapping[int, int]) -> Dict[str, Any]:

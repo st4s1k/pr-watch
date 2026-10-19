@@ -120,7 +120,7 @@ Layout:
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
   the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
   under it grey lines, each led by its mark: the calendar and when the week resets, then the gate's rows, their
-  controls in one row, "┇ Builds may use [the whole week ▾]" (a dropdown of six choices, each with what it does now,
+  controls in one row, "┇ Builds may use [the whole week ▾]" (a dropdown of seven choices, each with what it does now,
   after Rules below), under it the choice's box (its number, ▲ ▼, the arrow keys, or a click on the number to type
   it; the calendar's second box is the gap) with a word or two after it, then a line of what it does now, wrapped; in
   the calendar's choice where builds pause and, while they wait, "builds go on about Thu 14:20,
@@ -298,17 +298,23 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow
 beautifully", then "yes" to `mockups/usage-onemode`; `specs/board-ghostty.md`, "Builds may use"): `"mode"` in
 `state/gate.json`, set on the Usage card's one row, "Builds may use [the whole week ▾]". Only builds wait; the
-maintainer's own sessions and PR Watch's never. Six choices; each keeps its own numbers (`points`, `gap`, `resume`,
+maintainer's own sessions and PR Watch's never. Seven choices; each keeps its own numbers (`points`, `gap`, `resume`,
 `budget` 40, `keep` 20, `keep_day` 8, `rate` 5), so a switch back finds them:
 
 | Choice | `mode` | A build waits while … |
 | --- | --- | --- |
+| auto | `auto` | the builds' own use is over their line of the day: from their use at the day's start up by (100 - the week then - the learned work day × the work days left) % over the time to the reset; or the week would pass 100 % less that kept share; no override and no last-12-h exemption ("builds wait until Mon 08:00" when nothing is left) |
 | the whole week | `whole` | never |
 | all but my work days | `workdays` | the week, the running builds and its cost are over 100 % less `keep_day` × the work days left |
 | all but a fixed share | `share` | the same, less `keep` |
 | up to the calendar | `calendar` | the week is over the pace line plus `points`; then until it is `gap` points lower (the resume line); never in the last 12 h |
 | their own budget | `budget` | the builds' own use is over their line: 0 at the week's start (or a refill) to `budget` at the reset; or the week would pass 100 %; never in the last 12 h |
 | their own rate | `rate` | the builds' own use is over their line of the day: from their use at the day's start (the reset's hour) up by `rate` % a day; a quiet day is not carried over; same exceptions |
+
+Auto has no number box. The work day is the maintainer's average of the last 28 whole days before today, Mon-Fri, from
+their own sessions and PR Watch's (never the runners'), in % of the week; worked out once a day (`usage/workday.py`,
+kept in `usage/usage-workday.json`), `keep_day`'s 8 until there is one. A runner session whose `.txt.sid` is older than
+the runners' look-back counts as the maintainer's, so the average can come out high.
 
 Work days: Mon-Fri; counted are today, when a work day, and each work day after it whose date is before the reset's
 date (the reset's own Monday never counts; Sat and Sun keep 0). Kept = the per-day share × those days, at most 100

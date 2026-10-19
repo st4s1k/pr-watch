@@ -233,12 +233,13 @@ export const BUDGET: BoardData = { ...SHIPPING, usage: { ...SHIPPING.usage!, wee
 // left and a fixed one, the calendar, a budget, the rate; the week's pace line read on Thu 15 Oct 17:00, the reset Mon 19 Oct
 export const CHOICE_LINE = { from: '2026-10-12T07:59:00', to: '2026-10-19T07:59:00', now: '2026-10-15T17:00:00' }
 const choice = (usage: Partial<Usage>): BoardData => ({ ...SHIPPING, usage: { ...SHIPPING.usage!, week: 80, calendar: 49, pace: '31 % ahead',
-  gate_points: 40, gate_gap: 5, gate_keep_day: 8, gate_keep_set: 20, gate_rate: 5, gate_budget_set: 40, pace_line: CHOICE_LINE, ...usage } })
+  gate_points: 40, gate_gap: 5, gate_keep_day: 8, gate_keep_set: 20, gate_rate: 5, gate_budget_set: 40, gate_auto_day: 7.6, pace_line: CHOICE_LINE, ...usage } })
 export const CHOICES: BoardData[] = [choice({ gate_mode: 'whole', gate_on: false }),
   choice({ gate_mode: 'workdays', gate_on: false, gate_keep: 16 }),
   choice({ gate_mode: 'share', gate_on: false, gate_keep: 20 }),
   choice({ gate_mode: 'calendar', gate_on: true }), choice({ gate_mode: 'budget', gate_on: true, gate_budget: 40, gate_builds: 12 }),
-  choice({ gate_mode: 'rate', gate_on: true, gate_rate_from: 20, gate_allowed: 2, gate_builds: 22.4 })]
+  choice({ gate_mode: 'rate', gate_on: true, gate_rate_from: 20, gate_allowed: 2, gate_builds: 22.4 }),
+  choice({ gate_mode: 'auto', gate_on: true, gate_auto_rate: 1.2, gate_keep: 15.2, gate_rate_from: 20, gate_allowed: 2, gate_builds: 22.4 })]
 
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null }, IN_PARTS,
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,

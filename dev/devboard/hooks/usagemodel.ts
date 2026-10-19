@@ -6,8 +6,8 @@
 export type PaceLine = { from: string; to: string; now: string }
 
 // What builds may use (gate.json "mode"; reader/gatemode.ts): the whole week, all but the work days' share, all but a
-// fixed share, up to the calendar, their own budget, their own rate
-export type GateMode = 'whole' | 'workdays' | 'share' | 'calendar' | 'budget' | 'rate'
+// fixed share, up to the calendar, their own budget, their own rate, or auto (your learned work day kept, the rest evenly)
+export type GateMode = 'whole' | 'workdays' | 'share' | 'calendar' | 'budget' | 'rate' | 'auto'
 
 export type Usage = {
   window: number
@@ -25,6 +25,8 @@ export type Usage = {
   gate_budget_set?: number                         // gate.json's "budget" as set, 40 by default: gate_budget only in its mode
   gate_rate_from?: number                          // the rate's day: the builds' own use at its start, % of the week (usage.py)
   gate_allowed?: number                            // the rate's line now, % of the week from that start (usage.py)
+  gate_auto_day?: number                           // auto: your learned work day, % of the week (usage.py, workday.py)
+  gate_auto_rate?: number                          // auto: the builds' rate now, % a day: what is left over the time to the reset
   gate_back?: string                               // usage.py: "Thu 14:20", when the week is on pace again ('' when not ahead)
   gate_opens?: string                              // "Sun 20:00", where the week's last 12 h start: no pause from then
   gate_free?: boolean                              // in the week's last 12 h now: no pause
@@ -33,7 +35,7 @@ export type Usage = {
   gate_held?: boolean                              // a wait holds: builds go on only under the resume line (state/gate-held.json)
   gate_budget?: number                             // the builds' own budget, % of the week (only in budget mode)
   gate_builds?: number                             // the builds' own use so far, % of the week (usage.py, with a budget)
-  gate_keep?: number                               // the share of the week kept for your own work, % (workdays and share only)
+  gate_keep?: number                               // the share of the week kept for your own work, % (workdays, share and auto)
   gate_next?: { at: number; free: boolean }        // the board's, with a budget: when the next build's room comes, ms (dayroom.ts
   // nextOn; free: only as the week's last 12 h start), the one go-on every view says
   estimated?: boolean

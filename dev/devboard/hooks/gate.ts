@@ -12,12 +12,14 @@
 // wait, while their own use is over their line (usage/budget.py; ownLine below, budget.ts the rest): the budget's runs
 // from 0 where the pace line starts to the budget at the reset (the maintainer, 2026-10-14: "will builds still happen
 // the whole week alongside with my work?", then "A"), the rate's starts each day at their use at the day's start and
-// climbs `rate` % (2026-10-19: "controlling the rate of change for the usage build line would be nice").
+// climbs `rate` % (2026-10-19: "controlling the rate of change for the usage build line would be nice"); auto: the rate's
+// day line with the rate what is left after your learned work day × the work days left, evenly to the reset, and no
+// last-12-h exemption (2026-10-15: "yes").
 import type { Timer } from 'claude-code'
 import type { BoardData, GateMode, GatePause, Usage } from './model.ts'
 import { iso } from './reader/clock.ts'
 import { MAX, TOP } from './gatelimits.ts'
-import { DEFAULTS, dayStart, fieldsOf, keptOf, MODES } from './reader/gatemode.ts'
+import { DEFAULTS, dayLine, dayStart, fieldsOf, keptOf, MODES } from './reader/gatemode.ts'
 import { GAP } from './reader/usage.ts'
 
 export { GAP }
@@ -27,7 +29,7 @@ export { GAP }
 export type GateValue = { mode: GateMode; points: number; gap: number; budget: number; keep: number; keepDay: number
   rate: number }
 type Resume = Pick<Usage, 'gate_points' | 'gate_gap' | 'gate_resume'>
-type Own = Pick<Usage, 'calendar' | 'series' | 'pace_line'> & Partial<Pick<Usage, 'gate_mode' | 'gate_budget' | 'gate_rate' | 'gate_rate_from' | 'gate_allowed' | 'gate_builds' | 'gate_on' | 'gate_keep'>>
+type Own = Pick<Usage, 'calendar' | 'series' | 'pace_line'> & Partial<Pick<Usage, 'gate_mode' | 'gate_budget' | 'gate_rate' | 'gate_rate_from' | 'gate_allowed' | 'gate_builds' | 'gate_on' | 'gate_keep' | 'gate_auto_rate'>>
 type Week = Pick<Usage, 'pace' | 'calendar' | 'gate_on' | 'gate_points' | 'gate_free' | 'gate_gap' | 'gate_resume' | 'gate_held'> & Partial<Own> & Partial<Pick<Usage, 'week' | 'week_used'>>
 
 export const FREE_MS = 12 * 3600 * 1000                // no pause in the week's last 12 h (usage.py's FREE_HOURS)
@@ -37,7 +39,8 @@ export const WEEK_MS = 168 * 3600 * 1000
 // days of it fill the week; the pause points up to the box's MAX); whole has no box
 export type Field = 'keepDay' | 'keep' | 'points' | 'budget' | 'rate'
 export const FIELD: Record<GateMode, { field: Field; max: number } | null> = { whole: null, workdays: { field: 'keepDay', max: 20 },
-  share: { field: 'keep', max: TOP }, calendar: { field: 'points', max: MAX }, budget: { field: 'budget', max: TOP }, rate: { field: 'rate', max: TOP } }
+  share: { field: 'keep', max: TOP }, calendar: { field: 'points', max: MAX }, budget: { field: 'budget', max: TOP }, rate: { field: 'rate', max: TOP },
+  auto: null }
 export const isMode = (v: string): v is GateMode => (MODES as string[]).includes(v)
 export const STEP_MS = 10 * 60 * 1000                  // a time it says, to the nearest 10 minutes (dayview.ts too)
 
@@ -64,8 +67,8 @@ export function modeNow(u: Pick<Usage, 'gate_mode' | 'gate_budget' | 'gate_keep'
   return u.gate_mode ?? (u.gate_budget != null ? 'budget' : u.gate_on === false ? (u.gate_keep != null ? 'share' : 'whole') : 'calendar')
 }
 
-// Whether the builds have a line of their own: the budget's or the rate's
-export const ownMode = (u: Parameters<typeof modeNow>[0]) => ['budget', 'rate'].includes(modeNow(u))
+// Whether the builds have a line of their own: the budget's, the rate's or auto's
+export const ownMode = (u: Parameters<typeof modeNow>[0]) => ['budget', 'rate', 'auto'].includes(modeNow(u))
 
 // The share of the week kept for your own work, %; null with none (workdays and share keep one)
 export const keepOf = (u: Pick<Usage, 'gate_keep'>) => u.gate_keep ?? null
@@ -87,8 +90,8 @@ const weekX = (u: Pick<Usage, 'pace_line'>, ms: number) => {
 }
 
 // The builds' line: the budget's, from [where the pace line starts, 0] up to the budget at the reset; the rate's, from
-// [where the day starts, their use then] up by the rate over a day; null in the other choices, and a rate with no pace
-// line read or no use at the day's start
+// [where the day starts, their use then] up by the rate over a day (auto: the rate usage.py says); null in the other
+// choices, and a rate with no pace line read or no use at the day's start
 export function ownLine(u: Own): OwnLine | null {
   const l = line(u)
   const mode = modeNow(u)
@@ -96,11 +99,12 @@ export function ownLine(u: Own): OwnLine | null {
     const from = u.series?.from ?? (l ? weekX(u, l.from) : null) ?? 0
     return { x0: from, y0: 0, slope: u.gate_budget / (100 - from), end: null }
   }
-  if (mode !== 'rate' || !l || u.gate_rate_from == null) return null
+  const perDay = mode === 'auto' ? u.gate_auto_rate : (u.gate_rate ?? DEFAULTS.rate)
+  if (!dayLine(mode) || !l || u.gate_rate_from == null || perDay == null) return null
   const start = dayStart(new Date(l.now), new Date(l.to))
   const x0 = weekX(u, start.getTime())!   // (their use at that start is usage.py's, up to a minute old: a minute's slip once a day)
   const next = weekX(u, dayStart(new Date(start.getTime() + 36 * 3600 * 1000), new Date(l.to)).getTime())!   // the next day: 23 to 25 h on
-  return { x0, y0: u.gate_rate_from, slope: ((u.gate_rate ?? DEFAULTS.rate) * 7) / 100, end: next }
+  return { x0, y0: u.gate_rate_from, slope: (perDay * 7) / 100, end: next }
 }
 
 // The calendar now as the builds' line reads it, in % of the week's time: the read's moment, else usage.py's whole %
@@ -110,18 +114,18 @@ const nowX = (u: Pick<Usage, 'pace_line' | 'calendar'>) => {
 }
 
 // Where the builds' line is now, % of the week ("by now they may use 13 %"); null outside budget and rate mode or with no
-// calendar read; a rate's from usage.py's words when no pace line was read
+// calendar read; a day line's (rate, auto) from usage.py's words when no pace line was read
 export function allowedOf(u: Own) {
   const [l, x] = [ownLine(u), nowX(u)]
   if (l && x != null) return lineAt(l, x)
-  return modeNow(u) === 'rate' && u.gate_rate_from != null && u.gate_allowed != null ? u.gate_rate_from + u.gate_allowed : null
+  return dayLine(modeNow(u)) && u.gate_rate_from != null && u.gate_allowed != null ? u.gate_rate_from + u.gate_allowed : null
 }
 
-// The rate's day: what the builds used today and their line today, % of the week from the day's start (3 and 4 in
-// "builds used 3 % today · their line now: 4 %"); null outside rate mode or with no line read
+// The day line's day (rate, auto): what the builds used today and their line today, % of the week from the day's start
+// (3 and 4 in "builds used 3 % today · their line now: 4 %"); null in the others or with no line read
 export function todayOf(u: Own) {
   const allowed = allowedOf(u)
-  return modeNow(u) !== 'rate' || allowed == null || u.gate_rate_from == null ? null
+  return !dayLine(modeNow(u)) || allowed == null || u.gate_rate_from == null ? null
     : { own: Math.max(0, buildsOf(u) - u.gate_rate_from), allowed: allowed - u.gate_rate_from, from: u.gate_rate_from }
 }
 
@@ -132,16 +136,17 @@ export function stopWords(u: Pick<Usage, 'gate_mode' | 'gate_budget' | 'gate_kee
   return mode === 'whole' ? 'builds never wait' : mode === 'workdays' || mode === 'share' ? 'builds stop at ' + keepLine(u) + ' %' : null
 }
 
-// What the gate does now: on (the pause line or the builds' own line holds: calendar, budget, rate), where builds pause
-// (the calendar plus the points), whether that mark means anything (on, not the week's last 12 h, within the week) and
-// whether builds wait now. In budget and rate mode no pause mark: builds wait while a wait holds (usage.py) or their own
-// use is over their line now; in workdays and share while the week is over the line the share kept sets; never in whole
+// What the gate does now: on (the pause line or the builds' own line holds: calendar, budget, rate, auto), where builds
+// pause (the calendar plus the points), whether that mark means anything (on, not the week's last 12 h, within the week)
+// and whether builds wait now. In budget and rate mode no pause mark: builds wait while a wait holds (usage.py) or their
+// own use is over their line now; auto the same, or while the week is over the line the share kept sets, the last 12 h
+// no exemption; in workdays and share while the week is over that line; never in whole
 export function gateOf(u: Week) {
   const mode = modeNow(u)
-  if (mode === 'budget' || mode === 'rate') {
-    const allowed = allowedOf(u)
-    const over = !!u.gate_held || (allowed != null && buildsOf(u) > allowed)
-    return { on: true, pause: null, pauses: false, waits: !u.gate_free && over }
+  if (mode === 'budget' || mode === 'rate' || mode === 'auto') {
+    const [allowed, stop] = [allowedOf(u), mode === 'auto' ? keepLine(u) : null]
+    const over = !!u.gate_held || (allowed != null && buildsOf(u) > allowed) || (stop != null && usedOf({ week: u.week ?? 0, week_used: u.week_used }) > stop)
+    return { on: true, pause: null, pauses: false, waits: (mode === 'auto' || !u.gate_free) && over }
   }
   if (mode === 'workdays' || mode === 'share') {
     const line = keepLine(u)
@@ -244,10 +249,10 @@ export const gateSettled = () => gate.want != null && gate.written === gate.seq 
 export const pressing = () => gate.settling
 
 // The share kept for your own work under the gate's choice, % of the week; null in the others. Work days count from the
-// read to the pace line's end (none with no pace line read)
-export function keptNow(g: GateValue, u: Pick<Usage, 'pace_line'>) {
+// read to the pace line's end (none with no pace line read); auto's work day is the learned one
+export function keptNow(g: GateValue, u: Pick<Usage, 'pace_line' | 'gate_auto_day'>) {
   const l = line(u)
-  return keptOf(g.mode, g.keep, g.keepDay, l ? new Date(l.now) : null, l ? new Date(l.to) : null)
+  return keptOf(g.mode, g.keep, g.mode === 'auto' ? u.gate_auto_day ?? DEFAULTS.keepDay : g.keepDay, l ? new Date(l.now) : null, l ? new Date(l.to) : null)
 }
 
 // The board's data with the box's gate in it

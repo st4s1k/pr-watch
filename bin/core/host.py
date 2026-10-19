@@ -36,11 +36,12 @@ class Host:
     switch off or outside the working hours at `at`; a click opens `card`, core/pagelink.py, else `url`); github: gh,
     gh_text and once (core/github.py); log(state_dir, line, name="actions.log") -> one line in actions.log, or in the
     log `name` of the state folder (core/log.py); jira: login and call (core/jira.py), None where nothing reads
-    Jira."""
+    Jira; plan: plan() -> planread.read's answer, None where the real read is used (core/planread.py)."""
 
-    def __init__(self, clock, config, notify, github, log, jira=None):
+    def __init__(self, clock, config, notify, github, log, jira=None, plan=None):
         self.clock, self.config, self.notify, self.github, self.log = clock, config, notify, github, log
         self.jira: Any = jira
+        self.plan: Any = plan
         self.hooks = {point: [] for point in POINTS}
 
     def hooked(self, point):

@@ -201,7 +201,7 @@ function initialAnswers() {
     hoursOn: savedHours(c).on === true,                 // off for a new install: always working
     hoursFrom: savedHours(c).from || d.working_hours.from,   // a config from before: auto_review.hours
     hoursTo: savedHours(c).to || d.working_hours.to,
-    interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true,   // 0: manual
+    interval: c.check_interval ?? d.check_interval, autoUpdate: c.auto_update === true, usageRead: (c.usage || {}).read === true,   // interval 0: manual; the read of your plan: off
     jira: {site: c.jira_site || "", email: (S.jira || {}).email || "", token: ""}, jiraTeam: c.jira_team || "",
     jiraOn: !!c.jira_site, ticketsDir: c.tickets_dir || "",   // empty: its default
     // one switch for every watched repo; an older install that hooked a repo's folder had it on (S.oldHooks)
@@ -223,7 +223,7 @@ function buildConfig() {
   for (const k of Object.keys(c)) if (k.startsWith("_")) delete c[k];
   Object.assign(c, {
     title: a.title || d.title, github_host: a.host, me: a.me, check_interval: a.interval === "" ? d.check_interval : a.interval === "?" ? "?" : Number(a.interval),   // "?": Install says why
-    notifications: a.notifications, auto_update: a.autoUpdate, session_list: a.sessionList,
+    notifications: a.notifications, auto_update: a.autoUpdate, session_list: a.sessionList, usage: Object.assign({}, c.usage, {read: a.usageRead}),
     jira_site: a.jiraOn ? (a.jira.site || "").replace(/\/$/, "") : "", jira_team: (a.jiraTeam || "").trim(),
     tickets_dir: (a.ticketsDir || "").trim() || d.tickets_dir,
     auto_review: Object.assign({}, c.auto_review, {enabled: a.autoReview,   // keys this page does not ask (background, ...) stay
@@ -531,7 +531,7 @@ function stepOptions() {
       `Needs Claude Code and tmux (step ${at(stepCheck) + 1}) and the review skills (step ${at(stepExtras) + 1}).`)}
     ${sw("oApprove", a.autoApprove, "Auto approve when nothing is outstanding", "Only for PRs a rule gives Full review: by default reviews leave comments only. Off (manual approve): you stay the one who signs off. A review that finds nothing outstanding says so, and its card waits under Ready for your approval with an Approve button. On: the review approves by itself.",
       a.rules.length ? "Rules from your team: " + a.rules.map(ruleSaid).join("; ") + ". ⚙ Settings → Rules changes them." : "")}
-    ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}`;
+    ${sw("oUpdate", a.autoUpdate, "Install updates automatically", "Installs new versions by itself when it is safe; you get a notification with what changed.")}${sw("oUsage", a.usageRead, "Read my plan's usage from Anthropic", "With your Claude Code login on this Mac, the numbers /usage shows; read only, nothing sent anywhere else, only the numbers kept here.")}`;
   const hours = S.defaults.working_hours;
   $("oAutoMore").innerHTML = `<label>up to <input id="maxLines" type="number" min="1" placeholder="any" value="${esc(a.maxLines)}"> lines</label>
     <label><input id="maxPerDay" type="number" min="1" placeholder="any" value="${esc(a.maxPerDay)}"> a day</label>
@@ -542,7 +542,7 @@ function stepOptions() {
   $("title").oninput = e => a.title = e.target.value;
   $("oNotify").onchange = e => a.notifications = e.target.checked;
   $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = skillsFor(a.autoReview); };
-  $("oUpdate").onchange = e => a.autoUpdate = e.target.checked;
+  $("oUpdate").onchange = e => a.autoUpdate = e.target.checked; $("oUsage").onchange = e => a.usageRead = e.target.checked;
   $("oApprove").onchange = e => a.autoApprove = e.target.checked;
   $("interval").oninput = () => { a.interval = timeField.seconds($("interval")); intervalRule(); };
   intervalRule();

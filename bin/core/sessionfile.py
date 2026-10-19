@@ -26,6 +26,7 @@ DENIED = re.compile(r"Permission to use \w+\b[^\n]*?has been denied")   # Claude
 NAMED_BY = ("file_path", "path", "url", "query")   # what names a refused step other than Bash: a file, a page, a search
 MODEL = {"opus": 1.0, "fable": 1.0, "sonnet": 0.6, "haiku": 0.2}         # a model's units, of Opus's
 TALLIED: Dict[str, Any] = {}                           # path -> ((size, mtime), tally): a log read once per change
+REPLIED: Dict[str, Any] = {}                           # path -> ((size, mtime), replies): the same
 ASKED: Dict[str, Any] = {}                             # path -> ((size, mtime), question): the same
 LAST_TURN = 524288                                     # bytes of the log's end read for its last words
 QUEUED = "queued_command"                              # Claude Code's entry for a message typed while it was busy
@@ -162,15 +163,32 @@ def tally(path: Optional[str]) -> Optional[Dict[str, Any]]:
 
 def counted(path: str) -> Dict[str, Any]:
     """tally() of the log at `path`, read now."""
-    actions, total, replies = 0, 0.0, set()
-    for entry, content in blocks(path, ('"tool_use"', '"usage"')):
-        actions += sum(1 for block in content if block.get("type") == "tool_use")
+    actions = sum(1 for _, content in blocks(path, ('"tool_use"',)) for block in content
+                  if block.get("type") == "tool_use")
+    return {"actions": actions, "units": round(sum(units_of for _, units_of in read_replies(path)))}
+
+
+def replies(path: Optional[str]) -> List[Tuple[str, float]]:
+    """[(its time, its units)] of each reply in the log at `path`, once, in order; none without a log. Read again only
+    when the log changed."""
+    return per_change(REPLIED, path, read_replies, []) or []
+
+
+def read_replies(path: str) -> List[Tuple[str, float]]:
+    """replies() of the log at `path`, read now."""
+    seen, found = set(), []
+    for entry, _ in blocks(path, ('"usage"',)):
         message = fields(entry.get("message"))
         usage, reply = message.get("usage"), (message.get("id"), entry.get("requestId"))
-        if isinstance(usage, dict) and reply not in replies:
-            replies.add(reply)
-            total += units(usage, message.get("model"))
-    return {"actions": actions, "units": round(total)}
+        if isinstance(usage, dict) and reply not in seen:
+            seen.add(reply)
+            found.append((str(entry.get("timestamp") or ""), units(usage, message.get("model"))))
+    return found
+
+
+def units_since(paths: Iterable[str], since: str) -> float:
+    """The units of every reply in the logs at `paths` from `since` (a stamp) on."""
+    return sum(used for path in paths for stamp, used in replies(path) if stamp[:19] >= since[:19])
 
 
 def question(path: Optional[str]) -> str:

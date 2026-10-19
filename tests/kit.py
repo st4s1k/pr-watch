@@ -31,16 +31,17 @@ def clocks(now, awake):
 
 class Kit(host.Host):
     """The host with core's fakes: its config is `config` over a state folder of its own (state_dir), deleted by
-    close(). jira: a fakes.Jira (its answers, its login), else one with a login and no answers."""
+    close(). jira: a fakes.Jira (its answers, its login), else one with a login and no answers. plan: the readings
+    (or planread.Unread) the host's plan gives in turn (fakes.Plan)."""
 
-    def __init__(self, at=AT, config=None, answers=None, jira=None):
+    def __init__(self, at=AT, config=None, answers=None, jira=None, plan=None):
         self.folder = tempfile.mkdtemp(prefix="kit-")
         self.state_dir = os.path.join(self.folder, "state")
         os.mkdir(self.state_dir)
         self.settings_now = dict({"title": "PR watch", "state_dir": self.state_dir}, **(config or {}))
         self.messages, self.reported, self.lines = [], [], []
         super().__init__(clock=fakes.Clock(at), config=lambda: self.settings_now, notify=self.told,
-                         github=fakes.GitHub(answers), log=self.logged, jira=jira or fakes.Jira())
+                         github=fakes.GitHub(answers), log=self.logged, jira=jira or fakes.Jira(), plan=fakes.Plan(plan))
         self.on("errors", self.taken)
 
     def plug(self, *features):

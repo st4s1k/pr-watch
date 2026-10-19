@@ -63,6 +63,8 @@ const tourSettingsChapter = (() => {
       [field("auto_review.stay_open_minutes"), "Open for questions.", "After its pass, a session stays open this long for your questions."],
       [["#modelField > .name", "#modelField > .help", "#modelField .mrow"], "Model per review.",   // its first row: all of
         "Each session's model and effort, as /model lists them."]]),             // them, taller than a phone
+    ...section("usage", "Usage.", "Your plan's use, and PR Watch's share.", [
+      [field("usage.read"), "Read your plan.", "Shows your plan's use and PR Watch's share. Asks first, keeps only numbers."]]),
     ...section("mine", "My PRs.", "How Merge merges your own PRs.", [
       [field("auto_merge.method"), "Merge my PRs with.", "How Merge merges your approved, green PRs: Squash, Merge commit or Rebase."]]),
     ...section("tickets", "Tickets.", "Your instructions, Jira moves, testing statuses and sessions at once.", [

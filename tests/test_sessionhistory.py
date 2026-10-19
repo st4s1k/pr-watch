@@ -328,6 +328,21 @@ class SessionFile(Case):
         opus = 10 + 1.25 * 300 + 2 * 100 + 0.1 * 1000 + 5 * 100
         self.assertEqual(sessionfile.tally(path), {"actions": 2, "units": round(opus + 0.6 * 5000)})
 
+    def test_replies_are_each_reply_once_with_its_time(self):
+        reply = {"id": "m1", "model": "claude-opus-5-5", "usage": {"output_tokens": 100}}
+        path = self.log({"type": "assistant", "requestId": "r1", "timestamp": "2026-10-06T10:00:00.000Z",
+                         "message": dict(reply, content=[{"type": "tool_use", "id": "t1"}])},
+                        {"type": "assistant", "requestId": "r1", "timestamp": "2026-10-06T10:00:01.000Z",
+                         "message": dict(reply, content=[{"type": "text", "text": "x"}])},
+                        {"type": "assistant", "requestId": "r2", "timestamp": "2026-10-06T11:00:00.000Z",
+                         "message": {"id": "m2", "model": "claude-sonnet-5-5", "usage": {"output_tokens": 1000},
+                                     "content": []}})
+        self.assertEqual(sessionfile.replies(path), [("2026-10-06T10:00:00.000Z", 500.0),
+                                                     ("2026-10-06T11:00:00.000Z", 3000.0)])
+        self.assertEqual(sessionfile.units_since([path, os.path.join(self.state, "gone.jsonl")],
+                                                 "2026-10-06T10:30:00Z"), 3000.0)
+        self.assertEqual(sessionfile.tally(path)["units"], 3500)
+
     def test_no_log_no_tally(self):
         self.assertIsNone(sessionfile.tally(None))
         self.assertIsNone(sessionfile.tally(os.path.join(self.state, "gone.jsonl")))

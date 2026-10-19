@@ -3666,7 +3666,7 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
-                         ["General", "GitHub", "Checking", "Automation", "Reviews", "My PRs", "Tickets", "Repos & rules",
+                         ["General", "GitHub", "Checking", "Automation", "Reviews", "Usage", "My PRs", "Tickets", "Repos & rules",
                           "Jira", "Updates", "Claude Code", "Phone", "Advanced"])
         self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
                          "1 session at once", "what the section holds (ui/settingssum/)")
@@ -3689,6 +3689,7 @@ class Pages(unittest.TestCase):
                         "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
+            "usage": ["usage.read"],
             "mine": ["auto_merge.method"],
             "tickets": ["instrField", "tickets.jira_moves.start.status", "tickets.testing_statuses", "tickets.at_once",
                         "mySessionField"],
@@ -3723,6 +3724,20 @@ class Pages(unittest.TestCase):
             page.js(f"location.hash = {json.dumps(link)}; 0")
             page.wait(f"{opened} && cfgDrawn && document.getElementById('sec_{section}').classList.contains('on')")
             page.wait(f"document.activeElement.id === {json.dumps(focus)}")
+        self.assertEqual(page.errors(), [])
+
+    def test_usage_tab_asks_before_any_read(self):
+        """Settings › Usage: the read of your plan is off on a new install, its consent line is shown, and the tab says
+        only what PR Watch used here, with how to see it in % (the plan is not read)."""
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        page.click('#cfgNav [data-sec="usage"]')
+        page.wait("!!document.querySelector('#sec_usage .usetab .big')")
+        field = "document.getElementById('f_usage_read')"
+        self.assertFalse(page.js(f"{field}.checked"), "off until you turn it on")
+        self.assertIn("only the numbers kept here", page.js(f"{field}.closest('.field').querySelector('.help').textContent"))
+        self.assertIn("Turn on the read to see your plan", page.js("document.querySelector('#sec_usage .usetab').textContent"))
         self.assertEqual(page.errors(), [])
 
     def test_settings_search_dots_and_a_problem_in_another_section(self):
@@ -10396,10 +10411,10 @@ class Pictures(unittest.TestCase):
         for name in ("cards", "my-prs", "review-queue", "repos", "recent"):   # the part alone, as the page draws it
             width, height = taken.pop(f"{name}.png")
             self.assertEqual((300 <= width < 1240, height >= 80), (True, True), (name, width, height))
-        with open(os.path.join(REPO, "dashboard", "index.html")) as source:
+        with open(os.path.join(REPO, "dashboard", "ui", "settingssections", "settingssections.js")) as source:
             listed = source.read().split("const SECTIONS = [", 1)[1].split("];", 1)[0]
         sections = re.findall(r'^  \["\w+", "([^"]+)", "', listed, flags=re.M)
-        self.assertEqual(len(sections), 12)
+        self.assertEqual(len(sections), 14)
         for name in sections + ["new rule"]:            # each section of Settings, the whole of it: Reviews is long
             folder = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
             width, height = taken.pop(f"settings-{folder}.png")

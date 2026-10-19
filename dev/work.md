@@ -10,17 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queues are groomed each time an item is added: Queue and Bugs together, the tools' queue only when a tool item is added.** *(M · behaviour)* The maintainer, 2026-10-19: "groom the queues every time a new item is added, build and bugs go together, tools are another thing, groom it only when a tool item is added to the queue". Today one groom session runs once a day from the feature runner only (runner/ts/groom.ts groomDay, state/.groomed) over every list at once, and it checks only shipped or duplicated.
-   Expected:
-   - An apply that adds at least one item to WORK.md's Queue or Bugs (either runner's inbox apply, inbox.ts: "queued …", or queue-add.py) starts one groom session over the Queue, the Bugs and Waiting for the maintainer, with the inbox's pending items. One session per apply pass, however many items it added; the new items are named in its prompt and read first. Only one such session at a time across the feature and bug runners (a lock in state/); an add while one runs starts one more after it, never two.
-   - An apply that adds an item to the tools' work.md (the tools runner's inbox apply) starts one groom session over the tools' queue only. Adds to Queue or Bugs never groom the tools' queue, and a tool item never grooms Queue or Bugs.
-   - The groom checks what grooming means here (memory grooming-means): each item against DECISIONS.md and the newest decisions, and the new items against every other item. Shipped or duplicated and proven: dropped as today (groom.py drop). Contradicting a decision, or two items to merge: groom.py ask, with the decision or the other item named. Never reorders or rewrites; the order stays groom.py's.
-   - The daily run goes (state/.groomed kept only as the last groom's time for the board). The removals and drops of a groom do not start another groom.
-   - Each groom says in queue.log what started it ("groom: 2 added to Bugs") and its cost in units, as builds do.
-   Where: runner/ts/groom.ts and groomworld.mjs, runner/ts/inbox.ts (who added what), buildloop.ts and the bug and tools loops, queue-add.py, dev/README.md's grooming paragraph.
-   Test first: an apply that adds one bug starts one groom of Queue+Bugs and none of the tools; two adds in one pass start one; a tool item starts one tools groom and none of Queue+Bugs; an apply that only drops or reorders starts none; a second add while a groom runs waits for it.
-   Confirmed: the maintainer's words above, 2026-10-19.
-2. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
+1. **Builds may use: one dropdown holds every usage control, each choice in plain words with what it does now.** *(L · feature)*
    The maintainer, 2026-10-15: "maybe a dropdown with usage modes, we already have some, let's structure and put them
    together somehow beautifully", "we have different modes of usage control"; to two stacked dropdowns (mockups/
    usage-modes, A): "I don't understand how to use it"; then "yes" to one sentence, mockups/usage-onemode (C).
@@ -49,7 +39,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Keep.tsx (goes), Budget.tsx, gatebox.tsx, input.ts, reader/usage.ts. Tests first: test_usagegate.py per choice
    (workdays: Thu 17:00 → 16, Fri → 8, Sat → 0, Mon 07:00 before the reset → 0, Mon 09:00 after it → 40) and the
    board's row and menu tests. Docs: dev/README.md's usage gate, specs/devboard.md's Usage card. Board version: minor.
-3. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+2. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
    The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
    then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
    mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
@@ -1087,3 +1077,11 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   when the build is live with a clone wait: once the clone's main holds what GitHub's main has, the Live line says "goes
   live at the runner's next look" and the title line "waits for the runner". The runner's own note still wins once it
   writes one. The board reloads by itself.
+- **The queues are groomed each time an item is added: Queue and Bugs together, the tools' queue only when a tool item
+  is added.** *(M · behaviour)* 1a0eecc: A groom session now starts after each add instead of once a day. A pass that
+  adds items to the Queue or Bugs starts one session over the Queue, the Bugs and Waiting (the feature and bug runners
+  share one at a time); an add to the tools' work.md starts one over the tools' queue only. The session reads the new
+  items first, checks every item against the decisions, drops what it proves shipped or duplicated and asks about the
+  rest, naming the decision or the other item. queue.log says what started it ("groom: 2 added to Bugs"). A removal or a
+  reorder starts none, and a session cut by the usage limit is tried again at the next pass. Live at the runners'
+  restart; the dev board reloads by itself.

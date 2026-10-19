@@ -309,6 +309,12 @@ Nothing else is written anywhere.
 - **A question to someone outside GitHub sets the wait mark.** Ask the architect, or anyone on Slack or Jira: run
   `$CTL wait <repo> <pr> "<who>" "<what>"` at once, and `$CTL unwait <repo> <pr>` when the answer is in. PR Watch's
   ready check reads it. Why: the maintainer, 2026-10-19: "nothing to discuss with architector" before a PR is ready.
+- **A turn that ends with work going or waiting says so.** A run, another session, a push, an answer, a lock:
+  `$CTL now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
+  go together; leave both out when nothing waits), and `$CTL now <KEY or repo pr> --clear` when it is over. Your
+  card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the
+  maintainer, 2026-10-19, on a session whose window said it waited for another session's Maven and the page said
+  nothing: "it's not about maven even, should be a generalized fix".
 - **A long wait in your turn hides PR Watch's next message.** A CI run, a teammate, a rebase check: start a background
   agent (the Agent tool) that waits and reports, then end your turn, so your user's answer lands at once. Why: the
   maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to

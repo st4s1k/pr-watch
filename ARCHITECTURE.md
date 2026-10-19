@@ -290,6 +290,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/needsyou.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/netpasses.py` | `bin/netpause/` | the network pause, the rest |
 | `bin/newerreview.py` | `bin/reviews/` | reviews, the rest |
+| `bin/nowhook.py` | `bin/devsession/` | the dev session |
+| `bin/nowlines.py` | `bin/devsession/` | the dev session |
 | `bin/owners.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/passapproval.py` | `bin/reviews/` | reviews, the rest |
 | `bin/passfolder.py` | `bin/reviews/` | reviews, the rest |
@@ -342,6 +344,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
 | `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
+| `bin/sessionnow.py` | `bin/devsession/` | the dev session |
 | `bin/settlefinding.py` | `bin/settle/` | settle, the rest |
 | `bin/setup.py` | the host | none: it stays |
 | `bin/shortpass.py` | the host | its failing-check kind with failing checks, the rest; its old names with reviews into a plugin, part 2 |

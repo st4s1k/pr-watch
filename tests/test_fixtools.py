@@ -31,7 +31,7 @@ DEV = "/Users/me/state/checkouts/.dev"
 BRANCH, OLD = "feature/ABC-121-retry", "1" * 40
 # the pr-watch-ctl.sh words pr-fix answers with (its "Your commands"), and only these: the maintainer, 2026-10-13
 PR_FIX_WORDS = ("ack", "not-mine", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
-                "report")
+                "report", "now")
 # each with what pr-fix gives it
 PR_FIX_ANSWERS = ("ack api 199", 'not-mine api 199 "another story"', 'reply api 199 f1 "Fixed." --folder /x',
                   'comment api 199 c4711 fixed "renamed" --reply "Done." --folder /x',

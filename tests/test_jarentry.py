@@ -145,7 +145,7 @@ class Lists(unittest.TestCase):
         private = " ".join(selfreview.prompt({"state_dir": "/s"}, API, 91, SESSION, "pr-watch-api-91", 30, 30,
                                              APP).split())
         self.assertIn(f"{jar} <jar> [<entry>] (a file inside a dependency jar in ~/.m2/repository", review)
-        self.assertIn(f"a file inside a dependency jar in ~/.m2/repository through {jar} <jar> [<entry>]", private)
+        self.assertIn(f"a file in a jar in ~/.m2/repository through {jar} <jar> [<entry>]", private)
 
 
 if __name__ == "__main__":

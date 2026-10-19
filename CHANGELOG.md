@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the private review's jar line
+
+- **Fixed** Nothing changes for you, only a test. `test_both_prompts_name_it_as_the_list_spells_it` failed since
+  v1.180.0 because the private review's prompt says "a file in a jar" and the test still looked for the older words.
+  It now looks for the words the prompt has.
+
 ## v1.192.8 · 2026-10-19
 
 ### Fixed a failing test of the architecture counts

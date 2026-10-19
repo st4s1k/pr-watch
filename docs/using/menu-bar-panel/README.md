@@ -36,7 +36,7 @@ A click on the icon opens it, in your theme, on the Space you are on (also over 
   "Paused · can't reach GitHub since 12:36" (the menu-bar icon dims, as in Manual; both once the drop has lasted a
   minute, a shorter one shows nothing), "Can't reach …", in full, on a second line when long (the dot stays on the first line). As the panel opens it says "Updating…" until fresh data comes (3 s at most),
   never an old "data from".
-- **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some have open findings). A click
+- **Four counts**: **your turn**, **reviewing**, **queued**, **my PRs** (blue while some need you). A click
   on one shows its PRs under it; it opens nothing.
 - **One line a PR**: repo, title, and its number, failing check, step ("step 3/6"), place ("starting" while a free
   worker takes it, "next", "2nd") or the state of its private review ("2 findings", "behind main", "test failed" while a check GitHub requires

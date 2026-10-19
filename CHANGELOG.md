@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs' tab badge counts the PRs that need you
+
+- **Fixed** The My PRs tab's number and the menu-bar panel's count now match the card's "need you" count. Before, the tab
+  counted only PRs with open findings, so it said 2 while the card said 3 with a failing check and conflicts.
+
 ## v1.193.1 · 2026-10-19
 
 ### A review that is still working is not shown as waiting for your answer

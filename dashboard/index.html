@@ -1180,7 +1180,7 @@ function lightCard() {                                  // #api/209, #my-prs/api
 const reviewMinePending = new Set(), reviewMineSaid = {};   // "api#199": Queuing…; why its Review now did not start it
 const fixedShown = new Set();                           // "api#199 <head>": its Fixed since list opened; a new head starts folded
 function anyOpen(r) { return !!r && (r.findings || []).some(f => !f.mark); }   // a review with a finding not marked yet
-function withFindings() { return (state.myPrs || []).filter(p => p.current && anyOpen(p.review) || teamUi.open(p).length).length; }  // tab badge
+function withFindings() { return (state.myPrs || []).filter(p => mineState(p).needs).length; }  // tab badge and panel: the PRs the band's "need you" counts
 // one colour and one word per state, on the card's edge and first line; what needs you first (the maintainer: "myprs
 // are too crammed, it's blending everything together color-wise as well"); a failing check colours it (ui/ci/)
 function mineState(pr) { return waitMark.over(pr, ciRunning.over(pr, ownerUi.over(pr, ciUi.over(pr, teamUi.over(pr, mineReviewState(pr)))))); }   // teammates' say: ui/teamcomments/; a story's wait mark over all: ui/waitmark/

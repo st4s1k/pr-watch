@@ -161,7 +161,7 @@ const TOUR = (() => {
             author: {login: "alex-kim", name: "Alex Kim"}})}},
     ]},
     {id: "mine", name: "My PRs", tab: ":mine", stops: [   // the page's MINE_TAB; a PR of yours, top to bottom
-      {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those with open findings."},
+      {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those that need you."},
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
       {at: `${openCard} > .top`, or: `${mineBand} > .minecard > .top`, title: "A PR of yours.",

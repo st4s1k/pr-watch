@@ -208,6 +208,12 @@ class Store(Base):
         self.assertEqual(self.cli("--clear-done"), "1")
         self.assertEqual([e["id"] for e in store.load()], ["c", "d"])
 
+    def test_clear_shown_takes_out_what_the_board_saw_finished_never_one_still_looked_at(self):
+        self.taken("a", "b")
+        self.cli("--outcome", "a", "bug", TITLE)                       # landed from the cloud: the board says fixed
+        self.assertEqual(self.cli("--clear-shown", "a", "b"), "1")
+        self.assertEqual([e["id"] for e in store.load()], ["b"])
+
 
 class Back(Base):
     def item(self, text=ITEM):

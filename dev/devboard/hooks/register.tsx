@@ -160,14 +160,18 @@ async function openSession($: EngineInterface, s: Followed) {
   }
 }
 
-// × and Clear done on the Errors card (runner/errorwatch.py --clear <id> | --clear-done): gone at once, then read again
+// × and Clear done on the Errors card (runner/errorwatch.py --clear-shown <the ids shown finished>): gone at once, then
+// read again. The ids, not --clear-done: the board also sees fixes landed from the cloud (reader/landed.ts), the store
+// does not, and its own check kept those ("Clear done" did nothing, the line came back: the maintainer, 2026-10-19)
 async function clearErrors($: EngineInterface, id: string) {
   const gone = (e: { id: string; done: boolean }) => e.done && (id === '*' || e.id === id)
+  const ids = [...new Set((board.data?.errors || []).filter(gone).map((e) => e.id))]
+  if (!ids.length) return
   if (board.data) board.data = { ...board.data, errors: (board.data.errors || []).filter((e) => !gone(e)) }
   changedByPress()
   $.ui.invalidate('ui.render')
   try {
-    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.errorwatch, ...(id === '*' ? ['--clear-done'] : ['--clear', id])],
+    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.errorwatch, '--clear-shown', ...ids],
       { cwd: board.tools, timeoutMs: 20000 })
     if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
   } catch (err) {

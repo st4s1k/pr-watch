@@ -10,24 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
-   The maintainer, 2026-10-15: "is there an auto mode as well that calculates how much to distribute in percentages",
-   then "yes" to: auto as the first choice of "Builds may use". Confirmed: "yes" (2026-10-15). The earlier auto
-   mockup (mockups/usage-auto, 2026-10-14) was set aside for the builds' budget.
-   Auto has no number box. It learns the maintainer's average work day from the last 4 weeks of logs: their own
-   sessions and PR Watch's, never the runners' (usage/builds.py tells those), in % of the week (7.6 % on 2026-10-15),
-   worked out again once a day. It keeps that × the work days left (the work days rule of "Builds may use"); the
-   rest is the builds' even line from now to the reset, as the budget's line; builds wait above it. That line is
-   item 2's shared rate line (a start point and a slope), its rate worked out: what is left over the time to the reset. The menu row:
-   "auto · keeps your 7.6 % a work day, the rest evenly"; the card's line: "you use about 7.6 % a work day · Thu, Fri
-   left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly". gate.json "mode": "auto".
-   Tests first: fixture logs give the average (weekends and runner sessions left out); the kept share by weekday;
-   the even line; a week with nothing left for builds says "builds wait until Mon 08:00".
-   Pinned: after "Builds may use: one dropdown holds every usage control"
-
-
-
-2. **Spotlight never indexes the work folders: setup.sh keeps them in pr-watch-work.noindex, with pr-watch-work a link to it.** *(S · behaviour)* The maintainer, 2026-10-19: "yes" to "the test run's throwaway copies in one folder that Spotlight skips". Seen that day: the disk at about 9,000 reads and writes a second (590 MB/s), fseventsd at 100 % and 11 Spotlight workers indexing the builds' and tests' files; a new Claude session's start waited 4 min on writing ~/.claude.json (170 KB), so no Claude session took keys for minutes, in any folder. Spotlight skips any folder whose name ends in .noindex (no root, no System Settings).
+1. **Spotlight never indexes the work folders: setup.sh keeps them in pr-watch-work.noindex, with pr-watch-work a link to it.** *(S · behaviour)* The maintainer, 2026-10-19: "yes" to "the test run's throwaway copies in one folder that Spotlight skips". Seen that day: the disk at about 9,000 reads and writes a second (590 MB/s), fseventsd at 100 % and 11 Spotlight workers indexing the builds' and tests' files; a new Claude session's start waited 4 min on writing ~/.claude.json (170 KB), so no Claude session took keys for minutes, in any folder. Spotlight skips any folder whose name ends in .noindex (no root, no System Settings).
    Confirmed: "3 yes" (2026-10-19, to: the test run should keep its throwaway copies in one folder that Spotlight skips).
    Expected:
    - dev/setup.sh's work part makes the work folders inside `<clone's parent>/pr-watch-work.noindex` and `pr-watch-work` a link to it; PR_WATCH_WORK still names another place (then `<that>.noindex` and the link).
@@ -1075,3 +1058,12 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   once (budget set: budget; switch on: calendar; keep on: share; else whole). The board reloads by itself; usage.py
   reads the new mode at the next build ask. The resume line's switch is gone: the board's first write turns the resume
   line on. The "no pause from" line shows only where the last 12 h lift the gate.
+- **Builds may use: an "auto" choice learns your work day and spreads the rest evenly to the reset.** *(M · feature)*
+  9e4e4e7: "Builds may use" has a new first choice, auto, with no number box. It learns your average work day (Mon-Fri,
+  the last 4 weeks, your own sessions and PR Watch's, never the runners'; once a day, kept in usage/usage-workday.json),
+  keeps that for each work day left, and gives the builds the rest on an even line to the reset. Builds wait above the
+  line, with no override and no last-12-h exemption; with nothing left the gate says "builds wait until Mon 08:00". The
+  menu row reads "auto · keeps your 7.6 % a work day, the rest evenly"; the card says what stays yours and what builds
+  get. The board reloads by itself; the gate changes are live at the runners' restart. Waits: the week chart's
+  next-build time does not count the kept share yet, and a runner session with an old answer file counts as yours, so
+  the average can come out high.

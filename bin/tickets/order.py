@@ -3,7 +3,10 @@ order of the kept read). A waiting subtask that another waiting one is blocked b
 loop of blocks goes by rank. A key the read no longer has goes last, in the order it waited."""
 from __future__ import annotations
 
-from tickets import search
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from tickets import search  # noqa: E402
 
 
 def ordered(keys: list, rows: list) -> list:

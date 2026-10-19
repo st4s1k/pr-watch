@@ -3282,8 +3282,7 @@ class Components(ReadOnly):
             " check's failing test (part 4)")
         self.assertEqual(page.js(f"{shown}('conflicts'))"), [["mogroup amber", "you", "You", False, None, [
             ["momk major", "f1", "majorThe timeout is not passed on.", "Client.java:12", None],
-            ["momk check-soft", "check", "lint failed", "not required", None],
-            ["momk conflict", "main", "Conflicts with main", "2 files", None]]]], "nobody told: every item yours")
+            ["momk conflict", "main", "Conflicts with main", "2 files", None]]]], "nobody told: every item yours, but a check not required (its own fold)")
         page.js("""window.view = {when: () => '23:10', seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => '3 min', local: true};
           window.ago = m => new Date(Date.now() - m * 60000).toISOString(); 0""")
         groups = page.js("""mineOwners.groups({repo: 'api', number: 9, current: true, review: {findings: ['f1', 'f2', 'f3', 'f4', 'f5', 'f6']
@@ -3319,6 +3318,26 @@ class Components(ReadOnly):
         self.assertTrue(page.js(f"(r => r.querySelector('.mowhere').getBoundingClientRect().top >= r.querySelector('.motext')"
                                 f".getBoundingClientRect().bottom - 0.5)({state}('one owner, stuck').querySelector('.morow'))"),
                         "a phone: where goes under the title")
+        self.assertEqual(page.errors(), [])
+
+    def test_you_lists_only_what_is_yours_checks_not_required_fold_and_an_unsent_item_stays_with_its_session(self):
+        """Item: "A My PRs card's "You" lists only what is yours". A failing check that is not required goes in one
+        closed fold "1 not required", never under You; a handed change whose send failed stays under its session, its
+        line saying when PR Watch sends again; with nothing left for You, the heading is gone."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        page.js("""window.view = {when: at => '12:00', seconds: at => 60, span: () => '1 min', local: true}; 0""")
+        shown = page.js("""(d => (d.innerHTML = mineGroups.html({repo: 'api', number: 107, current: true,
+            ci: {state: 'red', passed: 3, failing: [{name: 'labeler', required: false}, {name: 'trivy', required: false}]},
+            review: {findings: []}, handed: [{id: 'h1', what: 'Drop the timer', why: '', by: 'API-10-api', at: '2026-10-19T10:00:00Z', done: null}],
+            thread: {owners: {}, tell: {state: 'telling', number: 107, ticket: 'API-14', name: 'API-14-api', session: 's1', also: [],
+              told: {at: '2026-10-19T10:00:00Z', status: 'failed', notice: 'timed out', retryAt: '2026-10-19T12:40:00Z'}}}},
+            {view: {when: at => at.slice(11, 16), seconds: () => 60, span: () => '1 min', local: true}, bodies: {}}),
+            [[...d.querySelectorAll('.mogroup')].map(g => [g.dataset.group, g.querySelector('.mogh').textContent,
+               [...g.querySelectorAll('.moref')].map(e => e.textContent)]),
+             [...d.querySelectorAll('details[data-mofold^="soft"]')].map(f => [f.querySelector('summary').textContent, f.open,
+               f.querySelectorAll('.moitem').length])]))(document.createElement('div'))""")
+        self.assertEqual(shown, [[["s:API-14", "API-14 · not sent: timed out · PR Watch sends again at 12:40 · picked by PR Watch", ["h1"]]],
+                                 [["2 not required", False, 2]]])
         self.assertEqual(page.errors(), [])
 
     def test_the_gallery_shows_each_part_of_an_opened_card_in_the_spec_s_five_states(self):

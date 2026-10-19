@@ -10,7 +10,10 @@
 // was last sent. The session told heads its group with what the card's Session part said (how it got the PR, why
 // its message did not reach it; the others on the ticket: tellingUi.also()). A row whose clock differs from its
 // head's says its own ("stuck 22 min"). Groups come red first, then amber (You first), then blue. A view gives
-// {when, seconds, span}, the page's own unless given (ownerUi.view()).
+// {when, seconds, span}, the page's own unless given (ownerUi.view()). A failing check that is not required is no
+// group's: notRequired() lists them for a closed fold (the maintainer, 2026-10-19, on a "You" that held only two: "what
+// am I supposed to do"). An item told to a session whose send failed stays in its group, its head saying when PR Watch
+// sends again (told.retryAt).
 const mineOwners = (() => {
   const minutes = (o, v) => `${ownerUi.minutes(v, o.since)} min`;
   const onIt = (o, v) => `on it ${v.span(v.seconds(o.since))}`;
@@ -41,7 +44,7 @@ const mineOwners = (() => {
   ];
 
   function toldWords(t, v) {                            // the session told, with no answer on any item yet
-    return tellingUi.untold(t) ? tellingUi.status(t) : t.told ? `told ${v.when(t.told.at)}`
+    return tellingUi.untold(t) ? [tellingUi.status(t), t.told.retryAt && `PR Watch sends again at ${v.when(t.told.retryAt)}`].filter(Boolean).join(" · ") : t.told ? `told ${v.when(t.told.at)}`
       : t.state === "no messaging" ? `at its next prompt on ${t.branch}` : "gets them next";
   }
   function head(g, t, v) {                              // its tone, its words, the session's facts, its row clock
@@ -58,9 +61,9 @@ const mineOwners = (() => {
 
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]
     const t = (pr.thread || {}).tell || null, owners = (pr.thread || {}).owners || {};
-    const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", takes: !!t && !!t.name && TAKES.includes(t.state)};
+    const c = {name: t && t.name ? mineSay.short(t.name, pr.repo) : "", takes: !!t && !!t.name && (TAKES.includes(t.state) || tellingUi.untold(t))};
     const found = new Map();
-    for (const i of mineItems.open(pr)) {
+    for (const i of mineItems.open(pr).filter(i => !i.soft)) {
       const o = owners[i.id] || null, g = GROUPS.find(([holds]) => holds(i, o, c))[1](i, o, c);
       if (!found.has(g.key)) found.set(g.key, Object.assign(g, {items: []}));
       found.get(g.key).items.push(Object.assign({}, i, {owner: o}));
@@ -72,7 +75,8 @@ const mineOwners = (() => {
     const rank = g => [RANK[g.tone] ?? 3, g.key === "you" ? 0 : 1];
     return shown.sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1]);
   }
+  const notRequired = pr => mineItems.open(pr).filter(i => i.soft);   // failing checks nobody needs: not yours, a fold of their own
   const told = (pr, view) => groups(pr, view).some(g => g.told);   // the session told has a group: its facts are there
 
-  return {groups, told};
+  return {groups, notRequired, told};
 })();

@@ -58,9 +58,14 @@ const mineGroups = (() => {
       list.map(i => row(pr, i, bodies, v)).join("")) : "";
   }
 
+  function notRequired(pr, list, bodies, v) {          // the failing checks not required: one closed fold, not under You
+    return list.length ? fold(`soft ${keyOf(pr)}`, `${list.length} not required`, list.map(i => row(pr, i, bodies, v)).join("")) : "";
+  }
+
   function html(pr, {view = ownerUi.view(), bodies = BODIES} = {}) {   // the Open part's body; "" with nothing open or settled
-    const groups = mineOwners.groups(pr, view), done = mineItems.settled(pr);
-    return groups.length || done.length ? groups.map(g => group(pr, g, bodies, view)).join("") + settled(pr, done, bodies, view) : "";
+    const groups = mineOwners.groups(pr, view), soft = mineOwners.notRequired(pr), done = mineItems.settled(pr);
+    return groups.length || soft.length || done.length
+      ? groups.map(g => group(pr, g, bodies, view)).join("") + notRequired(pr, soft, bodies, view) + settled(pr, done, bodies, view) : "";
   }
 
   function toggle(item) {                               // a row opens or folds; opened, a long fix is measured (foldUi)

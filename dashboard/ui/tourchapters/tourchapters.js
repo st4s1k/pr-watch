@@ -174,7 +174,7 @@ const TOUR = (() => {
         text: "Each part starts with its name: Waits, Branch, Open, Checks, Merge and Review.", example: opened},
       {at: partOf("open"), title: "Open.", text: "Each open item, one row. A row opens to its replies, menu and fix.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mogroup:first-child > .mogh`, title: "Who has it.",   // ui/mineopen/
-        text: "One group per owner: a session, the review or you. Red means stuck.", example: opened},
+        text: "One group per owner: a session, the review or you. Red means stuck. Checks not required fold away.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mofold > summary`, title: "Settled.",
         text: "Items fixed or set aside, in one line. Click it to see them.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "How its checks on GitHub went. A failed one is also an open item.", example: opened},

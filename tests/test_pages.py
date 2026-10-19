@@ -707,7 +707,7 @@ class Pages(unittest.TestCase):
         self.assertEqual({tuple(line) for line in page.js(lines)}, {(False, False, "")})
         page.js("$('f_auto_review_enabled').click(); 0")
         self.assertEqual({tuple(line) for line in page.js(lines)},
-                         {(True, True, "Automatic review is off for all repos: turn it on in Reviews to use this repo's switch")})
+                         {(True, True, "Automatic review is off for all repos: turn it on in Automation to use this repo's switch")})
         page.js("$('f_auto_review_enabled').click(); 0")
         self.assertEqual({tuple(line) for line in page.js(lines)}, {(False, False, "")}, "on again: as they were")
         self.assertEqual(page.errors(), [])
@@ -1256,6 +1256,50 @@ class Pages(unittest.TestCase):
         page.click("[data-switch=auto-fix] + .track")
         self.assertTrue(box.wait_for(lambda: fixing() == {"on": False}))
         self.assertEqual(box.mutations(), [])
+        self.assertEqual(page.errors(), [])
+
+    def test_the_automation_tab_turns_the_keys_of_the_steppers(self):
+        """Item: "Settings has an Automation tab". Three groups, each head before its first row; a switch of the
+        tab is the same key as its stepper: Merge turned on in My PRs' flow shows on in the tab, and turned off
+        there and saved it is off in the config and in the flow."""
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.install()
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('[data-switch=auto-merge]')")
+        page.click("[data-switch=auto-merge] + .track")
+        merging = lambda: json.loads(box.read("config.json")).get("auto_merge", {}).get("on")   # noqa: E731
+        self.assertTrue(box.wait_for(merging), page.js("$('toastText').textContent"))
+        page.wait("state.autoMerge.on && !locks.size")
+        page.js("location.hash = '#settings/automation'; 0")
+        page.wait("cfgDrawn && !!document.getElementById('f_auto_merge_on')")
+        heads = "[...document.querySelectorAll('#sec_automation .agroup')].map(h => [h.textContent, h.nextElementSibling.querySelector('[data-key]').dataset.key])"
+        self.assertEqual(page.js(heads), [["Your tickets", "tickets.auto_plan"], ["Your PRs", "auto_review.mine.on"],
+                                          ["Teammates' PRs", "auto_review.enabled"]])
+        self.assertTrue(page.js("document.getElementById('f_auto_merge_on').checked"), "the stepper's flip is in the tab")
+        page.js("document.getElementById('cfgSearch').focus(); document.getElementById('cfgSearch').select()")
+        page.call("Input.insertText", {"text": "merge"})
+        self.assertEqual(page.js("[...document.querySelectorAll('#sec_automation .agroup')].filter(h => h.getClientRects().length).length"),
+                         0, "a search shows the matching rows, not the heads of the groups")
+        page.js("document.getElementById('cfgSearch').select()")
+        page.key("Backspace", 8)
+        page.click("#f_auto_merge_on + .track")
+        page.click("#cfgSave")
+        self.assertTrue(box.wait_for(lambda: merging() is False), "saved from the tab")
+        page.click("#cfgClose")
+        page.wait("!document.getElementById('settings').classList.contains('open')")
+        page.wait("!document.querySelector('[data-switch=auto-merge]').checked")
+        self.assertEqual(page.errors(), [])
+
+    def test_my_tickets_flow_names_the_first_switch_that_is_off(self):
+        """Item: "Settings has an Automation tab": the My tickets stepper says where the flow stops."""
+        page = self.page()
+        tail = lambda on, mine: page.js(f"mineFlow.tickets({on}, () => {{}}, action => !{mine}.includes(action)).tail")   # noqa: E731
+        both = "{plan: true, build: true}"
+        self.assertEqual(tail(both, "[]"), "then My PRs: Review, Fix, Push, Merge", "all on: nothing stops it")
+        self.assertEqual(tail(both, "['auto-merge']"), "then My PRs: Review, Fix, Push, Merge · stops at Merge: off")
+        self.assertEqual(tail("{build: true}", "[]"), "then My PRs: Review, Fix, Push, Merge · stops at Plan: off")
+        self.assertEqual(tail(both, "['auto-fix']"), "then My PRs: Review, Fix, Push, Merge · stops at Fix: off")
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_auto_rebase_switch_next_to_the_title_and_what_it_did_on_the_card(self):
@@ -3521,10 +3565,12 @@ class Pages(unittest.TestCase):
         page.click("#gearBtn")
         page.wait("cfgDrawn && !!document.getElementById('f_title')")
         self.assertEqual(page.js("[...document.querySelectorAll('#cfgNav [data-sec] .nm')].map(n => n.textContent)"),
-                         ["General", "GitHub", "Checking", "Reviews", "My PRs", "Tickets", "Repos & rules", "Jira",
-                          "Updates", "Claude Code", "Phone", "Advanced"])
+                         ["General", "GitHub", "Checking", "Automation", "Reviews", "My PRs", "Tickets", "Repos & rules",
+                          "Jira", "Updates", "Claude Code", "Phone", "Advanced"])
         self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
                          "1 session at once", "what the section holds (ui/settingssum/)")
+        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"automation\"] .sum').textContent"), "12 of 17 on")
+        self.assertRegex(page.js("document.querySelector('#cfgNav [data-sec=\"reviews\"] .sum').textContent"), r" · 1 \+ 1 workers$")
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
         self.assertEqual(layout, {
@@ -3532,14 +3578,17 @@ class Pages(unittest.TestCase):
             "github": ["github_host", "me", "checkField"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
-            "reviews": ["auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks", "auto_rebase.on", "auto_review.mine.on", "review_level", "auto_review.max_lines", "auto_review.max_per_day",
+            "automation": ["tickets.auto_plan", "tickets.auto_build", "tickets.in_progress_at_start", "tickets.ask_reviewers",
+                           "auto_review.mine.on", "auto_fix.on", "auto_fix.new_prs", "auto_push.on", "post_every_reply.on",
+                           "ask_again.on", "auto_rebase.on", "solve_conflicts.on", "auto_merge.on",
+                           "auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks"],
+            "reviews": ["review_level", "auto_review.max_lines", "auto_review.max_per_day",
                         "auto_review.quiet_minutes", "auto_review.max_wait", "auto_review.at_once.prs",
                         "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
-            "mine": ["auto_fix.new_prs", "solve_conflicts.on", "ask_again.on", "post_every_reply.on", "auto_merge.method"],
-            "tickets": ["instrField", "tickets.in_progress_at_start", "tickets.ask_reviewers", "tickets.testing_statuses",
-                        "tickets.at_once", "mySessionField"],
+            "mine": ["auto_merge.method"],
+            "tickets": ["instrField", "tickets.testing_statuses", "tickets.at_once", "mySessionField"],
             "repos": ["repoField", "reference_repos", "rulesField"],
             "jira": ["jira_site", "jira_team", "tickets_dir"],
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
@@ -3556,10 +3605,10 @@ class Pages(unittest.TestCase):
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
         self.assertEqual([page.js(shown), page.js(current)], [["general"], ["general"]])
-        page.click('#cfgNav [data-sec="reviews"]')
-        self.assertEqual([page.js(shown), page.js(current)], [["reviews"], ["reviews"]])
+        page.click('#cfgNav [data-sec="automation"]')
+        self.assertEqual([page.js(shown), page.js(current)], [["automation"], ["automation"]])
         help_line = "(h => [h.firstChild.textContent.trim(), h.querySelector('.hmore').hidden, h.querySelector('.more').textContent])(document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.help'))"
-        self.assertEqual(page.js(help_line), ["A coding-agent session reviews new events by itself.", True, "More"])
+        self.assertEqual(page.js(help_line), ["A new PR or push of a teammate's gets a review by itself.", True, "More"])
         page.click(".field:has(#f_auto_review_enabled) .more")
         self.assertEqual(page.js(help_line)[1:], [False, "Less"], "the rest, in place")
         self.assertIn("Off: you only get notified", page.js("document.getElementById('f_auto_review_enabled').closest('.field').querySelector('.hmore').textContent"))

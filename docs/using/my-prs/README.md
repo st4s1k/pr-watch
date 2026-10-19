@@ -120,7 +120,7 @@ row, its name after its switch; every phone keeps the row.
   edit of its title or description, once you stop. An edit alone gets a short pass on the title and description: it
   checks what they claim, and the code's findings stay as they are. It runs in the My PRs queue, its own number at
   once, within the size and daily limits.
-- **Review**, the flow's first step (Auto review for My PRs; on by default; also in Settings → Reviews, and
+- **Review**, the flow's first step (Auto review for My PRs; on by default; also in Settings → Automation, and
   as **Auto-review my PRs** in the menu-bar panel), turns that off for your PRs alone: no private review starts by
   itself, the ones in the queue leave it at once, and a running one goes on. **Review now** on a card still runs one.
   On again, each PR of yours new or pushed meanwhile goes in the queue at the next check. Automatic review off stops
@@ -236,7 +236,7 @@ row, its name after its switch; every phone keeps the row.
 - A reply your session drafted (its `--reply`, optional) waits under its comment with **Post** (for a fix, once the fix
   is pushed): one click posts it on GitHub in your name, in the comment's thread, once. With **Auto-push** on, your
   session posts a fix's reply itself once its push is seen, by the same path (`pr-watch-ctl.sh post-replies <repo>
-  <pr>`). With **Post every reply** on (Settings → My PRs, on by default) a *"not changed"* reply goes up the same way:
+  <pr>`). With **Post every reply** on (Settings → Automation, on by default) a *"not changed"* reply goes up the same way:
   after the push, or at once when no push is due. That comment then shows *"waits for lena to read your reply"*, and
   **Merge** waits until lena replies, resolves the thread or approves after your reply; an approving review's note holds
   nothing. Off, a *"not changed"* reply goes up only on your click. A reply of yours in the thread on GitHub, or the
@@ -273,7 +273,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
 
 - **Fix**, the flow's second step (Enable Auto-fix; on by default; `auto_fix.on`), sends nothing
   itself: on, each card with open findings gets its own **Auto-fix** switch, at the left of its bar. A new PR of yours
-  starts with it on, the moment PR Watch first sees it, while **New PRs start with Fix on** is on (Settings → My PRs,
+  starts with it on, the moment PR Watch first sees it, while **New PRs start with Fix on** is on (Settings → Automation,
   on by default): the PR your ticket's session opens is fixed and pushed with nobody pressing anything. A PR you turn
   off stays off. One that is on stays there, also with nothing open, until you turn it off (kept in the state folder,
   `autofix.json`). The **?** after a card's switch, or a flow step's name, says what it does on and off, and its
@@ -499,11 +499,11 @@ rebase of it that skipped stays red. A base branch no open PR has is named in re
 cut, whole in its hover).
 
 - **Suggested resolution**: when main moves and the branch conflicts with it, a short pass reads both sides and
-  writes, per file, what each changed and a suggested resolution, under the red line (Settings → Reviews: Suggest
-  how to resolve conflicts with main, on by default). Only here: nothing goes to GitHub. Once per conflict; it goes
+  writes, per file, what each changed and a suggested resolution, under the red line (Settings → Automation: Suggest
+  how to resolve conflicts, on by default). Only here: nothing goes to GitHub. Once per conflict; it goes
   when the conflict does. Copy as prompt adds it.
 - **Solve** on the conflict's row sends it to the PR's session to rebase, fix and push; with nobody on it, PR Watch's
-  own session takes it. With **Solve conflicts by itself** on (Settings → My PRs, on by default) PR Watch presses it
+  own session takes it. With **Solve conflicts by itself** on (Settings → Automation, on by default) PR Watch presses it
   for you, once per main and PR head, and Auto-rebase's skip for that conflict tells the session no second line.
 
 - Its **Copy as prompt** copies the branch's state only: *"Branch behind main: main is at a718468; the branch's base
@@ -513,7 +513,7 @@ cut, whole in its hover).
 
 ## Auto-rebase
 
-The **Auto-rebase** switch at the right of the **My PRs** title (off by default; also in Settings → Reviews, and as
+The **Auto-rebase** switch at the right of the **My PRs** title (off by default; also in Settings → Automation, and as
 **Auto-rebase my PRs** in the menu-bar panel) rebases a PR of yours that is behind main and pushes it, by itself, at
 each check: when main moves, and also one that was behind already. The cost first: every push reruns CI, and where
 the repo dismisses approvals on push, it drops them. It is one switch for every repo, with none per repo: it only
@@ -629,7 +629,7 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   *"waits for checks"* (also right after Auto-rebase pushed it), *"waits for a compare with main"* (no Stale main check,
   and PR Watch could not compare it with main yet), *"waits for GitHub to check it merges"*.
 - **Asked again.** A push that loses someone's approval or change request asks them to review again on GitHub,
-  once per push, after their comments are answered ([Ask again after fixes](../../configuration/my-prs/README.md#ask-again-after-fixes)).
+  once per push, after their comments are answered ([Ask again after fixes](../../configuration/automation/README.md#ask-again-after-fixes)).
   A push that only rebased loses nothing.
 - **Held.** While its story waits for someone ([above](#waits-for-someone)), the card says *"held: waits for
   Lena"*, in amber, before anything else.

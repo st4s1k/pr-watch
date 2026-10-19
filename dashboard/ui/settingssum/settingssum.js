@@ -8,12 +8,14 @@ const settingsSummary = (() => {
     const every = (key, off) => { const v = Number(value(key)); return v === 0 ? off : "every " + timeText(v); };
     const from = value("working_hours.from"), to = value("working_hours.to");
     const hours = !value("working_hours.on") ? "working hours off" : from === to ? "all day" : `${from}–${to}`;
+    const level = ((rules.review_level || {}).choices || []).find(([v]) => v === value("review_level"));
     const method = ((rules["auto_merge.method"] || {}).choices || []).find(([v]) => v === value("auto_merge.method"));
     return {
       general: value("title") || "title, theme",
       github: [value("me"), value("github_host")].filter(Boolean).join(" · ") || "host, login",
       checking: [every("check_interval", "manual"), hours].join(" · "),
-      reviews: [value("auto_review.enabled") ? "automatic" : "manual only", value("auto_approve") ? "auto approve" : "manual approve"].join(" · "),
+      automation: `${automationSettings.FIELDS.filter(([key]) => value(key)).length} of ${automationSettings.FIELDS.length} on`,
+      reviews: [(level || ["", "Default"])[1], `${value("auto_review.at_once.prs")} + ${value("auto_review.at_once.mine")} workers`].join(" · "),
       mine: `Merge: ${(method || ["", "Squash"])[1]}`,
       tickets: `${n(Number(value("tickets.at_once")), "session")} at once`,
       repos: [n(cfg.repos.length, "repo"), n(cfg.rules.length, "rule"), n(Object.keys(cfg.groups).length, "group")].join(" · "),

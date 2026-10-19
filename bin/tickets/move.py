@@ -5,7 +5,7 @@ moves; to the transition whose target is named In Progress, else the first whose
 status category "indeterminate"). Its words stay in the start's "moved": one move per start, none for Build it, Stop,
 an ended session or a Resume of a start that moved. A Jira call that failed keeps nothing: it shows in the Errors
 panel, and the next check tries again. PR Watch's own code makes the move, never a session or a prompt. Off with
-Settings › Tickets' In Progress when it starts (flow.moves()). A subtask of a story that is not yours (family.foreign())
+Settings › Automation's In Progress when it starts (flow.moves()). A subtask of a story that is not yours (family.foreign())
 never moves: its session goes on, but PR Watch writes nothing there. One line in actions.log (Activity)."""
 from __future__ import annotations
 

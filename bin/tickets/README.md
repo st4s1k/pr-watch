@@ -253,7 +253,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   Progress by name, else the first into "in progress"). The start keeps the words in `moved`, so it moves once: Build
   it, Stop, an ended session and a Resume move nothing. A Jira call that failed keeps nothing: it shows in the
   Errors panel, and the next check tries again. A subtask that waits moves when its own session starts.
-  Settings › Tickets' In Progress when it starts (`tickets.in_progress_at_start`, on by default) turns it off.
+  Settings › Automation's In Progress when it starts (`tickets.in_progress_at_start`, on by default) turns it off.
 - **Build it** shows on a plan that is ready (`planned`). It tells the session. A message that did not reach the
   session says why on the row. One Claude Code holds for your approval: the row says "Approve Build it in its
   session". A second press while the first tells is refused.
@@ -271,8 +271,8 @@ working hours only (automatic work), with a Jira login: Build, Ask for reviewers
 to the Errors panel, and the others still run).
 The switches are the stepper at the top of the tab (`dashboard/ui/mineflow/`, the tab's answer's `"flow"`:
 `flow.switches()`); the page turns one as My PRs' are turned (`pr-watch-ctl.sh ticket-plan-on`, …: `prwatch.py
-set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. Sessions at once and In Progress
-when it starts (`flow.moves()`) are in Settings › Tickets; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
+set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log. Sessions at once is in Settings
+› Tickets, and In Progress when it starts (`flow.moves()`) and Ask for reviewers are in Settings › Automation; their rules are `RULES` (`flow.RULES`, in `bin/setup.py`'s), checked as you type and by Save.
 
 - **Plan** (`auto_plan`, `autoplan.py`): PR Watch starts its session by itself, as Start does, on each story, and
   each ticket of its own, with a To Do ticket of your active sprints that nobody is on and that no open "is blocked
@@ -297,7 +297,7 @@ when it starts (`flow.moves()`) are in Settings › Tickets; their rules are `RU
   first check inside them that saw it wait, the start's `waitFrom`) it turns amber, "waiting 12 min, longer than
   usual", and one Errors record per ticket says why; it goes when the build starts. A check outside the hours drops
   the count.
-- **Ask for reviewers** (`ask_reviewers`, `reviewers.py`, Settings › Tickets, on by default): the session's PR opens
+- **Ask for reviewers** (`ask_reviewers`, `reviewers.py`, Settings › Automation, on by default): the session's PR opens
   ready for review, so GitHub has asked its code owners by the check after it is first seen (the start keeps
   `prSeen`). Then it asks one recent reviewer of the repo when GitHub requested nobody (`bin/reviewask/`): once, the
   start keeps `reviewersAsked`. Never on a ticket you claimed or whose session you stopped, nor on a draft opened

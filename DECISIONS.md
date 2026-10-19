@@ -67,7 +67,7 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "when I click outside the settings popup I want to see a save button as well, cause it's a
   long settings popup ... to scroll down to the bottom and save"; 2026-10-13: "when I save, I don't want to close the
   settings window".
-- **Settings is in sections with a sidebar.** General, GitHub, Checking, Reviews, Repos & rules, Jira, Updates,
+- **Settings is in sections with a sidebar.** General, GitHub, Checking, Automation, Reviews, Repos & rules, Jira, Updates,
   Claude Code, Phone, then Advanced apart; Reference repos are in Repos & rules, under the watched repos, and Jira
   holds only the Jira site, the Jira team and the tickets folder; one section at a time, a search over all of them, one line of help per
   field with More, the Save bar pinned with the sections it changes. Below 700 px: the list of sections (each with a
@@ -77,6 +77,12 @@ shipped is in `CHANGELOG.md`.
   then (2026-10-15) "jira and references should be split, you have repo stuff in jira settings tab, move the
   references to somewhere relevant in settings"; 2026-10-13: "github settings should have a separate tab in settings"
   (GitHub holds the host, the login and Check GitHub access).
+  Automation holds every switch PR Watch turns by itself, in three groups in the order things happen (Your tickets, Your
+  PRs, Teammates' PRs), the same keys as the steppers of My tickets and My PRs (one state, two places); their numbers
+  and lists stay in Reviews, My PRs and Tickets. A switch whose item has not shipped is not shown. Why: the maintainer,
+  2026-10-13: "those flow configs can be a separate tab on settings, enabling and disabling certain automated features
+  that are default", "this doesn't mean toggles should go away in My PRs/tickets". The My tickets stepper names the
+  first switch that is off, "stops at Merge: off".
   The page grows about 2.2 KB (the component, the tour's stops): `dashboard_bytes` raised.
 - **No pill rows: pickers are compact dropdowns.** A time field is a dropdown of its presets, or a number in min or
   h; a list of names has × on each row.
@@ -649,7 +655,7 @@ shipped is in `CHANGELOG.md`.
   think the button on the card should say Auto-fix or something like that, cause Fix may imply only this round of
   issues", "can be a toggle", then "doesn't seem like the per PR card is a toggle".
 - **New PRs of yours start with Fix and Push on: the flow does not stall after the draft PR.** New PRs start with
-  Fix on (`auto_fix.new_prs`, Settings › My PRs until the Automation tab takes it; on by default): a PR of yours
+  Fix on (`auto_fix.new_prs`, Settings › Automation; on by default): a PR of yours
   first seen at a check (bin/threadcarry.py `forget`, bin/myprs/autofix.py `meet`) gets its own Auto-fix on, and its
   Auto-push is on unless turned off, so its findings, comments and failing checks reach its session with nobody
   pressing anything. Off: a new PR's Auto-fix waits for you, as before. A PR turned off by hand stays off
@@ -1293,11 +1299,11 @@ shipped is in `CHANGELOG.md`.
   makes the fixer push new code, and in a repo that keeps approvals after a push Merge merged code nobody saw; the
   same with an approval PR Watch gave by itself on a teammate's side. The maintainer: "yes, queue everything".
 - **Ask for reviewers asks one when GitHub asked nobody; a push that loses someone's review asks them again.** Two
-  switches, on by default, until the Automation tab takes them (`bin/reviewask/`). Ask for reviewers (Settings ›
-  Tickets, `tickets.ask_reviewers`): at the check after PR Watch's session's PR is first seen (GitHub has requested its
+  switches, on by default, in Settings › Automation (`bin/reviewask/`). Ask for reviewers (Settings ›
+  Automation, `tickets.ask_reviewers`): at the check after PR Watch's session's PR is first seen (GitHub has requested its
   code owners by then), when GitHub requested nobody and no person reviewed it, one person who reviewed the repo's PRs merged in
   the last 30 days is requested, in turn by login, so the next PR asks the next one; once per PR. Ask again after
-  fixes (Settings › My PRs, `ask_again.on`): at each check, inside the working hours, whoever's approval or change
+  fixes (Settings › Automation, `ask_again.on`): at each check, inside the working hours, whoever's approval or change
   request a push lost is requested again, once per push, after their comments on the card are answered. Lost reads
   as Merge reads it, one helper (automerge's `stands()`): a review given at an earlier head the head did not only
   rebase, or one GitHub dismissed at an earlier head; a head the compare cannot tell yet waits. Never a bot or you,
@@ -2535,7 +2541,7 @@ shipped is in `CHANGELOG.md`.
   The start keeps what the move did, so it moves once: Build it, Stop, an ended session and a Resume move nothing. A
   Jira call that failed keeps nothing: it shows in the Errors panel, and the next check tries again. PR Watch's own
   code makes the move, never a session, a skill or a prompt. A subtask that waits moves when its own session starts.
-  Settings › Tickets' switch In Progress when it starts (`tickets.in_progress_at_start`, on by default) turns the move
+  Settings › Automation's switch In Progress when it starts (`tickets.in_progress_at_start`, on by default) turns the move
   off. Build it only tells the session, through the messenger. The row says each state; one that could not start has
   Start, one that ended has Resume, which keeps its repo. A story's subtasks go one at a time. Start on another one,
   while the story's session runs or its draft PR is open, makes the same checks; then it waits, and its row says
@@ -3395,7 +3401,7 @@ shipped is in `CHANGELOG.md`.
   starts it. The row then says who is on it.
   Why: the maintainer, 2026-10-13: "I think your picks are reasonable" (Solve sends it to your session to rebase and
   fix). The page grows 720 bytes (the button, the row's words): `dashboard_bytes` raised by that much.
-  Then (2026-10-17) Solve conflicts by itself (`solve_conflicts.on`, Settings › My PRs, on by default): at each check,
+  Then (2026-10-17) Solve conflicts by itself (`solve_conflicts.on`, Settings › Automation, on by default): at each check,
   Solve is pressed for each PR of yours in conflict with main, once per (main, PR head), even after its change is done
   (bin/minesteps.py). Auto-rebase's skip for a conflict with main then tells the session no rebase line, as Solve's
   message says it (the gate in bin/rebasetell.py); a dirty checkout or a conflict under another PR is still told.

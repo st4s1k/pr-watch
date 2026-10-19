@@ -1,4 +1,4 @@
-// ---------- Settings → Rules, the built-in rules: the dashboard's switches and Settings › Reviews as the lowest rule
+// ---------- Settings → Rules, the built-in rules: the dashboard's switches (Settings › Automation) and Settings › Reviews as the lowest rule
 // of their kind, that cannot be removed or dragged (a lock, no ×, where the switch lives on the right). Each answers
 // the one question every rule does, how these PRs are reviewed: a repo's at the bottom of Each repo ("In trading, PRs
 // are reviewed only when you ask" while its Auto review is off), Everyone's the very last (the Automatic review switch
@@ -38,7 +38,7 @@ const ruleBuiltin = (() => {
         + word("level", everyone, rulesList.LEVELS, "How PRs are reviewed")
         + Object.keys(words).map(key => ` <span class="rr-opt">· ${esc(words[key][0])} `   // wraps with its word
           + word(key, state[key] ? "on" : "off", [["on", words[key][1]], ["off", words[key][2]]], words[key][3]) + "</span>").join(""),
-        (told.everyone || {}).note, "Automatic review switch · Settings › Reviews"),
+        (told.everyone || {}).note, "Automatic review switch · Settings › Automation"),
     };
   }
 

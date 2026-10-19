@@ -348,6 +348,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
 | `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
+| `bin/sessionlive.py` | `bin/devsession/` | the dev session |
 | `bin/sessionnow.py` | `bin/devsession/` | the dev session |
 | `bin/settlefinding.py` | `bin/settle/` | settle, the rest |
 | `bin/setup.py` | the host | none: it stays |

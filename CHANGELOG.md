@@ -8,6 +8,10 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Each PR Watch session shows live on its card what it does and what it waits for
+- **Added** Each PR Watch session now has one line. It is on its PR's opened card, in a new **Sessions** part, and under its row on My tickets. It says working or idle, what the session waits for and since when, and its background runs with how long each has run. For example "Implementing · idle · waits for Fixing #108's test run · since 13:45". PR Watch reads it each check from Claude Code's session list, the session's log and the line the session set with `pr-watch-ctl.sh now`. A session that set no line says only what is read.
+- **Fixed** A review that is working no longer shows "may be waiting for your answer". The card shows it only while the review's window holds a prompt.
+
 ### A handed change is no longer put to the review to answer
 
 - **Fixed** The review no longer tries to answer a change another session handed to the fix session. Before, the

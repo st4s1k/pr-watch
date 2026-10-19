@@ -81,7 +81,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
     shown = own.lines(state_dir, found, acts.prompted, acts.dialog,
-                      buildwait.taken(config, state_dir, kept), host.clock())
+                      buildwait.taken(config, state_dir, kept), host.clock(), acts.live)
     mine = {**autoplan.queued(config, state_dir, kept, found), **shown}
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)

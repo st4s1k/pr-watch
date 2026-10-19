@@ -72,6 +72,11 @@ row, its name after its switch; every phone keeps the row.
   - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
   - **Branch**: behind main, in red, with **Copy as prompt**; more than one commit; what a rebase did.
   - **Open 2**: every open item, one row each, grouped by who has it (below).
+  - **Sessions**: one line for each PR Watch session on the PR, read each check, never guessed: *"Fixing #107 ·
+    working · 2 runs going"*, *"Implementing · idle · waits for Fixing #108's test run · since 13:45"*. It says
+    working or idle, what the session set with `pr-watch-ctl.sh now` (what it waits for, since when), and its runs
+    in the background with how long each has run; the hover lists them. A session that set no line says only what
+    PR Watch reads. A review that works is never "may be waiting for your answer". Your own sessions get no line.
   - **Checks**: one line, *"✓ all 10 passed"* or *"✕ 1 failed · 9 of 10 passed"*, and the required ones that run.
     While GitHub blocks the merge, it counts only what ran and names what never ran: *"✓ 3 passed · test, Code
     Quality never ran"*.

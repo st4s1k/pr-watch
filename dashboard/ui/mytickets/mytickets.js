@@ -11,7 +11,9 @@
 // story's row has a caret before its title: its subtasks show under it, indented, open at first in an active sprint,
 // folded elsewhere; one you open or fold stays so while the page stays loaded. A row someone else's (a story of your
 // subtasks, its other subtasks) is grey and says whose it is. Start and Resume are on a story's row, never a
-// subtask's. PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
+// subtask's. A move in Jira (Settings › Tickets › Jira moves): its words under the row, muted ("Moved to Pending"), or
+// the question of one asked first, "Its last subtask merged. Move ABC-9 to Ready to Test in Jira?", Move and Not now.
+// PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
 // criteria" amber with Build it, "Planning · …", "Building · …" and "PR #201 · on My PRs" blue; "Stopped
 // before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
 // story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
@@ -77,6 +79,10 @@ const myTickets = (() => {
     : r.now && now(r.now);
   const button = (r, onAct) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
     disabled=${!!pressing} onClick=${press(r.key, r.button.act, onAct)}>${pressing === r.key ? "…" : r.button.label}</button>`;
+  // what its Jira moves say (bin/tickets/move.py): the words, muted; a move asked, its question and Move (primary), Not now
+  const jiraLine = (r, onAct) => r.jira && html`<div class=${"tkjira" + (r.jira.ask ? " ask" : "")}>${r.jira.text}${r.jira.ask && html`
+    <button class="small primary" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>Move</button>
+    <button class="small" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: false})}>Not now</button>`}</div>`;
   const keyed = flip => event => {                     // Enter or Space on a row that flips: as a click
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
   };
@@ -105,6 +111,7 @@ const myTickets = (() => {
     <span class=${"tm" + (r.ptone ? " " + r.ptone : "")}>${r.priority}</span>
     <div class="tstate">${said(r)}${button(r, t.onAct)}${menu(r, t)}</div>
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
+    ${jiraLine(r, t.onAct)}
   </div>`;
   const titled = g => html`${g.title} <span>· ${g.note}</span>`;
   const groupFold = (g, open, flip) => html`<button class="tgroup fold" key=${g.id} aria-expanded=${open ? "true" : "false"}

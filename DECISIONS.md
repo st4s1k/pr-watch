@@ -2597,7 +2597,8 @@ shipped is in `CHANGELOG.md`.
   Jira call that failed keeps nothing: it shows in the Errors panel, and the next check tries again. PR Watch's own
   code makes the move, never a session, a skill or a prompt. A subtask that waits moves when its own session starts.
   Settings › Automation's switch In Progress when it starts (`tickets.in_progress_at_start`, on by default) turns the move
-  off. Build it only tells the session, through the messenger. The row says each state; one that could not start has
+  off. Then (2026-10-19): that move is the first row of Settings › Tickets › Jira moves, and the switch is gone (see
+  "Jira moves map each point of a ticket's work to a status"). Build it only tells the session, through the messenger. The row says each state; one that could not start has
   Start, one that ended has Resume, which keeps its repo. A story's subtasks go one at a time. Start on another one,
   while the story's session runs or its draft PR is open, makes the same checks; then it waits, and its row says
   "Waits for ABC-11's PR". After each check of the watcher, once that PR is open (its step past `pr`; merged or closed
@@ -3524,8 +3525,9 @@ shipped is in `CHANGELOG.md`.
   opens; it waits for `done` only when it would start at the merge. The session stays open until `done`, for two hours
   at most: after that, one record in Errors, and it ends as before. A merge older than a day is left alone. Switch
   Finish in Jira (Settings › Automation, `tickets.finish_in_jira`, on by default): off, the session writes nothing to
-  Jira after the merge and no status comment. The Jira moves settings (queue item "Settings › Tickets › Jira moves")
-  later replace the session's moves; their text lives in one part of the skill.
+  Jira after the merge and no status comment. Then (2026-10-19): the session moves nothing; the moves are PR Watch's,
+  by Settings › Tickets › Jira moves (see "Jira moves map each point of a ticket's work to a status"), and the
+  merge is looked for whatever the switch says.
   Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket sat In Progress: "is there anything
   for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
   sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is
@@ -3551,3 +3553,18 @@ shipped is in `CHANGELOG.md`.
   directory that holds `.git`. This does not reopen "PR Watch stays Python": the trial measures, the maintainer decides.
   Why: the maintainer, 2026-10-19, "trial", after asking for PR Watch to assume only Git, GitHub, Jira and the tools it
   runs on; a Maven-only jar reader gave a Gradle, npm, Go or Python repo nothing.
+- **Jira moves map each point of a ticket's work to a status, by itself or asked first (2026-10-19).** Settings ›
+  Tickets › Jira moves (`tickets.jira_moves`, `bin/tickets/jiramoves.py`) has four rows: Work starts (the subtask, and
+  its story while it is in To Do), Its PR opens, Its PR merges, A story's last subtask merges. Each is a Jira status of
+  the project (read from `/rest/api/3/project/<key>/statuses`, kept a day; "—" is no move) and How: By itself or Ask me.
+  The defaults are only for a new install (In Progress, Pending, Closed by itself; Ready to Test asked): a team with no
+  Pending picks its own. PR Watch's code makes every move, one Jira transition each (`bin/tickets/move.py`), never a
+  session: the guard keeps Jira writes out of them. Ask me puts a question on the ticket's row in My tickets, with Move
+  and Not now. A status Jira does not offer from where the ticket is moves nothing and the row says why, final for that
+  point; nothing leaves Jira's done category, and a start moves only from To Do. A failed call is one line in Errors and
+  is tried again at the next check, never kept as done. A ticket with no parent takes the story row when its PR merges.
+  The old switch In Progress when it starts is gone; a config with it off and no rows reads as no move at the start.
+  Why: the maintainer, 2026-10-15, on which statuses PR Watch should move a ticket to: "it should be either
+  configurable, do we have defined app states? can we map them to jira states in settings?", "some stuff in ticket
+  workflow is relevant only for direct terminal work without PR watch, like asking to wait, app wins if auto", then
+  "queue it" to the mockup.

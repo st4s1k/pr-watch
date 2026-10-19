@@ -1,10 +1,9 @@
-"""Start (start.py, starts.py, pick.py, move.py, branches.one()): Start on a To Do ticket nobody is on
+"""Start (start.py, starts.py, pick.py, branches.one()): Start on a To Do ticket nobody is on
 keeps the story's start and launches it, after a fresh look at its branches; anyone on it, a ticket not in To Do, a
 story PR Watch's session already holds, no repo: no start, and why in the row's words; Resume keeps its repo and
 leaves out its own branch and PR. The repo: the parent's PRs and branches, then the title's [tag] or the component,
 then the one clone that holds a file the title names, else the only one, else the first (Build it: test_buildit.py).
-The one Jira move comes once a start's session runs (move.at_start()), only from To Do, once, while its switch is
-on; a failed Jira call is tried again at the next check. sweep(): an ended session, a start that never finished. On
+Jira moves are test_move.py's. sweep(): an ended session, a start that never finished. On
 the test kit, with fake acts and clones of git's own; seconds."""
 import os
 import sys
@@ -14,11 +13,11 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import fakes, files, git, jira  # noqa: E402
+from core import files, git  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, branches, claims, clonefiles, move, pick, read, start, starts, work  # noqa: E402
+from tickets import api, branches, claims, clonefiles, pick, read, start, starts, work  # noqa: E402
 from tickets.tests.startfixtures import (  # noqa: E402
-    SITE, REPOS, ISSUE, MOVES, TO_DO, IN_REVIEW, TRANSITIONS, NO_CLONE, COMMIT, row, clone, refs, Setup)
+    SITE, REPOS, NO_CLONE, COMMIT, row, clone, refs, Setup)
 
 
 class Start(Setup):
@@ -206,88 +205,6 @@ class Pick(unittest.TestCase):
         found = {"ABC-7": {"branch": [{"repo": "web", "branch": "abc-7"}]}}
         self.assertEqual(pick.pick(["api", "orders", "trading", "web"], rows[0], rows, found,
                                    {"trading": {"FooServiceTest.java"}}.get), ("web", pick.FROM_PARENT))
-
-
-class Move(unittest.TestCase):
-
-    def test_only_from_to_do_by_name_else_into_in_progress_and_a_failed_call_raises(self):
-        for answers, said in (({ISSUE: IN_REVIEW}, "Left in In Review: not To Do"),
-                              ({ISSUE: TO_DO, MOVES: {"transitions": TRANSITIONS["transitions"][2:]}},
-                               "Not moved: Jira offers no move to In Progress"),
-                              ({ISSUE: TO_DO, MOVES: {"transitions": TRANSITIONS["transitions"][:1]}}, "Moved to Blocked")):
-            kit = Kit(jira=fakes.Jira(answers))
-            self.addCleanup(kit.close)
-            self.assertEqual(move.to_in_progress(kit, SITE, kit.state_dir, "ABC-8"), said)
-            self.assertEqual(len(kit.lines), said.startswith("Moved"))
-        kit = Kit(jira=fakes.Jira({ISSUE: jira.Failed(500, "HTTP 500")}))
-        self.addCleanup(kit.close)
-        with self.assertRaises(jira.Failed):
-            move.to_in_progress(kit, SITE, kit.state_dir, "ABC-8")
-
-
-class AtStart(Setup):
-    """The one Jira move: once a start's session runs, the next check moves its ticket from To Do (move.at_start())."""
-
-    def record(self, state="started", key="ABC-8", **more):
-        files.write_json(starts.path(self.state), {"ABC-1": dict({
-            "key": key, "repo": "api", "why": pick.ONLY, "state": state, "session": "s1", "at": "2026-10-06T09:59:00Z"},
-            **more)})
-
-    def posted(self):
-        return [body for _, path, body in self.jira.calls if body is not None]
-
-    def test_a_started_session_moves_its_to_do_ticket_at_the_next_check_once(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        self.record()
-        move.at_start(kit, self.state)
-        self.assertEqual(self.posted(), [{"transition": {"id": "21"}}], "to In Progress by its name, not Blocked")
-        self.assertEqual(starts.kept(self.state)["ABC-1"]["moved"], "Moved to In Progress")
-        self.assertEqual(kit.lines, ["ABC-8: moved to In Progress in Jira, its session started"])
-        asked = len(self.jira.calls)
-        move.at_start(kit, self.state)
-        self.assertEqual(len(self.jira.calls), asked, "a second check asks Jira nothing")
-
-    def test_a_plan_by_itself_start_and_a_subtask_that_waited_move_too(self):
-        for more in ({"auto": start.BY_PLAN}, {"after": "ABC-7"}):
-            kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-            self.record(**more)
-            move.at_start(kit, self.state)
-            self.assertEqual(starts.kept(self.state)["ABC-1"]["moved"], "Moved to In Progress", more)
-
-    def test_a_start_not_running_or_one_that_moved_before_moves_nothing(self):
-        for state, more in (("starting", {}), ("failed", {"error": "it broke"}), ("ended", {"error": "exited"}),
-                            ("started", {"moved": "Moved to In Progress"})):
-            kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-            self.record(state, **more)
-            move.at_start(kit, self.state)
-            self.assertEqual((self.jira.calls, starts.kept(self.state)["ABC-1"].get("moved")),
-                             ([], more.get("moved")), state)
-
-    def test_a_ticket_not_in_to_do_is_never_moved(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: IN_REVIEW, MOVES: TRANSITIONS})
-        self.record()
-        move.at_start(kit, self.state)
-        self.assertEqual((self.posted(), starts.kept(self.state)["ABC-1"]["moved"]), ([], "Left in In Review: not To Do"))
-
-    def test_a_failed_jira_call_shows_in_errors_and_the_next_check_tries_again(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: jira.Failed(502, "HTTP 502"), MOVES: TRANSITIONS})
-        self.record()
-        move.at_start(kit, self.state)
-        self.assertNotIn("moved", starts.kept(self.state)["ABC-1"], "nothing kept: tried again")
-        [(kind, args, _)] = kit.reported
-        self.assertEqual((kind, args[:3]), ("report", ("My tickets", "warning",
-                                                       "ABC-8: its move to In Progress in Jira failed: HTTP 502")))
-        self.jira.answers[ISSUE] = TO_DO
-        move.at_start(kit, self.state)
-        self.assertEqual((starts.kept(self.state)["ABC-1"]["moved"], kit.reported[-1][0]),
-                         ("Moved to In Progress", "recovered"))
-
-    def test_with_its_switch_off_nothing_moves(self):
-        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        kit.settings_now["tickets"] = {"in_progress_at_start": False}
-        self.record()
-        move.at_start(kit, self.state)
-        self.assertEqual((self.jira.calls, "moved" in starts.kept(self.state)["ABC-1"]), ([], False))
 
 
 class Sweep(Setup):

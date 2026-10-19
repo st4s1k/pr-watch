@@ -143,10 +143,17 @@ class Finish(unittest.TestCase):
         self.assertEqual(len(self.kit.github.calls), before, "not asked again")
 
     def test_switch_off_tells_nothing(self):
-        self.setup([MERGED], config={"tickets": {flow.FINISH: False}})
+        quiet = {"jira_moves": {point: {"status": "—"} for point in ("start", "pr", "merge", "story")}}   # Jira moves are test_move.py's
+        self.setup([MERGED], config={"tickets": {flow.FINISH: False, **quiet}})
         self.check()
         self.assertEqual((self.acts.messages, self.acts.launched), ([], []))
         self.assertFalse(self.owed())
+        self.assertEqual(finish.kept(self.state)["ABC-11"]["merged"]["number"], 199, "the merge is seen: Jira moves follow it")
+        self.assertTrue(finish.kept(self.state)["ABC-11"]["over"], "seen, never finished: not told when the switch comes on")
+        self.kit.settings_now["tickets"] = quiet
+        self.check()
+        reports = [one[1][2] for one in self.kit.reported if one[0] == "report"]
+        self.assertEqual((self.acts.messages, reports), ([], []), "no late word for a merge before the switch")
 
     def test_done_drops_the_entry(self):
         self.setup([MERGED])

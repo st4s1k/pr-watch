@@ -173,6 +173,11 @@ class View(unittest.TestCase):
         self.assertEqual([one["hover"] for one in lines], ["A-100: Payouts · Story", "Story", "Bug", "Story"])
         self.assertEqual(lines[0]["url"], "https://acme.atlassian.net/browse/A-1")
 
+    def test_a_row_carries_what_its_jira_moves_say_or_none(self):
+        said = {"A-1": {"text": "Its PR opened. Move A-1 to Pending in Jira?", "ask": {"point": "pr"}}}
+        found = view.view(kept(row("A-1", S42), row("A-2", S42)), True, {}, NOW, jira=said)
+        self.assertEqual([one["jira"] for one in found["groups"][0]["rows"]], [said["A-1"], None])
+
     def test_a_status_s_tone_goes_by_jiras_category_so_any_team_s_names_work(self):
         """Mockup C (mockups/ticket-colors): To Do grey, started blue, a started name with "review" purple and one
         with "block" red, Done green whatever its name; a status with no category has no tone (muted)."""

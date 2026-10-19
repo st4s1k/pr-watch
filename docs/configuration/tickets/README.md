@@ -1,8 +1,8 @@
 # Settings → Tickets
 
-Your own rules for PR Watch's session on a ticket, the testing statuses, how many sessions work at once, and the
+Your own rules for PR Watch's session on a ticket, the Jira status each point of its work moves the ticket to, the testing statuses, how many sessions work at once, and the
 skill your own session starts with. Back to [Configuration](../README.md) or the [README](../../../README.md).
-Its switches (**Plan**, **Build**, In Progress when it starts, Ask for reviewers, Finish in Jira) are in
+Its switches (**Plan**, **Build**, Ask for reviewers, Finish in Jira) are in
 [Automation](../automation/README.md), and **Plan** and **Build** also in the flow at the top of the **My tickets** tab
 ([The dashboard → My tickets](../../using/README.md)).
 
@@ -21,8 +21,7 @@ closed, a criterion is missed or partly met, or a PR is stuck with nobody on it.
 that are not required or rebases that went fine.
 
 After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
-note in the story's one status comment, and the ticket moved. When it says done, the ticket's row reads "Closed in
-Jira · nothing for QA" or "Ready to Test in Jira".
+note in the story's one status comment. The moves in Jira are PR Watch's own: see **Jira moves** below.
 
 Open it with ⚙, or the link `#settings/tickets`.
 
@@ -59,6 +58,23 @@ your rules file is gone: ~/Notes/coding-rules.md"*, with **Start** to try again.
 
 Only PR Watch's limits stand above them. Whatever they say, a guard refuses a merge, a push to main or to another
 branch, a write in your own checkout and a write to Jira; a step it refuses is left out.
+
+### Jira moves
+
+Four points of a ticket's work, each with the Jira status PR Watch moves the ticket to and **How**. The points: **Work
+starts** (the subtask, and its story while it is in To Do), **Its PR opens**, **Its PR merges**, and **A story's last
+subtask merges** (also the PR of a ticket with no story). The statuses are your project's own, read from Jira once a
+day; **Read again** under the rows reads them now. **— (no move)** moves nothing. **How** is **By itself** (PR Watch
+moves it at the next check) or **Ask me** (the ticket's row on **My tickets** asks first: **Move** or **Not now**).
+The defaults, for a new install only: In Progress, Pending and Closed by itself, Ready to Test asked. A team with no
+Pending picks its own.
+
+PR Watch's own code makes every move, one Jira transition each; the session moves nothing. A status Jira does not
+offer from where the ticket is moves nothing, and the row says why, such as "Not moved: Jira offers no move from In
+Review to Pending". A start moves only a ticket in To Do, and nothing leaves Jira's done statuses. When Jira does not
+answer, the row and the Errors panel say so and the next check tries again.
+
+Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`; how `auto` or `ask`).
 
 On the phone the list only shows: change it on the Mac itself. Kept in `<state folder>/instructions/list.json`.
 Each change is a line in `settings.log`, shown in Activity.

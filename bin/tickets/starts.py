@@ -3,7 +3,7 @@ written whole under its lock, {STORY: {"key": the ticket it works on, "title", "
 "at", ...}}. A ticket that is no subtask is its own story. The states: "starting" (Start was pressed, its process
 makes the worktree and the window), "started" (its session runs: "session", "name", "tmux", "where", "kind", "model",
 "effort"), "failed" (it could not start: "error"), "ended" (its window ended: "error" says how). "moved": what the
-one Jira move did once its session ran, in words (move.at_start()). Build it adds "build" (when it was told), and
+one Jira move did once its session ran, in words (before Jira moves: now moves.json, move.py). Build it adds "build" (when it was told), and
 "builtFor" when it was for a subtask's plan of a story built as itself. "sprint": the active sprint the ticket was in at
 its start (left.py: out of it, it stops before the push). "waiting": the story's other subtasks you pressed Start on (or
 My tickets' Plan put there), while this one holds the story (holds()); "after": the subtask the session took this one

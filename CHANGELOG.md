@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings › Tickets › Jira moves: each point of a ticket's work moves it in Jira, by itself or asked
+
+- **Added** Settings › Tickets has a new part, **Jira moves**, under Your instructions. Four rows: Work starts, Its PR
+  opens, Its PR merges, A story's last subtask merges. Each has a Jira status and **By itself** or **Ask me**.
+- **Added** The statuses to pick from are your project's own, read from Jira. **Read again** reads them now. **— (no
+  move)** moves nothing. The setting is `tickets.jira_moves`; a new install starts with In Progress, Pending and
+  Closed by itself, and Ready to Test asked.
+- **Added** A move set to Ask me shows on the ticket's row in My tickets: "Its last subtask merged. Move ABC-4664 to
+  Ready to Test in Jira?", with **Move** and **Not now**. A status Jira cannot reach says why on the row and moves
+  nothing. A failed move shows in Errors and is tried again at the next check.
+- **Changed** The session no longer moves a ticket in Jira. PR Watch's own code makes every move, one transition each.
+  The `pr-implement` skill says so.
+- **Changed** The switch In Progress when it starts is gone: its move is the first row. A config with it off keeps
+  Work starts at no move until you save. A merge is now seen whatever Finish in Jira says, so a move follows it.
+
 ## v1.202.0 · 2026-10-19
 
 ### Each PR Watch session knows the sessions it reaches

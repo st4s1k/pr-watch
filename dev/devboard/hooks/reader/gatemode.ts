@@ -3,7 +3,7 @@
 // keeps. The twin of usage/budget.py: the same mapping of an older gate.json, the same work days. Pure, no $.
 import type { GateMode, Usage } from '../model.ts'
 
-export const MODES: GateMode[] = ['whole', 'workdays', 'share', 'calendar', 'budget', 'rate']
+export const MODES: GateMode[] = ['auto', 'whole', 'workdays', 'share', 'calendar', 'budget', 'rate']   // the menu's order: auto first
 export const DEFAULTS = { keepDay: 8, keep: 20, budget: 40, rate: 5 }   // each choice's number before gate.json has one
 const WORK_DAYS = 5                                    // Mon-Fri: getDay() 1 to 5
 
@@ -39,6 +39,9 @@ export const workdaysLeft = (now: Date, reset: Date) => workdays(now, reset).len
 export const workdayNames = (now: Date, reset: Date) =>
   workdays(now, reset).map((d) => d.toLocaleDateString('en-US', { weekday: 'short' })).join(', ')
 
+// Whether the builds' line is a day's line from their use at the day's start: the rate's and auto's
+export const dayLine = (mode: GateMode) => mode === 'rate' || mode === 'auto'
+
 // The latest moment up to `now` at the reset's hour and minute, this Mac's time: where a rate's day starts
 export function dayStart(now: Date, reset: Date): Date {
   const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), reset.getHours(), reset.getMinutes())
@@ -46,17 +49,18 @@ export function dayStart(now: Date, reset: Date): Date {
   return start
 }
 
-// The share of the week kept for your own work, %: workdays `keepDay` a work day left, at most 100; share `keep`; none
-// in the other choices
+// The share of the week kept for your own work, %: workdays `keepDay` a work day left, at most 100 (auto the same, its
+// `keepDay` the learned work day); share `keep`; none in the other choices
 export function keptOf(mode: GateMode, keep: number, keepDay: number, now: Date | null, reset: Date | null): number | null {
   if (mode === 'share') return keep
-  if (mode !== 'workdays') return null
+  if (mode !== 'workdays' && mode !== 'auto') return null
   return Math.min(100, keepDay * (now && reset ? workdaysLeft(now, reset) : 0))
 }
 
 // What the charts read of a choice, in the fields they had before the choices: gate_on is the pause line's (calendar)
-// and the builds' own line's (budget, rate); gate_budget only in budget; gate_keep (the share kept) in workdays and share
+// and the builds' own line's (budget, rate, auto); gate_budget only in budget; gate_keep (the share kept) in workdays,
+// share and auto
 export function fieldsOf(mode: GateMode, budget: number, kept: number | null): Pick<Usage, 'gate_on' | 'gate_budget' | 'gate_keep'> {
-  return { gate_on: mode === 'calendar' || mode === 'budget' || mode === 'rate', ...(mode === 'budget' ? { gate_budget: budget } : {}),
+  return { gate_on: mode === 'calendar' || mode === 'budget' || dayLine(mode), ...(mode === 'budget' ? { gate_budget: budget } : {}),
     ...(kept != null ? { gate_keep: kept } : {}) }
 }

@@ -2,8 +2,9 @@
 // together somehow beautifully", to two stacked dropdowns: "I don't understand how to use it", then "yes" to the one
 // sentence, mockups/usage-onemode C): the gate's switch, mode dropdown, resume row and keep row in one row, "┇ Builds may
 // use [the whole week ▾]". The choice's box (its number, gatebox.tsx bare: no switch) sits under it, in line with the
-// dropdown's column (a narrow card: from column 2), then one line of what it does now. Six choices, each its menu row's
-// name and its effect from the live week: the whole week, all but my work days (a share kept for each work day left),
+// dropdown's column (a narrow card: from column 2), then one line of what it does now. Seven choices, each its menu row's
+// name and its effect from the live week: auto (the first: your learned work day kept, the rest evenly to the reset;
+// the maintainer, 2026-10-15: "yes"; no box), the whole week, all but my work days (a share kept for each work day left),
 // all but a fixed share, up to the calendar (the pause line, and its second box: where builds go on), their own budget,
 // their own rate (the maintainer, 2026-10-19: "yes, speed limit, fold it in"). The mark's colour is the choice's: red
 // where builds stop for your share (the charts' keep line), warning for the calendar, blue for the builds' own line,
@@ -11,6 +12,7 @@
 import { FIELD, gapOf, gateNow, gateOf, keepLine, modeNow, resumeOf, usedOf } from '../gate.ts'
 import { BARE } from '../gatebox.tsx'
 import type { GateMode, Usage } from '../model.ts'
+import { dayHm } from '../reader/clock.ts'
 import { keptOf, MODES, workdayNames, workdaysLeft } from '../reader/gatemode.ts'
 import { aboutHours } from '../zigzag.ts'
 import { type ElementSeg, type TextSeg, width as textWidth, wrapSegs } from '../text.ts'
@@ -29,7 +31,7 @@ const BESIDE = 60                                       // a card this wide insi
 // a narrow card at column 2
 const startOf = (w: number) => (w >= BESIDE ? MARK + textWidth(ASK) - 2 : 2)
 
-const LABELS: Record<GateMode, string> = { whole: 'the whole week', workdays: 'all but my work days', share: 'all but a fixed share',
+const LABELS: Record<GateMode, string> = { auto: 'auto', whole: 'the whole week', workdays: 'all but my work days', share: 'all but a fixed share',
   calendar: 'up to the calendar', budget: 'their own budget', rate: 'their own rate' }
 
 // The longest face the dropdown has ("all but a fixed share ▾"): a card too narrow for it beside "Builds may use" puts the
@@ -57,6 +59,7 @@ function noteOf(mode: GateMode, u: Usage): string {
     calendar: u.gate_points + ' % ahead at most' + (u.calendar != null ? ': pause at ' + (u.calendar + u.gate_points) + ' %' : ''),
     budget: budget + ' % of the week, spread evenly',
     rate: rate + ' % a day, no catching up',
+    auto: u.gate_auto_day != null ? 'keeps your ' + u.gate_auto_day.toFixed(1) + ' % a work day, the rest evenly' : 'learns your work day, the rest evenly',
   }
   return notes[mode]
 }
@@ -68,7 +71,7 @@ export function modeDrop(u: Usage, onMode?: (mode: string) => void): ElementSeg 
 }
 
 // The mark's colour: the choice's (see the top)
-const MARKS: Record<GateMode, TextSeg['c']> = { whole: 'inactive', workdays: 'error', share: 'error', calendar: 'warning',
+const MARKS: Record<GateMode, TextSeg['c']> = { auto: 'permission', whole: 'inactive', workdays: 'error', share: 'error', calendar: 'warning',
   budget: 'permission', rate: 'permission' }
 
 // A choice's box: a bare gatebox.tsx Client, the number to `max`
@@ -102,15 +105,31 @@ function boxLines(key: string, w: number, box: ElementSeg, words: TextSeg[]) {
     ...rest.map((segs, i) => <Line key={key + '-' + (i + 1)} width={w} segs={[grey(' '.repeat(start + BARE)), ...segs]} />)]
 }
 
+// "Thu, Fri left: 16 % stays yours", the share bold; null with no work day left
+function keptSegs(u: Week): TextSeg[] | null {
+  const span = spanOf(u)
+  return span && workdaysLeft(...span) ? [grey(workdayNames(...span) + ' left: '), bold(Math.round(u.gate_keep ?? 0) + ' %'), grey(' stays yours')] : null
+}
+
 // "Thu, Fri left: 16 % stays yours · builds stop at 84 %", or "no work day left · builds may use it all"; " · they wait
 // now" in red once the week is past the line
 function workdaysSegs(u: Week): TextSeg[] {
-  const span = spanOf(u)
-  const stop = keepLine(u)
-  const left = span ? workdaysLeft(...span) : 0
-  const lead: TextSeg[] = left && span ? [grey(workdayNames(...span) + ' left: '), bold((u.gate_keep ?? 0) + ' %'), grey(' stays yours · builds stop at ' + stop + ' %')]
-    : [grey('no work day left · builds may use it all')]
+  const kept = keptSegs(u)
+  const lead: TextSeg[] = kept ? [...kept, grey(' · builds stop at ' + keepLine(u) + ' %')] : [grey('no work day left · builds may use it all')]
   return [...lead, ...waiting(u)]
+}
+
+// Auto's: "you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly";
+// with nothing left for them (or a rate of 0), "builds wait until Mon 08:00" in red
+function autoSegs(u: Week): TextSeg[] {
+  const reset = u.pace_line ? dayHm(new Date(u.pace_line.to)) : ''
+  const room = Math.max(0, 100 - usedOf(u) - (u.gate_keep ?? 0))
+  const day: TextSeg[][] = u.gate_auto_day != null ? [[grey('you use about ' + u.gate_auto_day.toFixed(1) + ' % a work day')]] : []
+  const left = keptSegs(u) ?? [grey('no work day left')]
+  const none = room <= 0 || u.gate_auto_rate === 0
+  const get: TextSeg[] = none ? [{ t: 'builds wait' + (reset ? ' until ' + reset : ''), c: 'error' }]
+    : [grey('builds get '), bold(Math.round(room) + ' %'), grey((reset ? ' until ' + reset : '') + ', evenly')]
+  return [...day, left, get].flatMap((p, i) => (i ? [grey(' · '), ...p] : p))
 }
 
 // " · they wait now" once the week is past the line the share kept sets
@@ -131,6 +150,7 @@ function nowLines(u: Week, goOn: GoOn | null): TextSeg[][] {
     case 'workdays': return [workdaysSegs(u)]
     case 'share': return [[grey('builds stop at ' + keepLine(u) + ' % of the week'), ...waiting(u)]]
     case 'calendar': return [calendarSegs(u, goOn)]
+    case 'auto': return [autoSegs(u), ...(goOn ? [goOnSegs(goOn)] : [])]
     default: return [stateSegs(u), ...(goOn ? [goOnSegs(goOn)] : [])]
   }
 }

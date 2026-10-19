@@ -5,22 +5,26 @@ of change for the usage build line would be nice", then "yes, speed limit, fold 
 capped only the week's total, so the runners spent about 30 % of the week in their first 16 h and then stopped.
 
 gate.json's "mode" is one of whole (builds never wait), workdays (keep "keep_day" % of the week for each work day left),
-share (keep "keep" %), calendar (the pause line: usage.py), budget and rate. Every number stays when the mode changes:
+share (keep "keep" %), calendar (the pause line: usage.py), budget, rate and auto (the maintainer's average work day,
+learned over 4 weeks by workday.py, in place of "keep_day"; the builds' rate is what is left over the time to the reset).
+Every number stays when the mode changes:
 points, gap, resume, keep, keep_day, budget (40 by default) and rate (5 by default). A gate.json with no valid "mode"
 (one the board wrote before it) maps once: "budget" a number: budget; "on" not false: calendar; "keep" a number and
 "keep_on" not false: share; else whole. The file is not rewritten: the board's first write adds "mode".
 
 The builds' own line is one line from a start point at a slope (line_from). Budget: 0 where the pace line starts (the
 week's start, or a refill) to the budget at the reset. Rate: each day it starts at the builds' own use at the day's start
-(the reset's hour) and climbs at the rate a day; a quiet day is not carried over. A build waits while the builds' own use
-(builds.py: the runners' sessions) plus what the builds running still spend and its own cost is over the line now, or while
-the week's total plus those would pass 100 %; never in the week's last 12 h. The maintainer's own sessions and PR Watch's
-are never held. Pure: usage.py reads the files and says the words.
+(the reset's hour) and climbs at the rate a day; a quiet day is not carried over. Auto: the same, its rate what is left of
+the week at the day's start, less the learned day × the work days left, spread evenly to the reset. A build waits while
+the builds' own use (builds.py: the runners' sessions) plus what the builds running still spend and its own cost is over
+the line now, or while the week's total plus those would pass 100 % (auto: 100 % less what is kept); never in the week's
+last 12 h (auto waits then too). The maintainer's own sessions and PR Watch's are never held. Pure: usage.py reads the
+files and says the words.
 """
 from collections import namedtuple
 from datetime import timedelta
 
-MODES = ("whole", "workdays", "share", "calendar", "budget", "rate")
+MODES = ("whole", "workdays", "share", "calendar", "budget", "rate", "auto")
 DEFAULTS = {"keep_day": 8, "keep": 20, "budget": 40, "rate": 5}   # each choice's number before gate.json has one
 DAY = 86400                                              # seconds
 WORK_DAYS = 5                                            # Mon-Fri: weekday() under it
@@ -68,10 +72,13 @@ def workdays_left(now, reset):
     return count
 
 
-def kept(rule, now, reset):
+def kept(rule, now, reset, day=None):
     """The share of the week kept for the maintainer's own work, %: workdays "keep_day" (8) a work day left, at most 100;
-    share "keep" (20)."""
-    if mode_of(rule) == "workdays":
+    auto the learned work day `day` (workday.py; "keep_day" before there is one) the same way; share "keep" (20)."""
+    mode = mode_of(rule)
+    if mode == "auto":
+        return min(100.0, (day if day is not None else DEFAULTS["keep_day"]) * workdays_left(now, reset))
+    if mode == "workdays":
         return min(100.0, number(rule, "keep_day") * workdays_left(now, reset))
     return number(rule, "keep")
 
@@ -103,13 +110,24 @@ def rate_line(rate, walk, at, reset):
     return Line(day, own_at(walk, day), rate / DAY, day_start(day + timedelta(hours=36), reset))   # the next day: 23 to 25 h on
 
 
+def auto_line(day, walk, week_walk, at, reset):
+    """Auto's line for the day that holds `at`: from the builds' own use at the day's start (`walk`), up by what the week
+    has left then (`week_walk`: the week's course) less the share kept for the maintainer (`day` × the work days left),
+    spread evenly over the time to the reset; the day's end as the rate's."""
+    day0 = day_start(at, reset)
+    room = max(0.0, 100 - own_at(week_walk, day0) - kept({"mode": "auto"}, day0, reset, day))
+    left = (reset - day0).total_seconds()                # not over after the reset (a reading kept a few minutes past it)
+    return Line(day0, own_at(walk, day0), room / left if left > 0 else 0.0, day_start(day0 + timedelta(hours=36), reset))
 
-def line_maker(mode, rule, walk, start, reset):
-    """A function from a moment to the builds' line there: the budget's one line, or the rate's line of that moment's
-    day."""
+
+def line_maker(mode, rule, walk, start, reset, week_walk=None, day=None):
+    """A function from a moment to the builds' line there: the budget's one line, or the rate's or auto's line of that
+    moment's day (auto: `week_walk` the week's course, `day` the learned work day)."""
     if mode == "rate":
         rate = number(rule, "rate")
         return lambda at: rate_line(rate, walk, at, reset)
+    if mode == "auto":
+        return lambda at: auto_line(day, walk, week_walk or [], at, reset)
     fixed = budget_line(number(rule, "budget"), start, reset)
     return lambda _at: fixed
 
@@ -128,15 +146,16 @@ def reaches(line, used):
     return None if line.end and at > line.end else at
 
 
-def gate(own, used, line, now, opens, need=0.0):
+def gate(own, used, line, now, opens, need=0.0, top=100):
     """What the gate does now with the builds' own `line`. `own`: the builds' own use, `used`: the week's total, `need`:
-    what the builds running still spend and this one's cost, all in % of the week.
+    what the builds running still spend and this one's cost, all in % of the week; `top`: where the week may go (100,
+    auto: less what is kept).
     {"line": the line now, "over": the builds over it, "full": the week would pass 100 %, "waits", "free": the week's
     last 12 h, "back": when the line reaches own + need (None when the week would be full, or not before `opens`; a
     rate's, when the next day's line has climbed `need` from the builds' use), "opens"}"""
     now_line = line_at(line, now)
     free = now >= opens
-    over, full = own + need > now_line, used + need > 100
+    over, full = own + need > now_line, used + need > top
     back = None
     if over and not full:
         back = reaches(line, own + need)

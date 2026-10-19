@@ -11,6 +11,7 @@ const WEEK_MS = 7 * 24 * 3600 * 1000
 export const sameReset = (a: number, b: number) => Math.abs(a - b) < 3600 * 1000
 
 export const calibrationOf = (f: Files) => f.usagePy.replace(/usage\.py$/, 'usage-calibration.json')
+export const workdayOf = (f: Files) => f.usagePy.replace(/usage\.py$/, 'usage-workday.json')   // auto's learned work day
 
 // The pace line: where it starts (the week's start, or a refill in this week) and where it ends (the week's reset);
 // null with no calibration

@@ -227,7 +227,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    ahead at most: pause at 53 %"; the calendar's second box "5 % ▲▼ lower to go on: at 48 %") and a line of what it does
    now, two spaces in ("pause 53 %", "Thu, Fri left: 16 % stays yours · builds stop at 84 %", "builds never wait"), then
    "no pause from Sun 19:59". The dropdown's menu says each choice's effect now: "the whole week · they never wait",
-   "all but my work days · 8 % a work day: stop at 84 % now", "all but a fixed share · 20 % kept: stop at 80 % now", "up
+   "auto · keeps your 7.6 % a work day, the rest evenly" (first), "all but my work days · 8 % a work day: stop at 84 % now", "all but a fixed share · 20 % kept: stop at 80 % now", "up
    to the calendar · 40 % ahead at most: pause at 89 %", "their own budget · 40 % of the week, spread evenly", "their
    own rate · 5 % a day, no catching up". A line that does not fit wraps or drops its last part; the box stays.
    The Day view's room (2026-10-13, the maintainer: "would be nice to see the hysteresis visualized in the chart",

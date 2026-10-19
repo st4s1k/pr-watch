@@ -606,6 +606,11 @@ description is phrased. Why: the maintainer (2026-10-03): "we try to not annoy o
 logic and flow stuff, I close my eyes on code style sometimes, and wording, it is important that log format matches
 the ticket requested format, as well as metrics, but other namings/wordings, not as critical".
 
+**A small cleanup near the change is the boy-scout rule, not scope creep.** A stale comment fixed, an unused import
+gone, a name made clear, a copy made one helper, in the files the PR touches: not raised. Raise it only when it
+changes behaviour (the "behaviour changed" check below) or rewrites far past the change, such as another class or a
+rename across files. Why: the maintainer, 2026-10-19: "let's adopt the boy-scout rule of coding".
+
 **Someone else's PR: its description is not reviewed.** Never an ask about it, empty or not: no thread, no ask in
 the triage note, no "(description)" finding in the record; also on a recheck. What it should have warned about is
 raised as itself when it is a real merge risk: a thread on the line that makes it, or, with no line, an ask in the

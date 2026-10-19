@@ -93,6 +93,10 @@ something, it should be rare, because most of the cases it asks can be robust go
 - **A Phase 2 item in the ticket:** left out, with one line in your notes.
 - **Out of the ticket's scope:** fix only what the ticket owns. A defect another ticket owns gets a `TODO(<its key>)`
   naming it, and a line in the PR's description.
+- **Boy-scout rule:** leave what you touch a bit cleaner. In the files your change touches, near it: a stale comment,
+  an unused import, an unclear local name, a second copy made one helper, a long method split. Behaviour the same, in
+  the same commit, one line in the PR's description. Past about one method, or in files the change does not touch: a
+  line in the description for its own ticket instead (the maintainer, 2026-10-19).
 - **Blocked on another ticket:** a safe placeholder (a stub, a default, a switch left off) with a `TODO(<that key>)`
   naming that ticket.
 - **A teammate's comment outside the ticket:** answered "not in this PR", the follow-up noted in the PR's
@@ -155,7 +159,8 @@ something, it should be rare, because most of the cases it asks can be robust go
    A test that cannot fail first (a config change, a race that does not show on demand) gets the line
    `  Cannot fail first: <why>` under its `Test:` line in `plan.md`; say it in the PR's description too.
 3. **Change.** The smallest change that makes that test pass, in the repo's style. Fix only what the ticket asks:
-   another problem you see goes in the PR's description, never into the change.
+   another problem you see goes in the PR's description, never into the change. The boy-scout rule (below) is the
+   one exception: a small cleanup near your change, behaviour the same.
 4. **Pass.** Run that test alone again and see it pass; then set its status to `done`.
 
    **A long build or test run:** one plain command in the background, no `>` or `2>&1`: its task keeps the output.

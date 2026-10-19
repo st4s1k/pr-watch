@@ -249,7 +249,7 @@ class Hands:
         claude, env = tools.find("claude"), auth(where, repo)
         rules = ticket_rules() if rules is None else rules
         who = ["--resume", session] if resume else ["--session-id", session, "--name", name]
-        command, settings = firstprompt.command(config, session, claude, text), guard.settings(limits)
+        command, settings = firstprompt.command(config, session, claude, text), guard.settings(limits, config["state_dir"])
         settings = with_status(settings, status) if status else settings
         if tmux.server_of(window):                        # last: the window a check looks at is gone for no longer
             tmux.kill(window)

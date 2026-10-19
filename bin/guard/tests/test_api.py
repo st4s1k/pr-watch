@@ -168,6 +168,12 @@ class Settings(unittest.TestCase):
         command = shlex.split(hooks["PreToolUse"][0]["hooks"][0]["command"])
         self.assertEqual((command[0], json.loads(command[1])), (api.HOOK, limits), "its limits travel with it")
 
+    def test_given_the_state_folder_the_settings_add_the_stop_hook_that_asks_for_the_now_line(self):
+        hooks = json.loads(api.settings(api.limits([WORK]), "/state"))["hooks"]
+        self.assertEqual(sorted(hooks), ["PreToolUse", "Stop"])
+        command = shlex.split(hooks["Stop"][0]["hooks"][0]["command"])
+        self.assertEqual((os.path.basename(command[0]), command[1:]), ("nowhook.py", ["/state"]))
+
     def test_the_settings_turn_claude_codes_attribution_off(self):
         settings = json.loads(api.settings(api.limits([WORK])))
         self.assertEqual(settings["attribution"], {"commit": "", "pr": "", "sessionUrl": False},

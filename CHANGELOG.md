@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session says what it waits for, and a hook makes it say so
+
+- **Added** PR Watch's own sessions can now say what they do and what they wait for. `pr-watch-ctl.sh now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` keeps one line per ticket or PR, with its time; `now <KEY or repo pr> --clear` drops it. The pr-implement and pr-fix skills tell their session to set it whenever a turn ends with work going or waiting.
+- **Added** A Stop hook in the launch settings of these sessions. A turn that ends with a background run going and no line set in that turn is sent back once with "Say what you wait for before you stop". It never blocks a second time, and never when a line is set or nothing runs.
+- **Changed** Nothing shows on the page yet: the card reads these lines in a later release.
+
 ## v1.189.0 · 2026-10-19
 
 ### A ticket's own session may mark a handed change done after an update

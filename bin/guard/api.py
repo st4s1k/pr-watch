@@ -21,6 +21,7 @@ from core import claudesettings  # noqa: E402
 from guard import bashcall, github, gitreads, jira, memory, paths, searchreads  # noqa: E402
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
+NOW_HOOK = os.path.join(os.path.dirname(HOOK), "nowhook.py")
 MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools that can change something
 GUARD = paths.GUARD
 NOW = "now"                                            # the `more` file's entry of what the session holds now
@@ -75,11 +76,15 @@ def _joined(launched: Optional[Sequence[str]], given: Sequence[object]) -> list:
     return list(dict.fromkeys([*(launched or []), *(str(one) for one in given if one)]))
 
 
-def settings(limits: Dict) -> str:
+def settings(limits: Dict, state_dir: str = "") -> str:
     """--settings for a session's launch: the guard as its PreToolUse hook, with `limits`, and Claude Code's attribution
-    off (core/claudesettings.py)."""
+    off (core/claudesettings.py). With `state_dir`, a Stop hook too: a turn that ends with background runs going and no
+    `now` line set is sent back once (bin/nowhook.py)."""
     hook = {"type": "command", "command": f"{shlex.quote(HOOK)} {shlex.quote(json.dumps(limits))}"}
-    return claudesettings.dumps({"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]})
+    hooks: Dict = {"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]}
+    if state_dir:
+        hooks["Stop"] = [{"hooks": [{"type": "command", "command": f"{shlex.quote(NOW_HOOK)} {shlex.quote(state_dir)}"}]}]
+    return claudesettings.dumps(hooks)
 
 
 def git_reads() -> List[str]:

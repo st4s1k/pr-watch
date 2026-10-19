@@ -1,5 +1,7 @@
 # Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
 
+- 18:20 #109 review answer on h2 (record 54d4c562f250: range-diff ee6f305 vs 3b4d1af, only args/imports, ready; test line needs the run on ee6f305) refused by threadreply.py (queued bug: handed changes). Relay to API-4664 failed: SendMessage fails twice, tmux paste denied by auto mode. Waits for the maintainer to paste it.
+
 - 17:55 #108 PUSHED at 6097c0b. The push word reached Fixing #108 ~20 min late, only through the hook, naming no
   commit (patch id 8d0e5c3 confused it). Proposed bug to the maintainer (no answer yet): the push word goes at once
   and names the commit to push. #109 runs its tests, then h2 and push on PR Watch's word.

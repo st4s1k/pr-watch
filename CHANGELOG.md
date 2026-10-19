@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session's worktree follows a push by anyone
+
+- **Added** A push to your PR by another session, or by you, now moves its fix session's worktree to the new head.
+  This happens at the next check. What the session had staged and changed is kept. It hears "#107 moved to e1e208d
+  (pushed by <who>); your changes are kept."
+- **Fixed** Before, only PR Watch's own rebase moved the worktree. A fix session then stayed on the old commit and
+  could not move on its own. A change that conflicts stays in the stash and the files are named. A worktree with a
+  commit of its own is left and told once for each head.
+
 ## v1.193.3 · 2026-10-19
 
 ### A review whose Claude Code froze starts again

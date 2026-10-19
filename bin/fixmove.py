@@ -18,6 +18,11 @@ and told. Its changes wait in a stash entry kept by its sha: the stash list is s
 
 Why: a fix session on team-repo #107 (2026-10-19, API-4814 · Fixing #107) kept commit 1d428fc with h3 staged after PR
 Watch rebased the PR to 1778664: nothing moved its worktree or told it, and its push would have undone the rebase.
+
+A push by anyone else moves it the same way (catch_up(), at each check, from the head the cards read): the story's own
+session pushed e1e208d over ebf11b6 on team-repo #107 (2026-10-19) and the PR's fix session stayed on 1d428fc, with
+no way to move (no git reset in its list). A worktree on a commit of GitHub's history of the branch moves; one with
+a commit of its own is left and told once for each head.
 """
 import glob
 import os
@@ -51,6 +56,15 @@ WORDS = {
     LEFT: "pr-watch rebased #{pr} to {new}; your worktree {where} was left as it is: {detail}. A push of {branch} is "
           "refused until it is built on {main}.",
 }
+PUSHED = {                                             # a push by someone else (catch_up)
+    MOVED: "#{pr} moved to {new} (pushed by {who}); your changes are kept.",
+    UNSTAGED: "#{pr} moved to {new} (pushed by {who}); your changes are kept, but unstaged now: stage them again.",
+    CONFLICT: "#{pr} moved to {new} (pushed by {who}); your changes are kept in the stash: {detail}. Resolve them and "
+              "stage them, then drop the stash named \"{stash}\" (git stash list).",
+    LEFT: "#{pr} is now at {new} (pushed by {who}); your worktree {where} was left as it is: {detail}. A push of "
+          "{branch} may undo that push; build on {new} first.",
+}
+TOLD = "fixmove-told.json"                              # {"<repo>#<PR>": {"head": the head a LEFT was told for}}
 
 
 def guard_base(config, repo_name, number, branch, base):
@@ -66,8 +80,8 @@ def guard_base(config, repo_name, number, branch, base):
             files.write_json(path, {**data, guard.BASES: {**bases, **({branch: base} if base else {})}})
 
 
-def stash_name(new):
-    return f"pr-watch: before the rebase to {new[:7]}"
+def stash_name(new, why="the rebase to"):
+    return f"pr-watch: before {why} {new[:7]}"
 
 
 def drop(run, saved):
@@ -77,9 +91,10 @@ def drop(run, saved):
         run("stash", "drop", "--quiet", f"stash@{{{listed.index(saved)}}}")
 
 
-def follow(where, branch, old, new, env):
-    """Moves the worktree `where` from `old` to `new`. (MOVED | UNSTAGED | CONFLICT | LEFT, detail), or ("", "")
-    when there is nothing to do (no worktree, already on `new`)."""
+def follow(where, branch, old, new, env, why="the rebase to"):
+    """Moves the worktree `where` from `old` to `new` (old None: from the commit it sits on, when `new` builds on it).
+    (MOVED | UNSTAGED | CONFLICT | LEFT, detail), or ("", "") when there is nothing to do (no worktree, already on
+    `new`)."""
     if not os.path.exists(os.path.join(where, ".git")):
         return "", ""
 
@@ -97,11 +112,11 @@ def follow(where, branch, old, new, env):
     head = run("rev-parse", "HEAD").stdout.strip()
     if head == new:
         return "", ""
-    if head != old:
+    if head != old and (old or run("merge-base", "--is-ancestor", head, new).returncode != 0):
         return LEFT, "it has commits not on GitHub"
     stashed, saved = bool(run("status", "--porcelain", "--untracked-files=no").stdout.strip()), ""
     if stashed:
-        done = run("stash", "push", "--quiet", "-m", stash_name(new))
+        done = run("stash", "push", "--quiet", "-m", stash_name(new, why))
         if done.returncode != 0:
             return LEFT, f"git could not set its changes aside: {first(done)}"
         saved = run("rev-parse", "refs/stash").stdout.strip()
@@ -139,21 +154,58 @@ def move(config, repo, number, result, now):
             guard_base(config, repo_name, number, branch, result["main"])
         where = devhands.worktree_path(config, repo_name, number)
         outcome, detail = follow(where, branch, result.get("head"), new, identity(where, repo))
-        if not outcome:
-            return
-        text = WORDS[outcome].format(pr=int(number), where=where, new=new[:7], branch=branch, detail=detail,
-                                     main=str(result.get("main"))[:7], stash=stash_name(new))
-        prwatch.log_action(config["state_dir"], f"{repo_name} #{number}: worktree {outcome} ({new[:7]}) {detail}")
-        if outcome in (CONFLICT, LEFT):
-            prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: its fix session's worktree after the rebase: "
-                           f"{prwatch.one_line(text, 300)}", repo=repo_name, state_dir=config["state_dir"])
-        if myprs.auto_fix_on(config, repo_name, number):
-            thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [], text, now,
-                       kind=thread.REBASE)
+        if outcome:
+            fields = dict(where=where, branch=branch, detail=detail, main=str(result.get("main"))[:7],
+                          stash=stash_name(new))
+            tell(config, repo_name, number, outcome, WORDS[outcome].format(pr=int(number), new=new[:7], **fields),
+                 new, detail, now, "after the rebase")
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"{repo.get('name')} #{number}: the session's worktree did not follow the "
                        f"rebase: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                        state_dir=config["state_dir"])
+
+
+def tell(config, repo_name, number, outcome, text, new, detail, now, when):
+    """The move's result: one line in actions.log, a warning for a conflict or a worktree left, and the session
+    hears `text` (with the PR's Auto-fix on)."""
+    prwatch.log_action(config["state_dir"], f"{repo_name} #{number}: worktree {outcome} ({new[:7]}) {detail}")
+    if outcome in (CONFLICT, LEFT):
+        prwatch.report(SOURCE, "warning", f"{repo_name} #{number}: its fix session's worktree {when}: "
+                       f"{prwatch.one_line(text, 300)}", repo=repo_name, state_dir=config["state_dir"])
+    if myprs.auto_fix_on(config, repo_name, number):
+        thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [], text, now,
+                   kind=thread.REBASE)
+
+
+def catch_up(config, repo, mine, now):
+    """At each check: a PR of yours (the cards' "mine": number, head, branch) whose head moved by a push, with its
+    fix session's worktree on an older commit of the branch: the worktree follows, the guard takes the head as the
+    base, the session hears it. A worktree left is told once for each head. Never raises."""
+    repo_name, path = repo["name"], os.path.join(config["state_dir"], TOLD)
+    for pr in mine:
+        try:
+            number, new, branch = pr["number"], pr.get("head"), pr.get("branch")
+            where = devhands.worktree_path(config, repo_name, number)
+            if not (new and branch and os.path.exists(os.path.join(where, ".git"))):
+                continue
+            devhands.git(where, "fetch", "--quiet", "origin", branch)
+            env = identity(where, repo)
+            outcome, detail = follow(where, branch, None, new, env, "the push to")
+            key = f"{repo_name}#{int(number)}"
+            told = files.read_tables(path)
+            if not outcome or (outcome == LEFT and (told.get(key) or {}).get("head") == new):
+                continue
+            guard_base(config, repo_name, number, branch, new)
+            who = devhands.git(where, "log", "-1", "--format=%an", new).stdout.strip() or "someone"
+            fields = dict(where=where, branch=branch, detail=detail, who=who, stash=stash_name(new, "the push to"))
+            tell(config, repo_name, number, outcome, PUSHED[outcome].format(pr=int(number), new=new[:7], **fields),
+                 new, detail, now, "after a push")
+            if outcome == LEFT:
+                files.write_json(path, {**told, key: {"head": new}})
+        except Exception as failure:
+            prwatch.report(SOURCE, "warning", f"{repo_name} #{pr.get('number')}: the session's worktree did not follow "
+                           f"the push: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
+                           state_dir=config["state_dir"])
 
 
 def identity(where, repo):
@@ -162,6 +214,18 @@ def identity(where, repo):
     return {**committer, **{key.replace("COMMITTER", "AUTHOR"): value for key, value in committer.items()}}
 
 
+def catch_up_all(config, now):
+    """The check's turn: catch_up() for each repo, from the cards this check wrote (a repo not read well: left)."""
+    cards = files.read_tables(os.path.join(config["state_dir"], "dashboard-cards.json")).get("repos") or {}
+    for repo in config.get("repos") or []:
+        found = cards.get(repo["name"]) or {}
+        if found.get("error") or found.get("stale"):
+            continue
+        catch_up(config, repo, found.get("mine") or [], now)
+
+
 def register(host):
-    """Hooks move() to the host's rebase.done point (bin/minesteps.py and bin/rebasenow.py, before rebasetell's)."""
+    """Hooks move() to the host's rebase.done point (bin/minesteps.py and bin/rebasenow.py, before rebasetell's), and
+    catch_up_all() to check."""
     host.on(POINT, lambda config, repo, number, result: move(config, repo, number, result, host.clock()))
+    host.on("check", lambda config, state_dir, at: catch_up_all(config, host.clock()))

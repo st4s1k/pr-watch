@@ -39,8 +39,9 @@ from thread import api as thread  # noqa: E402
 
 TERMINAL = "a terminal"                                # who handed it, when no Claude session ran the command
 HANDED = "{id} · {by} hands you a change{why}:\n{what}"
-READ_IT = ("fixed locally {id}, a change {by} handed (not one of your findings): {what}. Done: {did}. It is staged "
-           "with the rest: read the local work again before the push.")
+READ_IT = ("fixed locally, a change {by} handed (not one of your findings, and with no id to answer: only the fix "
+           "session answers it): {what}. Done: {did}. It is staged with the rest: read the local work again before "
+           "the push.")
 DONE = "{id}: done, staged · on its My PRs card; the review reads your local work again"
 NOT_MINE = "{repo} #{pr}: not one of your open PRs at the last check"
 
@@ -72,7 +73,7 @@ def ask_review(config, repo_name, number, now):
     for change_id, change in asks:
         done = change["done"]
         thread.say(config["state_dir"], repo_name, number, thread.YOU, thread.REVIEW, [], READ_IT.format(
-            id=change_id, by=change.get("by"), what=change.get("what"), did=done.get("did")), now,
+            by=change.get("by"), what=change.get("what"), did=done.get("did")), now,
             who=devtell.who(config, repo_name, number), diff=done.get("diff") or "", folder=done.get("folder") or "")
         handed.mark(config["state_dir"], repo_name, number, change_id, asked=review["head"], diff=None)
     return len(asks)

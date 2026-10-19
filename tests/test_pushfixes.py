@@ -978,7 +978,9 @@ class Handed(Base):
                          ("h1", "Drop the lock's timer", self.BY, None), "open on the card")
         later = self.done()
         [asked] = [one for one in thread.of(self.config["state_dir"], "api", 199)["log"] if one["to"] == thread.REVIEW]
-        self.assertTrue(asked["text"].startswith(f"fixed locally h1, a change {self.BY} handed"), asked["text"])
+        self.assertTrue(asked["text"].startswith(f"fixed locally, a change {self.BY} handed"), asked["text"])
+        self.assertNotIn("h1", asked["text"], "the review is not given the handed change's id: it answers findings only")
+        self.assertEqual(asked["ids"], [])
         self.assertEqual(asked["folder"], os.path.realpath(self.clone), "the review reads the fix session's checkout")
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record())[0], [], "the review has not read it")
         self.read_again(later)

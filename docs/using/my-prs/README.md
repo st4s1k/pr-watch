@@ -525,6 +525,8 @@ ever rebases your own PRs.
 - It works in a copy pr-watch keeps, never your checkout. It runs the repo's **Auto-rebase check** (its **⋯** in
   Settings → Repos & rules) before it pushes, then pushes with `--force-with-lease`: a push made meanwhile is never
   overwritten.
+- A PR PR Watch's own session is fixing: its worktree moves to the new head, its changes kept, and the session is
+  told. A conflict stays for the session to solve.
 - Each push leaves one comment on the PR, with only what its readers need: what it was rebased on and why, the new
   head and the old one, whether the changes stayed the same (or the files whose patches changed: worth a second
   look), and the check, when one ran:

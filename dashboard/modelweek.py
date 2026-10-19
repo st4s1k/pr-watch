@@ -2,8 +2,8 @@
 the trial of a cheaper model can be judged. From sessions.log (bin/reviews/history.py) and each session's own log
 (bin/core/sessionfile.py), the sessions started in the last DAYS days, each once (a reopened one has its pass's id):
 passes, new findings a pass (private passes only: bin/passfound.py), the findings later passes raised on code it had
-read (missed), its use in units a pass and its share of all these sessions' units. PR Watch cannot read your plan's
-5-hour window: units weigh tokens as the plan does (Sonnet 0.6 of Opus), so the shares compare. A session resumed
+read (missed), its use in units a pass and its share of all these sessions' units (units weigh tokens as the plan does, Sonnet 0.6 of Opus, so the shares compare;
+Settings › Usage, bin/planusage/, shows PR Watch's share in % of your plan). A session resumed
 later (Open terminal, your session's message to the review) writes the same session file: its use counts on its pass's line.
 """
 import os

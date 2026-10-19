@@ -6,7 +6,7 @@ const modelWeek = (() => {
   let folded = false;                                   // you closed it: it stays closed through each read
   const NOTE = "Last 7 days. Findings are counted on your private reviews only. Missed: new findings a later pass "
     + "raised on code this one had read. Use in units, tokens weighed as your plan weighs them (Sonnet 0.6 of Opus): "
-    + "PR Watch cannot read your plan's 5-hour window, so the shares are of these sessions' use.";
+    + "the shares are of these sessions' use. Settings › Usage shows them in % of your plan.";
 
   function facts(line) {
     return [`${line.passes} pass${line.passes === 1 ? "" : "es"}`, line.found != null && `${line.found} new finding${line.found === 1 ? "" : "s"} a pass`,

@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings has a Usage tab: your plan's numbers and PR Watch's share by kind
+
+- **Added** Settings has a new Usage tab after Reviews. Turn on "Read my plan's usage from Anthropic" and it shows
+  what `/usage` shows: the week's %, when it resets and the 5-hour window's %. It also shows PR Watch's share of your
+  plan in %, one row per kind of session with its passes and model.
+- **Added** The read is off on a new install and PR Watch asks first, in the setup's Options and in the tab. It uses
+  your Claude Code login on this Mac, only reads, and keeps only the numbers. With it off, the tab shows what PR Watch
+  used in the last 7 days.
+- **Added** A failed read counts on from the last reading for up to an hour, marked estimated. After that the tab says
+  "Can't read your plan since 14:20" and why, and Errors gets one line until a read works again. The new config key is
+  `usage.read`.
+- **Changed** Activity's Models this week no longer says PR Watch cannot read your plan's window. It points to
+  Settings › Usage.
+
 ## v1.204.0 · 2026-10-19
 
 ### The review's lock shows its questions, its broad search and its limits

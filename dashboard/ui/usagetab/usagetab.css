@@ -1,0 +1,15 @@
+/* Settings › Usage (ui/usagetab/usagetab.js; mockups/usage-tab, extra.css): the share, the plan's numbers, a row per kind */
+@layer components {
+  .usetab { padding-top: 3px; }
+  .usetab .ufig { margin: 2px 0 14px; }
+  .usetab .ufig .big { font-size: 15px; font-weight: 600; color: var(--title); }
+  .usetab .ufig .big.off { font-size: 14px; }   /* the read off: two plain lines */
+  .usetab .ufig .big.warn { color: var(--amber); }
+  .usetab .ufig .small { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .usetab .linkbtn { color: var(--blue); text-decoration: none; }
+  .usetab .ukinds { width: 100%; border-collapse: collapse; font-size: 12.8px; margin: 4px 0 2px; }
+  .usetab .ukinds td { padding: 5px 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+  .usetab .ukinds td.m { color: var(--muted); }
+  .usetab .ukinds td.r { text-align: right; font-variant-numeric: tabular-nums; width: 52px; white-space: nowrap; }
+  .usetab-frame { padding: var(--space-s) var(--space-m); box-sizing: border-box; width: 100%; max-width: 552px; }   /* the gallery's frame */
+}

@@ -1812,9 +1812,9 @@ shipped is in `CHANGELOG.md`.
   a pass (private passes only: a review of others' PRs posts on GitHub and PR Watch does not count them), missed
   (bin/passfound.py: a new finding on a file the PR did not change since the head the code pass before reviewed,
   charged to that pass; unknown when git cannot tell; a description-only pass is never charged), and units a pass
-  with their share (a session resumed later, by Open terminal or your session's message, adds its use to its pass's line): PR
-  Watch cannot read the plan's 5-hour window (only an unpublished address with Claude Code's keychain login could),
-  and units weigh tokens as the plan does, so the shares compare. The failing-check pass has its row in the
+  with their share (a session resumed later, by Open terminal or your session's message, adds its use to its pass's line): units
+  weigh tokens as the plan does, so the shares compare, and Settings › Usage shows them in % of the plan (the entry
+  "PR Watch reads your plan's usage only after you turn the read on"). The failing-check pass has its row in the
   table (`checks`). PR Watch's own session on a ticket has two: `planning` ("Planning a ticket": the session starts on
   it) and `building` ("Building a ticket"). At Build it, when the building row names another model or effort than the
   session runs on, its window starts again in the same conversation (`claude --resume <id>`, the building flags, the
@@ -3573,3 +3573,20 @@ shipped is in `CHANGELOG.md`.
   configurable, do we have defined app states? can we map them to jira states in settings?", "some stuff in ticket
   workflow is relevant only for direct terminal work without PR watch, like asking to wait, app wins if auto", then
   "queue it" to the mockup.
+- **PR Watch reads your plan's usage only after you turn the read on (2026-10-19).** The maintainer, 2026-10-13: "I
+  want a usage tab, with gate and stuff, useful, to control own usage, especially on lower subscriptions". Settings ›
+  Usage (`bin/planusage/`) has the switch "Read my plan's usage from Anthropic" (`usage.read`), off on a new install; the
+  setup's Options and the tab ask in one plain line before the first read: what is read, that it is read only, that nothing is
+  sent anywhere else and that only the numbers are kept on this Mac. Only then does `bin/core/planread.py` read the keychain entry "Claude Code-credentials"
+  and call `https://api.anthropic.com/api/oauth/usage` (the address Claude Code itself calls; not published, so a
+  changed answer is a failed read, never a crash). The token stays in a local of that function: never written, never
+  refreshed. A reading is kept 5 minutes in `<state_dir>/usage/plan.json` (the numbers and when, nothing else). A failed
+  read is not tried again for 5 minutes (`usage/failed.json`: since when, why). A failed
+  read (not logged in, 401, 429, a changed answer, no network) counts the last reading plus PR Watch's units since for up
+  to an hour, marked estimated; after that the tab says "Can't read your plan since 14:20: <why>" and one record goes
+  to Errors until a read works. PR Watch's share is its sessions' units (each reply once, `core/sessionfile.py`) since
+  the plan's last reset over the units one % costs on this Mac, learned from every reading of 10 % or more
+  (`usage/perpoint.json`); with the read off the tab shows PR Watch's passes and units of the last 7 days only. The
+  switch's help is one sentence, so its consent line is never behind More. The page grows about 3.7 KB (the component, the
+  tour's stop): `dashboard_bytes` raised. Part 2 (the limits, the room rule, Review now waiting) is queued; "Automatic
+  review has no default limits" and "What you press runs now" stay as they are until it ships.

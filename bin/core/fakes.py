@@ -7,7 +7,7 @@ import sys
 from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, jira, tmux  # noqa: E402
+from core import clock, jira, planread, tmux  # noqa: E402
 
 
 class Clock:
@@ -56,6 +56,23 @@ class GitHub:
     def gh_text(self, host, *args, timeout=30):
         found = self.answer(host, args)
         return found if isinstance(found, str) else json.dumps(found)
+
+
+class Plan:
+    """The host's plan: planread.read as core/planread.py has it. Each call gives the next of `answers` (the last one
+    again when they run out): a reading, or a planread.Unread (raised). The calls are counted in `calls`."""
+
+    def __init__(self, answers=None):
+        self.answers, self.calls = list(answers or []), 0
+
+    def __call__(self):
+        self.calls += 1
+        if not self.answers:
+            raise planread.Unread("not logged in to Claude Code")
+        found = self.answers[min(self.calls, len(self.answers)) - 1]
+        if isinstance(found, Exception):
+            raise found
+        return found
 
 
 class Jira:

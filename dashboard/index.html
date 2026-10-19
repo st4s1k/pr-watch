@@ -2486,22 +2486,6 @@ wake();
 load();
 
 // ---------- Settings: every key of config.json ----------
-// The sections, most used first (Advanced apart, last): [id, name, what it is for]
-const SECTIONS = [
-  ["general", "General", "Your name on this page, and how it looks."],
-  ["github", "GitHub", "Your GitHub host and login, and whether PR Watch can read each repo."],
-  ["checking", "Checking", "How often pr-watch looks at GitHub, and when it tells you."],
-  ["automation", "Automation", "What PR Watch does by itself, in the order it happens. Turn off a step to do it by hand. The same switches show on My tickets and My PRs."],
-  ["reviews", "Reviews", "What a review may do, its limits, and the model per kind of session."],
-  ["mine", "My PRs", "How Merge merges your PRs."],
-  ["tickets", "Tickets", "Your instructions, the Jira moves, testing statuses and how many sessions work at once."],
-  ["repos", "Repos & rules", "The repos you watch, the ones reviews read for decisions and contracts, and what a review may do per repo or author."],
-  ["jira", "Jira", "Where Claude reads your Jira tickets and keeps its notes on them."],
-  ["updates", "Updates", "How new releases of PR Watch come in."],
-  ["claude", "Claude Code", "What a Claude session you open yourself gets from pr-watch."],
-  ["phone", "Phone", "Your PRs and their buttons on your phone, on the same Wi-Fi."],
-  ["advanced", "Advanced", "Nobody needs these day to day."],
-];
 // [key, label, kind, help, section]
 const FIELDS = [
   ["title", "Title", "text", "Name on this page, the notifications and the Desktop app.", "general"],
@@ -2522,6 +2506,7 @@ const FIELDS = [
   ...automationSettings.FIELDS,                        // Settings › Automation's (ui/automation/)
   ...mineSettings.FIELDS,                              // Settings › My PRs' own (ui/minesettings/)
   ...ticketSettings.FIELDS,                            // Settings › Tickets' own (ui/ticketsettings/)
+  ...usageTab.FIELDS,                                  // Settings › Usage's switch (ui/usagetab/)
   ["review_level", "What a review may do", "select", "Comments only (default): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request. Full review: comments, the lock, and its verdict; pick it here or per repo or person. Not reviewed: no review by itself and no Your turn card; the PR shows folded under Not reviewed, and Review now on it runs Comments only. Only when you ask is Automatic review off: Review now still runs one, at this level. This is for every PR; Rules (in Repos & rules) set it per repo or author.", "reviews"],
   ["auto_review.max_lines", "Auto review up to (lines)", "number", "Bigger PRs only notify you. Empty: no limit.", "reviews"],
   ["auto_review.max_per_day", "Auto reviews per day", "number", "After this many in a day, events only notify you until tomorrow. Empty: no limit.", "reviews"],
@@ -2660,6 +2645,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
   showSection(cfgSection);
   automationSettings.mount($("cfgForm"));               // Automation's group heads (ui/automation/)
   ticketSettings.mount($("cfgForm"), LOCAL_PAGE);       // Tickets' Your instructions and Start in my session (ui/ticketsettings/)
+  usageTab.mount($("cfgForm"));                         // Usage's share and rows (ui/usagetab/)
   if (cfgSearchText()) searchSettings();
   dimHours();
   $("addRules").onclick = addRules;

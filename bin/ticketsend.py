@@ -70,10 +70,16 @@ def arrived(log, once):
         return False
 
 
-def tell(config, record, text, once="", hands=None):
+def timed_out(notice):
+    """True for a send that timed out: the session may be busy, and the message may yet arrive (findings' road)."""
+    return "timed out" in str(notice)
+
+
+def tell(config, record, text, once="", hands=None, retry=None):
     """(status, notice) of `text` to the record's session ({name, session, where, tmux}): "sent" (its notice says when
     typed into its window, or "" ), "held" with Claude Code's notice, "not reached" with GONE, or "failed" with why.
-    Without `once`: one messenger send."""
+    Without `once`: one messenger send. retry(notice): False for a failure not worth a second send (default: every
+    one is); record["what"] names what is sent in Errors (default "your answer"); record["quiet"]: no record of a failed try."""
     hands = hands or Hands()
     target = {"name": record.get("name"), "session": record.get("session"), "cwd": record.get("where")}
     if not once:
@@ -94,6 +100,8 @@ def tell(config, record, text, once="", hands=None):
             return status, GONE
         failed(config, record, f"the send to {hands.socket(target) or 'its socket'} failed after "
                                f"{hands.clock() - began:.0f} s: {notice}")
+        if retry and not retry(notice):
+            return status, notice
         if arrived(log, once):
             return "sent", ""                             # delivered after all
     return by_window(config, record, text, log, hands)
@@ -113,8 +121,10 @@ def by_window(config, record, text, log, hands):
 
 
 def failed(config, record, why):
-    """Errors records one send that failed."""
+    """Errors records one send that failed (not for a record marked "quiet": its caller reports the end result)."""
+    if record.get("quiet"):
+        return
     key = record.get("key") or "a ticket"
-    prwatch.report(SOURCE, "warning", f"{key}: your answer did not go to PR Watch's session: {why}",
+    prwatch.report(SOURCE, "warning", f"{key}: {record.get('what') or 'your answer'} did not go to PR Watch's session: {why}",
                    fix_hint="PR Watch tries again, then types it into its window.", state_dir=config["state_dir"],
                    group=f"answer send {key}")

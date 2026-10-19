@@ -10,7 +10,8 @@ Edit nothing in the repo, commit nothing, push nothing; you only write the plan 
 2. For a failing test: run that one test alone and find the cause, with file:line.
 3. Write the plan to the path the RUNNER NOTE gives, at most about 60 lines, exact names, no prose:
    - Goal: one line.
-   - Files: each file and the change in it, by function.
+   - Files: each file and the change in it, by function; and in those files, the small cleanups near the change
+     the boy-scout rule asks (DECISIONS.md), at most about one function each.
    - Tests: each by file and name, what it asserts, its command run alone.
    - Docs, tour and changelog parts the item changes.
    - Risks, and what is out of scope.

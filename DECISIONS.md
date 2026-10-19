@@ -3111,6 +3111,12 @@ shipped is in `CHANGELOG.md`.
   take the same shape of data. I: a component gets only the props it uses, never the whole state. D: GitHub, the
   clock, files and the network are reached through one module each, which a test can swap.
   Why: the maintainer: "it would be your responsibility to keep everything modular and clean, and SOLID".
+- **The boy-scout rule: each change leaves the code it touches a bit cleaner** (PR Watch, the dev board and the
+  tools). Near the change, in the files the item touches: a wrong or stale comment fixed, dead code removed, a name
+  made clear, a second copy turned into one shared function, a long function split. Behaviour stays the same, the
+  tests near it stay green, and it goes in the item's own commit. Small only: a cleanup past about one function, or
+  one that reaches files the item does not touch (a move-out, a rename across files), becomes its own queue item.
+  Why: the maintainer, 2026-10-19: "let's adopt the boy-scout rule of coding for PR Watch and devboard/tools".
 - **Guard tests hold the code to it, as ratchets that only go down** (`tests/test_architecture.py`, baseline in
   `tests/architecture.json`): the lines of the big files, `gh` started outside `core/github.py`'s `gh_run`, the time
   read outside the clock, colour values outside the tokens, the dashboard's always-loaded code. A new source file stays

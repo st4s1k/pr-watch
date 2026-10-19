@@ -110,6 +110,10 @@ clean, and SOLID"). For every change:
   uses, never the whole state (I); network, clock, files and GitHub are reached through one module each that tests
   can swap (D).
 - No copy-paste: a second copy of logic becomes a shared function first. Names say what a thing is. No dead code left.
+- Boy-scout rule (the maintainer, 2026-10-19): leave each file you touch a bit cleaner than you found it, near your
+  change: a stale comment fixed, dead code removed, a name made clear, a copy folded into one function, a long
+  function split. Behaviour stays the same; in your item's commit. Bigger than about one function, or reaching files
+  your item does not touch: queue it as its own item instead.
 - The review subagent checks these on the diff, as well as behaviour; on an S item, with no review, you check them.
 
 Automate what repeats (the maintainer, 2026-10-02: "if your doing something multiple times, the same thing with

@@ -21,6 +21,9 @@ devboard/progress.mjs without --peek; never push, never add a remote, never merg
      comment at the end of a line.
    - Clean, modular code: one job per file and per component; a new concern gets its own file; no copy-paste (a
      second copy becomes a shared function); the board's TypeScript files at most 300 lines each.
+   - Boy-scout rule (the maintainer, 2026-10-19): leave each file you touch a bit cleaner than you found it, near your
+     change (a stale comment, dead code, an unclear name, a copy, a long function). Behaviour stays the same; in your
+     item's commit. Bigger than about one function, or in files your item does not touch: a work.md item instead.
    - Bash for macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
    - A test for each behaviour: devboard/tests/*.test.ts for the board (tests/kit.tsx, tests/fixtures.ts),
      devboard/tests/test_*.py for the Python and bash parts (temp folders, a fake claude first on PATH, a fake tmux

@@ -2,7 +2,7 @@
 // nice to have some formatting", then "yes" to specs/progress-format.txt): the header, Released, Running now, Needs
 // your answer and Usage, a blank line between; a section with nothing in it is left out. A line is at most LINE
 // columns, a title in it cut with "…".
-import { gateParts } from '../gate.ts'
+import { gateParts, ownMode, stopWords } from '../gate.ts'
 import type { BoardData, Release, Usage } from '../model.ts'
 import { needs } from './needs.ts'
 import { running } from './running.ts'
@@ -28,12 +28,14 @@ const asked = (d: BoardData) => needs(d).flatMap((n, i) => {
   return one.length <= LINE ? [one] : [cut(lead + n.ask, LINE), cut(' '.repeat(lead.length) + n.proof, LINE)]
 })
 
-// What the usage gate does: off, the week's last 12 h, or where builds pause and its times ("builds pause past the
-// calendar, builds go on about Thu 14:20, no pause from Sun 20:00")
+// What the usage gate does, by what builds may use: "builds never wait" (the whole week), "builds stop at 84 %" (a share
+// kept for your own work), the week's last 12 h, or where builds pause and its times ("builds pause past the calendar,
+// builds go on about Thu 14:20, no pause from Sun 20:00"); the builds' own line (budget, rate): "builds 36 % of their 40 %, …"
 function gateWords(u: Usage) {
-  if (u.gate_on === false) return 'gate off'
+  const stop = stopWords(u)
+  if (stop) return stop
   if (u.gate_free) return "no pause in the week's last 12 h"
-  if (u.gate_budget != null) return gateParts(u).join(', ')     // the builds' own budget: "builds 36 % of their 40 %, …"
+  if (ownMode(u)) return gateParts(u).join(', ')
   return 'builds pause past ' + (u.gate_points ? u.gate_points + ' points ahead' : 'the calendar') + gateParts(u).slice(1).map((p) => ', ' + p).join('')
 }
 

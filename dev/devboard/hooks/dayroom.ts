@@ -6,7 +6,7 @@
 // resume is off, disable that fit check when resume is on"). In budget mode (budget.ts) always, against the builds' own
 // line: their own use, the builds running and the next one's cost under it, and the week under 100 %. Pure, no $.
 import { allowedAt, reachesAt } from './budget.ts'
-import { budgetOf, buildsOf, calendarOf, FREE_MS, gateOf, paceMs, pauseAt, resumeOn, roomAt, usedOf } from './gate.ts'
+import { buildsOf, calendarOf, FREE_MS, gateOf, ownMode, paceMs, pauseAt, resumeOn, roomAt, usedOf } from './gate.ts'
 import { fits, inFlight } from './gateroom.ts'
 import { QUEUES, turnLists, type QueueKey } from './lists.ts'
 import type { BoardData, QueueItem, Usage } from './model.ts'
@@ -33,7 +33,7 @@ export function roomOf(d: BoardData | null): Room | null {
   const u = d?.usage
   const unit = u?.week_unit
   const next = nextBuild(turnLists(d))
-  if (d && u && unit && next && budgetOf(u) != null) return budgetRoom(d, u, unit, next)
+  if (d && u && unit && next && ownMode(u)) return budgetRoom(d, u, unit, next)
   const pause = u ? pauseAt(u, 0) : null
   if (!d || !u || !unit || !next || pause == null || resumeOn(u) || !gateOf({ ...u, calendar: calendarOf(u) }).pauses) return null
   const [running, cost] = [inFlight(queuesOf(d)) / unit, (next.cost || 0) / unit]

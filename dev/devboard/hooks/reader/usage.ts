@@ -3,13 +3,15 @@
 // its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
 // the points). For Ghostty's chart, the week every 15 minutes (usage.py --series, kept so in state/.progress-series). The
 // gate is state/gate.json; a wait that holds until the resume line, state/gate-held.json (usage.py --gate writes it).
-// With gate.json's "budget" (the builds' own budget, usage/budget.py) usage.py says the builds' use ("builds 36.6 % of
-// their 40 %") and when their line reaches it ("on pace again about"), and the series their course beside the week's.
+// With gate.json's mode budget or rate (the builds' own line, usage/budget.py) usage.py says the builds' use ("builds 36.6 %
+// of their 40 %"; a rate: "builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00)") and when their line reaches it ("on
+// pace again about"), and the series their course beside the week's. The mode and its numbers: gatemode.ts.
 import type { LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
 import { PAUSE_LANES, pauseFile, RUNNER_PAUSES } from './watchlanes.ts'
+import { DEFAULTS, fieldsOf, keptOf, modeOf, numberOf } from './gatemode.ts'
 import { calibrationOf, paceLine } from './weekstart.ts'
 
 const KEEP_MS = 60000
@@ -88,22 +90,27 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const calendar = /calendar (\d+) %, (on pace|\d+ (?:points|%) (?:ahead|behind))/.exec(line)
   const rule = asRecord(await readJson(io, f.gate))
   const points = typeof rule.points === 'number' ? rule.points : 0
-  const on = typeof rule.points === 'number' ? rule.on !== false : true
+  const mode = modeOf(rule)
   const gap = typeof rule.gap === 'number' && rule.gap >= 0 ? rule.gap : GAP
   const holds = iso(asRecord(await readJson(io, f.at('gate-held.json'))).week_reset)   // a wait of this week holds
   const time = (words: string) => new RegExp(words + ' (\\w+ \\d\\d:\\d\\d)').exec(line)?.[1] || ''
   const tenths = /(\d+\.\d) % with this Mac's use since it reached/.exec(line)   // the shown % stays whole
   const builds = /builds (\d+(?:\.\d+)?) % of their/.exec(line)
-  const budget = typeof rule.budget === 'number' && rule.budget >= 0 ? Math.min(100, rule.budget) : null
-  const keep = typeof rule.keep === 'number' && rule.keep >= 0 ? Math.min(100, rule.keep) : null
+  const [budget, keep, keepDay, rate] = [numberOf(rule, 'budget', DEFAULTS.budget), numberOf(rule, 'keep', DEFAULTS.keep),
+    numberOf(rule, 'keep_day', DEFAULTS.keepDay), numberOf(rule, 'rate', DEFAULTS.rate)]
+  const pace_line = (await lineOf(io, f)).pace_line
+  const [now, reset] = [pace_line ? iso(pace_line.now) : null, pace_line ? iso(pace_line.to) : null]   // work days count from now to the reset
+  const from = mode === 'rate' ? /from (\d+(?:\.\d+)?) % at/.exec(line) : null     // a rate's day: its start's use, and its line now
+  const allowed = mode === 'rate' ? /of their (\d+(?:\.\d+)?) % today/.exec(line) : null
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
-    calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_on: on,
+    calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_mode: mode,
+    ...fieldsOf(mode, budget, keptOf(mode, keep, keepDay, now, reset)), gate_keep_day: keepDay, gate_keep_set: keep, gate_rate: rate,
+    gate_budget_set: budget, ...(from ? { gate_rate_from: Number(from[1]) } : {}),
+    ...(allowed ? { gate_allowed: Number(allowed[1]) } : {}),
     gate_gap: gap, gate_resume: rule.resume !== false, gate_held: !!holds && holds.getTime() > io.now.getTime(),
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
-    estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...(budget != null ? { gate_budget: budget } : {}),
-    ...(builds ? { gate_builds: Number(builds[1]) } : {}), ...(keep != null ? { gate_keep: keep, gate_keep_on: rule.keep_on !== false } : {}),
-    ...await unitsOf(io, f),
-    ...await lineOf(io, f), ...(series ? await seriesOf(io, f) : {}) }
+    estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...(builds ? { gate_builds: Number(builds[1]) + (from ? Number(from[1]) : 0) } : {}),   // a rate's is today's: from the day's start on
+    ...await unitsOf(io, f), ...(pace_line ? { pace_line } : {}), ...(series ? await seriesOf(io, f) : {}) }
 }
 
 // M units in 1 % of the week and of the 5-hour window, from usage.py's calibration next to it (what /usage last said);

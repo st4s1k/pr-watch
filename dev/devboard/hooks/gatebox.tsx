@@ -1,22 +1,21 @@
-// The usage gate on the Usage card, a Client region: a switch "[on]" / "[off]" (gate.json's "on"; off, every build
-// goes), then the points (how far ahead of the calendar the week may run before builds pause), their %, then ▲ ▼,
-// 0 to 50; off, it is grey and still changes. A click on the switch or Space flips it; a click on ▲ or ▼ changes the
-// points a point; once clicked, up and down do too. The number is an edit field (the maintainer, 2026-10-15: "all
-// controls that have arrows for incrementing/decrementing numbers should be editable <editable number only> % ^v"): a
-// click on it, or a digit typed, starts an edit, the field underlined in blue with a block where the next digit goes;
-// it takes digits only, three at most, Backspace takes one back; Enter, Tab, a click on the switch or the pointer
-// leaving the box keeps it (within the box's range), Escape drops it; ▲ ▼ step from the typed number. Its own value
-// is the truth while it is pressed: each press shows at once and posts the whole state ({ points, on }), the latest
-// last; a redraw with older props (a read that started before the write) does not move it back until HOLD_MS after
-// the last press. The resume line's box is the same, its switch the resume line's, its number up to `max` (the pause
-// points). In budget mode the gate's box holds the builds' budget, up to 100 (`max`). Every box has room for three
-// digits, so the % and ▲ ▼ never move (the maintainer, 2026-10-14: "the controls don't move when I change value").
-// Draws only.
+// A number box of the Usage card's "Builds may use" row, a Client region: the number (a choice's: the pause points, a
+// share kept, a budget, a rate), their %, then ▲ ▼, 0 to `max` (50 by default). Without `bare` it has a switch "[on]" /
+// "[off]" before the number (off, it is grey and still changes; a click on the switch or Space flips it); the card uses
+// the bare box only. A click on ▲ or ▼ changes the number a point; once clicked, up and down do too. The number is an
+// edit field (the maintainer, 2026-10-15: "all controls that have arrows for incrementing/decrementing numbers should
+// be editable <editable number only> % ^v"): a click on it, or a digit typed, starts an edit, the field underlined in
+// blue with a block where the next digit goes; it takes digits only, three at most, Backspace takes one back; Enter,
+// Tab, a click on the switch or the pointer leaving the box keeps it (within the box's range), Escape drops it; ▲ ▼ step
+// from the typed number. Its own value is the truth while it is pressed: each press shows at once and posts the whole
+// state ({ points, on }), the latest last; a redraw with older props (a read that started before the write) does not
+// move it back until HOLD_MS after the last press. With `bare`, no switch (the maintainer, 2026-10-15, "Builds may use":
+// each choice has its own number and the dropdown is the switch): the number starts at the first column, the box is BARE
+// wide, Space does nothing, each press posts { points, on: true }. Every box has room for three digits, so the % and
+// ▲ ▼ never move (the maintainer, 2026-10-14: "the controls don't move when I change value"). Draws only.
 import type { ClientKeyEvent, ClientPointerEvent, ClientSurface } from 'claude-code'
+import { MAX, MIN, TOP } from './gatelimits.ts'
 
-export const MIN = 0
-export const MAX = 50
-export const TOP = 100                                 // the most a `max` may say: the builds' budget's
+export { MAX, MIN, TOP }
 const SWITCH = 5                                       // "[on] " or "[off]"
 // then " 15 % ▲▼ ": the % next to its number (the maintainer: "the percentage should be near the numbers, not after the
 // arrows"), no box behind it ("I don't like ... the background box"); the number three digits wide
@@ -25,17 +24,20 @@ export const NUMBER = SWITCH + 1                       // the field's first colu
 export const UP = NUMBER + WIDE + 3                    // ▲'s column; ▼ the next
 export const DOWN = UP + 1
 export const WIDTH = DOWN + 2                          // the whole box, a space after ▼
+export const BARE = WIDTH - NUMBER                     // a bare box: no switch
 const HOLD_MS = 1500                                   // how long after a press the box keeps its own value
 
 type Value = { points: number; on: boolean }
-type Props = Partial<Value> & { max?: number }
+type Props = Partial<Value> & { max?: number; bare?: boolean }
 type State = { own: Value | null; typed: string | null; quiet: number }   // own: the value pressed last, while it holds; typed: the edit
 
 export default function GateBox(props: Props | null, surface: ClientSurface<State>) {
   const { Box, Text } = surface.elements
   const most = Math.min(TOP, Math.max(MIN, Math.round(Number(props?.max ?? MAX))))
   const clamp = (n: number) => Math.max(MIN, Math.min(most, n))
-  const given = { points: clamp(Math.round(Number((props || {}).points) || 0)), on: (props || {}).on !== false }
+  const bare = !!props?.bare
+  const [number, up, down] = bare ? [0, UP - NUMBER, DOWN - NUMBER] : [NUMBER - 1, UP, DOWN]   // the columns: the field, ▲, ▼
+  const given = { points: clamp(Math.round(Number((props || {}).points) || 0)), on: bare || (props || {}).on !== false }
   if (surface.state === undefined) {
     surface.setState({ own: null, typed: null, quiet: 0 })
     surface.every(250, () => {                              // after HOLD_MS with no press, the props are the truth again
@@ -58,7 +60,7 @@ export default function GateBox(props: Props | null, surface: ClientSurface<Stat
     const typed = now().typed
     if (k.key === 'up') keep({ ...cur(), points: base() + 1 })
     else if (k.key === 'down') keep({ ...cur(), points: base() - 1 })
-    else if (k.key === ' ' || k.key === 'space') keep({ points: base(), on: !cur().on })
+    else if ((k.key === ' ' || k.key === 'space') && !bare) keep({ points: base(), on: !cur().on })
     else if (/^[0-9]$/.test(k.key)) edit((typed || '').length < WIDE ? (typed || '') + k.key : typed)
     else if ((k.key === 'backspace' || k.key === 'delete') && typed != null) edit(typed.slice(0, -1))
     else if (k.key === 'return' || k.key === 'tab') done()
@@ -67,10 +69,10 @@ export default function GateBox(props: Props | null, surface: ClientSurface<Stat
   surface.onPointer((e: ClientPointerEvent) => {
     if (e.type === 'leave') return done()
     if (e.type !== 'down' || (e.button && e.button !== 'left')) return
-    if (e.x < SWITCH - 1) keep({ points: base(), on: !cur().on })
-    else if (e.x === UP) keep({ ...cur(), points: base() + 1 })
-    else if (e.x === DOWN) keep({ ...cur(), points: base() - 1 })
-    else if (e.x >= NUMBER - 1 && e.x < UP - 1 && now().typed == null) edit('')
+    if (!bare && e.x < SWITCH - 1) keep({ points: base(), on: !cur().on })
+    else if (e.x === up) keep({ ...cur(), points: base() + 1 })
+    else if (e.x === down) keep({ ...cur(), points: base() - 1 })
+    else if (e.x >= number && e.x < up - 1 && now().typed == null) edit('')
   })
   const shown = cur()
   const typed = now().typed
@@ -81,8 +83,7 @@ export default function GateBox(props: Props | null, surface: ClientSurface<Stat
       ...(typed.length < WIDE ? [<Text color="permission" inverse> </Text>] : [])]   // the block: where the next digit goes
   return (
     <Box flexDirection="row">
-      <Text color={shown.on ? 'success' : 'inactive'} bold={shown.on}>{shown.on ? '[on] ' : '[off]'}</Text>
-      <Text> </Text>
+      {bare ? [] : [<Text color={shown.on ? 'success' : 'inactive'} bold={shown.on}>{shown.on ? '[on] ' : '[off]'}</Text>, <Text> </Text>]}
       {field}
       <Text bold={!grey} color={grey ? 'inactive' : undefined}> % </Text>
       <Text color={arrow(shown.points >= most)}>▲</Text>

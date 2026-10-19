@@ -2,6 +2,7 @@
 // move it; a click anywhere else lets it go; with none selected the keys move the board.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
+import { NUMBER, UP } from '../hooks/gatebox.tsx'
 import { boardRow, place, STEP_MS, wheel } from '../hooks/layout.ts'
 import { isList } from '../hooks/lists.ts'
 import { shimmerCells } from '../hooks/paint.ts'
@@ -59,7 +60,7 @@ test('a click anywhere but the selected list lets it go: the background, a plain
   expect(await edge(ui, 'queue')).toBe('#93a5ff')
   await click(ui, 'bugs')                                                                // another list takes it
   expect([await edge(ui, 'queue'), await edge(ui, 'bugs')]).toEqual([undefined, '#93a5ff'])
-  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'gate-box' })         // the gate's box too
+  await ui.pointer({ type: 'down', x: UP - NUMBER, y: 0, button: 'left', in: 'gate-box' })   // the gate's box too (its ▲)
   expect(await edge(ui, 'bugs')).toBeUndefined()
   await click(ui, 'queue')
   await ui.press({ key: 'b-down' })                                                      // a list's ▲ ▼ select that list
@@ -90,7 +91,7 @@ test('every card and line has a hit layer over it; buttons and the gate box lie 
   expect([runners.map((k) => k.type), runners.filter((k) => k.props.position === 'absolute')]).toEqual([['Box', 'Button', 'Button'], []])
   expect((await kids('w-head')).filter((k) => k.props.position === 'absolute').map((k) => k.props.key)).toEqual([LAYER + 'head'])   // no buttons
   const usage = (await ui.find({ key: 'w-usage' }))?.children as { children: { props: Record<string, unknown> }[] }[]
-  expect(usage.map((l) => l.children?.[0]?.props.key).filter((k) => /-box$/.test(String(k)))).toEqual(['gate-box', 'resume-box', 'keep-box'])
+  expect(usage.map((l) => l.children?.[0]?.props.key).filter((k) => /-box$/.test(String(k)))).toEqual(['gate-box', 'gap-box'])
   const root = (await ui.find({ key: 'root' }))?.children as { children: { props: Record<string, unknown> }[] }[]
   expect(root[0]?.children[0]?.props.key).toBe('hit-bg-root')                            // under all
 })

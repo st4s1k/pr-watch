@@ -221,8 +221,15 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    and "no pause from Sun 20:00" (the week's last 12 h never pause; 2026-10-07). The card (2026-10-09, the maintainer:
    "can you make something like this for the week under the 5 hour"): the 5-hour line and bar, then the week's in the
    same shape, "Week  44 % · 16 % ahead" over a thin bar with the calendar ┃ and the pause ┇; then grey lines led by
-   their marks: "┃ calendar 28 % · resets Mon 07:59", "┇ pause 53 % · gate [on] 25 % ▲▼", "no pause from Sun 19:59".
-   Gate off: "┇ gate [off] · builds never pause". A line that does not fit drops its last part; the box stays.
+   their marks: "┃ calendar 28 % · resets Mon 07:59", then one row, "┇ Builds may use [up to the calendar ▾]" (2026-10-15,
+   the maintainer: "maybe a dropdown with usage modes ... put them together somehow beautifully", then "yes" to
+   mockups/usage-onemode; build: `specs/board-ghostty.md`, "Builds may use"), under it the choice's box ("25 % ▲▼
+   ahead at most: pause at 53 %"; the calendar's second box "5 % ▲▼ lower to go on: at 48 %") and a line of what it does
+   now, two spaces in ("pause 53 %", "Thu, Fri left: 16 % stays yours · builds stop at 84 %", "builds never wait"), then
+   "no pause from Sun 19:59". The dropdown's menu says each choice's effect now: "the whole week · they never wait",
+   "all but my work days · 8 % a work day: stop at 84 % now", "all but a fixed share · 20 % kept: stop at 80 % now", "up
+   to the calendar · 40 % ahead at most: pause at 89 %", "their own budget · 40 % of the week, spread evenly", "their
+   own rate · 5 % a day, no catching up". A line that does not fit wraps or drops its last part; the box stays.
    The Day view's room (2026-10-13, the maintainer: "would be nice to see the hysteresis visualized in the chart",
    then "the mockup looks fine for now", to the gate-room mockup): at now, on the dot, at true size on the chart's
    scale, a bar of what the running builds still need (the week's tone), then the next build's cost on top, as the

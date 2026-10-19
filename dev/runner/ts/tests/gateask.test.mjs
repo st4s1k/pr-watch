@@ -74,10 +74,12 @@ test('a read that fails is said, the gate then looks at the week alone; with the
   }
   const { t, f, w } = runner(prints(BOARD))
   try {
-    writeFileSync(join(t, 'state', 'gate.json'), '{"points": 0, "on": false}')
-    let asked = null
-    askGate(f, w, (figures) => (asked = figures, true))
-    assert.deepEqual([asked, existsSync(join(t, 'devboard', 'asked'))], [[], false])
+    for (const gate of ['{"points": 0, "on": false}', '{"mode": "whole"}']) {   // the old switch off, and the choice
+      writeFileSync(join(t, 'state', 'gate.json'), gate)
+      let asked = null
+      askGate(f, w, (figures) => (asked = figures, true))
+      assert.deepEqual([asked, existsSync(join(t, 'devboard', 'asked'))], [[], false], gate)
+    }
   } finally {
     rmSync(t, { recursive: true })
   }

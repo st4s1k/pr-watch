@@ -8,7 +8,7 @@
 import { CHART_ROWS } from '../chart.ts'
 import type { Room } from '../dayroom.ts'
 import { dayOf, type Chart } from '../dayview.ts'
-import { budgetOf, gateOf, pressing, resumeOf } from '../gate.ts'
+import { gateOf, ownMode, pressing, resumeOf } from '../gate.ts'
 import type { Usage, WeekSeries } from '../model.ts'
 import { fitParts, pad, type Seg, type TextSeg } from '../text.ts'
 import { drawing } from '../ui/context.ts'
@@ -61,7 +61,7 @@ export const shownChart = (u: Usage, pick: Chart): Chart | null =>
 // width; no catch-up after the run-out (marksOf); none without the week's hours. While builds wait, the row over it
 // says when they go on (barWait)
 function barWords(u: Usage, width: number) {
-  if (budgetOf(u) != null) return budgetWords(u, width)
+  if (ownMode(u)) return budgetWords(u, width)
   if (!u.series) return []
   const marks = marksOf(u.series, u)
   const [out, meet] = [marks.find((m) => m.kind === 'out'), marks.find((m) => m.kind === 'meet')]
@@ -87,7 +87,7 @@ function budgetWords(u: Usage, width: number) {
 // The tick's part gives first, then the hours. None when builds do not wait (a wait holds or the zig-zag starts flat),
 // with the gate off or in the week's last 12 h. In budget mode none: the gate's rows say when they go on
 function barWait(u: Usage, width: number) {
-  if (budgetOf(u) != null) return []
+  if (ownMode(u)) return []
   if (!gateOf(u).on || u.gate_free || !(u.gate_held || (u.series && zigzag(u.series, u)?.waits))) return []
   const back = u.series ? goesOn(u.series, u) : null
   const time = back?.when ?? u.gate_back ?? ''

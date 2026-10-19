@@ -51,7 +51,7 @@ test('preview', async ($, on) => {
   }
   if (${JSON.stringify(flag('select'))}) await click(ui, ${JSON.stringify(flag('select'))})
   const gate: Record<string, unknown> = {}          // the boxes as they draw themselves
-  for (const key of ['gate-box', 'resume-box']) if (await ui.find({ key })) gate[key] = await ui.drawn({ in: key })
+  for (const key of ['gate-box', 'gap-box']) if (await ui.find({ key })) gate[key] = await ui.drawn({ in: key })
   if (${JSON.stringify(!!suite)}) {
     await ui.press({ key: 't-log' })
     const log = await $.ui.mount({ ...pane(${W + 4}), requestId: 'suitelog', surface: 'terminal' } as never)

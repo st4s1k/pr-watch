@@ -9,7 +9,7 @@
 // on (the maintainer, 2026-10-14: "will there be a thin green line from the usage line dot to the resume line? and a
 // time estimate of how long will it take"). x in % of the week's time, y in % of the week used. Pure, no $.
 import type { At } from './chart.ts'
-import { gateOf, resumeOf } from './gate.ts'
+import { gateOf, ownMode, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 
 const HOUR = 100 / 168                                 // an hour, in % of the week's time
@@ -54,7 +54,7 @@ function median(ns: number[]): number | null {
 export function turnOf(s: WeekSeries, u: Usage): { run: number | null; wait: number } | null {
   const rate = climbRate(s)
   const gap = u.gate_points - resumeOf(u)
-  if (rate == null || !gateOf(u).on || gap <= 0 || u.gate_budget != null) return null   // budget mode: no pause line
+  if (rate == null || !gateOf(u).on || gap <= 0 || ownMode(u)) return null   // budget and rate mode: no pause line
   const calendar = (100 / (100 - s.from)) * HOUR       // the calendar's climb, in % of the week an hour
   return { run: rate > calendar ? gap / (rate - calendar) : null, wait: gap / calendar }
 }
@@ -67,7 +67,7 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
   const k = rate / HOUR                                // % used per % of time
   const c = 100 / (100 - s.from)                       // the calendar's climb, the same way
   const cal = (x: number) => (x - s.from) * c
-  const on = gateOf(u).on && u.gate_budget == null          // budget mode: the week holds nothing (budget.ts: the builds do)
+  const on = gateOf(u).on && !ownMode(u)                     // budget and rate mode: the week holds nothing (budget.ts: the builds do)
   const [pause, resume] = [u.gate_points, resumeOf(u)]
   const holds = (x: number) => on && x < s.opens       // the gate holds before the week's last 12 h
   let [x, y] = first

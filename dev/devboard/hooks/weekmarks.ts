@@ -11,7 +11,7 @@
 // week's time, as weekchart.ts. Pure, no $.
 import { budgetPlan, weekPath } from './budget.ts'
 import { scale, sizeOf } from './chart.ts'
-import { budgetOf, STEP_MS } from './gate.ts'
+import { ownMode, STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 import { dayHm, hm, iso, midnight } from './reader/clock.ts'
 import { zigzag } from './zigzag.ts'
@@ -49,7 +49,7 @@ export function catchesUp(s: WeekSeries): number | null {
 // let them (`free`); null when builds do not wait now, with no pace read or when the week's start was not said
 export type GoesOn = { x: number; y: number; time: string; when: string; hours: number; share: number | null; free: boolean }
 export function goesOn(s: WeekSeries, u: Usage): GoesOn | null {
-  const plan = budgetOf(u) != null ? budgetPlan(s, u) : null
+  const plan = ownMode(u) ? budgetPlan(s, u) : null
   const [start, now, back] = [startOf(s), nowOf(s), plan ? plan.back : zigzag(s, u)?.back]
   if (start == null || !now || !back) return null
   const at = plan?.at != null ? new Date(plan.at) : stepAt(start, back[0])
@@ -75,7 +75,7 @@ export function marksOf(s: WeekSeries, u: Usage): Mark[] {
   const start = startOf(s)
   if (start == null) return []
   const out = runsOut(s, u)
-  const up = budgetOf(u) == null ? catchesUp(s) : null   // budget mode: no catch-up (mockups/usage-builds-budget "A")
+  const up = !ownMode(u) ? catchesUp(s) : null   // budget mode: no catch-up (mockups/usage-builds-budget "A")
   const meet = up != null && (out == null || up <= out) ? up : null
   const back = goesOn(s, u)
   return [...(out != null ? [{ kind: 'out' as const, x: out, time: timeAt(start, out) }] : []),

@@ -6,15 +6,15 @@
 // the mode; the queue's pause lines and the Day view's room by the line; one go-on time in every view (the next build's).
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { allowedAt, budgetGoOn, budgetPlan, weekPath } from '../hooks/budget.ts'
+import { allowedAt, budgetGoOn, budgetPlan, reachesAt, weekPath } from '../hooks/budget.ts'
 import { CHART_ROWS } from '../hooks/chart.ts'
 import { roomOf, withNext } from '../hooks/dayroom.ts'
 import { dayPixels } from '../hooks/daychart.ts'
 import { dayOf } from '../hooks/dayview.ts'
 import { cuts } from '../hooks/forecast.ts'
 import { goOnSegs, stateSegs } from '../hooks/components/Budget.tsx'
-import { gateJson, gateOf, gateParts } from '../hooks/gate.ts'
-import { WIDTH } from '../hooks/gatebox.tsx'
+import { allowedOf, gateJson, gateOf, gateParts, ownLine, todayOf } from '../hooks/gate.ts'
+import { BARE } from '../hooks/gatebox.tsx'
 import { inFlow, type Node } from '../hooks/layout.ts'
 import type { BoardData, QueueItem, Usage, WeekSeries } from '../hooks/model.ts'
 import { PALETTES, type Rgb } from '../hooks/palette.ts'
@@ -31,12 +31,9 @@ import { cardRows, unwrapped } from './screen.ts'
 const B60 = BUDGET.usage!                                                        // the mockup's: a budget of 60 %
 const B40: Usage = { ...B60, gate_budget: 40 }                                   // the one agreed
 const near = (n: number | null | undefined) => (n == null ? n : Math.round(n * 100) / 100)
-const BOX = ' '.repeat(WIDTH)
+const BOX = ' '.repeat(15 + BARE)                                                // the budget's box in a wide card: under the dropdown's column
 const modeFace = (b: Node) => face(findAll(must(b, 'tb-u-gate-mode'), 'Button')[0]!)
 const lines = (u: Usage, cols: number, pictures = true) => cardRows(board({ ...SHIPPING, usage: u }, cols, { pictures }), 'usage')
-const CONTROLS = '┇ ' + BOX + " Builds' budget ▾"                              // the gate's controls, 34 columns
-const BESIDE = CONTROLS + '   '                                                 // its words beside them, in a wide card
-const UNDER = ' '.repeat(BESIDE.length)                                         // their next lines
 
 test('the plan: the builds wait flat till their line reaches them, then ride it; the others at this week\'s pace', () => {
   const p = budgetPlan(BUDGET_WEEK, B60)!
@@ -70,33 +67,28 @@ test('the gate in budget mode: no pause mark; the builds wait over their line, t
   expect(gateOf({ ...B60, gate_free: true }).waits).toBe(false)
   expect([weekTone(B60), weekTone({ ...B60, gate_held: false, gate_builds: 10, series: undefined })]).toEqual(['error', 'warning'])
   expect(gateParts(B60, 'builds go on about Fri 13:20')).toEqual(['builds 36 % of their 60 %', 'builds go on about Fri 13:20', 'no pause from Sun 19:59'])
-  expect(gateJson({ points: 35, on: true, gap: 5, resume: true, budget: 40, keep: null, keepOn: true })).toBe('{"points":35,"budget":40}')
+  expect(gateJson({ mode: 'budget', points: 35, gap: 5, budget: 40, keep: 20, keepDay: 8, rate: 5 }))
+    .toBe('{"mode":"budget","points":35,"budget":40,"keep":20,"keep_day":8,"rate":5}')
 })
 
-test("the card: the gate's controls, its words beside them (the setting, the state, the time, wrapped), you and PR Watch, the run-out, the calendar", () => {
+test("the card: the budget's row, its box and state (wrapped), you and PR Watch, the run-out, the calendar above, no pause last", () => {
   const shown = lines(B60, 100)
   const at = shown.indexOf('[chart]')
   expect(shown.slice(at - 2, at).map((t) => t.trim())).toEqual(['Fri 18:40', 'Fri 13:20'])
-  expect(shown.slice(shown.indexOf(BESIDE + 'of the week, spread evenly') - 1)).toEqual(['',
-    BESIDE + 'of the week, spread evenly',
-    UNDER + 'builds used 36 % · their share by now: 19 % · 17 % over it',
-    UNDER + 'builds go on about Fri 13:20, in about 48 h, when their',                // 59 columns: the rest under it
-    UNDER + 'share reaches 36 %', '',
-    ('┇ ' + BOX + ' keep').padEnd(BESIDE.length) + 'builds may use the whole week', '',      // the keep's row (Keep.tsx)
+  expect(shown.slice(shown.indexOf('┃ calendar 32 % · resets Mon 07:59'))).toEqual(['┃ calendar 32 % · resets Mon 07:59', '',
+    '┇ Builds may use their own budget ▾',
+    BOX + 'of the week, spread evenly',
+    '  builds used 36 % · their share by now: 19 % · 17 % over it',
+    '  builds go on about Fri 13:20, in about 48 h, when their share reaches 36 %', '',
     '  your sessions 23 % · PR Watch 8 % · together 14 % a day · the gate never stops these', '',
     "┇ runs out about Fri 18:40 · at this week's pace", '',
-    '┃ calendar 32 % · resets Mon 07:59', '',
     'no pause from Sun 19:59'])
   const b = board(BUDGET, 100, { pictures: true })
-  expect(modeFace(b)).toBe("Builds' budget ▾")                                  // the setting first: the mode, then its box
-  expect(find(b, 'u-mode')).toBeUndefined()                                      // on its row, none of its own
-  expect(find(must(b, 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 60, on: true, max: 100 })
+  expect(modeFace(b)).toBe('their own budget ▾')                                  // the choice first, then its box
+  expect(find(must(b, 'w-usage'), 'gate-box')?.props?.props).toEqual({ points: 60, on: true, max: 100, bare: true })
   expect(runs(must(b, 'u-gate'))[0]).toEqual(['┇ ', 'permission'])               // blue, as their line
   expect(runs(must(b, 'u-out')).filter(([, c]) => c === 'error').map(([t]) => t)).toEqual(['┇ ', 'runs out', 'Fri 18:40'])
-  expect(find(b, 'u-resume')).toBeUndefined()                                    // no resume line in this mode
-  const off = board({ ...BUDGET, usage: { ...B60, gate_on: false } }, 100, { pictures: true })
-  expect([said(must(off, 'u-gate-words')), said(must(off, 'u-state')), find(off, 'u-back')])
-    .toEqual(['builds never pause', 'builds used 36 %', undefined])               // off: their use alone, no wait
+  expect(find(b, 'gap-box')).toBeUndefined()                                     // no resume line in this choice
 })
 
 const plain = (t: string) => t.split(KEEP).join(' ')
@@ -123,10 +115,10 @@ test("the time: when they go on, the hours, then why; in a narrow card under the
   expect(text(goOnSegs(g))).toBe('builds go on about Sun 20:00, in about 101 h, when their share reaches 37 %')
   expect(text(goOnSegs({ ...g, free: true, share: null }))).toBe("builds go on about Sun 20:00, in about 101 h, when the week's last 12 h start")
   expect(tones(goOnSegs(g))).toEqual([['Sun 20:00', 'success', false]])
-  const narrow = lines(B40, 60)                                                  // a narrow card, 56 inside: the words under the controls
-  const at = narrow.indexOf(CONTROLS)
-  expect(narrow.slice(at + 1, at + 4)).toEqual(['of the week, spread evenly', 'builds used 36 % · their share by now: 13 % ·', '23 % over it'])
-  expect(narrow.slice(at + 4, at + 6)).toEqual(['builds go on about Sun 16:00, in about 99 h, when their', 'share reaches 36 %'])
+  const narrow = lines(B40, 60)                                                  // a narrow card, 56 inside: the box from column 2, the state wrapped
+  const at = narrow.indexOf('┇ Builds may use their own budget ▾')
+  expect(narrow.slice(at + 1, at + 6)).toEqual([' '.repeat(11) + 'of the week, spread evenly', '  builds used 36 % · their share by now: 13 % ·',
+    '  23 % over it', '  builds go on about Sun 16:00, in about 99 h, when', '  their share reaches 36 %'])
 })
 
 test('the chart: the builds blue, their line blue and dashed, the wait amber, no pause or resume line', () => {
@@ -167,7 +159,7 @@ test("the queue's pause lines by the builds' line: room for the builds' own use,
   const found = cuts(lists, u)                                                   // a, x fit (20 M); b's top at 35 M waits
   expect(found.queue).toEqual([{ at: 1, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 07:10' }])   // 2 + 3.5 % of 40: 23.1 h in
   expect(found.bugs).toEqual([])
-  expect(cuts(lists, { ...u, gate_on: false }).queue).toEqual([])                 // the gate off: none
+  expect(cuts(lists, { ...u, gate_mode: 'whole', gate_on: false, gate_budget: undefined }).queue).toEqual([])   // the whole week: none
   expect(cuts(lists, { ...u, gate_budget: undefined, gate_points: 50 }).queue).toEqual([])   // the pause line's mode: far off
 })
 
@@ -180,10 +172,26 @@ test("the Day view's room by the builds' line: the next build fits under it, or 
   expect([room.fits, room.budget, room.at]).toEqual([true, true, null])
   const waits = roomOf(world({ gate_builds: 3 }))!                               // 4.5 % over 4 %: their line there 18.9 h in
   expect([waits.fits, dayHm(new Date(waits.at!))]).toEqual([false, 'Tue 02:54'])
-  expect(roomOf(world({ gate_on: false }))).toBeNull()
+  expect(roomOf(world({ gate_mode: 'whole', gate_on: false, gate_budget: undefined }))).toBeNull()
   expect(roomOf(world({ week: 99 }))!.fits).toBe(false)                          // the week would pass 100 %
   const day = board(BUDGET, 100, { pictures: true, chart: 'day' })               // the Day view keeps working: the week's forecast
   expect([find(day, 'day-chart')?.type, said(must(day, 'u-day-pace'))]).toEqual(['Image', "At this week's usual pace, the week does not run out before 08:00."])
+})
+
+test("a rate is the builds' line from the day's start by the rate: its start point, slope and end; the plan and the room ride it", () => {
+  const u: Usage = { ...B40, gate_budget: undefined, gate_mode: 'rate', gate_rate: 5, gate_rate_from: 2, gate_builds: 3, pace_line: LINE,
+    series: undefined, gate_held: false }                                         // the day started Mon 08:00: x 0, their use then 2 %
+  const l = ownLine(u)!
+  expect([near(l.x0), l.y0, near(l.slope), near(l.end)]).toEqual([0, 2, 0.35, 14.29])           // 5 % a day is 0.35 per % of the week's time
+  expect([near(allowedOf(u)), todayOf(u)]).toEqual([5.5, { own: 1, allowed: 3.5, from: 2 }])    // the week's 10 % in
+  expect(allowedOf({ ...u, pace_line: undefined, gate_allowed: 3.5 })).toBe(5.5)                // no pace line read: usage.py's words
+  const p = budgetPlan(WEEK, u)!
+  expect(p.line.map(([x, y]) => [near(x), near(y)])).toEqual([[0, 2], [14.29, 7]])               // to the day's end, not the reset
+  expect([reachesAt(u, 4), reachesAt(u, 8)].map((at) => dayHm(new Date(at!)))).toEqual(['Mon 17:36', 'Wed 08:00'])   // past the day's end: tomorrow's line
+  // starts at their use (3 %), so the 5 % more a next build needs climb from there: 24 h at the slope
+  expect(ownLine({ ...u, gate_rate_from: undefined })).toBeNull()                              // no use at the day's start said
+  expect([allowedAt(u, 0), allowedAt(u, 8 * 60)].map(near)).toEqual([5.5, 7.17])          // 8 h on: the line goes on at its slope, past the day's end too
+  expect(gateOf({ ...u, gate_builds: 7 }).waits).toBe(true)                                     // their use 7 % over the line's 5.5
 })
 
 // A week read Tue 6 Oct 00:48 (the calendar at 10 %, the builds' line at 4 % of their 40 %), the builds 5 % over it,
@@ -201,7 +209,7 @@ test("one go-on time everywhere: the gate's row, the chart's ring and time and t
   const d = waiting()
   const day = board(d, 100, { pictures: true, chart: 'day' })
   expect(said(must(day, 'u-day-room'))).toBe("next build waits till Tue 12:33 · about 0.8 % · over the builds' line")
-  expect(unwrapped(day, 'u-back')).toBe('builds go on about Tue 12:33, in about 12 h, when their share reaches 7 %')
+  expect(unwrapped(day, 'u-back')).toBe('  builds go on about Tue 12:33, in about 12 h, when their share reaches 7 %')
   expect(timeOf(must(day, 'u-back'), 'about ')).toBe(timeOf(must(day, 'u-day-room'), 'till '))   // the same, though it counts the build
   const week = board(d, 100, { pictures: true })
   expect([unwrapped(week, 'u-back'), said(must(week, 'u-times-0')).trim().split(/ +/)]).toEqual([unwrapped(day, 'u-back'), ['Tue', '12:33', 'Wed', '18:00']])
@@ -211,25 +219,26 @@ test("one go-on time everywhere: the gate's row, the chart's ring and time and t
   const late = waiting(39)                                                       // their line reaches 40.8 % only past the week's last 12 h
   const lateDay = board(late, 100, { pictures: true, chart: 'day' })
   expect([timeOf(must(lateDay, 'u-day-room'), 'till '), unwrapped(lateDay, 'u-back')])
-    .toEqual(['20:00', "builds go on about Sun 20:00, in about 139 h, when the week's last 12 h start"])
+    .toEqual(['20:00', "  builds go on about Sun 20:00, in about 139 h, when the week's last 12 h start"])
   const none = board(waiting(5, false), 100, { pictures: true })                 // no next build known: where their line reaches them
-  expect(unwrapped(none, 'u-back')).toBe('builds go on about Tue 05:00, in about 4 h, when their share reaches 5 %')
+  expect(unwrapped(none, 'u-back')).toBe('  builds go on about Tue 05:00, in about 4 h, when their share reaches 5 %')
 })
 
-test('the box sets the budget up to 100, the dropdown picks the mode; gate.json follows, the other numbers kept', async ($, on) => {
+test('the box sets the budget up to 100, the dropdown picks the choice; gate.json follows, every number kept', async ($, on) => {
   const { calls, clock } = stubs(on, [BUDGET])
   const ui = await opened($, 140)
   expect((await ui.find({ key: 'gate-box' }))?.type).toBe('Client')
+  const json = (mode: string, budget: number) => JSON.stringify({ mode, points: 35, budget, keep: 20, keep_day: 8, rate: 5 })
   await ui.key({ key: 'up', in: 'gate-box' })
   await clock.advance(400)
-  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":35,"budget":61}'])
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', json('budget', 61)])
   for (const k of ['1', '0', '0', 'return']) await ui.key({ key: k, in: 'gate-box' })
   await clock.advance(400)
-  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":35,"budget":100}'])
-  await pick(ui, 'u-gate-mode', 'pause')
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', json('budget', 100)])
+  await pick(ui, 'u-gate-mode', 'calendar')
   await clock.advance(400)
-  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":35}'])          // the pause line: the budget dropped
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', json('calendar', 100)])    // the calendar: the budget kept, not read
   await pick(ui, 'u-gate-mode', 'budget')
   await clock.advance(400)
-  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', '{"points":35,"budget":40}'])   // back to the budget: 40 %
+  expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', json('budget', 100)])      // back to the budget: it is still there
 })

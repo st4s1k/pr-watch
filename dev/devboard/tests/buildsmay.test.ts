@@ -1,0 +1,123 @@
+// "Builds may use …" (components/BuildsMay.tsx; the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put
+// them together somehow beautifully", then "yes" to mockups/usage-onemode C): the one row and its six choices, the menu
+// with what each does now, a pick written to gate.json with every number kept, each choice's box writing its own number,
+// the work days' now-line, the gap never over the pause points, gate.json and the board's value one for the other, and
+// the red line where builds stop.
+import { expect } from 'claude-code/testing'
+import { test } from './test.ts'
+import { CHART_ROWS } from '../hooks/chart.ts'
+import { gateJson, gateNow, keepLine, withGate } from '../hooks/gate.ts'
+import type { GateMode, Usage, WeekSeries } from '../hooks/model.ts'
+import { PALETTES } from '../hooks/palette.ts'
+import { dayStart, modeOf, workdayNames, workdaysLeft } from '../hooks/reader/gatemode.ts'
+import { weekPixels } from '../hooks/weekchart.ts'
+import { CHOICE_LINE, CHOICES } from './fixtures.ts'
+import { board, face, find, findAll, GATE, has, must, opened, pick, runs, said, stubs } from './kit.tsx'
+import { count } from './pixelcount.ts'
+
+const [WHOLE, WORKDAYS, SHARE, CALENDAR, , RATE] = CHOICES
+const NUMBERS = { budget: 40, keep: 20, keep_day: 8, rate: 5 }                  // every choice's number, as the fixtures keep them
+const json = (mode: GateMode) => JSON.stringify({ mode, points: 40, ...NUMBERS })
+const state = (d: typeof WHOLE) => said(must(board(d!, 100), 'u-state'))                  // one column: the line whole
+
+test('the row says "Builds may use" and the choice, its dropdown the six choices, each with what it does now', async ($, on) => {
+  stubs(on, [CALENDAR!])
+  const b = board(CALENDAR!, 140)
+  expect([said(must(b, 'u-gate')), face(findAll(must(b, 'tb-u-gate-mode'), 'Button')[0]!)]).toEqual(['┇ Builds may use ', 'up to the calendar ▾'])
+  const ui = await opened($, 140)
+  await ui.press({ key: 'u-gate-mode' })
+  const rows = findAll(must(((await ui.drawn()) as unknown) as never, 'dropdown'), 'Button')
+  expect(rows.map((r) => String(r.props?.label).replace(/ +/g, ' ').trim())).toEqual([
+    'the whole week they never wait', 'all but my work days 8 % a work day: stop at 84 % now',
+    'all but a fixed share 20 % kept: stop at 80 % now', '✓ up to the calendar 40 % ahead at most: pause at 89 %',
+    'their own budget 40 % of the week, spread evenly', 'their own rate 5 % a day, no catching up'])
+})
+
+test('a pick writes gate.json with the mode and every number of every choice kept', async ($, on) => {
+  const { calls, clock } = stubs(on, [WHOLE!])
+  const ui = await opened($, 140)
+  for (const mode of ['workdays', 'share', 'budget', 'rate', 'calendar', 'whole'] as const) {
+    await pick(ui, 'u-gate-mode', mode)
+    await clock.advance(400)
+    expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', json(mode)])
+  }
+  await pick(ui, 'u-gate-mode', 'workdays')                                  // the card follows at once
+  await has(ui, /stays yours/)
+})
+
+for (const [mode, key, was] of [['workdays', 'keep_day', 9], ['share', 'keep', 21], ['calendar', 'points', 41], ['budget', 'budget', 41],
+  ['rate', 'rate', 6]] as const) {
+  test(`in ${mode} its box writes its own number (${key}), the others kept`, async ($, on) => {
+    const d = CHOICES.find((c) => c.usage?.gate_mode === mode)!
+    const { calls, clock } = stubs(on, [d])
+    const ui = await opened($, 140)
+    await ui.key({ key: 'up', in: 'gate-box' })
+    await clock.advance(400)
+    const wrote = JSON.parse(calls.writes.at(-1)![1])
+    expect(wrote).toEqual({ mode, points: key === 'points' ? was : 40, budget: key === 'budget' ? was : 40, keep: key === 'keep' ? was : 20,
+      keep_day: key === 'keep_day' ? was : 8, rate: key === 'rate' ? was : 5 })
+  })
+}
+
+test('the boxes of each choice: the whole week has none, the calendar two (the pause points, then the gap), the rest one', () => {
+  const boxes = (d: typeof WHOLE) => ['gate-box', 'gap-box'].filter((k) => find(must(board(d!, 140), 'w-usage'), k))
+  expect(CHOICES.map(boxes)).toEqual([[], ['gate-box'], ['gate-box'], ['gate-box', 'gap-box'], ['gate-box'], ['gate-box']])
+  expect(find(must(board(CALENDAR!, 140), 'w-usage'), 'gap-box')?.props?.props).toEqual({ points: 5, on: true, max: 40, bare: true })
+  expect(runs(must(board(CALENDAR!, 140), 'u-gate-gap')).at(-1)).toEqual(['84 %', 'success'])           // "lower to go on: at 84 %"
+})
+
+test('the gap never goes over the pause points', async ($, on) => {
+  const { calls, clock } = stubs(on, [{ ...CALENDAR!, usage: { ...CALENDAR!.usage!, gate_points: 3, gate_gap: 2 } }])
+  const ui = await opened($, 140)
+  for (let i = 0; i < 4; i++) await ui.key({ key: 'up', in: 'gap-box' })
+  await clock.advance(400)
+  expect(JSON.parse(calls.writes.at(-1)![1])).toMatchObject({ mode: 'calendar', points: 3, gap: 3 })
+})
+
+test('the now-line: the work days left and where builds stop; they wait now in red past it; none left', () => {
+  expect(state(WORKDAYS!)).toBe('  Thu, Fri left: 16 % stays yours · builds stop at 84 %')
+  expect(state(SHARE!)).toBe('  builds stop at 80 % of the week')
+  expect(state(WHOLE!)).toBe('  builds never wait')
+  const past = (d: typeof WHOLE) => ({ ...d!, usage: { ...d!.usage!, week: 85 } })
+  expect(state(past(WORKDAYS!))).toBe('  Thu, Fri left: 16 % stays yours · builds stop at 84 % · they wait now')
+  expect(runs(must(board(past(SHARE!), 100), 'u-state')).at(-1)).toEqual(['they wait now', 'error'])
+  expect(runs(must(board(WORKDAYS!, 100), 'u-state')).at(-1)?.[1]).not.toBe('error')
+  const weekend = { ...WORKDAYS!, usage: { ...WORKDAYS!.usage!, gate_keep: 0, pace_line: { ...CHOICE_LINE, now: '2026-10-17T09:00:00' } } }
+  expect(state(weekend)).toBe('  no work day left · builds may use it all')
+  expect(state(CALENDAR!)).toBe('  pause 89 %')
+  expect(state(RATE!)).toMatch(/^ {2}builds used 2 % today · their line now: 2 % · /)
+})
+
+test('the work days: today and each work day before the reset date; the day starts at the reset hour', () => {
+  const reset = new Date(2026, 9, 19, 8, 0)                                  // a Monday
+  const left = (...now: number[]) => workdaysLeft(new Date(2026, 9, now[0]!, now[1]!), reset)
+  expect([left(15, 17), left(16, 17), left(17, 9), left(18, 9), left(19, 7)]).toEqual([2, 1, 0, 0, 0])
+  expect(workdaysLeft(new Date(2026, 9, 19, 9), new Date(2026, 9, 26, 8))).toBe(5)
+  expect(workdayNames(new Date(2026, 9, 15, 17), reset)).toBe('Thu, Fri')
+  expect(dayStart(new Date(2026, 9, 21, 17, 30), new Date(2026, 9, 26, 8, 0))).toEqual(new Date(2026, 9, 21, 8, 0))
+  expect(dayStart(new Date(2026, 9, 21, 7, 30), new Date(2026, 9, 26, 8, 0))).toEqual(new Date(2026, 9, 20, 8, 0))
+  expect([modeOf({ budget: 40 }), modeOf({ points: 5 }), modeOf({ on: false, keep: 20 }), modeOf({ on: false }), modeOf({ mode: 'rate', on: false })])
+    .toEqual(['budget', 'calendar', 'share', 'whole', 'rate'])
+})
+
+test("gate.json and the board's value one for the other: every choice, every number", () => {
+  for (const d of CHOICES) {
+    const u = d.usage!
+    const value = gateNow(u)
+    expect(JSON.parse(gateJson(value))).toEqual({ mode: u.gate_mode, points: 40, ...NUMBERS })
+    expect(gateNow(withGate(d, { ...value, keep: 33, rate: 7 })!.usage)).toEqual({ ...value, keep: 33, rate: 7 })
+  }
+  expect(gateJson({ ...gateNow(WHOLE!.usage), gap: 8 })).toBe(JSON.stringify({ mode: 'whole', points: 40, gap: 8, ...NUMBERS }))
+  expect(JSON.parse(gateJson(gateNow({ ...CALENDAR!.usage!, gate_resume: false })))).not.toHaveProperty('resume')   // the box has no switch for it: a write puts it back on
+  expect(withGate(CALENDAR!, gateNow({ ...CALENDAR!.usage!, gate_resume: false }))!.usage!.gate_resume).toBe(true)
+})
+
+test('the red line where builds stop: in work days and a fixed share, none in the whole week', () => {
+  const week: WeekSeries = { points: [0, 0, 0, 1, 4, 7, 10].map((y, k) => [k * (100 / 168), y] as [number, number]), from: 0, opens: 92.86,
+    days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: new Date(2026, 9, 12, 7, 59).toISOString() }
+  const P = PALETTES.dark
+  const red = (d: typeof WHOLE) => count(weekPixels(week, { ...d!.usage!, series: week, week: 10, calendar: 4 } as Usage, P, 96, CHART_ROWS), P.error, true)
+  const [whole, workdays, share] = [red(WHOLE!), red(WORKDAYS!), red(SHARE!)]
+  expect([workdays - whole > 50, share - whole > 50]).toEqual([true, true])
+  expect([keepLine(WHOLE!.usage!), keepLine(WORKDAYS!.usage!), keepLine(SHARE!.usage!)]).toEqual([null, 84, 80])
+})

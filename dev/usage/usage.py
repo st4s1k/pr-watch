@@ -3,20 +3,20 @@
 
     usage.py                  last 5 h, today, last 7 days, per day, and the biggest users this week
     usage.py --gate [POINTS] [--cost C] [--running R]
-                              exit 2 (a build waits) when gate.json's "on" is not false and the week used, plus R
-                              (what the builds running in the other runners still spend) and C (this build's
-                              expected cost), both in % of the week, counted only with the resume line off
-                              ("resume": false; the maintainer, 2026-10-14: "disable that fit check when resume is
-                              on"), is over the pace line plus its points (0 by
-                              default); once the week went over that line, until it is under the resume line,
-                              gate.json's gap (5 by default) lower, worked out again from the week's course at each
-                              ask (waited() below; state/gate-held.json only tells the dev board); never in the last
-                              12 h before the weekly reset; POINTS only without gate.json. With gate.json's
-                              "budget" (budget.py: the builds' own budget) the builds alone: a build waits while
-                              their own use plus R and C is over the budget line, or the week plus them would pass
-                              100 %. Before all of that, whatever else is set: with gate.json's "keep" (the share of
-                              the week kept for the maintainer's own work) a build waits while the week plus R and C
-                              is over 100 % less it
+                              exit 2 (a build waits) by gate.json's "mode" (budget.py mode_of; R is what the builds
+                              running in the other runners still spend, C this build's expected cost, both in % of
+                              the week). whole: never. workdays and share: while the week plus R and C is over 100 %
+                              less the share kept for the maintainer's own work ("keep_day" a work day left, or
+                              "keep"), whatever else is set. calendar: while the week is over the pace line plus its
+                              points (0 by default; R and C counted only with the resume line off, "resume": false;
+                              the maintainer, 2026-10-14: "disable that fit check when resume is on"); once the week
+                              went over that line, until it is under the resume line, gate.json's gap (5 by default)
+                              lower, worked out again from the week's course at each ask (waited() below;
+                              state/gate-held.json only tells the dev board); never in the last 12 h before the
+                              weekly reset; POINTS only without gate.json. budget and rate (budget.py: the builds'
+                              own line, an even budget or a rate a day from their use at the day's start) the builds
+                              alone: while their own use plus R and C is over their line, or the week plus them
+                              would pass 100 %
     usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
     usage.py --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series() below),
                               the builds' own use beside it (builds.py: the runners' sessions)
@@ -287,13 +287,10 @@ def waited(rows, used, week_reset, now, points, rule):
     over"; a long build crossed the pause line with nobody looking, the next ask found the line caught up and builds
     went on: "I thought it was supposed to unpause in 8 hours"). Walking the course forward, a wait starts where the
     week is over the pause line (the calendar there plus the points) and ends where it is at or under the resume line
-    (resume_points); none in the week's last 12 h or with the gate off; with the resume line off, over the pause line
-    now is all it takes.
+    (resume_points); none in the week's last 12 h; with the resume line off, over the pause line now is all it takes.
     gate.json as it is now counts for the whole week: a pause moved below the use waits until the resume line reaches
     it. `rows`: the last 7 days' replies, None when they cannot be read (then only now counts). When the wait now
     began, None when builds go on."""
-    if rule.get("on") is False:
-        return None
     start = line_start(week_reset, now)
     span, opens = week_reset - start, week_reset - timedelta(hours=FREE_HOURS)
     resume, since = resume_points(points, rule), None
@@ -340,31 +337,27 @@ def builds_now(rows, used, week_reset, now):
     return own, course(mine, own, begin, now)
 
 
-def watch_budget(rows, used, week_reset, now, budget, rule):
-    """The gate's look in budget mode (budget.py): whether the builds wait, from their own course (budget.waited), told
-    to the board (hold()); the builds' own use now."""
+def watch_builds(rows, used, week_reset, now, mode, rule):
+    """The gate's look in budget and rate mode (budget.py): whether the builds wait, from their own course
+    (budget.waited), told to the board (hold()); the builds' own use now and their line now (budget.Line)."""
     own, walk = builds_now(rows, used, week_reset, now)
     start, opens = line_start(week_reset, now), week_reset - timedelta(hours=FREE_HOURS)
-    hold(week_reset, budgets.waited(walk, start, week_reset, budget, opens) if rule.get("on") is not False else None)
-    return own
+    line_for = budgets.line_maker(mode, rule, walk, start, week_reset)
+    hold(week_reset, budgets.waited(walk, line_for, opens))
+    return own, line_for(now)
 
 
 def looked(rows, used, week_reset, now, points, rule):
-    """The gate's look (watch(), or watch_budget() with gate.json's budget) and the pace words with it (pace())."""
-    budget = budgets.budget_of(rule)
-    if budget is None:
+    """The gate's look by gate.json's mode and the pace words with it (pace()): the calendar's watch() sets the board's
+    held word; budget and rate look at the builds' own line; whole, workdays and share hold nothing here."""
+    mode = budgets.mode_of(rule)
+    if mode == "calendar":
         return pace(used, week_reset, now, watch(rows, used, week_reset, now, points, rule))
-    return pace(used, week_reset, now, points, budget, watch_budget(rows, used, week_reset, now, budget, rule))
-
-
-def keep_of(rule):
-    """gate.json's "keep": the share of the week kept for the maintainer's own work, in % (the maintainer, 2026-10-15:
-    "keep an eye on the usage, I want at least 20% left for my work"); None when there is none, it is not a number, or
-    the board's keep box has it switched off ("keep_on": false)."""
-    keep = rule.get("keep")
-    if rule.get("keep_on") is False or isinstance(keep, bool) or not isinstance(keep, (int, float)):
-        return None
-    return min(100.0, max(0.0, float(keep)))
+    if mode in ("budget", "rate"):
+        own, line = watch_builds(rows, used, week_reset, now, mode, rule)
+        return pace(used, week_reset, now, points, (mode, own, line, rule))
+    hold(None, None)
+    return pace(used, week_reset, now, 0)
 
 
 def needs_words(cost, running):
@@ -375,9 +368,9 @@ def needs_words(cost, running):
 
 
 def wait_kept(week, keep, cost, running):
-    """--gate's first rule: exit 2 with the wait's words while the week used plus `running` and `cost` is over 100 %
-    less `keep` (keep_of), whatever else is set: the Gate switch off, budget mode, today's override, the week's last
-    12 h. `week`: week_now()'s (used, reset), None when it cannot be read (then it never waits)."""
+    """--gate in workdays and share mode: exit 2 with the wait's words while the week used plus `running` and `cost` is
+    over 100 % less `keep` (budget.kept), whatever else is set: today's override, the week's last 12 h. `week`:
+    week_now()'s (used, reset), None when it cannot be read (then it never waits)."""
     if not week or week[0] + cost + running <= 100 - keep:
         return
     sys.stderr.write(f"Build waits for room: {round(week[0], 1):g} % of the week is used; {keep:g} % is kept for your "
@@ -391,18 +384,22 @@ def week_read(now):
     return rows, week_now(now, rows)
 
 
-def wait_budget(rows, used, week_reset, now, budget, rule, cost, running, override):
-    """--gate in budget mode: exit 2 with the wait's words while the builds' own use plus `running` and `cost` is over
-    the budget line, or the week plus them would pass 100 %; the week's last 12 h never wait."""
-    own = watch_budget(rows, used, week_reset, now, budget, rule)
-    g = budgets.gate(own, used, line_start(week_reset, now), week_reset, now, budget,
-                     week_reset - timedelta(hours=FREE_HOURS), cost + running)
+def wait_budget(rows, used, week_reset, now, mode, rule, cost, running, override):
+    """--gate in budget and rate mode: exit 2 with the wait's words while the builds' own use plus `running` and `cost`
+    is over their line, or the week plus them would pass 100 %; the week's last 12 h never wait."""
+    own, line = watch_builds(rows, used, week_reset, now, mode, rule)
+    g = budgets.gate(own, used, line, now, week_reset - timedelta(hours=FREE_HOURS), cost + running)
     if not g["waits"]:
         return
     needs = needs_words(cost, running)
-    why = (f"{round(used, 1):g} % of the week is used, and the builds would take it past 100 %." if g["full"] else
-           f"the builds used {round(own, 1):g} % of the week, their budget line is at {g['line']:.0f} % "
-           f"({budget:g} % at the reset).")
+    if g["full"]:
+        why = f"{round(used, 1):g} % of the week is used, and the builds would take it past 100 %."
+    elif mode == "rate":
+        why = (f"the builds used {own - line.y0:.1f} % today; their line is at {g['line'] - line.y0:.1f} % "
+               f"({budgets.number(rule, 'rate'):g} % a day from {line.y0:.1f} % at {line.at0:%H:%M}).")
+    else:
+        why = (f"the builds used {round(own, 1):g} % of the week, their budget line is at {g['line']:.0f} % "
+               f"({budgets.number(rule, 'budget'):g} % at the reset).")
     back = f"Room about {when(g['back'], now)}, n" if g["back"] else "N"
     sys.stderr.write(f"Build waits for room: {why}{needs} {back}o pause from {g['opens'].astimezone():%a %H:%M}. "
                      f"Small fixes can go on; the maintainer lifts it for today with: date +%Y-%m-%d > {override}\n")
@@ -476,18 +473,24 @@ def side(used, calendar):
     return "on pace" if not gap else f"{abs(gap)} % {'ahead' if gap > 0 else 'behind'}"
 
 
-def pace(used, week_reset, now, points, budget=None, own=0.0):
+def pace(used, week_reset, now, points, builds=None):
     """The week's use against the pace line, then the gate's times: "calendar 74 %, 2 % ahead, on pace again about
-    Thu 14:20, no pause from Sun 20:00"; after a refill "... ahead since the refill of Wed 10:00, ...". With a
-    `budget` (budget.py), the builds' `own` use against it, and when their line reaches it: "calendar 32 %, 35 %
-    ahead, builds 36.6 % of their 40 %, on pace again about Fri 13:20, ..." (the dev board reads both)."""
+    Thu 14:20, no pause from Sun 20:00"; after a refill "... ahead since the refill of Wed 10:00, ...". With `builds`
+    ((mode, own use, their Line now, gate.json): budget.py), the builds' own use against their line, and when it
+    reaches it: "calendar 32 %, 35 % ahead, builds 36.6 % of their 40 %, on pace again about Fri 13:20, ..."; a rate:
+    "..., builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00), ..." (the dev board reads both)."""
     g = gate(used, week_reset, now, points)
     words = f"calendar {g['calendar']:.0f} %, {side(used, g['calendar'])}"
     if g["start"]:
         words += f" since the refill of {g['start'].astimezone():%a %H:%M}"
-    if budget is not None:
-        b = budgets.gate(own, used, line_start(week_reset, now), week_reset, now, budget, g["opens"])
-        words += f", builds {own:.1f} % of their {budget:g} %"
+    if builds:
+        mode, own, line, rule = builds
+        b = budgets.gate(own, used, line, now, g["opens"])
+        if mode == "rate":
+            words += (f", builds {own - line.y0:.1f} % of their {b['line'] - line.y0:.1f} % today "
+                      f"(from {line.y0:.1f} % at {line.at0:%H:%M})")
+        else:
+            words += f", builds {own:.1f} % of their {budgets.number(rule, 'budget'):g} %"
         g = dict(g, back=b["back"])
     if g["back"]:
         words += f", on pace again about {g['back'].astimezone():%a %H:%M}"
@@ -618,22 +621,25 @@ def main(argv):
         given, cost, running = gate_args(argv[1:])       # "a pacing mechanism, so that we could stretch the use of
         if not rule and given is not None:               # claude for the whole week")
             points = given
-        keep, read = keep_of(rule), None
-        if keep is not None:                             # the maintainer's own share, before every other rule
-            read = week_read(now)
-            wait_kept(read[1], keep, cost, running)
-        if rule.get("on") is False:                      # the devboard's Gate switch off: builds never pause
-            hold(None, None)                             # (the maintainer, 2026-10-06: "how about adding a toggle for the gate?")
+        mode = budgets.mode_of(rule)
+        if mode == "whole":                              # builds never wait (the maintainer, 2026-10-06: "how about adding a
+            hold(None, None)                             # toggle for the gate?"; since 2026-10-15 a choice of "Builds may use")
+            return
+        if mode in ("workdays", "share"):                # the maintainer's own share (2026-10-15: "I want at least 20% left
+            _, week = week_read(now)                     # for my work"), no override and no last-12-h exemption
+            hold(None, None)
+            if week:
+                wait_kept(week, budgets.kept(rule, now, week[1]), cost, running)
             return
         override = paths.state("gate-override")
         if os.path.exists(override) and open(override).read().strip() == now.astimezone().strftime("%Y-%m-%d"):
             return
-        rows, week = read or week_read(now)              # read once: the week's figure and its course
+        rows, week = week_read(now)                      # read once: the week's figure and its course
         if not week:
             return                                       # no calibration: no gate (say so elsewhere)
         used, week_reset = week
-        if budgets.budget_of(rule) is not None:          # the builds' own budget (budget.py)
-            return wait_budget(rows, used, week_reset, now, budgets.budget_of(rule), rule, cost, running, override)
+        if mode in ("budget", "rate"):                   # the builds' own line (budget.py)
+            return wait_budget(rows, used, week_reset, now, mode, rule, cost, running, override)
         line = watch(rows, used, week_reset, now, points, rule)   # the resume line while builds wait
         if rule.get("resume") is not False:              # the resume line on: the two lines alone, no cost counted
             cost = running = 0.0

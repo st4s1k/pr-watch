@@ -59,7 +59,7 @@ test('the sections in their order, as the accepted look has them', () => {
     '  2. Drop bug "test_send_to_my_session … fails on v1.97.0"? It has passed every run since v1.98.0.',
     '',
     'Usage',
-    '  96 % of the week · calendar 33 % · 63 points ahead · gate off',
+    '  96 % of the week · calendar 33 % · 63 points ahead · builds never wait',
   ])
 })
 

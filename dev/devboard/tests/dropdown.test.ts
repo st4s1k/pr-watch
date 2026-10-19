@@ -3,6 +3,7 @@
 // face again, the focus ring leaving it or Escape shuts it; near the pane's bottom it opens upward; no Select is left.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
+import { NUMBER, UP } from '../hooks/gatebox.tsx'
 import type { BoardData, QueueItem } from '../hooks/model.ts'
 import { listAt } from '../hooks/dropdown.ts'
 import { place, type Node } from '../hooks/layout.ts'
@@ -53,7 +54,7 @@ test('a click outside (a card, the gate\'s box), another button, another dropdow
   await click(ui, 'usage')                                                             // a plain card: its hit layer
   expect(await isOpen(ui)).toBe(false)
   await ui.press({ key: 'rows-queue' })
-  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'gate-box' })       // the gate's box: a Client of its own
+  await ui.pointer({ type: 'down', x: UP - NUMBER, y: 0, button: 'left', in: 'gate-box' })   // the gate's box (its ▲): a Client of its own
   expect(await isOpen(ui)).toBe(false)
   await ui.press({ key: 'rows-queue' })
   await ui.press({ key: 'rows-queue' })

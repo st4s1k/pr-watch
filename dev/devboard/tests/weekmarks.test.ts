@@ -84,8 +84,8 @@ test('the card: the times above the chart, a line for each mark with a blank lin
     '', 'no pause from Sun 19:59'])
   expect(runs(must(b, 'u-out'))[0]).toEqual(['┇ ', 'error'])
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
-  expect(plain.slice(-7)).toEqual([expect.stringMatching(/^┇ +pause 65 %$/), '', expect.stringMatching(/^┇ +resume gap +resume 60 %$/), '',
-    expect.stringMatching(/^┇ +keep +builds may use the whole week$/), '', 'no pause from Sun 19:59'])
+  expect(plain.slice(-6)).toEqual(['┇ Builds may use ', ' '.repeat(24) + 'ahead at most: pause at 65 %', ' '.repeat(24) + 'lower to go on: at 60 %', '  pause 65 %', '',
+    'no pause from Sun 19:59'])
 })
 
 test('a catch-up after the run-out shows nowhere: no mark, white line, time, legend row or words; before it, all of them', () => {
@@ -133,7 +133,7 @@ test('builds wait now: a thin green line from the dot to the resume line, a gree
   expect(count(waits, P.success, true)).toBeGreaterThan(count(weekPixels(TODAY, U, P, 96, CHART_ROWS), P.success, true) + 50)   // its upright
   const b = board({ ...SHIPPING, usage: W }, 100, { pictures: true })
   expect(runs(must(b, 'u-times-0')).filter(([, c]) => c === 'success')).toEqual([['Wed 22:00', 'success']])
-  expect(runs(must(b, 'u-gate-words'))).toEqual([['pause 55 % · builds go on about ', 'inactive'], ['Wed 22:00', 'success'],
+  expect(runs(must(b, 'u-state'))).toEqual([['  ', 'inactive'], ['pause 55 % · builds go on about ', 'inactive'], ['Wed 22:00', 'success'],
     [', in about 21 h', 'inactive']])
   expect(find(b, 'u-gap-back')).toBeUndefined()                                     // no mark line of its own: the gate's words say it
 })
@@ -186,8 +186,8 @@ function rowOf(card: Node, key: string) {
   return -1
 }
 
-// Each box over the Usage card on its own line, and no bare string in the card; in budget mode the gate's alone
-const BOXES = [['tg-gate-box', 'u-gate'], ['tg-resume-box', 'u-resume']] as const
+// Each box over the Usage card on its own line, and no bare string in the card; outside the calendar the gate's alone
+const BOXES = [['tg-gate-box', 'u-gate-v'], ['tg-gap-box', 'u-gate-gap']] as const
 function boxesOnTheirLines(b: Node, boxes: readonly (readonly [string, string])[] = BOXES) {
   const card = must(b, 'usage')
   expect((card.children || []).filter((c) => typeof c === 'string')).toEqual([])
@@ -229,7 +229,7 @@ test('Bar while builds wait: a row of its own over the words, when they go on an
   const unread = { ...W, series: undefined, gate_held: true, gate_back: 'Thu 14:20' }         // no hours read: usage.py's time
   expect([row(unread), row({ ...unread, gate_back: '' })])
     .toEqual(['builds wait · go on about Thu 14:20, when the green tick passes 61 %', 'builds wait · go on when the green tick passes 61 %'])
-  for (const calm of [U, { ...W, gate_on: false }, { ...W, gate_free: true }, { ...unread, gate_held: false }]) {
+  for (const calm of [U, { ...W, gate_on: false, gate_mode: 'whole' as const }, { ...W, gate_free: true }, { ...unread, gate_held: false }]) {
     expect(find(bar(calm), 'u-bar-wait')).toBeUndefined()                         // not waiting, the gate off, the last 12 h
   }
 })
@@ -248,13 +248,13 @@ test("the gate's boxes sit on their lines whatever the card draws above them: th
   boxesOnTheirLines(board(BUDGET, 60), BOXES.slice(0, 1))
 })
 
-test("the gate's boxes sit on their lines with the words wrapped: beside the controls or under them, both modes, 3 lines", () => {
+test("the gate's boxes sit on their lines with the words wrapped: beside the dropdown or under it, both modes, 3 lines", () => {
   const long = { ...U, gate_points: 30, series: undefined, gate_held: true, gate_back: 'Thu 14:20, after the long wait the week needs' }
-  const wrapped = board({ ...SHIPPING, usage: long }, 74)                                   // the card 70 inside: the words in 33 columns
-  expect(['u-gate-words', 'u-gate-words-1', 'u-gate-words-2'].map((k) => said(must(wrapped, k)).trim()))
-    .toEqual(['pause 55 % · builds go on about', 'Thu 14:20, after the long wait', 'the week needs'])
-  expect(find(wrapped, 'u-gate-words-3')).toBeUndefined()
-  boxesOnTheirLines(wrapped)                                                                 // the resume box under the 3 lines
+  const wrapped = board({ ...SHIPPING, usage: long }, 74)                                   // the card 70 inside: the now-line in 68 columns
+  expect(['u-state', 'u-state-1'].map((k) => said(must(wrapped, k)).trim()))
+    .toEqual(['pause 55 % · builds go on about Thu 14:20, after the long wait the', 'week needs'])
+  expect(find(wrapped, 'u-state-2')).toBeUndefined()
+  boxesOnTheirLines(wrapped)                                                                 // both boxes, above the now-line
   for (const cols of [40, 60, 74, 100, 140]) {
     for (const usage of [long, U, { ...U, gate_points: 30 }, { ...U, gate_resume: false }]) boxesOnTheirLines(board({ ...SHIPPING, usage }, cols))
     boxesOnTheirLines(board(BUDGET, cols), BOXES.slice(0, 1))

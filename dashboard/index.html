@@ -705,7 +705,7 @@ window.addEventListener("hashchange", () => {         // the desktop app's menu 
   tab = want ? want.name : "all"; recentPage = 1; cardWanted = want && want.pr ? want : null; render(); if (cardWanted) readSoon();
 });
 
-function fileNames(text) {                              // "…resolved your comment on src/a/b/Request.java": the file's name
+function fileNames(text) {                              // "…resolved your comment on src/a/b/request.ts": the file's name
   return String(text ?? "").replace(/(?:[\w.-]+\/)+([\w-][\w.-]*\.\w+)(?![\w/])/g, "$1");   // alone; owner/name stays
 }
 function secondsSince(iso) { return iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000)) : null; }

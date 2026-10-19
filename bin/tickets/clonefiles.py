@@ -15,7 +15,7 @@ TIMEOUT = 30                                           # s: the tree alone, no f
 
 
 def names(state_dir: str, repo_name: str) -> set | None:
-    """The base names of the clone's files at origin's main ({"FooTest.java", "README.md"}), None with no clone or a
+    """The base names of the clone's files at origin's main ({"foo_test.go", "README.md"}), None with no clone or a
     git that fails."""
     where = git.clone_folder(state_dir, repo_name)
     if not os.path.exists(os.path.join(where, ".git")):

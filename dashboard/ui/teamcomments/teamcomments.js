@@ -101,7 +101,7 @@ const teamUi = (() => {
 
   const at = (h, m) => `2026-10-07T${h}:${m}:00Z`;
   const said = (id, by, text, h = "14", mine = false) => ({id, by, text, at: at(h, "05"), url: `https://github.com/acme/api/pull/12#discussion_r${id}`, mine});
-  const thread = (more = {}) => Object.assign({id: "PRRT_1", label: "c1", path: "src/orders/OrderService.java", line: 42, outdated: false,
+  const thread = (more = {}) => Object.assign({id: "PRRT_1", label: "c1", path: "src/orders/order_service.ts", line: 42, outdated: false,
     url: "https://github.com/acme/api/pull/12#discussion_r1", by: "lena", answered: false, mark: null,
     comments: [said(1, "lena", "This runs outside the transaction: a failed save leaves the order half written.")]}, more);
   const pr = (list, owners) => ({repo: "api", number: 12, fromReviewers: {threads: list, changesRequested: []}, thread: {owners}});
@@ -115,8 +115,8 @@ const teamUi = (() => {
       reply: "Good catch: the save is inside the transaction now.", at: at("15", "10"), pushed: "4a1b2c3d"}})]},
     "in the conversation, long, folded": {list: [thread({id: "IC_7", label: "c7", kind: "conversation", path: null, line: null,
       url: "https://github.com/acme/api/pull/12#issuecomment-7", comments: [said(7, "lena", ["1. OrderError builds its message by joining strings: use String.format.",
-        "   Where: OrderError.java:18.", "2. Limits has a public constructor: make it private and add of().", "   Where: Limits.java:9.",
-        "3. The reason codes are bare strings: make them an enum.", "   Where: Reasons.java:4.", "Fix all three before the merge."].join("\n"))]})]},
+        "   Where: order_error.py:18.", "2. Limits has a public constructor: make it private and add of().", "   Where: limits.ts:9.",
+        "3. The reason codes are bare strings: make them an enum.", "   Where: reasons.go:4.", "Fix all three before the merge."].join("\n"))]})]},
     "a long thread, older folded": {list: [thread({path: "README.md", line: null, comments: [1, 2, 3, 4, 5].map(n => said(n, n % 2 ? "lena" : "sam", `Comment ${n} of the thread.`, String(10 + n)))})]},
     "marked done": {list: [thread({mark: "done"})]},
     "fixed, staged, its reply waits for the push": {list: [thread({said: {state: "fixed", why: "the save runs in the transaction now",

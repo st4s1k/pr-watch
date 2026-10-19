@@ -15,7 +15,8 @@ shipped is in `CHANGELOG.md`.
   its skills or its docs assumes a repo's language, build tool, framework or test setup. Where it must touch one, it
   goes through a table with a row per tool (bin/buildcommands.py is the model), and the examples come in more than
   one language or none. The team presets are data, not code, and stay as they are (see "The public copy keeps the
-  presets out of it").
+  presets out of it"). `tests/test_architecture.py`'s Agnostic guard holds it: outside the tables, a paragraph names
+  a repo's tool only beside one of another language, and no team's ticket key.
   Why: the maintainer, 2026-10-19, asked "is PR watch java-centric?" after a session's wait for a Maven run hung:
   "I want PR Watch to be agnostic of everything except the technologies it is using, like jira, git, github".
 - **The word stays "check"** for the watcher's look at GitHub: Check now, checking, last check, every 1m. The button
@@ -3175,7 +3176,8 @@ shipped is in `CHANGELOG.md`.
   "update the skills, including ticket workflow, to follow the boy-scout rule".
 - **Guard tests hold the code to it, as ratchets that only go down** (`tests/test_architecture.py`, baseline in
   `tests/architecture.json`): the lines of the big files, `gh` started outside `core/github.py`'s `gh_run`, the time
-  read outside the clock, colour values outside the tokens, the dashboard's always-loaded code. A new source file stays
+  read outside the clock, colour values outside the tokens, the dashboard's always-loaded code, a repo's language or a
+  team's ticket key named in shipped files (`tests/agnostic.py`). A new source file stays
   within 400 lines; components reach the server only through `ui/api.js`, one per file, no shadow DOM, htm's `${…}`
   only. The big files (index.html, server.py, prwatch.py, background.py) only shrink: what an item touches moves out
   when that is reasonable; the move-outs are queue items, one component or module each, parents first. The `gh` and

@@ -640,7 +640,7 @@ A finding may be posted only after a pass whose sole job is to **disprove** it:
 - "does not exist" → grep for it
 - "behaviour changed" → three-dot diff against `main`
 - "this test cannot fail" → name the production line you could delete with the test still green;
-  if it is the claim that matters, mutate and run once, and keep the surefire line
+  if it is the claim that matters, mutate and run once, and keep the test runner's line
 - "this PR broke a test it does not touch" → **check the job attempts before blaming the PR.** A run
   whose conclusion is `success` can still contain a failed first attempt, and `gh pr checks` shows
   whichever it likes. Get the job's own run and compare attempts (`$JOB` = the failing job's name):
@@ -716,15 +716,15 @@ per comment, under ~100 words, this shape:
    maintainer (2026-10-08): "this message is irrelevant for PRs that are not auto approved", "it should say that it
    won't hold the approve", then "only when the app can approve, then post it".
 
-> The reminder is [read **before** `send`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/ReminderService.java#L88-L94).
+> The reminder is [read **before** `send`](https://<host>/<org>/<repo>/blob/<head-sha>/src/…/reminders.go#L88-L94).
 > If this read fails, `send` never runs and the reminder stays QUEUED, which
 > [story AC 3](https://<jira>/browse/ABC-123) forbids.
 >
 > Expected: send first, count after.
 >
-> ```java
-> Optional<SentReminder> sent = reminderPort.send(reminderId, channel);
-> sent.ifPresent(reminder -> metricsPort.recordReminderSent(ageMs, channel.name()));
+> ```go
+> sent, err := reminders.Send(reminderID, channel)
+> if err == nil { metrics.RecordSent(age, channel) }
 > ```
 
 **Back every claim with a reference the author can open, linked inside the sentence that makes it.**
@@ -843,7 +843,7 @@ last argument is the session dir (`~/.claude/projects/<project>/<session-id>`: i
 ```
 
 When it pushes: within 15 s of a milestone (the step line changes, or a check finishes); otherwise on a
-heartbeat of 60 s + 10 s per check running + 30 s while a Maven build runs, at most 180 s. More checks
+heartbeat of 60 s + 10 s per check running + 30 s while a build runs, at most 180 s. More checks
 or a build means a longer step, so fewer refreshes are needed to show it moving. Write seconds into
 `$STATUS.interval` to override. It stops by itself when the PR is closed or merged (a read GitHub does not
 answer is tried again at the next heartbeat). When neither your session's log nor `$STATUS` has moved for
@@ -976,7 +976,7 @@ python3 - <<'PY'
 import json, subprocess
 REPO = "<owner/repo>"; PR = 0
 payload = {"event": "COMMENT", "body": "One line saying what the review is about.",
-           "comments": [{"path": "…/Foo.java", "line": 31, "side": "RIGHT", "body": """..."""}]}
+           "comments": [{"path": "…/foo.ts", "line": 31, "side": "RIGHT", "body": """..."""}]}
 p = subprocess.run(["gh", "api", f"repos/{REPO}/pulls/{PR}/reviews", "--input", "-", "--jq", ".id"],
                    input=json.dumps(payload), text=True, capture_output=True)
 print(p.stdout.strip() or p.stderr.strip())
@@ -987,7 +987,7 @@ PY
 hunk of that file at the current head:
 
 ```bash
-gh pr diff "$PR" | awk '/^\+\+\+ b\/.*Foo.java/{f=1;next} f&&/^diff --git/{f=0} f&&/^@@/{print}'
+gh pr diff "$PR" | awk '/^\+\+\+ b\/.*foo.ts/{f=1;next} f&&/^diff --git/{f=0} f&&/^@@/{print}'
 ```
 
 `@@ -132,18 +147,14 @@` → new lines 147..160 are commentable. A file not in the diff goes in the
@@ -1044,7 +1044,7 @@ architecture or contract violation (cite document and line); an operational cons
 that cannot fire, a scan on every heartbeat, a record dropped with only a log line); a claim the PR
 does not support (on a coverage PR, a test that cannot fail — say which AC cannot be ticked).
 Everything else is a follow-up on the story. Sort by cost of being wrong, not ease of fixing: a
-one-line pom duplicate Maven already prints is a follow-up; a value added to an enum the data model
+duplicate line the build tool already warns about is a follow-up; a value added to an enum the data model
 does not contain is not.
 
 ```

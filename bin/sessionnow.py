@@ -10,8 +10,8 @@ something: another session, a run, a push, an answer, a lock. The Stop hook of t
 sends a turn back once that ends with background runs going and no line set. Prints what was kept; a wait with only
 one of --waits and --on, or no words: exit 2 and why.
 
-Why: the maintainer, 2026-10-19, on a session whose own window said "waits for Fixing #108's Maven to finish" and the
-page said nothing: "this isn't obvious in UI", then "it's not about maven even, should be a generalized fix".
+Why: the maintainer, 2026-10-19, on a session whose own window said "waits for Fixing #108's build to finish" and the
+page said nothing: "this isn't obvious in UI", then "should be a generalized fix".
 """
 import os
 import sys

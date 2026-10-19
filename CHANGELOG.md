@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A handed change already on the PR says "done, on the PR"
+
+- **Fixed** A change handed to a fix session, closed with `change-done` while the session's worktree holds nothing
+  beyond the PR's head, now answers "done, on the PR at <head>". It no longer says "staged" or that the review reads
+  your local work again.
+
 ## v1.203.1 · 2026-10-19
 
 ### A message that timed out twice goes again

@@ -44,6 +44,7 @@ READ_IT = ("fixed locally, a change {by} handed (not one of your findings, and w
            "session answers it): {what}. Done: {did}. It is staged with the rest: read the local work again before "
            "the push.")
 DONE = "{id}: done, staged · on its My PRs card; the review reads your local work again"
+DONE_ON_THE_PR = "{id}: done, on the PR at {head} · on its My PRs card"
 NOT_MINE = "{repo} #{pr}: not one of your open PRs at the last check"
 
 
@@ -99,6 +100,16 @@ def unchanged(config, repo_name, number, review, diff, folder):
         == review["local"]["patch"]
 
 
+def on_the_pr(config, repo_name, number, review, head, diff, folder):
+    """True when the work the fix session names has nothing beyond the PR's head: its folder holds no change against
+    it. A diff sent, or no folder named, says nothing of that."""
+    if diff or not folder or not head:
+        return False
+    place, _ = localreview.in_place(config, repo_name, f"{repo_name} #{number}", {**review, "head": head},
+                                    {"folder": folder})
+    return bool(place) and not place[1].strip()
+
+
 def finish(config, repo_name, number, change_id, did, now=None, session=None, diff=None, folder=None, here=None):
     """The fix session's word that it staged the change, where, told to the review: (exit code, what to print).
     session, diff, folder, here: as commentreport.report() takes them."""
@@ -126,6 +137,8 @@ def finish(config, repo_name, number, change_id, did, now=None, session=None, di
     prwatch.log_action(state_dir, f"{repo_name} PR {number}: {devtell.who(config, repo_name, number)} did "
                                   f"{change_id}: {prwatch.one_line(did, 160)}")
     ask_review(config, repo_name, number, now)            # the review reads it before the fix session pushes it
+    if on_the_pr(config, repo_name, number, review, head, diff, kept):
+        return 0, DONE_ON_THE_PR.format(id=change_id, head=head[:7])
     return 0, DONE.format(id=change_id)
 
 

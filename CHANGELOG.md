@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.192.2 · 2026-10-19
 
 ### Fixed a failing test of a feature's whole numbers
 - **Fixed** Nothing changes for you, only a test. `test_a_feature_s_whole_numbers_take_its_defaults_and_say_their_rules` failed since v1.177.2. It expected a block without its switch `auto_plan`, and no `auto_merge` block. Saving gives every key its default, and `auto_merge` is a block now. The test says so.

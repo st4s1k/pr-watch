@@ -38,7 +38,9 @@ BUILD_NOW = ("Build it now by the pr-implement skill: your branch, the change, a
              "draft PR.")                              # the flow's Build says it too
 BUILD_IT = "PR Watch: Build it. Your user said yes to your plan of {key}. " + BUILD_NOW
 BY_PLAN = "plan"                                       # a start's "auto" when My tickets' Plan made it (autoplan.py)
-STARTED = {"": "Start", BY_PLAN: "Plan by itself"}     # a start's "auto" (none: your Start), in actions.log
+FINISH = "finish"                                      # a start's "auto" when a merge restarts a session
+STARTED = {"": "Start", BY_PLAN: "Plan by itself",     # a start's "auto" (none: your Start), in actions.log
+           FINISH: "Finish after the merge"}
 
 
 class Acts(Protocol):
@@ -189,8 +191,9 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
         return 409, no(f"PR Watch's session is on {story} already")
     os.makedirs(work.folder(state_dir, key), exist_ok=True)
     acts.launch(config, story)
-    host.log(state_dir, f"{key}: {'Resume by itself' if again and auto else 'Resume' if again else STARTED[auto]} on "
-                        f"My tickets: PR Watch starts its session in {repo} ({why})")
+    how = STARTED[auto] if auto == FINISH else 'Resume by itself' if again and auto else 'Resume' if again \
+        else STARTED[auto]
+    host.log(state_dir, f"{key}: {how} on My tickets: PR Watch starts its session in {repo} ({why})")
     return 200, {"ok": True}
 
 

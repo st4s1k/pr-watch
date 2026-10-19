@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import (buildwait, card, dialog as dialogs, drafts, plan, situation, starts,  # noqa: E402
+from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, plan, situation, starts,  # noqa: E402
                      storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
@@ -53,6 +53,16 @@ def opened(record: dict, said: dict, pr: dict) -> dict:
         f"PR #{pr['number']} · on My PRs"
     untested = " · tests not run here" if (said.get("plan") or {}).get("untested") else ""
     return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
+
+
+def delivered(record: dict, said: dict, pr: dict | None) -> dict:
+    """After the merge: what Jira says of the ticket once its session said done, else just that the delivery is."""
+    jira = said.get("jira")
+    if not jira:
+        return {"kind": "waits", "text": "Delivery done"}
+    closed = jira.get("category") == "done"
+    nothing = " \u00b7 nothing for QA" if closed and not jira.get("subtask") else ""
+    return {"kind": "waits", "text": f"{'Closed' if closed else jira.get('status') or 'Updated'} in Jira{nothing}"}
 
 
 def ended(record: dict, said: dict, pr: dict | None) -> dict:
@@ -95,6 +105,9 @@ WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind,
         "button": button("Build it", BUILD, primary=True)},
     "answered": running, "planning": running, "building": running,
     "pr": opened,
+    "done": delivered,
+    "finishing": lambda record, said, pr: {"kind": "running",
+                                           "text": f"PR #{said['merged']} merged \u00b7 finishing the delivery"},
 }
 
 
@@ -140,6 +153,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         said = storywork.said(state_dir, story, record)
         its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
+        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step")))   # its merge, its Jira status
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):

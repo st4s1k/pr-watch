@@ -2,7 +2,7 @@
 """What PR Watch's own session on a ticket says about it (skills/pr-implement), kept in the ticket's folder
 (bin/tickets/work.py) for its row and card on My tickets:
 
-    pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr   the step it starts
+    pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr|done   the step it starts
     pr-watch-ctl.sh ask <KEY> "<question>"                        one question for you; it then waits for your answer
     pr-watch-ctl.sh unask <KEY> "<why>"                           it takes its open question back, answered elsewhere
     pr-watch-ctl.sh repo <KEY> <repo>                             your user named another watched repo: PR Watch ends

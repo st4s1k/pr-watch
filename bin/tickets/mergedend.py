@@ -3,7 +3,9 @@
 auto_review.stay_open_minutes), as a pass's window does. Its window closes, its record is kept "ended" with why
 (starts.py), and actions.log says "ABC-11: PR #201 merged: PR Watch's session on it ended". A story whose subtasks wait
 for it (subtasks.waits(): one in its line, or one assigned to you since that waits for its sprint or the working hours)
-is left to subtasks.py: the next one takes its session. A PR still open, closed, or GitHub down: nothing."""
+is left to subtasks.py: the next one takes its session. So is a ticket whose session owes the delivery after the merge
+(finish.owed(): it ends once the session says `step <KEY> done`, or finish.py gave up). A PR still open, closed, or
+GitHub down: nothing."""
 from __future__ import annotations
 
 import sys
@@ -13,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
 from settings import api as settings  # noqa: E402
-from tickets import prs, read, start, starts, subtasks, work  # noqa: E402
+from tickets import finish, prs, read, start, starts, subtasks, work  # noqa: E402
 
 WHY = "its PR #{number} merged"                       # the record's "error", and the window's end
 
@@ -39,7 +41,8 @@ def end(host: Host, state_dir: str, acts: start.Acts, reads: prs.Reads | None = 
     config, now, reads = start.config_of(host, state_dir), host.clock(), reads or prs.Reads(host)
     kept, worked, stay = read.kept(state_dir), work.worked(state_dir), stay_open(config)
     for story, record in starts.kept(state_dir).items():
-        if record.get("state") != "started" or not record.get("key") or subtasks.waits(kept, story, record, worked):
+        if record.get("state") != "started" or not record.get("key") or subtasks.waits(kept, story, record, worked) \
+                or finish.owed(config, state_dir, record["key"]):
             continue
         found = merged(config, state_dir, record, reads)
         at = _merged_at(found) if found else None

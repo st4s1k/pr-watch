@@ -168,7 +168,8 @@ class TheAppsHost(unittest.TestCase):
         self.assertEqual(prwatch.HOST.settings(), {
             "errors": {"still_failing_minutes": 30}, "auto_merge": {"on": False, "method": "squash"},
             "tickets": {"auto_plan": False, "auto_build": False, "at_once": 1,
-                        "in_progress_at_start": True, "testing_statuses": "", "ask_reviewers": True}},
+                        "in_progress_at_start": True, "testing_statuses": "", "ask_reviewers": True,
+                        "finish_in_jira": True}},
             "each feature's block of config.json: the errors feature's, Merge's and My tickets' flow")
         self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
         self.assertIs(github.KEPT, prwatch.kept_answers)

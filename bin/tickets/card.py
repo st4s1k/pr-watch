@@ -16,7 +16,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from tickets import plan as plans, situation, starts, storywork  # noqa: E402
 
 STEPS = ("Read", "Plan", "Build", "Test", "PR")
-AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 4}   # its step: the card's current one
+AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 4,
+      "done": 5}                                       # its step: the card's current one
 YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
 ITS_MOVE = "Its move."
 KEPT = " Its branch, worktree and plan stay."
@@ -73,6 +74,9 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
                  "It reads the ticket and writes the plan.", ""),
     "building": (building, ""),
     "pr": (opened, ""),
+    "done": (lambda record, said, pr: "The delivery is done.", ""),
+    "finishing": (lambda record, said, pr: f"PR #{said['merged']} merged: its session finishes the delivery in Jira.",
+                  ""),
 }
 
 

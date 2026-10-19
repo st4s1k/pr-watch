@@ -2,13 +2,17 @@
 
 Your own rules for PR Watch's session on a ticket, the testing statuses, how many sessions work at once, and the
 skill your own session starts with. Back to [Configuration](../README.md) or the [README](../../../README.md).
-Its switches (**Plan**, **Build**, In Progress when it starts, Ask for reviewers) are in
+Its switches (**Plan**, **Build**, In Progress when it starts, Ask for reviewers, Finish in Jira) are in
 [Automation](../automation/README.md), and **Plan** and **Build** also in the flow at the top of the **My tickets** tab
 ([The dashboard → My tickets](../../using/README.md)).
 
 While **Build** (`tickets.auto_build`) is on, each PR of a story PR Watch builds gets a fix session of its own, named
 like `ABC-121 · Fixing #199`. The PR's findings, teammates' comments and failing checks go there, never to the story's
 implementing session, which only builds and hears one line on each push. The PR's merge ends its fix session.
+
+After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
+note in the story's one status comment, and the ticket moved. When it says done, the ticket's row reads "Closed in
+Jira · nothing for QA" or "Ready to Test in Jira".
 
 Open it with ⚙, or the link `#settings/tickets`.
 

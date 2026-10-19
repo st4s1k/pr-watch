@@ -6,6 +6,24 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### After its PR merges, PR Watch's session finishes the delivery in Jira
+
+- **Added** After a ticket's PR merges, PR Watch tells its session to finish the delivery. The session makes the PR's
+  description true. It writes what QA can test in the story's one status comment. It moves the ticket in Jira and says
+  `step <KEY> done`. A session that had ended is started again once for it.
+- **Added** The ticket's row says "PR #199 merged · finishing the delivery". Then it says "Closed in Jira · nothing
+  for QA" or "Ready to Test in Jira".
+- **Added** A switch **Finish in Jira** in Settings › Automation, on by default. Off: the session writes nothing to
+  Jira after the merge, and no status comment.
+- **Changed** The session stays open until it says done, for two hours at most. The story's next subtask waits for
+  done when it would start at the merge. After two hours, one error says the session did not finish, and it ends as
+  before.
+- **Changed** The pr-implement skill keeps one status comment per story. It is posted at the first PR and edited in
+  place. It holds Summary, Pull requests, Differs from the ticket, Not changed, Waiting on and For QA.
+  `jira-desc-rest.sh` now prints each comment's id.
+
 ## v1.183.0 · 2026-10-19
 
 ### A story's opened card lists the Jira comments you posted on it and its subtasks

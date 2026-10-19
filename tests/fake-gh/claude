@@ -89,6 +89,9 @@ def main():
             return                                     # its sandbox is gone
     if mode == "fail":
         sys.exit("error: Claude Code could not start")
+    if mode == "work":                                 # busy, asking nothing: Claude Code's spinner line
+        print("✻ Searching the repo… (1m 39s · esc to interrupt)", flush=True)
+        return wait()
     if mode == "ask" or "--resume" in ARGS or ARGS[0].startswith("pr-watch brings "):
         return wait()
     prompt = ARGS[0]

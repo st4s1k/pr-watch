@@ -1,8 +1,8 @@
 """The sessions' turn, at each check's start step (startstep.tick()) and each minute of the review timer: a finished
 pass stays open for questions, then closes (sessionend.py); a pass over its time limit is stopped and gets one more
 try; a session that ended before its pass did is cleaned up and said, with the last lines of its screen; a pass with no
-claim ASK_MINUTES after its start may be waiting for an answer; one on Opus idle with its steps open is told to go on
-(keepgoing.py). A paused pass and one Claude's plan limit stopped have their own turn (the top's pause_turn() and
+claim ASK_MINUTES after its start and no work on its screen may be waiting for an answer; one on Opus idle with
+its steps open is told to go on (keepgoing.py). A paused pass and one Claude's plan limit stopped have their own turn (the top's pause_turn() and
 plan_turn()). What it ends badly goes to the Errors panel, marked recovered when a pass of that repo finishes."""
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import tmux  # noqa: E402
+from core import paneinput, tmux  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
 from reviews import (folders, history, keepgoing, memory, passend, queue, ready, readsnow, records, rogue,  # noqa: E402
@@ -29,6 +29,7 @@ OVER_HINT = "{off} {then} If reviews need longer: ⚙ Settings → Time limit pe
 CAME_OFF = "Its claim and lock came off."                   # a private review has neither: it posts nothing
 POSTED_NOTHING = "Nothing was posted on GitHub."
 SCREEN_LINES = 40                                          # what a session that died keeps of its screen
+WORKING = "esc to interrupt"                              # on Claude Code's spinner line while it works
 TURN_FAILED = "A turn failed for background session"
 
 
@@ -135,11 +136,17 @@ def settle_one(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], name:
         record["head"] = records.load(held[0], {})["head"]
     if record.get("begun") or held:                       # a private pass holds no claim
         record.pop("asking", None)
-    elif not record.get("asking") and now >= top.pause_after(record, ASK_MINUTES, config):   # nor paused, asleep
+    elif (not record.get("asking") and now >= top.pause_after(record, ASK_MINUTES, config)   # nor paused, asleep
+          and not working(name)):                         # Claude Code busy: it asks nothing
         record["asking"] = stamp(now)                     # e.g. Claude Code asks whether you trust a new folder
         return [(f"{tag}: {what} may be waiting for your answer; {'not begun' if private else 'no claim'} "
                  f"{ASK_MINUTES} min after its start (tmux {name})", f"{short}: the review may be waiting for your answer")]
     return go_on(config, name, record, now, tag, what)
+
+
+def working(name: str) -> bool:
+    """True when tmux `name`'s window shows Claude Code at work: its spinner line says "esc to interrupt"."""
+    return WORKING in paneinput.screen(name)
 
 
 def go_on(config: Dict[str, Any], name: str, record: Dict[str, Any], now: datetime, tag: str, what: str) -> List[Said]:

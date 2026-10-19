@@ -2723,6 +2723,17 @@ class Background(unittest.TestCase):
                       [{key: entry[key] for key in ("args", "server")} for entry in self.box.lines("tmux.log")])
         self.assertEqual(self.sessions(), {})
 
+    def test_a_pass_whose_window_shows_work_after_3_min_is_not_waiting_for_an_answer(self):
+        """Item: a card said "May be waiting for your answer" while the review was busy with a search. A window that
+        shows Claude Code working (esc to interrupt) is not asking, at 3 min or later."""
+        self.cycle(FAKE_CLAUDE="work")
+        for minutes in (3, 4):
+            self.set_clock(minutes=minutes)
+            self.cycle()
+        self.assertFalse([line for line in self.said() if "waiting for your answer" in line], self.said())
+        self.assertNotIn("asking", self.sessions()["pr-watch-api-215"])
+        self.assertFalse([n for n in self.box.notifications() if "waiting for your answer" in n])
+
     def test_a_pass_with_no_claim_after_3_min_may_be_waiting_for_an_answer(self):
         self.cycle(FAKE_CLAUDE="ask")                                       # a question on its screen: trust this folder?
         self.set_clock(minutes=2, seconds=59)

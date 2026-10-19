@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of a background review inside the app
+
+- **Fixed** Nothing changes for you, only a test. `test_a_background_review_runs_from_inside_the_app` failed since
+  v1.177.2 because it looked for the allowed script in the launch command. Those rules now live in the session's
+  `--settings` file, so the test reads them there.
+
 ## v1.192.2 · 2026-10-19
 
 ### Fixed a failing test of a feature's whole numbers

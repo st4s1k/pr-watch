@@ -21,6 +21,7 @@ from datetime import datetime, timedelta
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
+import permrules  # noqa: E402
 from sandbox import Sandbox, alive  # noqa: E402
 from test_server import PRESETS, Client  # noqa: E402
 
@@ -1149,7 +1150,7 @@ class Unbuilt(unittest.TestCase, App):
         self.assertEqual(os.path.realpath(watch), os.path.realpath(os.path.join(self.app, PART, "bin", "watch-prs.py")))
         self.assertEqual((run["cwd"], run["env"]["PR_WATCH_CONFIG"]), (os.path.join(state, "checkouts", "api"), self.config))
         self.assertIn(f"Start the pass in one call: {shlex.quote(watch)} start-pass api 215 ", run["args"][0])
-        self.assertIn(f"Bash({shlex.quote(watch)} *)", run["args"])
+        self.assertIn(f"Bash({shlex.quote(watch)} *)", permrules.launched(run["args"])["allow"])
 
         def steps():                                      # the release is logged once its command has returned
             return [(entry["step"], entry["rc"]) for entry in self.box.lines("claude.log") if "step" in entry]

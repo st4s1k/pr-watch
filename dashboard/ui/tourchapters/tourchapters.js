@@ -105,7 +105,7 @@ const TOUR = (() => {
       {at: "#updBtn", title: "Update.", text: "A new release shows this button. It asks first, then installs and restarts."},
       {at: "#versionBtn", title: "What's new.", text: "The version you run. Click it to see what changed."},
       {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch."},
-      {at: "#themeBtn", title: "Themes.", text: "Pick a theme family and Light, Dark or Auto. Auto follows your Mac."},
+      {at: "#themeBtn", title: "Themes.", text: "A sun, moon or half moon shows the mode. Pick a family, then Light, Dark or Auto."},
       {at: "#bellBtn", title: "Notifications.", text: "A Mac notification for each new PR event. Click the bell to turn them off."},
       {at: "#powerBtn", title: "Shut down.", text: "It stops every check, review and update, after it asks. Click again to power on."},
       // the tabs, and the links on their row (under them on a phone)

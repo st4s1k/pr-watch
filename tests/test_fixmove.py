@@ -203,6 +203,59 @@ class Move(unittest.TestCase):
         self.assertEqual(self.head(), self.new)
         self.assertEqual(self.said(), [])
 
+    def push_over_old(self, who="Sam Other"):
+        """Another session pushes a commit on top of the commit the worktree sits on."""
+        git(self.clone, "checkout", "--quiet", "--detach", self.old)
+        write(self.clone, "g.txt", "pushed\n")
+        git(self.clone, "add", ".")
+        subprocess.run(["git", "-C", self.clone, "commit", "--quiet", "-m", "pushed", f"--author={who} <s@s>"],
+                       check=True, env={**os.environ, **PERSON})
+        pushed = git(self.clone, "rev-parse", "HEAD")
+        git(self.clone, "push", "--quiet", "--force", "origin", f"{pushed}:refs/heads/{BRANCH}")
+        return pushed
+
+    def catch_up(self, head):
+        fixmove.catch_up(self.config, API, [{"number": 199, "head": head, "branch": BRANCH}], T0)
+
+    def test_a_push_by_another_session_moves_the_worktree_keeping_its_staging_and_tells_who_pushed(self):
+        pushed = self.push_over_old()
+        write(self.where, "staged.txt", "staged\n")
+        git(self.where, "add", "staged.txt")
+        self.catch_up(pushed)
+        self.assertEqual(self.head(), pushed)
+        self.assertEqual(git(self.where, "diff", "--cached", "--name-only"), "staged.txt")
+        self.assertEqual(git(self.where, "stash", "list"), "")
+        self.assertEqual(self.said(), [f"#199 moved to {pushed[:7]} (pushed by Sam Other); your changes are kept."])
+
+    def test_a_push_with_a_conflicting_change_names_the_files_kept_in_the_stash(self):
+        git(self.clone, "checkout", "--quiet", "--detach", self.old)
+        write(self.clone, "f.txt", "pushed\n")
+        git(self.clone, "commit", "--quiet", "-am", "pushed")
+        pushed = git(self.clone, "rev-parse", "HEAD")
+        git(self.clone, "push", "--quiet", "--force", "origin", f"{pushed}:refs/heads/{BRANCH}")
+        write(self.where, "f.txt", "mine\n")
+        self.catch_up(pushed)
+        self.assertEqual(self.head(), pushed)
+        self.assertIn("kept in the stash: f.txt", self.said()[0])
+
+    def test_a_worktree_with_its_own_commit_is_left_and_told_once_for_a_push(self):
+        pushed = self.push_over_old()
+        write(self.where, "own.txt", "own\n")
+        git(self.where, "add", "own.txt")
+        git(self.where, "commit", "--quiet", "-m", "own")
+        own = self.head()
+        self.catch_up(pushed)
+        self.catch_up(pushed)
+        self.assertEqual(self.head(), own)
+        self.assertEqual(len(self.said()), 1)
+        self.assertIn("left as it is: it has commits not on GitHub", self.said()[0])
+
+    def test_a_worktree_already_on_the_head_or_none_at_all_is_not_told(self):
+        self.catch_up(self.old)
+        shutil.rmtree(self.where)
+        self.catch_up(self.new)
+        self.assertEqual(self.said(), [])
+
 
 if __name__ == "__main__":
     unittest.main()

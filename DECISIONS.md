@@ -3485,3 +3485,10 @@ shipped is in `CHANGELOG.md`.
   `bin/checkpass.py` (402) and `bin/threadcarry.py` (412), were over 400 lines. All are in tests/architecture.json at
   their size, so they can only shrink. Three story files got rows in ARCHITECTURE.md.
   Why: the tests job found `test_architecture` failing on v1.180.0; the growth had shipped without a raise.
+- **A hand lends the commands it names; a release lends its new words (2026-10-19).** A handed change that names
+  `git rebase --onto A B` or `git cherry-pick S` lets the PR's running sessions run exactly that, with `--continue` and
+  `--abort`, in the PR's worktree (`bin/handgrants.py`). A word a release adds to the sessions' list reaches running
+  sessions the same way: the guard's hook says a plain command allowed (`bin/guard/lent.py`), as a launch's
+  permission list never grows.
+  Why: Fixing #108 was refused a handed rebase and sat idle an hour; Fixing #108 and #109 were refused
+  `pr-watch-ctl.sh now`.

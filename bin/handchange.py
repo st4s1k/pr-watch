@@ -29,6 +29,7 @@ from health import api as health  # noqa: E402
 import commentreport  # noqa: E402
 import devtell  # noqa: E402
 import fixplace  # noqa: E402
+import handgrants  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
@@ -52,6 +53,7 @@ def hand(config, repo_name, number, what, why, by, now=None):
     if not commentreport.card_pr(config, repo_name, number):
         return 1, NOT_MINE.format(repo=repo_name, pr=int(number))
     change_id = handed.add(config["state_dir"], repo_name, number, what, why, by, now.strftime(prwatch.STAMP))
+    handgrants.grant(config, repo_name, number, what)    # before the message: the session may run it when it reads it
     thread.say(config["state_dir"], repo_name, number, thread.PR_WATCH, thread.YOU, [change_id],
                HANDED.format(id=change_id, by=by, why=f" ({why})" if why else "", what=what), now,
                kind=thread.CHANGE, who=by)

@@ -209,8 +209,9 @@ class Stack(unittest.TestCase):
         changes = self.handed(150)
         self.assertEqual(len(changes), 1, changes)
         change = changes["h1"]
-        self.assertIn(f"Move this branch onto #199's new head {new_a[:7]} (`git rebase --onto {new_a} {self.a}`): "
-                      "it conflicts in feature.txt.", change["what"])
+        self.assertTrue(change["what"].startswith(f"Rebase this branch yourself onto {new_a[:7]}: PR Watch cannot, it "
+                                                  "conflicts in feature.txt."), change["what"])
+        self.assertIn(f"`git rebase --onto {new_a} {self.a}`", change["what"])
         self.assertTrue(any("PR Watch handed h1 to" in line for line in self.actions(150)), self.actions(150))
         self.cycle()
         self.assertEqual(len(self.handed(150)), 1, "once per (push, head)")

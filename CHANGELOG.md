@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A handed rebase and a release's new command reach sessions already running
+
+- **Added** A fix session that PR Watch handed a rebase can now run it. A hand that names `git rebase --onto <sha> <sha>` lets that session run it in the PR's worktree, with `git rebase --continue` and `--abort`. A hand that names `git cherry-pick <sha>` lets it run that one, with its `--continue` and `--abort`.
+- **Fixed** A session started before a release no longer refuses a command that release added, such as `pr-watch-ctl.sh now`. The guard now tells Claude Code it may run, because a session's permission list is fixed at its launch.
+- **Changed** A conflicting stacked move is now handed as "Rebase this branch yourself onto <sha>: PR Watch cannot, it conflicts in <files>", with the `git rebase --onto` command in the text.
+
 ## v1.194.0 · 2026-10-19
 
 ### A fix session's worktree follows a push by anyone

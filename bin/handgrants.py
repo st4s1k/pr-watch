@@ -1,0 +1,59 @@
+#!/usr/bin/python3
+"""What a handed change lends the PR's sessions: a change that names `git rebase --onto <sha> <sha>` or `git
+cherry-pick <sha>` lets the sessions run that command, and its --continue and --abort, in the PR's worktree. Written
+into each session's file of what it is given after its launch (guard.ALLOW, read by the guard's hook at each call:
+bin/guard/lent.py), so a session started before the hand holds the grant at once.
+
+Why: on 2026-10-19 PR Watch handed Fixing #108 a rebase onto #107's new head, and the session, in don't-ask mode, was
+refused `git rebase --onto`: a hand adds no grant. It read the hand as PR Watch's job and sat idle for an hour.
+"""
+import glob
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, HERE)
+import devhands  # noqa: E402
+import devstart  # noqa: E402
+from core import files  # noqa: E402
+from guard import api as guard  # noqa: E402
+from thread import api as thread  # noqa: E402
+
+SHA = r"[0-9a-f]{7,40}"
+REBASE, PICK = re.compile(rf"git rebase --onto ({SHA}) ({SHA})\b"), re.compile(rf"git cherry-pick ({SHA})\b")
+CONTINUING = (["git", "rebase", "--continue"], ["git", "rebase", "--abort"],
+              ["git", "cherry-pick", "--continue"], ["git", "cherry-pick", "--abort"])
+
+
+def wanted(what):
+    """The commands the change `what` asks for, as words: each rebase and cherry-pick it names, then --continue and
+    --abort of the kind it names."""
+    found = [["git", "rebase", "--onto", *one] for one in REBASE.findall(what)] \
+        + [["git", "cherry-pick", sha] for sha in PICK.findall(what)]
+    kinds = {words[1] for words in found}
+    return found + [words for words in CONTINUING if words[1] in kinds]
+
+
+def grant_files(config, key):
+    """Every session's file in devgrants/ and the one of each started session of the PR `key`."""
+    mine = [devhands.grants_path(config, kept["session"]) for kept in devstart.read(config).values()
+            if kept.get("state") == "started" and kept.get("pr") == key and kept.get("session")]
+    return list(dict.fromkeys([*glob.glob(os.path.join(config["state_dir"], devhands.GRANTS, "*.json")), *mine]))
+
+
+def grant(config, repo_name, number, what):
+    """The commands the change `what` names, lent in the PR's worktree to its sessions; how many."""
+    commands = wanted(what)
+    key = thread.key_of(repo_name, number)
+    for path in grant_files(config, key) if commands else []:
+        with files.locked(path):
+            data = files.read_tables(path)
+            kept = (data.get(guard.ALLOW) or {}).get(key) or {}
+            more = [*(kept.get("commands") or []), *commands]
+            unique = [words for i, words in enumerate(more) if words not in more[:i]]
+            folder = devhands.worktree_path(config, repo_name, number)
+            files.write_json(path, {**data, guard.ALLOW: {**(data.get(guard.ALLOW) or {}),
+                                                          key: {"folder": folder, "commands": unique}}})
+    return len(commands)

@@ -27,8 +27,8 @@ SOURCE = "my PRs"                                      # in the Errors panel
 POINT = "rebase.done"                                  # the host's point (bin/rebase/outcome.py fires it)
 SAID = "stackhand"                                     # tell.json: the (new head, PR head) last handed
 BY = "PR Watch"                                        # who hands it, on the card and in the message
-WHAT = ("Move this branch onto #{base}'s new head {new} (`git rebase --onto {main} {upstream}`): it conflicts in "
-        "{files}. Resolve the conflicts as both sides mean them and run the tests.")
+WHAT = ("Rebase this branch yourself onto {new}: PR Watch cannot, it conflicts in {files}. Run `git rebase --onto "
+        "{main} {upstream}` (#{base} moved), resolve the conflicts as both sides mean them and run the tests.")
 WHY = "#{base} was pushed to {new}"
 
 

@@ -18,7 +18,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import claudesettings  # noqa: E402
-from guard import bashcall, github, gitreads, jira, memory, paths, searchreads  # noqa: E402
+from guard import bashcall, github, gitreads, jira, lent, memory, paths, searchreads  # noqa: E402
 
 HOOK = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sessionguard.py")
 NOW_HOOK = os.path.join(os.path.dirname(HOOK), "nowhook.py")
@@ -26,6 +26,7 @@ MATCHER = "Bash|Monitor|Edit|Write|MultiEdit|NotebookEdit|mcp__.*"   # the tools
 GUARD = paths.GUARD
 NOW = "now"                                            # the `more` file's entry of what the session holds now
 BASES = "bases"                                        # its entry of {branch: the commit PR Watch rebased it onto}
+ALLOW = lent.ALLOW                                     # its entry of {PR: {folder, commands}} PR Watch handed it
 
 
 def limits(folders: Sequence[str], branches: Sequence[str] = (), keys: Sequence[str] = (),
@@ -58,7 +59,7 @@ def grown(limits: Dict) -> Dict:
     except (OSError, ValueError):
         return limits
     given = given if isinstance(given, dict) else {}
-    entries = [one for key, one in given.items() if key not in (NOW, BASES) and isinstance(one, dict)]
+    entries = [one for key, one in given.items() if key not in (NOW, BASES, ALLOW) and isinstance(one, dict)]
     grown: Dict = dict(limits, folders=_joined(limits.get("folders"), [one.get("folder") for one in entries]),
                  branches=_joined(limits.get("branches"), [one.get("branch") for one in entries]))
     now = given[NOW] if isinstance(given.get(NOW), dict) else {}
@@ -66,9 +67,20 @@ def grown(limits: Dict) -> Dict:
         grown["ctl_words"] = _joined(limits["ctl_words"], now["ctl_words"])
     if isinstance(now.get("jira_keys"), list) and now["jira_keys"]:
         grown["jira_keys"] = _joined(limits.get("jira_keys"), now["jira_keys"])
+    if lent.commands(given.get(ALLOW)):
+        grown[lent.LENT] = lent.commands(given.get(ALLOW))
     if isinstance(given.get(BASES), dict):
         grown[BASES] = {str(branch): str(commit) for branch, commit in given[BASES].items()}
     return grown
+
+
+def allowed(call: Mapping, limits: Dict) -> bool:
+    """True when the shell command of `call` is one PR Watch lent the session after its launch (a rebase or a
+    cherry-pick it handed, a word of pr-watch-ctl.sh a release gave), which its launch's permission list lacks: the
+    hook says so (bin/sessionguard.py) and Claude Code runs it. `limits` are grown(); call it after check() passed."""
+    given = call.get("tool_input")
+    command = str(given.get("command") or "") if isinstance(given, dict) else ""
+    return call.get("tool_name") == "Bash" and lent.allows(command, str(call.get("cwd") or ""), limits)
 
 
 def _joined(launched: Optional[Sequence[str]], given: Sequence[object]) -> list:

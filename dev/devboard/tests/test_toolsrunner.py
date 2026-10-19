@@ -480,7 +480,7 @@ class Parked(Loop):
         self.assertIn("## Done", waiting)                                                    # made after the Queue
         self.assertIn("- **First item.** *(S · feature)* Parked by the tools runner on ", waiting)
         self.assertIn("devboard/check.sh failed (tests) after a fix session", " ".join(waiting.split()))
-        self.assertIn("Its branch: tools/first-item", waiting)
+        self.assertIn("Its branch: tools/first-item", " ".join(waiting.split()))
         self.assertIn("The item: Build the first thing. More words.", " ".join(waiting.split()))
         self.assertEqual(git(self.repo, "log", "--format=%s", "-1", "tools/first-item"), "The item")   # kept for a look
         self.assertEqual(self.main_log(1), ["work.md: parked First item."])                  # pushed

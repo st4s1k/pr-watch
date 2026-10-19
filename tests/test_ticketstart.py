@@ -62,10 +62,12 @@ class FakeHands:
         self.left.append(where)
         return True
 
-    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), system="", resume=False):
+    def launch(self, config, repo, window, where, session, name, text, limits, flags=(), system="", resume=False,
+               status=""):
         self.refuse("launch")
         self.launched.append({"window": window, "where": where, "session": session, "name": name, "text": text,
-                              "limits": limits, "flags": list(flags), "system": system, "resume": resume})
+                              "limits": limits, "flags": list(flags), "system": system, "resume": resume,
+                              "status": status})
 
 
 class Run(unittest.TestCase):
@@ -109,6 +111,7 @@ class Run(unittest.TestCase):
         self.assertTrue(guard.check({"tool_name": "Bash", "cwd": where, "tool_input": {
             "command": "curl -s -X POST https://acme.atlassian.net/rest/api/3/issue/ABC-11/comment -d @c.json"}},
             limits), "no Jira write, in auto mode too")
+        self.assertEqual(launched["status"], os.path.join(folder, "prs-status.txt"), "its status line's file")
         self.assertEqual(hands.asked, ["ABC-1"], "its story's subtasks, read from Jira at its launch")
         self.assertTrue(os.path.isdir(folder))
         kept = self.kept()

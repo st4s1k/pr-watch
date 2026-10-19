@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's session shows its PRs' state at the bottom of its window
+
+- **Added** A story's session now has a status line at the bottom of its window. It has one line per PR of the story,
+  such as `#107 check red`, `#108 2 findings`, `#110 waits on #109` or `#113 merged`. PR Watch's code writes it at
+  each check to `prs-status.txt` in the ticket's folder, with no Claude turn.
+
 ## v1.185.2 · 2026-10-19
 
 ### A My PRs card's "You" lists only what is yours

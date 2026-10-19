@@ -24,6 +24,7 @@ for all its PRs in the repo (bin/ticketsession.py); the review's answer to a rep
 
     threadcarry.py run <repo> <pr>
 """
+import hashlib
 import os
 import subprocess
 import sys
@@ -36,6 +37,7 @@ from core import messenger  # noqa: E402
 import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
+import ticketsend  # noqa: E402
 import claimwait  # noqa: E402
 import devcheckouts  # noqa: E402
 import devintro  # noqa: E402
@@ -273,9 +275,23 @@ def your_side(config, repo_name, number, to_you, now, sessions, send=None, found
     if settles != "owed":                                 # not Stop telling's line: PR Watch's own gets its folder
         text = devcheckouts.with_folder(config, repo_name, number, target, text, now)
     log = devtell.size(target["session"])
-    status, notice = (send or reviews.send)(config, target, text)
+    status, notice = deliver(config, repo_name, number, target, text, send)
     devtell.record_told(config, repo_name, number, target, now, what, status, notice, log, ids, settles == "findings")
     return [], carries and status not in messenger.MISSED
+
+
+def deliver(config, repo_name, number, target, text, send=None):
+    """(status, notice) of `text` to the session `target`: a send that timed out is sent again after
+    ticketsend.RETRY_AFTER s unless the session's log holds the message by then, then typed into its window
+    (bin/ticketsend.py); only then does a timeout end as failed. The message carries a mark the log is read for."""
+    mark = f"(message {hashlib.sha1(text.encode()).hexdigest()[:8]})"
+    hands = ticketsend.Hands()
+    if send:
+        hands.send = send
+    record = {"name": target.get("name"), "session": target.get("session"), "where": target.get("cwd"),
+              "tmux": target.get("tmux"), "key": f"{repo_name} #{number}", "quiet": True}
+    status, notice = ticketsend.tell(config, record, f"{text}\n\n{mark}", mark, hands, ticketsend.timed_out)
+    return (status, messenger.GONE) if status == messenger.UNREACHED else (status, notice)
 
 
 def review_side(config, repo_name, number, now, type_into=None):

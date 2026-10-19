@@ -28,6 +28,7 @@ from health import api as health, sessionlist  # noqa: E402
 import selfreview  # noqa: E402
 import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
+import ticketsend  # noqa: E402
 import threadhint  # noqa: E402
 import threadcard  # noqa: E402
 import threadreply  # noqa: E402
@@ -224,8 +225,9 @@ class Carry(unittest.TestCase):
         self.nothing_open()
         threadsays.reviewed(self.config, "api", 199, self.review, T0)
         self.run_once(T0 + timedelta(minutes=1))
-        self.assertEqual(self.sent[1][1], "pr-watch, api #199 (feature/retry): private review at 1111111: 0 new, "
-                                          "2 fixed, 0 still open. Fixed: f1, f2. Nothing left open: no answer needed.")
+        self.assertRegex(self.sent[1][1], r"^pr-watch, api #199 \(feature/retry\): private review at 1111111: 0 new, "
+                                          r"2 fixed, 0 still open\. Fixed: f1, f2\. Nothing left open: no answer "
+                                          r"needed\.\n\n\(message [0-9a-f]{8}\)$")
         entry = thread.of(self.config["state_dir"], "api", 199)
         self.assertEqual({one: at for one, at in thread.owed(entry).items() if one not in ("f1", "f2")}, {},
                          "no ack clock started for it")
@@ -507,6 +509,43 @@ class Carry(unittest.TestCase):
         self.assertEqual(thread.of(self.config["state_dir"], "api", 199).get("given", {}).get("review"), None,
                          "still to give")
         self.assertEqual(self.due(T0 + timedelta(minutes=1)), [("api", 199)], "a run of its own takes it")
+
+    def test_a_finding_whose_send_timed_out_is_sent_again_and_only_when_its_log_lacks_it(self):
+        timed_out = ("failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)")
+        answers = [timed_out, ("sent", "")]
+        pauses = []
+        with mock.patch.object(ticketsend.Hands, "pause", lambda hands, seconds: pauses.append(seconds)), \
+                mock.patch.object(ticketsend.Hands, "log", lambda hands, session: None):
+            self.send = lambda config, target, text: self.sent.append((target["name"], text)) or answers.pop(0)
+            self.run_once()
+        self.assertEqual((len(self.sent), pauses), (2, [ticketsend.RETRY_AFTER]), "tried again after the wait")
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "sent")
+        self.assertFalse(os.path.exists(os.path.join(self.config["state_dir"], "errors.log")), "no warning")
+
+    def test_a_finding_whose_send_timed_out_but_reached_its_log_is_not_sent_again(self):
+        log = os.path.join(self.tmp, "s.jsonl")
+
+        def send(config, target, text):
+            self.sent.append((target["name"], text))
+            with open(log, "w") as out:
+                out.write(text)
+            return "failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)"
+        self.send = send
+        with mock.patch.object(ticketsend.Hands, "log", lambda hands, session: log):
+            self.run_once()
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "sent")
+
+    def test_a_finding_whose_two_sends_and_window_fail_ends_as_failed(self):
+        self.answer = ("failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)")
+        with mock.patch.object(ticketsend.Hands, "pause"), mock.patch.object(ticketsend.Hands, "log",
+                                                                           lambda hands, session: None), \
+                mock.patch.object(ticketsend.Hands, "type_into", lambda *a: paneinput.NOT_SENT):
+            self.found = [session("API-12", tmux="w-api-12")]
+            with mock.patch.object(ticketsend.Hands, "window_gone", lambda hands, window: ""):
+                self.run_once()
+        self.assertEqual(len(self.sent), 2)
+        self.assertEqual(tellcard.card(self.config, "api", 199, BRANCH, self.found)["told"]["status"], "failed")
 
     def test_an_answer_whose_send_failed_waits_for_tell_again(self):
         myprs.put_auto_fix(self.config, "api", 199, False, "test")   # off: only the review's answers go

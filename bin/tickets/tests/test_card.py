@@ -153,6 +153,15 @@ class Parts(unittest.TestCase):
 
 class TheRowsCard(unittest.TestCase):
 
+    def test_a_started_ticket_row_carries_its_live_line(self):
+        state = tempfile.mkdtemp(prefix="pr-watch-card-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11", waiting=["ABC-12"])})
+        said = {"text": "Implementing \u00b7 idle", "title": ""}
+        got = own.lines(state, {}, live=lambda state_dir, record: said)
+        self.assertEqual(got["ABC-11"]["live"], said)
+        self.assertNotIn("live", got["ABC-12"], "a ticket that waits has no session of its own yet")
+
     def test_lines_give_each_held_ticket_its_card_and_the_row_carries_it_a_waiting_one_none(self):
         state = tempfile.mkdtemp(prefix="pr-watch-card-")
         self.addCleanup(shutil.rmtree, state, True)

@@ -30,8 +30,9 @@ sprint"*: the tickets outside an active sprint whose work began. Then, each in a
 first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A story's subtasks sit
 under it, indented, behind the caret before its title: open in an active sprint, folded elsewhere. A story or a subtask
 someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira; a click elsewhere on a
-story's line shows or folds its subtasks; *"PR #194 · on My PRs"* opens that PR's card. A click on a line PR Watch's
-own session holds opens its card under it. The card shows the question
+story's line shows or folds its subtasks; *"PR #194 · on My PRs"* opens that PR's card. A line PR Watch's session holds also has a small line
+under it: working or idle, what the session waits for, and its runs (*"Implementing · idle · waits for Fixing
+#108's test run"*). A click on the line opens its card under it. The card shows the question
 with an answer box and **Send** (from the phone too). A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends

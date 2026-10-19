@@ -104,6 +104,7 @@ const myTickets = (() => {
     ${t.points && html`<span class="tm num">${r.points}</span>`}
     <span class=${"tm" + (r.ptone ? " " + r.ptone : "")}>${r.priority}</span>
     <div class="tstate">${said(r)}${button(r, t.onAct)}${menu(r, t)}</div>
+    ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
   </div>`;
   const titled = g => html`${g.title} <span>· ${g.note}</span>`;
   const groupFold = (g, open, flip) => html`<button class="tgroup fold" key=${g.id} aria-expanded=${open ? "true" : "false"}

@@ -26,6 +26,7 @@ import recency  # noqa: E402
 import selfmark  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402
+import sessionlive  # noqa: E402
 import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import threadcard  # noqa: E402
@@ -109,6 +110,8 @@ def cards(config, repos, sessions, past):
                                           "conflicts": True})
             pr = dict(pr, ci=checkpass.card(config, repo["name"], pr))   # what a failing-check pass found
             running, queued = sessions["sessions"].get(key), sessions["queue"].get(key)
+            if running and running.get("asking"):
+                running = sessionlive.unasked(running, listed())   # a window that shows work is not asking
             current = selfreview.up_to_date(record, pr["head"])
             push = pushfixes.card(config, repo["name"], pr["number"], record, pr["head"])
             queues = not (running or queued or current) and starts_by_itself(config, by_name.get(repo["name"]), pr,
@@ -136,7 +139,9 @@ def cards(config, repos, sessions, past):
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
                               activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait,
                               handed=handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"]),
-                              solve=solveconflict.card(config, repo["name"], pr)))
+                              solve=solveconflict.card(config, repo["name"], pr),
+                              live=sessionlive.card(config, repo["name"], pr["number"], running, listed,
+                                                    prwatch.clock())))
     return found
 
 

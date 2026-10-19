@@ -1,5 +1,7 @@
 # Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
 
+- 21:15 Start on API-4953 (pressed by dev via the dashboard's POST /api/tickets/start, token + Origin) refused: "Your session is on it" (the maintainer's own session named with the key, and its WORK.md in the tickets folder: bin/ticketfacts.py). Asked the maintainer: end that session + rename its WORK.md to NOTES.md, then Start again. Proposed item: Start reachable remotely and a Hand over to PR Watch on a ticket you began.
+
 - 21:07 On the maintainer's word ("gotta allow multiple ticket implementation at the same time"): Sessions at once (tickets.at_once) 1 -> 2 in the app's config; a check-now made My tickets read Jira again (18:04Z): API-4953 Reopened, startable. Plan would not take it by itself: its sprint (22) is future, Plan takes active sprints only. The maintainer presses Start.
 
 - 20:55 the API-4953 session asked how PR Watch takes API-4953 end to end (the maintainer: "undo all and let pr watch app auto build and review the ticket"). Answered: Start needs To Do category (move it back, e.g. Reopened); one session = one repo, so the ops line (the ops repo, auto_review off) best as its own ticket, the maintainer's call; Plan waits (at_once 1, API-4664 holds it, working hours), so Start by hand once in To Do. #107: h3/h5 closed; queued bug 'handed change done that is already on the PR says done, on the PR'. Disk: 2 rounds above 6000 ops/s, no strays but the old test run.

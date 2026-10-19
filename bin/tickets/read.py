@@ -58,7 +58,7 @@ def stories(state_dir: str) -> dict:
 
 def site_of(config: dict) -> str:
     """The Jira site of the config, as the reads use it: "https://acme.atlassian.net", "" for none."""
-    return (config.get("jira_site") or "").strip().rstrip("/")
+    return jira.site_of(config)
 
 
 def signed(host: Host, config: dict) -> bool:

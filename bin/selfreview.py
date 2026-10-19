@@ -34,7 +34,8 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "previousHead", "fullHead" and "recheck" (bin/selfrecheck.py), "pushSeen" (the newest head the
                     watcher put in line for a pass: once per head), "textSeen" (the newest title and description hash
                     it put in line for a pass, at the same head; kept by a pass of that head that read an older one),
-                    "ticket" (the key it read), "acs" (its criteria, each row with its "link") and their source (bin/myprs/),
+                    "ticket" (the key it read), "ticketRead" (the print of it and its story then) and "ticketChanged"
+                    (what changed in Jira since: bin/myprs/ticketchange.py), "acs" (its criteria, each row with its "link") and their source (bin/myprs/),
                     "carried" ({"from", "main", "base", "at"}: a rebase moved the PR with its patches unchanged,
                     pr-watch's Auto-rebase or yours, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
@@ -141,6 +142,12 @@ def edited(record, head):
     ("textSeen"): the cards' read never reads the descriptions of every PR."""
     record = record or {}
     return current(record, head) and bool(record.get("textSeen")) and record["textSeen"] != record.get("text")
+
+
+def up_to_date(record, head, text=None):
+    """True when the record is a review of the PR as it is: of `head`, of its title and description (current(), not
+    edited()), and of its ticket as Jira has it now (no "ticketChanged": bin/myprs/ticketchange.py)."""
+    return current(record, head, text) and not edited(record, head) and not myprs.ticket_marked(record)
 
 
 def folder(config, repo_name):
@@ -257,8 +264,9 @@ def merge(repo, number, old, draft, now, text_only=False):
     fixed = [{key: item.get(key) for key in ("id", "file", "line", "where", "title", "problem", "link")
               if key not in ("link", "where", "title") or item.get(key)}
              for item in gone if item not in on_purpose]
+    again = selfrecheck.full(draft) or bool(draft.get(myprs.TICKET_REREAD))   # every criterion read again
     acs, criteria_from = myprs.criteria_record(old, draft, text, lambda row: located(repo, head, row), text_only,
-                                               selfrecheck.full(draft))   # and the ticket's heading, or none
+                                               again)    # and the ticket's heading, or none
     myprs.mark_critical(acs, as_is + findings)
     myprs.check_criteria(acs, as_is + findings)        # each criterion's gap a finding about its code
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
@@ -269,7 +277,9 @@ def merge(repo, number, old, draft, now, text_only=False):
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"), **selfrecheck.fields(old, draft, head),
             **{key: text(draft[key], 300) for key in ("text", "branch", "title", "ticket") if draft.get(key)},
             **({"noTicket": True} if draft.get("noTicket") is True else {}),
-            **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {})}
+            **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {}),
+            **myprs.ticket_fields(old, draft)}
+
 
 
 def end(config, repo, number, none=False, who="", more=None, what=None):
@@ -307,7 +317,8 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
         try:
             record = dict(merge(repo, number, old,                # the head self-start read, whole
                                 dict(found, head=head, **{key: begun.get(key) for key in (
-                                    "text", "branch", "title", "baseHead", "noTicket", "ticket", "over", selfrecheck.KEY)})
+                                    "text", "branch", "title", "baseHead", "noTicket", "ticket", "over", selfrecheck.KEY,
+                                    myprs.TICKET_READ, myprs.TICKET_REREAD)})
                                 if isinstance(found, dict) else found,
                                 prwatch.clock().strftime(prwatch.STAMP), text_only), **(more or {}))
         except ValueError as failure:

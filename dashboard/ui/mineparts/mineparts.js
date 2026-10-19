@@ -33,8 +33,9 @@ const mineParts = (() => {
       if (r.carried) byline += r.carried.local ? " · reviewed before the push" : ` · carried over from ${short(r.carried.from)} after a rebase on ${esc(r.carried.base || "main")} ${short(r.carried.main)}`;
       const onGitHub = all.filter(f => !f.mark).every(f => f.where);   // only the PR's description or title: an edit there, no push
       if (left || local) hint = `<span class="pushhint">${left ? pushNext(pr, onGitHub ? "an edit of the PR" : "a push") : "A push of what the review read locally needs no new review."}</span>`;
-    } else if (r) byline += (pr.edited ? ` · title or description edited since the review of ${short(r.head)}` : ` · pushed since the review of ${short(r.head)}`)
-      + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${pr.edited ? "it again" : short(pr.head)}` : "");
+    } else if (r) byline += (pr.ticketChanged ? ` · ${esc(pr.ticketChanged)} since the review of ${short(r.head)}`
+      : pr.edited ? ` · title or description edited since the review of ${short(r.head)}` : ` · pushed since the review of ${short(r.head)}`)
+      + (s.kind === "unreviewed" ? `: <b>Review now</b> reviews ${pr.edited || pr.ticketChanged ? "it again" : short(pr.head)}` : "");
     return {byline: byline.replace(/^ · /, ""), hint};
   }
 

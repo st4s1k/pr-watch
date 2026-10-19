@@ -42,6 +42,11 @@ def saved(key=None, path=None):
     return values.get("JIRA_EMAIL", ""), values.get("JIRA_TOKEN", ""), mode
 
 
+def site_of(config):
+    """config.json's jira_site, without the spaces and the slash at its end; "" for none."""
+    return (config.get("jira_site") or "").strip().rstrip("/")
+
+
 def login(site, path=None):
     """(email, token) to reach `site` with, or None while the site, the email or the token is missing."""
     email, token, _ = saved(path=path)

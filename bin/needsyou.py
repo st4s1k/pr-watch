@@ -70,7 +70,7 @@ def count(config):
     for name, cards in cardread.load(config)["repos"].items():
         for pr in cards.get("mine") or []:
             record, head = selfreview.read(config, name, pr["number"]), pr.get("head") or ""
-            current = selfreview.current(record, head) and not selfreview.edited(record, head)
+            current = selfreview.up_to_date(record, head)
             total += len(of(config, name, pr["number"], record, head, current, listed))
     return total
 

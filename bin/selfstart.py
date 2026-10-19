@@ -5,14 +5,16 @@ Watch's session on it made the PR (bin/tickets/rules.py), what pr-watch's own
 rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
 and the range it reads; for a pass on the title and description alone (bin/myprs/textpass.py), the new text in their
 place. The head, the title-and-description hash, the branch, the title, "baseHead" (the base branch's commit it is
-read against), "ticket" (its key) or "noTicket", "pass" (full or recheck) and "textOnly" go into <pr>.start.json (a
-session's own: bin/threadread.py), which self-end records."""
+read against), "ticket" (its key) or "noTicket", "pass" (full or recheck), "textOnly", "ticketRead" (the print of the
+ticket and its story it reads: bin/myprs/ticketchange.py) and "ticketReread" (it reads them again: they changed) go
+into <pr>.start.json (a session's own: bin/threadread.py), which self-end records."""
 import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
+from core import jira  # noqa: E402
 import localreview  # noqa: E402
 import passfolder  # noqa: E402
 from reviews import api as reviews  # noqa: E402
@@ -81,12 +83,18 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     ticket, rebase = ticketkey.in_pr(config, pr), None if text_only else after_rebase(old, pr["headRefOid"])
     kind, said = selfrecheck.decide(repo, pr, old, rebase) if recheck and not (text_only or who) else ("full", [])
     whole = kind == "full" and not (text_only or who)    # a first review, Review now's, or a PR that changed a lot
+    fetch = not (text_only or who)
+    changed = bool(ticket) and fetch and myprs.ticket_marked(old)   # its ticket changed in Jira since: read again
+    now = prwatch.clock().strftime(prwatch.STAMP)
+    read = (myprs.ticket_snapshot(prwatch.HOST, jira.site_of(config), ticket[0], now)
+            if ticket and fetch and myprs.reads_ticket(old, ticket[0], whole or changed) else None)
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
         **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/selfcarry.py
         **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
         **({myprs.TEXT_ONLY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),
         **({} if text_only or who else {selfrecheck.KEY: kind}),   # self-end: its fullHead, or a recheck
+        **({myprs.TICKET_READ: read} if read else {}), **({myprs.TICKET_REREAD: True} if changed else {}),
         **(more or {})))
     print(f"PR {number}: {pr.get('title')} · {pr.get('url')}")
     print(f"head: {pr['headRefOid']} ({pr.get('headRefName')}) into {pr.get('baseRefName')} · +{pr.get('additions')} "
@@ -96,8 +104,9 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     print(ticketkey.ticket_line(ticket))
     for line in tickets.rules_lines(config["state_dir"], ticket and ticket[0], repo["name"]):   # its session's rules
         print(line)
-    fetch = not (text_only or who)
-    for line in myprs.criteria_lines(ticket, old, fetch=fetch, again=whole,   # one by one, read whole past a hook
+    if changed:
+        print(myprs.TICKET_CHANGED_LINE.format(say=myprs.ticket_words(old)))
+    for line in myprs.criteria_lines(ticket, old, fetch=fetch, again=whole or changed,   # one by one, whole past a hook
                                      before=reviews.unshortened() if ticket and fetch else ""):
         print(line)
     for key in ("tickets_dir", "jira_site"):

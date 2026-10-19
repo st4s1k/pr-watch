@@ -158,6 +158,27 @@ class Record(unittest.TestCase):
         with self.assertRaises(ValueError):
             selfreview.merge(API, 5, record, dict(fixed, findings=[]), "now")   # AC 3 still missed, its finding gone
 
+    def test_a_pass_under_a_ticket_change_reads_the_ticket_again_and_its_end_clears_the_mark(self):
+        was = {"at": "2026-10-19T09:00:00Z", "keys": {"ABC-7": {"text": "a", "comments": "b", "count": 1,
+                                                                "parent": None}}}
+        record = dict(selfreview.merge(API, 5, None, draft(ticket="ABC-7", ticketRead=was), "2026-10-19T09:00:00Z"),
+                      ticketChanged={"say": "ABC-7 edited", "at": "2026-10-19T10:00:00Z", "queued": True})
+        self.assertEqual(record[myprs.TICKET_READ], was, "the print the pass took")
+        self.assertEqual(myprs.criteria_lines(("ABC-7", "branch"), record, again=True)[0][:14], "ticket's text:",
+                         "the start of a pass under the change fetches the ticket again")
+        now = dict(was, at="2026-10-19T10:05:00Z")
+        rows = [{"ac": "1", "says": "Retries five times", "verdict": "met"}]
+        again = selfreview.merge(API, 5, record, {"head": NEXT, "findings": [], "ticket": "ABC-7", "acs": rows,
+                                                  "acs_from": "Acceptance criteria", myprs.TICKET_READ: now,
+                                                  myprs.TICKET_REREAD: True}, "2026-10-19T10:10:00Z")
+        self.assertNotIn(myprs.TICKET_CHANGED, again, "up to date with the ticket again")
+        self.assertEqual(again[myprs.TICKET_READ], now)
+        self.assertEqual([(row["ac"], row["says"]) for row in again["acs"]], [("1", "Retries five times")],
+                         "the table made again from the new text")
+        kept = selfreview.merge(API, 5, record, {"head": NEXT, "findings": FINDINGS[:2], "ticket": "ABC-7"}, "now")
+        self.assertEqual((kept[myprs.TICKET_READ], kept[myprs.TICKET_CHANGED]["say"]), (was, "ABC-7 edited"),
+                         "a pass that took no print: the earlier one and its mark stay")
+
     def test_a_table_of_another_ticket_starts_again(self):
         record = selfreview.merge(API, 5, None, draft(ticket="ABC-7"), "2026-10-06T10:00:00Z")
         other = selfreview.merge(API, 5, record, {"head": NEXT, "findings": [], "ticket": "ABC-8",

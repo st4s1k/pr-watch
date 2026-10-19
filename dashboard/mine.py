@@ -1,8 +1,9 @@
 """My PRs on the server: the cards, from the cards the watcher's check read (bin/cardread.py).
 
 The check is the one place that decides: a PR of yours that needs a private review (new, or pushed or edited since
-its last one) is queued by that same check, right after it wrote the cards (bin/mineevent.py), so until then its card
-says "Starts by itself", never Review now. In Manual only Check now checks, so Review now stays.
+its last one, or its ticket changed in Jira since: "ticketChanged", bin/selfticket.py) is queued by that same check,
+right after it wrote the cards (bin/mineevent.py), so until then its card says "Starts by itself", never Review now.
+In Manual only Check now checks, so Review now stays.
 """
 import os
 import sys
@@ -107,7 +108,7 @@ def cards(config, repos, sessions, past):
                                           "conflicts": True})
             pr = dict(pr, ci=checkpass.card(config, repo["name"], pr))   # what a failing-check pass found
             running, queued = sessions["sessions"].get(key), sessions["queue"].get(key)
-            current = selfreview.current(record, pr["head"]) and not selfreview.edited(record, pr["head"])
+            current = selfreview.up_to_date(record, pr["head"])
             push = pushfixes.card(config, repo["name"], pr["number"], record, pr["head"])
             queues = not (running or queued or current) and starts_by_itself(config, by_name.get(repo["name"]), pr,
                                                                              hands and handed(repo))
@@ -123,6 +124,8 @@ def cards(config, repos, sessions, past):
                               past=past(repo["name"], pr["number"]), queued=queued,
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
                               current=current, edited=selfreview.edited(record, pr["head"]),
+                              ticketChanged=myprs.ticket_words(record) if selfreview.current(record, pr["head"])
+                              else None,
                               startsByItself=queues,
                               rebase=rebase.result_card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the memory notes' word check
+- **Fixed** Nothing changes for you, only a test. The three `test_devmemory` tests failed since v1.177.2 because they
+  read the company-word pattern from `tests/run.sh`, and it moved to `tests/strings.sh`. They now read it there.
+
 ## v1.192.5 · 2026-10-19
 
 ### Fixed a failing test of the conflict pass's tool list

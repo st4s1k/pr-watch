@@ -3470,3 +3470,8 @@ shipped is in `CHANGELOG.md`.
   for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
   sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is
   key, take from ticket workflow the inspiration and make it automated".
+- **The architecture counts follow what shipped (2026-10-19).** Features built since the last baseline grew `bin/watch-prs.py`
+  (1143), `dashboard/server.py` (2925) and the page (`dashboard_bytes` 1090451). Three new files, `bin/cardread.py` (409),
+  `bin/checkpass.py` (402) and `bin/threadcarry.py` (412), were over 400 lines. All are in tests/architecture.json at
+  their size, so they can only shrink. Three story files got rows in ARCHITECTURE.md.
+  Why: the tests job found `test_architecture` failing on v1.180.0; the growth had shipped without a raise.

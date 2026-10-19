@@ -1,18 +1,19 @@
 """My PRs, a plugin (README.md beside it: what it takes, what it gives, the files it owns): your own PRs, the hints
 on their cards, their private reviews and their Auto-fix. Moved in parts: here are the red line of a PR behind its
 base, the checks a PR GitHub blocks never ran, the ticket's criteria of a private review, the short pass on a PR's
-title and description, each PR's Auto-fix, the ids and titles of a private review's findings, and the ticket it read
-with what changed in Jira since. The private review's record, its passes and the My PRs card come in the next parts;
-the names their callers use here (criteria, text pass, ids and titles, ticket) leave the api when those callers move
-in.
+title and description, each PR's Auto-fix, the ids and titles of a private review's findings, the ticket it read
+with what changed in Jira since, and the reference-repo files it read with what changed in them. The private
+review's record, its passes and the My PRs card come in the next parts; the names their callers use here (criteria,
+text pass, ids and titles, ticket, reference repos) leave the api when those callers move in.
 
 It hooks no point yet: the top calls what it gives here. The functions that need the host take it first. Each name
 is typed where it is defined; tests/typecheck.py checks the types."""
 import sys
+import typing
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from myprs import autofix, behind, criteria, findingids, findingtitle, missingchecks, textpass  # noqa: E402
-from myprs import ticketchange  # noqa: E402
+from myprs import refschange, ticketchange  # noqa: E402
 
 # the red line of a PR whose branch lacks its base's head: the base's heads the read knows, what a branch lacks of
 # its base (one gh try, kept per head and base head), a compare kept with the card, and the card's line
@@ -46,3 +47,18 @@ ticket_spent = ticketchange.spent                      # a recheck under the mar
 reads_ticket, ticket_fields = ticketchange.reads, ticketchange.fields
 TICKET_CHANGED, TICKET_READ, TICKET_REREAD = ticketchange.KEY, ticketchange.READ, ticketchange.REREAD
 TICKET_CHANGED_LINE = ticketchange.CHANGED_LINE
+# the reference-repo files a private review read and what changed in them since: the repos with a read file changed,
+# the change's words, the mark (on the card, queued once, spent), the record's reads after a pass, self-start's lines
+refs_changes, refs_words, refs_marked = refschange.changes, refschange.words, refschange.marked
+refs_repos = refschange.repos
+refs_unqueued, refs_spent, refs_fields = refschange.unqueued, refschange.spent, refschange.fields
+refs_say, refs_commands = refschange.say_of, refschange.commands
+REFS_CHANGED, REFS_READ, REFS_ONLY, REFS_TO = refschange.KEY, refschange.READ, refschange.ONLY, refschange.TO
+REFS_LINE, REFS_ALSO = refschange.LINE, refschange.ALSO
+
+
+def changed_words(record: typing.Optional[typing.Dict[str, typing.Any]]) -> typing.Optional[str]:
+    """What changed since the review, for the card: the ticket's words and the reference repos' ("API-4816 edited,
+    architecture changed"), or None."""
+    said = [one for one in (ticketchange.words(record), refschange.words(record)) if one]
+    return ", ".join(said) or None

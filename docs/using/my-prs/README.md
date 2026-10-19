@@ -138,6 +138,10 @@ row, its name after its switch; every phone keeps the row.
   makes the review out of date. The card says *"Changed since its private review: API-4816 edited"*. A recheck then
   starts by itself, with no wait for your pushes. It reads the ticket again first and checks each criterion again.
   This needs My tickets' Jira login.
+- The review also keeps which files of your reference repos it read. A change on their main to one of those files makes
+  the review out of date. The card says *"Changed since its private review: architecture changed"*. A short pass then
+  checks only that change against the PR. A change to other files changes nothing. With no reference repos, nothing is
+  kept.
 - A rebase of yours that changes no patch needs no new review, as after **Auto-rebase**: when `git range-diff` finds
   each commit the same (and no merge commit), the review moves to the new head, findings and marks kept, their lines
   moved, and the card says *"carried over from 1a2b3c4 after a rebase on main a718468"*. A PR built on another one,

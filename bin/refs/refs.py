@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.clock import STAMP, parse_stamp, span  # noqa: E402
-from core.files import write_json  # noqa: E402
+from core.files import read_json, write_json  # noqa: E402
 from core.git import FETCH, ask_origin, fetchable, has, text  # noqa: E402
 
 if TYPE_CHECKING:
@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 Record = Dict[str, Any]                                # one repo, as the last sync left it (blank())
 STATE_FILE = "refs.json"
+READS_FOLDER = "refs-reads"                            # <state_dir>/refs-reads/<session>.json: {repo: {path: commit}}
 SOURCE = "reference repos"                             # in the Errors panel
 OLD = timedelta(hours=1)                                # a read notes a last fetch older than this
 # origin's default branch, asked of origin: the branch its HEAD names, and whether it has main or master
@@ -86,6 +87,37 @@ def find(config: Dict[str, Any], key: str) -> Tuple[str, str]:
             return path, name
     known = ", ".join(repos.values()) or "none (Settings → Reference repos)"
     raise RuntimeError(f"no reference repo {key}; known: {known}")
+
+
+def reads_path(config: Dict[str, Any], session: str) -> str:
+    return os.path.join(config["state_dir"], READS_FOLDER, session + ".json")
+
+
+def reads_of(config: Dict[str, Any], session: str) -> Dict[str, Dict[str, str]]:
+    """What the session `session` read of the reference repos, as reads.noted() kept it: {repo name: {path: the commit
+    it was first read at}}; {} when it read none."""
+    return read_json(reads_path(config, session))
+
+
+def forget_reads(config: Dict[str, Any], session: str) -> None:
+    """The session's reads go (a pass keeps them in its review's record, or starts again)."""
+    try:
+        os.remove(reads_path(config, session))
+    except OSError:
+        pass
+
+
+def changed(config: Dict[str, Any], name: str, since: str, paths: List[str]) -> List[str]:
+    """Of `paths`, those the repo's commit read (the last sync's) changed since the commit `since`. A `since` the folder
+    does not have (a force-push on its main): every path, checked again and never missed."""
+    folder, _ = find(config, name)
+    commit = {**blank(folder, name), **saved(config).get(folder, {})}["sha"]
+    if not commit:
+        return []
+    if not has(folder, since):
+        return list(paths)
+    listed = text(folder, "diff", "--name-only", "-z", since, commit).split("\0")
+    return [one for one in paths if one in listed]
 
 
 # ---------- a record in words ----------

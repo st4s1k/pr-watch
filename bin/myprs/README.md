@@ -14,6 +14,8 @@ from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one
 - `findingtitle.py`: a private review's finding's title, at most 8 words, the words its row on the card shows.
 - `ticketchange.py`: the ticket a private review read and its story, as a print of their text and comments, and
   what changed in Jira since ("API-4816 edited"): the mark that makes the review out of date and queues a recheck.
+- `refschange.py`: the reference-repo files a private review read, and which of them a repo's main changed since
+  ("architecture changed"): the mark that makes the review out of date and queues a short pass on the change.
 
 Still at the top, coming in the next parts: the private review's record (`bin/selfreview.py`, `bin/selfcarry.py`),
 its passes (`bin/selfstart.py`, `bin/selfrecheck.py`, `bin/passfound.py`, `bin/localreview.py`) and the My PRs card
@@ -56,6 +58,9 @@ the api when their callers (the private review's record and passes) move in.
 | `ticket_changes(read, now)` | what changed since the print: `"API-4816 edited, API-4800 new comment"`, or `""` | `bin/selfticket.py` |
 | `ticket_marked`, `ticket_words`, `ticket_unqueued`, `ticket_spent`, `reads_ticket`, `ticket_fields` | the review out of date for its ticket; the card's words; no recheck queued for the mark yet; its recheck ended with no new print (one more); a pass that reads the ticket; the record's print and mark after a pass | `bin/selfreview.py`, `bin/selfnews.py`, `dashboard/mine.py`, `bin/selfstart.py` |
 | `TICKET_CHANGED`, `TICKET_READ`, `TICKET_REREAD`, `TICKET_CHANGED_LINE` | the record's mark and print, the start file's read again, self-start's line | `bin/selfticket.py`, `bin/selfreview.py`, `bin/selfstart.py` |
+| `refs_changes(read, tips, changed)`, `refs_say(repos)` | the repos with a read file changed since its commit (`changed` is `refs.changed` on the config); their words, each by its own name: `"architecture changed, platform changed"` | `bin/selfrefs.py` |
+| `refs_marked`, `refs_words`, `refs_repos`, `refs_unqueued`, `refs_spent`, `refs_fields`, `refs_commands`, `changed_words` | the review out of date for a reference repo; the card's words; the mark's repos; no short pass queued for the mark yet; a pass ended that did not check it (one more); the record's reads and mark after a pass; `refs.py diff` for each repo and commit read; the ticket's words and the repos' together | `bin/selfreview.py`, `bin/selfnews.py`, `bin/selfstart.py`, `dashboard/mine.py` |
+| `REFS_CHANGED`, `REFS_READ`, `REFS_ONLY`, `REFS_TO`, `REFS_LINE`, `REFS_ALSO` | the record's mark and reads, the start file's short pass and its repos, self-start's lines | `bin/selfrefs.py`, `bin/selfreview.py`, `bin/selfstart.py` |
 
 ## The files it owns
 

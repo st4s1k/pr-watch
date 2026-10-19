@@ -35,7 +35,9 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     watcher put in line for a pass: once per head), "textSeen" (the newest title and description hash
                     it put in line for a pass, at the same head; kept by a pass of that head that read an older one),
                     "ticket" (the key it read), "ticketRead" (the print of it and its story then) and "ticketChanged"
-                    (what changed in Jira since: bin/myprs/ticketchange.py), "acs" (its criteria, each row with its "link") and their source (bin/myprs/),
+                    (what changed in Jira since: bin/myprs/ticketchange.py), "refsRead" (the reference-repo files it
+                    read, {repo: {path: commit}}) and "refsChanged" (a repo changed one since: bin/myprs/refschange.py),
+                    "acs" (its criteria, each row with its "link") and their source (bin/myprs/),
                     "carried" ({"from", "main", "base", "at"}: a rebase moved the PR with its patches unchanged,
                     pr-watch's Auto-rebase or yours, and the record with it: selfcarry.carry(); "local": bin/localreview.py, as "local"),
                     "rebase" ({"from", "to", "main", "base", "oldBase", "patches"}: its rebase changed the patches, or
@@ -65,6 +67,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+from refs import api as refs  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import selfrecheck  # noqa: E402
 from core.files import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
@@ -147,8 +151,37 @@ def edited(record, head):
 
 def up_to_date(record, head, text=None):
     """True when the record is a review of the PR as it is: of `head`, of its title and description (current(), not
-    edited()), and of its ticket as Jira has it now (no "ticketChanged": bin/myprs/ticketchange.py)."""
-    return current(record, head, text) and not edited(record, head) and not myprs.ticket_marked(record)
+    edited()), of its ticket as Jira has it now (no "ticketChanged": bin/myprs/ticketchange.py) and of the reference
+    repos' files it read as their main has them now (no "refsChanged": bin/myprs/refschange.py)."""
+    return (current(record, head, text) and not edited(record, head) and not myprs.ticket_marked(record)
+            and not myprs.refs_marked(record))
+
+
+def open_records(config, wanted):
+    """[(repo name, number, record)] of your open PRs on the last check's cards whose private review's record `wanted`
+    (record -> bool) takes."""
+    import cardread                                       # here, not at the top: it leans on this module
+    open_now = cardread.load(config)["repos"]
+    found = []
+    for repo in config.get("repos") or []:
+        for pr in (open_now.get(repo["name"]) or {}).get("mine") or []:
+            record = read(config, repo["name"], pr["number"])
+            if record and wanted(record):
+                found.append((repo["name"], pr["number"], record))
+    return found
+
+
+def update_same(config, name, number, record, change):
+    """change(record) applied to the PR's record as it is now, under its lock, when it is still of the same review
+    `record` is (a pass may have ended meanwhile). True when written."""
+    path = record_path(config, name, number)
+    with locked(path):
+        fresh = read(config, name, number)
+        if not fresh or fresh.get("reviewedAt") != record.get("reviewedAt") or fresh.get("head") != record.get("head"):
+            return False
+        change(fresh)
+        prwatch.write_json(path, fresh)
+    return True
 
 
 def folder(config, repo_name):
@@ -219,10 +252,12 @@ def located(repo, head, item):
     return {"file": path, "line": line or None, "link": line_link(repo, head, path, line)} if path else {}
 
 
-def merge(repo, number, old, draft, now, text_only=False):
+def merge(repo, number, old, draft, now, text_only=False, reads=None):
     """The new record from the earlier one and what the pass wrote. text_only: a pass on the title and description
-    alone (bin/myprs/textpass.py): the code's findings stay as they are, and each of its own is about the text. Raises
-    ValueError for a draft that is not one."""
+    alone (bin/myprs/textpass.py): the code's findings stay as they are, and each of its own is about the text.
+    The draft's REFS_ONLY: a short pass on a reference repo's change (bin/myprs/refschange.py): every earlier finding,
+    the criteria and the summary stay as they are, and each finding of its own is new. reads: the reference-repo files
+    the pass read, {repo name: {path: commit}}. Raises ValueError for a draft that is not one."""
     if not isinstance(draft, dict) or not isinstance(draft.get("findings", []), list):
         raise ValueError("not a findings file: an object with a findings list")
     head = text(draft.get("head"), 40)
@@ -230,8 +265,10 @@ def merge(repo, number, old, draft, now, text_only=False):
         raise ValueError(f"head {head!r} is not a commit")
     old = old or {}
     earlier = {item.get("id"): item for item in old.get("findings") or [] if isinstance(item, dict)}
-    as_is = myprs.kept_code(earlier) if text_only else []
-    earlier = {key: item for key, item in earlier.items() if not text_only or myprs.is_text(item)}
+    refs_only = bool(draft.get(myprs.REFS_ONLY))
+    as_is = ([dict(item, since="earlier") for item in earlier.values()] if refs_only
+             else myprs.kept_code(earlier) if text_only else [])
+    earlier = {} if refs_only else {key: item for key, item in earlier.items() if not text_only or myprs.is_text(item)}
     count, findings, kept = myprs.last_id(old), [], set()   # open or fixed: a fixed one's id stays its own
     for item in draft["findings"]:
         if not isinstance(item, dict) or not text(item.get("problem"), 10):
@@ -266,21 +303,22 @@ def merge(repo, number, old, draft, now, text_only=False):
               if key not in ("link", "where", "title") or item.get(key)}
              for item in gone if item not in on_purpose]
     again = selfrecheck.full(draft) or bool(draft.get(myprs.TICKET_REREAD))   # every criterion read again
-    acs, criteria_from = myprs.criteria_record(old, draft, text, lambda row: located(repo, head, row), text_only,
+    stays = text_only or refs_only                      # what the pass did not read stays as it was
+    acs, criteria_from = myprs.criteria_record(old, draft, text, lambda row: located(repo, head, row), stays,
                                                again)    # and the ticket's heading, or none
     myprs.mark_critical(acs, as_is + findings)
     myprs.check_criteria(acs, as_is + findings)        # each criterion's gap a finding about its code
     return {"repo": repo["name"], "pr": int(number), "head": head, "reviewedAt": now,
-            "summary": text(old.get("summary") if text_only else draft.get("summary"), 300),   # the code's, then
+            "summary": text(old.get("summary") if stays else draft.get("summary"), 300),   # the code's, then
             "findings": as_is + findings, "fixed": fixed, **({"acs": acs} if acs else {}), **criteria_from,
-            **({key: old[key] for key in ("local", "carried", "baseHead") if old.get(key)} if text_only   # the code's
+            **({key: old[key] for key in ("local", "carried", "baseHead") if old.get(key)} if stays   # the code's
                else {"baseHead": text(draft["baseHead"], 64)} if draft.get("baseHead") else {}),
             "previousHead": old.get("head"), "pushSeen": old.get("pushSeen"), **selfrecheck.fields(old, draft, head),
             **{key: text(draft[key], 300) for key in ("text", "branch", "title", "ticket") if draft.get(key)},
             **({"noTicket": True} if draft.get("noTicket") is True else {}),
             **({"textSeen": old["textSeen"]} if old.get("textSeen") and head == old.get("head") else {}),
-            **myprs.ticket_fields(old, draft)}
-
+            **myprs.ticket_fields(old, draft), **myprs.refs_fields(old, draft, reads or {}, selfrecheck.full(draft)),
+            **({myprs.REFS_ONLY: True} if refs_only else {})}
 
 
 def end(config, repo, number, none=False, who="", more=None, what=None):
@@ -309,6 +347,8 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
     if given and not (re.fullmatch(r"[0-9a-f]{7,40}", given) and head.startswith(given)):
         return 1, f"{draft}: head {given} is not {head}, the head self-start printed (fix it and run self-end again)"
     path, text_only = record_path(config, repo["name"], number), bool(begun.get(myprs.TEXT_ONLY))
+    session = None if who else reviews.session_name(repo["name"], number)
+    reads = refs.reads_of(config, session) if session else {}    # the reference-repo files this pass read
     with locked(path):
         old = read(config, repo["name"], number) or {}
         if "over" in begun and old.get("head") != begun["over"]:
@@ -319,12 +359,14 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
             record = dict(merge(repo, number, old,                # the head self-start read, whole
                                 dict(found, head=head, **{key: begun.get(key) for key in (
                                     "text", "branch", "title", "baseHead", "noTicket", "ticket", "over", selfrecheck.KEY,
-                                    myprs.TICKET_READ, myprs.TICKET_REREAD)})
+                                    myprs.TICKET_READ, myprs.TICKET_REREAD, myprs.REFS_ONLY, myprs.REFS_TO)})
                                 if isinstance(found, dict) else found,
-                                prwatch.clock().strftime(prwatch.STAMP), text_only), **(more or {}))
+                                prwatch.clock().strftime(prwatch.STAMP), text_only, reads), **(more or {}))
         except ValueError as failure:
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)
+        if session:
+            refs.forget_reads(config, session)
         settle.reviewed(config["state_dir"], repo["name"], number, old.get("findings"), record["findings"])
         thread.reviewed(config["state_dir"], repo["name"], number, record["findings"], record["reviewedAt"])
     drop(draft, started)
@@ -332,7 +374,9 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
     threadsays.reviewed(config, repo["name"], number, record)   # your session hears it (with the PR's Auto-fix on)
     fixed = len(record["fixed"]) if record["previousHead"] else 0
     new = sum(1 for item in record["findings"] if item["since"] == "new")
-    what = what or ("private review of the title and description" if text_only else "private review")
+    kind = ("private review of the title and description" if text_only
+            else "short pass on the reference repos' change" if begun.get(myprs.REFS_ONLY) else "private review")
+    what = what or kind
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: {what} at {record['head'][:7]}: "
                        f"{len(record['findings'])} finding{'' if len(record['findings']) == 1 else 's'}"
                        + (f" ({new} new, {fixed} fixed)" if record["previousHead"] else ""))

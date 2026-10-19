@@ -3,6 +3,7 @@ the last sync recorded (refs.py), never from the folder's own files. A read note
 fetched here, its last sync failed, or is over an hour old."""
 from __future__ import annotations
 
+import os
 import re
 import sys
 import urllib.parse
@@ -11,8 +12,10 @@ from typing import TYPE_CHECKING, Any, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.clock import parse_stamp  # noqa: E402
+from core.files import locked, read_json, write_json  # noqa: E402
 from core.git import has, text, unattended  # noqa: E402
-from refs.refs import OLD, Record, ago, as_of, blank, default_branch, find, folders, readable, saved, tip  # noqa: E402
+from refs.refs import (OLD, Record, ago, as_of, blank, default_branch, find, folders, readable,  # noqa: E402
+                       reads_path, saved, tip)
 
 if TYPE_CHECKING:
     from core.host import Host
@@ -61,9 +64,39 @@ def reading(host: Host, config: Dict[str, Any], key: str) -> Tuple[str, Record, 
     return path, record, commit
 
 
+def noted(config: Dict[str, Any], name: str, commit: str, paths: List[str]) -> None:
+    """The session's reads (a session of pr-watch's: PR_WATCH_BACKGROUND names it) kept with the files `paths` of the
+    repo `name`, each at the commit it was first read at. Reads outside a session note nothing."""
+    session = os.environ.get("PR_WATCH_BACKGROUND")
+    if not session or not paths:
+        return
+    path = reads_path(config, session)
+    with locked(path):
+        kept = read_json(path)
+        mine = kept.setdefault(name, {})
+        for one in paths:
+            mine.setdefault(one, commit)
+        write_json(path, kept)
+
+
 def show(host: Host, config: Dict[str, Any], key: str, target: str) -> None:
-    path, _, commit = reading(host, config, key)
+    path, record, commit = reading(host, config, key)
     sys.stdout.buffer.write(unattended(path, "show", f"{commit}:{target.strip('/')}")[1])
+    noted(config, record["name"], commit, [target.strip("/")])
+
+
+def diff(host: Host, config: Dict[str, Any], key: str, since: str, paths: List[str]) -> None:
+    """What changed in `paths` between the commit `since` and the commit read. A `since` the folder lacks (a force-push
+    on its main): the files whole at the commit read."""
+    path, _, commit = reading(host, config, key)
+    if not has(path, since):
+        print(f"note: {since[:7]} is not in the folder (main was rewritten): the files whole at {commit[:7]}",
+              file=sys.stderr)
+        for one in paths:
+            print(f"== {one}")
+            sys.stdout.buffer.write(unattended(path, "show", f"{commit}:{one.strip('/')}", codes=(0, 128))[1])
+        return
+    sys.stdout.buffer.write(unattended(path, "diff", since, commit, "--", *paths)[1])
 
 
 def ls(host: Host, config: Dict[str, Any], key: str, folder: str = "") -> None:
@@ -73,6 +106,32 @@ def ls(host: Host, config: Dict[str, Any], key: str, folder: str = "") -> None:
         if entry:
             info, name = entry.split("\t", 1)
             print(name + ("/" if info.split()[1] == "tree" else ""))
+
+
+def in_commit(path: str, commit: str, name: str) -> bool:
+    """True when the commit holds the file `name`."""
+    return unattended(path, "cat-file", "-e", f"{commit}:{name}", codes=(0, 1, 128))[0] == 0
+
+
+def grepped(lines: List[str], commit: str, options: List[str]) -> List[str]:
+    """The files git grep's lines name (`git grep -n` at `commit`): a match line's, with -l the whole line, with -c its
+    count dropped. A line of context (`<path>-<line>-<text>`) can look like a match line when its text holds a
+    `:<digits>:`: only a name the commit has counts."""
+    short = [one[1:] for one in options if one.startswith("-") and not one.startswith("--")]
+    names = "--files-with-matches" in options or "--name-only" in options or any("l" in one for one in short)
+    counts = "--count" in options or any("c" in one for one in short)
+    found = []
+    for line in lines:
+        if not line.startswith(commit + ":"):
+            continue
+        rest = line[len(commit) + 1:]
+        if names:
+            found.append(rest)
+        elif counts:
+            found.append(rest.rsplit(":", 1)[0])
+        elif match := re.match(r"(.+?):\d+:", rest):
+            found.append(match.group(1))
+    return found
 
 
 def grep(host: Host, config: Dict[str, Any], args: List[str]) -> bool:
@@ -102,8 +161,11 @@ def grep(host: Host, config: Dict[str, Any], args: List[str]) -> bool:
             print(f"refs.py: {failure}", file=sys.stderr)   # one repo that cannot be read: search the others
             continue
         code, out = unattended(path, "grep", "-n", "-I", *options, *patterns, commit, "--", *paths, codes=(0, 1))
-        for line in out.decode(errors="replace").splitlines():   # "<commit>:<path>:<line>:<text>" -> "<repo>:..."
+        lines = out.decode(errors="replace").splitlines()
+        for line in lines:                                # "<commit>:<path>:<line>:<text>" -> "<repo>:..."
             print(record["name"] + line[len(commit):] if line.startswith(commit + ":") else line)
+        named = sorted(set(grepped(lines, commit, options)))
+        noted(config, record["name"], commit, [one for one in named if in_commit(path, commit, one)])
         matched = matched or code == 0
     return matched
 

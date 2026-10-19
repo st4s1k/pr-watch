@@ -35,8 +35,9 @@ KIND = {                                               # its prompt's own parts 
             "that breaks its neighbour is found. Check each earlier finding at this head: fixed, still there, or no "
             f"longer true; {SETTLED}. A new finding outside the changed lines only for a real defect (wrong "
             "behaviour, data loss, a race, security), wherever it is; anything minor only in the changed lines. When "
-            "self-start's pass line says a full review, review the whole PR as a first review instead. With no ticket "
-            "named there is no ticket to read: review the PR against its description.",
+            "self-start's pass line says a full review, review the whole PR as a first review instead. When it says "
+            "a short pass, do only what it says. With no ticket named there is no ticket to read: review the PR "
+            "against its description.",
     "rule": myprs.CRITERIA_RULE,
 }
 

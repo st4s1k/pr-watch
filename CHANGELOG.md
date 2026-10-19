@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A release takes its README pictures again when Chrome stops answering
+
+- **Fixed** Nothing changes for you. A release no longer stops when Chrome misses one call on a busy Mac.
+  `bin/release.sh` now runs the pictures command once more when its log ends in "Chrome did not answer in time" or "Chrome stopped answering". Any other failure, or a second timeout, still stops the release.
+
 ## v1.199.1 · 2026-10-19
 
 ### Handed changes done with no new code no longer hold Auto-push

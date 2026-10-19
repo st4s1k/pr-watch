@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An idle session on an older Claude Code restarts on the installed one
+- **Fixed** A session PR Watch started now restarts on the installed Claude Code when it is idle and runs an older
+  one. Its conversation is kept (`--resume`). One on `2.1.301` refused every message while sessions on `2.1.303`
+  took theirs.
+- **Changed** It never restarts a session that works or waits on a prompt, and only once per version. Review sessions
+  are not restarted yet.
+
 ## v1.196.3 · 2026-10-19
 
 ### A refused answer names the PR's handed changes

@@ -39,7 +39,7 @@ GH_NEVER = {"gh pr edit": ("--base", "-B")}           # options of an allowed gh
 # PR Watch's command, only the words pr-fix answers with: its answers, replies and words on comments, a claim, the
 # replies posted after the push, a problem reported. Each its own rule; don't-ask mode refuses the rest: with any
 # word, a teammate's comment could talk it into `auto-merge-on` or `shutdown` (the maintainer, 2026-10-13: limit it)
-CTL_WORDS = ("ack", "not-mine", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
+CTL_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
              "report", "now")
 # PR Watch's reads and its thread steps, (script, its one command or "" for any): the reference repos, a file of a
 # pinned library, the wait for a running build, the config, the PR's review threads and the resolving of one

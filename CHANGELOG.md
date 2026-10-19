@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session reads its PR's open list word for word
+
+- **Added** A Claude session PR Watch started for a PR can now read that PR's open items in full. `pr-watch-ctl.sh open <repo> <pr>` prints each open finding, teammate's comment and handed change with its id, owner, state and full text. It changes nothing.
+- **Fixed** A message that timed out left a session guessing from a summary. It now reads the item itself. The pr-fix and pr-implement skills say to do so before a reply or an ack. A session PR Watch did not tell about the PR is refused.
+
 ## v1.198.0 · 2026-10-19
 
 ### Each PR Watch session shows live on its card what it does and what it waits for

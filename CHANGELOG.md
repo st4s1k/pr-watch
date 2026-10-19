@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A refused answer names the PR's handed changes
+
+- **Fixed** A session told "known: none" while a handed change was open on its PR. It now sees the open change, for example "known: h2".
+- **Fixed** `pr-watch-ctl.sh change-done` was never refused for such a change. The list was wrong, not the command.
+
 ## v1.196.2 · 2026-10-19
 
 ### A message that timed out goes again by itself

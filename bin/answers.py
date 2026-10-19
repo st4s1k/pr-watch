@@ -28,6 +28,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from core import caller  # noqa: E402
+from handed import api as handed  # noqa: E402
 from health import api as health  # noqa: E402
 import closedpr  # noqa: E402
 import devtell  # noqa: E402
@@ -50,6 +51,13 @@ def known(config, repo_name, number):
     found = [str(item.get("id")) for item in findingwords.open_findings(selfreview.read(config, repo_name, number))]
     return told + [one for one in found + list(teamcomments.waiting(config["state_dir"], repo_name, number))
                    if one not in told]
+
+
+def listed(config, repo_name, number):
+    """What a refusal names: the known ids, then the PR's open handed changes (change-done may name them)."""
+    open_changes = [one for one, change in handed.of(config["state_dir"], repo_name, number).items()
+                    if not change.get("done") and not change.get("closed")]
+    return known(config, repo_name, number) + open_changes
 
 
 def still_open(config, repo_name, number, every):
@@ -83,7 +91,7 @@ def answer(config, repo_name, number, word, said, why, who, now=None):
     if not ids:                                           # nothing open: an ack of a clean report is no error
         code, refusal = (1, f"nothing told by that name ({said})") if ids is None else \
             (0 if word == thread.ACK else 1, "nothing open, no ack needed")
-        return code, f"{repo_name} #{number}: {refusal}; known: {', '.join(known(config, repo_name, number)) or 'none'}"
+        return code, f"{repo_name} #{number}: {refusal}; known: {', '.join(listed(config, repo_name, number)) or 'none'}"
     if word == thread.NOT_MINE and not why.strip():
         return 1, "say why it is not yours, in one line: the person reads it on the card"
     now = now or prwatch.clock()

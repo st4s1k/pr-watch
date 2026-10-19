@@ -7,8 +7,9 @@
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
 // week's time, y in % of the week used, as the week's chart (weekchart.ts); where builds stop for the share you keep
 // (gate.ts keepLine), drawn when it is within the day's height. Where the zig-zag first meets the pause line is also the
-// queues' pause line's "from" time (forecast.ts). Pure, no $.
-import { weekPath } from './budget.ts'
+// queues' pause line's "from" time (forecast.ts). In budget mode (budget.ts) the builds' line and their own use within
+// the day, the height down to them too, as the week's chart draws them. Pure, no $.
+import { budgetPlan, weekPath } from './budget.ts'
 import type { At } from './chart.ts'
 import type { Room } from './dayroom.ts'
 import { keepLine, STEP_MS } from './gate.ts'
@@ -32,6 +33,9 @@ const DAY = 24 * HOUR
 // wait (hours; null with no gap), when they go on (null when they ride the pause line, or not before the reset)
 export type Turn = { pause: number | null; wait: number | null; on: number | null }
 
+// Budget mode, within the day: the builds' line, their own use and their dot now (budget.ts)
+export type Builds = { line: [At, At]; used: At[]; dot: At }
+
 export type Day = {
   from: number                                         // the day's first hour, in % of the week
   to: number                                           // the same hour next day
@@ -54,6 +58,7 @@ export type Day = {
   back: At | null                                      // where builds go on after that wait, within the day
   ring: At | null                                      // where builds go on for it, at its top, within the day; null when it fits
   keep: number | null                                  // where builds stop for the share you keep, % of the week used; null with none
+  builds: Builds | null                                // budget mode only
 }
 
 // The week used at `x`, from the points around it (the first or the last one outside them)
@@ -79,6 +84,17 @@ export function dayWindow(start: number, x: number) {
 
 const down10 = (n: number) => Math.floor(n / 10 + 1e-9) * 10
 const up10 = (n: number) => Math.ceil(n / 10 - 1e-9) * 10
+
+// The points from `from` on, the first one where the day starts when they began before it
+const inDay = (points: At[], from: number): At[] =>
+  [...(points.length && points[0]![0] < from ? [[from, usedAt(points, from)] as At] : []), ...points.filter(([x]) => x >= from)]
+
+// The builds' line and use within the day, from where the pace line starts; null outside budget mode
+function buildsIn(s: WeekSeries, u: Usage, from: number, to: number): Builds | null {
+  const plan = budgetPlan(s, u)
+  const a = Math.max(from, s.from)
+  return plan && a < to ? { line: [[a, on(plan.line, a)], [to, on(plan.line, to)]], used: inDay(plan.builds, from), dot: plan.dot } : null
+}
 
 // A line's height at `x`
 const on = ([[x0, y0], [x1, y1]]: [At, At], x: number) => y0 + ((x - x0) * (y1 - y0)) / (x1 - x0)
@@ -124,7 +140,7 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const points = s.points as At[]
   const now = points[points.length - 1]!
   const { from, to, start: first } = dayWindow(start, now[0])
-  const used: At[] = [...(points[0]![0] < from ? [[from, usedAt(points, from)] as At] : []), ...points.filter(([x]) => x >= from)]
+  const used = inDay(points, from)
   const pauses = pauseLine(s, u)
   const full = pauses ? pauses[1][0] : s.from                           // where 100 % is the line
   const met = z && !over ? z.meets ?? z.out : null                    // its first pause, else where it runs out
@@ -142,7 +158,8 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const resumes = resumeLine(s, u)
   const rb = resumes ? Math.min(to, resumes[1][0]) : a
   const calendar = (x: number) => ((x - s.from) / (100 - s.from)) * 100
-  const low = down10(used[0]![1])
+  const builds = buildsIn(s, u, from, to)
+  const low = down10(Math.min(used[0]![1], ...(builds ? [builds.line[0][1], builds.dot[1], ...builds.used.map(([, y]) => y)] : [])))
   const top = pauses && to <= full ? on(pauses, to) : 100                 // the pause line at the day's end, else 100 %
   const roomTop = now[1] + (room ? room.running + room.cost : 0)
   const goes = room?.at != null ? ((room.at - start) / WEEK_MS) * 100 : null
@@ -153,5 +170,5 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
     resume: resumes && a < rb ? [[a, on(resumes, a)], [rb, on(resumes, rb)]] : null, over, held: over && now[1] < 100 && !!u.gate_held, cross,
     at: cross ? ms(cross[0]) : null,
     zig: upTo(z?.path ?? [now], to), room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
-    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u) }
+    rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u), builds }
 }

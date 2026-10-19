@@ -9,6 +9,8 @@ import { test } from './test.ts'
 import { allowedAt, budgetGoOn, budgetPlan, weekPath } from '../hooks/budget.ts'
 import { CHART_ROWS } from '../hooks/chart.ts'
 import { roomOf, withNext } from '../hooks/dayroom.ts'
+import { dayPixels } from '../hooks/daychart.ts'
+import { dayOf } from '../hooks/dayview.ts'
 import { cuts } from '../hooks/forecast.ts'
 import { goOnSegs, stateSegs } from '../hooks/components/Budget.tsx'
 import { gateJson, gateOf, gateParts } from '../hooks/gate.ts'
@@ -23,6 +25,7 @@ import { weekPixels } from '../hooks/weekchart.ts'
 import { marksOf } from '../hooks/weekmarks.ts'
 import { BUDGET, BUDGET_WEEK, BUGS_IDLE, SHIPPING } from './fixtures.ts'
 import { board, face, find, findAll, GATE, must, opened, pick, runs, said, shownAll, stubs } from './kit.tsx'
+import { count } from './pixelcount.ts'
 import { cardRows, unwrapped } from './screen.ts'
 
 const B60 = BUDGET.usage!                                                        // the mockup's: a budget of 60 %
@@ -49,6 +52,16 @@ test('the plan: the builds wait flat till their line reaches them, then ride it;
   expect(budgetPlan(BUDGET_WEEK, { ...B60, gate_budget: undefined })).toBeNull()  // the pause line's mode
   expect(weekPath(BUDGET_WEEK, B60)).toMatchObject({ waits: false, back: null, meets: null })   // the week itself never waits
   expect(budgetPlan(BUDGET_WEEK, { ...B60, gate_budget: 0 })!.back).toBeNull()   // no budget: they never go on
+})
+
+test("the Day view draws the builds' line and their own use in blue, its foot down to them; none in the pause line's mode", () => {
+  const day = dayOf(BUDGET_WEEK, B40)!                                           // Wed 12:59: the builds' line at about 12 %
+  const b = day.builds!
+  expect([b.line.map(([x, y]) => [near(x), near(y)]), b.used[b.used.length - 1], b.dot, day.low])
+    .toEqual([[[near(day.from), near(day.from * 0.4)], [near(day.to), near(day.to * 0.4)]], [31.58, 36.2], [31.58, 36.2], 10])
+  expect(dayOf(BUDGET_WEEK, { ...B40, gate_budget: undefined })!.builds).toBeNull()
+  const blue = (d: typeof day) => count(dayPixels(d, PALETTES.dark.warning, PALETTES.dark, 96, CHART_ROWS), PALETTES.dark.blue)
+  expect([blue(day) > 50, blue({ ...day, builds: null })]).toEqual([true, 0])
 })
 
 test('the gate in budget mode: no pause mark; the builds wait over their line, the week red; its words', () => {

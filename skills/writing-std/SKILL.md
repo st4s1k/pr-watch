@@ -274,6 +274,11 @@ PR Watch keeps edits made here when it updates, so after editing this file just 
 - **A link written as `#N` opens that PR.** Use `…/pull/N`, never a file view pinned to a commit
   (`…/blob/<sha>/…#L128`). To point at a line, name the thing in words ("the retry runbook"). **Why:**
   2026-10-05, a Slack draft to a colleague linked `#68` to the rules file at a commit; the maintainer: "wrong pr url".
+- **Every PR and ticket named in a Jira comment, ticket or PR text is a link, at each mention.** `#95`, "PR #95",
+  `ABC-123`: all linked, the second mention too, since a reader may start at any line. Before handing a draft over,
+  grep it for `#[0-9]` and `[A-Z]+-[0-9]` outside `[...](...)`. **Why:** 2026-10-19, a status comment on a story
+  linked one PR once and left two more PRs and a ticket as plain text: "PR references need to be links". The same day
+  a new ticket went into Jira with its sources unlinked (write-ticket's rule on named sources).
 - **A Jira comment or ticket body that names a decision links its source, on the line that names it.** "Decided: two
   colleagues on 30 Sep, in this [Slack thread](url)", not "(Slack thread, his message)". A link only under
   References does not count. One link per thread or post it relies on. If the link is not in the notes, ask the

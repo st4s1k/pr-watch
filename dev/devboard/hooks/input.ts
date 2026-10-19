@@ -120,11 +120,22 @@ function previewHere($: EngineInterface, list: QueueKey, title: string) {
   $.ui.invalidate('ui.render')
 }
 
-type Posted = { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown; previewAt?: unknown }
+// A queue's item whose title is under the pointer (queuehit.tsx), or none (''): its row drawn with the whole title
+function hoverHere($: EngineInterface, list: QueueKey, title: string) {
+  if ((view.hovers[list] ?? '') === title) return
+  view.hovers = { ...view.hovers, [list]: title || undefined }
+  $.ui.invalidate('ui.render')
+}
+
+type Posted = { down?: boolean; y?: unknown; key?: string; pauseAt?: unknown; previewAt?: unknown; hoverAt?: unknown }
 
 async function hit($: EngineInterface, key: string, d: Posted) {
   const list = listOf(key)
   if (typeof d.pauseAt === 'string' && list && isQueue(list)) return pauseHere($, list, d.pauseAt)
+  if (typeof d.hoverAt === 'string' && list && isQueue(list)) {
+    hoverHere($, list, d.hoverAt)
+    if (typeof d.previewAt !== 'string') return
+  }
   if (typeof d.previewAt === 'string' && list && isQueue(list)) return previewHere($, list, d.previewAt)
   if (d.down) {
     if (await foldAt($, key, d.y)) return

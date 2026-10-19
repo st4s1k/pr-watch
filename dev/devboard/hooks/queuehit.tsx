@@ -8,13 +8,17 @@
 // number or on that row posts { pauseAt: <title> }. The item a pause stands before already gets no row ("maybe don't
 // show the preview for the line that already has been placed"); on that pause line's ‖ it posts its own title, and the
 // line reads "✕ Remove pause" ("just change the shape of the pause icon inside the button to X and text Remove
-// pause"): a click there posts { pauseAt: '' }. Draws nothing: the rows show through.
+// pause"): a click there posts { pauseAt: '' }. With the pointer on an item's title it posts { hoverAt: <title> } (the
+// maintainer, 2026-10-19: "I want to see the full text on hover for an item in the queue"): the queue draws that row
+// with its whole title, one row here per line it takes, and the pointer anywhere on them keeps it. Draws nothing: the
+// rows show through.
 import type { ClientPointerEvent, ClientSurface } from 'claude-code'
 
 // Each row shown, top down: an item (its number and title), the pause line, the pause here under the pointer (the
-// title it stands before), or another line (none of them)
-export type QueueRow = { item?: { n: number; title: string }; pause?: true; preview?: string }
-type Props = { rows: QueueRow[]; paused?: string; preview?: string }   // paused: the title its pause here is before
+// title it stands before), or another line (none of them); `more`: a line after an item's first, its title drawn whole
+export type QueueRow = { item?: { n: number; title: string }; more?: true; pause?: true; preview?: string }
+// paused: the title its pause here is before; hover: the item drawn whole
+type Props = { rows: QueueRow[]; paused?: string; preview?: string; hover?: string }
 
 export const NUMBERS = 4                               // " 3  ": the numbers column
 
@@ -26,12 +30,18 @@ export default function QueueHit(props: Partial<Props> | null, surface: ClientSu
   const wanted = (x: number, y: number) => {
     const row = rows[y]
     if (row?.preview) return row.preview
-    if (x >= NUMBERS) return ''
+    if (x >= NUMBERS || row?.more) return ''
     if (row?.pause) return props?.paused || ''
     return row?.item && row.item.title !== props?.paused ? row.item.title : ''
   }
-  const show = (title: string) => {
-    if ((props?.preview ?? '') !== title) surface.post({ previewAt: title })
+  // The item whose title is under the pointer: on its title, or anywhere on its lines after the first
+  const hovered = (x: number, y: number) => {
+    const row = rows[y]
+    return row?.item && (row.more || x >= NUMBERS) ? row.item.title : ''
+  }
+  const show = (title: string, hover: string) => {
+    const moved = { ...((props?.preview ?? '') !== title ? { previewAt: title } : {}), ...((props?.hover ?? '') !== hover ? { hoverAt: hover } : {}) }
+    if (Object.keys(moved).length) surface.post(moved)
   }
   surface.onPointer((e: ClientPointerEvent) => {
     if (e.type === 'down') {
@@ -40,8 +50,8 @@ export default function QueueHit(props: Partial<Props> | null, surface: ClientSu
       if (title) return surface.post({ pauseAt: title === props?.paused ? '' : title })
       return surface.post({ down: true, y: e.y })
     }
-    if (e.type === 'leave') return show('')
-    if (e.type === 'move' || e.type === 'enter') show(wanted(e.x, e.y))
+    if (e.type === 'leave') return show('', '')
+    if (e.type === 'move' || e.type === 'enter') show(wanted(e.x, e.y), hovered(e.x, e.y))
   })
   surface.onKey((k) => surface.post({ key: k.key }))
   return <Box width={surface.columns || 1} height={surface.rows || 1} />

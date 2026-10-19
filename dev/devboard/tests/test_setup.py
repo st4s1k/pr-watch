@@ -82,6 +82,7 @@ class Setup(unittest.TestCase):
         ran = self.setup()
         self.assertEqual(ran.returncode, 1, ran.stdout + ran.stderr)                          # the logins are missing
         work = os.path.join(self.top, "src", "pr-watch-work")
+        self.assertEqual(os.readlink(work), work + ".noindex")                             # kept where Spotlight skips
         self.assertEqual(sorted(os.listdir(work)), WORK)
         for name in WORK:                                                                    # each a worktree of the clone
             self.assertTrue(os.path.isfile(os.path.join(work, name, ".git")), name)
@@ -107,6 +108,32 @@ class Setup(unittest.TestCase):
         self.assertIn(f"Bash({self.t}/run-queue.sh:*)", settings["permissions"]["allow"])
         self.assertIn("Still needed on this Mac, one command each:\n  gh auth login --hostname github.example.com\n"
                       "  claude auth login\n", ran.stdout)
+
+    def test_the_work_folders_are_in_a_noindex_folder_with_a_link_and_a_real_folder_is_moved_once(self):
+        src = os.path.join(self.top, "src")
+        work = os.path.join(src, "pr-watch-work")
+        os.makedirs(os.path.join(self.t, "state"))
+        with open(os.path.join(self.t, "state", "queue.log"), "w") as f:
+            f.write("2026-10-19 08:00 started\n")                                     # this Mac's runners ran
+        os.makedirs(work)
+        git(self.clone, "worktree", "add", "-q", "--detach", os.path.join(work, "dev"), "origin/main")
+        ran = self.setup("work")
+        self.assertIn("moves at the next setup.sh with the runners stopped", ran.stdout)
+        self.assertFalse(os.path.islink(work))                                          # nothing changed
+        with open(os.path.join(self.t, "state", "STOPPED"), "w") as f:
+            f.write("stopped\n")
+        ran = self.setup("work")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertEqual(os.readlink(work), work + ".noindex")
+        self.assertTrue(os.path.isfile(os.path.join(work + ".noindex", "dev", ".git")))
+        self.assertIn("moved to " + work + ".noindex", ran.stdout)
+        listed = git(self.clone, "worktree", "list", "--porcelain")
+        self.assertIn("worktree " + os.path.join(work + ".noindex", "dev"), listed)
+        self.assertNotIn("prunable", listed)
+        self.assertEqual(sorted(os.listdir(work)), WORK)                                # the rest made through the link
+        again = self.setup("work")
+        self.assertNotIn("moved", again.stdout)
+        self.assertEqual(os.readlink(work), work + ".noindex")
 
     def test_run_again_it_changes_nothing_and_says_so(self):
         self.setup()

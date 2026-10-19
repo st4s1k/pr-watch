@@ -9,7 +9,7 @@
    login: ui/mineflow/'s stepper. Look:
    specs/mytickets-design.png, its values from mockups/mytickets2 (extra.css: .band.tickets, [data-mineflow], .tkrow,
    .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup, .tgroup.later, here .tgroup.fold, .pstate.dim,
-   .tkrow.open). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0)
+   .tkrow.open, here .tklive: the line of its session). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0)
    has no CSS nesting before Safari 16.5 */
 @layer components {
   .band.tickets { margin: 0 0 18px; background: var(--panel); border-radius: 12px; padding: 14px 0 6px;
@@ -49,6 +49,9 @@
   .tm.highest { color: var(--red); } .tm.high { color: var(--amber); } .tm.medium { color: var(--text); }
   .tkrow.theirs .otitle, .tkrow.theirs .tst, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
   .tkrow.theirs .tm { color: var(--muted); }           /* someone else's: grey whatever its status and priority */
+  .tkrow .tklive { grid-column: 2 / -1; margin-top: -4px; color: var(--muted); font-size: 12px; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; }         /* what its session does and waits for (bin/sessionlive.py) */
+  .tkrow.sub .tklive { padding-left: 36px; }
   .tstate { display: flex; align-items: center; gap: 10px; min-width: 0; justify-content: space-between; }
   .tstate .pstate { min-width: 0; }
   .tstate button.small { padding: 2px 12px; font-size: 12.5px; }

@@ -88,6 +88,10 @@ class Acts(Protocol):
         open_in()), or None."""
         ...
 
+    def live(self, state_dir: str, record: dict) -> dict | None:
+        """The {text, title} line of the record's session while it runs (bin/sessionlive.py: of()), else None."""
+        ...
+
     def press(self, record: dict, keys: list) -> bool:
         """Keys pressed in the record's session's window, one after another ("Down", "Enter"); True when it took
         them."""

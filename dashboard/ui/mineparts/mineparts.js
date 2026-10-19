@@ -9,6 +9,7 @@
 //   Open N   every open item by owner, the settled ones folded (ui/mineopen/), N the open ones;
 //   Checks   one line: "✓ all 10 passed", "✕ 1 failed · 9 of 10 passed" (ui/ci/), the required ones that run (ui/cirunning/);
 //   Merge    what Merge waits for, while it is on (ui/mergeline/);
+//   Sessions one line per PR Watch session on it: working or idle, what it waits for, its runs (bin/sessionlive.py);
 //   Review   why Review now did not start; then one line, the criteria's words and a fold with words, "The review:
 //            summary, criteria, what it did": the summary, the criteria, the fixed ones and "✓ Reviewed in 6 min" with
 //            the review's facts and What it did (ui/cardsteps/); or the steps while it runs and its facts under them.
@@ -70,10 +71,15 @@ const mineParts = (() => {
       + (run ? cardSteps.running(keyOf(pr), pr.background.progress) + reviewLine(pr, s) : fold(pr, s));
   }
 
+  function liveLines(pr) {                             // one muted line per PR Watch session on the PR, its hover the detail
+    return (pr.live || []).map(one => `<div class="bgline"><span class="meta" title="${esc(one.title)}">${esc(one.text)}</span></div>`).join("");
+  }
+
   const PARTS = [                                       // [kind, its name, its body (HTML, "" for none)], in the card's order
     ["waits", () => "Waits", pr => waitMark.part(pr)],
     ["branch", () => "Branch", pr => (mineItems.inConflict(pr) ? "" : rebaseUi.line(pr)) + oneCommit.line(pr) + rebaseUi.done(pr)],
     ["open", pr => `Open ${mineItems.open(pr).length}`, pr => mineGroups.html(pr)],
+    ["sessions", () => "Sessions", pr => liveLines(pr)],
     ["checks", () => "Checks", pr => ciUi.summary(pr) + ciRunning.lines(pr, when)],
     ["merge", () => "Merge", pr => mergeLine.html(pr.merge)],
     ["review", () => "Review", review],

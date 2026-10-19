@@ -136,14 +136,16 @@ def waiting(record: dict) -> dict:
 
 def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
           dialog: Callable[[dict], dict | None] = lambda record: None,
-          builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None) -> dict:
+          builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None,
+          live: Callable[[str, dict], dict | None] = lambda state_dir, record: None) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
     while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs;
     dialog(record): Claude
     Code's own question dialog open in its window (start.Acts' dialog), asked only of a session that runs;
-    builds(record): Build by itself takes its plan (buildwait.taken()), so a ready one says it waits, as of `now`. A
-    story built as itself says its subtasks' steps and questions too (storywork.said())."""
+    builds(record): Build by itself takes its plan (buildwait.taken()), so a ready one says it waits, as of `now`;
+    live(state_dir, record): the {text, title} line of a session that runs, under the row (start.Acts' live;
+    bin/sessionlive.py). A story built as itself says its subtasks' steps and questions too (storywork.said())."""
     shown = {}
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict) or not record.get("key"):
@@ -159,7 +161,9 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         if starts.holds(record, its_own):
             shown.update(waiting(record))
         words = drafts.shown(state_dir, card.card(record, said, pr))   # a draft a question names: its fold
-        shown[record["key"]] = dict(line(record, said, pr), card=words)
+        shown[record["key"]] = dict(line(record, said, pr), card=words,
+                                    **({"live": found_live} if record.get("state") == "started"
+                                       and (found_live := live(state_dir, record)) else {}))
     return shown
 
 

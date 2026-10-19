@@ -53,6 +53,9 @@ class FakeActs:
     def prompted(self, record):
         return False
 
+    def live(self, state_dir, record):
+        return None
+
     def dialog(self, record):
         return None
 

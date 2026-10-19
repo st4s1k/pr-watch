@@ -51,7 +51,8 @@ const TOUR = (() => {
   const PRIVATE = {Lock: "a private review: no lock on GitHub", Comments: "a private review: its findings show on My PRs",
     Verdict: "a private review: no verdict on GitHub"};
   const privateStep = ([name, what], i) => PRIVATE[name] ? {name, what, state: "skipped", why: PRIVATE[name]} : {name, what, state: "done", actions: i + 2};
-  const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false}, ci: {state: "running", running: 1,
+  const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false},
+    live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads"}], ci: {state: "running", running: 1,
     passed: 8, runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs: ui/cirunning/
     review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
@@ -170,13 +171,14 @@ const TOUR = (() => {
         example: opened},
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Review, Fix, Push, Merge: green is done, a halo is now, hollow is ahead.",
         example: opened},
-      {at: ["waits", "branch", "open", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
-        text: "Each part starts with its name: Waits, Branch, Open, Checks, Merge and Review.", example: opened},
+      {at: ["waits", "branch", "open", "sessions", "checks", "merge", "review"].map(kind => `${partOf(kind)} > .mpname`), title: "Its parts.",
+        text: "Each part starts with its name: Waits, Branch, Open, Sessions, Checks, Merge and Review.", example: opened},
       {at: partOf("open"), title: "Open.", text: "Each open item, one row. A row opens to its replies, menu and fix.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mogroup:first-child > .mogh`, title: "Who has it.",   // ui/mineopen/
         text: "One group per owner: a session, the review or you. Red means stuck. Checks not required fold away.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mofold > summary`, title: "Settled.",
         text: "Items fixed or set aside, in one line. Click it to see them.", example: opened},
+      {at: partOf("sessions"), title: "Sessions.", text: "What each PR Watch session does now, and what it waits for.", example: opened},
       {at: partOf("checks"), title: "Checks.", text: "How its checks on GitHub went. A failed one is also an open item.", example: opened},
       {at: partOf("review"), title: "Review.", text: "How the criteria went. Out-of-scope ones sit in a fold of their own.",
         example: opened},

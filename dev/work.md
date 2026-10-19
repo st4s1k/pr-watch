@@ -27,6 +27,15 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 
 
+2. **Spotlight never indexes the work folders: setup.sh keeps them in pr-watch-work.noindex, with pr-watch-work a link to it.** *(S · behaviour)* The maintainer, 2026-10-19: "yes" to "the test run's throwaway copies in one folder that Spotlight skips". Seen that day: the disk at about 9,000 reads and writes a second (590 MB/s), fseventsd at 100 % and 11 Spotlight workers indexing the builds' and tests' files; a new Claude session's start waited 4 min on writing ~/.claude.json (170 KB), so no Claude session took keys for minutes, in any folder. Spotlight skips any folder whose name ends in .noindex (no root, no System Settings).
+   Confirmed: "3 yes" (2026-10-19, to: the test run should keep its throwaway copies in one folder that Spotlight skips).
+   Expected:
+   - dev/setup.sh's work part makes the work folders inside `<clone's parent>/pr-watch-work.noindex` and `pr-watch-work` a link to it; PR_WATCH_WORK still names another place (then `<that>.noindex` and the link).
+   - On a Mac that has a real `pr-watch-work` folder: setup.sh moves it once while no runner builds (state STOPPED or every lane idle, else it says "moves at the next setup.sh with the runners stopped" and changes nothing), then runs `git worktree repair` in the clone for each moved worktree, and says what it moved.
+   - Every path the tools compare (runner/paths.py work(), run-queue.sh, the board's places.ts) gives the same answer through the link and through the real folder.
+   - tests/run.sh's run folder (RUN_TMP, now `mktemp -d -t pr-watch-run` under the system temp) goes under `$TMPDIR/pr-watch-runs.noindex/`.
+   Test first: setup.sh in a sandbox with a real pr-watch-work holding one worktree ends with the link, the folder renamed, and `git worktree list` naming the worktree with no "prunable"; a second run changes nothing.
+
 ## Waiting for the maintainer
 
 Nothing waits.

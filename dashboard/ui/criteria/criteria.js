@@ -33,13 +33,18 @@ const criteriaUi = (() => {
   const none = r => `<div class="acnone"><b>${esc(ticket(r))}</b> has no acceptance criteria · checked against the description</div>`;
 
   const numbered = r => r.acs_numbered === true || !("acs_from" in r);
+  const opened = new Set();                             // "api#199": its out-of-scope fold, open through a redraw
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
   function html(pr) {                                   // each criterion, the line of none, or "" (no ticket, a review from before it)
     const r = pr.review || {}, rows = r.acs || [];
     if (!rows.length) return r.noCriteria ? none(r) : "";
     const list = rs => `<div class="acrows">${rs.map(row => rowHtml(row, numbered(r))).join("")}</div>`;
     const out = rows.filter(row => row.verdict === "out of scope"), shown = rows.filter(row => !out.includes(row));
-    const fold = out.length ? `<details class="acout"><summary>${out.length} out of scope</summary>${list(out)}</details>` : "";
+    const fold = out.length ? `<details class="acout" data-acout="${esc(keyOf(pr))}"${opened.has(keyOf(pr)) ? " open" : ""}><summary>${out.length} out of scope</summary>${list(out)}</details>` : "";
     return `<div class="aclist">${shown.length ? list(shown) : ""}${fold}${source(r)}</div>`;
+  }
+  function bind(root) {                                 // the out-of-scope fold stays as you left it
+    root.querySelectorAll("details[data-acout]").forEach(d => d.ontoggle = () => d.open ? opened.add(d.dataset.acout) : opened.delete(d.dataset.acout));
   }
   function words(pr) {                                  // its summary as HTML, the met count bold: "AC <b>4</b> of 6 met · 1 partly"; or ""
     const r = pr.review || {}, rows = r.acs || [];
@@ -57,5 +62,5 @@ const criteriaUi = (() => {
     "some out of scope": {pr: card(NUMBERS.slice(0, 1).concat(criterion("4", "Sends no mail.", "out of scope"),
       criterion("5", "Moves the batch job.", "out of scope")))},
     "a name past 9em": {pr: card(NUMBERS.slice(0, 1).concat(criterion("Observability requirements", "Traces each payment.", "met")))},
-  }}), {summary, html, words});
+  }}), {summary, html, words, bind});
 })();

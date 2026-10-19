@@ -68,7 +68,7 @@ Layout:
 - `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
@@ -149,7 +149,7 @@ Layout:
   stopped, off or paused by you takes none, and none from its pause here on; Resume gives it its turns again):
   `hooks/forecast.ts`, `hooks/reader/expected.ts`, `hooks/reader/buildcosts.ts`, kept in state/.build-costs.json), Released (with each item's cost; wide, under Usage, as many as reach the bottom of the
   left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
-  the flaky tests of the last 7 days, parked items, the doctors, what the daily groom asks you about and how many docs fixes the daily docs sweep queued), and at the very bottom, below Sessions and the log, the dev tools in one fold
+  the flaky tests of the last 7 days, parked items, the doctors, what the groom asks you about and how many docs fixes the daily docs sweep queued), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("▸ DEV TOOLS  building since 14:02 · 3 waiting · 1 parked", or "paused · 22 min built" while paused; folded at first; "devboard updated to <v>" first
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
@@ -354,7 +354,7 @@ still finds `run-queue.sh <command>` in ps. No node: said in queue.log, nothing 
 that decides, given a world; the `.mjs` beside it reads and writes for real. The runner's folders come from where it
 is, $HOME and the lane, LANE (`runner/ts/world.mjs`'s `folders`). run-queue.sh's commands: `runner/ts/commands.mjs`;
 the parts alone, by hand (`node runner/ts/cli.mjs <part>`: tests-state, queue-flakes, session, ready, nap, hold,
-groom-day, docs-day, replay, fix-tree, watch-look, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
+groom, docs-day, replay, fix-tree, watch-look, save-queue): `runner/ts/parts.mjs`. A wrong call says how (exit 2); node
 failing says its error in queue.log in one line, never a traceback (a loop's: "stopping: the loop failed in node
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
@@ -372,7 +372,7 @@ what for, `<lock>/for`: "the bug runner: release v1.154.3"; one that waits says 
 parse, 60 s at most); the tests job
 (`testsloop.ts`, `testpick.ts`, `checkout.ts`, `suite.ts`, `bugitems.ts`, `testsjob.ts`; `testsworld.mjs`, `pickworld.mjs`: tests/run.sh never sees
 the runner's folders; `gitlock.mjs`: an index.lock's age and whether a git holds it, by lsof); the errors loop
-(`errorsloop.ts`, `errorsworld.mjs`); the daily groom (`groom.ts`, `groomworld.mjs`); the daily docs sweep
+(`errorsloop.ts`, `errorsworld.mjs`); the groom after an add (`groom.ts`, `groomworld.mjs`); the daily docs sweep
 (`docsweep.ts`, `docsweepworld.mjs`); the
 fix session by hand (`fix.ts`). Node failing in a loop (`untilstop.ts`): the tests job and the errors loop say it once
 and try again every 2 min (Stop ends that wait; what the errors loop was triaging comes again); a build loop stops,
@@ -468,7 +468,7 @@ repo's `dev/` (2026-10-13: "I want to be able to continue development from any g
 pr-watch-tools has to become part of the repo"), and their queue is `dev/work.md` on main as GitHub has it
 (origin/main): an item lands on main and is pushed, from any Mac. Each pass: the clone takes main when nothing is in
 the way (below); the same waits as the others (STOP-tools, Pause, the health check, the usage gate); the tools' inbox
-(`inbox/tools/`: `<NN>-<name>.item` and `remove-<name>.txt`, as the feature runner's; the daily groom's drops and a
+(`inbox/tools/`: `<NN>-<name>.item` and `remove-<name>.txt`, as the feature runner's; a groom's drops and a
 doctor's items come this way, and so can yours) put in work.md and work.md put in order (`groomTools`, inbox.ts's
 apply; an item written as a bullet, "- **title** …", is numbered first), in a worktree at main, pushed to main alone,
 its inbox files moved to `done/` once there; then the first item, or a Queue line it cannot read said in queue.log
@@ -526,14 +526,24 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); an item written as a bullet ("- **title** …") is
   numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md
   (with its inbox, `inbox/tools/`, in a worktree at main, pushed alone). `queue-add.py` places a new item by the
-  same order. Once a day (24 h after the last, `state/.groomed`; the maintainer, 2026-10-07: "once a week is too
-  slow") the feature runner starts one short `groom` session: it drops only what it proves shipped or duplicated in
-  the Queue, the Bugs, Waiting for the maintainer and the tools' queue (`groom.py drop`: through each runner's inbox,
-  the tools' `inbox/tools/` too), and asks you about the rest (`groom.py ask`): `state/groom.json`, on
+  same order. Each time a pass adds an item (the maintainer, 2026-10-19: "groom the queues every time a new item is
+  added, build and bugs go together, tools are another thing, groom it only when a tool item is added to the queue"),
+  one short `groom` session starts, once the change is on main. Two scopes: the Queue, the Bugs and Waiting for the
+  maintainer (the feature and bug runners share one session at a time) and the tools' queue (the tools runner's own).
+  A pass that adds several items starts one session; an add made while one runs starts one more after it, never two
+  at once. What was added waits in `state/.groom-wanted` (the tools': `.groom-wanted-tools`) until a session takes it;
+  the session's lock is `state/.groom.lock` (`.groom-tools.lock`; its pid, a dead holder's, or one held over 2 hours, is taken over), and a
+  held lock keeps the wants for the holder or the next pass, and so does a session cut by the usage limit or the network. A removal or a reorder adds nothing, and a groom's own
+  drops start no groom. The session reads the new items first and checks every item against DECISIONS.md and the
+  newest decisions (the tools': README.md and specs/), and each new item against the others. It drops only what it
+  proves shipped or duplicated (`groom.py drop`: through each runner's inbox, the tools' `inbox/tools/` too), and
+  asks you about the rest, a decision against it or two items to merge (`groom.py ask`): `state/groom.json`, on
   the dev board's Waiting on the side ("Groom") and in /progress, each ask only while its item is still in a list
-  (dropped by hand: gone; the next groom starts the record afresh).
+  (dropped by hand: gone; the next groom of that scope starts its part of the record afresh). queue.log says what
+  started it ("groom: 2 added to Bugs"); `state/.groomed` is only the last groom's time. By hand:
+  `node runner/ts/cli.mjs groom <queues|tools>` runs what is wanted.
 - The docs sweep (2026-10-13, the maintainer: "dont forget a docs sweep periodically to keep everything up to date,
-  images docs etc"): once a day, after the groom (24 h after the last, `state/.docswept`), the feature runner starts
+  images docs etc"): once a day by itself (24 h after the last, `state/.docswept`), the feature runner starts
   one short `docsweep` session. It reads what shipped since the last sweep (the releases after the one the last sweep
   saw: CHANGELOG.md, git log) and checks the pages those touch against the code on main: README, docs/, the tour's
   stops, the skills' step gists and How it works, the ticket board's README, the dev board's README and specs. Once

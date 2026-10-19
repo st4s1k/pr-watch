@@ -16,7 +16,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { cloudWorld } from './cloudworld.mjs'
 import { docsDay } from './docsweep.ts'
 import { docsWorld } from './docsweepworld.mjs'
-import { groomDay } from './groom.ts'
+import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { nowNamed } from './inbox.ts'
 import { keepWork } from './keepwork.mjs'
@@ -104,7 +104,7 @@ export function buildWorld(f) {
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
-    groom: () => groomDay(groomWorld(f)),
+    groom: (list, added) => groomOn(groomWorld(f, 'queues'), list, added),
     docs: () => docsDay(docsWorld(f)),
     // the inbox, in the queue's own folder
     queueTree: (commit) => {                         // the tree is the runner's own: nothing in it is kept

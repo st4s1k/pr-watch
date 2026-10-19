@@ -7,9 +7,9 @@
 // sweep starts from the same release again. state/.docswept (when the last one began),
 // state/.docswept-all (the last that read every page), state/docsweep.json (the dev board's Waiting on the side).
 // Pure: the runner's world comes in as a SweepWorld, the real one in docsweepworld.mjs.
-import { DAY } from './groom.ts'
 import type { SessionEnd } from './session.ts'
 
+export const DAY = 24 * 3600                        // seconds between two sweeps
 export const WEEK = 7 * DAY                         // seconds between two sweeps of every page
 
 export type Releases = { from: string; upto: string }   // the newest release at the last sweep and now ('' none)

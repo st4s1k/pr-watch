@@ -1,4 +1,4 @@
-// /progress's "Needs your answer" (specs/progress-format.txt): the daily groom's questions, then what is parked in PR
+// /progress's "Needs your answer" (specs/progress-format.txt): the groom's questions, then what is parked in PR
 // Watch's WORK.md and in the tools' work.md; each its question, then its proof.
 import type { BoardData, Parked } from '../model.ts'
 import { plain, short } from './text.ts'

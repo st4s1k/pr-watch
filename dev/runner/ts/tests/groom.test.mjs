@@ -1,67 +1,144 @@
-// The daily groom session (runner/ts/groom.ts) on a made-up world: the feature runner only, once a day, marked as
-// begun before its session, its record afresh, its two queue.log lines, even when the session did not finish (its drops
-// reach every queue, the tools' too, through the runners' inboxes); its task names the runner's folders. The bash side:
-// devboard/tests/test_groomday.py. Run by node's own test runner (devboard/check.sh runner):
+// The groom after an add (runner/ts/groom.ts) on a made-up world with its wants and lock in memory: one session per
+// add (two adds in one call, one session), none when nothing is wanted or the lock is held (the wants kept), one more
+// for an add made during the session, never two at once; its record afresh and its two queue.log lines even when the
+// session did not finish; the task of each scope names its own lists. The bash side: devboard/tests/test_groomday.py.
+// Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DAY, groomDay, groomPrompt } from '../groom.ts'
+import { groomOn, groomPrompt, startedBy } from '../groom.ts'
 
-// A made-up world: the lane, the seconds since the last groom (null: never), the session's result; each step it took,
-// in order
-function world({ lane = '', ago = null, result = 'READY groom' } = {}) {
+// A made-up world: its scope, the wants kept, the lock, the session's result; each step it took, in order. during: a
+// function the session calls (an add made meanwhile)
+function world({ scope = 'queues', result = 'READY groom', locked = false, during = null, cut = {} } = {}) {
   const w = {
-    t: '/t', repo: '/r', lane, steps: [],
-    groomedAgo: () => ago,
+    t: '/t', repo: '/r', scope, steps: [], wants: [], locked, running: 0, tasks: [],
+    want: (lines) => w.wants.push(...lines),
+    wanted: () => [...w.wants],
+    take: () => w.wants.splice(0),
+    lock: () => (w.locked ? false : (w.locked = true)),
+    unlock: () => {
+      w.locked = false
+    },
     groomed: () => w.steps.push('groomed'),
     begin: () => w.steps.push('begin'),
     summary: () => '1 dropped: Old (tools: shipped in abc1234) · 0 asked',
     session: async (task, label) => {
+      w.running++
+      assert.equal(w.running, 1, 'two sessions at once')
       w.steps.push(`session ${label}`)
-      w.task = task
-      return { result, answer: '/t/sessions/x-groom.txt', limited: false, offline: false }
+      w.tasks.push(task)
+      during?.(w)
+      await Promise.resolve()
+      w.running--
+      return { result, answer: '/t/sessions/x-groom.txt', limited: false, offline: false, ...cut }
     },
     say: (line) => w.steps.push(`say ${line}`),
   }
   return w
 }
 
-test('never groomed: marked first, its record afresh, one groom session, what it did said', async () => {
+test('one add to Bugs: one session, its record afresh, what started it and what it did said', async () => {
   const w = world()
-  assert.equal(await groomDay(w), true)
-  assert.deepEqual(w.steps, ['groomed', 'begin', 'say groom: the daily look for what shipped or is there twice',
-    'session groom', 'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
-  assert.equal(w.task, groomPrompt('/t', '/r'))
+  assert.equal(await groomOn(w, 'Bugs', ['A bug.']), 1)
+  assert.deepEqual(w.steps, ['groomed', 'begin', 'say groom: 1 added to Bugs', 'session groom',
+    'say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
+  assert.equal(w.tasks[0], groomPrompt('/t', '/r', 'queues', ['A bug.']))
+  assert.deepEqual(w.wants, [])
+  assert.equal(w.locked, false)
 })
 
-test('a groom session that did not finish: what it did is still said', async () => {
+test('two adds in one call: one session naming both', async () => {
+  const w = world()
+  assert.equal(await groomOn(w, 'Queue', ['One.', 'Two.']), 1)
+  assert.ok(w.steps.includes('say groom: 2 added to the Queue'))
+  assert.match(w.tasks[0], /New: "One\."; "Two\."\./)
+})
+
+test('nothing added and nothing wanted: no session, no lock kept', async () => {
+  const w = world()
+  assert.equal(await groomOn(w, 'Bugs', []), 0)
+  assert.deepEqual(w.steps, [])
+  assert.equal(w.locked, false)
+})
+
+test('nothing added but something wanted before: that runs', async () => {
+  const w = world()
+  w.wants.push('Queue\tLeft by the other runner.')
+  assert.equal(await groomOn(w, 'Bugs', []), 1)
+  assert.ok(w.steps.includes('say groom: 1 added to the Queue'))
+})
+
+test('the lock held: no session, the wants kept for the holder', async () => {
+  const w = world({ locked: true })
+  assert.equal(await groomOn(w, 'Bugs', ['A bug.']), 0)
+  assert.deepEqual(w.steps, [])
+  assert.deepEqual(w.wants, ['Bugs\tA bug.'])
+  assert.equal(w.locked, true)
+})
+
+test('an add made during the session: one more session after it, never two at once', async () => {
+  let once = true
+  const w = world({ during: (x) => {
+    if (once) x.want(['Bugs\tMeanwhile.'])
+    once = false
+  } })
+  assert.equal(await groomOn(w, 'Queue', ['First.']), 2)
+  assert.equal(w.steps.filter((s) => s === 'session groom').length, 2)
+  assert.ok(w.steps.includes('say groom: 1 added to Bugs'))
+  assert.match(w.tasks[1], /New: "Meanwhile\."\./)
+  assert.deepEqual(w.wants, [])
+})
+
+test('a groom session that did not finish: what it did is still said, the lock let go', async () => {
   const w = world({ result: 'FAILED groom · no network' })
-  await groomDay(w)
+  await groomOn(w, 'Bugs', ['A bug.'])
   assert.deepEqual(w.steps.slice(-1), ['say groom: 1 dropped: Old (tools: shipped in abc1234) · 0 asked'])
+  assert.equal(w.locked, false)
 })
 
-test('once a day: a groom 23 h ago does not run again, one 25 h ago does, and one a day ago does', async () => {
-  const hours = 3600
-  const within = world({ ago: 23 * hours })
-  assert.equal(await groomDay(within), false)
-  assert.deepEqual(within.steps, [])
-  assert.equal(await groomDay(world({ ago: 25 * hours })), true)
-  assert.equal(await groomDay(world({ ago: DAY })), true)
-  assert.equal(DAY, 24 * hours)
-})
-
-test('the bug runner and the tools runner never groom', async () => {
-  for (const lane of ['bugs', 'tools']) {
-    const w = world({ lane })
-    assert.equal(await groomDay(w), false)
-    assert.deepEqual(w.steps, [])
+test('a session cut by the usage limit or the network: its lines wanted again, the lock let go, no loop', async () => {
+  for (const cut of [{ limited: true }, { offline: true }]) {
+    const w = world({ cut })
+    assert.equal(await groomOn(w, 'Bugs', ['A bug.']), 0)
+    assert.equal(w.steps.filter((s) => s === 'session groom').length, 1)
+    assert.deepEqual(w.wants, ['Bugs\tA bug.'])
+    assert.equal(w.locked, false)
   }
 })
 
-test("the groom's task names the lists, the runner's folders and the one last line", () => {
-  const task = groomPrompt('/t', '/r')
-  assert.match(task, /git -C \/r show origin\/main:WORK\.md\), the inbox's pending items \(\/t\/inbox\/\*\.item, /)
-  assert.match(task, /the dev tools' own queue \(git -C \/t show origin\/main:\.\/work\.md, its "## Queue \(in order\)"; \/t\/inbox\/tools\/\*\.item\)/)
-  assert.match(task, /Drop only what you prove: \/t\/runner\/groom\.py drop <queue\|bugs\|waiting\|tools> /)
+test('a session that throws: the lock let go', async () => {
+  const w = world({ during: () => {
+    throw new Error('boom')
+  } })
+  await assert.rejects(groomOn(w, 'Bugs', ['A bug.']), /boom/)
+  assert.equal(w.locked, false)
+})
+
+test('what started it: each list once, in the order first seen', () => {
+  assert.equal(startedBy(['Bugs\ta', 'Bugs\tb']), '2 added to Bugs')
+  assert.equal(startedBy(['Queue\ta', 'Bugs\tb', 'Bugs\tc']), '1 added to the Queue, 2 to Bugs')
+  assert.equal(startedBy(['tools\ta']), "1 added to the tools' queue")
+})
+
+test("the tools' groom: says its own list, and its task names work.md and the tools' inbox, never WORK.md", async () => {
+  const w = world({ scope: 'tools' })
+  await groomOn(w, 'tools', ['A tool.'])
+  assert.ok(w.steps.includes("say groom: 1 added to the tools' queue"))
+  const task = w.tasks[0]
+  assert.match(task, /git -C \/t show origin\/main:\.\/work\.md/)
+  assert.match(task, /\/t\/inbox\/tools\/\*\.item/)
+  assert.match(task, /groom\.py drop tools /)
+  assert.ok(!task.includes('WORK.md'))
+})
+
+test("the queues' task names the lists, the decisions, the new titles and the one last line", () => {
+  const task = groomPrompt('/t', '/r', 'queues', ['New bug.'])
+  assert.match(task, /New: "New bug\."\./)
+  assert.match(task, /git -C \/r show origin\/main:WORK\.md\) and the inbox's pending items \(\/t\/inbox\/\*\.item, /)
+  assert.match(task, /against DECISIONS\.md \(git -C \/r show origin\/main:DECISIONS\.md/)
+  assert.match(task, /git -C \/r log -5 -p origin\/main -- DECISIONS\.md/)
+  assert.match(task, /proven: \/t\/runner\/groom\.py drop <queue\|bugs\|waiting> /)
+  assert.ok(!task.includes('Once a day'))
   assert.match(task, /End with exactly one last line: READY groom, or FAILED groom · <why>\.$/)
 })

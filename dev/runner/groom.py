@@ -17,13 +17,15 @@ item goes after the ones of its own size and kind.
                                             written as a bullet ("- **title** ...") is numbered first. Prints each
                                             move, "<from> → <to> <title>", and each item numbered, "numbered (it was a
                                             bullet): <title>"
-  groom.py begin                            the daily groom session starts: state/groom.json afresh
+  groom.py begin <queues|tools>             a groom session starts (after an item is added): that scope's part of
+                                            state/groom.json afresh, the other scope's kept. queues: queue, bugs and
+                                            waiting; tools: tools
   groom.py drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs
                                             and waiting (PR Watch's WORK.md) and tools (dev/work.md) through the
                                             runners' inboxes, a remove-groom-*.txt the runner applies at its next
                                             look (a name taken gets a number; the tools': inbox/tools/)
   groom.py ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
-  groom.py summary                          what that session did, in one line for queue.log
+  groom.py summary <queues|tools>           what that scope's session did, in one line for queue.log
 
 state/groom.json: {"at": ISO, "dropped": [{list, title, why}], "asks": [{list, title, why}]}."""
 import datetime
@@ -42,6 +44,7 @@ RECORD = paths.state("groom.json")
 WORK_MD = os.path.join(paths.ROOT, "work.md")
 REPO = paths.REPO
 LISTS = ("queue", "bugs", "waiting", "tools")
+SCOPES = {"queues": ("queue", "bugs", "waiting"), "tools": ("tools",)}   # the lists one groom session looks at
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
 FIRST = ("behaviour", "feature", "polish")              # the kinds that go first in PR Watch's own lists (the
                                                         # maintainer, 2026-10-15); the tools' work.md: size, then kind
@@ -203,8 +206,18 @@ def note(kind, lane, title, why):
     records.append(RECORD, EMPTY, kind, {"list": lane, "title": title.rstrip("."), "why": why})
 
 
-def summary():
+def begin(scope):
+    """The record afresh for <scope>'s lists: the other scope's entries stay (its session may be running)."""
+    def fresh(r):                                       # under the records lock: the other scope's session may write
+        r["at"] = datetime.datetime.now().isoformat(timespec="seconds")
+        for kind in ("dropped", "asks"):
+            r[kind] = [x for x in r.get(kind, []) if x["list"] not in SCOPES[scope]]
+    records.update(RECORD, EMPTY, fresh)
+
+
+def summary(scope):
     r = load()
+    r = {k: [x for x in r[k] if x["list"] in SCOPES[scope]] for k in ("dropped", "asks")}
     said = lambda xs: "; ".join(f"{x['title']} ({x['list']}: {x['why']})" for x in xs)
     return (f"{len(r['dropped'])} dropped" + (f": {said(r['dropped'])}" if r["dropped"] else "")
             + f" · {len(r['asks'])} asked" + (f": {said(r['asks'])}" if r["asks"] else ""))
@@ -214,14 +227,14 @@ def main(args):
     if args[:1] == ["sort"] and len(args) >= 3 and all(a in ("queue", "bugs") for a in args[2:]):
         for line in sort(args[1], args[2:]):
             print(line)
-    elif args == ["begin"]:
-        save({"at": datetime.datetime.now().isoformat(timespec="seconds"), "dropped": [], "asks": []})
+    elif args[:1] == ["begin"] and len(args) == 2 and args[1] in SCOPES:
+        begin(args[1])
     elif args[:1] == ["drop"] and len(args) == 4 and args[1] in LISTS:
         drop(*args[1:])
     elif args[:1] == ["ask"] and len(args) == 4 and args[1] in LISTS:
         note("asks", args[1], find(args[1], args[2]) or args[2], args[3])
-    elif args == ["summary"]:
-        print(summary())
+    elif args[:1] == ["summary"] and len(args) == 2 and args[1] in SCOPES:
+        print(summary(args[1]))
     else:
         sys.exit(__doc__)
 

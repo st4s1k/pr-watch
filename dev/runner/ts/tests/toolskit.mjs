@@ -14,7 +14,7 @@ export function toolsKit() {
   }
   const w = {
     t: T, wt: WT, stop: STOP,
-    steps: [], said: [], flights: [], tasks: [], opts: [], slept: 0,
+    steps: [], said: [], grooms: [], flights: [], tasks: [], opts: [], slept: 0,
     plan: 'THE PLAN',                                // what a plan file holds when read
     items: [],                                       // the first item at each look, its title or { title, text } (a
                                                      // title alone: its text too); none left: STOP comes
@@ -67,6 +67,7 @@ export function toolsKit() {
     gate: () => w.gates.shift() ?? true,
     lock: () => w.locks.shift() ?? '',
     gateFile: () => w.gateFiles.shift() ?? '',
+    groom: async (added) => w.grooms.push(added),    // the groom after an add: each call's titles
     flight: (args) => w.flights.push(args.join(' ')),
     session: async (task, label, opts = {}) => {
       step(`session ${label}`)

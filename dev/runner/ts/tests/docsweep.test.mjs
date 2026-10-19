@@ -6,8 +6,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { DAY } from '../groom.ts'
-import { docsDay, sweepPrompt, WEEK } from '../docsweep.ts'
+import { DAY, docsDay, sweepPrompt, WEEK } from '../docsweep.ts'
 
 // A made-up world: the lane, the seconds since the last sweep and the last of every page (null: never), the releases
 // begin finds, the session's result; each step it took, in order

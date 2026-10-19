@@ -1,9 +1,10 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
 // "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (dev/work.md, as main has
 // it on GitHub) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes
-// main when it can (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the tools' inbox (inbox/tools/: items and
-// removals, a groom's drop, a doctor's item) put in work.md and work.md put in order (runner/groom.py), pushed to main
-// alone; then its first item: a fresh worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
+// main when it can (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the tools' inbox
+// (inbox/tools/: items and removals, a groom's drop, a doctor's item) put in work.md and work.md put in order
+// (runner/groom.py), pushed to main alone, then the groom after an add (groom.ts); then its first item: a fresh
+// worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
 // a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
 // settings; plan.ts), then toolsland.ts's check, landing or park. With the lane's cloud setting on, a cloud session
 // builds it instead (cloud.ts): its branch taken into the worktree, then the same check, landing or park.
@@ -20,6 +21,7 @@ import { nap, ready } from './waits.ts'
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
 export type ToolsWorld = LandWorld & PassWorld & InboxWorld & Pick<PlanWorld, 'planFile'> & CloudWorld & {
+  groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (groom.ts)
   firstItem(): { title: string; text: string }      // the first item of work.md's Queue on main (fetched first): its
                                                     // title and its whole text (tools-work.py first, text); both ''
                                                     // when none
@@ -58,15 +60,21 @@ export const planPrompt = (prompt: string, wt: string, branch: string, head: str
 
 // The tools' inbox put in work.md and work.md kept in the queue rule's order, in a worktree at main, as the feature
 // runner does its WORK.md (inbox.ts); the change pushed to main alone, its inbox files moved to done once it is there.
-// A push that main overtook: tried again at the next pass
-export function groomTools(w: ToolsWorld) {
+// A push that main overtook: tried again at the next pass. The titles added, once they are on main (the groom looks at
+// them); none when nothing changed or the push lost
+export function groomTools(w: ToolsWorld): string[] {
   w.fetch()
   const base = w.mainSha()
   const taken = applyInbox(w, base, 'work.md')
-  if (taken.commit === base) return w.dropTree('')
-  if (pushTools(w)) w.takeInbox(taken.files)
-  else w.say("  the tools' queue change waits: main moved under it; again at the next pass")
+  let added: string[] = []
+  if (taken.commit !== base) {
+    if (pushTools(w)) {
+      w.takeInbox(taken.files)
+      added = taken.added
+    } else w.say("  the tools' queue change waits: main moved under it; again at the next pass")
+  }
   w.dropTree('')
+  return added
 }
 
 // A line of work.md's Queue the runner cannot read as an item, said once while it stays (never "empty" while one is
@@ -158,7 +166,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       lock.wait(w)
       continue
     }
-    groomTools(w)
+    await w.groom(groomTools(w))                    // an item added: the groom looks at the queue
     const { title: item, text } = w.firstItem()
     heard = unreadSaid(w, heard)
     if (!item) {

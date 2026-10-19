@@ -13,7 +13,7 @@ from the top in parts (the item "Move-out: my PRs into a plugin"). Here now, one
   open or fixed.
 - `findingtitle.py`: a private review's finding's title, at most 8 words, the words its row on the card shows.
 - `ticketchange.py`: the ticket a private review read and its story, as a print of their text and comments, and
-  what changed in Jira since ("API-4816 edited"): the mark that makes the review out of date and queues a recheck.
+  what changed in Jira since ("ABC-123 edited"): the mark that makes the review out of date and queues a recheck.
 - `refschange.py`: the reference-repo files a private review read, and which of them a repo's main changed since
   ("architecture changed"): the mark that makes the review out of date and queues a short pass on the change.
 - `ready.py`: when a PR of yours is ready on its head (seven points), else each point missing in a few words with
@@ -58,7 +58,7 @@ the api when their callers (the private review's record and passes) move in.
 | `last_id(record)` | the highest number of a record's finding ids, open or fixed (`f2`: 2; none: 0) | `bin/selfreview.py`, `bin/localreview.py` |
 | `TITLE_FILE_PART`, `title_fields(item, before)` | the findings file's part on a finding's title; the title the record keeps (none given: the earlier one's) | `bin/selfreview.py` |
 | `ticket_prints(host, site, keys)`, `ticket_snapshot(host, site, key, at)` | the print of each ticket (its text, its comments), one Jira search per 100 (a key gone: each alone); the record's print of a ticket and its story, or None | `bin/selfticket.py`, `bin/selfstart.py` |
-| `ticket_changes(read, now)` | what changed since the print: `"API-4816 edited, API-4800 new comment"`, or `""` | `bin/selfticket.py` |
+| `ticket_changes(read, now)` | what changed since the print: `"ABC-123 edited, ABC-100 new comment"`, or `""` | `bin/selfticket.py` |
 | `ticket_marked`, `ticket_words`, `ticket_unqueued`, `ticket_spent`, `reads_ticket`, `ticket_fields` | the review out of date for its ticket; the card's words; no recheck queued for the mark yet; its recheck ended with no new print (one more); a pass that reads the ticket; the record's print and mark after a pass | `bin/selfreview.py`, `bin/selfnews.py`, `dashboard/mine.py`, `bin/selfstart.py` |
 | `TICKET_CHANGED`, `TICKET_READ`, `TICKET_REREAD`, `TICKET_CHANGED_LINE` | the record's mark and print, the start file's read again, self-start's line | `bin/selfticket.py`, `bin/selfreview.py`, `bin/selfstart.py` |
 | `refs_changes(read, tips, changed)`, `refs_say(repos)` | the repos with a read file changed since its commit (`changed` is `refs.changed` on the config); their words, each by its own name: `"architecture changed, platform changed"` | `bin/selfrefs.py` |

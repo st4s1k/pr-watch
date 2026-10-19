@@ -2,7 +2,7 @@
 ticket's story (record READ: {"at", "keys": {key: print}}), each print a short hash of the text (summary and
 description), one of the comments (how many, and each one's id and last edit) and the count; each check's Jira read
 of your PRs' tickets (bin/selfticket.py) compares it with Jira now, and a change marks the review out of date (record
-KEY: {"say": "API-4816 edited", "at", "queued"}). The next check queues one recheck (bin/selfnews.py), which reads the
+KEY: {"say": "ABC-123 edited", "at", "queued"}). The next check queues one recheck (bin/selfnews.py), which reads the
 ticket again first (bin/selfstart.py: REREAD in its start file) and keeps a new print; its end drops the mark.
 
 Jira's search may list only part of a ticket's comments: the count still catches a new one, but an edit of an older
@@ -87,7 +87,7 @@ def snapshot(host: Host, site: str, key: str, at: str) -> Optional[Dict[str, Any
 
 
 def changes(read: Dict[str, Any], now: Dict[str, Print]) -> str:
-    """What changed since the print `read` was taken, per key ("API-4816 edited, API-4800 new comment"), or ""."""
+    """What changed since the print `read` was taken, per key ("ABC-123 edited, ABC-100 new comment"), or ""."""
     said = []
     for key, was in (read.get("keys") or {}).items():
         found = now.get(key)
@@ -108,7 +108,7 @@ def marked(record: Optional[Dict[str, Any]]) -> bool:
 
 
 def words(record: Optional[Dict[str, Any]]) -> Optional[str]:
-    """What changed, for the card ("API-4816 edited"), or None."""
+    """What changed, for the card ("ABC-123 edited"), or None."""
     return ((record or {}).get(KEY) or {}).get("say") or None
 
 

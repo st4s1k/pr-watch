@@ -48,7 +48,7 @@ def rank(finding):
 
 def line(target, finding, kind):
     """One finding: its severity, ID, package (a misconfiguration's or secret's title), the version installed and the
-    one that fixes it, and its target (pom.xml, the image). A part the finding lacks is left out."""
+    one that fixes it, and its target (a lock file, the image). A part the finding lacks is left out."""
     id_key, name_key = KINDS[kind]
     installed, fixed = finding.get("InstalledVersion"), finding.get("FixedVersion")
     versions = f"installed {installed}, " + (f"fixed in {fixed}" if fixed else "no fixed version") if installed else ""

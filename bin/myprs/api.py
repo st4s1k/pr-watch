@@ -60,7 +60,7 @@ REFS_LINE, REFS_ALSO = refschange.LINE, refschange.ALSO
 
 
 def changed_words(record: typing.Optional[typing.Dict[str, typing.Any]]) -> typing.Optional[str]:
-    """What changed since the review, for the card: the ticket's words and the reference repos' ("API-4816 edited,
+    """What changed since the review, for the card: the ticket's words and the reference repos' ("ABC-123 edited,
     architecture changed"), or None."""
     said = [one for one in (ticketchange.words(record), refschange.words(record)) if one]
     return ", ".join(said) or None

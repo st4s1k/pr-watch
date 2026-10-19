@@ -101,7 +101,7 @@ row, its name after its switch; every phone keeps the row.
 - **The open items.** The review's findings, your teammates' comments, the failing
   checks and a conflict with main, one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a
   check, a hollow red ◆ the conflict), its name (`f1`, `c14701`, `check`, `main`), the severity in a small word, its
-  title, where (*"Limits.java:25"*, *"description"*) and a caret.
+  title, where (*"limits.ts:25"*, *"description"*) and a caret.
 - The title: a finding's own, which the review writes in up to 8 words (*"AC 3 not met: empty cap still
   refused"*); an older finding's first sentence; a comment's first line; a check's name and the test that failed
   (*"build failed: TierUsageIT"*). A long one takes a second line, never cut with "…".
@@ -147,7 +147,7 @@ row, its name after its switch; every phone keeps the row.
   (40 % of its lines or more; measured when a push adds commits, not across a rebase) or a merge commit came since
   the last review (Update branch: it can hold any edit).
 - The review keeps what it read of the ticket and its story. An edit of either, or a new Jira comment on either,
-  makes the review out of date. The card says *"Changed since its private review: API-4816 edited"*. A recheck then
+  makes the review out of date. The card says *"Changed since its private review: ABC-123 edited"*. A recheck then
   starts by itself, with no wait for your pushes. It reads the ticket again first and checks each criterion again.
   This needs My tickets' Jira login.
 - The review also keeps which files of your reference repos it read. A change on their main to one of those files makes
@@ -555,7 +555,7 @@ ever rebases your own PRs.
 
   > Rebased on main a718468 after #72 merged: new head 9f8e7d6 (was 1a2b3c4).<br>
   > The changes are the same; only the base moved.<br>
-  > `mvn -q verify` passed after the rebase.
+  > `make test` passed after the rebase.
 
   Nothing about pr-watch or its settings. The card says *"Rebased on main a718468, patches unchanged, check
   passed · 14:41"*.

@@ -21,7 +21,8 @@
 #               the README pictures (docs/development/make-screenshots.sh); that part is skipped without Google
 #               Chrome
 #   architecture the guard tests: the big files only shrink, gh and the clock through their module, colours in the
-#               tokens, components through ui/api.js, small vendored libraries (no browser)
+#               tokens, components through ui/api.js, small vendored libraries, no repo language or team ticket key
+#               outside the tables (no browser)
 #   components  the dashboard's components in headless Chrome: the gallery in every theme, the Repos list, the
 #               render budgets
 #   harness     the harness itself: nothing left behind, the parallel runner, each sandbox's own ports

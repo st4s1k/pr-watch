@@ -87,8 +87,8 @@ const ciUi = (() => {
   const check = (name, required, more = {}) => Object.assign({name, required, url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`,
     run: "1", at: "2026-10-06T19:42:00Z"}, more);
   const of = (...checks) => ({pr: {repo: "api", number: 199, ci: {state: checks.some(c => c.required) ? "red" : "amber", failing: checks}}, when: () => "19:42"});
-  const reading = {verdict: "infra, not this PR: the Kafka test container crashed as it launched; a re-run should clear it.",
-    details: "- What failed: CreateBrandIntegrationTest never ran: Container startup failed for image apache/kafka-native.\n"
+  const reading = {verdict: "infra, not this PR: the test database container crashed as it launched; a re-run should clear it.",
+    details: "- What failed: the brand tests never ran: their test database's container did not start.\n"
       + "- Why it is not the PR: the PR changes only the chart; main hit the same crash in run 370194.\n"
       + "- Suggestion: nothing to change here. Re-run the failed job.", at: "2026-10-06T19:50:00Z"};
   const said = (shown, name, text) => {                 // your session's word on the check

@@ -245,7 +245,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   children; then the one the title's leading [tag] names, then the one its Jira component names, case ignored; then
   the one repo whose PR Watch clone at origin's main holds a file the title names (`clonefiles.py`: the clone as it
   is, no fetch); else the only repo watched; else the first, and the session checks it and asks you. Each says why
-  ("the title names trading", "trading holds OrderServiceTest.java").
+  ("the title names trading", "trading holds order_service_test.go").
 - The session (`bin/ticketstart.py`): a worktree of PR Watch's clone at origin's main,
   `<state_dir>/checkouts/.dev/<repo>-<STORY>`, its window `pr-watch+dev-<repo>-<STORY>`, its name `<STORY> ·
   Implementing`, the skill `pr-implement`, the model of Settings' "Planning a ticket" (at Build it, "Building a ticket"'s: Acts.switch()), and the guard: its worktree

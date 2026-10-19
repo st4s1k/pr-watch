@@ -16,7 +16,7 @@ keep the staging comes back unstaged; one that conflicts stays in the stash, the
 named. A worktree with a commit of its own, on another branch, in the middle of a merge or a rebase is left as it is
 and told. Its changes wait in a stash entry kept by its sha: the stash list is shared by every worktree of the clone. Never raises: the rebase is done and kept already.
 
-Why: a fix session on team-repo #107 (2026-10-19, API-4814 · Fixing #107) kept commit 1d428fc with h3 staged after PR
+Why: a fix session on team-repo #107 (2026-10-19, `<KEY> · Fixing #107`) kept commit 1d428fc with h3 staged after PR
 Watch rebased the PR to 1778664: nothing moved its worktree or told it, and its push would have undone the rebase.
 
 A push by anyone else moves it the same way (catch_up(), at each check, from the head the cards read): the story's own

@@ -13,7 +13,7 @@ session gets them, as before.
 Why: the maintainer, 2026-10-16, on a story whose implementing session fixed #107 to #111 while it built the next
 subtask, and missed the maintainer's answer: "right now they all send prfix to the implementation session, not each
 own's sessions", "this happens in automatic flow, when a whole ticket implements itself", "name sessions something
-explicit, like review-API-4818 (the subtask), or give it a better prefix I don't care but this is the idea", and
+explicit, like review-<subtask key> (the subtask), or give it a better prefix I don't care but this is the idea", and
 "implementation just has to delegate better".
 """
 import os

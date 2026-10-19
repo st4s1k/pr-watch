@@ -100,38 +100,38 @@ const mineGroups = (() => {
     others: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
   const stuck = since => ({kind: "stuck", who: "API-12", since: ago(since)});
   const one = {repo: "api", number: 195, current: true, ci: {state: "green", passed: 10, failing: []}, review: {previousHead: "4b7baf4",
-    findings: [f("f1", "critical", "AC 3 is not met: an empty limit is still refused. More words.", "src/Limits.java", 25),
-      f("f2", "critical", "AC 5 is partly met. A bad default skips the sport, but its log line lacks the code.", "src/OrderHandler.java", 57,
+    findings: [f("f1", "critical", "AC 3 is not met: an empty limit is still refused. More words.", "src/limits.ts", 25),
+      f("f2", "critical", "AC 5 is partly met. A bad default skips the sport, but its log line lacks the code.", "src/order_handler.py", 57,
         {title: "AC 5 partly met: the log lacks its code"}),
       f("f3", "minor", "The text marks AC 3 as not in this PR but says nothing of AC 5.", null, null,
         {where: "description", since: "new", title: "The description says nothing of AC 5"}),
       f("f4", "minor", "Item 2 says the refusal names the limit. That holds only when one rule fails.", null, null,
         {where: "description", since: "new", title: "“The refusal names the limit” holds only sometimes"}),
-      f("f5", "major", "The retry never stops.", "src/Retry.java", 9, {mark: "fixed"}),
-      f("f6", "minor", "A name is unclear.", "src/Name.java", 3, {mark: "not relevant"})]},
+      f("f5", "major", "The retry never stops.", "src/retry.go", 9, {mark: "fixed"}),
+      f("f6", "minor", "A name is unclear.", "src/name.rs", 3, {mark: "not relevant"})]},
     thread: {tell: tell({state: "started", also: [{session: "s3", name: "API-7-api"}, {session: "s4", name: "API-9-api"}]}),
       owners: {f1: stuck(49), f2: stuck(49), f3: stuck(49), f4: stuck(22)}}};
   const three = {repo: "api", number: 194, current: true, ci: {state: "red", passed: 9, failing: [{name: "build (ubuntu-latest)", required: true,
       found: {verdict: "Flaky: fix the test's wait.", details: "- What failed: `TierUsageIT` timed out", failingTest: "TierUsageIT"}}]},
-    review: {findings: [f("f1", "major", "Assignments that end today are dropped.", "src/TierUsage.java", 30, {mark: "fixed"}),
+    review: {findings: [f("f1", "major", "Assignments that end today are dropped.", "src/tier_usage.py", 30, {mark: "fixed"}),
       f("f2", "major", "Assignments that start tomorrow are not counted: the window query stops at the end of today, so a tier's usage misses them.",
-        "src/TierUsage.java", 41, {title: "Assignments that start tomorrow are not counted"})]},
-    fromReviewers: {threads: [{id: "PRRT_1", label: "c14701", path: "src/UsageQuery.java", line: 88, by: "lena", url: "#",
+        "src/tier_usage.py", 41, {title: "Assignments that start tomorrow are not counted"})]},
+    fromReviewers: {threads: [{id: "PRRT_1", label: "c14701", path: "src/usage_query.go", line: 88, by: "lena", url: "#",
       comments: [{by: "lena", text: "Why not reuse the existing window query?", at: ago(30)}]}], changesRequested: []},
     thread: {tell: tell({number: 194, name: "API-7-api", told: {at: ago(3), status: "delivered"}}),
       owners: {f2: {kind: "on it", who: "API-7", since: ago(3)}, c14701: {kind: "on it", who: "API-7", since: ago(3)}}}};
   const running = {repo: "api", number: 196, current: false, background: {phase: "reviewing", startedAt: ago(4)},   // its findings wait for it
-    review: {findings: [f("f1", "major", "The retry never stops.", "src/Retry.java", 9)]}, thread: null,
-    fromReviewers: {threads: [{id: "PRRT_2", label: "c14702", path: "src/Retry.java", line: 9, by: "lena", url: "#",
+    review: {findings: [f("f1", "major", "The retry never stops.", "src/retry.go", 9)]}, thread: null,
+    fromReviewers: {threads: [{id: "PRRT_2", label: "c14702", path: "src/retry.go", line: 9, by: "lena", url: "#",
       comments: [{by: "lena", text: "Should this back off between tries?", at: ago(12)}]}], changesRequested: []}};
   const clean = {repo: "api", number: 197, current: true, reviewDecision: "APPROVED", ci: {state: "green", passed: 10, failing: []}, thread: null,
-    review: {findings: [f("f1", "major", "The retry never stops.", "src/Retry.java", 9, {mark: "fixed"}),
-      f("f2", "minor", "A name is unclear.", "src/Name.java", 3, {mark: "not relevant"})]}};
+    review: {findings: [f("f1", "major", "The retry never stops.", "src/retry.go", 9, {mark: "fixed"}),
+      f("f2", "minor", "A name is unclear.", "src/name.rs", 3, {mark: "not relevant"})]}};
   const conflict = {repo: "api", number: 12, current: true, behindMain: {branch: "main", conflicts: true, main: "abc1234"},
-    conflict: {files: ["src/Orders.java", "src/Limits.java"]}, ci: {state: "red", passed: 4, failing: [{name: "lint", required: false}]},
-    review: {findings: [f("f1", "major", "The timeout is not passed on.", "src/Client.java", 12)]}, thread: null};
+    conflict: {files: ["src/orders.ts", "src/limits.ts"]}, ci: {state: "red", passed: 4, failing: [{name: "lint", required: false}]},
+    review: {findings: [f("f1", "major", "The timeout is not passed on.", "src/client.go", 12)]}, thread: null};
   const handing = {repo: "api", number: 107, current: true, ci: {state: "green", passed: 10, failing: []},   // the story's session handed it
-    review: {findings: [f("f1", "minor", "A name is unclear.", "src/Name.java", 3, {mark: "not relevant"})]},
+    review: {findings: [f("f1", "minor", "A name is unclear.", "src/name.rs", 3, {mark: "not relevant"})]},
     thread: {tell: tell({number: 107, name: "API-14-api", told: {at: ago(5), status: "delivered"}}), owners: {}},
     handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
       at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),

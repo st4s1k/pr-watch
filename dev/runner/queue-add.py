@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(T, "runner"))
 import groom  # noqa: E402   the list's order: the runner's and this, one function
 import paths  # noqa: E402
 import queuefile  # noqa: E402
+import stringscrub  # noqa: E402
 DEV = paths.work("dev")
 
 
@@ -67,37 +68,9 @@ def flakes_parked():
     return any("**" + t in x for t in PARK_UNTIL for x in texts)
 
 
-STRINGS_SH = os.path.join(paths.REPO, "tests", "strings.sh")
-
-
-def strings_pattern():
-    """The pattern of tests/strings.sh, the check the commit hook and the suite run: read from it, so the two never differ."""
-    try:
-        with open(STRINGS_SH) as f:
-            return next((m.group(1) for m in map(lambda l: re.search(r'git grep \$mode -n -i -E "([^"]+)"', l), f) if m), None)
-    except OSError:
-        return None
-
-
 def scrub(text):
-    """(text, how many): the strings of that check put out of the item, as it lands in WORK.md, which the check reads
-    (2026-10-06: queued items quoting a repo's name failed a suite; 2026-10-19: the bug runner's queue commit was refused
-    for a home path and a team repo's name and it sat idle two days). A home path becomes ~, a team repo "team-repo"."""
-    found = strings_pattern()
-    if not found:
-        return text, 0
-    text, count = re.subn(r"/Users/[^/\s`'\"]+", "~", text)    # a home path whatever the user, before the words are looked at
-    done = 0
-
-    def mark(m):                                          # the pattern's edges (the bare user id's) stay as they were
-        nonlocal done
-        done += 1
-        word = m.group(0)
-        lead = len(word) - len(word.lstrip("()[]{},;:. '\"/-"))
-        tail = len(word) - len(word.rstrip("()[]{},;:. '\"/-"))
-        return word[:lead] + ("…" if re.search(r"\d", word) else "team-repo") + word[len(word) - tail:]
-    text = re.sub(found, mark, text, flags=re.I | re.M)
-    return text, count + done
+    """(text, how many): stringscrub.scrub on this clone's tests/strings.sh."""
+    return stringscrub.scrub(text, paths.REPO)
 
 
 def with_record(name, text):
@@ -120,7 +93,7 @@ def main():
         sys.exit(f"not queued: {why}")
     text, scrubbed = scrub(with_record(name, text))
     if scrubbed:
-        print(f"scrubbed {scrubbed} personal or company string{'s' if scrubbed != 1 else ''} (tests/run.sh's check)")
+        print(stringscrub.said(scrubbed))
     if queuefile.unconfirmed(text) and "--force" not in sys.argv:
         sys.exit("not queued: a visible or behavioural item needs the maintainer's yes first: show a mockup or three lines "
                  "of what they will see, then add a line Confirmed: \"<their words>\" (memory settle-before-queue; "

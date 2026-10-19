@@ -27,3 +27,8 @@ Same rule for my own questions (2026-10-15, on the ticket-states spec): "Does yo
 hear about them". A fact Jira, GitHub or the logs hold is read there (jira-ticket's credentials, the project's
 statuses and its changelog), and a number nobody measured is never offered as a question: measure it or leave it out.
 Check a spec or a subagent's questions before relaying them.
+
+Again 2026-10-19 (#108/#109 rebase): I asked "which session owns #109's move?" twice. [[github-side-split]] answers it:
+PR Watch skipped the PR → the session that can rebase does it. The maintainer: "is that decision a coin flip, why do
+you keep asking me?" Before any "which session / who does it" question, check the split and the sessions' rights,
+then decide and send the order myself.

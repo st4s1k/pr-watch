@@ -12,7 +12,7 @@
 - [Auto-rebase: tell on ship](autorebase-tell-on-ship.md) — report the release of 'My PRs rebase themselves' to the maintainer
 - [Open questions](open-questions.md) — unanswered maintainer decisions from 2026-10-01 (Send to session mockup, Layout button, …)
 - [Automate repeats](automate-repeats.md) — automate what can be; AI only where strictly necessary; twice by hand → a script
-- [Clean code owner](clean-code-owner.md) — Claude keeps pr-watch and the dev board modular/SOLID; board = TypeScript + TSX components, files ≤300 lines
+- [Clean code owner](clean-code-owner.md) — Claude keeps pr-watch and the dev board modular/SOLID; board = TypeScript + TSX components, files ≤300 lines; boy-scout rule on every change
 - [Observer during live use](observer-during-live-use.md) — when the maintainer works PRs via channels: watch and queue fixes, never act in channels
 - [Clear-session reminder](clear-session-reminder.md) — past 15 MB: save progress to resume-here.md/memory, then suggest /clear
 - [No rushed deletes](no-rushed-deletes.md) — delete only on the maintainer's word; then outright, no backup folders (git is the backup)
@@ -46,7 +46,7 @@
 - [Own choice is not a default](own-choice-not-default.md) — the maintainer's settings (Opus everywhere) are theirs; new installs follow the machine's Claude Code
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
 - [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"
-- [Sessions report to dev](sessions-report-to-dev.md) — problems flow review > ticket session > pr-watch-dev; a review's settled by all three at once
+- [Sessions report to dev](sessions-report-to-dev.md) — chain review/fix > story session > dev, both ways; each knows one level up and one down; reviews are out of my reach
 - [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is groom.py's
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
@@ -69,3 +69,9 @@
 - [Sidebar is narrow](sidebar-narrow.md) — on the dev board "compact" means narrow: stack lines, stay within ~80 columns
 - [Cloud group](cloud-group.md) — cloud builds go in the claude.ai group "pr-watch-cloud"; --cloud cannot file them, the maintainer does
 - [Chat tools per part](chat-tools-per-part.md) — a part with a chat gives its session app tools for its values; autofill, few controls
+- [App icon stays](app-icon-stays.md) — PR glyph on blue-to-teal stays (2026-10-19); no new icon proposals
+- [Workaround, not wait](workaround-not-wait.md) — a PR Watch bug blocking job work gets a temporary way through at once; the fix is queued too
+- [Check the queue before queuing](check-queue-before-queuing.md) — grep queue/bugs/inbox for overlap first, fold into items on the same code; general fix first; change items by remove+add
+- [Tech-agnostic](tech-agnostic.md) — PR Watch assumes no repo language/build tool/framework; only Git, GitHub, Jira, Claude Code, tmux, macOS; tables per tool
+- [Items by title](items-by-title.md) — name items by a short title, never "inbox item 21"
+- [Dev gives no orders on session work](dev-no-orders-on-session-work.md) — I reach only the story session; PR steps are its fix session's via change

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the conflict pass's tool list
+
+- **Fixed** Nothing changes for you, only a test. `test_conflicts` failed since v1.177.2 because it still imported
+  `gitreads` from `bin/`, where it no longer lives. It now reads git's lists through `guard.api`, and the list
+  check also expects the `grep`, `rg` and `find` searches the pass is allowed.
+
 ## v1.192.4 · 2026-10-19
 
 ### Fixed a failing test of the Python cache in the ticket order

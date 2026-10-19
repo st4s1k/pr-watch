@@ -2992,10 +2992,15 @@ shipped is in `CHANGELOG.md`.
   Then: "everything needs to be documented and explained with screenshots, well structured docs ... walkthrough is
   one thing, good documentation is another".
 - **The README fits on one screen, under 400 words; a task goes on How do I… (`docs/using/how-do-i/`).** The README
-  has the title and one line, the themes picture, five lines on what PR Watch does, Install in 3 steps, the first run,
-  the docs list and the coffee line. A task is one or two lines on How do I…, under its heading, with a link to the
-  page that tells the rest; its details go on that page, never in the README.
-  Why: the maintainer, 2026-10-12, on the README's table: "readme doesn't look friendly at all so much text".
+  has the title and one line, the main page in Spring Night as its picture, what PR Watch is in two sentences, what
+  it does in five short groups (Watch, Review, My PRs, My tickets, Everywhere), Install in 3 steps, the first run, a
+  part for developers, the docs list and the coffee line. The themes picture lives on docs/using/themes. A task is one
+  or two lines on How do I…, under its heading, with a link to the page that tells the rest; its details go on that
+  page, never in the README.
+  Why: the maintainer, 2026-10-12, on the README's table: "readme doesn't look friendly at all so much text". Then,
+  2026-10-19: "more informative about what this app actually is but in an eloquent compact form", the themes grid
+  "should live somewhere in docs, not on the main screen", "a nice theme there like spring night just showcasing the
+  main page of the app, like a first glance".
 - **README pictures are retaken at every release, by `bin/release.sh`** (`docs/development/make-theme-preview.sh`
   and `docs/development/make-screenshots.sh`, from the test fixtures, with the version being released in the
   header); the ones that changed go into the release commit, each in the folder of the doc that shows it. Not per

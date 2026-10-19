@@ -24,7 +24,8 @@ chip is not green. Back to [Using the dashboard](../README.md) · the [README](.
 - `bin/pr-watch-ctl.sh report "<what went wrong>"` adds one: a warning, from **reported by** the Claude session
   that ran it (else **a terminal**), never a notification; `--pr web 77` names and links that PR, `--detail <text>`
   adds what it printed. It prints the record's id. The review sessions and the pr-review and jira-ticket skills
-  report a PR Watch problem this way, with no question to anyone.
+  report a PR Watch problem this way, with no question to anyone. A private review's report also reaches its story's
+  session as one message, and no session above it.
 
 What goes there: a check that failed, GitHub down, `gh` logged in as someone else; an update, an update check or a
 reference-repo fetch that failed; a Settings save or a watcher that would not load; a background review that did not

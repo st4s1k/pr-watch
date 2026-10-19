@@ -2,7 +2,9 @@
 plain list, kept in <state_dir>/instructions/list.json and written whole under its lock: {"items": [{"id", "where":
 "" for every repo or a watched repo's name, "kind": "file" | "skill" | "text", "value"}]}, in the order you added
 them. A file is a path on the Mac, read fresh at each start; a skill is one installed in ~/.claude/skills; a text is
-kept beside the list as <name>.md (no long text in config.json), its "value" that name. Each change is a line in
+kept beside the list as <name>.md (no long text in config.json), its "value" that name. A text may carry "reach":
+"story": only the story's session reads it, not the private reviews (extraprompt.py); no "reach" is every session that
+reads your instructions. Each change is a line in
 settings.log, so Activity shows it. The start reads the list through extraprompt.py."""
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ OWN = "pr-implement"                                   # PR Watch's own skill: i
 EVERY = "Every repo"                                   # the word of an instruction for every repo ("where": "")
 NAME = re.compile(r"[^a-z0-9]+")                       # what a text's name leaves out of its first words
 NAME_WORDS = 5                                         # a text's name: its first words, as many
+STORY = "story"                                        # a text's "reach": the story's session alone
 
 
 def home() -> str:
@@ -109,6 +112,17 @@ def checked(asked: dict, repos: Sequence[str], kind: str, at: str | None = None,
     return where, value
 
 
+def reach_of(asked: dict, kind: str, was: str = "") -> str:
+    """A text's reach as asked: STORY or "" (every session that reads it); `was` when not asked. ValueError for another
+    word, or for STORY on a file or a skill."""
+    reach = asked["reach"] if "reach" in asked else was
+    if reach not in ("", STORY):
+        raise ValueError("A text is read by every session or by the story's session only")
+    if reach and kind != "text":
+        raise ValueError("Only a text can be for the story's session alone")
+    return reach
+
+
 def name_for(state_dir: str, text: str, taken: list) -> str:
     """A new text's file name: its first words, made unique ("use-assertj-never-hamcrest", then "-2")."""
     base = NAME.sub("-", " ".join(text.lower().split()[:NAME_WORDS])).strip("-")[:48] or "text"
@@ -121,7 +135,8 @@ def name_for(state_dir: str, text: str, taken: list) -> str:
 
 def said(item: dict) -> str:
     """An instruction in settings.log's words: "file ~/Notes/rules.md (Every repo)"."""
-    return f"{item['kind']} {item['value']} ({item['where'] or EVERY})"
+    only = " for the story's session only" if item.get("reach") == STORY else ""
+    return f"{item['kind']} {item['value']} ({item['where'] or EVERY}){only}"
 
 
 def change(state_dir: str, how: Callable[[list], str]) -> tuple:
@@ -140,17 +155,20 @@ def change(state_dir: str, how: Callable[[list], str]) -> tuple:
 
 
 def add(state_dir: str, asked: dict, repos: Sequence[str], at: str | None = None) -> tuple:
-    """Add a file, a skill or a text ({"kind", "where", "value"}; a text's "value" is its words), at the list's end."""
+    """Add a file, a skill or a text ({"kind", "where", "value", "reach"}; a text's "value" is its words), at the list's
+    end."""
     kind = str(asked.get("kind") or "")
     if kind not in KINDS:
         return 400, {"ok": False, "message": f"No kind {kind!r}: {', '.join(KINDS)}"}
 
     def adding(kept: list) -> str:
         where, value = checked(asked, repos, kind, at)
+        reach = reach_of(asked, kind)
         if kind == "text":
             value, words = name_for(state_dir, value, [one["value"] for one in kept if one["kind"] == "text"]), value
             files.write_text(text_file(state_dir, value), words.rstrip() + "\n")
-        item = {"id": max([one.get("id") or 0 for one in kept] + [0]) + 1, "where": where, "kind": kind, "value": value}
+        item = {"id": max([one.get("id") or 0 for one in kept] + [0]) + 1, "where": where, "kind": kind, "value": value,
+                **({"reach": reach} if reach else {})}
         kept.append(item)
         return said(item) + " added"
     return change(state_dir, adding)
@@ -164,14 +182,19 @@ def found(kept: list, asked: dict) -> dict:
 
 
 def edit(state_dir: str, asked: dict, repos: Sequence[str], at: str | None = None) -> tuple:
-    """Edit one ({"id", "where", "value"}): its kind stays; a text's words are written to its file."""
+    """Edit one ({"id", "where", "value", "reach"}): its kind stays, and its reach unless asked; a text's words are
+    written to its file."""
     def editing(kept: list) -> str:
         item = found(kept, asked)
         where, value = checked(asked, repos, item["kind"], at, was=item["where"])
+        reach = reach_of(asked, item["kind"], item.get("reach") or "")
         if item["kind"] == "text":
             files.write_text(text_file(state_dir, item["value"]), value.rstrip() + "\n")
             value = item["value"]
         item.update(where=where, value=value)
+        item.pop("reach", None)
+        if reach:
+            item["reach"] = reach
         return said(item) + " edited"
     return change(state_dir, editing)
 

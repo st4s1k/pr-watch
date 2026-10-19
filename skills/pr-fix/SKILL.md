@@ -35,7 +35,7 @@ it: the desktop app's folder has a space).
    instead, and name that file in your reply, for your user to post. Without such an answer, post nothing but your
    replies and push notes.
    Merge is PR Watch's (Auto-merge). Behind main, a conflict or Stale main are PR Watch's too (Auto-rebase, Rebase
-   now, the conflict pass): never rebase or merge main yourself.
+   now, the conflict pass): never rebase or merge main yourself, unless a change handed to you asks for the rebase.
 3. **Push only when PR Watch says to.** Its word to push says the PR's Auto-push switch is your user's yes: push
    then, without asking. Until that word, stage your fixes (`git add`) and stop. With Auto-push off they stay staged.
 4. **Answer every message.** Take what PR Watch told you with `$CTL ack $REPO $PR`. A reply or a word on each item
@@ -56,6 +56,13 @@ it: the desktop app's folder has a space).
    card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the
    maintainer, 2026-10-19, on a session whose window said it waited for another session's build and the page said
    nothing: "should be a generalized fix".
+
+## Who you work with
+
+You answer to the story's session: the one your first prompt names ("You answer to <KEY> · Implementing"). It builds
+the rest of the story and hands you this PR's rebase, test run and push. Your problems and questions are for it: say them in your replies on the PR, which PR Watch shows on the PR's card,
+and ask no session above it. A problem with PR Watch itself still goes to `$CTL report`, as the table
+below says.
 
 ## What a rule settles, and the one thing you ask
 

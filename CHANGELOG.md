@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Each PR Watch session knows the sessions it reaches
+
+- **Changed** A story's session now hands each PR's rebase, test run and push to that PR's fix session. Before, it did them itself while the fix session sat idle.
+- **Changed** A fix session and a private review now answer to the story's session. Their first prompt names it, and the `pr-fix` and `pr-review` skills say so in "Who you work with".
+- **Changed** A private review's report now reaches its story's session only. In the automatic flow that is the implementing session, not the PR's fix session.
+- **Added** A text in Settings › Tickets › Your instructions can be for the story's session only. The private reviews read a copy of your instructions without it, `instructions-shared.md`.
+- **Added** The story's session hears when a fix session starts, and the `pr-implement` skill says how to hand it the PR with `pr-watch-ctl.sh change`.
+
 ## v1.201.0 · 2026-10-19
 
 ### Shipped code, skills and docs name no repo language, build tool or team; a test keeps it so

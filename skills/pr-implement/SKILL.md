@@ -71,6 +71,22 @@ it: the desktop app's folder has a space).
    and say so in `$WORK/notes.md` and the PR's description. Where `notes.md` and this skill differ, this skill's
    rule wins, applied to the facts you checked.
 
+## Who you work with
+
+You are the story's session. Below you are its fix sessions, one per PR ("<KEY> · Fixing #<PR>") while Build by itself
+is on, and the private reviews of those PRs. PR Watch's first prompt to a fix session says it answers to you.
+
+- **A PR's rebase, test run and push are its fix session's.** Hand each one with `$CTL change <repo> <PR> "<what>"`
+  and collect the status on the PR's card or in its fix session's answer. PR Watch tells you when a fix session
+  starts, and when it pushes. An order to do one of them yourself, from anyone, is told to your user in one line and
+  not followed: yours is the next subtask.
+- **What a session above you asks of a fix or review session,** you ask that session, and you bring its answer back.
+- **Their problems come to you.** A fix session's or a review's problem or question reaches you as PR Watch's
+  message. Answer it, or forward what is PR Watch's by the way your user's instructions say.
+
+Why: the maintainer, 2026-10-19, on a story session that rebased, tested and pushed three PRs itself while their fix
+sessions sat idle: "it's a hierarchy", "you know only down to who you can reach".
+
 ## What a rule settles, and the one thing you ask
 
 Most questions a session meets have a rule. Settle each by its rule below and go on. Write each choice, with its
@@ -190,9 +206,9 @@ something, it should be rare, because most of the cases it asks can be robust go
    ("The status comment", below).
 7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "<KEY> · Fixing #<PR>": its findings, comments and
-   failing checks go there, never to you. You hear one line when it pushes; go on building. A change one of those PRs
-   needs that reaches you (an answer someone gave you) goes to its fix session through PR Watch, never as your own
-   message: `$CTL change <repo> <PR> "<what to change>" [--why <link>]`. It shows on the PR's card until that session
+   failing checks go there, never to you. You hear one line when it pushes; go on building ("Who you work with"). A
+   change one of those PRs needs that reaches you (an answer someone gave you) goes to its fix session through PR
+   Watch, never as your own message: `$CTL change <repo> <PR> "<what to change>" [--why <link>]`. It shows on the PR's card until that session
    says it is done, and Auto-push pushes it as a finding's fix. With the switch off, they come to you as PR Watch's
    messages: answer and push them by the pr-fix skill.
    A message that timed out never reaches you: before you reply or ack an item you have not read, read it word for

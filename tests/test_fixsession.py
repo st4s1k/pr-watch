@@ -46,6 +46,9 @@ class FixSession(devstart_tests.Setup):
             json.dump({"ABC-120": {"key": "ABC-121", "state": "started", "session": "id-impl", "name": IMPLEMENTING,
                                    "where": "/work/impl"}}, out)
         self.found = [session(IMPLEMENTING, "/work/impl", sid="id-impl")]
+        spawned = mock.patch.object(fixsession.devhands, "spawn")   # a start's line to the story's session: no process
+        spawned.start()
+        self.addCleanup(spawned.stop)
 
     def look(self, folder):
         return {"/work/impl": ("api", devstart_tests.RETRY)}.get(folder) or super().look(folder)
@@ -82,6 +85,24 @@ class FixSession(devstart_tests.Setup):
                          {"api#199": launched[199]["session"], "api#200": launched[200]["session"]})
         records = devstart.read(self.config)
         self.assertEqual((records["api#199"]["fix"], records["api#199"]["story"]), (True, "ABC-120"))
+
+    def test_a_fix_sessions_first_prompt_names_its_story_session(self):
+        text = self.start_both()[199]["text"]
+        self.assertIn(f"You answer to {IMPLEMENTING}, your story's session", text)
+        self.assertNotIn("instructions.md", text, "your instructions do not reach a fix session")
+
+    def test_the_story_session_hears_a_fix_session_start(self):
+        with mock.patch.object(fixsession.devhands, "spawn") as spawned:
+            self.due()
+            self.assertTrue(devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))[0])
+        self.assertEqual(spawned.call_args.args[1:], (self.config["state_dir"], "api", "199", "ABC-120",
+                                                       "ABC-121 · Fixing #199", fixsession.BEGUN))
+        sent = mock.Mock(return_value=("sent", ""))
+        fixsession.tell(self.config, "api", 199, "ABC-120", "ABC-121 · Fixing #199", fixsession.BEGUN, send=sent)
+        record, text = sent.call_args.args[1:]
+        self.assertEqual(record["session"], "id-impl")
+        self.assertEqual(text, "ABC-121 · Fixing #199 started for api #199. Hand it that PR's rebase, test run and "
+                               "push with change; do none of them yourself.")
 
     def test_the_implementing_session_is_never_the_prs_session(self):
         review = selfreview.read(self.config, "api", 199)

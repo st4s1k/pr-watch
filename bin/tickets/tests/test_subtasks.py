@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, claims, order, pick, prs, read, starts, work  # noqa: E402
+from tickets import api, claims, finish, order, pick, prs, read, starts, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
 from tickets.tests.startfixtures import REPOS, SITE, FakeActs, refs, row  # noqa: E402
 
@@ -89,9 +89,10 @@ class MergeLook(unittest.TestCase):
 
 class Next(unittest.TestCase):
 
-    def kit(self, answer, rows=None, held=None):
+    def kit(self, answer, rows=None, held=None, finish=False):
+        """finish: Finish in Jira on (finish.py); off here, so a merged ticket's session is not kept for its delivery."""
         rows = [STORY, *(rows or [sub("ABC-11"), sub("ABC-12"), sub("ABC-13")])]
-        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1]},
+        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1], "tickets": {"finish_in_jira": finish}},
                   answers={LIST: answer, ("api", "graphql"): refs()})
         self.addCleanup(kit.close)
         self.state, self.acts = kit.state_dir, FakeActs()
@@ -114,6 +115,18 @@ class Next(unittest.TestCase):
         self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
         self.assertEqual(kit.lines[-1], "ABC-12: ABC-11: its PR #201 merged, so PR Watch's session on ABC-1 takes it, "
                                         f"in api ({pick.ONLY})")
+
+    def test_the_next_subtask_waits_for_done_after_the_merge(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], finish=True)
+        files.write_json(finish.path(self.state), {"ABC-11": {"story": "ABC-1", "repo": "api", "since": "",
+                                                                "merged": {"number": 201, "sha": "", "at": "x"},
+                                                                "told": "2026-10-06T10:00:00Z"}})
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"], HELD, "its session finishes the delivery first")
+        self.assertEqual(self.acts.closed, [])
+        work.step(self.state, "ABC-11", work.DONE, kit.clock())
+        self.follow(kit)
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
 
     def test_one_my_tickets_plan_put_in_line_says_so_when_it_starts(self):
         kit = self.kit([pr(201, "MERGED", "abc-11-void")], held=dict(HELD, byPlan=["ABC-12", "ABC-13"]))

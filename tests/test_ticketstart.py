@@ -224,6 +224,27 @@ class Run(unittest.TestCase):
                      work.folder(self.config["state_dir"], "ABC-11"), ticketstart.PLAN_NOW):
             self.assertIn(said, text)
 
+    def test_first_prompt_says_finish_in_jira(self):
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        self.assertIn("Finish in Jira: on.", hands.launched[0]["text"])
+        self.config["tickets"] = {"finish_in_jira": False}
+        self.hold(HELD)
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        self.assertIn("Finish in Jira: off.", hands.launched[0]["text"])
+
+    def test_a_start_after_the_merge_says_it_finishes_the_delivery(self):
+        folder = work.folder(self.config["state_dir"], "ABC-11")
+        os.makedirs(folder)
+        files.write_text(os.path.join(folder, plan.FILE), "# ABC-11\n")
+        self.hold(dict(HELD, auto="finish", build="2026-10-09T08:00:00Z"))
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        text = hands.launched[0]["text"]
+        self.assertIn("Its PR merged; PR Watch started it again to finish the delivery", text)
+        self.assertNotIn("pressed Resume", text)
+
     def test_a_resume_goes_on_from_the_plan_and_says_build_it_was_said(self):
         folder = work.folder(self.config["state_dir"], "ABC-11")
         os.makedirs(folder)

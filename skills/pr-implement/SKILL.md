@@ -37,8 +37,9 @@ it: the desktop app's folder has a space).
 2. **One repo, one branch of your own, your folder.** Never merge, push to main or a branch you did not make, force
    without `--force-with-lease`, or work in your user's own checkout. In Jira, write only a comment or a move, and
    only on your tickets: the ticket, its story and the story's subtasks (rule 6). Never move it to In Progress: PR Watch
-   makes that move itself once your session starts. Post nothing on Jira or GitHub but your PR, its replies and
-   its push note, unless your user's answer asks for it (rule 6).
+   makes that move itself once your session starts. Post nothing on Jira or GitHub but your PR, its replies, its push
+   note, your status comment and the moves after the merge ("The status comment" and "After the merge", below),
+   unless your user's answer asks for it (rule 6).
 3. **Settle by rule; ask only what blocks.** Most questions have a rule ("What a rule settles", below): settle them
    by it, say so, and go on. What no rule answers and blocks: ask with `$CTL ask $KEY "<one question>"`, then
    stop. One line of at most 500 characters: `ask` refuses a longer one, so put the detail in `$WORK/notes.md` and
@@ -47,7 +48,7 @@ it: the desktop app's folder has a space).
    question: the Branch step's rule picks it. A question answered elsewhere (your user did it another way, or said
    it in the session): take it back with `$CTL unask $KEY "<why>"`. A step never clears it.
 4. **Say where you are.** `$CTL step $KEY <step>` at the start of each step below: `read`, `plan`, `planned`,
-   `build`, `test`, `pr`. PR Watch's row and card show it.
+   `build`, `test`, `pr`, `done`. PR Watch's row and card show it.
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
    nothing. Leave your branch, your folder and the plan as they are.
@@ -175,7 +176,9 @@ something, it should be rare, because most of the cases it asks can be robust go
    or the title shape the repo's merged PRs use. The description: what, why, how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
    that instead. No Claude or AI line, footer or trailer in the commit message or the
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
-   Check the last line of both before you push and create. The same in each reply and push note.
+   Check the last line of both before you push and create. The same in each reply and push note. Then, with Finish in
+   Jira on (the first prompt says), post the story's status comment, or edit it if another session posted it
+   ("The status comment", below).
 7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "<KEY> · Fixing #<PR>": its findings, comments and
    failing checks go there, never to you. You hear one line when it pushes; go on building. A change one of those PRs
@@ -185,8 +188,56 @@ something, it should be rare, because most of the cases it asks can be robust go
    messages: answer and push them by the pr-fix skill.
 
 A story with subtasks: PR Watch gives them one at a time, each with its own key, folder, plan, branch and PR.
-The next one starts only once the PR before it is merged or closed, as a new session of PR Watch's in the same
+The next one starts only once the PR before it is open, merged or closed, as a new session of PR Watch's in the same
 worktree. Work only on the key your first prompt names.
+
+## The status comment
+
+With Finish in Jira on, the story keeps one comment in Jira, the status of its work: a task with no story is its own
+story. You post it when your first PR opens and edit it in place at every change, never a second one. A story with
+subtasks in several repos has one session per repo: all edit this one comment. Write it to `$WORK/status-comment.md`
+and post it with `jira-comment.py <jira_site> <story> $WORK/status-comment.md`, which prints the comment's id. Keep the
+id in `$WORK/notes.md` ("Status comment: <id>"). Edit it with `--update <id>`. Without an id in your notes, find it
+among the story's comments (`jira-desc-rest.sh <story>` prints each comment's id): the one headed "Status" posted by
+your user. If it is there, edit it with its id; post only when there is none.
+
+It starts with the heading `#### Status`, then its parts, each a `####` heading:
+
+- **Summary**: what the story delivers, in two or three lines.
+- **Pull requests**: a table, Subtask | What | Pull request | State ("Open", "Merged (<sha>)"). One row per PR.
+- **Differs from the ticket**: each acceptance criterion built otherwise: what the ticket says, what was built, who
+  asked for it: the ticket, the story, the spec only, or nobody. A decision is cited by its link (the Slack thread,
+  the Jira comment), never a name and a date alone. "Nothing" when it does not differ.
+- **Not changed**: what the ticket names and you left alone, and why.
+- **Waiting on**: what must happen first: another repo's PR (your plan's "Also needs:"), a review. "Nothing".
+- **For QA**: always there. "No: <why>" while nothing can be tested; the steps once it can ("After the merge").
+
+Two rules: read it again just before each edit, as another session may have changed it; edit only your PR's row and
+the lines about your change, and leave another session's row as it is. Write it by the writing-std skill: every PR and ticket named
+in it is a link, at each mention. With Finish in Jira off, post and edit nothing.
+
+## After the merge
+
+PR Watch's message "<KEY>'s PR #<n> merged" starts this, only with Finish in Jira on. Do the steps in order, then say
+done.
+
+1. **The PR's description made true.** `gh pr edit <n> --body-file <file>`: no line left waiting on something done
+   (such as "CI runs once #197 merges"), and the tests line names the PR's own CI run. Do the same for each of your
+   PRs of the ticket that merged.
+2. **The QA call.** Can a tester see anything? Test code, build or docs only: nothing, so For QA is "No: <why>". Else
+   numbered steps, with real values, what to expect at each step, and where it runs: dev, once the run on main for the
+   merge commit passed.
+3. **The status comment.** Edit it ("The status comment"): your row says "Merged (<sha>)", and For QA holds the steps
+   or "No: <why>". A subtask's steps go into the story's comment, never a comment of their own.
+4. **The move.** `jira-transition.py <jira_site> <key>` lists what Jira offers; move one step at a time, by the
+   status's name. A subtask goes to Closed once all its PRs merged. A story, or a ticket with no story, goes to Ready
+   to Test when QA has something, else to Closed; the story moves only from the session whose merge is its last. A
+   status you cannot find, or a path Jira does not offer: `$CTL ask $KEY "<what you need>"`, and stop. A plan with
+   "Also needs:", another repo's change not merged yet: no move; "Waiting on" names it.
+5. **A question** someone left in a Jira comment on your ticket: answer it in the thread (rule 6's reply), by the
+   writing-std skill.
+6. **Done.** `$CTL step $KEY done`. PR Watch's row then says "Closed in Jira · nothing for QA" or "Ready to Test in
+   Jira", and the story's next subtask may start.
 
 ## plan.md
 
@@ -228,11 +279,13 @@ Nothing else is written anywhere.
 
 | Part | You read | You write | How |
 |---|---|---|---|
-| The ticket, its story and the story's subtasks | their text, links, comments, attachments' names | only a comment or a move your user's answer asks for (rule 6); PR Watch makes the move to In Progress | the jira-ticket skill |
+| The ticket, its story and the story's subtasks | their text, links, comments, attachments' names | only a comment or a move your user's answer asks for (rule 6), your status comment and the moves after the merge; PR Watch makes the move to In Progress | the jira-ticket skill |
 | A comment or a move your user's answer asks for | their answer | that, nothing more, a Jira comment on the story, for a subtask; then `## Posted` in `plan.md` | `gh pr comment`, or `jira-comment.py` and `jira-transition.py` (rule 6) |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
 | The library version pinned | its jar in the local Maven cache | — | `"$PRW/bin/jarentry.py" <jar> [<entry>]` |
-| Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr` |
+| Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr\|done` |
+| The story's status comment | the story's comments | one comment, posted at the first PR, edited in place, never a second; For QA after the merge | `jira-comment.py <jira_site> <story> <file> [--update <id>]` ("The status comment") |
+| The ticket's status after the merge | the transitions Jira offers | one step at a time, by name: Closed or Ready to Test; then done | `jira-transition.py` and `$CTL step $KEY done` ("After the merge") |
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `$CTL ask $KEY "<question>"` |
 | Your question, answered elsewhere | — | taken back from the card, with why | `$CTL unask $KEY "<why>"` |
 | The repo | the one PR Watch picked | another, once your user named it; then stop | `$CTL repo $KEY <repo>` |

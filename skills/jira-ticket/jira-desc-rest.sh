@@ -26,7 +26,7 @@ print('description chars:', len(desc.strip()))
 print(desc.strip()[:3000])
 print('comments:', f.get('comment',{}).get('total'))
 for c in f.get('comment',{}).get('comments',[]):
-    print('--- comment by', c.get('author',{}).get('displayName'), c.get('created'))
+    print('--- comment', c.get('id'), 'by', c.get('author',{}).get('displayName'), c.get('created'))
     print(text(c.get('body')).strip()[:2000])
 "
 done

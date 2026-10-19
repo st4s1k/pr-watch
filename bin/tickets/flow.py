@@ -7,7 +7,8 @@ session runs, the next check moves its ticket from To Do to In Progress (move.at
 (`testing_statuses`, none by default): the names, split by commas, of statuses that count as testing besides those
 with "test" or "QA" in their name (testing.py). Ask for reviewers (`ask_reviewers`, on by default): at the check
 after the session's PR is first seen, a PR GitHub requested nobody on gets one recent reviewer of its repo
-(reviewers.py, bin/reviewask/). The PR opens ready for review: nothing marks a draft ready. An old config's
+(reviewers.py, bin/reviewask/). Finish in Jira (`finish_in_jira`, on by default): after the session's PR merges, the
+session finishes the delivery in Jira (finish.py). The PR opens ready for review: nothing marks a draft ready. An old config's
 `auto_ready` is read as nothing and drops at the next save.
 The switches are the stepper at the top of My tickets (switches(); bin/settings/switches.py flips them) and, with
 In Progress when it starts and Ask for reviewers, in Settings › Automation; Sessions at once is in Settings › Tickets
@@ -23,8 +24,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 BLOCK = "tickets"                                      # its block of config.json
 MOVE = "in_progress_at_start"                         # Settings › Automation's In Progress when it starts
 ASK = "ask_reviewers"                                  # Settings › Automation's Ask for reviewers
+FINISH = "finish_in_jira"                              # Settings › Automation's Finish in Jira
 DEFAULTS = {"auto_plan": False, "auto_build": False, "at_once": 1, MOVE: True,
-            "testing_statuses": "", ASK: True}
+            "testing_statuses": "", ASK: True, FINISH: True}
 PLAN, BUILD = "auto_plan", "auto_build"   # its switches
 AT_ONCE = (1, 4)                                       # Sessions at once: the fewest and the most
 NAMES = {"plan": PLAN, "build": BUILD}   # the page's names of the switches, in the flow's order
@@ -59,6 +61,12 @@ def moves(config: dict) -> bool:
 def asks(config: dict) -> bool:
     """Ask for reviewers: on unless config.json says false."""
     return block(config).get(ASK) is not False
+
+
+def finishes(config: dict) -> bool:
+    """Finish in Jira: after its PR merges, the session writes the QA note and moves the ticket (finish.py); on unless
+    config.json says false."""
+    return block(config).get(FINISH) is not False
 
 
 def switches(config: dict) -> dict:

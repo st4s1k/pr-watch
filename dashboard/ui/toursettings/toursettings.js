@@ -36,6 +36,7 @@ const tourSettingsChapter = (() => {
       [field("tickets.auto_build"), "Build by itself.", "A ready plan is built, with a test per criterion and a PR."],
       [field("tickets.in_progress_at_start"), "In Progress at start.", "PR Watch moves a ticket to In Progress once its session starts."],
       [field("tickets.ask_reviewers"), "Ask for reviewers.", "A ready PR nobody was asked on gets one recent reviewer, in turn."],
+      [field("tickets.finish_in_jira"), "Finish in Jira.", "After a merge, the session writes the QA note and moves the ticket."],
       [field("auto_review.mine.on"), "Private review.", "Each new PR and push of yours gets a private review."],
       [field("auto_fix.on"), "Fix.", "Findings, comments and failing checks go to the PR's session to fix."],
       [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours starts with Fix on."],

@@ -14,7 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files  # noqa: E402
-from tickets import own, starts, view, work  # noqa: E402
+from tickets import finish, own, read, starts, view, work  # noqa: E402
 
 NOW = datetime(2026, 10, 9, 12, 41, tzinfo=timezone.utc)
 STARTED = {"key": "ABC-8", "repo": "api", "why": "from the parent's PRs", "state": "started"}
@@ -23,8 +23,8 @@ PLAN = {"criteria": [{"text": "a", "test": "T.a", "status": "done"}, {"text": "b
 PR = {"repo": "api", "number": 201, "draft": True}
 
 
-def said(record, step=None, question=None, plan=None, pr=None):
-    return own.line(record, {"step": step, "question": question, "plan": plan or PLAN}, pr)
+def said(record, step=None, question=None, plan=None, pr=None, **more):
+    return own.line(record, {"step": step, "question": question, "plan": plan or PLAN, **more}, pr)
 
 
 class Words(unittest.TestCase):
@@ -90,6 +90,30 @@ class Words(unittest.TestCase):
     def test_one_criterion_and_no_plan(self):
         self.assertEqual(said(STARTED, "planned", plan={"criteria": PLAN["criteria"][:1]})["text"], "Plan ready · 1 criterion")
         self.assertEqual(said(STARTED, "build", plan={"criteria": []})["text"], "Building · the change")
+
+    def test_done_row_says_closed_nothing_for_qa(self):
+        done = {"status": "Closed", "category": "done", "subtask": False}
+        self.assertEqual(said(STARTED, "done", jira=done)["text"], "Closed in Jira \u00b7 nothing for QA")
+        self.assertEqual(said(STARTED, "done", jira=dict(done, subtask=True))["text"], "Closed in Jira")
+
+    def test_done_row_says_ready_to_test(self):
+        ready = {"status": "Ready to Test", "category": "indeterminate", "subtask": False}
+        self.assertEqual(said(STARTED, "done", jira=ready)["text"], "Ready to Test in Jira")
+
+    def test_a_merged_pr_says_it_finishes_the_delivery(self):
+        self.assertEqual(said(STARTED, "pr", merged=199)["text"], "PR #199 merged \u00b7 finishing the delivery")
+
+    def test_lines_reads_the_merge_and_the_jira_status(self):
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-8": STARTED})
+        files.write_json(read.path(state), {"rows": [{"key": "ABC-8", "status": "Closed", "category": "done",
+                                                      "subtask": False}]})
+        work.step(state, "ABC-8", "pr", NOW)
+        files.write_json(finish.path(state), {"ABC-8": {"merged": {"number": 199}}})
+        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "PR #199 merged \u00b7 finishing the delivery")
+        work.step(state, "ABC-8", "done", NOW)
+        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "Closed in Jira \u00b7 nothing for QA")
 
     def test_lines_reads_each_start_with_its_steps_and_your_pr(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")

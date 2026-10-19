@@ -916,6 +916,37 @@ class Handed(Base):
         self.assertFalse(self.lent("git cherry-pick " + "9" * 40))
         self.assertFalse(self.lent("git rebase --continue"), "no rebase was handed")
 
+    def hand_move(self, sha):
+        self.assertEqual(handchange.hand(self.config, "api", 199, f"Rebase this branch yourself onto {sha}.", "",
+                                         self.BY, now=T0)[0], 0)
+
+    def closed(self, head=None):
+        return {h["id"]: h.get("closed") for h in handed.card(self.config["state_dir"], "api", 199, head)}
+
+    def test_a_second_move_hand_closes_the_first_as_replaced(self):
+        """Bug (2026-10-19): #108 listed h1, h2 and h3, each a move onto another head, all open."""
+        for sha in ("ed983c4", "ebf11b6", "e1e208d"):
+            self.hand_move(sha)
+        self.assertEqual(self.closed(), {"h1": "replaced by h3", "h2": "replaced by h3", "h3": None})
+        self.assertEqual(handed.flow(self.config["state_dir"], "api", 199)["open"], ["h3"])
+
+    def test_a_hand_that_is_not_a_move_is_left_open_by_a_move(self):
+        self.hand()
+        self.hand_move("e1e208d")
+        self.assertEqual(self.closed(), {"h1": None, "h2": None})
+
+    def test_a_move_onto_the_head_the_pr_now_has_is_closed_as_done_in_that_sha(self):
+        """#107 kept h1-h3 open after the story's session pushed e1e208d."""
+        self.hand_move("ed983c4")
+        self.hand_move("e1e208d")
+        self.assertEqual(self.closed("e1e208d" + "0" * 33), {"h1": "replaced by h2", "h2": "done in e1e208d"})
+
+    def test_a_push_reported_to_carry_an_open_hand_settles_it(self):
+        self.hand()
+        handed.pushed(self.config["state_dir"], "api", 199, ["h1"], "e1e208d" + "0" * 33)
+        self.assertEqual(handed.flow(self.config["state_dir"], "api", 199)["open"], [])
+        self.assertEqual(handed.card(self.config["state_dir"], "api", 199)[0]["done"]["pushed"], "e1e208d" + "0" * 33)
+
     def nothing_to_fix(self):
         """Both findings agreed not a problem: no finding open, nothing fixed locally."""
         for finding in ("f1", "f2"):

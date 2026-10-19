@@ -7,7 +7,7 @@ word to push it. A word relayed by another session never moves a fix session: on
   session that ran it (`TERMINAL` from a terminal), and told to the PR's fix session as a message of its threads
   (kind `change`, sent with Auto-fix on or off: `thread.ASKED`). Its id is `h1`, `h2`, … per PR.
 - The card lists it among the open items (`dashboard/ui/mineitems/`, kind `change`), under the session told
-  (`dashboard/ui/mineowners/`), else under Nobody yet; settled as "done", then "pushed".
+  (`dashboard/ui/mineowners/`), else under Nobody yet; settled as "done", then "pushed"; a move hand ("onto <sha>") a newer move replaces is closed "replaced by h3", one naming the PR's head "done in <sha>", both folded under settled and no longer waited for.
 - `pr-watch-ctl.sh change-done <repo> <pr> <h-id> "<what it did>" [--folder <path> | --diff <file>|-]`: the fix
   session staged it there, checked as a teammate's comment's fix is (`bin/fixplace.py`); it goes to the review as
   "fixed locally" with that place, once per head the review is at (`handchange.ask_review()`, again at each carry
@@ -25,7 +25,8 @@ word to push it. A word relayed by another session never moves a fix session: on
 | `flow(state_dir, repo, number, head, since)` | `{"open", "fixed", "unread"}`: what Auto-push waits for |
 | `unasked(state_dir, repo, number, head)` | the ones done the review was not asked to read at its head |
 | `fixes`, `pushed` | each one done in a few words for the push's message; the ones the push carried |
-| `card(state_dir, repo, number)` | the card's list |
+| `card(state_dir, repo, number, head)` | the card's list; `closed` says why a hand needs no answer |
+| `replace_moves(state_dir, repo, number, new_id)` | a new move hand closes the older open ones |
 
 ## The file it owns
 

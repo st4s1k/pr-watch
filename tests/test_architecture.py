@@ -10,7 +10,8 @@ and hard limits for what is new: the components in dashboard/ui/ reach the serve
 tokens only, one component per file, no shadow DOM, htm's ${…} (never JSX's {…}); a source file not in the baseline
 stays within 400 lines; third-party code is vendored and small, the terminal's xterm.js loads only with a terminal;
 the tests write a clock file, flaky.json and the fixtures only through tests/sandbox.py (tests/inplace.py); every
-script turns Python's cache off before it imports one of ours."""
+script turns Python's cache off before it imports one of ours; shipped code, skills and docs name no repo language,
+build tool or team ticket key outside the tables (tests/agnostic.py)."""
 import ast
 import glob
 import gzip
@@ -19,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +30,7 @@ UI = os.path.join(DASHBOARD, "ui")
 BASELINE = os.path.join(TESTS, "architecture.json")
 sys.path.insert(0, DASHBOARD)
 sys.path.insert(0, TESTS)
+import agnostic  # noqa: E402
 import inplace  # noqa: E402
 import pages  # noqa: E402
 
@@ -325,6 +328,30 @@ class TakenOut(unittest.TestCase):
                                     ":!CHANGELOG.md", ":!WORK.md", ":!dev", ":!plugins"], capture_output=True, text=True)
             self.assertIn(found.returncode, (0, 1), found.stderr)   # 1: none found
             self.assertEqual(found.stdout.split(), [], word)
+
+
+class Agnostic(unittest.TestCase):
+    """DECISIONS, "PR Watch knows only the tools it runs on": a paragraph names a repo's tool only beside one of
+    another language, and no team's ticket key; bin/buildcommands.py and its siblings are the tables."""
+
+    def test_shipped_files_name_no_repo_language_build_tool_or_team_key(self):
+        self.assertEqual(agnostic.found(REPO), [], "reword, or name tools of more than one language; tables in "
+                                                   "bin/buildcommands.py")
+
+    def test_a_planted_one_language_paragraph_is_named(self):
+        text = "First paragraph.\n\nkeep the surefire line\nand more\n\n`./mvnw`, `npm test`, `go test`\n\nsrc/limits.ts\n"
+        self.assertEqual(agnostic.named(text, "x.md"), ["x.md:3: surefire"])
+        team = re.compile(r"\bABC-\d+\b")
+        self.assertEqual(agnostic.named("see ABC-123", "y.md", team=team), ["y.md:1: ABC-123"])
+
+    def test_the_team_keys_come_from_the_presets_and_are_none_without_them(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertIsNone(agnostic.team_keys(folder))
+            os.mkdir(os.path.join(folder, "presets"))
+            with open(os.path.join(folder, agnostic.PRESETS), "w", encoding="utf-8") as out:
+                json.dump({"presets": [{"jira_team": "XY.Z-Team"}, {"title": "no team"}]}, out)
+            keys = agnostic.team_keys(folder)
+            self.assertEqual([hit.group() for hit in keys.finditer("xy.z-12 XYQZ-1 see XY.Z-7")], ["xy.z-12", "XY.Z-7"])
 
 
 class NoCacheInTheApp(unittest.TestCase):

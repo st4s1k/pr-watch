@@ -75,7 +75,7 @@
     .band.tickets .tkrow, .band.tickets.nopoints .tkrow { grid-template-columns: 70px minmax(0, 1fr) 120px; gap: 8px; }
     .band.tickets .tkrow > .tst, .band.tickets .tkrow > .tm { display: none; }
     .band.tickets .tstate button.primary { display: none; }
-    .band.tickets .tkey { letter-spacing: -.2px; }       /* "API-4766 ↗" whole in its 70 px */
+    .band.tickets .tkey { letter-spacing: -.2px; }       /* "ABC-4766 ↗" whole in its 70 px */
   }
   .tickets-frame { padding: var(--space-s) 0; }        /* the gallery's frame */
 }

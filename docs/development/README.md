@@ -77,7 +77,7 @@ The rules are in [`DECISIONS.md`](../../DECISIONS.md) ("How we build"); the guar
   wires. `tests/test_layers.py` fails an import that goes up, into a feature's insides, or round in a circle.
 - **The dashboard's components** live in `dashboard/ui/<part>/`: `<part>.js` (one Preact component, written with htm:
   `${value}`, never `{value}`) and `<part>.css` (in `@layer components`, colours as `var(--…)` only). Preact and htm
-  are one vendored file, `dashboard/vendor/preact-htm.js` (about 5 KB gzip); no npm, no build step.
+  are one vendored file, `dashboard/vendor/preact-htm.js` (about 5 KB gzip); no package manager, no build step.
 - **`dashboard/ui/api.js`** is the page's one way to the server (`api.get`, `api.post`, `api.listen`); **`store.js`**
   holds what each component shows, one slice each: the page's read puts the slices, and a component renders again
   only when its own slice changed. **`tokens.css`** holds every theme's colours, the spaces and the radii.

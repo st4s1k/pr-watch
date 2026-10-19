@@ -1,6 +1,6 @@
 """The tickets of your reviewed PRs, read with My tickets' Jira read at each check (bin/ticketread.py): for each open
 PR of yours whose private review read a ticket, Jira's print of it and of its story now, compared with the print the
-review kept (bin/myprs/ticketchange.py). A change marks the review out of date ("API-4816 edited"): the card says so,
+review kept (bin/myprs/ticketchange.py). A change marks the review out of date ("ABC-123 edited"): the card says so,
 and the next check queues one recheck (bin/selfnews.py). Edited back as it was: the mark goes. A review from before
 this check kept no print: it takes the ticket as it is now, with no mark. One Jira search for every key; a failure
 goes to the Errors panel (source "Jira") and marks nothing."""

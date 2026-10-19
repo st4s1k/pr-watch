@@ -319,8 +319,8 @@ Nothing else is written anywhere.
   `$CTL now <KEY or repo pr> "<doing>" --waits "<what>" --on "<who>"` before you end the turn (`--waits` and `--on`
   go together; leave both out when nothing waits), and `$CTL now <KEY or repo pr> --clear` when it is over. Your
   card shows the line. A hook sends a turn back once that ends with a background run going and no line. Why: the
-  maintainer, 2026-10-19, on a session whose window said it waited for another session's Maven and the page said
-  nothing: "it's not about maven even, should be a generalized fix".
+  maintainer, 2026-10-19, on a session whose window said it waited for another session's build and the page said
+  nothing: "should be a generalized fix".
 - **A long wait in your turn hides PR Watch's next message.** A CI run, a teammate, a rebase check: start a background
   agent (the Agent tool) that waits and reports, then end your turn, so your user's answer lands at once. Why: the
   maintainer, 2026-10-16, on a session that missed their answer while it fixed five PRs: "implementation just has to

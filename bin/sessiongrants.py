@@ -10,7 +10,7 @@ Why: on 2026-10-16, under v1.174.12, a ticket's fix session started before v1.17
 words were fixed in its --settings at its launch, so the change it was handed could not be marked done. Under
 v1.174.6, a story's session started under v1.174.5 was refused a comment on its own subtask: its launch had no Jira
 keys.
-Why: on 2026-10-19, under v1.182.0, a ticket's own session fixing its PR (API-4814 · Fixing #107) was refused
+Why: on 2026-10-19, under v1.182.0, a ticket's own session fixing its PR (`<KEY> · Fixing #107`) was refused
 `change-done` after v1.175.0: only Auto-fix's session got the words; the ticket's got Jira keys alone.
 """
 import os

@@ -3317,8 +3317,8 @@ class Components(ReadOnly):
                  f" (i.querySelector('.moclock') || {{}}).textContent || null])]))({state}")
         self.assertEqual(page.js(f"{shown}('one owner, stuck'))"), [["mogroup red", "s:API-12", "API-12 · told 23:10 · no answer", False,
             "2 others on this ticket get nothing", [
-                ["momk crit", "f1", "criticalAC 3 is not met: an empty limit is still refused.", "Limits.java:25", None],
-                ["momk crit", "f2", "criticalAC 5 partly met: the log lacks its code", "OrderHandler.java:57", None],
+                ["momk crit", "f1", "criticalAC 3 is not met: an empty limit is still refused.", "limits.ts:25", None],
+                ["momk crit", "f2", "criticalAC 5 partly met: the log lacks its code", "order_handler.py:57", None],
                 ["momk minor", "f3", "minornewThe description says nothing of AC 5", "description", None],
                 ["momk minor", "f4", "minornew“The refusal names the limit” holds only sometimes", "description", "stuck 22 min"]]]],
             "#195: one owner, stuck, plain (the sentence holds its menu); the review's own titles, f1 its first sentence"
@@ -3331,12 +3331,12 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"{shown}('three owners'))"), [
             ["mogroup amber", "you", "You", False, None, [["momk check", "check", "build (ubuntu-latest) failed: TierUsageIT", "required", None]]],
             ["mogroup blue", "s:API-7", "API-7 · on it 3 min · claimed #194 at 23:10 · told 23:10", True, None, [
-                ["momk major", "f2", "majorAssignments that start tomorrow are not counted", "TierUsage.java:41", None],
-                ["momk comment", "c14701", "lena: “Why not reuse the existing window query?”", "UsageQuery.java:88", None]]]],
+                ["momk major", "f2", "majorAssignments that start tomorrow are not counted", "tier_usage.py:41", None],
+                ["momk comment", "c14701", "lena: “Why not reuse the existing window query?”", "usage_query.go:88", None]]]],
             "#194: you first, then the session on it, its name the menu as the sentence names nobody; f2's own title, the"
             " check's failing test (part 4)")
         self.assertEqual(page.js(f"{shown}('conflicts'))"), [["mogroup amber", "you", "You", False, None, [
-            ["momk major", "f1", "majorThe timeout is not passed on.", "Client.java:12", None],
+            ["momk major", "f1", "majorThe timeout is not passed on.", "client.go:12", None],
             ["momk conflict", "main", "Conflicts with main", "2 files", None]]]], "nobody told: every item yours, but a check not required (its own fold)")
         page.js("""window.view = {when: () => '23:10', seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => '3 min', local: true};
           window.ago = m => new Date(Date.now() - m * 60000).toISOString(); 0""")
@@ -3514,7 +3514,7 @@ class Components(ReadOnly):
               startsByItself: false, conflict: null, rebase: null, follows: null, calls: [], autoFix: {on: false}, merge: null,
               past: null, ci: {state: 'green', passed: 3, failing: []},
               review: {head: one.head, reviewedAt: at(60), fixed: [], summary: '', findings: [{id: 'f1', severity: 'critical',
-                file: 'src/limits/Limits.java', line: 25, link: one.url, problem: 'An empty cap is refused. The check reads it too early.',
+                file: 'src/limits/limits.ts', line: 25, link: one.url, problem: 'An empty cap is refused. The check reads it too early.',
                 fix: 'if (cap == null) return allow();'}]},
               fromReviewers: {threads: [{id: 'PRRT_1', label: 'c7', path: 'src/Query.java', line: 8, by: 'lena', url: one.url,
                 answered: false, mark: null, outdated: false, comments: [1, 2, 3, 4, 5].map(n => ({by: n % 2 ? 'lena' : 'sam',
@@ -3537,7 +3537,7 @@ class Components(ReadOnly):
             [...f.querySelectorAll('.fside > a, .fside > button, .fside > .fend > button')].map(e => e.dataset.mark ? 'mark' : e.textContent),
             f.querySelector('.ffold > summary').textContent, f.querySelector('.ffold').open])({item}('f1').querySelector('.mobody > .finding'))"""),
             [["ftext", "ownerline", "thread", "fside", "ffold"], "An empty cap is refused. The check reads it too early.", True,
-             "2 earlier replies", ["three", "four", "five"], ["src/limits/Limits.java:25", "Send to my session", "mark", "Copy as prompt"], "The fix", False],
+             "2 earlier replies", ["three", "four", "five"], ["src/limits/limits.ts:25", "Send to my session", "mark", "Copy as prompt"], "The fix", False],
             "what is wrong in full, its owner, its newest 3 replies, its row, its fix last behind words")
         page.key("Enter", 13)
         self.assertEqual(page.js(f"{opened}({item}('f1'))"), ["false", True], "Enter again folds it")

@@ -1655,6 +1655,26 @@ shipped is in `CHANGELOG.md`.
   raised to 1059398.
   Why: the review of part 5 found #194's row "2 findings" in red, "waits for API-7", under the sentence "Your move:
   the check build failed"; the accepted picture shows it amber, "Your move · 1 failing check", "API-7 on 2 items".
+- **A My PRs card says "Ready." only when nothing is left; else "Not ready:" and each missing point with who must
+  act.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
+  head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
+  criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it
+  builds on merged; (5) no question open to anyone (no source yet: the wait mark is point 4; "Questions for others"
+  adds its own); (6) every required check green, not behind main, no conflict; (7) nothing waits for your call. The
+  card's first line says "Ready." in green, then "· waits for an approval" while it has none; else "Not ready:" and
+  each missing point, in a few words, with its owner. The closed row and the menu-bar panel say "ready" or the first
+  missing point. A point a session owns names that session ("Fixing #107"), never "Your move": the session told is
+  the owner of the findings, comments, criteria, failing checks and conflict, a session on a check wins for that
+  check, PR Watch owns a rebase while Auto-rebase is on; "you" only when no session is on it. An approval is not a
+  point: a push dismisses it and the teammates give it again. Why: the maintainer, 2026-10-19: "the question is when
+  it is really ready, when there are no comments, no gaps, no dependencies, nothing to discuss with architector,
+  everything is green and it satisfies everything"; and on #107's row "Your move · 1 failing check" while its fix
+  session worked, and #109's "Conflicts · Fri 20:40" with no owner: "a missing point a session owns is never 'Your
+  move'". The plan said to also stop the check being "yours" whenever the session told is on any item of the PR; the
+  accepted picture (`specs/mycard-owners-accepted.png`, #194) keeps the check yours with a session on the findings
+  only, so a check is not yours when the readiness names a session as the owner of the first missing point.
+  The page's always-loaded code grew by the part (`ui/mineready/`) and the tour's example: `dashboard_bytes` raised
+  to 1095065.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a
   conflict.** Behind its base PR with nothing in conflict: grey **Base moved**, folded with the quiet ones (never
   "needs you", also while queued or reviewing), its line muted: "Base moved: 1 commit of feature/x (#72) is not in

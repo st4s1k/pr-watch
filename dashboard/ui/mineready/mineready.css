@@ -1,0 +1,7 @@
+/* Ready, or what is missing (ui/mineready/mineready.js): the opened My PRs card's first line, in the text's size and
+   colour, "Ready." bold in the theme's green. No colour of its own: the theme's tokens. */
+@layer components {
+  .mready { margin: 0 0 2px; font-size: 14.5px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
+  .mready .ok { color: var(--green); }
+  .mineready-frame { padding: var(--space-s) var(--space-m); }
+}

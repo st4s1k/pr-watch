@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's opened card lists the Jira comments you posted on it and its subtasks
+
+- **Added** A story's opened card on My tickets has a part "Jira comments · N", closed at first. It lists the comments
+  your Jira account posted on the story and its subtasks, newest first. Each row has the time, the ticket's key, the
+  first line and ↗ to the comment in Jira.
+- **Added** A changed comment says "edited" with the time. With none, the part says "No comments posted yet." When
+  Jira cannot be read, it says "Can't read Jira comments:" and why.
+- **Added** `GET /api/tickets/comments` reads the comments from Jira when the card opens. It writes nothing to Jira.
+
 ## v1.182.1 · 2026-10-19
 
 ### The header's theme button shows the mode, and Settings is a cog

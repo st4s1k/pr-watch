@@ -1,3 +1,337 @@
+# Now (2026-10-19 ~15:25, pr-watch-dev)
+
+- #108/#109: API-4664 moved them locally (6097c0b on e1e208d, ee6f305 on it); dev moved .dev/team-repo-108/-109
+  onto those (clean). Handed as change h4 (#108) and h2 (#109) to the fix sessions: tests, push with lease on PR
+  Watch's word, #109 after #108. Next: watch both push. Lesson: dev-no-orders-on-session-work (memory); bug inbox 36
+  (story's session hands PR steps, plus the chain both ways). Chain: dev talks ONLY to API-4664.
+- #107-#109 "stuck" (a510b55e): old sends held after load timeouts; bug inbox 37 (held timeout goes again).
+  API-4664 told to relay open items itself or ask for Tell again.
+- 15:35 answer to API-4664 (h2 is in the store, change-done passes; dev moves #109 if #108 lands off 6097c0b;
+  Fixing #107 on Claude Code 2.1.301 refuses messages, use change or --resume) timed out: may have landed; resend
+  ONCE only if no reply. Bugs 38 (known lists handed), 34 grew cherry-pick.
+- Hover title shipped to main (eecda3de); worktree and branch removed.
+
+# Now (2026-10-19 ~15:00, pr-watch-dev, before /clear)
+
+- Settled today: DECISIONS "PR Watch knows only the tools it runs on" (2ee444fa); Rust trial queued as the
+  library-file item ("Trial: ... first command in Rust"); memory tech-agnostic.md, items-by-title.md (call items by
+  title, never "inbox item 21").
+- Story API-4664 stack (#107 → #108 → #109):
+  - #107 pushed e1e208d (by API-4664). Fixing #107's worktree moved by hand to e1e208d; its old staged h3 kept in
+    the stash "API-4814 h3 staged on 1d428fc, superseded by e1e208d". CI on e1e208d was running.
+  - #108 STUCK: must move onto e1e208d; Fixing #108 has no git rebase (refused), holds ff08865 (07fa0e4 + f1) unpushed.
+    Put to the maintainer: PR Watch's conflict pass (the "Conflicts with feature/API-4814" row) or API-4664 does it.
+    Not done by dev: that would go around the session's permissions.
+  - #109: API-4664 owns the move (has 6ea6d58 on old 07fa0e4; told to hold and redo onto #108's new head).
+    Fixing #109 told to leave the branch. Maintainer had typed "do the rebase anyway, I approve it" (unsent) into
+    #109's window: asked which session should own #109, recommended API-4664. Waiting for the answer.
+- Bug inbox added today: 32 frozen review (10 min rule), 33 worktree follows any push, 34 a session's list has
+  what PR Watch asks (handed rebase grant + new release commands reach running sessions), 35 superseded handed
+  items close. Tools inbox: 02 Errors card follows bugs by key (3 stale "queued" rows).
+- Inbox items 20/21/22 (build of any tool / Rust trial / neutral examples): item 20 already shipped (164db85b).
+- Offered, no answer: fewer reviews at once when the Mac's load is high (load 25-40 today); "wait for Maven" helper
+  in skills (now covered by buildwait.py, shipped).
+- Queue hover branch: the Card build shipped (5bd1c23b); merge queue-hover-title now (../pr-watch-work/hover).
+
+# Now (2026-10-19 ~14:20, pr-watch-dev, before /clear)
+
+- Shipped today: out-of-scope fold stays open (60dd8917); boy-scout rule: DECISIONS + runner prompts (8152afe3),
+  skills pr-implement/pr-fix/pr-review (a75e89f4), ticket-workflow + code-style-rules in ~/.claude/skills (no repo);
+  Day view budget mode draws the builds' line and use (738f757d).
+- Inbox, waiting for the runner's apply (dev/inbox): replacements of Ready (09-ready-check, now with #107 "Your move"
+  and #109 owner-less conflict folded in), ticket-change (03) and architecture (04) rechecks (reworded: they mark the
+  review stale, no dependency on Ready), item 10 "Questions for others" (13-, Decisions merged in with the newest-wins
+  rule; Decisions item removed); 02-session-says-wait, 11-session-now-line. Check after the apply that each landed
+  once and the removes went through (queue.log "dropped").
+- Bugs inbox: 30 (review marked "waiting for your answer" while working, #115), 31 (tab badge 2 vs header "3 need you").
+- #107/#109: API-4664 Implementing redoes #107 from ebf11b6, pushes #109 6ea6d58 on 3b4d1af; it sends me the new
+  heads, then tell "API-4814 · Fixing #107" to drop its staged h3. Its first message from me failed to deliver; my OK
+  to its redo plan reached it.
+- Queue hover (branch queue-hover-title, ../pr-watch-work/hover): merge once the tools Card build ships (it was in
+  "check" at 13:52, waiting for the bug runner's release).
+- Folded 14:3x: speed-limit rate choice into tools work.md item 2, auto (item 3) reuses its rate line (pushed).
+- Open with the maintainer: three process suggestions (queue-edit.py, a related-items check before queuing, a one-file
+  board test run); not queued.
+
+# Now (2026-10-19 ~13:40, pr-watch-dev)
+
+- Shipped: out-of-scope fold stays open (60dd8917); boy-scout rule in DECISIONS + runner prompts (8152afe3) + skills
+  pr-implement/pr-fix/pr-review (a75e89f4); ticket-workflow, code-style-rules edited in ~/.claude/skills (not in a repo).
+- IN FLIGHT: Day view budget mode had no builds' line: worktree ../pr-watch-work/dayline (branch day-builds-line):
+  dayview.ts Builds + inDay/buildsIn, daychart.ts blue lines, tests/budget.test.ts new test. check.sh was running.
+  Then merge to main, push, remove worktree. No overlap with the tools Card build.
+- Queue hover (branch queue-hover-title, ../pr-watch-work/hover) still waits for the tools Card build to ship.
+- #107/#109: maintainer said yes; API-4664 Implementing redoes #107 from ebf11b6 (PR Watch rebased it) and pushes
+  #109 6ea6d58 on 3b4d1af; it sends me the new heads, then tell "API-4814 · Fixing #107" to drop its staged h3.
+
+# Now (2026-10-19 ~12:55, pr-watch-dev, before /clear)
+
+- IN FLIGHT: queue hover committed on branch queue-hover-title (ALL BOARD CHECKS PASSED); merge after the tools Card build ships:
+  ../pr-watch-work/hover (branch queue-hover-title): state.ts hovers, input.ts hoverAt, queuehit.tsx, QueueList.tsx,
+  Board/Lane/laid/register, tests/queuehover.test.ts (3 tests, green alone). Full ./check.sh --no-update was running.
+  Then: commit there, wait for the tools runner's "Every dev board card is one Card" build to ship (it touches cards),
+  rebase, merge to main, push, move nothing in work.md (not a queued item). Remove the worktree after.
+- WAITS FOR THE MAINTAINER'S YES: the temporary way through for #107/#109 (memory workaround-not-wait): the API-4664
+  Implementing session does both in its own worktree and pushes with lease: #109 rebase onto 07fa0e4 (keep
+  HotWindowDays + PartitionVerifyFailedException checks), #107 on 76cfc80 with h3 (50 ms lock_timeout back) and the
+  RetentionJobTest:250 compile fix; then tell Fixing #107 to drop its staged h3.
+- #162 failing-check pass: held by startpick.py:57 behind its own open review window; test already green; drops by
+  itself ~12:57. Bug queued (inbox/bugs/02-bug-held-short-pass…). Open: should a later full recheck go ahead of an
+  earlier short pass (it does now)?
+- #115 "May be waiting for your answer": false; the review was working (a 1m39s search) when the 3-min no-claim
+  rule fired. Not queued yet.
+- Bug runner builds bug 22 (from 12:28); 23 next. App Queue top: criteria fold, "You" group, story status 1-3.
+
+# Now (2026-10-19 ~11:50, pr-watch-dev, before /clear)
+
+- Shipped today (pushed): SETTINGS card fixed columns (d5e0ad36) + empty line before each runner (40398d91); Errors
+  Clear done sends the shown ids, `errorwatch.py --clear-shown` (3a43c81f); README rewritten, Spring Night main page as
+  its picture, decision + test + CHANGELOG Unreleased (64bb2a0a).
+- Queued: app Queue 1 header icons A (sun/moon by mode, cog for Settings; the queue runner was building it 11:09);
+  tools inbox 99-live-line-current (Live line says "goes live at the runner's next look" once the clone has the build);
+  app bugs inbox/bugs 21 (fix session #107 still refused change-done under v1.182.0) and 22 (fix worktree follows the
+  auto-rebase). Told the team-repo session (#107) not to push its amend until 22 lands.
+- Parked Card item rebased (77c802fa) and back in dev/work.md Queue at 2 (fb566aa5).
+- App icon stays (memory app-icon-stays). Mockups local only: dev/mockups/header-icons/icons-round1.png.
+- App Queue (12:4x, confirmed): "You" only for what is yours; story session status in 3 parts (status line,
+  status on every message, wake only for its own job). Replaces asking the impl session to "check the review sessions".
+- 12:28: bug runner unstuck (blind since 10-17: its queue commit refused by tests/strings.sh, items held a home path
+  and a team repo's name; scrubbed by hand). It builds bug 22 now. Tools inbox 01-queue-tree-left-dirty (pinned first).
+- 12:10: bug 22 (fix worktree follows the rebase) pinned first in inbox/bugs (00-); bug 23 (a handed change reaches
+  the PR's fix session, which may run the rebase it names) pinned right after it (01-bug-handed-…). #109's conflict h1
+  waits for 23: Fixing #109 refused it (no h1 known, no git rebase); Implementing told to leave #107/#109 alone.
+  App Queue 1: criteria fold hides out-of-scope rows (inbox/01-criteria-oos-fold.item, confirmed).
+- API-4664 · Implementing: the fresh session (pid 18423) sent nothing for 17 min, then moved at 11:59 (reads plan.md,
+  goes on with the build). Cause unknown; a plain `claude -p` probe hung too then, so it was Claude's side, not the
+  130 KB skills.md. Queue a fix only if a fresh ticket session stalls alone again.
+
+# Now (2026-10-17 ~12:20, pr-watch-dev)
+
+- Cloud queue-top2 LANDED (7afbc3ee), v1.176.0 released, branch deleted, Queue 1-2 dropped (e3eb2750). Credit then $7: cloud
+  queue-next2 (Queue 1 Solve, 2 PR number column), session_01HoYuLwmzoeXuVuPkaBvrod; LANDED, v1.177.0 released, branch deleted,
+  Queue 1-2 dropped. Credit then $4: cloud queue-next1 (Queue 1,
+  Settings Reference repos to Repos & rules), session_017mQCAXoyTSA6xPqFY6tBFz; land the same way.
+- Cloud number-after-title (dev/inbox/17-number-after-title.item, not in WORK.md), session_01NixkUt3zHkaduk8mjGs8Kb,
+  billed past the $2 credit (the maintainer: "let it use a bit of usage"). LANDED, v1.177.2, inbox file deleted, branch deleted.
+- Credit: one-time, all used. Cloud code kept (origin only now, a076076d); every runner's cloud switch off.
+- Personal copy releases: dev/release-mirror.sh (release.sh runs it); the maintainer ran the catch-up 2026-10-17. Pre-existing on main: test_mytickets click-card, test_architecture NoCache + 3 ratchet.
+
+# Then (2026-10-17 ~11:40, pr-watch-dev, before /clear)
+
+- Week 99 % (resets Mon 19 08:00). Paused: queue, tools, tests. Bug runner running: the maintainer unpaused it; it
+  built the last bug (test_pages review_now) and was releasing it at /clear. Check the release landed (progress.py).
+- Cloud credit $12 of $250 (memory cloud-credits). Cloud build bugs-last4 found 1, 2, 4 already fixed on main
+  (dropped from WORK.md, f59fd27d); its branch deleted. Session session_01LrEZKnbRySCWKjG7j9a2Ch: done, archive.
+- Ghost item: the bug loop (alive since 2026-10-16 15:11) kept its last shipped commit de8740ec as base and at Resume
+  rebuilt an item already on main (87090652). Fixed by killing tmux session pr-watch-bugs (default socket, not -L) and
+  `./run-queue.sh start`. Code fix queued: tools item 2 (7153dc03).
+- Tools queue (dev/work.md): 1 Card (half built, uncommitted in pr-watch-work/tools, paused 15:33 Oct 16), 2 stale base,
+  3 SETTINGS one table (mockup dev/specs/settings-card-mockup.png, A), 4 app runners' cloud switch, off by default
+  (brought back; the maintainer thought it forced cloud), 5 Linux check, 6-7 Builds may use, 8 paused clock (Pinned:
+  last, "not priority").
+- queue-insert.py puts a bug-tagged item in a Bugs list; the tools runner reads only its Queue: move tools bugs by hand.
+- v1.175.2 released (the test_pages fix). Cloud build queue-top2 (WORK.md Queue 1 Jira-key link, 2 Re-run on a
+  failing check), session_01RPSoYevkHLjc3ydyFCGXwY, last of the $12: land it with scratchpad land.sh when
+  cloud/queue-top2 moves past 8423dfbc on the personal copy, then release and delete the branch.
+- FIRST after restart: `! ~/Workspace/rtk-remove-final.sh` (the old session, pid 49868, was the last one on the
+  rtk proxy; the maintainer quit it). Then delete the script and memory rtk-removed's "last step" line.
+- Tools queue now 9: 3 is new, the Errors card follows a queued bug to "fixed in vX" / "dropped" (91e765fd).
+- Cloud sessions also push an automatic claude/<name> branch on st4s1k/pr-watch: delete it after landing (one
+  deleted 2026-10-17, its 9 fixes were on main).
+- Monday 08:00: resume the runners.
+
+# Now (2026-10-17 evening, pr-watch-dev; the maintainer: "prioritize and use all my credits and weekly usage")
+
+- Cloud wave landed: 31 of 36 bugs. Released v1.175.0 (5 behaviour bugs) and v1.175.1 (26 failing-test bugs).
+  All cloud branches deleted. 6 cloud sessions spent (5 builds + 1 rebase): credit likely near $0; ask the maintainer.
+- Bugs left (4): myprs.test_api, dashboard ratchet, test_pages review_now, storystart. New failures on main the tests
+  job should queue: test_watcher.Watcher (2, network), test_server 3 (sandbox gets Library/Caches/com.apple.python),
+  test_pages 5, test_architecture.NoCacheInTheApp.
+- Landing tools: scratchpad/land.sh, clfix.py (moves CHANGELOG entries a rebase left under a release up to Unreleased).
+- Release with RELEASE_TESTS=true (the full suite under load gave 1092 failures).
+
+# Now (2026-10-17 ~01:30, pr-watch-dev, before /clear)
+
+- Week at 98 % (resets Mon 19 08:00); all runners paused. Cloud credit $77 left (~5 builds, memory cloud-credits).
+- Landed + released v1.174.13: cloud/reply-posts-itself-2 (fd7a3e36); both cloud branches deleted.
+  cloud/ticket-session-ends still has no commit. WORK.md: inbox applied by hand (78e6701c, 007d0847): queue 50,
+  bugs 38 (31 test failures), tools 5. Inbox files moved to done/.
+- Board fix shipped 4a2a5abf: QUEUE/BUGS read origin/main's WORK.md (was the paused build folder, showed 63).
+- Queued bugs (inbox/bugs 02, 03, now in WORK.md): fix session gets new ctl words; private review gets tickets_dir.
+  Told API-4664's session I won't close h1 for the #107 fix session (guard refusal = laundering).
+- QUEUED (2026-10-17): the New ticket feature, Queue item 21 (XL, 4 parts). Mockup dev/mockups/new-ticket/new-ticket.png.
+  dev/mockups/new-ticket/item.md. On yes: add `Confirmed: "<their words>"` line, then
+  `dev/runner/queue-add.py new-ticket dev/mockups/new-ticket/item.md`, delete item.md, commit WORK.md.
+  Part 0: one reusable chat part, a spec per use (template pattern, not a setting). Settled so far: ticket's session only signals (`ticket-needed`), buttons Open a ticket / Chat about it / Not needed;
+  separate New ticket session drafts with write-ticket (sanitized into skills/); fields autofilled (jira-create --like),
+  no field controls; preview lives in the chat; session changes it with app tools (`ticket-draft set`); Jira writes
+  only on press. General rule for DECISIONS: a chat's session gets the app's tools for its part.
+- strings check fails on this file's older sections (names, paths): not committed; leave it untracked-dirty.
+
+# Now (2026-10-16 ~20:00, pr-watch-dev, before /clear; the maintainer at the gym: "keep the juices flowing")
+
+- Mandate while away: keep PR Watch's auto flow unblocked, coordinate via API-4664 · Implementing, build in cloud.
+- Released v1.174.10: coordinator push word (`pr-watch-ctl.sh change` / `change-done`, e7723601; the cloud's
+  name clash in dashboard/mine.py fixed before landing). Before it v1.174.9: tmux "command too long" fix (1df94317, bin/core/launchsettings.py), settle-by-rules (23),
+  optional fixes (inbox 04), wait-narrow (03). WORK.md inbox applied by hand (09da92e0): queue 66 -> 53.
+  remove-cloud-optional-fixes.txt / -wait-narrow.txt written, not yet applied.
+- In the cloud: cloud/ticket-session-ends (bug 1, session_01UXiaqbvpVicxpBtKunmng5; its first push was main's head,
+  no commit yet), no-grep-tool LANDED 897d795a, v1.174.11 released; stack-follows-fix LANDED ad6f6631 (CHANGELOG moved by hand: land.sh's rebase can leave "## Unreleased"
+  under the new release heading), v1.174.12 released; cloud/reply-posts-itself (item 22, old base, clashed) sent to the cloud to rebase as
+  cloud/reply-posts-itself-2 (session_01PoHJvfX9V9Dbv8yzJQHJJE); delete cloud/reply-posts-itself after landing (bugs 09: Claude Code 2.1.301 has no Grep/Glob tool,
+  sessions must allow read-only grep/rg/find; session_011okfvjeiFyEFZdeTfyWRMa). Queued bugs 10 report-path, 11 stack-follows-fix (cloud too). Told API-4664 to rebase #108-#111 itself (conflict). Land with scratchpad
+  b4c7a30b…/scratchpad/land.sh <name> <branches>; --push <name>; delete branch; remove-cloud-<slug>.txt; release.
+- API-4664: Sam answered (no timer). The #107 fix session has the change staged; it marks c48800 fixed so PR Watch
+  gives the push word; then unwait team-repo 107 and answer Lena. Waiting for the maintainer (Jira): edit story comment
+  62140 with tickets/.pr-watch/tickets/API-4664/jira-comment-API-4664.md, create the follow-up ticket (draft
+  TICKET-detach-open-transaction-check.md), the API-4660 comment (jira-comment-API-4660.md). I told the session: no hand rebase of #108-#111 (Auto-rebase).
+- rtk: settings and CLAUDE.md cleaned; the proxy still runs. the maintainer: close all sessions, run
+  ~/Workspace/rtk-remove-final.sh, reopen.
+- Pre-existing test failures seen (not mine): test_server.Changes repo_down, test_sessions Background review_now /
+  ReviewLevels pass_level, test_devstart three_running, test_conflicts, test_architecture 7. The --changed full run
+  gave 1050 failures, mostly test_pages (environment?): worth a look by the tests job.
+
+# Now (2026-10-16 ~19:00, pr-watch-dev)
+
+- v1.174.8 released (latestReviews fix; first try refused: my notes named a teammate, fixed 4326fbd1). Item 23
+  settle-by-rules landed b3d434b2, unreleased. Queued inbox 04-optional-fixes (approve + optional comments).
+- Building by hand: "tmux: command too long" on Auto-fix (API-4664). The allowed list was 15 KB (9 repos, rtk twins).
+  Fix: bin/core/launchsettings.py puts --allowedTools/--disallowedTools in a --settings file (state_dir/launch-settings,
+  named by content, 30 days). Four launchers changed; tests read it via tests/permrules.launched(). Commit, release.
+- Pre-existing failures (not mine): test_devstart three_running limit, test_conflicts git rules in the list.
+- rtk removed (the maintainer's wish): settings/CLAUDE.md done by an agent; the proxy still runs until the
+  maintainer closes all sessions and runs ~/Workspace/rtk-remove-final.sh.
+
+# Now (2026-10-16 18:30, pr-watch-dev, before /clear)
+
+- 50d6bd05 fixed: GHES leaves latestReviews empty (team-repo #113: Nicu's approval only in `reviews` /
+  latestOpinionatedReviews), so Merge held and item 21's ask-again re-requested Nicu's review. v1.174.8 being cut
+  (task b8n8w1nrr; then the app installs it). Check it released; if not, the output says why.
+- The maintainer expects 2 auto-merges today (#113 + one more). Auto-merge IS on (my "off" was wrong: run ctl with
+  PR_WATCH_CONFIG="$HOME/Library/Application Support/PR Watch/config.json", else it reads the dev defaults). The card said "waits for an approval": the latestReviews bug, fixed in v1.174.8.
+- Queued: inbox 03 wait-narrow (confirmed), bugs 07 draft on card, 20 Jira comments part, chat in inbox 35.
+- Cloud: one of 22 reply-posts-itself / 23 settle-by-rules pushed (git ls-remote personal 'refs/heads/cloud/*');
+  land it, release, watch the other. Sessions session_01R1ACed7MT2WTFhXKUgmvLt, session_01RyFCyNg55dCsakLF2ko9KN.
+- The maintainer wants the queue count to move (it showed 53 for hours): remove-cloud files only apply when the
+  runner runs. Proposed, no AI: land.sh --push runs dev/runner/inbox-apply.py and pushes WORK.md. Not built yet.
+- Release after EACH landing (maintainer wants features sooner); release.sh allowed, from ../pr-watch-work/release.
+- `pr-watch-ctl.sh status` from this checkout says "Watcher: stopped" falsely (checks run); not queued.
+
+# Now (2026-10-16 18:00, pr-watch-dev)
+
+- Released v1.174.7 (all since v1.174.6). release.sh is allowed now: cut a release after EACH landing (the
+  maintainer wants features sooner), from ../pr-watch-work/release, `RELEASE_TESTS=true bin/release.sh vX.Y.Z`.
+- Item 25 (tests only) on main, unreleased: it goes with the next landing. land.sh --push now stops when a moved
+  main put an entry under a release heading (it happened once: 9adfc2df fixed it).
+- In the cloud: 22 reply-posts-itself (session_01R1ACed7MT2WTFhXKUgmvLt), 23 settle-by-rules
+  (session_01RyFCyNg55dCsakLF2ko9KN). The watch exits at the first branch; land, release, watch the other.
+- Asked the maintainer: wait holds the named PR and its stack, --story for all (API-4664's #113 held by #107's wait).
+- Queued: bug 07 draft on card, feature 20 Jira comments part; chat added into inbox 35 (My PRs by ticket).
+
+# Now (2026-10-16 16:45, pr-watch-dev)
+
+- Landed on main: unask (ce238f55), fix session per PR (f40aaf73), and b6e5c761 (pr-fix lost its unask row: a fix
+  session asks nothing, its fixed list refused the word). All cloud branches deleted; remove-cloud files written.
+- Landed 17:05: queue 13 jira-on-story, 17 ctl-switches, and 7552f38c: pr-fix names unask again and fix sessions
+  may run it (b6e5c761 had broken unask's own test). Branches deleted.
+- Landed 17:25: queue 21 ready-asks-reviewer. In the cloud: 25 sandbox-once
+  (session_014XDHJ3DZnLWfDNgYZdgJjd). Land with land.sh, parse check, delete branches.
+- Old failures on main, not from cloud work: test_ticketctl Skill plan/base, test_api pyright, test_work skill example.
+- Local runners paused by the usage gate since 15:11.
+
+# Now (2026-10-16 ~18:00, pr-watch-dev, before /clear)
+
+- v1.174.6 released (the maintainer, RELEASE_TESTS=true, as the runner cuts). Tests job paused: untested.
+- Cloud scripts (this scratchpad, copy them if it is gone): /private/tmp/claude-<uid>/-Users-me-Workspace-pr-watch/
+  85577b84-bda2-4f15-90bd-ea4cb2a7766b/scratchpad/ cloud-item.sh <item> <slug> (frame cloud-frame.md), cloud-rebase.sh
+  (frame cloud-frame-rebase.md), land.sh <name> <branches> then land.sh --push <name>. After a landing: delete the branch
+  `git push personal --delete cloud/<slug>` (allowed now; run from the repo, no -C), write dev/inbox/remove-cloud-<slug>.txt
+  (the item's title) for WORK.md.
+- In the cloud now: cloud/unask (queue 04, watch bm9oh7scg) and cloud/fix-session-per-pr-2 (a rebase of
+  cloud/fix-session-per-pr onto main: six files clashed with wave 2). Land both, then delete cloud/fix-session-per-pr,
+  -2 and unask. Both launched 16:15 and 16:19; watch bxqbepl9p (pr-watch-dev after /clear). Check `git ls-remote personal 'refs/heads/cloud/*'`.
+- Queued today: bugs/01 answer send timed out and delivered 3 times (prompt hook stalled API-4664's session; my own
+  SendMessage timed out too once); bugs/06 guard rights reach a running session (jira_keys through the `more` file);
+  inbox 01 fix session per PR (pinned, in cloud), 04 unask (in cloud), 32 My PRs grouped by ticket;
+  tools inbox 01 SETTINGS card one table (mockup A, dev/specs/settings-card-mockup.png).
+- API-4819 comment posted on API-4664 (62126) at the maintainer's word; plain @NicuDadu, no real mention.
+- Cloud credit $126 of $250 on 2026-10-16 17:00 (about $4.50 a build; stop before $10: then it eats weekly usage), expires Nov 5: keep sending top queue items to the
+  cloud (skip items needing pictures; 1, 2, 3, 5-12, 14 landed).
+- Release full suite: 1072 failures, 989 are test_releasefiles (dev/, plugins/ not in JOB_PATHS/APP_PATHS), ~70 real
+  (test_pages 36, components 16, architecture 8, server 7 …). Not queued yet: the tests job queues them when resumed.
+
+# Now (2026-10-16 ~17:00, pr-watch-dev)
+
+- Runner cloud start fixed (a76a64f9: claude --cloud in its own tmux window; it refused without a terminal, six tools
+  items built on the Mac instead). Untested live until a runner resumes with cloud on.
+- Cloud wave 2 landed on main b3ab68ea: queue items 6-12, 14 (two clashes resolved by hand: test_pages settings
+  list, pr-implement steps). WORK.md entries drop through dev/inbox/remove-cloud-<slug>.txt.
+- In the cloud now: "each PR gets a fix session of its own" (cloud/fix-session-per-pr, background watch). Scripts:
+  scratchpad 85577b84…/cloud-item.sh (cloud-frame.md) and land.sh.
+- Release v1.174.6: a full release runs the whole suite (1072 fail: 989 are test_releasefiles not knowing dev/ and
+  plugins/; ~70 real). The runner cuts with RELEASE_TESTS set (test-later); the maintainer runs it that way.
+- Queued: bugs/01 answer send timed out and delivered three times (prompt hook stalled the session); 01 pinned
+  "fix session per PR"; 32 "My PRs grouped by ticket".
+- Cloud credit $153 of $250 left on 2026-10-16, expires Nov 5.
+
+# Now (2026-10-16 12:30, pr-watch-dev, before /clear)
+
+Done this morning:
+- Cloud build of "runners build in the cloud": 4108b978 + fix 7ad75a2c (the cloud starts from the github.com copy,
+  `personal`, not GHES origin; clone at ~/Workspace/pr-watch-work/cloud, trusted), on main 5c78b9a9, board 1.50.0.
+  Tools runner only, setting off by default (SETTINGS card). App runners' part queued: dev/inbox/tools/99-…item.
+- API-4664: API-4820 closed (covered by API-4659), comment 62100 on the story. 4814-4818 moved to Pending by hand.
+  Lock timeout question goes to Sam on Slack (he posts it: tickets/.pr-watch/tickets/API-4664/SLACK-ARCHITECT.md);
+  #107-#111 hold their merge (pr-watch-ctl wait) until Sam answers.
+- New session rule (Your instructions, third Text): a-subtask-with-gitops-work (API-4819 way of working).
+- Maintainer: ticket work belongs to its "<KEY> · Implementing" session; it messages dev only about PR Watch flow
+  problems (memory ticket-work-to-its-session). Its questions go to him via `ask` on the story key (bug 04 below).
+- writing-std: learned rule "a draft from the maintainer's account says I, never we".
+
+In flight:
+- Bugs 02-05 landed on main by hand (87bb0c8f, 406dcca1, bb129ac5, d9048f17; 04 merged with 05 in ticketstart.py:
+  one Jira read gives both the guard's keys and the story's subtasks). Not released: auto mode refuses
+  bin/release.sh (the maintainer runs v1.174.6 or allows it). Their cloud branches stay on github.com: auto mode
+  refused the delete. Their inbox items moved to dev/inbox/bugs/done/cloud-landed-*.
+- After the release: tell API-4664 · Implementing it may post its own Jira (bug 05), and that `step API-4819 pr`
+  passes once bug 06 ships. It holds feature/API-4819 (pushed after a Stop) untouched until the user answers.
+- Landed too: bug 06 step pr lets a subtask never yours through (a09779f2 + 155cd48f, the tickets API contract test)
+  and the conflict pass's git merge-tree (33a83024). Queued dev/inbox/bugs/07: test_conflicts still says a conflict
+  pass has no git tools (fails on main before these).
+- Landed: bug 08 "a ticket's session ends once its PR merged" (1b3e54fc); its WORK.md bug drops through
+  dev/inbox/bugs/remove-cloud-session-after-merge.txt. Pyright also flags work.py and mysession.py now (the queued
+  tickets pyright bug covers it).
+- Landed: queue 1 "My tickets lists every subtask … whoever has it" (32dda9b0, reconciled with bug 08 in the cloud);
+  its WORK.md entry drops through dev/inbox/remove-cloud-subtasks-whoever.txt.
+- Landed: inbox items 12-14 (a800b59c memory folder, d3ebf496 report reaches the ticket session, 14391706 review
+  reads the ticket's rules, d30f8af5 the errors plugin test). Landing script: scratchpad land.sh <name> <branches>,
+  then land.sh --push <name>.
+- Landed: bug 15 a clean private review asks the session for nothing (10511234). Queued dev/inbox/bugs/16: two
+  tests failing on main not yet queued (test_sessions one-pass, test_thread diff command).
+- Landed: queue 3 Build by itself has no Build it (910144b1), queue 5 My tickets reads Jira at every check (on main
+  after it); their WORK.md entries drop through dev/inbox/remove-cloud-*.txt. Queued bugs 16 (3 tests failing on
+  main: test_sessions one-pass, test_thread diff, test_docs tickets.testing_statuses) and 17 (test_mytickets rows
+  test flaky under load).
+- Landed: queue 2 next subtask starts once the PR before it is open (9cf32a0c or after); drops from WORK.md through
+  dev/inbox/remove-cloud-next-subtask.txt. No cloud build in flight now. Landing script for the next ones: scratchpad
+  land.sh (in that session's scratchpad, gone now: the credit is spent),
+  cloud starts with cloud-item.sh there.
+- Known failing on main (queued, not a landing's fault): tickets pyright (autoready.py, work.py), test_architecture
+  ratchet and dashboard load, test_sessionprotocol, test_ticketsession, test_devstart, myprs test_api, plus bug 16's.
+- Tools runner: cloud on (state/sessions.json tools.cloud), resumed 12:32; gate skipped when cloud is on (89010a94).
+  Its first item builds here (old code loaded at 00:11); from the next one it builds in the cloud.
+- Maintainer, 2026-10-16: "offload as many important pr-watch-dev (main queue and tools) things to cloud as possible
+  to save usage for PR watch app reviews and implementation".
+
+Waiting for the maintainer:
+- All four runners paused by him (queue 22:35, tools 00:11 then resumed 12:32, bugs 23:58, tests 21:41). Keep the
+  queue and bug runners paused until the cloud items land (else they build them again).
+- Release v1.174.6 (15 items on main since v1.174.5): auto mode refuses bin/release.sh; he runs
+  `cd ../pr-watch-work/release && bin/release.sh v1.174.6` or allows it. Then tell API-4664 · Implementing: it may
+  post its own Jira, `step API-4819 pr` passes, a clean review asks no ack.
+- Delete the landed cloud/* branches on github.com: auto mode refuses the remote delete.
+- /rc unavailable: ANTHROPIC_BASE_URL (rtk proxy) in ~/.claude/settings.json hides Remote Control; answered, no change.
+
 # Now (2026-10-16 01:20, pr-watch-dev, before /clear)
 
 Done tonight:

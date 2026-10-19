@@ -1242,7 +1242,7 @@ function renderMine() {
   threadUi.bind(document); mineMove.mount(document, state.myPrs || []); mineGroups.mount(document, state.myPrs || []); ownerUi.bind(document, state.myPrs || []); waitMark.bind(document, prs);
   document.querySelectorAll("details[data-fixed]").forEach(d => d.ontoggle = () =>   // a status read draws it again: it stays as you left it
     d.open ? fixedShown.add(d.dataset.fixed) : fixedShown.delete(d.dataset.fixed));
-  foldUi.bind(document); findingsUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; Merged's; From reviewers; Open's rows; Review's fold
+  foldUi.bind(document); findingsUi.bind(document); criteriaUi.bind(document); mergedList.bind(document); teamUi.bind(document); mineGroups.bind(document); mineParts.bind(document);   // Show all, a diff's Show; a finding's fold; out of scope; Merged's; From reviewers; Open's rows; Review's fold
   lightCard();
 }
 function mineCard(pr, s = mineState(pr)) {             // the row, its words whose move (ui/minemove/) or its state's; opened: whose move, where it stands (ui/minestrip/), its parts (ui/mineparts/), the buttons last

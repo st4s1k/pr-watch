@@ -23,7 +23,7 @@ const tellingUi = (() => {
   const CLAIMED = {session: (t, when) => `claimed #${t.number} at ${when(t.claimed.at)}`,
     card: (t, when) => `given #${t.number} at ${when(t.claimed.at)}`};
   const ours = t => !!(t.claimed && CLAIMED[t.claimed.by]);   // claimed by it, or given on a card
-  const untold = t => !!t.told && /failed|not delivered|not reached/.test(t.told.status);   // its last message did not reach it
+  const untold = t => !!(t && t.told) && /failed|not delivered|not reached/.test(t.told.status);   // its last message did not reach it (no session: no)
   const again = t => t.state === "stopped"           // or what its last message came to: Tell again sends it
     || ["telling", "started", "off"].includes(t.state) && untold(t);
   const onIt = t => ours(t) && !again(t) && !(t.told && t.told.status === "held");   // and its last message reached it

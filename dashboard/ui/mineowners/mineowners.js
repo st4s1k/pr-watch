@@ -39,7 +39,7 @@ const mineOwners = (() => {
     [(i, o) => o && o.kind === "review stuck", () => ({key: "review", who: "The review"})],
     [(i, o) => o && o.kind === "waits", () => ({key: "nobody", who: "Nobody yet"})],
     [(i, o, c) => !o && c.takes && ["finding", "comment", "change"].includes(i.kind), (i, o, c) => session(c.name, c)],
-    [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "Nobody yet"})],
+    [(i, o) => !o && i.kind === "change", () => ({key: "nobody", who: "Nobody yet", tone: "amber"})],   // as one that waits
     [() => true, YOU],
   ];
 

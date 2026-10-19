@@ -3375,6 +3375,15 @@ class Components(ReadOnly):
                         "a phone: where goes under the title")
         self.assertEqual(page.errors(), [])
 
+    def test_a_handed_change_on_a_pr_no_session_was_ever_told_about_is_nobodys_yet(self):
+        """Bug: "My PRs said the dashboard server stopped" (2026-10-20, #110): a handed change open on a PR with no
+        session told (thread.tell null) made the owner groups throw, and the page's load took that for a lost server."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.view = {when: () => '23:10', seconds: () => 60, span: () => '1 min', local: true}; 0")
+        groups = page.js("""mineOwners.groups({repo: 'api', number: 110, current: true, thread: {tell: null, owners: {}},
+            handed: [{id: 'h1', what: 'Move #110 onto #109.'}]}, view).map(g => [g.key, g.who, g.tone, g.items.map(i => i.id)])""")
+        self.assertEqual(groups, [["nobody", "Nobody yet", "amber", ["h1"]]])
+
     def test_you_lists_only_what_is_yours_checks_not_required_fold_and_an_unsent_item_stays_with_its_session(self):
         """Item: "A My PRs card's "You" lists only what is yours". A failing check that is not required goes in one
         closed fold "1 not required", never under You; a handed change whose send failed stays under its session, its

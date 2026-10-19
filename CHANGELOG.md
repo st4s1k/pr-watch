@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs opens again when a PR has a handed change and no session
+
+- **Fixed** My PRs showed "Dashboard server stopped" and stayed blank when a PR had a handed change but no session
+  had ever been told about it. The page now shows that change under "Nobody yet", in amber like any item waiting
+  for a session.
+
 ## v1.205.0 · 2026-10-19
 
 ### Settings has a Usage tab: your plan's numbers and PR Watch's share by kind

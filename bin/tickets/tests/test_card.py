@@ -60,6 +60,8 @@ class Sentence(unittest.TestCase):
             (of(step="pr", pr=dict(PR, draft=False)), "PR #201 is open, on My PRs.", "Its move.", "run"),
             (of(step="pr", pr=PR, asked="Squash it?", answer="Yes"),
              "Its draft PR #201 is open: the private review runs on My PRs.", "Its move.", "run"),
+            (of(step="pr", merged=199), "PR #199 merged: its session finishes the delivery in Jira.", "Its move.", "run"),
+            (of(step="done"), "The delivery is done.", "Its move.", "run"),
             (of(step="test", stopped="reassigned to Ana"),
              "It stopped before the push: reassigned to Ana. Its branch, worktree and plan stay.", "Yours to decide.", "you"),
             (of(dict(STARTED, state="failed", error="tmux is not installed.")), "It could not start: tmux is not installed.",

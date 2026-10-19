@@ -32,13 +32,14 @@ def _opened_after(pr: dict, since: str) -> bool:
 
 
 def newest(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
-    """{"number", "state": "open", "merged" or "closed", "branch", and "mergedAt" when GitHub gives it} of the newest PR
+    """{"number", "state": "open", "merged" or "closed", "branch", and "mergedAt" and "sha" (the merge commit)
+    when GitHub gives them} of the newest PR
     of yours whose branch names `key`, opened after `since` (the step "pr"'s time); None when there is none, or when
     GitHub did not answer (the next check asks again). repo: a watched repo of the config ({name, repo: "owner/name",
     host})."""
     try:
         listed = host.github.gh(repo["host"], "pr", "list", "-R", repo["repo"], "--author", "@me", "--state", "all",
-                                "--search", key, "--json", "number,state,headRefName,createdAt,mergedAt",
+                                "--search", key, "--json", "number,state,headRefName,createdAt,mergedAt,mergeCommit",
                                 "--limit", str(LISTED)) or []
     except Exception:                                     # GitHub did not answer: the next check asks again
         return None
@@ -47,9 +48,10 @@ def newest(host: Host, repo: dict, key: str, since: str = "") -> dict | None:
     if not mine:
         return None
     found = max(mine, key=lambda pr: int(pr["number"]))
+    sha = (found.get("mergeCommit") or {}).get("oid")
     return {"number": int(found["number"]), "state": (found.get("state") or "").lower(),
             "branch": found.get("headRefName") or "",
-            **({"mergedAt": found["mergedAt"]} if found.get("mergedAt") else {})}
+            **({"mergedAt": found["mergedAt"]} if found.get("mergedAt") else {}), **({"sha": sha} if sha else {})}
 
 
 def over(found: dict | None) -> dict | None:

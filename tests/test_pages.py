@@ -3594,6 +3594,7 @@ class Pages(unittest.TestCase):
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
             "automation": ["tickets.auto_plan", "tickets.auto_build", "tickets.in_progress_at_start", "tickets.ask_reviewers",
+                           "tickets.finish_in_jira",
                            "auto_review.mine.on", "auto_fix.on", "auto_fix.new_prs", "auto_push.on", "post_every_reply.on",
                            "ask_again.on", "auto_rebase.on", "solve_conflicts.on", "auto_merge.on",
                            "auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks"],

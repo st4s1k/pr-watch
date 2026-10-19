@@ -1,0 +1,144 @@
+"""After its PR merges, PR Watch's session on the ticket finishes the delivery (Settings › Automation › Finish in Jira,
+on by default): the PR's description made true, the QA note in the story's status comment, the ticket moved in Jira
+(the pr-implement skill's "After the merge"). This keeps who owes it: <state_dir>/tickets/finish.json, {KEY: {"story",
+"repo", "since": the step "pr"'s time, "merged": {"number", "sha", "at"} once PR Watch saw the merge, "told" when its
+session got the word, "resumed" when a session that had ended was started again for it, "over" once given up}}.
+owe() adds each ticket at step "pr"; follow() looks for its merge, tells the story's session once ("merged-<KEY>"), or
+starts again, once, the session that ended on that ticket (the next check tells it); the session's `step <KEY> done`
+drops the entry. mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
+did not say done within LIMIT of the word (of the merge seen, when it could not be told) is one error in Errors, and
+the entry is over: the session ends as before. So is the entry of a PR closed without a merge.
+A merge older than STALE (a PR merged before this was on) is not finished."""
+from __future__ import annotations
+
+import os
+import sys
+from datetime import timedelta
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import clock, files  # noqa: E402
+from core.host import Host  # noqa: E402
+from tickets import fields, flow, pick, prs, start, starts, work  # noqa: E402
+
+FILE = "finish.json"
+LIMIT = timedelta(hours=2)                             # the session's time to say done once told
+STALE = timedelta(days=1)                              # a merge older than this was before the switch: not finished
+MERGED = ("PR Watch: {key}'s PR #{number} merged{sha}. Finish the delivery now by the pr-implement skill's \"After "
+          "the merge\"; then `step {key} done`.")
+LATE = "{key}: its session did not finish the delivery after PR #{number} merged"
+
+
+def path(state_dir: str) -> str:
+    return os.path.join(state_dir, fields.FOLDER, FILE)
+
+
+def kept(state_dir: str) -> dict:
+    """{KEY: entry} as kept, {} before the first."""
+    return files.read_json(path(state_dir))
+
+
+def owe(state_dir: str) -> None:
+    """Each ticket of a story's session that is at step "pr" gets an entry, once; it stays after the story moves on."""
+    found = {}
+    for story, record in starts.kept(state_dir).items():
+        key = record.get("key") if isinstance(record, dict) else None
+        said = work.record(state_dir, key) if key else {}
+        if starts.drafted(said):
+            found[key] = {"story": story, "repo": record.get("repo"), "since": said.get("stepAt") or ""}
+    with files.locked(path(state_dir)):
+        data = kept(state_dir)
+        added = {key: entry for key, entry in found.items() if key not in data}
+        if added:
+            files.write_json(path(state_dir), {**data, **added})
+
+
+def owed(config: dict, state_dir: str, key: str) -> bool:
+    """True while the session owes `step <KEY> done` after the merge: PR Watch saw the merge, the switch is on, the
+    entry is not over and the step is not done."""
+    entry = kept(state_dir).get(key) or {}
+    return bool(flow.finishes(config) and entry.get("merged") and not entry.get("over")
+                and work.record(state_dir, key).get("step") != work.DONE)
+
+
+def follow(host: Host, state_dir: str, on, acts: start.Acts, reads: prs.Reads) -> None:
+    """After each check, with Finish in Jira on: each ticket owed (owe()) whose PR merged is finished by its session
+    (see the module); `on(config)`: who is on each ticket, as start.start() asks."""
+    config = start.config_of(host, state_dir)
+    if not flow.finishes(config):
+        return
+    owe(state_dir)
+    for key, entry in kept(state_dir).items():
+        if entry.get("over"):
+            continue
+        if work.record(state_dir, key).get("step") == work.DONE:
+            _change(state_dir, key, None)
+        else:
+            entry = entry if entry.get("merged") else _look(host, state_dir, config, reads, key, entry)
+            if entry:
+                _tell(host, state_dir, config, on, acts, key, entry)
+
+
+def _change(state_dir: str, key: str, change: dict | None) -> None:
+    """`change` added to the key's entry, or None: the entry dropped."""
+    with files.locked(path(state_dir)):
+        data = kept(state_dir)
+        if change is None:
+            data.pop(key, None)
+        elif key in data:
+            data[key] = {**data[key], **change}
+        files.write_json(path(state_dir), data)
+
+
+def _look(host: Host, state_dir: str, config: dict, reads: prs.Reads, key: str, entry: dict) -> dict | None:
+    """The entry with its "merged" once the ticket's PR merged, as GitHub says (kept with the time PR Watch saw it),
+    else None; one merged before STALE, closed without a merge, or in a repo no longer watched is over."""
+    repo = pick.watched(config, entry.get("repo"))
+    found = reads.newest(repo, key, entry.get("since") or "") if repo else None
+    if repo and (not found or found["state"] == "open"):
+        return None
+    if not found or found["state"] != "merged":
+        _change(state_dir, key, {"over": True})
+        return None
+    now = host.clock()
+    try:
+        old = now - clock.parse_stamp(found.get("mergedAt") or "") > STALE
+    except ValueError:
+        old = False
+    seen = {"number": found["number"], "sha": found.get("sha") or "", "at": now.strftime(clock.STAMP)}
+    _change(state_dir, key, {"over": True} if old else {"merged": seen})
+    return None if old else {**entry, "merged": seen}
+
+
+def _tell(host: Host, state_dir: str, config: dict, on, acts: start.Acts, key: str, entry: dict) -> None:
+    """The merge is known: the story's session is told once, one that ended on this ticket is started again once, and
+    one that never says done is one error."""
+    merged, now = entry["merged"], host.clock()
+    story = entry.get("story") or key
+    record = starts.kept(state_dir).get(story) or {}
+    if now - clock.parse_stamp(entry.get("told") or merged["at"]) >= LIMIT:
+        _late(host, state_dir, key, merged)               # told, or not reachable at all, for too long
+    elif entry.get("told"):
+        return
+    elif record.get("state") == "started":
+        _send(host, state_dir, config, acts, key, entry, record)
+    elif record.get("state") == "ended" and record.get("key") == key and not record.get("byYou") \
+            and not entry.get("resumed"):
+        if start.start(host, state_dir, on, acts, key, auto=start.FINISH)[0] == 200:
+            _change(state_dir, key, {"resumed": now.strftime(clock.STAMP)})
+
+
+def _send(host: Host, state_dir: str, config: dict, acts: start.Acts, key: str, entry: dict, record: dict) -> None:
+    merged = entry["merged"]
+    sha = f" ({merged['sha'][:7]})" if merged.get("sha") else ""
+    status, _ = acts.tell(config, record, MERGED.format(key=key, number=merged["number"], sha=sha),
+                          once=f"merged-{key}")
+    if status in start.TOLD:                              # held for your approval counts: the word is with the session
+        _change(state_dir, key, {"told": host.clock().strftime(clock.STAMP)})
+        host.log(state_dir, f"{key}: PR #{merged['number']} merged: its session was told to finish the delivery")
+
+
+def _late(host: Host, state_dir: str, key: str, merged: dict) -> None:
+    _change(state_dir, key, {"over": True})
+    host.report(start.SOURCE, "warning", LATE.format(key=key, number=merged["number"]), state_dir=state_dir,
+                fix_hint="Open its session and ask it to finish the delivery by the pr-implement skill's \"After "
+                "the merge\".", group=f"finish {key}")

@@ -61,7 +61,8 @@ class Settings(unittest.TestCase):
         self.addCleanup(kit.close)
         api.register(kit)
         self.assertEqual(kit.settings()["tickets"], {"auto_plan": False, "auto_build": False, "at_once": 1, "in_progress_at_start": True,
-                                                 "testing_statuses": "", "ask_reviewers": True})
+                                                 "testing_statuses": "", "ask_reviewers": True,
+                                                 "finish_in_jira": True})
 
     def test_in_progress_when_it_starts_is_on_unless_it_says_false(self):
         self.assertEqual([flow.moves({"tickets": block}) for block in ({}, {"in_progress_at_start": "no"},

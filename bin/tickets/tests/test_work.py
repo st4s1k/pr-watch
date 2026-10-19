@@ -43,6 +43,13 @@ class Folder(unittest.TestCase):
                          {"step": "read", "stepAt": "2026-10-09T14:41:00Z", "plan": plan.read("")})
         self.assertTrue(os.path.isfile(os.path.join(self.state, "tickets", "ABC-7", "session.json")))
 
+    def test_done_is_a_step(self):
+        """The session ends the delivery after the merge with `step <KEY> done` (finish.py waits for it)."""
+        api.step(self.state, "ABC-7", "pr", T0)
+        api.step(self.state, "ABC-7", "done", T0 + timedelta(hours=1))
+        self.assertEqual(api.work(self.state, "ABC-7")["step"], "done")
+        self.assertEqual(work.STEPS[-1], work.DONE)
+
     def test_a_step_with_a_question_open_keeps_it(self):
         """Bug (2026-10-16): a session cleared its question, answered elsewhere, with `step <KEY> pr`, as a step
         wiped any open question. A step leaves it: it waits for your answer or the session's unask."""
@@ -108,7 +115,7 @@ class Folder(unittest.TestCase):
                 api.work(self.state, key)
 
     def test_only_its_steps_in_their_words(self):
-        self.assertEqual(api.STEPS, ("read", "plan", "planned", "build", "test", "pr"))
+        self.assertEqual(api.STEPS, ("read", "plan", "planned", "build", "test", "pr", "done"))
         with self.assertRaises(ValueError) as refused:
             api.step(self.state, "ABC-7", "review", T0)
         self.assertIn("read, plan, planned, build, test, pr", str(refused.exception))

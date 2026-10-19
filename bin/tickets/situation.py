@@ -5,7 +5,8 @@ Claude Code's own question dialog open in its window ("dialog": the record's, ow
 the ticket or, for a story built as itself, on one of its subtasks ("asks": storywork.py's "told"), your answer Claude
 Code holds for your approval ("answer held"), Build it held the same way ("build held"), any other prompt in its window
 that waits for you ("prompt": the record's "prompt", own.lines()), a plan that waits for Build it ("plan ready"), its PR
-open ("pr": its link stays), your answer told ("answered"), then its step: "planning" or "building"."""
+open ("pr": its link stays), its merge seen ("finishing", delivery.py) or its delivery finished ("done"), your answer
+told ("answered"), then its step: "planning" or "building"."""
 from __future__ import annotations
 
 PLANNING = (None, "read", "plan")                      # the steps before its plan is written
@@ -21,6 +22,8 @@ RULES = (   # (name, holds(record, said, pr)): the first that holds names it
     ("build held", lambda record, said, pr: said.get("step") == "planned" and bool(record.get("held"))),
     ("prompt", lambda record, said, pr: bool(record.get("prompt"))),
     ("plan ready", lambda record, said, pr: plan_waits(record, said)),
+    ("done", lambda record, said, pr: said.get("step") == "done"),
+    ("finishing", lambda record, said, pr: said.get("step") == "pr" and bool(said.get("merged"))),
     ("pr", lambda record, said, pr: said.get("step") == "pr" and bool(pr)),
     ("answered", lambda record, said, pr: bool(said.get("answer"))),
     ("planning", lambda record, said, pr: said.get("step") in PLANNING),

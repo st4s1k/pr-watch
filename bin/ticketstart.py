@@ -59,7 +59,10 @@ INTRO = ("pr-watch started this session to implement {key}: {title}{story}. {pre
          "when it is named below) win over it. Their other skills and workflow are tied to their folders: use none "
          "they did not add there. pr-watch's folder, $PRW in that skill: {prw}. {now}")
 STARTED_BY = {"Start": "Your user pressed Start on My tickets.", "Resume": "Your user pressed Resume on My tickets.",
-              "plan": "Your user's Plan switch on My tickets started it by itself."}   # a start's "auto" names one
+              "plan": "Your user's Plan switch on My tickets started it by itself.",
+              "finish": "Its PR merged; PR Watch started it again to finish the delivery: read $WORK/notes.md, then "
+                        "wait for PR Watch's merged message."}   # a start's "auto" names one
+FINISHES = " Finish in Jira: {state}."                 # Settings › Automation's switch: off, no Jira write after the merge
 PLAN_NOW = "Plan now: read, plan, then stop and wait for pr-watch's word Build it."
 GO_ON = ("A session of pr-watch's worked on it before: its plan is $WORK/plan.md, its notes $WORK/notes.md, its "
          "branch may be in your worktree. Go on from where they stop.")
@@ -113,7 +116,9 @@ def first_prompt(config, story, held, where, extra=""):
     now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
     now += base_said(held)
     now += f" {extra}" if extra else ""
-    pressed = STARTED_BY.get("Resume" if again else held.get("auto") or "Start", STARTED_BY["Start"])
+    now += FINISHES.format(state="on" if tickets.finishes(config) else "off")
+    pressed = STARTED_BY.get("Resume" if again and held.get("auto") != "finish" else held.get("auto") or "Start",
+                             STARTED_BY["Start"])
     moved = held.get("from")
     if moved:                                             # the repo your user named (bin/tickets/repomove.py)
         pressed, now = MOVED.format(repo=held["repo"], old=moved["repo"]), NOTES_FIRST.format(old=moved["repo"]) + now

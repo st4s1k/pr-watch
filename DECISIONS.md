@@ -3435,3 +3435,21 @@ shipped is in `CHANGELOG.md`.
   never changed. Code: `bin/core/dockerenv.py`.
   Why: the maintainer, 2026-10-13: "I don't want to see that", "I am thinking big picture for app users", and "I'm
   fucking tired of pressing allow every few seconds" (Allow does not stick for tmux).
+
+- **After its PR merges, PR Watch's session on the ticket finishes the delivery: the PR's description made true, the QA
+  note in the story's one status comment, and the ticket moved in Jira.** PR Watch tells the session "merged" as it
+  tells a finding (`bin/tickets/finish.py`); a session that ended is started again once for it. The pr-implement
+  skill's "After the merge" does the rest, then `step <KEY> done`; the row says "Closed in Jira · nothing for QA" or
+  "Ready to Test in Jira". The session keeps one status comment per story (Summary, Pull requests, Differs from the
+  ticket, Not changed, Waiting on, For QA), posted at the first PR and edited in place, never a second; each session
+  edits only its PR's row, and the one whose merge is the story's last writes For QA and moves the story. The guard
+  already lets it comment and move on its ticket's family, nothing else. The next subtask still starts when the PR
+  opens; it waits for `done` only when it would start at the merge. The session stays open until `done`, for two hours
+  at most: after that, one record in Errors, and it ends as before. A merge older than a day is left alone. Switch
+  Finish in Jira (Settings › Automation, `tickets.finish_in_jira`, on by default): off, the session writes nothing to
+  Jira after the merge and no status comment. The Jira moves settings (queue item "Settings › Tickets › Jira moves")
+  later replace the session's moves; their text lives in one part of the skill.
+  Why: the maintainer, 2026-10-13, after a test-code-only PR merged and its ticket sat In Progress: "is there anything
+  for qa? shouldn't the automatic flow decide that?", "ticket workflow handles this type of stuff, shouldn't app's
+  sibling skill do the same", then "yes" to the session doing it under the guard; and "consistency and congruency is
+  key, take from ticket workflow the inspiration and make it automated".

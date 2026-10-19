@@ -45,6 +45,19 @@ GitHub refuses, the Errors panel says so and the next check asks again. Off: nob
 
 Key `tickets.ask_reviewers`, default `true`.
 
+### Finish in Jira
+
+After PR Watch's session opens its PR, it keeps one status comment on the story in Jira and edits it as the work goes.
+Once the PR merges, PR Watch tells the session. It makes the PR's description true, writes what QA can test in the
+**For QA** part of the comment (or "No" and why, for test code, build or docs), and moves the ticket by Jira's own
+steps: a subtask to Closed, a story to Ready to Test when QA has something, else to Closed. Then it says done, and the
+row says "Closed in Jira · nothing for QA" or "Ready to Test in Jira". The session stays open until then, and the
+story's next subtask waits for it. A session that has not said done two hours after the word is one error in the
+Errors panel. A status Jira does not offer is a question on the ticket's card. Off: the session writes nothing to Jira
+after the merge, no status comment included.
+
+Key `tickets.finish_in_jira`, default `true`.
+
 ## Your PRs
 
 ### Private review

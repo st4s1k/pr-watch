@@ -22,7 +22,8 @@ from tickets import claims, fields, keys, plan, read  # noqa: E402
 
 RECORD = "session.json"
 # where the session is, in order: "planned" says the plan is written and it waits for Build it
-STEPS = ("read", "plan", "planned", "build", "test", "pr")
+STEPS = ("read", "plan", "planned", "build", "test", "pr", "done")
+DONE = "done"                                          # after the merge: the delivery is finished (finish.py)
 PUSH = "pr"                                            # the step before the push: the ticket must still be yours
 Change = Union[dict, Callable[[dict], dict]]            # a record's change, or what gives it from the record kept
 LONGEST = 500                                          # characters of a question: one question, not a report

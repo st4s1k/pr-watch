@@ -10,7 +10,9 @@ story). The PR still open is kept in its start ("afterPr": its number and branch
 depends on it or is blocked by it), so its session bases its own on that PR's branch when it needs its code, else on
 main. One that may not start any more drops out, with
 why in actions.log; so do all of them once the story is someone else's (family.held()): the session running goes on to
-its PR, the next one never starts. While one of yours waits (waits()), mergedend.py leaves the session to this."""
+its PR, the next one never starts. While one of yours waits (waits()), mergedend.py leaves the session to this. A
+ticket whose PR merged, with its session owing the delivery after the merge (finish.owed()), holds the next one back
+until its `step <KEY> done`."""
 from __future__ import annotations
 
 import sys
@@ -19,8 +21,8 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (clonefiles, family, order, pick, prs, read, search, start, starts, storystart, who,  # noqa: E402
-                     work)
+from tickets import (clonefiles, family, finish, order, pick, prs, read, search, start, starts, storystart,  # noqa: E402
+                     who, work)
 
 SAID = {"open": "its PR #{number} is open", "merged": "its PR #{number} merged", "closed": "its PR #{number} closed"}
 OPEN = "open"                                          # prs.newest()'s state of a PR still open
@@ -28,12 +30,14 @@ OPEN = "open"                                          # prs.newest()'s state of
 
 def pr_of(config: dict, state_dir: str, record: dict, reads: prs.Reads) -> dict | None:
     """prs.newest()'s answer on the PR of the record's ticket, from this check's looks at GitHub (reads); None
-    before its step "pr", once it stopped, or with its repo no longer watched."""
+    before its step "pr", once it stopped, or with its repo no longer watched. At step "done" (the delivery after the
+    merge) its time is no longer the PR's: any PR of the key counts."""
     said = work.record(state_dir, record["key"])
-    if said.get("step") != work.PUSH or said.get("stopped"):
+    if said.get("step") not in (work.PUSH, work.DONE) or said.get("stopped"):
         return None
     repo = pick.watched(config, record.get("repo"))
-    return reads.newest(repo, record["key"], said.get("stepAt") or "") if repo else None
+    since = "" if said["step"] == work.DONE else said.get("stepAt") or ""
+    return reads.newest(repo, record["key"], since) if repo else None
 
 
 def pr_over(config: dict, state_dir: str, record: dict, reads: prs.Reads) -> dict | None:
@@ -161,5 +165,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.A
         later = assigned_since(kept, story, record, worked) if working else []
         if record.get("waiting") or later:
             why, opened = (record["over"], None) if record.get("over") else over(config, state_dir, record, reads)
+            if why and finish.owed(config, state_dir, record["key"]):
+                continue                                  # its PR merged: its session finishes the delivery first
             if why:                                       # kept once over for good (take_next())
                 take_next(host, config, state_dir, story, record, on, acts, why, later, opened)

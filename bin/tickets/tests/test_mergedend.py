@@ -18,6 +18,7 @@ from tickets.tests.startfixtures import REPOS, SITE, FakeActs, row  # noqa: E402
 
 HELD = {"key": "ABC-11", "title": "ABC-11's title", "repo": "api", "why": pick.ONLY, "state": "started",
         "at": "2026-10-06T08:00:00Z", "session": "s-11", "tmux": "pr-watch+dev-api-ABC-11", "build": "x"}
+OFF = {"tickets": {"finish_in_jira": False}}          # its session ends at the merge, as before Finish in Jira
 LIST = ("pr", "list")                                  # the fake GitHub's answer to the merge look
 
 
@@ -29,7 +30,7 @@ def pr(state, merged=None):
 class MergedEnds(unittest.TestCase):
 
     def follow(self, answer, config=None):
-        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1], **(config or {})}, answers={LIST: answer})
+        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1], **OFF, **(config or {})}, answers={LIST: answer})
         self.addCleanup(kit.close)
         self.state, self.acts = kit.state_dir, FakeActs()
         files.write_json(read.path(self.state), {"at": "2026-10-06T09:58:00Z", "site": SITE,
@@ -47,6 +48,19 @@ class MergedEnds(unittest.TestCase):
         self.assertNotIn(kept["state"], starts.RUNNING, "its record no longer runs")
         self.assertIn("ABC-11: PR #199 merged: PR Watch's session on it ended", kit.lines)
 
+    def test_a_merged_session_waits_for_done_before_it_ends(self):
+        kit, kept = self.follow([pr("MERGED", "2026-10-06T09:00:00Z")], {"tickets": {"finish_in_jira": True}})
+        self.assertEqual((self.acts.closed, kept["state"]), ([], "started"), "it finishes the delivery first")
+        self.assertEqual(len(self.acts.messages), 1, "and was told")
+        work.step(self.state, "ABC-11", work.DONE, kit.clock())
+        api.follow(kit, self.state, lambda config: {}, self.acts, FakeFacts())
+        self.assertEqual(self.acts.closed, [("s-11", "its PR #199 merged")])
+        self.assertEqual(starts.kept(self.state)["ABC-11"]["state"], "ended")
+
+    def test_with_finish_off_it_ends_as_before(self):
+        _, kept = self.follow([pr("MERGED", "2026-10-06T09:00:00Z")], {"tickets": {"finish_in_jira": False}})
+        self.assertEqual((self.acts.closed, kept["state"]), ([("s-11", "its PR #199 merged")], "ended"))
+
     def test_its_pr_open_keeps_its_session_and_record(self):
         kit, kept = self.follow([pr("OPEN")])
         self.assertEqual(self.acts.closed, [])
@@ -60,7 +74,7 @@ class MergedEnds(unittest.TestCase):
         self.assertEqual(kept["state"], "ended", "Settings' stay-open time")
 
     def test_one_with_waiting_subtasks_is_left_to_the_next_subtask(self):
-        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1]},
+        kit = Kit(config={"jira_site": SITE, "repos": REPOS[:1], **OFF},
                   answers={LIST: [pr("MERGED", "2026-10-06T09:00:00Z")]})
         self.addCleanup(kit.close)
         files.write_json(starts.path(kit.state_dir), {"ABC-1": dict(HELD, waiting=["ABC-12"])})

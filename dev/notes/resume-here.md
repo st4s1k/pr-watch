@@ -1,5 +1,7 @@
 # Now (2026-10-19 ~17:50, pr-watch-dev, before /clear)
 
+- 20:55 the API-4953 session asked how PR Watch takes API-4953 end to end (the maintainer: "undo all and let pr watch app auto build and review the ticket"). Answered: Start needs To Do category (move it back, e.g. Reopened); one session = one repo, so the ops line (the ops repo, auto_review off) best as its own ticket, the maintainer's call; Plan waits (at_once 1, API-4664 holds it, working hours), so Start by hand once in To Do. #107: h3/h5 closed; queued bug 'handed change done that is already on the PR says done, on the PR'. Disk: 2 rounds above 6000 ops/s, no strays but the old test run.
+
 - 20:45 STATE for a new session: the maintainer is away; I am in charge (watch job every 20 min: runners, Mac load, app+dashboard, ticket board, sessions; it is session-only, so after /clear set it again with CronCreate from the same 6 steps). #109: Fixing #109 sent f1 and the test line; waits for the review's read and the push word after 08:00 (API-4664, 20:44). Open for the maintainer: dev/notes/disk-load-2026-10-19.md (4 choices) and open-questions memory (handed-bug clash, stale "stuck" alarm bug). Tools item queued: work folders in pr-watch-work.noindex.
 
 - 20:40 watch round: runners fine; PR Watch checks stop at 20:00 (working hours 08-20, after_hours_interval 0: the maintainer's setting, not a fault); #109 still held by the handed trap, way through re-sent to API-4664 (delivered): f1 resend, push word after 08:00. Disk 8154 ops/s (round 1 above 6000).

@@ -27,13 +27,18 @@ class Table(unittest.TestCase):
     def test_each_tool_of_the_table_is_seen(self):
         for command in (MAVEN, GRADLE, "npm test", "/opt/bin/yarn run build", "pnpm test", "go test ./...",
                         "cargo build --release", "/usr/bin/python3 -m pytest tests", "pytest -q", "tox -e py311",
-                        "node /usr/lib/node_modules/npm/bin/npm-cli.js test"):
+                        "node /usr/lib/node_modules/npm/bin/npm-cli.js test",
+                        "/usr/bin/python3 -m unittest test_x.Class.test_y", "python3.12 -m unittest discover",
+                        "/bin/bash /w/pr-watch/tests/run.sh test_sessions", "tests/run.sh",
+                        "/usr/bin/python3 /w/pr-watch/tests/parallel.py test_a test_b"):
             with self.subTest(command=command):
                 self.assertTrue(buildprocs.is_build(command))
 
     def test_a_command_that_only_names_a_build_is_not_one(self):
         for command in ("bash -c while pgrep -f plexus.classworlds; do sleep 5; done", "grep gradle notes.txt",
-                        "vim pom.xml", "git commit -m go test fixed", "npm --version", "python3 buildwait.py"):
+                        "vim pom.xml", "git commit -m go test fixed", "npm --version", "python3 buildwait.py",
+                        "grep unittest notes.txt", "grep tests/run.sh WORK.md", "vim tests/parallel.py",
+                        "python3 -m unittest_helper"):
             with self.subTest(command=command):
                 self.assertFalse(buildprocs.is_build(command))
 
@@ -59,7 +64,8 @@ class Wait(unittest.TestCase):
         def sleep(seconds):
             clock["now"] += seconds
         with mock.patch.object(buildwait, "listing", side_effect=lambda: next(feed)):
-            return buildwait.wait(limit=limit, poll=poll, sleep=sleep, now=lambda: clock["now"], me=ME), clock["now"]
+            return buildwait.wait(limit=limit, poll=poll, sleep=sleep, now=lambda: clock["now"], me=ME,
+                                  load=lambda: 0.5, cores=8), clock["now"]
 
     def test_it_returns_at_once_when_only_its_own_caller_names_a_build(self):
         caller = listing((ME, 700, "python3 buildwait.py"), (700, 1, "bash -c while pgrep -f plexus.classworlds; do :; done"))
@@ -75,6 +81,29 @@ class Wait(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(said.startswith("a build still runs after 30 s"), said)
         self.assertIn("4711", said)
+
+
+class Load(unittest.TestCase):
+    def wait(self, loads, cores=8, limit=100):
+        clock = {"now": 0}
+        feed = iter(loads)
+
+        def sleep(seconds):
+            clock["now"] += seconds
+        with mock.patch.object(buildwait, "listing", return_value=listing((1, 0, "launchd"))):
+            return buildwait.wait(limit=limit, poll=10, sleep=sleep, now=lambda: clock["now"], me=ME,
+                                  load=lambda: next(feed), cores=cores), clock["now"]
+
+    def test_a_load_above_twice_the_cores_waits_and_says_so(self):
+        (ok, said), _ = self.wait([151.0] * 20, limit=30)
+        self.assertFalse(ok)
+        self.assertIn("the Mac is busy: load 151", said)
+
+    def test_it_waits_until_the_load_drops(self):
+        self.assertEqual(self.wait([151.0, 40.0, 3.0]), ((True, "no build running"), 20))
+
+    def test_a_load_at_the_limit_or_below_does_not_wait(self):
+        self.assertEqual(self.wait([16.0]), ((True, "no build running"), 0))
 
 
 class Heartbeat(unittest.TestCase):

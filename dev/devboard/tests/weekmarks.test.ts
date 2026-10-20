@@ -86,7 +86,7 @@ test('the card: the times above the chart, a line for each mark with a blank lin
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
   const box = ' '.repeat(24)
   expect(plain.slice(-8)).toEqual(['┇ Builds may use ', box + 'ahead at most: pause at 65 %', box + 'lower to go on: at 60 %', box + "the calendar's pace at first",
-    box + 'corner: 0 sharp, 10 soft', '  pause 65 %', '', 'no pause from Sun 19:59'])
+    box + 'corner: 0 sharp, 1 soft', '  pause 65 %', '', 'no pause from Sun 19:59'])
 })
 
 test('a catch-up after the run-out shows nowhere: no mark, white line, time, legend row or words; before it, all of them', () => {

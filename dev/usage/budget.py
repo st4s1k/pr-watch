@@ -40,7 +40,7 @@ Curve = curve.Curve
 MODES = ("whole", "workdays", "share", "calendar", "budget", "rate", "auto", "auto-daily")
 DEFAULTS = {"keep_day": 8, "keep": 20, "budget": 40, "rate": 5,   # each choice's number before gate.json has one
             "start": 5, "under": 5, "pause_start": 2, "corner": 1, "free_day": 5, "free_hour": 17}
-TOPS = {"corner": 10, "free_day": 7, "free_hour": 23}             # the most each curve number may be (100 if not here)
+TOPS = {"corner": 1, "free_day": 7, "free_hour": 23}             # the most each curve number may be (100 if not here)
 DAY = 86400                                              # seconds
 WORK_DAYS = 5                                            # Mon-Fri: weekday() under it
 

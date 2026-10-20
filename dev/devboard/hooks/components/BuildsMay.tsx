@@ -81,17 +81,18 @@ export function modeDrop(u: Usage, onMode?: (mode: string) => void): ElementSeg 
 const MARKS: Record<GateMode, TextSeg['c']> = { auto: 'permission', 'auto-daily': 'permission', whole: 'inactive', workdays: 'error', share: 'error', calendar: 'warning',
   budget: 'permission', rate: 'permission' }
 
-// A choice's box: a bare gatebox.tsx Client, the number to `max`, its unit after it (% unless it says)
-function boxOf(key: string, points: number, max: number, unit: Unit = '%'): ElementSeg {
+// A choice's box: a bare gatebox.tsx Client, the number to `max` (in whole numbers unless `step` says), its unit after it
+// (% unless it says)
+function boxOf(key: string, points: number, max: number, unit: Unit = '%', step = 1): ElementSeg {
   const { Client } = drawing().el
-  const props = { points, on: true, max, bare: true, ...(unit === '%' ? {} : { unit }) }
+  const props = { points, on: true, max, bare: true, ...(unit === '%' ? {} : { unit }), ...(step === 1 ? {} : { step }) }
   return { element: <Client key={key} module="../gatebox.tsx" props={props} width={BARE} />, columns: BARE }
 }
 
 // The curve's boxes each with its words: the pause line's start and corner (the calendar's), the builds' start, their line
 // under the calendar, the corner, and where they are free from (auto's). The unit is the box's own (the maintainer,
 // 2026-10-20: "why is everything is percentages"): × for the pace, none for the corner, the day's name, the hour
-const cornerBox = (u: Usage): [ElementSeg, TextSeg[]] => [boxOf('corner-box', gateNow(u).corner, 10, ''), [grey('corner: 0 sharp, 10 soft')]]
+const cornerBox = (u: Usage): [ElementSeg, TextSeg[]] => [boxOf('corner-box', gateNow(u).corner, 1, '', 0.1), [grey('corner: 0 sharp, 1 soft')]]
 const pauseBoxes = (u: Usage): [ElementSeg, TextSeg[]][] => [
   [boxOf('pstart-box', gateNow(u).pauseStart, 10, '×'), [grey("the calendar's pace at first")]], cornerBox(u)]
 const autoBoxes = (u: Usage): [ElementSeg, TextSeg[]][] => [

@@ -125,7 +125,7 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
 // The curves' numbers of gate.json (curve.ts), each its default when it has none
 function curveNumbers(rule: Record<string, unknown>): Pick<Usage, 'gate_start' | 'gate_under' | 'gate_pause_start' | 'gate_corner' | 'gate_free_day' | 'gate_free_hour'> {
   return { gate_start: numberOf(rule, 'start', DEFAULTS.start), gate_under: numberOf(rule, 'under', DEFAULTS.under),
-    gate_pause_start: numberOf(rule, 'pause_start', DEFAULTS.pauseStart), gate_corner: numberOf(rule, 'corner', DEFAULTS.corner, 10),
+    gate_pause_start: numberOf(rule, 'pause_start', DEFAULTS.pauseStart), gate_corner: numberOf(rule, 'corner', DEFAULTS.corner, 1),
     gate_free_day: numberOf(rule, 'free_day', DEFAULTS.freeDay, 7, 1), gate_free_hour: numberOf(rule, 'free_hour', DEFAULTS.freeHour, 23) }
 }
 

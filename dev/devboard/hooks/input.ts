@@ -12,7 +12,7 @@ import { PAD, paneRows } from './components/Pane.tsx'
 import { folded, keptWith } from './folds.ts'
 import { FOLDS_KEY } from './foldsio.ts'
 import { gate, GATE_MS, gateJson, gateNow, isMode, withGate, type GateValue } from './gate.ts'
-import { boxFor, isBox } from './gatefields.ts'
+import { boxFor, isBox, snap } from './gatefields.ts'
 import { MIN } from './gatelimits.ts'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
@@ -172,11 +172,11 @@ export function registerInput(on: On) {
     const u = board.data?.usage
     const was: GateValue = gateNow(u)
     const box = boxFor(e.element, was)
-    const n = Math.round(Number(d.points))
+    const n = box ? snap(Number(d.points), box.step) : NaN
     if (!box || !Number.isFinite(n) || n < Math.max(MIN, box.low) || n > box.max) return next(e)
     const want = { ...was, [box.field]: n }
     if (!u || JSON.stringify(want) !== JSON.stringify(was)) setGate($, want)
-    return { props: { points: n, on: true, max: box.max, bare: true } }
+    return { props: { points: n, on: true, max: box.max, bare: true, ...(box.step === 1 ? {} : { step: box.step }) } }
   })
 
   // The pane's ✕ or Escape: an open dropdown shuts first, then a selected list lets go; the next closes the pane

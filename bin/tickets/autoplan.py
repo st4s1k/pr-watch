@@ -67,7 +67,7 @@ def place(state_dir: str, story: str, held: dict, rows: list) -> bool | None:
         return False
     if starts.holds(holder, work.record(state_dir, holder["key"])):
         return True
-    return None if storystart.again(holder, rows) else False
+    return None if storystart.again(holder, rows, story) else False
 
 
 def free(row: dict, story: str | None, kin: set, left: set, found: dict) -> bool:

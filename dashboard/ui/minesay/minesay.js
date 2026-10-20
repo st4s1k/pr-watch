@@ -1,7 +1,8 @@
 // ---------- My PRs: what a PR of yours waits for, and on whom, in words ----------
 // The maintainer (2026-10-08, on #90's card): "invisible spoilers, a lot of information, no structure": the card
 // never said what it waits for or on whom. sentence() is the state's words, then its checks ("Checks green."): the
-// opened card's sentence when nobody's move comes before them (the closed row's line: ui/mineready/). Built
+// opened card's sentence while the PR has no checklist yet. opened() is the sentence beside the checklist
+// (ui/mineready/): the state's words only, none where the checklist says it. Built
 // from what the status already has: the state (the page's mineState), the session told (pr.thread.tell), the
 // teammates' open comments (ui/teamcomments/), the checks (pr.ci, ui/ci/; the required ones that run:
 // ui/cirunning/) and the approval (pr.reviewDecision). A session goes by its short name, as its items' owner
@@ -53,5 +54,10 @@ const mineSay = (() => {
     return [first, ci && ci(pr)].filter(Boolean).join(" ");
   }
 
-  return {sentence, open, short, count};
+  function opened(pr, s) {                              // plain text: the sentence beside the checklist; "" for nothing to add
+    if (!pr.ready) return sentence(pr, s);
+    return ["clean", "checks"].includes(s.kind) || !STATE[s.kind] ? "" : STATE[s.kind](pr, s);
+  }
+
+  return {sentence, opened, open, short, count};
 })();

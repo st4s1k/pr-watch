@@ -3104,37 +3104,100 @@ class Components(ReadOnly):
         self.assertEqual(page.errors(), [])
 
     def test_a_ready_card_says_ready_and_else_each_missing_point(self):
-        """Item: "A My PRs card says "Ready." only when nothing is left; else "Not ready:" and each missing point with who
-        must act". The opened card's first line (ui/mineready/): "Ready." in green, "· waits for an approval" while it
-        has none; else "Not ready:" and each missing point with its owner; the closed row says "ready" or the first
-        point. A review that runs or did not read the head leaves the row's own line (its queue)."""
+        """Item: "A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and
+        owner" (mockups/ready-lines, S3; the maintainer, 2026-10-20: "me too s3"). The opened card's first part
+        (ui/mineready/): "Ready" in green or "Not ready" in amber, then a row per point of ready.py and the approval:
+        its name, mark (green dot, amber spinner while a required check runs, amber dot to act, grey ring waiting),
+        words and owner. The closed row says "ready" or the first point. A review that runs or did not read the head
+        leaves the row's own line (its queue)."""
         page = self.page("/gallery?only=mineready", "document.querySelectorAll('.gstate').length > 0")
         page.js("window.el = document.createElement('div'); document.body.append(el); 0")
-        line = lambda ready: page.js(f"(el.innerHTML = mineReady.line({{ready: {json.dumps(ready)}}}), "  # noqa: E731
-                                     "[el.textContent, (el.querySelector('.ok') || {}).textContent || '', "
-                                     "(e => e ? getComputedStyle(e).color : '')(el.querySelector('.ok'))])")
+        line = lambda ready, pr="": page.js(f"(el.innerHTML = mineReady.line(Object.assign({{ready: {json.dumps(ready)}}}, {pr or '{}'}), "  # noqa: E731
+                                            "() => '22:23'), "
+                                            "[el.querySelector('.mrhead') ? el.querySelector('.mrhead').textContent : '', "
+                                            "(e => e ? getComputedStyle(e).color : '')(el.querySelector('.mrhead b')), "
+                                            "[...el.querySelectorAll('.mrname')].map(e => e.textContent), "
+                                            "[...el.querySelectorAll('.mrmark')].map(e => e.className.replace('mrmark mr-', '')), "
+                                            "[...el.querySelectorAll('.mrsay')].map(e => e.textContent), "
+                                            "[...el.querySelectorAll('.mrwho')].map(e => e.textContent), "
+                                            "el.querySelectorAll('.mr-run svg.spin').length, el.textContent])")
+        themed = lambda var: page.js(f"(e => (e.style.color = 'var(--{var})', document.body.append(e), getComputedStyle(e).color))"  # noqa: E731
+                                     "(document.createElement('i'))")
+        names = ["Review", "Comments", "Criteria", "Waits", "Questions", "Checks", "Your call", "Approval"]
         ready = {"ready": True, "approval": True, "missing": []}
         found = line(ready)
-        self.assertEqual(found[:2], ["Ready.", "Ready."], "ready: the word, in green")
-        self.assertEqual(found[2], page.js("(e => (e.style.color = 'var(--green)', document.body.append(e), getComputedStyle(e).color))"
-                                           "(document.createElement('i'))"), "the theme's green")
-        self.assertEqual(line(dict(ready, approval=False))[0], "Ready. · waits for an approval")
+        self.assertEqual(found[:3], ["Ready", themed("green"), names], "ready: the word in the theme's green, every point")
+        self.assertEqual(found[3], ["ok"] * 8, "approved: all green")
+        self.assertEqual(found[4][:3], ["nothing open", "none open", "all met"])
+        self.assertEqual(found[5], [""] * 8, "nothing missing: no owner")
+        waiting = line(dict(ready, approval=False))
+        self.assertEqual([waiting[3][7], waiting[4][7], waiting[5][7]], ["wait", "waits for a teammate", "teammate"],
+                         "no approval: a grey ring, whose step it is")
+        self.assertEqual(waiting[3][:7], ["ok"] * 7)
+        running = {"point": 6, "kind": "running", "say": "test running", "owner": "GitHub"}
+        pr = "{ci: {runningChecks: [{name: 'test', required: true, since: '2026-10-20T20:23:00Z'}]}}"
+        found = line({"ready": False, "approval": False, "missing": [running]}, pr)
+        self.assertEqual(found[:3], ["Not ready", themed("amber"), names], "not ready: the word in the theme's amber")
+        self.assertEqual(found[3], ["ok"] * 5 + ["run", "ok", "wait"], "a required check runs: the spinner, amber")
+        self.assertEqual([found[4][5], found[5][5], found[6]], ["test running", "since 22:23", 1], "since when, not GitHub")
+        self.assertEqual([found[4][7], found[5][7]], ["waits for a teammate", "teammate"])
+        self.assertNotIn("Not ready:", found[7])
+        self.assertNotIn("waits for an approval", found[7])
         missing = [{"point": 1, "kind": "findings", "say": "2 findings · Fixing #107", "owner": "Fixing #107"},
-                   {"point": 6, "kind": "conflict", "say": "Conflicts with main · Fixing #107", "owner": "Fixing #107"}]
-        self.assertEqual(line({"ready": False, "approval": True, "missing": missing})[0],
-                         "Not ready: 2 findings · Conflicts with main · Fixing #107", "each owner once")
-        other = missing + [{"point": 2, "kind": "comments", "say": "7 comments open · you", "owner": "you"}]
-        self.assertEqual(line({"ready": False, "approval": True, "missing": other})[0],
-                         "Not ready: 2 findings · Conflicts with main · Fixing #107 · 7 comments open · you")
+                   {"point": 1, "kind": "local", "say": "Fixes not pushed · you", "owner": "you"},
+                   {"point": 6, "kind": "conflict", "say": "Conflicts with main · Fixing #107", "owner": "Fixing #107"},
+                   {"point": 4, "kind": "wait", "say": "Waits for Anna", "owner": "Anna"}]
+        found = line({"ready": False, "approval": True, "missing": missing})
+        self.assertEqual(found[3], ["act", "ok", "ok", "wait", "ok", "act", "ok", "ok"], "act: amber dot; wait: ring")
+        self.assertEqual([found[4][0], found[5][0]], ["2 findings \u00b7 Fixes not pushed", "Fixing #107 \u00b7 you"],
+                         "a point's items joined, each owner once")
+        self.assertEqual([found[4][3], found[5][3]], ["Waits for Anna", "Anna"])
+        kinds = [{"point": 1, "kind": "reviewing", "say": "Private review runs", "owner": "the review"},
+                 {"point": 2, "kind": "readers", "say": "Waits for Anna to read your reply", "owner": "Anna"},
+                 {"point": 4, "kind": "base", "say": "Waits for #12 to merge", "owner": "#12"},
+                 {"point": 6, "kind": "running", "say": "test, lint running", "owner": "GitHub"}]
+        pr = "{ci: {runningChecks: [{name: 'test', required: true, since: 'a'}, {name: 'lint', required: true, since: 'b'}]}}"
+        found = line({"ready": False, "approval": True, "missing": kinds}, pr)
+        self.assertEqual(found[3], ["run", "wait", "ok", "wait", "ok", "run", "ok", "ok"],
+                         "a review that runs and a check that runs: the spinner; a wait on someone: the ring")
+        self.assertEqual(found[5][5], "since 22:23", "two checks run: one since, the first's")
         row = lambda ready: page.js(f"mineReady.row({{ready: {json.dumps(ready)}}}, () => '17:24')")  # noqa: E731
         self.assertEqual([row(ready), row(dict(ready, approval=False)), row({"ready": False, "missing": missing})],
-                         ["ready", "ready · waits for an approval", "2 findings · Fixing #107"])
+                         ["ready", "ready \u00b7 waits for an approval", "2 findings \u00b7 Fixing #107"])
         self.assertEqual(row({"ready": False, "missing": [{"kind": "reviewing", "say": "Private review runs", "owner": "the review"}]}),
                          "", "a review that runs: the row keeps its own line")
         self.assertEqual(page.js("[mineReady.line({}), mineReady.row({}, () => ''), mineReady.yours({})]"), ["", "", True])
         self.assertEqual(page.js("mineReady.yours({ready: {missing: [{owner: 'Fixing #107'}]}})"), False)
         self.assertEqual(page.js("mineReady.yours({ready: {missing: [{owner: 'the review'}, {owner: 'you'}]}})"), True,
                          "a point of yours among the others: still your move")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_opened_card_does_not_repeat_what_the_checklist_says(self):
+        """Item: "A My PRs card opens with "Ready" or "Not ready" and a checklist of its points" (S3). The checklist
+        says what is open, so the opened card's sentence does not say it again ("Not ready:", "still runs", "Nothing
+        open: it waits for ..."); a PR with no readiness yet keeps its sentence."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; 0")
+        head = page.js("state.myPrs[0].head")
+        base = {"current": True, "calls": [], "thread": None, "reviewDecision": None, "draft": False, "behindMain": None,
+                "queued": None, "background": None, "conflict": None, "startsByItself": False, "rebase": None,
+                "fromReviewers": None, "merge": None, "review": {"head": head, "reviewedAt": "2026-10-08T14:59:00Z", "findings": []},
+                "ci": {"state": "running", "running": 1, "passed": 8, "failing": [], "runningChecks": [
+                    {"name": "test", "required": True, "since": "2026-10-08T15:24:00Z", "url": "https://github.com/acme/api/actions/runs/1"}]}}
+        ready = {"ready": False, "approval": False, "missing": [{"point": 6, "kind": "running", "say": "test running", "owner": "GitHub"}]}
+        card = lambda more: page.js(f"(state.myPrs = [Object.assign({{}}, state.myPrs[0], {json.dumps(base)}, {json.dumps(more)})],"  # noqa: E731
+                                    " tab = MINE_TAB, (pr => mineFold[`${pr.repo}#${pr.number}`] = {kind: foldKind(mineState(pr), pr), open: true})(state.myPrs[0]),"
+                                    " renderPrs(), (c => [c.textContent, !!c.querySelector('.mready .mrgrid'),"
+                                    " (e => e ? e.textContent : null)(c.querySelector('.mmsay'))])(document.querySelector('.minecard.open')))")
+        found = card({"ready": ready})
+        self.assertTrue(found[1], "the checklist")
+        for words in ("Not ready:", "still runs", "Nothing open: it waits"):
+            self.assertNotIn(words, found[0])
+        self.assertIsNone(found[2], "nothing left for the sentence to say")
+        found = card({"ready": None})
+        self.assertFalse(found[1])
+        self.assertIn("The check test still runs.", found[2], "no readiness yet: the old sentence")
         self.assertEqual(page.errors(), [])
 
     def test_the_fix_sessions_own_words_head_the_card_even_when_it_waits_on_you(self):

@@ -102,7 +102,7 @@ const mineMove = (() => {
   }
   function move(pr, s, view = ownerUi.view()) {        // {tone, yours, words: [text | {pick}], act, aside, timed}
     const c = context(pr, view), found = MOVES.find(([holds]) => holds(c));
-    return found ? found[1](c) : {words: [mineSay.sentence(pr, s)]};   // nobody's move: the state's words
+    return found ? found[1](c) : {words: [mineSay.opened(pr, s)]};   // nobody's move: the state's words, or the checklist's
   }
   const COUNTED = ["findings", "clean", "checks", "unreviewed"];   // the states whose word the move may say; the rest keep theirs
   function row(pr, s, view = ownerUi.view()) {         // the closed row's state, its line (HTML) as s.line; null: the state's own
@@ -134,9 +134,10 @@ const mineMove = (() => {
     const now = one && html`<div class="mmnow"><p class="mmdoing"><b>${one.name}</b> · ${one.doing || nowWaits(one)}${view.local && html` <button
       type="button" class="linkbtn mmact" title=${TERM.title} onClick=${onTerm}>${TERM.label}</button>`}</p>${
       one.doing && one.waits && html`<p class="mmaside">${nowWaits(one)}</p>`}</div>`;
-    return html`${now}<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
+    const text = said.words.join("") || act || said.aside;   // nothing to say: the checklist above has said it
+    return html`${now}${text && html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
       type="button" class="linkbtn mmact" title=${act.title} onClick=${onTerm}>${
-      act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside}</span>`}</p>${
+      act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside}</span>`}</p>`}${
       facts.length > 0 && html`<div class="mmfacts">${facts.join(" · ")}</div>`}${
       also && html`<details class="mmalso" open=${opened.has(key)} onToggle=${e => e.currentTarget.open ? opened.add(key) : opened.delete(key)}><summary>${
         also.summary}</summary><div class="mmfacts">${also.text}</div></details>`}`;

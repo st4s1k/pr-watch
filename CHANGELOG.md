@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card opens with Ready or Not ready and a checklist of its points
+- **Changed** An opened card of your PR now starts with **Ready** in green or **Not ready** in amber. Below it is
+  one row for each point: Review, Comments, Criteria, Waits, Questions, Checks, Your call and Approval. Each row has
+  a mark, its words and who acts.
+- **Changed** A green dot means done and an amber dot means someone must act. An amber spinner means a required check runs,
+  with since when. A grey ring means waiting.
+- **Changed** The plain "Not ready: …" line is gone. The sentence under the checklist no longer repeats what a row
+  already says.
+
 ## v1.215.7 · 2026-10-21
 
 ### A fix session with nothing open gives up its place

@@ -2,30 +2,45 @@
 // The maintainer (2026-10-19): "the question is when it is really ready, when there are no comments, no gaps, no
 // dependencies, nothing to discuss with architector, everything is green and it satisfies everything". The server
 // decides (bin/myprs/ready.py, pr.ready: {ready, approval, missing: [{point, kind, say, owner}]}); this part only says
-// it. line(): the opened card's first line, "Ready." in green (+ "· waits for an approval" while it has none), else "Not
-// ready:" and each missing point with its owner. row(): the closed row's line under its state's words, "ready" or the
+// it. line(): the opened card's first part, a checklist (S3 of mockups/ready-lines; the maintainer, 2026-10-20: "me
+// too s3"): "Ready" in green or "Not ready" in amber, then a row per point of ready.py and the approval: its name, its
+// mark (green dot done, amber spinner while a required check runs, amber dot to act, grey ring waiting), its words and
+// its owner. row(): the closed row's line under its state's words, "ready" or the
 // first missing point; "" where the state's own line stays (a review that runs or waits in line has its queue's);
 // a required check that runs says it as ui/cirunning/ does. yours(): a missing point is yours (or the PR has no
-// readiness yet): when none is, a session or someone else owns them all and it is never "Your move" (ui/minemove/'s row()). The page's esc.
+// readiness yet): when none is, a session or someone else owns them all and it is never "Your move" (ui/minemove/'s row()). The page's esc; when is a prop.
 const mineReady = (() => {
   const OWN_LINE = ["reviewing", "unreviewed"];        // their states say it themselves: the queue, the run (ui/minerow/)
   const first = pr => ((pr.ready || {}).missing || [])[0] || null;
   const approval = r => r.approval ? "" : " · waits for an approval";
 
   const bare = m => m.say.endsWith(` · ${m.owner}`) ? m.say.slice(0, -(m.owner.length + 3)) : m.say;   // the words without their owner
-  function said(missing) {                              // each owner once: "a · b · Owner", the next owner's points after "; "
-    const groups = [];
-    for (const m of missing) {
-      const named = m.say !== bare(m), group = groups.find(g => g.owner === m.owner && g.named === named);
-      if (group) group.says.push(bare(m)); else groups.push({owner: m.owner, named, says: [bare(m)]});
-    }
-    return groups.map(g => g.says.join(" · ") + (g.named ? ` · ${g.owner}` : "")).join(" · ");
+  const POINTS = [[1, "Review", "nothing open"], [2, "Comments", "none open"], [3, "Criteria", "all met"], [4, "Waits", "nothing"],
+    [5, "Questions", "none open"], [6, "Checks", "all green"], [7, "Your call", "nothing"]];   // ready.py's order; its words while the point holds
+  const MARK = {running: "run", reviewing: "run", wait: "wait", base: "wait", readers: "wait"};   // the rest: someone must act
+  const STRENGTH = ["wait", "run", "act"];              // the strongest mark of a point's items shows
+  const mark = m => MARK[m.kind] || "act";
+  const SPINNER = '<svg class="spin" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2a6 6 0 1 0 6 6"/></svg>';   // the page's ICON.spinner; the gallery has no ICON
+  const rowOf = (name, kind, says, who) => `<span class="mrname">${esc(name)}</span><span class="mrmark mr-${kind}">${kind === "run" ? SPINNER : ""}</span>`
+    + `<span class="mrsay">${esc(says)}</span><span class="mrwho">${esc(who)}</span>`;
+  function since(pr, when) {                            // "since 22:23" of the first required check that runs, else GitHub
+    const c = ciRunning.runs(pr).find(one => one.since);
+    return c && when ? `since ${when(c.since)}` : "GitHub";
   }
-  function line(pr) {                                   // HTML; "" while the server has not said
+  function pointRow(pr, when, [n, name, held]) {        // one point: done, or its items' words and owners
+    const items = pr.ready.missing.filter(m => m.point === n);
+    if (!items.length) return rowOf(name, "ok", held, "");
+    const owners = [...new Set(items.map(m => m.kind === "running" ? since(pr, when) : m.owner))];   // a running check: since when
+    const kind = items.map(mark).sort((a, b) => STRENGTH.indexOf(b) - STRENGTH.indexOf(a))[0];
+    return rowOf(name, kind, items.map(bare).join(" \u00b7 "), owners.join(" \u00b7 "));
+  }
+  function line(pr, when) {                             // HTML; "" while the server has not said
     const r = pr.ready;
     if (!r) return "";
-    return r.ready ? `<p class="mready"><b class="ok">Ready.</b>${esc(approval(r))}</p>`
-      : `<p class="mready">Not ready: ${esc(said(r.missing))}</p>`;
+    const rows = POINTS.map(p => pointRow(pr, when, p));
+    rows.push(r.approval ? rowOf("Approval", "ok", "approved", "") : rowOf("Approval", "wait", "waits for a teammate", "teammate"));
+    return `<div class="mready"><p class="mrhead"><b class="${r.ready ? "ok" : "no"}">${r.ready ? "Ready" : "Not ready"}</b></p>`
+      + `<div class="mrgrid">${rows.join("")}</div></div>`;
   }
   function row(pr, when) {                              // plain text: the closed row's line, or ""
     const r = pr.ready, one = first(pr);
@@ -37,12 +52,14 @@ const mineReady = (() => {
   const yours = pr => !first(pr) || pr.ready.missing.some(m => m.owner === "you");   // one point is yours, or nothing is missing
   const owned = pr => yours(pr) ? null : first(pr);    // all the points are a session's or someone else's: the first, else null
 
-  const draw = (el, {pr}) => { el.innerHTML = line(pr); };
+  const draw = (el, {pr}) => { el.innerHTML = line(pr, () => "22:23"); };
   const missing = (...says) => says.map((say, i) => ({point: i + 1, kind: "x", say, owner: "Fixing #107"}));
   return Object.assign(part("mineready", {draw, frame: "panel mineready-frame", states: {
     "ready": {pr: {ready: {ready: true, approval: true, missing: []}}},
     "ready, no approval": {pr: {ready: {ready: true, approval: false, missing: []}}},
     "not ready, 3 points": {pr: {ready: {ready: false, approval: true, missing: missing("2 findings · Fixing #107",
       "1 comment open · Fixing #107", "Conflicts with main · Fixing #107")}}},
+    "a check runs, no approval": {pr: {ready: {ready: false, approval: false, missing: [{point: 6, kind: "running",
+      say: "test running", owner: "GitHub"}]}, ci: {runningChecks: [{name: "test", required: true, since: "2026-10-20T20:23:00Z"}]}}},
   }}), {line, row, yours, owned});
 })();

@@ -10,15 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The watchdog remembers the last trouble it handled by its line, not by a line count.** *(S · bug)*
-   On 2026-10-20 at 16:06 the watchdog sent a doctor for the bug runner's release v1.197.2, which failed and was handled
-   on 2026-10-19 at 19:10. state/.watchdog-seen-<lane> holds how many of the lane's lines it handled. The 04:09 board
-   change 4d11a917 (gate notes go with the runner line after them) put 86 more lines in the bug runner's lane before that
-   failure: it moved from line 2349 to 2435, past the saved 2350, so it read as new. Each board change to how lanes are
-   split can do it again, in any lane. Save the handled line itself (its time and words) and look on from just after it;
-   a saved count from before is read once as today. A test: the same log split two ways finds the handled line once.
-
-2. **The watchdog counts a suite's new test lines as life, so a slow suite that still moves is not called stuck.** *(S · bug)*
+1. **The watchdog counts a suite's new test lines as life, so a slow suite that still moves is not called stuck.** *(S · bug)*
    On 2026-10-20 the tests job's full suite ran 54 min awake (usually 18 min) under load 45 and the watchdog sent a
    doctor: "no new line or step from it since 13:42". But the suite was not hung: its report file (the tee of
    tests/parallel.py, $TMPDIR/pr-watch-run.*.report) got new lines every few seconds, 647 classes done, on test_watcher
@@ -1117,3 +1109,7 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   new one out of git. Live when dev/setup.sh board is run in the clone (the maintainer's Mac; sessions started after
   it). Not checked here: that Claude Code loads a board linked in a project's .claude/skills (no real session may run in
   this build).
+- **The watchdog remembers the last trouble it handled by its line, not by a line count.** *(S · bug)* c77dad6: The
+  watchdog now saves the handled line itself (its time and words) in state/.watchdog-seen-<lane> and looks on from just
+  after it. A board change to how the lanes are split no longer makes an old failed release or stop look new. A count
+  saved by an older watchdog is read once as before, then turned into a line. Live at the runners' restart.

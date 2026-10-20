@@ -229,6 +229,16 @@ class FullReview(unittest.TestCase):
                                           APP, background.spelled)
         return permrules.runs(command, rules, reviewtools.denied_tools())
 
+    def test_a_review_makes_the_ticket_folder_in_tickets_dir_and_no_other_folder(self):
+        """Seen 2026-10-21: a background review's `mkdir -p <tickets_dir>/<service>/<epic>/<ticket>` was refused,
+        though it may write there (Edit) and the jira-ticket skill lists Bash(mkdir *)."""
+        for command in ("mkdir -p /Users/me/tickets/orders/EP-1/AB-12", "mkdir /Users/me/tickets/_external/AB-12"):
+            with self.subTest(command=command):
+                self.assertTrue(self.runs(command))
+        for command in ("mkdir -p /Users/me/other/AB-12", "mkdir /Users/me/AB-12"):
+            with self.subTest(command=command):
+                self.assertFalse(self.runs(command))
+
     def test_no_step_opens_a_page_in_your_browser(self):
         """Found by the review of "A private pass may open a page in your browser" (2026-10-09): the full review's list
         allows every gh command (Bash(gh *)) and refused none. gh browse is refused, and so are --web and -w, also

@@ -17,8 +17,8 @@ SPEC_SITES = ("swagger.io", "spec.openapis.org")      # the OpenAPI spec pages: 
 def allowed_tools(config, own, here, spelled):
     """The fixed list a session may use without asking: the skill, reading files, gh, git, pr-watch's own scripts (in
     `here`, its link's bin: jobfiles.link()), the skills' helpers (also as ~/.claude/skills/..., as the skills write
-    them), writing only in the review record folder (tickets_dir) and the session's own folder, rm only there, and
-    reading the spec pages (SPEC_SITES), and searching with grep, rg and find (bin/guard/searchreads.py). A path is on it
+    them), writing only in the review record folder (tickets_dir) and the session's own folder, rm only in the own one, mkdir only in
+    tickets_dir (a ticket's folder: the jira-ticket skill), reading the spec pages (SPEC_SITES), and searching with grep, rg and find (bin/guard/searchreads.py). A path is on it
     as `spelled` (bin/background.py) gives it."""
     skills = os.path.join(os.path.expanduser("~"), ".claude", "skills")
     return (["Skill", "Read", "Grep", "Glob", "TaskStop", "Bash(gh *)", "Bash(git *)"]
@@ -27,6 +27,7 @@ def allowed_tools(config, own, here, spelled):
             + ["Bash(~/.claude/skills/pr-review/config.sh *)"] + jobfiles.ctl_tools(here, spelled, "report")
             + [f"Bash({folder}/jira-ticket/*)" for folder in (skills, "~/.claude/skills")]
             + [f"Bash(rm {start}/*)" for start in spelled(own)]
+            + [f"Bash(mkdir {flag}{start}/*)" for start in spelled(config["tickets_dir"]) for flag in ("", "-p ")]
             + [f"Edit(/{config['tickets_dir']}/**)", f"Edit(/{own}/**)"]      # "//path": an absolute path
             + [f"WebFetch(domain:{site})" for site in SPEC_SITES] + guard.searches())
 

@@ -3031,6 +3031,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
+- **The move-outs of the code the ticket state machine rewrites wait until its step 6, then are planned again whole.**
+  The dev session, tickets' rest, and Auto-push, waits and the terminal (which import the dev session's code) are not
+  in the queue: steps 4 to 6 of the ticket state machine (dev/specs/state-machine.md) rewrite that code, so moving it
+  first is work thrown away. After step 6 ships they are planned again from the new code, as one complete pass with
+  ARCHITECTURE.md's map, never their old texts as they are (kept in dev/parked/move-outs/after-state-machine/). A
+  groom never puts them back. Why: the maintainer, 2026-10-20, "yes" to dropping them, then "note it somewhere, don't
+  wanna half-ass the plugin/move-out work"; a groom had re-added them at 16:49 the same day for their imports.
 - **Move-outs come last in the queue, and their builders run the tests of the code they move.** A move-out changes
   no visible thing, so its builder runs every test module that covers the moved code after the move, big ones too,
   and runs each test that fails alone on its base commit: one that fails there too was broken before (runner/prompt.md

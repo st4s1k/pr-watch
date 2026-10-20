@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.214.5 · 2026-10-20
 
 ### The wait for a build counts PR Watch's own test runs and a busy Mac
 - **Fixed** A session that waits for the Mac to be free no longer starts its tests in the middle of another test run. `buildwait.py` now sees Python's `unittest` and PR Watch's own suite (`tests/run.sh`, `tests/parallel.py`).

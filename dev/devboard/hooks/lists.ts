@@ -89,7 +89,21 @@ export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
 // The lines over the items the 5-hour window or the week will not reach, in each queue (forecast.ts); a runner stopped,
 // off or paused by you takes no turn, and its list gets no line (the maintainer, 2026-10-12: "if I turn on two
 // runners, there should be more faded in one runner")
-export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts => withPauses(cuts(turnLists(d), d?.usage), d, previews)
+export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts => withPauses(withHeld(cuts(turnLists(d), d?.usage), d), d, previews)
+
+// A runner the usage gate holds now stands before its first item: its pause line sits over item 1 and says when the
+// gate's note gave room, in place of a line further down worked out from the week. The maintainer, 2026-10-20: "builds
+// pause here · go on ≈ Tue 13:40" under item 3 while the feature runner was held before item 1 (room about 12:43)
+function withHeld(all: Cuts, d: BoardData | null): Cuts {
+  const runner = { queue: d?.runner, bugs: d?.bugs?.runner, tools: d?.tools?.runner }
+  for (const key of QUEUES) {
+    const held = runner[key]?.paused
+    if (!d || !held || !runner[key]?.running || heldByYou(d, key) || !LISTS[key].items(d).length) continue
+    const words = 'builds pause here' + (held.until ? ' · go on ≈ ' + held.until : '')
+    all[key] = [{ at: 0, words, faint: 'week', gate: true }, ...all[key].filter((c) => !c.gate && c.at > 0)]
+  }
+  return all
+}
 
 // Each queue's "pause here" under the pointer (queuehit.tsx): the title of the item it would stand before
 export type Previews = Partial<Record<QueueKey, string>>

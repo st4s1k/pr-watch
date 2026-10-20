@@ -236,6 +236,15 @@ test('the plain gate words say where builds pause, the gate\'s times, the last 1
   expect(usage({ calendar: null })).toEqual(['  20.0 % of the week'])            // no calendar: no pace and no gate
 })
 
+test('a pause is still the pause with other lines after it, until the runner starts an item again', () => {
+  // the maintainer, 2026-10-20: the feature card said "Nothing builds or ships now" while the runner was paused since
+  // 11:25; a release line (11:46) of another job came after its pause line
+  const log = ['Build waits for room: 37 % ... Room about 12:43.', '2026-10-20 11:25 paused by the usage gate; looking again in 30 min',
+    '2026-10-20 11:46   released v1.208.0', '2026-10-20 11:50 groom: 0 dropped']
+  expect(paused(log)).toEqual({ until: '12:43', next_look: '11:55' })
+  expect(paused([...log, '2026-10-20 11:57 start: An item'])).toBeNull()
+})
+
 test("the gate's pause says until when: room for the build, or the week's last 12 h when they come first", () => {
   const log = (note: string) => [note, '2026-10-07 12:00 paused by the usage gate; looking again in 30 min']
   expect(paused(log('Build waits for room: 37 % ... about 0.2 %. Room about 02:10, no pause from Sun 20:00. Small'))).toEqual(

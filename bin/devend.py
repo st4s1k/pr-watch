@@ -30,7 +30,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import paneinput, tmux  # noqa: E402
+from core import boot, paneinput, tmux  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import fixsession  # noqa: E402
@@ -87,7 +87,8 @@ def ended(config, now):
             devstart.failed(config, ticket, kept["pr"], kept["ticket"], f"its session ended at once ({how})", now,
                             *thread.pr_of(kept["pr"]))
         else:
-            devstart.change(config, ticket, dict(kept, state="ended", at=devstart.stamp(now), why=how))
+            devstart.change(config, ticket, dict(kept, state="ended", at=devstart.stamp(now), why=how,
+                                                      bootEnded=boot.between(prwatch.parse_stamp(kept["at"]))))
         said.append(f"{kept['pr']}: the session Auto-fix started for {kept['ticket']} ended ({how})")
     return said
 

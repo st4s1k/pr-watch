@@ -40,6 +40,24 @@ MIN = timedelta(minutes=1)
 YOURS = {"session": "id-API-12", "name": "API-12", "pid": 1500}   # the session of yours, as bin/core/caller.py finds it
 
 
+class FixRestart(unittest.TestCase):
+
+    def need(self, started):
+        """takeover.need() for a PR's own fix session that ended, with work waiting on the PR."""
+        chosen = {"sessions": [], "ended": {"name": "API-12 · Auto-fix", "at": "2026-10-07T09:00:00Z"}, "fix": True}
+        with mock.patch.object(takeover, "work", return_value=["f1"]), \
+                mock.patch.object(takeover, "newer", return_value=False), \
+                mock.patch.object(takeover.ticketsession, "read",
+                                  return_value={"API-12": {"claimed": ticketsession.STARTED}}):
+            return takeover.need({}, "api", 199, {}, chosen, "API-12", dict(started, session="s9"), T0, [])
+
+    def test_a_fix_session_a_restart_of_the_mac_ended_starts_again(self):
+        self.assertTrue(self.need({"bootEnded": True})["again"])
+
+    def test_a_fix_session_that_ended_otherwise_waits_for_newer_work(self):
+        self.assertIsNone(self.need({}))
+
+
 class Takeover(devstart_tests.Setup):
 
     def setUp(self):

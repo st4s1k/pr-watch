@@ -124,9 +124,9 @@ def need(config, repo_name, number, review, chosen, ticket, started, now, found=
         start = {"why": NOBODY, "said": NOBODY, "wait": not chosen.get("fix"), "takes": False}   # a PR's own fix
         # session (bin/fixsession.py): nobody else is to claim it, so it starts at once
     elif mine(own, started):
-        if not (chosen.get("fix") and chosen["ended"] and newer(config, repo_name, number, review, started,
-                                                                  chosen["ended"]["at"])):
-            return None                                   # its own: never taken from, started again only by newer()
+        if not (chosen.get("fix") and chosen["ended"] and (started.get("bootEnded") or newer(
+                config, repo_name, number, review, started, chosen["ended"]["at"]))):
+            return None           # its own: never taken from, started again by newer() or after a restart of the Mac
         gone = GONE.format(name=chosen["ended"]["name"])
         start = {"why": gone, "said": gone, "wait": False, "takes": False, "again": True}
     elif chosen["ended"]:

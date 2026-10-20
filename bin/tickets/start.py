@@ -25,7 +25,7 @@ from datetime import timedelta
 from typing import Callable, Protocol
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, log  # noqa: E402
+from core import boot, clock, log  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import (automode, branches, clonefiles, pick, read, search, situation, starts, storywork, view, who,  # noqa: E402
                      work)
@@ -278,7 +278,8 @@ def sweep(host: Host, state_dir: str, acts: Acts) -> None:
     for story, record in starts.kept(state_dir).items():
         if record.get("state") == "started":
             how = acts.ended(config, record)
-            change = {"state": "ended", "error": how, "crashed": True} if how else None   # nobody ended it
+            change = {"state": "ended", "error": how, "crashed": True,   # nobody ended it
+                      "bootEnded": boot.between(clock.parse_stamp(record["at"]))} if how else None
         elif record.get("state") == "starting" and now >= clock.parse_stamp(record["at"]) + STARTING:
             change = {"state": "failed", "error": "its start did not finish"}
         else:

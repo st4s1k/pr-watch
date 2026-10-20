@@ -93,8 +93,9 @@ hover says what its switch does.
 
 - **Plan** starts PR Watch's session by itself on each story, and each ticket that is no story, with a To Do ticket
   of your active sprints that nobody is on and nothing blocks, in the order of the rows. A story counts as one
-  session. The ones it starts next say *"Queued · 1st"*. A session that ended by itself (a crash, a restart of the
-  Mac) is started again once; a second end, or one you stopped, is yours to **Resume**.
+  session. The ones it starts next say *"Queued · 1st"*. A session that ended by itself (a crash) is started again
+  once; a second crash, or one you stopped, is yours to **Resume**. After the Mac restarts, every session the restart
+  ended is started again, once per restart.
 - **Build** presses Build it for you on a ready plan, for a ticket of up to 3 points. A ticket with no points waits.
   While Build takes a plan, its row has no Build it: *"Builds by itself · waiting since 20:31"*. After 10 minutes
   inside the working hours it turns amber, *"Builds by itself · waiting 12 min, longer than usual"*, and the Errors

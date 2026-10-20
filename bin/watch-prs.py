@@ -669,9 +669,9 @@ def start_pass(config, repo, number, session, whole=False):
         "session": session, "repo": repo["name"], "pr": number, "head": head})   # "2 reading the ticket"; no ticket: 3
     print(f"lock: {marker}")
     print(f"review level: {prwatch.LEVEL_NAMES[level]} ({set_by})")
-    print("verdict: " + passverdict.line(settings))
-    footer = commentfooter.line(level, settings["auto_approve"],
-                                lambda: pr.get("baseRefName") == rebase.default_branch(prwatch.HOST, repo))
+    into_default = into_default_of(repo, pr)
+    print("verdict: " + passverdict.line(settings, into_default))
+    footer = commentfooter.line(level, settings["auto_approve"], into_default)
     print(f"comment footer: {footer}" if footer else "comment footer: none (this pass never approves: no last line)")
     print(passes.status_line(status))
     print(f"status loop: {running}")
@@ -706,6 +706,11 @@ def start_pass(config, repo, number, session, whole=False):
     return 0
 
 
+def into_default_of(repo, pr):
+    """A function: is the PR into the repo's default branch (it may ask GitHub)."""
+    return lambda: pr.get("baseRefName") == rebase.default_branch(prwatch.HOST, repo)
+
+
 def verdict_refused(config, repo, number, verdict, note=None):
     """Why this PR's settings forbid the verdict, or None: a Comments-only (or Not reviewed) PR gets no approval and
     no change request; with Approve by itself off, no pass approves; asks on the description or title alone (the
@@ -726,15 +731,16 @@ def verdict_refused(config, repo, number, verdict, note=None):
     if verdict == "approve" and not settings["auto_approve"]:
         return (f"Approve by itself is off (set by {why['auto_approve']}): the approval is the person's; end with "
                 "--verdict comment")
-    return triagenote.request_refused(verdict, note, lambda: thread_marks(my_threads(repo, number))["open"],
-                                      lambda: pr.get("baseRefName") == rebase.default_branch(prwatch.HOST, repo))
+    into_default = into_default_of(repo, pr)
+    return passverdict.stacked_refused(verdict, into_default) or triagenote.request_refused(
+        verdict, note, lambda: thread_marks(my_threads(repo, number))["open"], into_default)
 
 
-def comment_verdict(repo, number, head, level):
+def comment_verdict(repo, number, head, level, stacked=False):
     """The COMMENT review a pass ends with when it may not approve: (body, ready). ready: nothing outstanding at a
     Full review, the approval left to the person. Its words are core/reviewbody.py's: a teammate's My PRs leaves them
     out."""
-    return reviewbody.verdict(thread_marks(my_threads(repo, number))["open"], level == "full")
+    return reviewbody.verdict(thread_marks(my_threads(repo, number))["open"], level == "full" and not stacked)
 
 
 def withdraw_lock(config, repo, number, pr):
@@ -955,7 +961,8 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 if pr["headRefOid"] != head:
                     failed(f"no verdict: its head moved to {pr['headRefOid'][:7]} since the pass read {head[:7]}")
                 else:
-                    body, ready = comment_verdict(repo, number, head, level)
+                    body, ready = comment_verdict(repo, number, head, level,
+                                                    passverdict.stacked(into_default_of(repo, pr)))
                     clean = ready or body == reviewbody.NOTHING
                     if ready and update and not back:     # no "ready for approval": the update comes first
                         hold, ready = update, False

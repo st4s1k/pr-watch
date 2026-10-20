@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a pass on a stacked PR approving it
+
+- **Fixed** A review of a PR into another branch than the default one no longer approves it. Before, the pass's verdict line
+  allowed `--verdict approve`, so auth PR 258 (into API-4680) was approved.
+- **Fixed** `start-pass` now tells such a pass to end with `--verdict comment`, and `end-pass` refuses `--verdict approve`
+  there. The comment review it posts no longer says the PR is ready for approval.
+
 ## v1.216.0 · 2026-10-21
 
 ### A My PRs card names its open points in order

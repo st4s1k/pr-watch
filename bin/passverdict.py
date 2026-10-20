@@ -8,11 +8,31 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import triagenote  # noqa: E402
 
 
-def line(settings):
+def stacked(into_default):
+    """True when the PR is into another branch than the default. into_default() may ask GitHub; a base that cannot be
+    read is not stacked: the verdict goes as before."""
+    try:
+        return not into_default()
+    except Exception:
+        return False
+
+
+def stacked_refused(verdict, into_default):
+    """Why end-pass refuses --verdict approve, or None: a stacked PR (into another branch) is never approved."""
+    if verdict == "approve" and stacked(into_default):
+        return ("it is into another branch than the default one: a stacked PR is never approved; end with "
+                "--verdict comment")
+    return None
+
+
+def line(settings, into_default=lambda: True):
     """What a pass of this level may end with, for start-pass's output (the skill follows it)."""
     if settings["pass_level"] == "comments":
         return ("Comments only: post findings in COMMENT reviews, never a REQUEST_CHANGES of your own (the lock is "
                 "pr-watch's) or APPROVE; end with end-pass --verdict comment")
+    if stacked(into_default):
+        return ("Stacked PR (into another branch): never approved, the approval is never offered. Nothing outstanding: "
+                "end-pass --verdict comment; findings stand: --verdict request" + triagenote.ALONE)
     if settings["auto_approve"]:
         return "nothing outstanding: end-pass --verdict approve; findings stand: --verdict request" + triagenote.ALONE
     return (f"Approve by itself is off (set by {settings['why']['auto_approve']}): the approval is the person's. "

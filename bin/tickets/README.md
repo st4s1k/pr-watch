@@ -248,6 +248,8 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   decides. A subtask that was not yours when its story's session began on it is not reassigned: its story must be yours.
 - The repo (`pick.py`): the watched repo with the most PRs and branches of the ticket's parent and its other
   children; then the one the title's leading [tag] names, then the one its Jira component names, case ignored; then
+  the repo whose full name (`owner/name`, so in a GitHub link too) the description holds (two: the first in Settings'
+  order, and the why says "two repos named"); then
   the one repo whose PR Watch clone at origin's main holds a file the title names (`clonefiles.py`: the clone as it
   is, no fetch); else the only repo watched; else the first, and the session checks it and asks you. Each says why
   ("the title names trading", "trading holds order_service_test.go").

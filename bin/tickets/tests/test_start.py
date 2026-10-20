@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files, git  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, automode, branches, claims, clonefiles, pick, read, start, starts, work  # noqa: E402
+from tickets import api, automode, branches, claims, clonefiles, pick, read, search, start, starts, work  # noqa: E402
 from tickets.tests.startfixtures import (  # noqa: E402
     SITE, REPOS, NO_CLONE, COMMIT, row, clone, refs, Setup)
 
@@ -220,6 +220,36 @@ class Pick(unittest.TestCase):
         self.assertEqual(pick.pick(["api", "trading"], ticket, [], {}, twice.get), ("api", pick.FIRST), "two hold it")
         self.assertEqual(pick.pick(["api", "trading"], dict(ticket, title="OrderServiceTest fails"), [], {}, clones.get),
                          ("api", pick.FIRST), "none holds it")
+
+    def test_a_full_name_or_a_github_link_in_the_description_names_the_repo(self):
+        full = {"api": "acme/api", "orders": "acme/orders", "web": "acme/web"}
+        def ticket(text):
+            return dict(row("ABC-9", parent=None), description=text)
+        def picked(text):
+            return pick.pick(list(full), ticket(text), [], {}, NO_CLONE, full)
+        self.assertEqual(picked("See https://github.com/acme/orders/blob/main/A.java"),
+                         ("orders", "the ticket names orders"), "a link")
+        self.assertEqual(picked("The timeout in acme/web."), ("web", "the ticket names web"), "a full name")
+        self.assertEqual(picked("In acme/web and https://github.com/acme/orders/pull/3"),
+                         ("orders", "two repos named: orders, web; it checks and asks you"), "Settings' order")
+        self.assertEqual(picked("Moved from notacme/web-old and acme/webhook"), ("api", pick.FIRST), "inside a word")
+        self.assertEqual(picked(""), ("api", pick.FIRST))
+
+    def test_the_title_still_wins_over_the_description(self):
+        full = {"api": "acme/api", "web": "acme/web"}
+        ticket = dict(row("ABC-9", parent=None), title="[Web] Retry", description="acme/api")
+        self.assertEqual(pick.pick(["api", "web"], ticket, [], {}, NO_CLONE, full), ("web", "the title names web"))
+
+    def test_the_description_is_the_text_and_links_of_jiras_document(self):
+        doc = {"type": "doc", "content": [
+            {"type": "paragraph", "content": [{"type": "text", "text": "Timeout in "},
+                                              {"type": "text", "text": "x", "marks": [{"type": "link", "attrs": {"href": "https://h/acme/web/blob/m/A.java"}}]},
+                                              {"type": "inlineCard", "attrs": {"url": "https://h/acme/api/pull/1"}}]}]}
+        text = search.flat_text(doc)
+        for part in ("Timeout in", "https://h/acme/web/blob/m/A.java", "https://h/acme/api/pull/1"):
+            self.assertIn(part, text)
+        self.assertEqual(search.flat_text("plain"), "plain")
+        self.assertEqual(search.flat_text(None), "")
 
     def test_the_parents_prs_and_branches_still_win_over_every_other_clue(self):
         rows = [dict(row("ABC-8"), title="[Trading] FooServiceTest fails", components=["Orders"]), row("ABC-7")]

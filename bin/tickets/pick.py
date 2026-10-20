@@ -1,7 +1,8 @@
 """The repo PR Watch's session on a ticket works in, picked at Start, one of the watched repos, by the first clue that
 names one: the most PRs and branches of the ticket's parent and its other children (who.py's facts: your PRs,
 your teammates', the branches on origin); then a watched repo named by the title's leading [tag], then by the ticket's
-Jira component, case ignored ("[Trading] …": trading); then the one watched repo whose clone at origin's main holds a
+Jira component, case ignored ("[Trading] …": trading); then by a watched repo's full name or GitHub link in the
+description; then the one watched repo whose clone at origin's main holds a
 file the title names (clonefiles.py). Else the only repo watched; else the first, and the session checks it and asks
 you (skills/pr-implement). Its why goes into the session's first prompt and the plan's "Why this repo:"."""
 from __future__ import annotations
@@ -15,6 +16,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 FROM_PARENT, ONLY, FIRST = "from the parent's PRs", "the only repo PR Watch watches", \
     "no clue in the ticket: the first repo PR Watch watches; it checks and asks you"
+NAMES_ONE, NAMES_MANY = "the ticket names {repo}", "two repos named: {repos}; it checks and asks you"
 TITLE, COMPONENT, HOLDS = "the title names {repo}", "its Jira component names {repo}", "{repo} holds {file}"
 LEADING = re.compile(r"^\s*(?:\[[^\]]*\]\s*)+")        # the title's leading tags: "[BE] [Trading] "
 TAG = re.compile(r"\[([^\]]*)\]")
@@ -57,6 +59,23 @@ def by_name(watched: list, row: dict) -> tuple | None:
     return None
 
 
+def full_names(config: dict) -> dict:
+    """{name: "owner/name"} of the watched repos: by_description()'s `full`."""
+    return {one["name"]: one["repo"] for one in config.get("repos") or []}
+
+
+def by_description(watched: list, row: dict, full: dict) -> tuple | None:
+    """The watched repo whose full name ("owner/name", so in a GitHub link too) the description holds, as a whole
+    word, case ignored. Two or more: the first in Settings' order, and the why says so."""
+    text = row.get("description") or ""
+    named = [name for name in watched if full.get(name) and re.search(
+        rf"(?<![\w.-]){re.escape(full[name])}(?![\w-]|\.\w)", text, re.IGNORECASE)]
+    if not named:
+        return None
+    return named[0], (NAMES_ONE.format(repo=named[0]) if len(named) == 1 else
+                      NAMES_MANY.format(repos=", ".join(named)))
+
+
 def by_file(watched: list, row: dict, files: Callable[[str], set | None]) -> tuple | None:
     """The one watched repo whose clone holds a file the title names (a CamelCase name, its extension aside); two
     such repos, or none, is no clue."""
@@ -68,13 +87,14 @@ def by_file(watched: list, row: dict, files: Callable[[str], set | None]) -> tup
     return (holding[0], HOLDS.format(repo=holding[0], file=held[holding[0]][0])) if len(holding) == 1 else None
 
 
-def pick(watched: list, row: dict, rows: list, found: dict, files: Callable[[str], set | None]) -> tuple:
+def pick(watched: list, row: dict, rows: list, found: dict, files: Callable[[str], set | None],
+         full: dict | None = None) -> tuple:
     """(repo name, why) for ticket `row` (read.py's row): watched, the watched repos' names in Settings' order; rows,
     every ticket read; found, who.facts(); files, a watched repo's file names at origin's main, None with no clone
-    (clonefiles.lister()). Raises ValueError when no repo is watched."""
+    (clonefiles.lister()); full, full_names(). Raises ValueError when no repo is watched."""
     if not watched:
         raise ValueError("PR Watch watches no repo")
     clues = (lambda: by_parent(watched, row, rows, found), lambda: by_name(watched, row),
-             lambda: by_file(watched, row, files))   # in order: the first that names a repo picks it
+             lambda: by_description(watched, row, full or {}), lambda: by_file(watched, row, files))   # in order: the first that names a repo picks it
     return next((picked for picked in (clue() for clue in clues) if picked), None) \
         or (watched[0], ONLY if len(watched) == 1 else FIRST)

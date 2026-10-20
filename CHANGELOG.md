@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets' "Started, outside this sprint" heading
+- **Fixed** A ticket that has a sprint, one that has not started yet, no longer sits under a heading that says "Started, no sprint". The heading now says "Started, outside this sprint".
+
 ## v1.214.3 · 2026-10-20
 
 ### A queued failing-check pass says what it waits for

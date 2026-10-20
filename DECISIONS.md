@@ -3653,9 +3653,12 @@ shipped is in `CHANGELOG.md`.
   diagram in `docs/how-it-works/ticket-states/` is an SVG like the spec's page, drawn from the tables and a table of
   places (`bin/tickets/statelayout.py`); a test fails when it is not the one the tables draw, or when a move has no
   arrow, a state no place, or an arrow or words cross a box. No counts and no waiting week: what the log shows is read
-  as we go.
+  as we go. Step 2: the table decides the session's step words and asks (`bin/tickets/door.py`): one with no row is
+  refused with one line (`<KEY> is in build: plan is not a step from there`), logged `refused` and kept nowhere. Start,
+  Build it, Stop, Resume and the answer carry the version of the ticket's states the page showed; an old one gets
+  "This ticket changed: reload". Every other move stays log-only.
 
   Why: the maintainer, 2026-10-20: "I want a robust state machine", "I want this diagram in repo by the end with a
   readme ... somewhere in docs"; then "a week is too long dude, this is not production code it's a pet project", "we
   can analyze it as we use it"; and on the first drawing (Mermaid): "the mermaid diagram is ugly, but the diagram in
-  artifact is pretty, I want that one".
+  artifact is pretty, I want that one"; and for step 2, "step 2 right behind it: the table starts deciding".

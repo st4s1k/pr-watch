@@ -10,8 +10,8 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import files  # noqa: E402
-from tickets import api, own, start, starts, stop, work  # noqa: E402
+from core import files, statemachine  # noqa: E402
+from tickets import api, door, own, start, starts, stop, work  # noqa: E402
 from tickets.tests.startfixtures import REPOS, Setup, row  # noqa: E402
 
 RECORD = {"key": "ABC-8", "title": "ABC-8's title", "repo": "api", "why": "the only repo PR Watch watches",
@@ -80,6 +80,35 @@ class Stop(Setup):
         shown = got["answer"]["groups"][0]["rows"][0]
         self.assertEqual((status, shown["now"]["text"], shown["button"]["label"], shown["card"]["stop"]),
                          (200, "You stopped it", "Resume", False))
+
+    def test_a_stop_with_an_old_version_is_refused_and_with_the_current_one_it_stops(self):
+        kit = self.kit([row("ABC-8")])
+        self.started(kit)
+        api.step(self.state, "ABC-8", "test", kit.clock())
+        shown = lambda: api.answer(kit, self.state, lambda config: {}, self.acts)["versions"]["ABC-8"]
+        old = shown()
+        api.step(self.state, "ABC-8", "pr", kit.clock())         # the ticket moved since the page showed it
+        self.assertNotEqual(shown(), old)
+        press = api.routes(kit, lambda config: {}, self.acts)["POST", api.STOP]
+        status, got = press({"key": "ABC-8", "version": old}, self.state)
+        self.assertEqual((status, got["ok"], got["message"]), (409, False, door.STALE))
+        self.assertIn("groups", got["answer"], "the page draws it again")
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "started")
+        self.assertTrue(any("refused click stop on ABC-8" in line for line in self.log()), self.log())
+        self.assertEqual(press({"key": "ABC-8", "version": shown()}, self.state)[0], 200)
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "ended")
+
+    def test_the_versions_the_tab_shows_are_those_after_the_sweep_moved_an_ended_session(self):
+        kit = self.kit([row("ABC-8")])
+        self.started(kit)
+        self.acts.ended = lambda config, record: "exit 1"        # its window is gone: the sweep ends it
+        shown = api.answer(kit, self.state, lambda config: {}, self.acts)["versions"]
+        self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "ended")
+        self.assertEqual(shown["ABC-8"], door.token(self.state, "ABC-8"))
+
+    def log(self):
+        with open(os.path.join(self.state, statemachine.LOG)) as source:
+            return source.read().splitlines()
 
 
 if __name__ == "__main__":

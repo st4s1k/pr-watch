@@ -9,7 +9,8 @@
                                                                   this session and starts one there (tickets/repomove.py)
 
 Prints what was kept or done; a key, a step, a question, a why or a repo that is not one, or unask with no open
-question: exit 2 and why. A ticket your user claimed
+question: exit 2 and why. So too a step or ask the ticket's table of states has no row for from where the ticket is
+("<KEY> is in build: plan is not a step from there"): exit 2 and that line, nothing kept. A ticket your user claimed
 (pr-watch-ctl.sh claim-ticket): exit 3, nothing kept, and the words that tell the session to stop there. So too
 for `step <KEY> pr` on a ticket that left your user since the start, reassigned, Done or out of its sprint: Jira is
 asked first, and the session stops before the push.

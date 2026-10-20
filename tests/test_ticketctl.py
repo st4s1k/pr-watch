@@ -60,6 +60,7 @@ class Commands(unittest.TestCase):
                          ("plan", "Which repo: api or web?", "2026-10-09T14:41:00Z"))
 
     def test_unask_through_pr_watch_ctl_takes_the_question_back_and_says_when_none_is_open(self):
+        self.ctl("step", "ABC-7", "plan")
         self.ctl("ask", "ABC-7", "Post the comment on ABC-9?")
         done = self.ctl("unask", "ABC-7", "your user had it posted")
         self.assertEqual((done.returncode, done.stdout), (0, "ABC-7: question taken back\n"), done.stderr)
@@ -80,7 +81,8 @@ class Commands(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.state, "tickets")), "nothing kept")
 
     def test_step_pr_on_a_ticket_no_longer_yours_says_stop_and_keeps_no_step(self):
-        tickets.step(self.state, "ABC-7", "test", T0)
+        work.step(self.state, "ABC-7", "test", T0)      # the file, as a session of before step 2 left it
+        work.step(self.state, "ABC-8", "test", T0)
         with open(os.path.join(self.state, "tickets", "read.json"), "w") as out:   # no Jira login: the kept read
             json.dump({"at": "2026-10-09T14:00:00Z", "rows": [{"key": "ABC-8", "sprint": None}]}, out)
         code, said = ticketctl.run(self.state, ["step", "ABC-7", "pr"], T0)
@@ -98,7 +100,7 @@ class Commands(unittest.TestCase):
         with open(os.path.join(self.state, "tickets", "read.json"), "w") as out:   # no Jira login: the kept read
             json.dump({"at": "2026-10-09T14:00:00Z", "rows": [{"key": "ABC-1"}], "family": [
                 {"key": "ABC-7", "subtask": True, "parent": {"key": "ABC-1"}}]}, out)
-        tickets.step(self.state, "ABC-7", "test", T0)
+        work.step(self.state, "ABC-7", "test", T0)
         work.stop(self.state, "ABC-7", "reassigned to Ops Owner", T0)
         self.assertEqual(ticketctl.run(self.state, ["step", "ABC-7", "pr"], T0), (0, "ABC-7: step pr"))
         self.assertNotIn("stopped", tickets.work(self.state, "ABC-7"))
@@ -149,7 +151,7 @@ class Commands(unittest.TestCase):
         done = self.ctl("unclaim-ticket", "ABC-7")
         self.assertEqual((done.returncode, done.stdout), (0, "ABC-7: let go. PR Watch may start on it again.\n"))
         self.assertEqual(self.ctl("unclaim-ticket", "ABC-7").stdout, "ABC-7: nobody claimed it.\n")
-        self.assertEqual(self.ctl("step", "ABC-7", "build").returncode, 0, "let go: it goes on")
+        self.assertEqual(self.ctl("step", "ABC-7", "planned").returncode, 0, "let go: it goes on")
 
     def test_claim_ticket_refuses_what_is_no_key_and_says_its_usage(self):
         for words in (("claim-ticket", "abc-7"), ("unclaim-ticket", "../ABC-7")):

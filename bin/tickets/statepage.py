@@ -74,7 +74,11 @@ def page() -> str:
         "## What PR Watch does with it now", "",
         f"- It logs each move of a ticket's step and of a story's session in `{statemachine.LOG}`, in the state "
         "folder, one line per move.",
-        "- A move the table has no row for is logged as `would refuse`. It is still kept: nothing is refused yet.",
+        "- The step words and asks of a ticket's session are decided by the table: one it has no row for is refused "
+        "with one line and logged as `refused`; nothing is kept.",
+        "- The other moves are still only logged: one the table has no row for is logged as `would refuse`, and kept.",
+        "- Start, Build it, Stop, Resume and your answer are refused with \"This ticket changed: reload\" when the "
+        "ticket moved since the page showed it.",
         "- When two parts disagree about who owns the next step of a PR, you get one error in Errors, with "
         "the source `state machine`. It clears when the parts agree.",
         ""]

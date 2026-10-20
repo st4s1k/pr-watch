@@ -1,8 +1,10 @@
 """A ticket's states, the tables of step 1 of the ticket state machine (core/statemachine.py): SESSION, the story's
 session (starting, running, stopped, ended), and STEP, each ticket's step (read to done, with the ones PR Watch's code
-sets: finishing, left, over). The kept state of both is <state_dir>/tickets/states.json, with a version per key. Log
-only: seen() keeps a state and logs the move to state-machine.log; a move the table has no row for is logged "would
-refuse" and kept. shadow.py reads the states from today's files (starts.json, session.json, finish.json, claims.json)."""
+sets: finishing, left, over). The kept state of both is <state_dir>/tickets/states.json, with a version per key. Step 2:
+decide() takes the session's step words and asks through the table (a word with no row is refused with one line,
+Refused, and logged "refused"); every other move is log-only: seen() keeps a state and logs the move to
+state-machine.log; a move the table has no row for is logged "would refuse" and kept. shadow.py reads the states from
+today's files (starts.json, session.json, finish.json, claims.json)."""
 from __future__ import annotations
 
 import os
@@ -17,6 +19,12 @@ from tickets import fields  # noqa: E402
 FILE = "states.json"
 BY_APP, BY_SESSION, BY_YOU = "app", "session", "you"   # who sends a move (CHECK: a fact read at a check)
 WORKING = ("read", "plan", "planned", "build", "test", "pr")   # the steps a ticket leaves for "left" and returns to
+ASKS = (*WORKING, "finishing")                         # the steps the session may ask its question in
+UNASKS = (None, *ASKS, "done", "left", "over")         # and take it back in: any state, never refused
+REFUSED = "{key} is in {state}: {word} is not a step from there"
+FIRST = "{key} has no step yet: {word} is not a first step"
+NO_ASK = "{key} is in {state}: ask is not a word from there"
+NO_ASK_YET = "{key} has no step yet: ask is not a word from there"
 FROM_START = {"starting": "starting", "started": "running", "failed": "stopped", "ended": "ended"}   # starts.json
 
 SESSION = Table(
@@ -56,7 +64,12 @@ STEP = Table(
      "finishing": ("build session · delivery", "session"), "done": ("session ends after 30 min", "session"),
      "left": ("you", "you"), "over": ("app · next subtask", "stopped")},
     {"read": "Reading", "plan": "Planning", "planned": "Plan ready", "build": "Building", "test": "Testing",
-     "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"})
+     "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"},
+    {"ask": ASKS, "unask": UNASKS})
+
+
+class Refused(ValueError):
+    """The session's word has no row in STEP from where the ticket is: its text is the one line for the session."""
 
 
 def path(state_dir: str) -> str:
@@ -96,3 +109,18 @@ def seen(state_dir: str, table: Table, key: str, state: Optional[str], by: str, 
     except Exception as failure:                       # a full disk, a broken file: the session goes on
         log.log_action(state_dir, f"{table.name} {key}: could not log the move to {state}: {log.one_line(failure)}",
                        name=statemachine.LOG)
+
+
+def decide(state_dir: str, key: str, word: str) -> dict:
+    """The session says `word` (a step, or "ask" or "unask") for `key`: asked of STEP, kept when the table has a row,
+    else Refused with one line and nothing kept."""
+    if word in STEP.flags:
+        said = statemachine.flag(state_dir, path(state_dir), STEP, key, word, BY_SESSION)
+        state = said["state"]
+    else:
+        said = statemachine.move(state_dir, path(state_dir), STEP, key, word, BY_SESSION, enforce=True)
+        state = said["from"]
+    if said["refused"]:
+        line = ((NO_ASK if state else NO_ASK_YET) if word == "ask" else REFUSED if state else FIRST)
+        raise Refused(line.format(key=key, state=state, word=word))
+    return said

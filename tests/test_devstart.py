@@ -21,7 +21,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
-from core import files, ownmodes, tmux, tools  # noqa: E402
+from core import boot, files, ownmodes, tmux, tools  # noqa: E402
 from tickets import starts  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -374,8 +374,16 @@ class DevStart(Setup):
         self.assertEqual(self.due(T0 + timedelta(hours=2)), [], "an ended one is not started again by itself")
         self.assertEqual(self.started, [("api", 199)])
 
-    def ended_start(self):
-        """The ticket's started session ended, seen long after its start."""
+    def test_one_that_ended_after_a_restart_of_the_mac_says_so(self):
+        self.ended_start(datetime(2026, 10, 7, 9, 30, tzinfo=timezone.utc))
+        self.assertTrue(devstart.read(self.config)[TIE]["bootEnded"])
+
+    def test_one_that_ended_with_no_restart_between_does_not(self):
+        self.ended_start(datetime(2026, 10, 7, 8, 0, tzinfo=timezone.utc))
+        self.assertFalse(devstart.read(self.config)[TIE]["bootEnded"])
+
+    def ended_start(self, booted=None):
+        """The ticket's started session ended, seen long after its start; the Mac booted at `booted`."""
         self.due()
         devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
         self.started.clear()
@@ -383,7 +391,8 @@ class DevStart(Setup):
                                                tmux="pr-watch+dev-api-199", at="2026-10-07T09:00:00Z"))
         ticketsession.change(self.config, TIE, {"session": "s9", "name": "ABC-120 · Auto-fix"})
         self.alive.clear()
-        devstart.due(self.config, T0 + timedelta(hours=1), lambda: None)
+        with mock.patch.object(boot, "since", return_value=booted):
+            devstart.due(self.config, T0 + timedelta(hours=1), lambda: None)
         self.assertEqual(devstart.read(self.config)[TIE]["state"], "ended")
 
     def test_start_a_new_fix_session_on_an_ended_ones_card_starts_one_at_the_next_turn(self):

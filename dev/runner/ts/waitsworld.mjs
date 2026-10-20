@@ -1,8 +1,9 @@
 // The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED, state/PAUSED and the runner's own
 // state/PAUSED-<lane> (f.pauses), the health check (runner/health.py), the clock, a loop's STOP file, the usage gate
 // and its idle mark. Its folders: world.mjs's folders(). The lock's world: lockworld.mjs.
-import { existsSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
 import { pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { askGate } from './gateask.mjs'
 import { take } from './originlock.ts'
@@ -49,12 +50,20 @@ export function loopWorld(f) {
 export function passWorld(f, idle) {
   const mark = join(f.s, idle)
   const waits = waitsWorld(f)
+  let asked = 0                                     // queue.log's size before the gate's last ask: its note came after
   return {
     ...waits,
     stop: f.stop,
     unstop: () => rmSync(f.stop, { force: true }),
-    gate: () => askGate(f, waits, (figures) =>        // usage.py's errors in queue.log
-      pythonLogged(f.log, join(f.t, 'usage', 'usage.py'), '--gate', ...figures).ok),
+    gate: () => askGate(f, waits, (figures) => {      // usage.py's errors in queue.log
+      asked = statSync(f.log, { throwIfNoEntry: false })?.size ?? 0
+      return pythonLogged(f.log, join(f.t, 'usage', 'usage.py'), '--gate', ...figures).ok
+    }),
+    room: () => {                                   // the room time in the note that ask left, as the board reads it
+      const note = readFileSync(f.log).subarray(asked).toString().split('\n').reverse().find((l) => /^Build (paused|waits for room):/.test(l))
+      return roomAt(note ?? '')
+    },
+    now: () => new Date(),
     gateFile: () => readText(join(f.s, 'gate.json')),   // the board's Gate box writes it
     lock: () => take(originLockWorld(f)),
     idle: () => existsSync(mark),

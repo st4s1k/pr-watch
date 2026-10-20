@@ -245,6 +245,10 @@ test("the gate's pause says until when: room for the build, or the week's last 1
   expect(paused(log('Build waits for room: 95 % ... (45 % ahead). No pause from Sun 20:00. Small'))?.until).toBe('Sun 20:00')
   expect(paused(log('Build paused: 55 % ... (5 % ahead). On pace again about Thu 14:20, no pause from Sun 20:00. Small'))?.until)
     .toBe('Thu 14:20')                                                      // as usage.py said it before
+  // the runner's own "looking again about 11:32" is the next look (2026-10-20: "room about 11:31" shown at 11:51 while paused)
+  expect(paused(['Build waits for room: 37 % ... Room about 11:31.',
+    '2026-10-20 11:10 paused by the usage gate; looking again about 11:32, or as soon as the gate changes'])).toEqual(
+    { until: '11:31', next_look: '11:32' })
 })
 
 test("the Bugs row says the bug runner's state, and what waits when it builds nothing", () => {

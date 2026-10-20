@@ -72,7 +72,7 @@ export function toolsWorld(f) {
     flight: (args) => {
       runner('tools-flight.py', ...args)
     },
-    session: (task, label, opts) => sessionIn(f, inTree())(task, label, opts),   // in the worktree's tools: its paths as here
+    session: (task, label, opts) => sessionIn(f, inTree(), f.stop)(task, label, opts),   // in the worktree's tools: its paths as here
     prompt: () => readText(join(t, 'runner', 'prompt-tools.md')),
     read: readText,
     head: (dir) => gitOut(dir, 'rev-parse', 'HEAD'),

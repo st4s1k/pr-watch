@@ -150,11 +150,12 @@ class Stop(Home):
         self.assertEqual(git(clean, "branch", "--list", "stopped/*"), "")         # a clean folder: no branch
         self.assertIn(f"kept what dev had uncommitted: branch {branch}", self.log())
 
-    def test_start_ends_the_stop_and_starts_everything(self):
+    def test_start_ends_the_stop_and_keeps_every_pause(self):
         for name in ("STOPPED", "STOP", "STOP-bugs", "STOP-tools", "PAUSED", "PAUSED-bugs"):
             write(self.state(name), "")
         self.assertIn("started", self.ok(self.run_queue("start")).stdout)
-        self.assertEqual([n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith(("STOP", "PAUSED"))], [])
+        self.assertEqual(sorted(n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith(("STOP", "PAUSED"))),
+                         ["PAUSED", "PAUSED-bugs"])                  # only Resume ends a Pause
         self.assertEqual(self.killed(), ["pr-watch-stop"])             # its end, if it still ran, ends nothing more
         self.assertIn("stop: Start pressed: everything starts again", self.log())
         self.assertIn("new-session -d -s pr-watch-queue", self.tmux())

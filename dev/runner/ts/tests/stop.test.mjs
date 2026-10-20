@@ -2,7 +2,7 @@
 // session; After the current items tells each runner to end after its item; a wrong way says how; Stop now waits for a
 // push or a tools merge under way, said once, then every loop ends and only the runners' sessions; After the current
 // items waits for each loop to end by itself; the queue a killed build took is pushed; a build's uncommitted work is
-// kept; the tools' In flight cleared; the lock on origin let go once every loop ended; Start lets an end that runs finish, then the stop, the STOP files and a Pause go.
+// kept; the tools' In flight cleared; the lock on origin let go once every loop ended; Start lets an end that runs finish, then the stop and the STOP files go (every Pause stays).
 // The bash side: devboard/tests/test_stop.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -118,7 +118,7 @@ test('the end pushes the queue a killed build took, keeps each build folder work
   assert.equal(merged.cleared, 0)                   // merged: it waits for the restart, not built again
 })
 
-test('Start lets an end that runs finish first, then the stop, the STOP files and every Pause go', () => {
+test('Start lets an end that runs finish first, then the stop and the STOP files go, every Pause stays', () => {
   const w = stopWorld({ files: { STOPPED: '2026-10-07T18:02:00 now\nending\n', STOP: '', 'STOP-bugs': '', 'STOP-tools': '',
     PAUSED: '', 'PAUSED-bugs': '', 'PAUSED-tools': '' } })
   w.sleep = (s) => {
@@ -127,7 +127,7 @@ test('Start lets an end that runs finish first, then the stop, the STOP files an
   }
   startAgain(w)
   assert.deepEqual(w.slept, [1, 1])
-  assert.deepEqual([marks(w), w.there('STOPPED')], [[], false])
+  assert.deepEqual([marks(w), w.there('STOPPED')], [['PAUSED', 'PAUSED-bugs', 'PAUSED-tools'], false])
   assert.deepEqual(w.killed, ['pr-watch-stop'])
   assert.deepEqual(w.said, ['Start pressed: everything starts again'])
 })

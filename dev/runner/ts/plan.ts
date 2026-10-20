@@ -42,7 +42,7 @@ export const wrongPlan = (result: string) => PLAN_WRONG.exec(result)?.[1]?.trim(
 export const planned = (size: string) => size !== 'S'
 
 const nameOf = (answer: string) => answer.slice(answer.lastIndexOf('/') + 1)
-const failed = (end: SessionEnd) => !end.limited && !end.offline && !/^(READY|WAITING) /.test(end.result)
+const failed = (end: SessionEnd) => !end.stopped && !end.limited && !end.offline && !/^(READY|WAITING) /.test(end.result)
 
 // The item from its plan to its build, the end that its lane takes: the build's, or the plan's when that ended on the
 // usage limit or the network (the lane waits and builds again, as for a build); null when the folder cannot be made
@@ -60,7 +60,7 @@ export async function planAndBuild(w: PlanWorld, run: Run): Promise<SessionEnd |
       const file = w.planFile(run.slug)
       const made = await w.session(run.planTask(file, wrong), 'plan', { size: run.size })
       plans.push(nameOf(made.answer))
-      if (made.limited || made.offline) return made
+      if (made.stopped || made.limited || made.offline) return made
       plan = made.result.startsWith('READY') ? w.read(file).trim() : ''
       if (!plan) w.say('  no plan came: the build goes on without one')
     }

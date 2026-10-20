@@ -199,3 +199,10 @@ test('who a lock names: each runner by its lane, a doctor by WHO (its session gi
     ['the runner', 'the bug runner', 'the tools runner'])
   assert.equal(folders({ LANE: '', WHO: 'a doctor', HOME: '/h' }).who, 'a doctor')
 })
+
+test('a paused runner with its STOP ends within one look; one without waits on', () => {
+  assert.equal(ready(world({ paused: true, came: true }), '/s/STOP-bugs', ''), false)
+  const w = world({ paused: true }, { paused: true }, { paused: true, came: true })
+  assert.equal(ready(w, '/s/STOP-bugs', ''), false)
+  assert.deepEqual(w.slept, [30, 30])
+})

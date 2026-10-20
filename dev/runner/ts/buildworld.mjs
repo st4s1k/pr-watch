@@ -142,7 +142,7 @@ export function buildWorld(f) {
     // the build and its ship
     prompt: () => readText(runner('prompt.md')),
     testLater: () => existsSync(join(f.s, '.test-later')),
-    session: sessionIn(f, f.repo),
+    session: sessionIn(f, f.repo, f.stop),
     ship: (sha, title) => shipBeside(pass.say, sha, title),
     lastShipped: () => readText(f.shipped).trim(),
     replay: (dir, sha, onto, from) => replay(shipping, dir, sha, onto, from),

@@ -11,7 +11,7 @@
 // refuses what would (screen.ts).
 // Pure: the runner's world comes in as a SessionWorld, the real one in sessionworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
-import { limitWait, type LimitWait } from './limitwait.ts'
+import { limitWait, NO_RESET, type LimitWait } from './limitwait.ts'
 import { modelNote } from './keepworking.ts'
 import { SCREEN_RULE } from './screen.ts'
 import { ready, type WaitsWorld } from './waits.ts'
@@ -44,12 +44,13 @@ export type SessionWorld = WaitsWorld & {
 // and the model it ran on (the lane's; for "default" the one Claude Code said it started on, runner/live.py's
 // <answer>.model, '' when none: the one more session is not asked when that was Opus already)
 export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; limitWait: LimitWait
-  model: string }
+  model: string; stopped: boolean }   // stopped: its STOP came while it waited to start again
 
 // What a caller says of the session it starts: the item's size (S, M, L, XL; settings.py's "by size"), a retry (Opus,
 // high: the one more session after a failed build or fix), the plan sessions this build follows and the failed builds
-// it takes over from (their answer files' names, kept in its .how for what the item cost)
-export type SessionOpts = { size?: string; retry?: boolean; plans?: string[]; before?: string[] }
+// it takes over from (their answer files' names, kept in its .how for what the item cost), the runner's STOP file
+// (ends): its coming ends the wait while paused, the session not started again
+export type SessionOpts = { size?: string; retry?: boolean; plans?: string[]; before?: string[]; ends?: string }
 
 // The settings of a retry: Opus, high (the maintainer, 2026-10-15: "choose apropriate efforts plz")
 export const RETRY: Settings = { model: 'opus', effort: 'high', flows: '' }
@@ -178,7 +179,10 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   let answer = ''
   let result = ''
   for (let cuts = 0; ; cuts++) {
-    ready(w, '', w.held)
+    if (!ready(w, opts.ends ?? '', w.held, true)) {  // a STOP while paused: what the item left stays
+      w.say(`  ${label} session: not started again, the runner's STOP came while it waited`)
+      return { result: '', answer, limited: false, offline: false, limitWait: NO_RESET, model: '', stopped: true }
+    }
     answer = w.answerFile(label)
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live.py saw
@@ -197,5 +201,6 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(since)} · ${stage === label ? ran : how}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err),
-    limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim() }
+    limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),
+    stopped: false }
 }

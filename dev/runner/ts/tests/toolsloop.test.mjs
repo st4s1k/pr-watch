@@ -120,6 +120,16 @@ test('an empty queue waits, said once; the usage gate pauses 30 min', async () =
   assert.equal(w.slept, GATE_WAIT + 2 * IDLE_WAIT)
 })
 
+test('the usage gate gave a room time: the tools runner looks again a minute after it', async () => {
+  const w = toolsKit()
+  w.items = ['', '']
+  w.gates = [false]
+  w.rooms = ['11:31']
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.equal(w.said[1], 'paused by the usage gate; looking again about 11:32, or as soon as the gate changes')
+  assert.equal(w.slept, 22 * 60 + 2 * IDLE_WAIT)
+})
+
 test('a line it cannot read: said once while it stays, the idle words never "empty"; gone, "empty" again', async () => {
   const w = toolsKit()
   w.items = ['', '', '']

@@ -117,7 +117,13 @@ export function paused(log: string[]): GatePause | null {
   const last = log[log.length - 1]
   if (!last || !last.includes('paused by the usage gate')) return null
   const note = log.slice(0, -1).reverse().find((l) => /^Build (paused|waits for room):/.test(l)) || ''
-  const m = /(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)/.exec(note)
   const at = stamp(last)
-  return { until: m ? m[1]! : '', next_look: at ? hm(plusMinutes(at, 30)) : '' }
+  return { until: roomAt(note), next_look: at ? lookAt(last, at) : '' }
 }
+
+// The time a gate note names ("11:31", "Thu 14:20"), '' when it names none; the runners read it too (runner/ts/pass.ts)
+export const roomAt = (note: string) => /(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)/.exec(note)?.[1] ?? ''
+
+// When the runner looks next: its own "looking again about 11:32" (pass.ts gateWait), else its stamp + 30 min. The
+// maintainer, 2026-10-20: "room about 11:31" shown at 11:51 while paused, as the runner slept its 30 min
+const lookAt = (line: string, at: Date) => /looking again about (\d\d:\d\d)/.exec(line)?.[1] ?? hm(plusMinutes(at, 30))

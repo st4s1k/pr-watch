@@ -24,7 +24,7 @@ const DEV = '/w/pr-watch-work/dev'
 // one WORK.md-only commit), each queue push's sha on main (none left: the sha it was handed), what each keep before a
 // build found (none left: nothing to keep); a session with stop: true presses STOP as it ends. What it did in w.steps,
 // said in w.said, slept in w.slept (seconds in all), each keep in w.kept
-function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], lane = '', inbox = [], queuePushes = [],
+function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], rooms = [], lane = '', inbox = [], queuePushes = [],
   left = [], locks = [] } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
@@ -50,6 +50,8 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     gate: () => gates.shift() ?? true,
     lock: () => locks.shift() ?? '',                 // the lock on origin: why it waits; none left: held
     gateFile: () => gateFiles.shift() ?? '',
+    room: () => rooms.shift() ?? '',                 // the room time of the gate's note ('' none)
+    now: () => new Date(2026, 9, 20, 11, 10),        // Tue 2026-10-20 11:10
     groom: async (list, added) => step(`groom ${list} ${added.join('; ')}`.trim()),   // the groom after an add
     docs: async () => step('docs'),
     fetch: () => {},
@@ -319,6 +321,24 @@ test('the usage gate: the item being shipped waited for, then 30 min; asked agai
   assert.equal(await buildLoop(w, ''), 'done')
   assert.equal(w.said[0], 'paused by the usage gate; looking again in 30 min, or as soon as the gate changes')
   assert.equal(w.slept, GATE_WAIT)
+})
+
+// The maintainer, 2026-10-20: "room about 11:31" shown at 11:51 while paused: the runner slept 30 min past the room time
+test('the usage gate gave a room time: it looks again a minute after it, not after 30 min', async () => {
+  const w = world({ items: [''], gates: [false], rooms: ['11:31'] })
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.equal(w.said[0], 'paused by the usage gate; looking again about 11:32, or as soon as the gate changes')
+  assert.equal(w.slept, 22 * 60)
+})
+
+test('the usage gate: a room time over 30 min away, or none, keeps the 30 min; one already past, a look', async () => {
+  for (const [room, seconds, words] of [['13:40', GATE_WAIT, 'in 30 min'], ['', GATE_WAIT, 'in 30 min'], ['Thu 14:20', GATE_WAIT, 'in 30 min'],
+    ['11:05', LOOK, 'about 11:10'], ['Tue 11:30', 21 * 60, 'about 11:31']]) {
+    const w = world({ items: [''], gates: [false], rooms: [room] })
+    assert.equal(await buildLoop(w, ''), 'done')
+    assert.equal(w.said[0], `paused by the usage gate; looking again ${words}, or as soon as the gate changes`, room)
+    assert.equal(w.slept, seconds, room)
+  }
 })
 
 test('another Mac holds the lock on origin: no build, said once while it stays, again 5 min later; then it builds', async () => {

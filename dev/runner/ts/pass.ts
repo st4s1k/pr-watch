@@ -1,6 +1,7 @@
 // What the two build loops do alike at each pass (buildloop.ts, toolsloop.ts): STOP ends them after their item, the
 // usage gate holds new builds, so does the lock on origin while another Mac holds it (originlock.ts), an empty list is said once and looked at again, an item that does not move stops them.
 // Pure: the runner's world comes in as a PassWorld (the real one: waitsworld.mjs's passWorld).
+import { hm, plusMinutes } from '../../devboard/hooks/reader/clock.ts'
 import { LOOK, nap, type WaitsWorld } from './waits.ts'
 
 export const GATE_WAIT = 1800                       // seconds before the usage gate is asked again
@@ -16,7 +17,9 @@ export type PassWorld = WaitsWorld & {
   stop: string                                      // its STOP file: it ends after its item
   unstop(): void                                    // that file gone
   gate(): boolean                                   // usage/usage.py --gate: false while builds wait
-  gateFile(): string                                // state/gate.json as it reads now ('' with none): a change ends the gate's wait
+  room(): string                                    // the room time in the gate's last note ("11:31", "Thu 14:20"; '' none)
+  now(): Date
+  gateFile(): string                               // state/gate.json as it reads now ('' with none): a change ends the gate's wait
   lock(): string                                    // the lock on origin taken (originlock.ts's take): '' when this
                                                     // Mac holds it, else why no build starts
   idle(): boolean                                   // its idle mark (state/.bugs-idle, .tools-idle): the empty list said
@@ -31,13 +34,31 @@ export function stopped(w: PassWorld, words: string): LoopEnd {
   return 'stopped'
 }
 
-// The usage gate is closed: said, then 30 min, ended early by a STOP or by a change to the gate itself (the board's
-// Gate box: switched off, more points), looked at every LOOK seconds. The maintainer, 2026-10-09: "why didn't it unpause
-// as soon as I disabled the gate? check all runners for that bug": the bug runner waited out its 30 min with the gate off
+// The wait before the gate is asked again: until a minute after the room time its note gave (the board's lanes.ts
+// roomAt reads the same notes), never over 30 min, never under one look; no time, or one over 30 min away: 30 min. The
+// maintainer, 2026-10-20: "room about 11:31" shown at 11:51 while paused: the gate said 11:31, the runner slept to 12:01.
+// <at>: when the wait ends, said as "about 11:32"; '' for the 30 min
+export function gateSleep(room: string, now: Date): { seconds: number, at: string } {
+  const m = /^(?:(\w+) )?(\d\d):(\d\d)$/.exec(room)
+  const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(m?.[1] ?? '')
+  if (!m || (m[1] && day < 0)) return { seconds: GATE_WAIT, at: '' }
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), +m[2]!, +m[3]! + 1)
+  if (m[1]) end.setDate(end.getDate() + ((day - now.getDay() + 7) % 7))
+  const seconds = (end.getTime() - now.getTime()) / 1000
+  if (seconds > GATE_WAIT) return { seconds: GATE_WAIT, at: '' }
+  const wait = Math.max(seconds, LOOK)
+  return { seconds: wait, at: hm(plusMinutes(now, wait / 60)) }
+}
+
+// The usage gate is closed: said, then until the gate's room time (or 30 min), ended early by a STOP or by a change to
+// the gate itself (the board's Gate box: switched off, more points), looked at every LOOK seconds. The maintainer,
+// 2026-10-09: "why didn't it unpause as soon as I disabled the gate? check all runners for that bug": the bug runner
+// waited out its 30 min with the gate off
 export function gateWait(w: PassWorld) {
-  w.say('paused by the usage gate; looking again in 30 min, or as soon as the gate changes')
+  const { seconds, at } = gateSleep(w.room(), w.now())
+  w.say(`paused by the usage gate; looking again ${at ? 'about ' + at : 'in 30 min'}, or as soon as the gate changes`)
   const was = w.gateFile()
-  for (let n = Math.ceil(GATE_WAIT / LOOK); n > 0 && !w.came(w.stop) && w.gateFile() === was; n--) w.sleep(LOOK)
+  for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(w.stop) && w.gateFile() === was; n--) w.sleep(LOOK)
 }
 
 // The lock on origin before each build: take() is false while another Mac holds it or origin is not reached, said

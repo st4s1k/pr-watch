@@ -24,6 +24,7 @@ export function toolsKit() {
     passed: true,                                    // the last check's
     gates: [],                                       // the usage gate at each look; none left: open
     locks: [],                                       // the lock on origin at each look: why it waits; none left: held
+    rooms: [],                                       // the gate's room time at each pause; none left: ''
     gateFiles: [],                                   // state/gate.json at each look; none left: '' (unchanged)
     branch: '',                                      // the worktree's branch
     branches: [],                                    // the branches there are
@@ -67,6 +68,8 @@ export function toolsKit() {
     gate: () => w.gates.shift() ?? true,
     lock: () => w.locks.shift() ?? '',
     gateFile: () => w.gateFiles.shift() ?? '',
+    room: () => w.rooms.shift() ?? '',               // the room time of the gate's note ('' none)
+    now: () => new Date(2026, 9, 20, 11, 10),        // Tue 2026-10-20 11:10
     groom: async (added) => w.grooms.push(added),    // the groom after an add: each call's titles
     flight: (args) => w.flights.push(args.join(' ')),
     session: async (task, label, opts = {}) => {

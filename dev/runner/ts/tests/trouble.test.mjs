@@ -10,7 +10,7 @@
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { ended, stopIn, stuckIn } from '../../../devboard/hooks/reader/lanehang.ts'
+import { ended, lookOf, stopIn, stuckIn } from '../../../devboard/hooks/reader/lanehang.ts'
 import { LANES, laneLines } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { releaseIn } from '../trouble.ts'
 import { ago, NOW, proc } from './watchkit.mjs'
@@ -125,6 +125,18 @@ test('a suite 52 min old (usually 15) with 48 min of sleep is not stuck; the sam
   assert.equal(stuckIn(lane('tests'), look('tests', suite))?.stage, 'suite')
   const before = [{ at: NOW - 400 * 60, slept: 600 }, { at: NOW - 53 * 60, slept: 600 + 300 * 60 }, { at: NOW, slept: 600 + 300 * 60 }]
   assert.equal(stuckIn(lane('tests'), look('tests', suite, { asleep: before }))?.stage, 'suite')   // it slept before the suite
+})
+
+test("a suite 60 min old (usually 15) whose report file grew 1 min ago is not stuck; one whose file stopped is", () => {
+  const log = [ago(400, 'tests v1.79.0: the full suite, beside the builds'), ago(385, '  suite abc1234: ALL CHECKS PASSED · 15 min'),
+    ago(384, 'tests v1.79.0: passed'), ago(60, 'tests v1.80.0: the full suite, beside the builds')]
+  const file = '/var/folders/x/T/pr-watch-run.Ab12Cd34.report'
+  const table = [proc('201', '200', 3600, `tee ${file}`)]
+  const seen = { log, own: laneLines(log), table, held: false, now: new Date(NOW * 1000), pid: '', lock: '', asleep: [] }
+  const at = (minutes) => lookOf(lane('tests'), seen, () => new Set(['201']), () => '', (p) => (p === file ? (NOW - minutes * 60) * 1000 : null))
+  assert.equal(stuckIn(lane('tests'), at(1)), null)
+  assert.equal(stuckIn(lane('tests'), at(50))?.stage, 'suite')
+  assert.equal(stuckIn(lane('tests'), lookOf(lane('tests'), seen, () => new Set(['201']), () => ''))?.stage, 'suite')   // no file: by time
 })
 
 test("a build 18 min old (usually 6) with a step 1 min ago is not stuck; its last step 18 min old, it is", () => {

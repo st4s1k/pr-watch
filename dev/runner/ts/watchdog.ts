@@ -33,6 +33,7 @@ export type WatchWorld = ControlWorld & DoctorWorld & {
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
   steps(answer: string): string                     // a runner session's steps, as live.py writes them (<answer>.live)
+  mtime(path: string): number | null                // when a file was last written to (ms); null: not there
   asleep(): number | null                           // seconds the Mac's clocks slept since it started; null: not read
   claudeAt(): number | null                         // seconds since 1970 of the newest Claude transcript write; null: not read
   dark(): boolean                                   // the Mac is in dark wake now: no screen, slow (darkwake.ts)
@@ -185,7 +186,7 @@ const pausedByYou = (w: WatchWorld, l: Lane) => leftToYou(l, w.there('PAUSED'), 
 
 // What it sees of one lane (lanehang.ts): its lines, its processes, its sessions' steps, the ship lock
 const lookAt = (w: WatchWorld, l: Lane, s = seeNow(w)): Look =>
-  lookOf(l, s, (o) => under(s.table, w.panes(o.tmux)), (answer) => w.steps(answer))
+  lookOf(l, s, (o) => under(s.table, w.panes(o.tmux)), (answer) => w.steps(answer), (path) => w.mtime(path))
 
 // One look at every lane, at most one doctor in it: true when it acted (the next look sees the world after it). The
 // lanes it saw running are kept in state/.watchdog-up, so one gone since is seen after its own restart too

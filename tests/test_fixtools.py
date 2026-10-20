@@ -95,6 +95,7 @@ class FixedList(unittest.TestCase):
     def test_pr_fix_s_own_steps_run(self):
         ctl, refs = shlex.quote(f"{APP}/pr-watch-ctl.sh"), f'"{APP}/refs.py"'
         for command in ("git status", "git diff --staged", "git log --oneline -3", "git add src/Retry.java",
+                        "git rm -q src/RetryTest.java src/RetryHelper.java", "git mv src/Old.java src/New.java",
                         "git commit --amend", "git commit --amend --no-edit",
                         f"git push --force-with-lease={BRANCH}:{OLD} origin HEAD:{BRANCH}",
                         "./mvnw -q test", "mvn -pl api verify", "mvn",

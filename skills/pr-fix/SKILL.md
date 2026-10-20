@@ -117,7 +117,7 @@ first, never `git -C`. The list:
 - The skills pr-fix, check-reference and writing-std. No other skill loads.
 - The build and test commands of the repos you work in, from their build files. For example `./mvnw`, `mvn`,
   `./gradlew`, `npm test`, `make`, `go test` or `pytest`. Never a step that deploys, publishes or releases.
-- `git add`, `git commit --amend`, and `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>`.
+- `git add`, `git rm`, `git mv`, `git commit --amend`, and `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>`.
 - `gh pr view`, `gh pr diff`, `gh pr checks`, `gh run view`, `gh pr edit $PR --body-file <file>` and
   `gh pr comment $PR --body-file <file>`. No `gh api`: PR Watch's commands read and resolve the threads.
 - `$CTL` with `ack`, `not-mine`, `open`, `reply`, `comment`, `claim`, `unclaim`, `post-replies`, `unask` and `report`

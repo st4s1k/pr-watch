@@ -10,13 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **A paused runner takes its restart at once, and stays paused.** *(S · bug)* Seen 2026-10-19/20: the tools item "Spotlight never indexes the work folders" waited 57 min at Live, "waits for the runners' restart, each after its item", because the bug runner was paused (PAUSED-bugs) and its pause wait never looks at its STOP file and restart mark, so it never ended. Killing its idle tmux session let restart-wait start it again on the new files, still paused.
-   
-   Fix: the wait while paused (runner/ts/waits.ts, the loop that calls it) and the usage gate's wait both end the runner when its STOP file is there, as between items: restart-wait starts it again, and PAUSED-bugs keeps it paused. Test: a paused runner with STOP ends within one look; a paused one without STOP waits on.
-   
-   Also seen 2026-10-20 00:55: `run-queue.sh start` after a Stop removed PAUSED-bugs (runner/ts/stop.ts clears every pause file), so the bug runner the maintainer had paused at 21:43 would have gone on. Start keeps a lane's pause; only Resume ends it. Test: Stop, Start with PAUSED-bugs there: it is still there.
-
-2. **The usage gate's auto test fails on main: test_auto_waits_over_its_line_and_says_until_the_reset_when_nothing_is_left.** *(S · bug)* Found 2026-10-20 ~04:10 while landing the dev board's In flight fix (4d11a917); it fails the same on the commit before it, no Python changed. `python3 dev/devboard/tests/test_usageauto.py`: line 119, `self.assertEqual(rc, 2)` gets 0: with the week at 50 %, the builds at 20 % and `--cost 14`, the gate lets the build through instead of waiting. Last change to the gate: 9e4e4e73 (Builds may use: "auto"). Likely the clock: the test's work day or line depends on the hour it runs (it failed at 04:10). Find the cause; fix the gate or pin the test's clock, whichever is wrong; test first. check.sh's "readers" part must pass again.
+1. **The usage gate's auto test fails on main: test_auto_waits_over_its_line_and_says_until_the_reset_when_nothing_is_left.** *(S · bug)* Found 2026-10-20 ~04:10 while landing the dev board's In flight fix (4d11a917); it fails the same on the commit before it, no Python changed. `python3 dev/devboard/tests/test_usageauto.py`: line 119, `self.assertEqual(rc, 2)` gets 0: with the week at 50 %, the builds at 20 % and `--cost 14`, the gate lets the build through instead of waiting. Last change to the gate: 9e4e4e73 (Builds may use: "auto"). Likely the clock: the test's work day or line depends on the hour it runs (it failed at 04:10). Find the cause; fix the gate or pin the test's clock, whichever is wrong; test first. check.sh's "readers" part must pass again.
 
 ## Waiting for the maintainer
 
@@ -1072,3 +1066,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   then repairs the worktrees. paths.py and world.mjs take the real path, so the link and the folder give the same
   answer. Live at the runners' restart. Waits: tests/run.sh's run folder under pr-watch-runs.noindex is in pr-watch
   itself, not dev/.
+- **A paused runner takes its restart at once, and stays paused.** *(S · bug)* 8026a8f: A runner whose session a Pause
+  had cut off waited for Resume without looking at its STOP file, so a restart waited on it for an hour; now its STOP
+  ends that wait, the item stays queued, and restart-wait starts it again, still paused. Stop and Start no longer remove
+  any Pause: only Resume ends one. Live at the runners' restart. One test still fails on main, the usage gate's auto
+  test (queued).

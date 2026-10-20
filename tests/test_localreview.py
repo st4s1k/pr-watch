@@ -766,7 +766,12 @@ class ChangedLines(unittest.TestCase):
         diff = ("diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -3,3 +3,4 @@ def x():\n ctx\n-old\n+new\n+more\n"
                 " ctx\n@@ -20,2 +21,1 @@\n ctx\n-gone\ndiff --git a/b.py b/b.py\ndeleted file mode 100644\n--- a/b.py\n"
                 "+++ /dev/null\n@@ -1 +0,0 @@\n-all\n")
-        self.assertEqual(difflines.changed(diff), {"a.py": [[4, 5], [22, 22]]})
+        self.assertEqual(difflines.changed(diff), {"a.py": [[4, 5], [22, 22]], "b.py": [[1, 1]]})
+
+    def test_a_deleted_file_keeps_its_old_name_on_line_one(self):
+        diff = ("diff --git a/x/B.java b/x/B.java\ndeleted file mode 100644\n--- a/x/B.java\n+++ /dev/null\n"
+                "@@ -1,2 +0,0 @@\n-one\n-two\n")
+        self.assertEqual(difflines.changed(diff), {"x/B.java": [[1, 1]]})
 
 
 if __name__ == "__main__":

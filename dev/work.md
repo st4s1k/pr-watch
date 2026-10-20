@@ -10,17 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The watchdog counts a suite's new test lines as life, so a slow suite that still moves is not called stuck.** *(S · bug)*
-   On 2026-10-20 the tests job's full suite ran 54 min awake (usually 18 min) under load 45 and the watchdog sent a
-   doctor: "no new line or step from it since 13:42". But the suite was not hung: its report file (the tee of
-   tests/parallel.py, $TMPDIR/pr-watch-run.*.report) got new lines every few seconds, 647 classes done, on test_watcher
-   near the end. The stuck rule (devboard/hooks/reader/lanehang.ts, the 'suite' stage) reads only the lane's queue.log
-   lines, which the suite writes only at its end, so a long suite is always "quiet" and is stuck by time alone. Worse:
-   after the doctor, a suite still past three times its usual time is restarted, and 54 min of work is lost. Fix: the
-   suite's newest report line (the file's mtime) counts as its life, the way a build's step does; a suite is stuck only
-   when that file stops growing for its quiet limit. Test: a suite past three times its usual time whose report grew a
-   minute ago gets no doctor and no restart; one whose report stopped growing does.
-
 ## Waiting for the maintainer
 
 Nothing waits.
@@ -1113,3 +1102,8 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   watchdog now saves the handled line itself (its time and words) in state/.watchdog-seen-<lane> and looks on from just
   after it. A board change to how the lanes are split no longer makes an old failed release or stop look new. A count
   saved by an older watchdog is read once as before, then turned into a line. Live at the runners' restart.
+- **The watchdog counts a suite's new test lines as life, so a slow suite that still moves is not called stuck.** *(S ·
+  bug)* 31cb505: The stuck check, for the watchdog and the In flight card alike, now takes the time the running suite's
+  report file was last written to as a sign of life, like a new line in queue.log. A slow suite that still prints test
+  lines gets no doctor and no restart; one whose report stopped growing for three times its usual time still does. No
+  report file found: it is judged by time as before. Live at the runners' restart; the board reloads by itself.

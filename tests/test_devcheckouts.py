@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_devstart as devstart_tests  # noqa: E402  (the module, not its classes: their tests run there only)
+from core import checkround, clock  # noqa: E402
 from guard import api as guard  # noqa: E402
 import devcheckouts  # noqa: E402
 import devhands  # noqa: E402
@@ -110,7 +111,7 @@ class DevCheckouts(devstart_tests.Setup):
                                               f"{devstart_tests.RETRY} made for you."), sent[0][1])
         self.assertIsNone(self.grants(), "its launch gave it that folder")
 
-    def test_a_worktree_is_made_or_moved_on_once_per_session_and_one_not_made_is_tried_again_later(self):
+    def test_a_worktree_is_made_or_moved_on_once_per_session_and_one_not_made_is_tried_again_at_the_next_check(self):
         def tell(at, hands, target=None):
             return devcheckouts.with_folder(self.config, "api", 200, target or self.found[0], "the message", at, hands)
         os.makedirs(os.path.join(self.other, ".git"))                # one an earlier session left, at an old head
@@ -125,10 +126,11 @@ class DevCheckouts(devstart_tests.Setup):
                          "from another PR's folder.\n\nthe message")
         self.assertIn(f"api #200: no worktree of it for ABC-120 · Auto-fix: {gone}", self.actions())
         later = Hands()
-        self.assertTrue(tell(T0 + timedelta(minutes=5), later).startswith("pr-watch could not make"), "kept a while")
+        self.assertTrue(tell(T0 + timedelta(minutes=5), later).startswith("pr-watch could not make"), "not yet")
         self.assertEqual(later.made, [], "not tried again at each message")
-        self.assertTrue(tell(T0 + devcheckouts.AGAIN, later).startswith(f"Work on api #200 only in {self.other}"))
-        self.assertEqual(later.made, [("api", 200, DB)], "tried again 10 min later")
+        checkround.begin(self.config["state_dir"], (T0 + timedelta(minutes=6)).strftime(clock.STAMP))
+        self.assertTrue(tell(T0 + timedelta(minutes=6), later).startswith(f"Work on api #200 only in {self.other}"))
+        self.assertEqual(later.made, [("api", 200, DB)], "tried again at the next check")
 
     def test_after_a_clear_its_new_id_in_its_window_is_still_pr_watchs_own(self):
         cleared = session("ABC-120 · Auto-fix", self.where, sid="id-after-clear", tmux="pr-watch+dev-api-199")

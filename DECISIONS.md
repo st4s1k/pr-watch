@@ -826,9 +826,9 @@ shipped is in `CHANGELOG.md`.
   one that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. The card says "Auto-fix:
   started ABC-123's session · fixing f1, f2" with Open terminal (its window here); one it cannot start (no clone, 3
   running, the branch gone, Claude Code not logged in, a session that ends within 2 min or before the ticket kept it)
-  says why in amber and is a call ("needs your call", notified once per reason), tried again 10 min later; a session
-  that comes meanwhile clears it. One that ends later is said once; the ticket then asks which session is next and
-  nothing starts again by itself. Its worktree
+  says why in amber and is a call ("needs your call", notified once per reason), tried again at the next check; a
+  session that comes meanwhile clears it. One that ends later is said once; the ticket then asks which session is next
+  and nothing starts again by itself. Its worktree
   stays while the PR is open (a next start takes it up, staged work and all) and goes once it is merged or closed.
   Told about another PR of the ticket, the session first gets a worktree of that PR's branch at the same place
   (`<repo>-<PR>`), and the message's first line names it; the worktree goes with that PR's card. It
@@ -1476,11 +1476,10 @@ shipped is in `CHANGELOG.md`.
   pass and no fold in the Failing checks section; checks-start names only the required ones. Why: on trading #198
   (2026-10-12) the pass twice suggested splitting the PR to turn the size labeler green; the maintainer: "yes" to no
   pass for a check GitHub does not require, never a split.
-- **Teammates' comments on your PRs show on My PRs and go to your session.** At each check, for each PR of yours
-  whose updated time moved (a quiet PR costs no read), and every 10 min for one with an open thread or a change
-  request (GitHub's updated time does not count a resolve), one GraphQL read of its review threads and its last
-  reviews (bin/teamcomments/, a feature hooked to the check; `<state_dir>/team-comments/`). Each thread whose first
-  comment is not yours is a finding of its own group, "From reviewers", under the private review's:
+- **Teammates' comments on your PRs show on My PRs and go to your session.** At every check, every PR of yours is
+  read: its review threads and its last reviews, one GraphQL query per 10 PRs (bin/teamcomments/, a feature hooked to
+  the check; `<state_dir>/team-comments/`; "The check's interval is the only timer for remote state"). Each thread whose
+  first comment is not yours is a finding of its own group, "From reviewers", under the private review's:
   "from <login>", path:line opening the thread, its comments (the last 3, older folded), "outdated" when GitHub says
   so, Copy as prompt, and the status menu (Open, Done, Not relevant, Left as is), which marks it here only. Your reply
   last: "answered, waits for <login>", muted and not counted; resolved on GitHub, "resolved", muted and not counted
@@ -1541,10 +1540,9 @@ shipped is in `CHANGELOG.md`.
   answered, so a second drafted reply was never posted). Left out: yours, a bot's, one hidden on GitHub, PR
   Watch's own posts (core/reviewbody.py is_own(): triage notes, the failing checks' and conflicts' comments, a rebase's
   comment, a pass's verdict review, locks), a review pending or dismissed, and a short review text ("check comments",
-  "LGTM"). A comment on no line alone is no reason to read a quiet PR again: a new comment moves its updated time; a
-  PR with a Post that may have landed is read at each check until a read settles it. Each PR's record keeps what its
-  read took (`shape`): one read in an older shape, or with none, is read once more, so a comment made before an
-  update never stays unseen (2026-10-13: "why does check not recognize new comments in the PR?"). The page grows by
+  "LGTM"). Every PR of yours is read at every check (since 2026-10-20: "The check's interval is the only timer for
+  remote state"), so a Post that may have landed is settled by the next read, and a comment made before an update
+  never stays unseen (2026-10-13: "why does check not recognize new comments in the PR?"). The page grows by
   about 2 KB for its words and its gallery state: tests/architecture.json's dashboard_bytes raised.
   Why: the maintainer (2026-10-06): "does pr-watch detect new comments to be addressed?" (no: My PRs knew only its
   private review's findings), then "and yes queue comment fixing" to these three lines: a teammate's open comment on
@@ -2765,7 +2763,7 @@ shipped is in `CHANGELOG.md`.
   waits for Build it. A Start you press runs at once and counts too. The others say "Queued · 1st" and have no Start.
   Plan never starts again a ticket its session had: one that ended, failed or that you stopped is yours to Resume. It
   plans a story through its subtasks (Then, below), and none while the story's session ended on a ticket still yours.
-  One of its starts that fails holds Plan, and is tried again an hour later.
+  One of its starts that fails holds Plan, and is tried again at the next check.
   Build (`auto_build`) says Build it for you to every plan that is ready, whatever its points: Build has no cap.
   Neither acts on a ticket you claimed.
   The switches are a stepper at the top of My tickets, under its line, with a Jira login: My PRs' flow
@@ -3609,3 +3607,40 @@ shipped is in `CHANGELOG.md`.
   switch's help is one sentence, so its consent line is never behind More. The page grows about 3.7 KB (the component, the
   tour's stop): `dashboard_bytes` raised. Part 2 (the limits, the room rule, Review now waiting) is queued; "Automatic
   review has no default limits" and "What you press runs now" stay as they are until it ships.
+- **The check's interval is the only timer for remote state.** Every check reads GitHub and Jira fresh from its own
+  round's data; a read or a retry that failed goes again at the next check (`bin/core/checkround.py`: something kept
+  before the last check started is due), never on a timer of its own. Reads are batched into GraphQL: your PRs'
+  teammates' comments are one query per 10 PRs (`bin/teamcomments/read.py`), beside the cards' query, at every check
+  (before: a PR was read only when its updated time moved, or every 10 min with something open, so a resolve or a
+  retry came a round or ten minutes late). They join the cards' `CHECKS` query only once a feature can add to it
+  through a hook point (its own item). The retries that wait for the next check: a failed Auto-fix start
+  (`bin/devstart.py`) and the worktree it could not make (`bin/devcheckouts.py`), Plan's failed start
+  (`bin/tickets/autoplan.py`), the Jira ask for a ticket's story (`bin/ticketroot.py`), the one more try of a lock an
+  end-pass left (`bin/locksleft.py`). A guard test (`tests/test_architecture.py`, `NoHiddenTimers`) fails on a new
+  module-level `timedelta(...)`, or a number under a name with AGAIN or RETRY, that is not in this list. Kept, as no
+  read of GitHub or Jira, or one inside a single check:
+  - `bin/answerclock.py` NUDGE, STUCK: a session's unanswered question, a reminder and a red mark.
+  - `bin/authors.py` NAME_RETRY, NAME_DAYS: a display name: a failed read waits an hour, a good one a week. A
+    candidate for the next check: it is only a name on a card, and the plan kept it.
+  - `bin/claimwait.py` WAIT, GAP: the wait for a session of yours before PR Watch's own starts.
+  - `bin/devend.py` QUICK, WAIT: how a session PR Watch started ends.
+  - `bin/devstart.py` STARTING and `bin/tickets/start.py` STARTING: a start whose process died is over.
+  - `bin/errors/announcing.py` SAME_CAUSE, STAYS_FIXED and `bin/errors/model.py` REOPEN_AFTER: Errors' notices.
+  - `bin/health/login.py` KEPT: Claude Code's login check, not GitHub's.
+  - `bin/limitsaid.py` NO_TIME, LONGEST and `bin/planlimit.py` DAY_AWAY: Claude's plan limit.
+  - `bin/myprs/behind.py` RETRY: a failed count skipped for the rest of one check's process.
+  - `bin/netpasses.py` AFTER and `bin/netpause/api.py` DROP_BEFORE: the network pause.
+  - `bin/prwatch.py` CLAIM_TTL, OWNER_SILENCE: review claims and the watch owner, local locks.
+  - `bin/refs/refs.py` OLD: a note that the last fetch is old, no wait.
+  - `bin/reviewowes.py` AGAIN and `bin/thread/record.py` AGAIN: a dead session or run, not restarted every minute.
+  - `bin/reviews/keepgoing.py` IDLE and `bin/reviews/rogue.py` GRACE: a review session's idle time.
+  - `bin/ticketroot.py` LOOK_AGAIN: the local tickets folder's walk.
+  - `bin/tickets/buildwait.py` LATE and `dashboard/threadcard.py` LATE: words for a long wait.
+  - `bin/tickets/finish.py` LIMIT, STALE: a session's time to say done; a merge from before the switch.
+  - `bin/tickets/prs.py` LEEWAY: the Mac's clock against GitHub's.
+  - `bin/ticketsend.py` RETRY_AFTER: the second send of one message to a session.
+  - `bin/updates/state.py` RETRY: PR Watch's own update check, on its own settled interval.
+  - `dashboard/stream.py` RETRY_MS: the page connecting to the dashboard again.
+
+  Why: the maintainer, 2026-10-20, on the bar's "every 1m": "I assume every remote state is updated using this check,
+  I don't want hidden timers"; then "combine what you can in graphql calls to reduce number of calls".

@@ -13,7 +13,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from teamcomments import api, read  # noqa: E402
+from teamcomments import api  # noqa: E402
 from teamcomments.tests.fixtures import (READ, TALK, Fixture, no_line_on_github, pr, read_before, review,  # noqa: E402
                                          talk)
 
@@ -111,15 +111,6 @@ class Conversation(Fixture, unittest.TestCase):
         self.check(kit)
         self.assertIsNone(self.card(kit), "nothing to show, no change request")
 
-    def test_a_quiet_pr_with_only_a_comment_on_no_line_is_not_read_again(self):
-        """A new comment or review moves the PR's updated time: no read every 10 min for one left open."""
-        kit = self.kit(pr(comments=[talk(7, "lena", "Rename the flag.")]))
-        self.cards(kit)
-        self.check(kit)
-        kit.clock.move(minutes=30)
-        self.check(kit)
-        self.assertEqual(len(self.reads(kit)), 1)
-
     def test_a_pr_read_before_the_conversation_was_read_is_read_once_and_shows_its_comment(self):
         """The bug's shape: a teammate's comment in the conversation made just before an update to v1.161.1, the PR
         read by the version before (no shape), its updated time unmoved since. It was never read again, so the card
@@ -132,17 +123,6 @@ class Conversation(Fixture, unittest.TestCase):
         self.assertEqual([(one["label"], one["kind"], one["by"]) for one in self.card(kit)["threads"]],
                          [("c7", "conversation", "lena")])
         self.assertEqual(api.flow(kit.state_dir, "api", 12, "h1")["waiting"], ["c7"], "Auto-push waits for it")
-        kit.clock.move(minutes=30)
-        self.check(kit)
-        self.assertEqual(len(self.reads(kit)), 1, "then only when its updated time moves")
-
-    def test_a_pr_read_in_this_shape_whose_time_did_not_move_is_not_read_again(self):
-        kit = self.kit(pr(comments=[talk(7, "lena", POINTS)]))
-        read_before(kit, shape=read.SHAPE)
-        self.cards(kit)
-        self.check(kit)
-        self.assertEqual(self.reads(kit), [])
-        self.assertIsNone(self.card(kit), "nothing open as read")
 
     # ---------- Post: its reply in the conversation ----------
 
@@ -194,8 +174,8 @@ class Conversation(Fixture, unittest.TestCase):
                          "the draft after the review's link and quote")
 
     def test_a_post_that_may_have_landed_is_settled_by_the_next_check_on_a_quiet_pr(self):
-        """A comment on no line is not read every 10 min: a PR with a post that timed out is read at each check until
-        a read settles it, so Post comes back when it did not land."""
+        """A post that timed out is settled by the next check's read, the PR's updated time unmoved, so Post comes back
+        when it did not land."""
         lena = talk(7, "lena", "Rename the flag.")
         kit = self.kit(pr(comments=[lena]))
         self.cards(kit)
@@ -208,7 +188,7 @@ class Conversation(Fixture, unittest.TestCase):
         self.assertEqual(handler({"repo": "api", "pr": 12, "id": "IC_7"}, kit.state_dir)[0], 409, "not posted again")
         kit.clock.move(minutes=1)
         self.check(kit)                                   # the cards' updated time did not move
-        self.assertEqual(len([words for words in self.reads(kit) if "number=12" in words]), 2,
+        self.assertEqual(len([words for words in self.reads(kit) if "pr12: pullRequest(number: 12)" in words[3]]), 2,
                          "the PR read again all the same")
         [shown] = self.card(kit)["threads"]
         self.assertEqual((shown["answered"], "posted" in shown["said"]), (False, False),

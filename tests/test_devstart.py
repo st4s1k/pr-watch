@@ -21,7 +21,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
-from core import boot, files, ownmodes, tmux, tools  # noqa: E402
+from core import boot, checkround, clock, files, ownmodes, tmux, tools  # noqa: E402
 from tickets import starts  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -131,6 +131,11 @@ class Setup(unittest.TestCase):
     def due(self, at=T0):
         return devstart.due(self.config, at, lambda: self.found, self.look,
                             start=lambda *pr: self.started.append(pr))
+
+    def next_check(self, at):
+        """The watcher's next check starts at `at`, and its turn runs."""
+        checkround.begin(self.config["state_dir"], at.strftime(clock.STAMP))
+        return self.due(at)
 
     def tell(self, number=199):
         """The card's telling line, as the page gets it."""
@@ -280,7 +285,7 @@ class DevStart(Setup):
 
     # ---------- it cannot ----------
 
-    def test_a_start_that_fails_needs_your_call_with_its_reason_and_is_tried_again_later(self):
+    def test_a_start_that_fails_needs_your_call_with_its_reason_and_is_tried_again_at_the_next_check(self):
         self.due()
         self.assertEqual(devstart.run(self.config, "api", 199, T0, FakeHands("worktree")),
                          (False, "no clone of api here: gh: repository not found"))
@@ -293,9 +298,9 @@ class DevStart(Setup):
                          ("start failed", "no clone of api here: gh: repository not found"))
         self.assertEqual(devtell.of(self.config, "api", 199), {}, "nothing told")
         self.due(T0 + timedelta(minutes=5))
-        self.assertEqual(len(self.started), 1, "not every turn")
-        self.due(T0 + devstart.AGAIN + timedelta(minutes=1))
-        self.assertEqual(len(self.started), 2, "tried again")
+        self.assertEqual(len(self.started), 1, "not twice in one check")
+        self.next_check(T0 + timedelta(minutes=6))
+        self.assertEqual(len(self.started), 2, "tried again at the next check")
 
     def test_a_window_that_did_not_start_untells_the_findings(self):
         self.due()
@@ -318,8 +323,8 @@ class DevStart(Setup):
                                                                   "or open one yourself on ABC-120"))
         needsyou.announce.assert_called_once_with(self.config, "api", 199)
         devstart.change(self.config, "ABC-3 in api", None)
-        self.due(T0 + devstart.AGAIN + timedelta(minutes=1))
-        self.assertEqual(self.started, [("api", 199)], "a slot freed: tried again")
+        self.next_check(T0 + timedelta(minutes=1))
+        self.assertEqual(self.started, [("api", 199)], "a slot freed: tried again at the next check")
 
     def test_a_start_that_finds_a_session_of_yours_on_the_ticket_by_then_stops_quietly(self):
         self.due()

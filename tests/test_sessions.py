@@ -23,6 +23,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
+from core import checkround  # noqa: E402
 import launches  # noqa: E402
 import permrules  # noqa: E402
 import prwatch  # noqa: E402
@@ -688,12 +689,14 @@ class PassCommands(unittest.TestCase):
         self.assertEqual((self.records(), self.locks_left()), ([], {}))
 
     def check(self, minutes=3):
+        """A check of the repo, its round started at T0 + minutes (as the watcher marks it, core/checkround.py)."""
+        checkround.begin(self.box.state, at(minutes=minutes)["PR_WATCH_NOW"])
         checked = self.box.run(WATCH + ["check", "api"], env=at(minutes=minutes))
         self.assertEqual(checked.returncode, 0, checked.stderr)
         self.assertNotIn("lock", checked.stdout, "the check's output stays its events")
         return checked
 
-    def test_a_lock_end_pass_could_not_take_off_is_critical_and_tried_once_more_2_min_later(self):
+    def test_a_lock_end_pass_could_not_take_off_is_critical_and_tried_once_more_at_the_next_check(self):
         """From the error audit: a failed dismissal only printed in the session's window, and its lock held the
         merge with nothing in Errors."""
         _, kept = self.start()
@@ -709,9 +712,9 @@ class PassCommands(unittest.TestCase):
         self.assertEqual(list(self.locks_left()), ["api#215"])
         self.assertEqual(self.dismissals(), [], "the one that failed posted nothing")
 
+        self.check(minutes=0)
+        self.assertEqual((self.dismissals(), list(self.locks_left())), ([], ["api#215"]), "this check: not yet")
         self.check(minutes=1)
-        self.assertEqual((self.dismissals(), list(self.locks_left())), ([], ["api#215"]), "a blip: not yet")
-        self.check()
         self.assertEqual([(m["path"], m["fields"]["message"]) for m in self.dismissals()],
                          [(f"repos/acme/api/pulls/215/reviews/{kept['marker']}/dismissals",
                            "Lock off: this review no longer holds the merge.")])

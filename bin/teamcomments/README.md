@@ -3,7 +3,7 @@
 A teammate's open comment on a PR of yours shows on its My PRs card as a finding of its own group, "From reviewers":
 "from <login>", its path:line (a link to the thread on GitHub), its comments (the last 3, older folded), "outdated"
 when GitHub says so, Copy as prompt and a status menu that marks it here only. Your reply last: "answered, waits for
-<login>", muted, not counted, its draft and Post gone. Resolved on GitHub: "resolved" (within 10 min), muted, not
+<login>", muted, not counted, its draft and Post gone. Resolved on GitHub: "resolved" (at the next check), muted, not
 counted, nothing waits on it and nothing more is posted to it. A change request turns the card
 amber, "Changes requested by <login>", until that reviewer approves or dismisses. With the PR's Auto-fix on, each new
 comment goes to the session on the PR's ticket once one can take it (`bin/teamcarry.py`), named by its label (`c812`:
@@ -62,7 +62,7 @@ more (told.py's WORDS). pr-watch never resolves a thread; your session follows i
   of its thread, then Post's one GraphQL write), `config` (Post's repo and its host), `clock`, `log` (a post in
   actions.log), `report` / `recovered` (the Errors panel).
 - From the check's files: `<state_dir>/dashboard-cards.json` (`bin/cardread.py`): each repo's `mine` with its
-  `updatedAt`, so a quiet PR costs no read. `me` and `host` of each repo from the config.
+  `updatedAt`, kept in the record. `me` and `host` of each repo from the config.
 
 ## What it gives
 
@@ -111,15 +111,13 @@ more (told.py's WORDS). pr-watch never resolves a thread; your session follows i
 
 ## How it reads GitHub
 
-After each check, for each PR of yours whose `updatedAt` moved since its last read (or never read, or its record has
-another `shape` or none: one read before v1.161.1 lacks the comments on no line, so each PR is read once after the
-update), and every 10 min for one with a thread not resolved or a change request (GitHub's `updatedAt` does not
-count a resolve; it counts a new comment or review, so a comment on no line left open is no reason to read again):
-one GraphQL read of its last 100 reviews with their text, its last 100 comments in the conversation, and its review
-threads (100 per page, 10 pages at most), each thread's first 50 comments. A
+Read at every check, every open PR of yours, one GitHub query per 10 PRs (the check's interval is the only timer:
+a resolve, which GitHub's `updatedAt` does not count, shows at the next check). Each PR in it: its last 100 reviews
+with their text, its last 100 comments in the conversation, and its first 100 review threads, each thread's first 50
+comments; a PR with more threads reads the rest on its own, 100 per page, 10 pages at most. A
 reviewer asks for changes while their last approval, change request or dismissal is a change request; a pr-review
-lock or the old guard's hold says nothing. A repo the check did not read well keeps its PRs as last read; a read that
-fails keeps the PR's last read and is tried again at the next check, one record in the Errors panel unless the
+lock or the old guard's hold says nothing. A repo the check did not read well keeps its PRs as last read; a query
+that fails keeps its PRs' last read and is tried again at the next check, one record in the Errors panel unless the
 check's own chip says it.
 
 ## Its parts

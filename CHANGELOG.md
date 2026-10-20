@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.215.13 · 2026-10-21
 
 ### A My PRs card opens in four calm parts
 - **Changed** An opened card now shows its four steps joined by a line, then **Open**, then a closed **Settled** fold.

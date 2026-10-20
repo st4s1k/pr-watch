@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A handed rebase is allowed with the PR's branch at its end
+
+- **Fixed** A session that was handed `git rebase --onto A B` can now run it with the PR's own branch as the last word, as the hand's text says. Before, the guard refused it and the session closed the hand as not allowed.
+- **Fixed** A lent rebase or cherry-pick matches a full or a short commit id (7 characters or more) of the one lent. Any other branch or id is still refused.
+
 ## v1.212.3 · 2026-10-20
 
 ### A session started after a hand gets the hand's commands

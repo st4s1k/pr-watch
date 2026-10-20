@@ -6,7 +6,9 @@ substitution or a second command is left to the launch's list."""
 from __future__ import annotations
 
 import os
+import re
 import shlex
+import subprocess
 import sys
 from typing import Dict, List, Sequence
 
@@ -17,6 +19,7 @@ ALLOW = "allow"                                        # the `more` file's entry
 LENT = "lent"                                          # grown limits' [{"folder", "words"}]
 CTL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ctlcall.CTL)
 UNSAFE = set(";&|<>`$()\n\\")
+SHA = re.compile(r"[0-9a-f]{7,40}")                   # a commit id, short or full
 
 
 def commands(given: object) -> List[Dict]:
@@ -41,8 +44,30 @@ def allows(command: str, cwd: str, limits: Dict) -> bool:
     if os.path.realpath(words[0]) == os.path.realpath(CTL):
         return len(words) > 1 and words[1] in (limits.get("ctl_words") or [])
     folder, rest = _git_folder(words, cwd)
-    return folder is not None and any(one["words"] == rest and _inside(folder, one["folder"])
+    return folder is not None and any(_same(one["words"], rest, folder) and _inside(folder, one["folder"])
                                       for one in limits.get(LENT) or [])
+
+
+def _same(lent_words: Sequence[str], asked: Sequence[str], folder: str) -> bool:
+    """True when `asked` is the lent words, each commit id of them matched by prefix (7 characters or more), and,
+    for a lent rebase, with the folder's own branch as one more word at its end."""
+    if lent_words[:2] == ["git", "rebase"] and len(asked) == len(lent_words) + 1:
+        if asked[-1] != _branch(folder):
+            return False
+        asked = asked[:-1]
+    return len(asked) == len(lent_words) and all(_word(given, word) for given, word in zip(lent_words, asked))
+
+
+def _word(lent_word: str, asked: str) -> bool:
+    if SHA.fullmatch(lent_word) and SHA.fullmatch(asked):
+        return lent_word.startswith(asked) or asked.startswith(lent_word)
+    return lent_word == asked
+
+
+def _branch(folder: str) -> str:
+    """The branch the folder has checked out ("" when none)."""
+    done = subprocess.run(["git", "-C", folder, "symbolic-ref", "--short", "-q", "HEAD"], capture_output=True, text=True)
+    return done.stdout.strip()
 
 
 def _git_folder(words: Sequence[str], cwd: str):

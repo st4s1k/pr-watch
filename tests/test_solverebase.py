@@ -1,0 +1,57 @@
+"""The exact rebase Solve hands (bin/solverebase.py): "git rebase --onto <main's sha> <the sha the PR's own commits sit
+on>", read in pr-watch's clone after main is fetched there, so handgrants lends it to the fix session. A real git repo
+stands for the clone; only the fetch is swapped."""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+TESTS = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
+import handgrants  # noqa: E402
+import solverebase  # noqa: E402
+
+
+class Command(unittest.TestCase):
+    def setUp(self):
+        self.where = tempfile.mkdtemp(prefix="solverebase-")
+        self.addCleanup(shutil.rmtree, self.where, True)
+        self.config = {"repos": [{"name": "api", "repo": "o/api", "host": "h"}]}
+
+    def git(self, *args):
+        env = dict(os.environ, GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@a", GIT_COMMITTER_NAME="a",
+                   GIT_COMMITTER_EMAIL="a@a")
+        return subprocess.run(["git", "-C", self.where, *args], check=True, capture_output=True, text=True,
+                              env=env).stdout.strip()
+
+    def history(self):
+        """#107's commit under #108's one, #107 merged as a squash: main moved on."""
+        self.git("init", "-q", "-b", "main")
+        self.git("commit", "-q", "--allow-empty", "-m", "start")
+        self.git("commit", "-q", "--allow-empty", "-m", "107")
+        old = self.git("rev-parse", "HEAD")
+        self.git("commit", "-q", "--allow-empty", "-m", "108")
+        head = self.git("rev-parse", "--short", "HEAD")
+        self.git("checkout", "-q", "-B", "side", "HEAD~2")
+        self.git("commit", "-q", "--allow-empty", "-m", "squash of 107")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        return old, head, self.git("rev-parse", "HEAD")
+
+    def command(self, pr, where=None):
+        with mock.patch.object(solverebase.rebase, "clone_holding", return_value=self.where if where is None else where):
+            return solverebase.command(self.config, "api", pr, "main")
+
+    def test_names_main_and_the_commit_under_the_prs_own(self):
+        old, head, main = self.history()
+        said = self.command({"number": 108, "head": head, "commits": 1})
+        self.assertEqual(said, f"git rebase --onto {main} {old}")
+        self.assertIn(["git", "rebase", "--onto", main, old], handgrants.wanted(said))   # lent, with --continue/--abort
+
+    def test_nothing_when_the_clone_lacks_the_head(self):
+        self.history()
+        self.assertEqual(self.command({"number": 108, "head": "deadbeef", "commits": 1}), "")
+        self.assertEqual(self.command({"number": 108, "head": "deadbeef", "commits": 1}, where=""), "")

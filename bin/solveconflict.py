@@ -26,6 +26,7 @@ import handchange  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+import solverebase  # noqa: E402
 import ticketsession  # noqa: E402
 from handed import api as handed  # noqa: E402
 from health import api as health  # noqa: E402
@@ -38,6 +39,7 @@ WHY = "Solve on its My PRs card"
 WHAT = "PR {pr} conflicts with {branch}{after}: rebase on {branch}, fix the conflicts, run the tests, push with a lease."
 FILES = " It conflicts in {files}."
 NOTES = " The conflict pass's notes per file: {notes}"
+RUN = " Run exactly: {command}"                        # the rebase PR Watch lends the session (bin/handgrants.py)
 OWN = "PR Watch's own session"
 FIX_OFF = "; no session of yours on it, and Fix is off in My PRs' flow: open a session on it"
 
@@ -58,12 +60,13 @@ def conflict_of(config, repo_name, pr):
             "after": found.get("after") or [], "suggestions": found.get("suggestions")}
 
 
-def text(number, conflict):
-    """The change's words: what to do, the files, the conflict pass's notes."""
+def text(number, conflict, command=""):
+    """The change's words: what to do, the files, the conflict pass's notes, the rebase to run."""
     after = f" after {', '.join(conflict['after'])} merged" if conflict["after"] else ""
     return WHAT.format(pr=number, branch=conflict["branch"], after=after) \
         + (FILES.format(files=", ".join(conflict["files"])) if conflict["files"] else "") \
-        + (NOTES.format(notes=conflict["suggestions"]) if conflict["suggestions"] else "")
+        + (NOTES.format(notes=conflict["suggestions"]) if conflict["suggestions"] else "") \
+        + (RUN.format(command=command) if command else "")
 
 
 def on_it(config, repo_name, number, key):
@@ -109,7 +112,8 @@ def solve(config, repo_name, pr, now=None, sessions=None):
     review = selfreview.read(config, repo_name, number) or {}
     chosen = ticketsession.chosen(config, repo_name, number, review,
                                   health.sessions() if sessions is None else sessions)
-    code, said = handchange.hand(config, repo_name, number, text(number, conflict), WHY, BY, now)
+    command = solverebase.command(config, repo_name, pr, conflict["branch"]) if conflict["main"] else ""
+    code, said = handchange.hand(config, repo_name, number, text(number, conflict, command), WHY, BY, now)
     if code:
         return False, said
     devtell.change(config, repo_name, number, {SAID: {"key": key, "id": said.split(":")[0],

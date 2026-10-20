@@ -134,6 +134,11 @@ class Parts(unittest.TestCase):
         self.assertEqual(of(step="plan", plan=plan)["repo"], {"name": "web", "why": "the ticket names the page",
                                                               "needs": "Also needs: a PR in platform: yours"})
 
+    def test_its_prs_part_carries_the_fully_automatic_switch_and_what_it_means(self):
+        words = "From the dialog at Start. Off: its PRs wait for you in My PRs."
+        self.assertEqual(of()["prs"], {"full": False, "line": words})
+        self.assertEqual(of(dict(STARTED, full=True))["prs"], {"full": True, "line": words})
+
     def test_the_criteria_with_their_status_and_none_said_in_words(self):
         got = of(step="build")
         self.assertEqual(got["criteria"], [{"text": "A voided market settles its bets", "status": "done"},

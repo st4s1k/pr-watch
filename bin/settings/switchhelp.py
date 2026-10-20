@@ -5,8 +5,8 @@ Settings keeps its own help line under each field and shows no circle.
 
 A row's default is a config key read from config.json's defaults (defaults.py), so the words follow a changed
 default, or True/False for a switch kept outside them: a repo's two switches are on unless turned off there
-(switches.py), a PR's own Auto-fix starts as New PRs start with Fix on says (auto_fix.new_prs, bin/myprs/autofix.py), its Auto-push on until you
-turn it off (bin/pushfixes.py), Merge off (bin/automerge/: its defaults are its own), and My tickets' three off
+(switches.py), a PR's own Auto-fix and Auto-push start off, on at first sight for a PR of a Fully automatic ticket (Start's dialog,
+bin/ticketauto.py), Merge off (bin/automerge/: its defaults are its own), and My tickets' three off
 (bin/tickets/flow.py).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".
@@ -42,10 +42,10 @@ SWITCHES = (
      "while Automatic review is on.",
      "None starts by itself and the ones in the queue leave it; Review now on a card still runs one."),
     ("auto_fix", "Enable Auto-fix", "auto_fix.on",
-     "Each of your PRs gets its own Auto-fix switch: on for a new PR while New PRs start with Fix on, in Settings.",
+     "Each of your PRs gets its own Auto-fix switch, off for a new PR unless its ticket was started Fully automatic.",
      "No Auto-fix switches, and nothing goes to your sessions by itself; on again, each PR's is as you left it."),
     ("auto_push", "Enable Auto-push", "auto_push.on",
-     "Each of your PRs with Auto-fix on gets its own Auto-push switch, on until you turn it off.",
+     "Each of your PRs gets its own Auto-push switch, greyed while its Auto-fix is off.",
      "No Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it."),
     ("auto_merge", "Merge", False,
      "Each PR of yours into main is merged by itself at a check, once it is approved, every check is green and nothing "
@@ -55,14 +55,15 @@ SWITCHES = (
      "Automatic review reviews this repo's PRs by itself, while Automatic review is on.",
      "This repo's PRs are reviewed only when you ask: Review now still starts one. A rule you write on this repo wins "
      "over its switch."),
-    ("pr_auto_fix", "Auto-fix for this PR", "auto_fix.new_prs",
+    ("pr_auto_fix", "Auto-fix for this PR", False,
      "The PR's ticket's Claude session is told each open finding and fixes it in your checkout: it runs the "
      "tests and stages the change; with Auto-push on, it pushes once all is settled.",
-     "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything."),
-    ("pr_auto_push", "Auto-push for this PR", True,
+     "Nothing is sent by itself; Send to my session still tells the session, which asks you before it changes anything. "
+     "On by itself for a fully automatic ticket's PRs."),
+    ("pr_auto_push", "Auto-push for this PR", False,
      "Once all is settled, the session is told to push the fixes in the PR's one commit, then to post its replies "
      "to the comments fixed.",
-     "The settled fixes stay staged for your push."),
+     "The settled fixes stay staged for your push. On by itself for a fully automatic ticket's PRs."),
     ("ticket_plan", "My tickets' Plan", False,
      "PR Watch plans each To Do ticket of your active sprints that nobody is on and nothing blocks, inside the "
      "working hours. It uses your Claude plan.",

@@ -53,7 +53,7 @@ the api when their callers (the private review's record and passes) move in.
 | `auto_fix_enabled(config)` | Enable Auto-fix (`auto_fix.on`), on unless turned off | `bin/threadhint.py`, the My PRs cards |
 | `auto_fix_on`, `auto_fixes`, `auto_fix_switch` | a PR's Auto-fix on, the PRs whose Auto-fix is on, the card's switch | `bin/devtell.py`, `bin/threadcarry.py`, `dashboard/minethread.py`, … |
 | `put_auto_fix`, `drop_auto_fixes` | a PR's switch set (a `settings.log` line), the switches of PRs merged or closed gone | `dashboard/minethread.py`, `bin/threadcarry.py` |
-| `meet_auto_fixes(config, prs)`, `known_auto_fixes` | each open PR of yours not seen before kept, its Auto-fix on while New PRs start with Fix on (`auto_fix.new_prs`); every PR seen, on or off | `bin/threadcarry.py` |
+| `meet_auto_fixes(config, prs, full)`, `known_auto_fixes` | each open PR of yours not seen before kept, its Auto-fix on when its `<repo>#<PR>` is in `full` (its ticket is Fully automatic); every PR seen, on or off; `meet_auto_fixes` returns the keys of the new ones | `bin/threadcarry.py` |
 | `ready(facts, record, main, stack, who)` | `{"ready", "approval", "missing": [{"point", "kind", "say", "owner"}]}`: ready when the review, comments, criteria, waits, checks and your calls leave nothing; a point a session owns names that session | `dashboard/mine.py` |
 | `last_id(record)` | the highest number of a record's finding ids, open or fixed (`f2`: 2; none: 0) | `bin/selfreview.py`, `bin/localreview.py` |
 | `TITLE_FILE_PART`, `title_fields(item, before)` | the findings file's part on a finding's title; the title the record keeps (none given: the earlier one's) | `bin/selfreview.py` |

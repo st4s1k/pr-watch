@@ -38,7 +38,6 @@ const tourSettingsChapter = (() => {
       [field("tickets.finish_in_jira"), "Finish in Jira.", "After a merge, the session writes the QA note."],
       [field("auto_review.mine.on"), "Private review.", "Each new PR and push of yours gets a private review."],
       [field("auto_fix.on"), "Fix.", "Findings, comments and failing checks go to the PR's session to fix."],
-      [field("auto_fix.new_prs"), "Fix on new PRs.", "A new PR of yours starts with Fix on."],
       [field("auto_push.on"), "Push the fixes.", "The fixes go up once the review has read them."],
       [field("post_every_reply.on"), "Post every reply.", "Your session's replies that change nothing go up by themselves too."],
       [field("ask_again.on"), "Ask again after fixes.", "A push that loses someone's approval asks them to review again."],

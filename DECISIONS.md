@@ -643,8 +643,9 @@ shipped is in `CHANGELOG.md`.
   and the next reply opens it again with the new names.
   Why: the maintainer (2026-10-06): "is "talk" really the best professional term for what we're doing in pr watch?",
   then "ok" to "thread", GitHub's own word (a review thread), and Slack's.
-- **Auto-fix is per PR: a switch on each My PRs card with open findings (or with its own on, to turn it off), shown
-  while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both on by default for a new PR (below).** `auto_fix.on` is Enable
+- **Auto-fix is per PR: a switch on each My PRs card, with its Auto-push beside it, shown on every card (with nothing
+  open too) while Enable Auto-fix (next to Auto-rebase on the My PRs title) is on; both off for a new PR unless its ticket
+  was started Fully automatic (below).** `auto_fix.on` is Enable
   Auto-fix: it sends nothing itself. A PR's own Auto-fix (`<state_dir>/autofix.json`, bin/myprs/autofix.py; each flip a
   settings.log line) turned on sends that PR's open findings (none marked Done, Not relevant, Left as is or fixed
   locally) to the session on the PR's branch at once (below; while its review runs, or with nothing open, only the
@@ -662,16 +663,22 @@ shipped is in `CHANGELOG.md`.
   would have some time to review the findings, maybe make some decisions on some of them, dismiss some of them", "I
   think the button on the card should say Auto-fix or something like that, cause Fix may imply only this round of
   issues", "can be a toggle", then "doesn't seem like the per PR card is a toggle".
-- **New PRs of yours start with Fix and Push on: the flow does not stall after the draft PR.** New PRs start with
-  Fix on (`auto_fix.new_prs`, Settings › Automation; on by default): a PR of yours
-  first seen at a check (bin/threadcarry.py `forget`, bin/myprs/autofix.py `meet`) gets its own Auto-fix on, and its
-  Auto-push is on unless turned off, so its findings, comments and failing checks reach its session with nobody
-  pressing anything. Off: a new PR's Auto-fix waits for you, as before. A PR turned off by hand stays off
-  (`autofix.json` keeps `false`). Enable Auto-fix is on by default too. The PRs open at the first check after the
-  update are not new: they keep what they had, so an update turns nothing on by itself.
+- **New PRs of yours start with Fix and Push off, on at first sight when their ticket was started Fully automatic.** A PR
+  of yours first seen at a check (bin/threadcarry.py `forget`, bin/ticketauto.py, bin/myprs/autofix.py `meet`) takes the
+  choice of its ticket's PR Watch session (Start's dialog, below; `full` on the story's record in `starts.json`, found
+  by the repo and the key its branch or title names): Fully automatic, its Auto-fix and Auto-push are on and its
+  findings, comments and failing checks reach its session with nobody pressing anything, in a fix session at once
+  (bin/fixsession.py); else, and for a PR with no ticket, both are off and its card shows both switches for you to turn
+  on. A PR turned off by hand stays off. The PRs open at the first check after an update are not new: they keep what
+  they had. `auto_fix.new_prs` (Settings › Automation) is gone; Enable Auto-fix is on by default.
   Why: the maintainer (2026-10-13): "as soon as a ticket is assigned to me, my tickets flow enabled starts
   everything, with auto fix on that pr enabled, as opposed to disabled by default", "consistency and congruency is
-  key, take from ticket workflow the inspiration and make it automated".
+  key, take from ticket workflow the inspiration and make it automated". Then (2026-10-20), after #110 (API-4817,
+  started from My tickets) had its Auto-fix off with no switch on its card and its handed rebase waited all night: "if I
+  start a ticket auto flow, autofix should be on by default without any delay or restriction", "I check on found bugs
+  and decide if I want to enable the autofix, but I still want to be able to enable the fully automated flow somehow",
+  "full auto only for the ticket impl", "maybe a dialog?", "the dialog looks good". So the choice is made at Start, and
+  every other new PR waits for you.
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
   most recent discussion first.** (Which session: one per ticket since 2026-10-07, the rule below; no picker.)
   It finds the session itself in Claude Code's own list (bin/devsession.py): one that
@@ -2680,6 +2687,13 @@ shipped is in `CHANGELOG.md`.
   trading #197 for a test only #197 seemed to have; the maintainer: "it's a choice, a simple one, does it depend on
   197? if yes then branch, I shouldn't be telling it that". Its notes.md then said stack on #197, "do not ask again",
   but main had such a test, so #199 opened on the wrong base, was moved to main after its push, and its CI never ran.
+  Then (2026-10-20) Start asks how far PR Watch goes, in a dialog (ui/startdialog/, the look: specs/ticket-start-dialog-accepted.png):
+  "Build it, then I decide" (its PRs wait for you in My PRs) or "Fully automatic" (its PRs get Auto-fix and Auto-push at
+  first sight, and a fix session at once). The choice is the story record's `full`, its row says "· fully automatic"
+  while the session starts or runs, and the opened ticket's "Its PRs" switch changes it later and flips the PRs it has
+  open (`POST /api/tickets/auto`). The dialog opens on the choice made last (`startmode.json`); a ticket Plan starts by
+  itself, and a Resume, take it (bin/tickets/automode.py). Why: the maintainer, 2026-10-20, "maybe a dialog?", "the
+  dialog looks good". Not in scope: My PRs grouped by ticket, and Start in my session (no dialog).
 - **The repo you name moves PR Watch's session on a ticket there.** The session asks when the ticket points to another
   repo; once you name a watched one, it runs `pr-watch-ctl.sh repo <KEY> <repo>` and stops (`bin/tickets/repomove.py`).
   PR Watch ends that session and removes its worktree when it holds no commit or change of its own. It starts a new

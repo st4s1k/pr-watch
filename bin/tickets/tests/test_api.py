@@ -48,8 +48,9 @@ class Routes(unittest.TestCase):
         kit = Kit(config={"jira_site": "https://acme.atlassian.net"}, jira=self.jira).plug(api)
         self.addCleanup(kit.close)
         self.asked = []
+        self.acts = FakeActs()
         self.table = api.routes(kit, lambda config: self.asked.append(config["state_dir"]) or {"API-1": {"session": "x"}},
-                                FakeActs())
+                                self.acts)
         return kit
 
     def test_get_answers_from_the_kept_read_and_post_reads_jira_when_due(self):
@@ -62,6 +63,42 @@ class Routes(unittest.TestCase):
         self.table["POST", api.READ]({}, kit.state_dir)
         self.assertEqual(len(self.jira.calls), 4, "the tab opened again within 5 min: the kept read")
         self.assertEqual(self.asked, [kit.state_dir] * 3)
+
+    def test_flipping_fully_automatic_flips_the_tickets_open_prs(self):
+        kit = self.kit()
+        state = kit.state_dir
+        files.write_json(starts.path(state), {"API-1": {"key": "API-1", "repo": "api", "state": "started",
+                                                         "session": "s", "full": False, "prs": ["api#5", "api#6"]}})
+        self.assertEqual(self.table["POST", api.AUTO]({"key": "API-1", "on": True}, state)[0], 200)
+        self.assertTrue(starts.kept(state)["API-1"]["full"])
+        self.assertEqual(self.acts.automatic_calls, [(["api#5", "api#6"], True)], "its open PRs, switched on")
+        self.assertTrue(api.fully_automatic(state, "API-1"))
+        self.assertEqual(self.table["POST", api.AUTO]({"key": "API-1", "on": False}, state)[0], 200)
+        self.assertFalse(api.fully_automatic(state, "API-1"))
+        status, got = self.table["POST", api.AUTO]({"key": "API-9", "on": True}, state)
+        self.assertEqual((status, got["message"]), (409, "no PR Watch session on API-9"))
+
+    def test_the_switch_waits_while_its_session_is_starting(self):
+        kit = self.kit()
+        files.write_json(starts.path(kit.state_dir), {"API-1": {"key": "API-1", "repo": "api", "state": "starting",
+                                                                 "at": "2026-10-06T10:00:00Z", "full": False,
+                                                                 "prs": ["api#5"]}})
+        status, got = self.table["POST", api.AUTO]({"key": "API-1", "on": True}, kit.state_dir)
+        self.assertEqual(status, 409, got)
+        self.assertEqual((starts.kept(kit.state_dir)["API-1"]["full"], self.acts.automatic_calls), (False, []),
+                         "its start settles the record once: nothing changes under it")
+
+    def test_a_prs_story_is_found_by_the_subtask_before_too(self):
+        kit = self.kit()
+        files.write_json(starts.path(kit.state_dir), {"API-1": {"key": "API-12", "after": "API-11", "repo": "api",
+                                                                 "state": "started", "session": "s", "full": True}})
+        self.assertEqual(api.adopt_prs(kit.state_dir, "api", {5: {"API-11"}, 6: {"API-99"}}), {"api#5"})
+
+    def test_start_asks_the_dialogs_choice_and_the_tab_offers_the_last_one(self):
+        kit = self.kit()
+        self.assertFalse(self.table["GET", api.TICKETS]({}, kit.state_dir)[1]["startFull"], "none chosen yet")
+        self.table["POST", api.START]({"key": "API-1", "full": True}, kit.state_dir)
+        self.assertTrue(self.table["GET", api.TICKETS]({}, kit.state_dir)[1]["startFull"], "the dialog opens on it")
 
     def test_no_login_asks_nothing(self):
         kit = self.kit(signed=None)

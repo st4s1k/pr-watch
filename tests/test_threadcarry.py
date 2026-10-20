@@ -20,7 +20,9 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 from core import messenger, paneinput, tmux  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 import background  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
@@ -859,40 +861,53 @@ class Carry(unittest.TestCase):
         self.assertEqual(messenger.verdict(mock.Mock(stdout="", stderr="boom", returncode=1)), ("failed", "boom"))
 
 
-class NewPrsStartWithFixOn(unittest.TestCase):
-    """A PR of yours first seen at a check (threadcarry.forget) starts with its Auto-fix on while New PRs start with
-    Fix on (Settings › Automation, on by default), so its findings reach its session with nobody pressing anything. The
-    maintainer, 2026-10-13: "my tickets flow enabled starts everything, with auto fix on that pr enabled"."""
+class TicketPrsStartAsTheirTicketSays(unittest.TestCase):
+    """A PR of yours first seen at a check (threadcarry.forget) starts with Auto-fix and Auto-push off, for you to read
+    its findings first; on when its ticket's PR Watch session was started Fully automatic (Start's dialog), so its
+    findings reach its session with nobody pressing anything. The maintainer, 2026-10-20: "if I start a ticket auto
+    flow, autofix should be on by default without any delay or restriction", "I check on found bugs and decide if I
+    want to enable the autofix"."""
 
     setUp, save_review, look, send, run_once = Carry.setUp, Carry.save_review, Carry.look, Carry.send, Carry.run_once
 
-    def met(self, *numbers):
-        threadcarry.forget(self.config, [{"name": "api", "mine": [{"number": number} for number in numbers]}])
+    def met(self, *prs):
+        threadcarry.forget(self.config, [{"name": "api", "mine": [dict(number=number, branch=branch)
+                                                                     for number, branch in prs]}])
 
-    def start(self, **switches):
+    def start(self, full, branch="API-12-retry"):
         os.remove(myprs.autofix.path(self.config))           # nothing turned on by hand: the PR is new
-        self.config["auto_fix"] = dict({"on": True}, **switches)
+        tickets.settle_start(self.config["state_dir"], "API-12", None, {
+            "key": "API-12", "repo": "api", "state": "started", "session": "id-API-12", "full": full})
         self.met()                                            # the first check: no PR of yours open yet
-        self.met(199)                                         # the ticket's session opened its PR
+        self.met((199, branch))                               # the ticket's session opened its PR
 
-    def test_a_new_pr_starts_with_fix_on_and_its_findings_reach_its_session(self):
-        self.start()
+    def test_a_fully_automatic_tickets_first_pr_has_auto_fix_and_auto_push_on(self):
+        self.start(True)
         self.assertTrue(myprs.auto_fix_on(self.config, "api", 199))
+        self.assertTrue(fixpush.on(self.config["state_dir"], "api", 199))
+        self.assertEqual(tickets.start_record(self.config["state_dir"], "API-12")["prs"], ["api#199"],
+                         "its record knows the PR, for its switch")
         self.run_once()
         self.assertEqual([name for name, _ in self.sent], ["API-12"])
         self.assertIn("f1 · src/retry.py:42", self.sent[0][1])
         self.assertIn("git add", self.sent[0][1], "to fix and stage, as with Auto-fix turned on by hand")
 
-    def test_with_the_switch_off_a_new_pr_stays_off(self):
-        self.start(new_prs=False)
+    def test_build_it_then_i_decide_leaves_both_off(self):
+        self.start(False)
         self.assertFalse(myprs.auto_fix_on(self.config, "api", 199))
+        self.assertFalse(fixpush.on(self.config["state_dir"], "api", 199))
         self.run_once()
-        self.assertEqual(self.sent, [], "off: as before, nothing by itself")
+        self.assertEqual(self.sent, [], "off: nothing by itself, the findings wait for you")
+
+    def test_a_pr_with_no_ticket_starts_with_both_off(self):
+        self.start(True, branch="feature/retry")
+        self.assertFalse(myprs.auto_fix_on(self.config, "api", 199))
+        self.assertFalse(fixpush.on(self.config["state_dir"], "api", 199))
 
     def test_a_pr_turned_off_by_hand_is_not_turned_on_again(self):
-        self.start()
+        self.start(True)
         myprs.put_auto_fix(self.config, "api", 199, False, "dashboard: its My PRs card")
-        self.met(199)
+        self.met((199, "API-12-retry"))
         self.assertFalse(myprs.auto_fix_on(self.config, "api", 199))
         self.run_once()
         self.assertEqual(self.sent, [])

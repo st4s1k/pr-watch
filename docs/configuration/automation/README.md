@@ -65,20 +65,9 @@ Each of your PRs gets its own **Auto-fix** switch; with it on, the PR's findings
 
 Key `auto_fix.on`, default `true`.
 
-### New PRs start with Fix on
-
-Each new PR of yours gets its own **Auto-fix** on the moment PR Watch first sees it, at a check: its findings,
-comments and failing checks go to its session by themselves, and with its **Auto-push** (on unless you turn it off)
-the fixes are pushed once all is settled ([My PRs → Auto-fix](../../using/my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)). A PR you turn
-off on its card stays off. Off: a new PR's Auto-fix waits for you to turn it on. The PRs open when this version first
-checks are not new: they keep what they had. **Enable Auto-fix** (`auto_fix.on`, Fix in My PRs' flow) is on by
-default too.
-
-Key `auto_fix.new_prs`, default `true`.
-
 ### Push the fixes
 
-Each of your PRs with **Auto-fix** on gets its own **Auto-push** switch, on until you turn it off: the fixes go up once the review has read them. Off: no Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it. The same switch as **Push** in My PRs' flow.
+Each of your PRs gets its own **Auto-push** switch, next to its **Auto-fix** and off for a new PR unless its ticket was started **Fully automatic** (My tickets → Start): the fixes go up once the review has read them. It is greyed while the PR's Auto-fix is off. Off: no Auto-push switches, and the settled fixes stay staged for your push; on again, each PR's is as you left it. The same switch as **Push** in My PRs' flow.
 
 Key `auto_push.on`, default `true`.
 

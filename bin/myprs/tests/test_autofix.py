@@ -26,12 +26,10 @@ class PerPr(unittest.TestCase):
         path = os.path.join(self.config["state_dir"], "settings.log")
         return open(path).read() if os.path.exists(path) else ""
 
-    def test_enable_auto_fix_and_new_prs_start_with_fix_on_are_on_unless_turned_off(self):
+    def test_enable_auto_fix_is_on_unless_turned_off(self):
         for on in ({}, {"auto_fix": {}}, {"auto_fix": {"on": True}}, {"auto_fix": None}):
             self.assertTrue(api.auto_fix_enabled(on), on)
-            self.assertTrue(autofix.starts_on(on), on)
         self.assertFalse(api.auto_fix_enabled({"auto_fix": {"on": False}}))
-        self.assertFalse(autofix.starts_on({"auto_fix": {"new_prs": False}}))
 
     def test_a_pr_not_met_is_off_and_no_switch_while_enable_auto_fix_is_off(self):
         self.assertEqual(api.auto_fix_switch(self.config, "api", 199), {"on": False}, "off until met or turned on")
@@ -77,8 +75,10 @@ class PerPr(unittest.TestCase):
 
 
 class NewPrs(unittest.TestCase):
-    """New PRs start with Fix on (auto_fix.new_prs, Settings › Automation; on by default). The maintainer, 2026-10-13: "my
-    tickets flow enabled starts everything, with auto fix on that pr enabled, as opposed to disabled by default"."""
+    """A new PR starts with its Auto-fix on only when its ticket is Fully automatic (`full`, the PR keys the caller
+    names: bin/threadcarry.py); else off, for you to turn on in My PRs. The maintainer, 2026-10-20: "if I start a ticket
+    auto flow, autofix should be on by default without any delay or restriction", "I check on found bugs and decide if
+    I want to enable the autofix"."""
 
     def setUp(self):
         kit = Kit(config={"repos": []})
@@ -91,30 +91,32 @@ class NewPrs(unittest.TestCase):
         return open(path).read() if os.path.exists(path) else ""
 
     def test_the_prs_open_at_the_first_check_keep_what_they_had(self):
-        self.assertFalse(api.auto_fix_on(self.config, "api", 7))
+        kit = Kit(config={"repos": []})
+        self.addCleanup(kit.close)
+        config = kit.config()
+        api.meet_auto_fixes(config, [("api", 7)], {"api#7"})
+        self.assertFalse(api.auto_fix_on(config, "api", 7), "not new, even when its ticket is fully automatic")
         self.assertEqual(self.settings_log(), "", "nothing turned on")
 
-    def test_a_new_pr_starts_with_its_auto_fix_on_said_once_in_settings_log(self):
-        api.meet_auto_fixes(self.config, [("api", 7), ("api", 199)])
-        api.meet_auto_fixes(self.config, [("api", 7), ("api", 199)])
-        self.assertTrue(api.auto_fix_on(self.config, "api", 199), "on at first sight, with Enable Auto-fix's default")
+    def test_a_new_pr_of_a_fully_automatic_ticket_starts_on_said_once_in_settings_log(self):
+        api.meet_auto_fixes(self.config, [("api", 7), ("api", 199)], {"api#199"})
+        api.meet_auto_fixes(self.config, [("api", 7), ("api", 199)], {"api#199"})
+        self.assertTrue(api.auto_fix_on(self.config, "api", 199))
         self.assertEqual(api.auto_fix_switch(self.config, "api", 199), {"on": True})
         self.assertFalse(api.auto_fix_on(self.config, "api", 7))
         lines = [line.split(" ", 1)[1] for line in self.settings_log().splitlines()]
-        self.assertEqual(lines, ["config changed: auto_fix of api #199: false → true (new PR: New PRs start with Fix on)"])
+        self.assertEqual(lines, ["config changed: auto_fix of api #199: false → true (My tickets: Fully automatic)"])
 
-    def test_with_the_switch_off_a_new_pr_stays_off_and_turning_it_on_later_leaves_it(self):
-        self.config["auto_fix"] = {"on": True, "new_prs": False}
+    def test_any_other_new_pr_starts_off_and_stays_off_when_its_ticket_turns_automatic_later(self):
         api.meet_auto_fixes(self.config, [("api", 199)])
         self.assertFalse(api.auto_fix_on(self.config, "api", 199))
-        self.config["auto_fix"] = {"on": True, "new_prs": True}
-        api.meet_auto_fixes(self.config, [("api", 199)])
-        self.assertFalse(api.auto_fix_on(self.config, "api", 199), "not new any more")
+        api.meet_auto_fixes(self.config, [("api", 199)], {"api#199"})
+        self.assertFalse(api.auto_fix_on(self.config, "api", 199), "not new any more: the ticket's switch flips it")
 
     def test_a_pr_turned_off_by_hand_is_not_turned_on_again(self):
-        api.meet_auto_fixes(self.config, [("api", 199)])
+        api.meet_auto_fixes(self.config, [("api", 199)], {"api#199"})
         api.put_auto_fix(self.config, "api", 199, False, "dashboard: its My PRs card")
-        api.meet_auto_fixes(self.config, [("api", 199)])
+        api.meet_auto_fixes(self.config, [("api", 199)], {"api#199"})
         self.assertFalse(api.auto_fix_on(self.config, "api", 199))
 
 

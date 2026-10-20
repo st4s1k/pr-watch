@@ -52,11 +52,6 @@ def off(config, repo_name, number):
     return None if fixpush.on(config["state_dir"], repo_name, number) else PUSH_OFF
 
 
-def shows(config, repo_name, number):
-    """True when the PR's card shows its Auto-push switch: Enable Auto-push on and the PR's Auto-fix on."""
-    return off(config, repo_name, number) in (None, PUSH_OFF)
-
-
 def held_now(config, repo_name, number, record):
     """The hold of the work the review read now, at its head, or None."""
     hold, record = fixpush.of(config["state_dir"], repo_name, number).get("held") or {}, record or {}
@@ -155,9 +150,10 @@ def offer(config, repo_name, number, now):
 
 
 def card(config, repo_name, number, record, head):
-    """The My PRs card's part: {"on": the PR's Auto-push (None while Enable Auto-push or its Auto-fix is off: no
-    switch), "ready": your session may push them now (pushable()), "line": fixpush.shown() (pushed, or why not)}."""
-    on = fixpush.on(config["state_dir"], repo_name, number) if shows(config, repo_name, number) else None
+    """The My PRs card's part: {"on": the PR's Auto-push (None while Enable Auto-push is off: no switch; the card
+    greys it while the PR's Auto-fix is off), "ready": your session may push them now (pushable()), "line":
+    fixpush.shown() (pushed, or why not)}."""
+    on = fixpush.on(config["state_dir"], repo_name, number) if fixpush.enabled(config) else None
     return {"on": on, "ready": bool(pushable(config, repo_name, number, record or {})),
             "line": fixpush.shown(fixpush.of(config["state_dir"], repo_name, number), record, head)}
 

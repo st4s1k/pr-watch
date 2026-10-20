@@ -55,8 +55,11 @@ tickets."* The check after each read looks for branches with the tickets' keys. 
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
 step; `unclaim-ticket <KEY>` lets it go.
 
-**Start** on a story, or on a To Do ticket that is no story, starts PR Watch's own Claude session for it, when nobody is
-on it. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
+**Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
+Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
+for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first
+push. The dialog opens on the choice you made last; a ticket Plan starts by itself takes it. The row says *"· fully
+automatic"*, and the opened ticket's **Its PRs** switch changes it later, for the PRs it has open too. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
 it reads the ticket and the reference repos, checks the repo and plans one test per acceptance criterion. PR Watch
 picks the repo where the parent's other PRs are. Without those, it takes the repo the title's `[Tag]` or the Jira
 component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. Else your first repo,

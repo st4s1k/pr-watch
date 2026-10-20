@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review reads a .NET package's files
+
+- **Added** A review of a .NET repo can now read the files of a package it pins. `prw libfile` reads
+  `~/.nuget/packages` too, as it does Maven's, Gradle's, Go's and Cargo's caches.
+
 ## v1.207.0 · 2026-10-20
 
 ### Start on a ticket asks how far PR Watch goes

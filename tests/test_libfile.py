@@ -2,7 +2,7 @@
 rust/prw): what the version the repo pins really ships, which the reference repos (read at their latest main) cannot
 say. Errors dcdc3ca0d14e (2026-10-08): a review was refused `unzip -p <jar in ~/.m2/repository> <entry>` and could not
 confirm its point. Both reviews' lists run the command, no rule runs unzip, and the command reads only inside six
-caches (Maven's and Gradle's jars, this checkout's node_modules and .venv, Go's and Cargo's). The binary is built once
+caches (Maven's and Gradle's jars, this checkout's node_modules and .venv, Go's, Cargo's and NuGet's). The binary is built once
 for the module (no cargo: skipped); each test runs it in a temporary HOME and checkout. The lists are matched as the
 other list tests match a rule (fnmatch). Its row on the lock, in fixed words: bin/reviews/tests/test_actions.py."""
 import functools
@@ -105,6 +105,8 @@ class Reads(Base):
                  "npm": write(os.path.join(self.checkout, "node_modules", "left-pad", "index.js"), "js\n"),
                  "Cargo": write(os.path.join(self.home, ".cargo", "registry", "src", "index.crates.io-1", "serde-1.0.0",
                                              "src", "lib.rs"), "rs\n"),
+                 "NuGet": write(os.path.join(self.home, ".nuget", "packages", "newtonsoft.json", "13.0.1", "lib",
+                                             "net6.0", "Newtonsoft.Json.xml"), "xml\n"),
                  "Python": write(os.path.join(self.checkout, ".venv", "lib", "python3.12", "site-packages", "x",
                                               "__init__.py"), "py\n")}
         for cache, path in files.items():
@@ -209,7 +211,7 @@ class Refuses(Base):
 
     def test_the_refusal_names_each_cache(self):
         done = self.run_it(write(os.path.join(self.home, "Workspace", "secret.txt")))
-        for name in ("Maven", "Gradle", "npm", "Python", "Go", "Cargo"):
+        for name in ("Maven", "Gradle", "npm", "Python", "Go", "Cargo", "NuGet"):
             self.assertIn(name, done.stderr)
 
 

@@ -19,13 +19,14 @@ struct Row {
     jars_only: bool,
 }
 
-const ROWS: [Row; 6] = [
+const ROWS: [Row; 7] = [
     Row { name: "Maven", base: Base::Home, root: ".m2/repository", jars_only: true },
     Row { name: "Gradle", base: Base::Home, root: ".gradle/caches/modules-2", jars_only: true },
     Row { name: "npm, yarn and pnpm", base: Base::Checkout, root: "node_modules", jars_only: false },
     Row { name: "Python", base: Base::Checkout, root: ".venv/lib", jars_only: false },
     Row { name: "Go", base: Base::Home, root: "go/pkg/mod", jars_only: false },
     Row { name: "Cargo", base: Base::Home, root: ".cargo/registry/src", jars_only: false },
+    Row { name: "NuGet", base: Base::Home, root: ".nuget/packages", jars_only: false },
 ];
 
 pub struct Caches {

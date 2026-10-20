@@ -1,7 +1,8 @@
 // The Usage card's Day view, its numbers (the maintainer, 2026-10-12: "can this chart have another view for the week -
 // day, this way I could estimate visually when my usage runs out and the segments would be more granular with hours").
 // The week's day that holds now, from the reset's hour to the same hour next day; its height from the day's first value
-// down to 10 % up to the pause line at the day's end up to 10 %; the zig-zag from now (zigzag.ts: this week's usual
+// down to 10 % up to the pause line at the day's end up to 10 % (with none there, the day's highest drawn point: the
+// gate off, its own modes; seen squashed at the foot, 2026-10-20); the zig-zag from now (zigzag.ts: this week's usual
 // pace, waiting at each pause; the maintainer, 2026-10-14, "B": one estimate in both views) and where it first meets
 // the pause line, or 100 % where there is none (the gate off, past its end), when that is within the day; the gate's room
 // at now on the dot (dayroom.ts), the height up to its top, and the ring where builds go on for it. x in % of the
@@ -152,15 +153,20 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const calendar = (x: number) => ((x - s.from) / (100 - s.from)) * 100
   const builds = buildsIn(s, u, from, to)
   const low = down10(Math.min(used[0]![1], ...(builds ? [...builds.line.flatMap((piece) => piece.map(([, y]) => y)), builds.dot[1], ...builds.used.map(([, y]) => y)] : [])))
-  const top = pauses && to <= full ? heightAt(pauses, to) : 100          // the pause line at the day's end, else 100 %
+  const line = pauses && a < b ? cutAt(pauses, a, b) : null
+  const resume = resumes && a < rb ? cutAt(resumes, a, rb) : null
+  const zig = upTo(z?.path ?? [now], to)
+  const drawn = [...used, ...zig, [to, calendar(to)] as At, ...(line ?? []), ...(resume ?? []),
+    ...(builds ? [...builds.line.flat(), ...builds.used, builds.dot] : [])]
+  // the pause line at the day's end; with none there (the gate off, its own modes, the line ended), what the day draws
+  const top = pauses && to <= full ? heightAt(pauses, to) : Math.max(...drawn.map(([, y]) => y))
   const roomTop = now[1] + (room ? room.running + room.cost : 0)
   const goes = room?.at != null ? ((room.at - start) / WEEK_MS) * 100 : null
   return { from, to, start: first, low, high: Math.max(low + 10, Math.min(100, up10(Math.max(top, roomTop)))), used,
     calendar: [[a, calendar(a)], [to, calendar(to)]],
     pause: over ? now[1] < 100 : cross ? met === z!.meets : !!pauses && now[0] <= full,
-    line: pauses && a < b ? cutAt(pauses, a, b) : null,
-    resume: resumes && a < rb ? cutAt(resumes, a, rb) : null, over, held: over && now[1] < 100 && !!u.gate_held, cross,
+    line, resume, over, held: over && now[1] < 100 && !!u.gate_held, cross,
     at: cross ? ms(cross[0]) : null,
-    zig: upTo(z?.path ?? [now], to), room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
+    zig, room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
     rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u), builds }
 }

@@ -114,9 +114,12 @@ export function notApplied(log: string[], now: Date): NotApplied[] {
 // when the runner looks next. Its note as usage.py says it, "Build waits for room: ... Room about 02:10", or as it
 // said it before ("Build paused: ... On pace again about Thu 14:20")
 export function paused(log: string[]): GatePause | null {
-  const last = log[log.length - 1]
+  // The pause line need not be the last: the lane holds other lines after it (a release, a groom). The maintainer,
+  // 2026-10-20: "Nothing builds or ships now" at 11:56 while the feature runner was paused since 11:25. It ends at a start
+  const edge = log.findLastIndex((l) => l.includes('paused by the usage gate') || /^.{17}start/.test(l))
+  const last = log[edge]
   if (!last || !last.includes('paused by the usage gate')) return null
-  const note = log.slice(0, -1).reverse().find((l) => /^Build (paused|waits for room):/.test(l)) || ''
+  const note = log.slice(0, edge).reverse().find((l) => /^Build (paused|waits for room):/.test(l)) || ''
   const at = stamp(last)
   return { until: roomAt(note), next_look: at ? lookAt(last, at) : '' }
 }

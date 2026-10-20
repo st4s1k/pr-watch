@@ -86,6 +86,17 @@ test('a runner paused by you takes no turn, as a stopped one; the no-network pau
   expect(queueCuts(d({ pause: { by: 'network', since: '01:43', waiting_for: ['GitHub'] } })).queue.map((c) => c.at)).toEqual([1])
 })
 
+test("a runner held by the usage gate has its pause line over its first item, with the gate's room time", () => {
+  // the maintainer, 2026-10-20: "builds pause here · go on ≈ Tue 13:40" under item 3 while the runner was held before item 1
+  const d = (more: object) => ({ runner: { running: true, paused: { until: '12:43', next_look: '12:13' } }, usage: usage(10, 10),
+    queue: { next: [item('a', 2), item('b', 2), item('c', 2)] }, bugs: { runner: { running: true, state: 'running' }, queue: { next: [item('x', 2)] } },
+    ...more }) as unknown as BoardData
+  const held = queueCuts(d({}))
+  expect(held.queue).toEqual([{ at: 0, words: 'builds pause here · go on ≈ 12:43', faint: 'week', gate: true }])
+  expect(held.bugs).toEqual([])                                              // the bug runner is not held
+  expect(queueCuts(d({ runner: { running: true } })).queue).toEqual([])      // not held: as before
+})
+
 test('a pause here takes its item and the ones after it out of their runner\'s turns: the other queues get the room', () => {
   // the maintainer, 2026-10-14: "manual pauses should affect that estimate"
   const d = (more: object) => ({ runner: { running: true }, usage: usage(96, 0),

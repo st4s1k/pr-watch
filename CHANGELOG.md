@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The wait for a build counts PR Watch's own test runs and a busy Mac
+- **Fixed** A session that waits for the Mac to be free no longer starts its tests in the middle of another test run. `buildwait.py` now sees Python's `unittest` and PR Watch's own suite (`tests/run.sh`, `tests/parallel.py`).
+- **Fixed** It also waits while the 1-minute load is above twice the cores, and says so: "the Mac is busy: load 151".
+
 ## v1.214.4 · 2026-10-20
 
 ### My tickets' "Started, outside this sprint" heading

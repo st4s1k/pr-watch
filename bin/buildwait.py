@@ -5,7 +5,8 @@ gives up after a limit: it cannot hang.
 
     buildwait.py [--limit SECONDS] [--poll SECONDS]
 
-Prints "no build running" and exits 0 when none runs; after the limit (default 1200 s) prints which build still runs
+It also waits while the 1-minute load is above twice the cores ("the Mac is busy: load 151").
+Prints "no build running" and exits 0 when none runs and the load is low; after the limit (default 1200 s) prints which build still runs
 and exits 1. Run it with a timeout in the tool call, one longer than the limit.
 """
 import os
@@ -24,18 +25,26 @@ def listing():
     return buildprocs.listing()
 
 
-def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=time.monotonic, me=None):
-    """(True, "no build running") once none runs, else (False, the line naming the build still running) when `limit`
-    seconds have passed."""
+def load():
+    return os.getloadavg()[0]
+
+
+def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=time.monotonic, me=None, load=load, cores=None):
+    """(True, "no build running") once none runs and the load is at most twice the cores, else (False, the line naming
+    what still holds the Mac) when `limit` seconds have passed."""
     start = now()
+    cores = cores or os.cpu_count() or 1
     while True:
         builds = buildprocs.running(listing(), me=me)
-        if not builds:
+        busy = load()
+        if not builds and busy <= 2 * cores:
             return True, "no build running"
         spent = now() - start
         if spent >= limit:
-            names = ", ".join(f"{pid} {command[:60]}" for pid, command in builds[:3])
-            return False, f"a build still runs after {round(limit)} s: {names}"
+            if builds:
+                names = ", ".join(f"{pid} {command[:60]}" for pid, command in builds[:3])
+                return False, f"a build still runs after {round(limit)} s: {names}"
+            return False, f"the Mac is busy: load {round(busy)} after {round(limit)} s"
         sleep(min(poll, limit - spent))
 
 

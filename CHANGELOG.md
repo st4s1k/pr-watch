@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Solve hands the exact rebase command
+
+- **Fixed** A fix session can now rebase a conflicting PR that Solve hands it. Before, the hand said only "rebase on main", nothing was lent, and the session was refused `git rebase`. The hand now ends with `Run exactly: git rebase --onto <main sha> <old base sha>`, with main fetched first, and the session may run it with `--continue` and `--abort`.
+
 ## v1.209.5 · 2026-10-20
 
 ### An open item on a My PRs card shows its text once

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR with nothing open is not called stuck when its fix session is gone
+- **Fixed** A story's session no longer hears "stuck" for a PR that has nothing left to do. Before, a PR whose fix
+  session had ended got that line even when every finding was done and it only waited for a teammate. Now the line
+  comes only while the PR has work left for a session.
+
 ## v1.215.5 · 2026-10-21
 
 ### A private review can search the skills' files with grep, rg and find

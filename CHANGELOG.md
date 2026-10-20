@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### localreview.py read reads the session's worktree after a later "read again"
+- **Fixed** After a reply with only a diff, a later word from your session ("staged, read again") makes `localreview.py read` read its worktree. Before, it kept reading the older diff. A diff is read only while it is the newest word.
+
 ## v1.209.3 · 2026-10-20
 
 ### My tickets sessions come back after the Mac restarts

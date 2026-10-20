@@ -176,10 +176,16 @@ def sent(config, repo_name, number, review):
     head (its "reviewedAt", or a carry's "at" since: a fix pushed is in that head); None for none. A word on a failing
     check goes to no review: never this."""
     since = max(str(review.get("reviewedAt") or ""), str((review.get("carried") or {}).get("at") or ""))
-    replies = [message for message in thread.of(config["state_dir"], repo_name, number).get("log") or []
-               if message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
-               and message.get("to") == thread.REVIEW and str(message.get("at") or "") >= since
-               and (str(message.get("diff") or "").strip() or message.get("folder"))]
+    words = [message for message in thread.of(config["state_dir"], repo_name, number).get("log") or []
+             if message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
+             and message.get("to") == thread.REVIEW and str(message.get("at") or "") >= since]
+    replies = [message for message in words if str(message.get("diff") or "").strip() or message.get("folder")]
+    if replies and replies[-1] is not words[-1] and replies[-1].get("diff") and not replies[-1].get("folder"):
+        # a diff is read only while it is the newest word: a later word (a "read again") reads the session's worktree
+        import devhands                                  # here: its import is heavy
+        tree = devhands.worktree_path(config, repo_name, number)
+        if os.path.isdir(tree):
+            return dict(words[-1], folder=tree, diff=None)
     return replies[-1] if replies else None
 
 

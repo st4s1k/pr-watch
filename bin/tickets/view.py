@@ -1,6 +1,6 @@
 """My tickets' words: the kept read (read.py) as the tab draws it (dashboard/ui/mytickets/). The groups go by where the
 work is (where()), top to bottom (KINDS): each active sprint open, "Sprint 42 · ends Wed 14 Oct · 9", the one that
-ends first first, its Done tickets in a fold under it, "Done · 33"; "Started, no sprint · 2", open: not done outside
+ends first first, its Done tickets in a fold under it, "Done · 33"; "Started, outside this sprint · 2", open: not done outside
 an active sprint, and Jira says in progress or your work is on it (STARTED); a fold per future sprint, the soonest
 first, "Sprint 43 · starts Mon 19 Oct · 3"; "Backlog · 4"; a fold per past sprint, the newest first, "Sprint 41 ·
 ended Mon 28 Sept · 23", the Done tickets whose last sprint it was; "Done, no sprint · 9". Folds start closed.
@@ -43,7 +43,7 @@ DONE_PLACES = {"past", "done"}                         # groups of Done tickets:
 THEIRS = {"kind": "theirs", "tone": "", "title": "Not yours: PR Watch leaves it alone"}   # a row someone else's
 NOBODY = "Nobody"                                      # THEIRS' words for a ticket nobody has
 HELD = {"kind": "held", "tone": "", "title": "PR Watch starts nothing here"}   # a unit that starts nothing: why
-NAMED = {"started": ("Started, no sprint", False), "backlog": ("Backlog", True), "done": ("Done, no sprint", True)}
+NAMED = {"started": ("Started, outside this sprint", False), "backlog": ("Backlog", True), "done": ("Done, no sprint", True)}
 SPRINTS = {   # a sprint's group: the row's sprint that names it ("of"), the word before its date and which date, the
     # newest first (else the soonest), folded, and its Done tickets in a fold under it
     "active": {"of": "sprint", "word": "ends", "date": "end", "newest": False, "fold": False, "done": True},

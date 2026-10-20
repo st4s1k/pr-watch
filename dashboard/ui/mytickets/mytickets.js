@@ -3,7 +3,7 @@
 // tab opens. The band: "My tickets 12", the line under it ("from Jira at 14:41"; "Jira did not answer at 14:46", the
 // last read greyed; "Connect Jira to see your tickets." with a button to Settings › Jira), with a Jira
 // login the flow (ui/mineflow/'s stepper: Plan, Build, "then My PRs: Review, Fix, Push, Merge"), then the
-// groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, no sprint"), or a fold,
+// groups bin/tickets/view.py makes: a heading and its rows (each active sprint, "Started, outside this sprint"), or a fold,
 // closed until you open it and open after a reload once you did (a sprint's Done, each future and past sprint,
 // Backlog, "Done, no sprint"). A row:
 // key, title (its hover: the parent and the type), status (a dot, both in its kind's colour; a Done ticket's title
@@ -225,7 +225,7 @@ const myTickets = (() => {
     line("API-106", "Error codes", "Closed", "done", "2 pts", "Lowest")];
   const groups = [{id: "active:42", title: "Sprint 42", note: `ends Wed 14 Oct · ${sprint.length}`, rows: sprint, fold: false},
     {id: "done:42", title: "Done", note: "2", rows: done("API-180", "API-181"), fold: true},
-    {id: "started", title: "Started, no sprint", note: "2", rows: started, fold: false},
+    {id: "started", title: "Started, outside this sprint", note: "2", rows: started, fold: false},
     {id: "future:43", title: "Sprint 43", note: "starts Mon 19 Oct · 1", rows: future, fold: true},
     {id: "backlog", title: "Backlog", note: "3", rows: backlog, fold: true},
     {id: "past:41", title: "Sprint 41", note: "ended Mon 28 Sept · 2", rows: done("API-160", "API-161"), fold: true},

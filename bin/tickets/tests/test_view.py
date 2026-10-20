@@ -83,7 +83,7 @@ class View(unittest.TestCase):
                                  row("S-1", status="In Progress", category="indeterminate"), row("A-1", S42), done("D-2")))
         self.assertEqual(self.shown(found), [("Sprint 42", "ends Wed 14 Oct · 1", False, ["A-1"]),
                                              ("Done", "1", True, ["A-2"]),
-                                             ("Started, no sprint", "1", False, ["S-1"]),
+                                             ("Started, outside this sprint", "1", False, ["S-1"]),
                                              ("Sprint 43", "1", True, ["F-1"]),
                                              ("Backlog", "1", True, ["B-1"]),
                                              ("Sprint 19", "ended Mon 28 Sept · 1", True, ["D-1"]),
@@ -94,19 +94,19 @@ class View(unittest.TestCase):
 
     def test_a_started_ticket_with_no_sprint_goes_to_started_not_backlog(self):
         found = self.answer(kept(row("A-1", status="In Review", category="indeterminate", past=S19), row("A-2")))
-        self.assertEqual(self.shown(found), [("Started, no sprint", "1", False, ["A-1"]), ("Backlog", "1", True, ["A-2"])])
+        self.assertEqual(self.shown(found), [("Started, outside this sprint", "1", False, ["A-1"]), ("Backlog", "1", True, ["A-2"])])
         future = self.answer(kept(row("A-3", S43, "In Progress", category="indeterminate")))
-        self.assertEqual(self.shown(future), [("Started, no sprint", "1", False, ["A-3"])], "never in a closed fold")
+        self.assertEqual(self.shown(future), [("Started, outside this sprint", "1", False, ["A-3"])], "never in a closed fold")
 
     def test_an_open_ticket_with_your_work_on_it_goes_to_started(self):
         on = {"A-1": {"session": "a-1-fix"}, "A-2": {"work": "A-2"}, "A-3": {"pr": {"repo": "api", "number": 194}},
               "A-4": {"teammate": {"repo": "api", "number": 195, "author": "mia"}},
               "A-5": {"branch": [{"repo": "api", "branch": "a-5"}]}}
         found = self.answer(kept(*(row(f"A-{n}") for n in range(1, 6))), on)
-        self.assertEqual(self.shown(found), [("Started, no sprint", "3", False, ["A-3", "A-1", "A-2"]),
+        self.assertEqual(self.shown(found), [("Started, outside this sprint", "3", False, ["A-3", "A-1", "A-2"]),
                                              ("Backlog", "2", True, ["A-4", "A-5"])])
         mine = view.view(kept(row("A-6")), True, {}, NOW, {"A-6": {"kind": "running", "text": "Planning · the plan"}})
-        self.assertEqual(self.shown(mine), [("Started, no sprint", "1", False, ["A-6"])], "PR Watch's session on it")
+        self.assertEqual(self.shown(mine), [("Started, outside this sprint", "1", False, ["A-6"])], "PR Watch's session on it")
 
     def test_two_future_sprints_two_folds_the_soonest_first(self):
         s44 = sprint("Sprint 44", "future", start="2026-10-19T08:00:00.000Z")
@@ -312,7 +312,7 @@ class View(unittest.TestCase):
         story = {"key": "A-1", "title": "The story"}
         found = self.answer(kept(row("A-1"), sub("A-2", story), sub("A-3", story, status="In Progress",
                                                                      category="indeterminate")))
-        self.assertEqual(self.shown(found), [("Started, no sprint", "3", False, ["A-1"])])
+        self.assertEqual(self.shown(found), [("Started, outside this sprint", "3", False, ["A-1"])])
         theirs = [dict(row("A-1", status="In Progress", category="indeterminate"), assignee="Ana Lopes")]
         self.assertEqual(self.shown(self.answer(kept(sub("A-2", story), family=theirs))),
                          [("Backlog", "1", True, ["A-1"])], "a story someone else began: not your work")

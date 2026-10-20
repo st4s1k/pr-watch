@@ -19,9 +19,12 @@ from tickets import family, order, own, read, search, start as single, starts, w
 AGAIN = {"ended": "Resume", "failed": "Start"}         # the story's session on a subtask still open: its button
 
 
-def again(held: dict, left: list) -> str:
+def again(held: dict, left: list, story: str = "") -> str:
     """The subtask whose session of the story's ended while it is still open, or could not start while it is still To
-    Do or while it moved to the repo your user named (single.moving()); "" for none."""
+    Do or while it moved to the repo your user named (single.moving()); "" for none. A session kept under the story's
+    own key (`story`) that ended resumes as the story, whatever its subtasks are doing."""
+    if story and held.get("key") == story and held.get("state") == "ended":
+        return story
     row = next((one for one in left if one["key"] == held.get("key")), None)
     if not row or held.get("state") not in AGAIN:
         return ""
@@ -46,7 +49,7 @@ def buttons(state_dir: str, kept: dict, found: dict) -> dict:
         if not left:
             continue
         story, record = head["key"], held.get(head["key"]) or {}
-        if again(record, left):
+        if again(record, left, story):
             shown[story] = own.button(AGAIN[record["state"]], own.START)
         elif any(not who.first(found, key, story) for key in todo(record, left, worked)):
             shown[story] = own.button("Start", own.START)
@@ -72,7 +75,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.A
     if not left:
         return single.start(host, state_dir, on, acts, key, auto, full)   # a ticket with no subtasks: as itself
     held = starts.kept(state_dir).get(story) or {}
-    first = "" if auto else again(held, left)
+    first = "" if auto else again(held, left, story)
     if first:
         status, said = single.start(host, state_dir, on, acts, first, auto, full)
         if status != 200:

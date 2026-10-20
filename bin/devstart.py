@@ -174,6 +174,7 @@ def due(config, now, found, look=None, start=None):
 
 def starts(config, now, found, look, start):
     """due()'s starts, the PRs whose Auto-fix is on in turn. Returns what to log."""
+    import devend                                         # here: it imports this module
     said, holds = [], {}
     for key in sorted(myprs.auto_fixes(config)):
         repo_name, number = thread.pr_of(key)
@@ -199,6 +200,8 @@ def starts(config, now, found, look, start):
         held = need and holds[ticket["key"]]
         claimed = claim(config, ticket["key"], key, label, now, need, held) if need else \
             forgive(config, ticket["key"], key)
+        if claimed == "full" and devend.free_place(config, now, listed):   # an idle session gives up its place
+            claimed = claim(config, ticket["key"], key, label, now, need, held)
         if claimed == "held":
             said.append(f"{repo_name} #{number}: Auto-fix holds {label}'s session: {held}")
             import needsyou                               # here: it reads this module

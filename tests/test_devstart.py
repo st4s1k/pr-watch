@@ -363,6 +363,32 @@ class DevStart(Setup):
         self.next_check(T0 + timedelta(minutes=1))
         self.assertEqual(self.started, [("api", 199)], "a slot freed: tried again at the next check")
 
+    def idle_sessions(self, busy=False):
+        """Three started fix sessions of other PRs, nothing open on their PRs, in the session list."""
+        for n in range(3):
+            self.alive.add(f"pr-watch+dev-api-{n}")
+            devstart.change(self.config, f"ABC-{n} in api", {"pr": f"api#{n}", "ticket": f"ABC-{n}", "fix": True,
+                                                             "state": "started", "at": "2026-10-07T08:55:00Z",
+                                                             "tmux": f"pr-watch+dev-api-{n}", "session": f"s{n}"})
+        self.found = [session(f"ABC-{n}", f"/work/abc-{n}", sid=f"s{n}", busy=busy) for n in range(3)]
+
+    def test_a_fix_session_with_nothing_open_gives_its_place_to_a_fourth_pr(self):
+        self.idle_sessions()
+        self.due()
+        self.assertEqual(self.started, [("api", 199)], "the fourth PR gets its session")
+        ended = [ticket for ticket in ("ABC-0 in api", "ABC-1 in api", "ABC-2 in api")
+                 if ticket not in devstart.read(self.config)]
+        self.assertEqual(len(ended), 1, "one idle session ended for it")
+        self.assertEqual(self.alive, {f"pr-watch+dev-api-{n}" for n in range(3)} - {
+            f"pr-watch+dev-api-{ended[0][4]}"}, "its window closed")
+
+    def test_a_busy_idle_session_keeps_its_place(self):
+        self.idle_sessions(busy=True)
+        self.due()
+        self.assertEqual(self.started, [])
+        self.assertEqual(devstart.read(self.config)[TIE]["state"], "failed")
+        self.assertEqual(len(self.alive), 3)
+
     def test_a_start_that_finds_a_session_of_yours_on_the_ticket_by_then_stops_quietly(self):
         self.due()
         meanwhile = lambda: ticketsession.change(self.config, TIE, {"session": "id-API-12", "name": "API-12"})

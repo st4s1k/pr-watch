@@ -152,6 +152,18 @@ def done(config, ticket, kept, now):
     return mark
 
 
+def free_place(config, now, listed):
+    """Ends one started session that is idle with nothing left (not in the middle of a step, left() false), so a
+    start that found every place taken (bin/devstart.py AT_ONCE) can go on; its worktree stays, as close() leaves it.
+    True when one ended. listed: Claude Code's session list."""
+    for ticket, kept in sorted(devstart.read(config).items()):
+        if kept.get("state") == "started" and not busy(kept, listed) \
+                and not left(config, takeover.prs_of(config, ticket)):
+            close(config, ticket, kept, SETTLED, now)
+            return True
+    return False
+
+
 def left(config, prs):
     """True while a PR of the ticket with Auto-fix on ([(repo, PR, its private review)]) has something left for the
     session: its findings or comments open (takeover.work()), staged work to push, a reply to post, or a failing check

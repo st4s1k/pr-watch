@@ -105,7 +105,8 @@ class Setup(unittest.TestCase):
             settings = json.load(f)
         commands = [h["command"] for e in sum(settings["hooks"].values(), []) for h in e["hooks"]]
         self.assertEqual(commands, [f"/usr/bin/python3 {self.t}/usage/usage.py --gate",
-                                    f"/usr/bin/python3 {self.t}/hooks/session-size-reminder.py"])
+                                    f"/usr/bin/python3 {self.t}/hooks/session-size-reminder.py",
+                                    f"/usr/bin/python3 {self.t}/hooks/resume-after-clear.py"])
         self.assertIn(f"Bash({self.t}/run-queue.sh:*)", settings["permissions"]["allow"])
         self.assertIn("Still needed on this Mac, one command each:\n  gh auth login --hostname github.example.com\n"
                       "  claude auth login\n", ran.stdout)

@@ -1551,13 +1551,22 @@ function render() {
   keepFocus(saved); pageStarted();                     // drawn once: the start guard is done
 }
 
+function pageError(failure) {                         // render() threw with the server up: say so, and leave a record in Errors
+  const message = failure && failure.message || String(failure);
+  const banner = $("banner");
+  banner.className = "banner show"; banner.textContent = "This page hit an error: " + message + ". Errors has it";
+  fetch("/api/page-error" + Q, {method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify({message, stack: failure && failure.stack || "", page: PANEL ? "panel" : "dashboard"})}).catch(() => {});
+}
+
 async function load() {
   if (uninstalling) return;                            // the uninstall stops the server: nothing to read
   const seen = acted, asked = Date.now(), nth = ++readNo;   // a press or later read drawn meanwhile: this answer is older
+  let read = false;                                    // the answer is in: a failure after it is the page's, not the server's
   try {
     const answer = await fetch("/api/status" + Q, {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
-    const data = await answer.json(); serverDown = false; lastOk = Date.now();
+    const data = await answer.json(); serverDown = false; lastOk = Date.now(); read = true;
     if (themeFollow(data.ui, asked)) renderThemePickers();      // chosen in another page (the panel, the phone)
     if (seen !== acted || busy || nth < drawnRead) return;
     state = data; drawnRead = nth; if (patchedAt >= asked) readSoon();   // a card the stream moved meanwhile: this answer may be older
@@ -1577,6 +1586,7 @@ async function load() {
     if (errorsOpen()) { loadErrors(); healthCheck.load(); }
     logSheet.refresh();                                 // with the page: Activity's tab reads again
   } catch (failure) {
+    if (read) { pageError(failure); return; }
     panelOpened = 0;                                   // an answer too: the page says it lost its server
     if (!serverDown) { serverDown = true; downSince = Date.now(); }
     if (!downRetry) downRetry = setTimeout(() => {       // back up in 2 s, not 10

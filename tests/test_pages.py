@@ -2697,6 +2697,19 @@ class Pages(unittest.TestCase):
         return page.js("[document.getElementById('coverLine').textContent, document.getElementById('coverReload').textContent,"
                        " document.getElementById('coverSpin').hidden, told, reported.map(r => [r.message, r.page])]")
 
+    def test_a_page_error_in_render_says_it_is_the_pages_and_a_failed_read_still_says_the_server_stopped(self):
+        """Bug: "A page error says it is one, not "Dashboard server stopped"" (2026-10-20): render() threw with both
+        servers up and load()'s catch took it for a lost server. A render that throws shows the page's own words and
+        reports it to Errors; a read that fails still says the server stopped."""
+        page = self.page(before=self.START_FAKES, ready="typeof load === 'function' && !!state")
+        page.js("window.realRender = render; window.render = () => { throw new TypeError('x is undefined'); }; acted++; 0")
+        page.wait("load().then(() => document.getElementById('banner').textContent.startsWith('This page hit an error'))")
+        self.assertEqual(page.js("[document.getElementById('banner').textContent, serverDown, reported.map(r => r.message)]"),
+                         ["This page hit an error: x is undefined. Errors has it", False, ["x is undefined"]])
+        page.js("window.render = realRender; window.fetch = () => Promise.reject(new Error('down')); 0")
+        page.wait("load().then(() => serverDown)")
+        self.assertTrue(page.js("document.getElementById('banner').textContent.startsWith('Dashboard server stopped')"))
+
     def test_a_page_that_cannot_start_says_so_reports_it_and_tells_the_app(self):
         """The maintainer, on a grey window with "…" in the chip: "there should be something informing the user (me) of
         a problem". v1.62.0's page died at its first line on a server from before (whileShown is not defined): the

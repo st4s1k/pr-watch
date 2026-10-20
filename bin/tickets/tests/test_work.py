@@ -13,7 +13,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files  # noqa: E402
-from tickets import api, plan, starts, work  # noqa: E402
+from tickets import api, finish, plan, starts, work  # noqa: E402
 
 T0 = datetime(2026, 10, 9, 14, 41, tzinfo=timezone.utc)
 PLAN = """# ABC-7 · Cancel an order
@@ -45,7 +45,8 @@ class Folder(unittest.TestCase):
 
     def test_done_is_a_step(self):
         """The session ends the delivery after the merge with `step <KEY> done` (finish.py waits for it)."""
-        api.step(self.state, "ABC-7", "pr", T0)
+        work.step(self.state, "ABC-7", "pr", T0)      # the file, as a session of before step 2 left it
+        files.write_json(finish.path(self.state), {"ABC-7": {"story": "ABC-7", "merged": {"number": 1}}})
         api.step(self.state, "ABC-7", "done", T0 + timedelta(hours=1))
         self.assertEqual(api.work(self.state, "ABC-7")["step"], "done")
         self.assertEqual(work.STEPS[-1], work.DONE)
@@ -58,13 +59,15 @@ class Folder(unittest.TestCase):
         kept = api.work(self.state, "ABC-7")
         self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
                          ("plan", "Which repo: api or web?", "2026-10-09T14:43:00Z"), "one line, the step kept")
+        for name in ("planned", "build", "test"):
+            api.step(self.state, "ABC-7", name, T0 + timedelta(minutes=3))
         api.step(self.state, "ABC-7", "pr", T0 + timedelta(minutes=5))
         kept = api.work(self.state, "ABC-7")
         self.assertEqual((kept["step"], kept["question"], kept["askedAt"]),
                          ("pr", "Which repo: api or web?", "2026-10-09T14:43:00Z"), "the question stays open")
 
     def test_unask_takes_the_question_back_and_logs_its_why(self):
-        api.step(self.state, "ABC-7", "build", T0)
+        work.step(self.state, "ABC-7", "build", T0)   # the file, as a session of before step 2 left it
         api.ask(self.state, "ABC-7", "Post the comment on ABC-9?", T0)
         kept = api.unask(self.state, "ABC-7", "  posted\n by your user ", T0 + timedelta(minutes=1))
         self.assertEqual(kept, {"step": "build", "stepAt": "2026-10-09T14:41:00Z"}, "the question went, the step kept")
@@ -72,7 +75,7 @@ class Folder(unittest.TestCase):
             self.assertTrue(log.read().rstrip("\n").endswith(" ABC-7 took back its question: posted by your user"))
 
     def test_unask_with_no_open_question_says_so_and_logs_nothing(self):
-        api.step(self.state, "ABC-7", "build", T0)
+        work.step(self.state, "ABC-7", "build", T0)   # the file, as a session of before step 2 left it
         with self.assertRaisesRegex(ValueError, "ABC-7 has no open question to take back"):
             api.unask(self.state, "ABC-7", "answered elsewhere", T0)
         api.ask(self.state, "ABC-7", "Voided only?", T0)
@@ -99,6 +102,7 @@ class Folder(unittest.TestCase):
                          "its next step: the answer went")
 
     def test_an_answer_to_a_question_it_no_longer_asks_keeps_nothing(self):
+        api.step(self.state, "ABC-7", "plan", T0)
         api.ask(self.state, "ABC-7", "Voided only?", T0)
         api.ask(self.state, "ABC-7", "And Suspended?", T0)   # it moved on while your answer went
         self.assertFalse(work.answered(self.state, "ABC-7", "Voided only?", "Both", T0))
@@ -121,6 +125,7 @@ class Folder(unittest.TestCase):
         self.assertIn("read, plan, planned, build, test, pr", str(refused.exception))
 
     def test_a_question_is_one_line_of_at_most_500_characters(self):
+        api.step(self.state, "ABC-7", "plan", T0)
         for question in ("", "  \n ", "x" * 500 + "x"):
             with self.assertRaises(ValueError):
                 api.ask(self.state, "ABC-7", question, T0)

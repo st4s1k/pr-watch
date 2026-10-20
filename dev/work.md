@@ -10,12 +10,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Usage's week shows tenths: "18.9 % · 2.3 % ahead" and "calendar 16.6 %", so the three numbers add up.** Today it says "18 % · 3 % ahead" beside "calendar 17 %": the week whole (Anthropic's), the calendar rounded, the gap rounded up (usage.py ahead()), so 18 − 17 reads as 3. *(S · polish)*
-   The maintainer (2026-10-20), on a board screenshot of 18 % · 3 % ahead · calendar 17 %, to "show tenths everywhere": "yes".
-   Confirmed: "yes" (2026-10-20).
-   What changes: the board's Usage card (Week row, the calendar line, the pace words: Usage.tsx paceWords, gate.ts) and usage.py's words ("calendar 16.6 %, 2.3 % ahead") show the week used (live_week, with this Mac's tenths), the calendar and the gap with one decimal; the gap is used − calendar of those two shown numbers, so they always add up. The gate's own decision is unchanged (any bit ahead still counts for waiting); only the words change. "on pace" when the gap is under 0.1 %.
-   Tests: usage.py: 18.9 used, 16.6 calendar → "calendar 16.6 %, 2.3 % ahead"; the board: the same numbers give the same words (one fixture). The board's tests that pin whole numbers change with it.
-2. **Auto's builds' line climbs at an angle from 0, then turns parallel to the calendar; the pause line starts at 0 the same way; from Fri 17:00 builds have no limit.** Today auto's builds' line is a new slope each morning (what is left ÷ time to the reset), at an angle to the calendar and never parallel, and the pause line starts at calendar + 5 % at the week's first instant. *(M · behaviour)*
+1. **Auto's builds' line climbs at an angle from 0, then turns parallel to the calendar; the pause line starts at 0 the same way; from Fri 17:00 builds have no limit.** Today auto's builds' line is a new slope each morning (what is left ÷ time to the reset), at an angle to the calendar and never parallel, and the pause line starts at calendar + 5 % at the week's first instant. *(M · behaviour)*
    The maintainer (2026-10-20): "why does build pause line has to be at an angle to the calendar line (usage auto), why isn't it parallel to the calendar as the pause line? starting slow ... and then gradually becoming parallel with the calendar line ... also after Fri 17:00 (configurable) all the usage can be taken by build, no more limits for build"; "it is at an angle until it reaches the percentage set for parallel line"; "use about 5% under the calendar"; "the transition from angle to parallel could be smooth ... for the pause line the same, it's impossible for it to jump to pause line first instant of the first day"; "smoothness is too strong, less smoothness"; "can we make smoothness configurable as well".
    Confirmed: "yes I like it", then "yes on the curve" after the corner became a setting (2026-10-20), to mockup dev/mockups/usage-buildcurve (usage-buildcurve.png, body.html holds the exact functions).
    Shape (each week from the pace line's start, the week's start or a refill; % of the week):
@@ -1092,3 +1087,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   through, so a test stalled that long (a loaded or sleeping Mac) failed the way the auto test did at 04:10. I could not
   make it fail at any hour, weekday or time zone, so this is the one way I found that gives that result. Nothing changes
   for the maintainer; the readers check passes.
+- **Usage's week shows tenths: "18.9 % · 2.3 % ahead" and "calendar 16.6 %", so the three numbers add up.** *(S ·
+  polish)* 06a60e4: The board's Usage card, its calm line, the progress words and usage.py's words (the plain run and
+  the gate's note) now show the week used, the calendar and the gap with one decimal; the gap is the first minus the
+  second, "on pace" under 0.1 %. The gate's decision is unchanged. In the narrowest card the names' column gives way so
+  the pace stays, and the calendar line drops its reset time there. The board reloads by itself; usage.py is live at
+  once.

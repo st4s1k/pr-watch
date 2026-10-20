@@ -10,8 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The usage gate's auto test fails on main: test_auto_waits_over_its_line_and_says_until_the_reset_when_nothing_is_left.** *(S · bug)* Found 2026-10-20 ~04:10 while landing the dev board's In flight fix (4d11a917); it fails the same on the commit before it, no Python changed. `python3 dev/devboard/tests/test_usageauto.py`: line 119, `self.assertEqual(rc, 2)` gets 0: with the week at 50 %, the builds at 20 % and `--cost 14`, the gate lets the build through instead of waiting. Last change to the gate: 9e4e4e73 (Builds may use: "auto"). Likely the clock: the test's work day or line depends on the hour it runs (it failed at 04:10). Find the cause; fix the gate or pin the test's clock, whichever is wrong; test first. check.sh's "readers" part must pass again.
-
 ## Waiting for the maintainer
 
 Nothing waits.
@@ -1071,3 +1069,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   ends that wait, the item stays queued, and restart-wait starts it again, still paused. Stop and Start no longer remove
   any Pause: only Resume ends one. Live at the runners' restart. One test still fails on main, the usage gate's auto
   test (queued).
+- **The usage gate's auto test fails on main:
+  test_auto_waits_over_its_line_and_says_until_the_reset_when_nothing_is_left.** *(S · bug)* 9213729: The usage tests'
+  made-up reading is now stamped an hour ahead. The gate drops a reading older than 5 minutes and then lets every build
+  through, so a test stalled that long (a loaded or sleeping Mac) failed the way the auto test did at 04:10. I could not
+  make it fail at any hour, weekday or time zone, so this is the one way I found that gives that result. Nothing changes
+  for the maintainer; the readers check passes.

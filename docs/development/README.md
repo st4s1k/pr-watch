@@ -123,6 +123,9 @@ The README and docs pictures are taken in headless Chrome, from the fixtures, an
 
 - `docs/development/make-theme-preview.sh` builds `docs/using/themes/themes.png`: one shot per theme, cut into
   diagonal slices by an HTML page.
+- `docs/development/draw-ticket-states.py` draws `docs/how-it-works/ticket-states/README.md` and its picture
+  `states.svg` from the tables (`bin/tickets/states.py`, `prstates.py`) and their places (`statelayout.py`); a test
+  fails when a file is not the one the tables draw.
 - `docs/development/make-screenshots.sh` takes the others, in the Spring Night theme: the dashboard, one repo's
   tab, each part of the dashboard (`<part>.png` or `<part>-<what>.png`: the header and its check menu, the cards,
   My PRs, the review queue, Repos, Recent, Errors, the Logs sheet at Activity and at Events, the phone, the tour,

@@ -3644,3 +3644,18 @@ shipped is in `CHANGELOG.md`.
 
   Why: the maintainer, 2026-10-20, on the bar's "every 1m": "I assume every remote state is updated using this check,
   I don't want hidden timers"; then "combine what you can in graphql calls to reduce number of calls".
+
+- **A ticket's states have one table per part; step 1 only logs what it would refuse.** The story's session and each
+  ticket's step have a table of moves (from, to, who may send it: `bin/core/statemachine.py`, `bin/tickets/states.py`).
+  Every move goes through one door that keeps a version and logs one line in `state-machine.log`. In step 1 the door
+  only logs: a move with no row is written as `would refuse` and kept anyway. Two parts that disagree about who
+  owns a PR's next step are one error in Errors (source `state machine`, `bin/ownerclash.py`), once per clash. The
+  diagram in `docs/how-it-works/ticket-states/` is an SVG like the spec's page, drawn from the tables and a table of
+  places (`bin/tickets/statelayout.py`); a test fails when it is not the one the tables draw, or when a move has no
+  arrow, a state no place, or an arrow or words cross a box. No counts and no waiting week: what the log shows is read
+  as we go.
+
+  Why: the maintainer, 2026-10-20: "I want a robust state machine", "I want this diagram in repo by the end with a
+  readme ... somewhere in docs"; then "a week is too long dude, this is not production code it's a pet project", "we
+  can analyze it as we use it"; and on the first drawing (Mermaid): "the mermaid diagram is ugly, but the diagram in
+  artifact is pretty, I want that one".

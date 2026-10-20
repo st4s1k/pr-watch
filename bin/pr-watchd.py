@@ -112,8 +112,7 @@ from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
 import mineevent  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-import claudeupdate, selfrefs, startsoon, ticketstart  # noqa: E402,E401
-import updatestep  # noqa: E402
+import claudeupdate, ownerclash, selfrefs, startsoon, ticketstart, updatestep  # noqa: E402,E401
 
 dry_run = os.environ.get("DRY_RUN") == "1"
 CONFIG = {}
@@ -657,4 +656,5 @@ if __name__ == "__main__":
     ticketstart.register(prwatch.HOST)                 # My tickets' turn after each check: a story's next subtask
     claudeupdate.register(prwatch.HOST)                # an idle session on an older Claude Code restarts on the new one
     selfrefs.register(prwatch.HOST)                    # your PRs' reference-repo reads, compared with their main now
+    ownerclash.register(prwatch.HOST)                  # an error when two parts disagree on who owns a PR's step
     codeswap.run(main, lambda line: print(line) if dry_run else prwatch.log_action(STATE, line))

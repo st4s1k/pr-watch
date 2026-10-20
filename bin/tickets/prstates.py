@@ -1,0 +1,54 @@
+"""A PR's states as the ticket state machine draws them inside the step "pr" (states.STEP): a Table that is drawn and
+not yet kept or checked. Its items (findings, comments, handed changes, failing checks, conflicts) move behind the door
+in a later step of the ticket state machine; until then this list, from dev/specs/ticket-state-machine.html, is what
+the docs page shows (statepage.py)."""
+from __future__ import annotations
+
+import sys
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.statemachine import Row, Table  # noqa: E402
+
+OPEN = ("In review", "Fixing", "Waits for GitHub", "Pushing", "Staged", "Your call")   # a conflict, falling behind
+                                                       # main or a failed check can come from any of these
+
+
+def _back(frm: str, words: str) -> list:
+    """Rows from `frm` to each open state: back to where it was."""
+    return [Row((frm,), state, (), words) for state in OPEN]
+
+
+PR = Table(
+    "pr",
+    [Row(("Draft",), "In review"),
+     Row(("In review",), "Fixing", words="findings"),
+     Row(("Waits for GitHub",), "Fixing", words="a comment"),
+     Row(("Fixing",), "Staged", words="fixes staged"),
+     Row(("Fixing",), "Your call"),
+     Row(("Your call",), "Fixing"),
+     Row(("Staged",), "Pushing", words="push word"),
+     Row(("Pushing",), "In review", words="review reads it"),
+     Row(("In review",), "Waits for GitHub", words="nothing open"),
+     Row(OPEN, "Held"),
+     *_back("Held", ""),
+     Row(OPEN, "Behind main", words="main moved"),
+     *_back("Behind main", "rebased"),
+     Row(("Behind main",), "Conflicts with main", words="conflict"),
+     Row(OPEN, "Conflicts with main", words="conflicts"),
+     *_back("Conflicts with main", "solved"),
+     Row(OPEN, "Check failing", words="a check failed"),
+     *_back("Check failing", "fixed"),
+     Row(("Chat",), "Reworking", words="the PR needs a change"),
+     Row(("Reworking",), "Pushing", words="staged"),
+     Row(("Waits for GitHub",), "Merging", words="approved and green"),
+     Row(("Merging",), "Merged", words="squash"),
+     Row(("Merging",), "Merge refused", words="refused"),
+     Row(("Merge refused",), "Merging", words="once more")],
+    {"In review": ("review session · reads it", "session"), "Fixing": ("your session first", "session"),
+     "Waits for GitHub": ("CI, teammates · approve", "github"), "Pushing": ("app · one commit", "app"),
+     "Staged": ("app · waits", "app"), "Your call": ("you · 3 rounds, no deal", "you"),
+     "Behind main": ("app", "app"), "Conflicts with main": ("conflict session", "session"),
+     "Check failing": ("check session", "session"), "Draft": ("you", "you"), "Held": ("you", "you"),
+     "Reworking": ("build session", "session"), "Chat": ("you and build session", "you"),
+     "Closed": ("", "stopped"), "Merge refused": ("you", "stopped"), "Merging": ("app · Auto-merge", "app"),
+     "Merged": ("ticket goes to Finishing", "session")})

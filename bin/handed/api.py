@@ -10,6 +10,7 @@ from handed import settled, store  # noqa: E402
 
 FOLDER, PREFIX = store.FOLDER, store.PREFIX
 of, add, done, mark = store.of, store.add, store.done, store.mark   # the PR's changes; one handed, done, its fields
+open_all = store.open_all                              # {PR key: {id: change}} of the changes still open, any PR
 flow, unasked = settled.flow, settled.unasked          # what Auto-push waits for; the fixes the review was not asked
 fixes, pushed = settled.fixes, settled.pushed          # the push's words; the push carried these
 card = settled.card                                    # (state_dir, repo name, number, the PR's head) -> the card's list

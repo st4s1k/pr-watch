@@ -1,0 +1,98 @@
+"""A ticket's states, the tables of step 1 of the ticket state machine (core/statemachine.py): SESSION, the story's
+session (starting, running, stopped, ended), and STEP, each ticket's step (read to done, with the ones PR Watch's code
+sets: finishing, left, over). The kept state of both is <state_dir>/tickets/states.json, with a version per key. Log
+only: seen() keeps a state and logs the move to state-machine.log; a move the table has no row for is logged "would
+refuse" and kept. shadow.py reads the states from today's files (starts.json, session.json, finish.json, claims.json)."""
+from __future__ import annotations
+
+import os
+import sys
+from typing import Optional
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import log, statemachine  # noqa: E402
+from core.statemachine import CHECK, Row, Table  # noqa: E402
+from tickets import fields  # noqa: E402
+
+FILE = "states.json"
+BY_APP, BY_SESSION, BY_YOU = "app", "session", "you"   # who sends a move (CHECK: a fact read at a check)
+WORKING = ("read", "plan", "planned", "build", "test", "pr")   # the steps a ticket leaves for "left" and returns to
+FROM_START = {"starting": "starting", "started": "running", "failed": "stopped", "ended": "ended"}   # starts.json
+
+SESSION = Table(
+    "session",
+    [Row((None,), "starting", (BY_APP, BY_YOU), "Start, or Plan"),
+     Row(("starting",), "running", (BY_APP, CHECK), "its session runs"),
+     Row(("starting",), "stopped", (BY_APP, CHECK), "could not start"),
+     Row(("starting",), "ended", (BY_APP, BY_YOU, CHECK), "Stop"),
+     Row(("running",), "ended", (BY_APP, BY_YOU, CHECK), "it ended, Stop, or its PR merged"),
+     Row(("running",), "starting", (BY_APP,), "subtask, or repo"),
+     Row(("stopped",), "starting", (BY_YOU, BY_APP), "Resume, Start again, or Plan"),
+     Row(("ended",), "starting", (BY_YOU, BY_APP), "Resume")],
+    {"starting": ("app", "app"), "running": ("the story's session", "session"), "stopped": ("you · Resume", "stopped"),
+     "ended": ("you · Resume", "stopped")})
+
+STEP = Table(
+    "step",
+    [Row((None,), "read", (BY_SESSION,)),
+     Row((None,), "plan", (BY_SESSION,)),
+     Row(("read",), "plan", (BY_SESSION,)),
+     Row(("plan",), "planned", (BY_SESSION,), "written"),
+     Row(("planned",), "plan", (BY_SESSION,), "changes"),
+     Row(("planned",), "build", (BY_SESSION,), "Build it"),
+     Row(("build",), "test", (BY_SESSION,)),
+     Row(("test",), "build", (BY_SESSION,)),
+     Row(("test",), "pr", (BY_SESSION,), "push, if still yours (the PR opens)"),
+     Row(("pr",), "build", (BY_SESSION,), "the PR needs a change"),
+     Row(("pr",), "finishing", (CHECK,), "its PR merged"),
+     Row(("finishing",), "done", (BY_SESSION,), "QA note, Jira move"),
+     Row(("pr",), "over", (CHECK,), "PR closed"),
+     Row(("finishing",), "over", (CHECK,), "not done in 2 h"),
+     Row(("over",), "done", (BY_SESSION,), "finished late"),
+     Row(WORKING, "left", (CHECK, BY_YOU), "reassigned, Done, out of sprint, or you claimed it"),
+     *[Row(("left",), step, (CHECK, BY_YOU, BY_SESSION), "back on it") for step in WORKING]],
+    {"read": ("plan session", "session"), "plan": ("plan session", "session"), "planned": ("you", "you"),
+     "build": ("build session", "session"), "test": ("build session", "session"), "pr": ("its PR's sessions", "app"),
+     "finishing": ("build session · delivery", "session"), "done": ("session ends after 30 min", "session"),
+     "left": ("you", "you"), "over": ("app · next subtask", "stopped")},
+    {"read": "Reading", "plan": "Planning", "planned": "Plan ready", "build": "Building", "test": "Testing",
+     "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"})
+
+
+def path(state_dir: str) -> str:
+    return os.path.join(state_dir, fields.FOLDER, FILE)
+
+
+def session_state(kept: dict) -> Optional[str]:
+    """The SESSION state of a story's record in starts.json, or None for one with no known state."""
+    return FROM_START.get(str((kept or {}).get("state")))
+
+
+def derive_step(record: dict, entry: dict, claimed: bool) -> Optional[str]:
+    """The STEP state today's files imply for one ticket: `record` is work.record() (its "step", "stopped"), `entry` its
+    finish.json entry ({} with none), `claimed` whether you claimed it or its story. None before any step or entry."""
+    if not record.get("step") and not entry:
+        return None
+    step = record.get("step")
+    if step == "done":
+        return "done"
+    if step in (None, "pr"):                           # at work again, the entry is of the PR before: not read then
+        if entry.get("over"):
+            return "over"
+        if entry.get("merged"):
+            return "finishing"
+    return "left" if (claimed or record.get("stopped")) and step in WORKING else step
+
+
+def seen(state_dir: str, table: Table, key: str, state: Optional[str], by: str, why: str = "") -> None:
+    """`key` is in `state` of `table`, as `by` says: the move logged and kept (statemachine.move()). A state of None
+    means its record was reset (its session moved to another repo): the kept state goes. Never raises: a failure is
+    one line in the log."""
+    try:
+        if state is None:
+            statemachine.forget(path(state_dir), table, key)
+        else:
+            statemachine.move(state_dir, path(state_dir), table, key, state, by, why=why)
+    except Exception as failure:                       # a full disk, a broken file: the session goes on
+        log.log_action(state_dir, f"{table.name} {key}: could not log the move to {state}: {log.one_line(failure)}",
+                       name=statemachine.LOG)

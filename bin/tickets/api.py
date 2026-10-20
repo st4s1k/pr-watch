@@ -16,7 +16,8 @@ taken() says who is on a ticket (who.py). Your instructions, Settings › Ticket
 adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
 picked there (mysession.py). folder(), start_record(), started(), settle_start(), session_of(), subtasks_of() and
 not_yours() are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's
-kept start, starts.py, its subtasks from Jira, and which of them are not yours)."""
+kept start, starts.py, its subtasks from Jira, and which of them are not yours).
+shadow.py logs the state moves (states.py)."""
 from __future__ import annotations
 
 import sys
@@ -28,7 +29,7 @@ from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
                      dialog, dialogpick, drafts, extraprompt, failures, family, fields, finish, flow, instructions,
                      jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
-                     search, skillload, start, starts, stop, storystart, subtasks, view, who,
+                     search, shadow, skillload, start, starts, states, stop, storystart, subtasks, view, who,
                      work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
@@ -295,7 +296,8 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
                        (MOVE, lambda: move.follow(host, state_dir)),
                        (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
                        (BROKE.format(step="Ask for reviewers"), lambda: reviewers.ask_all(host, state_dir, on, working)),
-                       (BROKE.format(step="Plan"), lambda: autoplan.plan(host, state_dir, on, acts, working))):
+                       (BROKE.format(step="Plan"), lambda: autoplan.plan(host, state_dir, on, acts, working)),
+                       ("My tickets' state check broke", lambda: shadow.follow(host, state_dir))):
         try:
             step()
         except Exception as failure:                      # a full disk, a broken file: the next check tries again
@@ -314,13 +316,13 @@ def before_push(host: Host, state_dir: str, key: str) -> None:
     """Before PR Watch's session on ticket `key` pushes (its step PUSH): raises Left when the ticket left you since
     its start, reassigned, Done or out of its sprint, its why kept for the row; nothing while it is yours. ValueError
     for a key that is none."""
-    left.check(host, state_dir, key)
+    shadow.after(states.CHECK, state_dir, key, left.check, host, state_dir, key)
 
 
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
     """PR Watch's session on ticket `key` starts step `name` (STEPS); ValueError for a key or step that is none,
     Claimed for a ticket you claimed."""
-    return ticketwork.step(state_dir, key, name, at)
+    return shadow.after(states.BY_SESSION, state_dir, key, ticketwork.step, state_dir, key, name, at)
 
 
 def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
@@ -339,18 +341,18 @@ def move_repo(host: Host, state_dir: str, acts: Acts, key: str, repo: str) -> st
     """PR Watch's session on ticket `key` moves to the watched repo `repo` your user named: it ends, and a new one
     starts there with the ticket's notes (repomove.py). Its words; ValueError with why when refused, Claimed for a
     ticket you claimed."""
-    return repomove.move(host, state_dir, acts, key, repo)
+    return shadow.after(states.BY_SESSION, state_dir, key, repomove.move, host, state_dir, acts, key, repo)
 
 
 def claim(state_dir: str, key: str, by: str, at: datetime) -> tuple:
     """You are on ticket `key` (`by`: who ran it): (True, {"by", "at"}), or (False, the claim kept before). PR Watch
     starts nothing on it, and its own session on it stops before its next step. ValueError for a key that is none."""
-    return claims.claim(state_dir, key, by, at)
+    return shadow.after(states.BY_YOU, state_dir, key, claims.claim, state_dir, key, by, at)
 
 
 def unclaim(state_dir: str, key: str) -> dict | None:
     """You let ticket `key` go: the claim that went, or None when it had none. ValueError for a key that is none."""
-    return claims.unclaim(state_dir, key)
+    return shadow.after(states.BY_YOU, state_dir, key, claims.unclaim, state_dir, key)
 
 
 def taken(host: Host, state_dir: str, on: Callable[[dict], dict], key: str) -> dict | None:

@@ -3,6 +3,8 @@
 The parts of PR watch, how they talk to each other, where each file lives, and why it is light.
 Back to the [README](../../README.md).
 
+The states a ticket goes through, and who owns each: [A ticket's states](ticket-states/README.md).
+
 ## How it fits together
 
 ```

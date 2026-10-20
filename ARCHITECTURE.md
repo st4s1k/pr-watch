@@ -294,6 +294,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/newerreview.py` | `bin/reviews/` | reviews, the rest |
 | `bin/nowhook.py` | `bin/devsession/` | the dev session |
 | `bin/nowlines.py` | `bin/devsession/` | the dev session |
+| `bin/ownerclash.py` | `bin/tickets/` | the ticket state machine, step 1: its owner rules |
 | `bin/owners.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/passapproval.py` | `bin/reviews/` | reviews, the rest |
 | `bin/passfolder.py` | `bin/reviews/` | reviews, the rest |

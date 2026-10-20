@@ -556,7 +556,14 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   drops start no groom. The session reads the new items first and checks every item against DECISIONS.md and the
   newest decisions (the tools': README.md and specs/), and each new item against the others. It drops only what it
   proves shipped or duplicated (`groom.py drop`: through each runner's inbox, the tools' `inbox/tools/` too), and
-  asks you about the rest, a decision against it or two items to merge (`groom.py ask`): `state/groom.json`, on
+  asks you about the rest, a decision against it, two items to merge, or an item whose code a queued spec's later step
+  rewrites anyway, never dropped (`groom.py ask`). It also carries out three rules itself (2026-10-20, the
+  maintainer: "make sure what we did now with the queue becomes part of the grooming session"), with a removal file
+  and `queue-add.py <name> <file> --force` (the tools': `inbox/tools/`), the merged item keeping every part's facts and
+  every maintainer line, the only place it changes an item's words: two or more S · docs items fold into one docs
+  item; two or more small refactor items ("Move-out:", S or M) fold into an open wave of at most 6 parts, or a new
+  wave (L and XL stay alone); a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved, the
+  chain's head pinned right after the last such item. `state/groom.json`, on
   the dev board's Waiting on the side ("Groom") and in /progress, each ask only while its item is still in a list
   (dropped by hand: gone; the next groom of that scope starts its part of the record afresh). queue.log says what
   started it ("groom: 2 added to Bugs"); `state/.groomed` is only the last groom's time. By hand:
@@ -569,10 +576,12 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   a week (`state/.docswept-all`) it reads every page. No release since the last sweep: no session; a session that
   did not end READY: the next one starts from the same release. The session
   changes nothing: it notes each drift (`docsweep.py drift <page> <old> <new> <vX.Y.Z>`) and each picture of an old
-  look (`docsweep.py picture`); after it, `docsweep.py queue` makes one S · docs item per page ("<page> still says
-  <old>; it is <new> since vX.Y.Z", several drifts bundled), with every picture of that page listed for re-shooting at
-  its size with the README-pictures tooling, never by hand. PR Watch's pages go through `queue-add.py`, the tools'
-  (`dev/`) through `inbox/tools/`; a page whose sweep item still waits (its queue, its inbox, Waiting for the
+  look (`docsweep.py picture`); after it, `docsweep.py queue` makes one docs item per lane ("Docs sweep: <pages>."
+  S · docs, M over 4 pages), a bullet per page with its drifts ("It still says <old>; it is <new> since vX.Y.Z") and
+  every picture of that page listed for re-shooting at its size with the README-pictures tooling, never by hand.
+  When a sweep item of that lane still waits (its queue or inbox), the new pages fold into it: a removal file for the
+  waiting one (its inbox file deleted when not applied yet) and one new item holding both. PR Watch's pages go through `queue-add.py`, the tools'
+  (`dev/`) through `inbox/tools/`; a page a waiting sweep item names (its queue, its inbox, Waiting for the
   maintainer) is left. One queue.log line ("docs sweep: 2
   queued: README.md, …", "nothing drifted"), `state/docsweep.json`, and the dev board's Waiting on the side ("Docs
   2 queued · last 07:10").

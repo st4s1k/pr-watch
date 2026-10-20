@@ -39,11 +39,36 @@ export function startedBy(lines: string[]): string {
 const END = 'Never end your reply while something of yours runs. End with exactly one last line: READY groom, or ' +
   'FAILED groom · <why>.'
 
+// The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what
+// we did now with the queue becomes part of the grooming session"): three folds, a pin that is moved, one ask. How a
+// fold is done differs by scope: the queues' through queue-add.py, the tools' through their own inbox
+function foldRules(t: string, scope: Scope): string {
+  const how = scope === 'tools'
+    ? `To fold: write ${t}/inbox/tools/remove-<name>.txt for each part still in work.md (its first line the exact bold ` +
+      'title without its final period; a part still pending in the inbox: delete its file instead), then write the ' +
+      `merged item as ${t}/inbox/tools/99-<name>.item.`
+    : `To fold: write ${t}/inbox/remove-<name>.txt for each part still in the Queue (Bugs: ${t}/inbox/bugs/remove-<name>.txt; ` +
+      'its first line the exact bold title without its final period; a part still pending in the inbox: delete its ' +
+      `file instead), then put the merged item in a file and run ${t}/runner/queue-add.py <name> <file> --force.`
+  const ask = scope === 'tools' ? 'tools' : '<queue|bugs|waiting>'
+  return 'Then carry out these rules yourself. ' +
+    '(a) two or more S · docs items fold into one docs item. ' +
+    '(b) two or more small refactor items (title starting "Move-out:", S or M) fold into an open wave of at most 6 ' +
+    'parts, or a new wave; L and XL stay alone. ' +
+    '(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain\'s head ' +
+    'right after the last such item (Pinned: right after "<title>"; AFTER takes a title without inner quotes: pick ' +
+    'one). ' +
+    `${how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned). ` +
+    `An item whose code a queued spec's later step rewrites anyway is asked about (${t}/runner/groom.py ask ${ask} ` +
+    '"<title start>" "<the spec and its step>"), never dropped.'
+}
+
 // The groom session's task: <added> the new titles, read first
 export function groomPrompt(t: string, repo: string, scope: Scope, added: string[]): string {
   const news = `New: ${added.map((a) => `"${a}"`).join('; ')}.`
-  const keep = "Leave everything else as it is: never reorder (the runner does, by the rule), never change an item's " +
-    'words, never touch code, commit or push.'
+  const keep = 'Leave everything else as it is: never reorder (the runner does, by the rule), never change an item\'s ' +
+    'words, except inside these folds, never touch code, commit or push.'
+  const folds = foldRules(t, scope)
   if (scope === 'tools') {
     return 'An item was added to the pr-watch dev tools\' own queue, and the runner grooms it; you are that short ' +
       `session, started by the runner; nobody is watching. ${news} The list: work.md's "## Queue (in order)" ` +
@@ -54,7 +79,7 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
       "maintainer's words or the fuller spec), and proven: " +
       `${t}/runner/groom.py drop tools "<title start>" "<the proof in a few words: the commit or the other item>". ` +
       `Against a spec, or two items to merge: ${t}/runner/groom.py ask tools "<title start>" "<the spec or the ` +
-      `other item, in a few words>"; the maintainer answers it. ${keep} ${END}`
+      `other item, in a few words>"; the maintainer answers it. ${folds} ${keep} ${END}`
   }
   return 'An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, ' +
     `started by the runner; nobody is watching. ${news} The lists: WORK.md's "## Queue (in order)", "## Bugs (in ` +
@@ -68,7 +93,7 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
     `proven: ${t}/runner/groom.py drop <queue|bugs|waiting> "<title start>" "<the proof in a few words: the commit, ` +
     'the release or the other item>". Against a decision, or two items to merge: ' +
     `${t}/runner/groom.py ask <queue|bugs|waiting> "<title start>" "<the decision or the other item, in a few ` +
-    `words>"; the maintainer answers it. ${keep} ${END}`
+    `words>"; the maintainer answers it. ${folds} ${keep} ${END}`
 }
 
 // After an add: <added> the titles just added to <list> (none: only what is wanted already). Runs a groom session

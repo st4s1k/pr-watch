@@ -119,9 +119,9 @@ class Sweep(unittest.TestCase):
         self.sweep("drift", CARDS_PAGE, "Press Check", "Check now", "v1.3.1")
         self.assertEqual(self.sweep("queue"), f"1 queued: {CARDS_PAGE}")
         [(name, text)] = self.items().items()
-        self.assertEqual(name, "03-docs-docs-using-cards-readme-md.item")             # after the polish and the feature, by the rule
-        self.assertTrue(text.startswith(f"**{CARDS_PAGE} still says Press Check; it is Check now since v1.3.1.** "
-                                        "*(S · docs)*\n"), text)
+        self.assertEqual(name, "03-docs-sweep.item")                                   # after the polish and the feature, by the rule
+        self.assertTrue(text.startswith(f"**Docs sweep: {CARDS_PAGE}.** *(S · docs)*\n"), text)
+        self.assertIn(f"\n- {CARDS_PAGE}\n  - It still says Press Check; it is Check now since v1.3.1.\n", text)
         self.assertIn('Confirmed: the maintainer, 2026-10-13: "dont forget a docs sweep periodically', text)
         self.assertEqual(self.record()["queued"], [CARDS_PAGE])
         self.assertEqual(git(self.repo, "status", "--short"), "")                      # no page changed
@@ -139,26 +139,96 @@ class Sweep(unittest.TestCase):
         self.assertNotIn("gone.png", text)                                             # no such file
         self.assertNotIn("attachment", text)                                           # no picture: a link in code
 
-    def test_one_item_per_page_its_drifts_bundled_and_a_picture_named_by_the_session_kept(self):
+    def test_one_item_per_lane_one_bullet_per_page_its_drifts_bundled_and_a_picture_named_by_the_session_kept(self):
         self.sweep("begin")
         self.sweep("drift", "README.md", "Check", "Check now", "v1.3.1")
         self.sweep("drift", CARDS_PAGE, "Press Check", "Check now", "v1.3.1")
         self.sweep("drift", "README.md", "five tabs", "six tabs", "v1.3.0")
         self.assertEqual(self.sweep("queue"), f"2 queued: README.md, {CARDS_PAGE}")
-        texts = self.items().values()
-        [readme] = [t for t in texts if t.startswith("**README.md")]
-        self.assertTrue(readme.startswith("**README.md no longer matches the app in 2 places.** *(S · docs)*\n"))
-        self.assertIn("- It still says Check; it is Check now since v1.3.1.\n", readme)
-        self.assertIn("- It still says five tabs; it is six tabs since v1.3.0.\n", readme)
-        self.assertIn("- Re-shoot docs/using/dashboard.png: with", readme)
+        [text] = self.items().values()
+        self.assertTrue(text.startswith(f"**Docs sweep: README.md, {CARDS_PAGE}.** *(S · docs)*\n"), text)
+        self.assertIn("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n"
+                      "  - It still says five tabs; it is six tabs since v1.3.0.\n  - Re-shoot docs/using/dashboard.png: with", text)
+        self.assertIn(f"\n- {CARDS_PAGE}\n  - It still says Press Check;", text)
+        self.assertEqual(text.count("Confirmed: the maintainer, 2026-10-13"), 1)
 
     def test_a_picture_alone_queues_its_page_with_the_release_its_look_changed_in(self):
         self.sweep("begin")
         self.sweep("picture", "README.md", "docs/using/dashboard.png", "v1.3.1")
         self.sweep("queue")
         [text] = self.items().values()
-        self.assertTrue(text.startswith("**README.md shows an old look in dashboard.png.** *(S · docs)*\n"))
-        self.assertIn("- Re-shoot docs/using/dashboard.png, its look changed in v1.3.1: with", text)
+        self.assertTrue(text.startswith("**Docs sweep: README.md.** *(S · docs)*\n"))
+        self.assertIn("  - Re-shoot docs/using/dashboard.png, its look changed in v1.3.1: with", text)
+
+    def test_over_four_pages_the_item_is_an_m(self):
+        self.sweep("begin")
+        for n in range(5):
+            self.sweep("drift", f"docs/p{n}.md", "old", "new", "v1.3.1")
+        self.sweep("queue")
+        [text] = self.items().values()
+        self.assertTrue(text.startswith("**Docs sweep: docs/p0.md, docs/p1.md, docs/p2.md, docs/p3.md, docs/p4.md.** "
+                                        "*(M · docs)*\n"), text)
+
+    def test_new_pages_fold_into_the_sweep_item_that_waits_in_the_queue(self):
+        old = ("**Docs sweep: README.md.** *(S · docs)*\nThe docs sweep of 2026-10-19 found these pages no longer match "
+               "the app.\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n"
+               "Change only what drifted; the page's other words stay.\nConfirmed: the maintainer, 2026-10-13: \"dont forget a docs sweep periodically to keep \"\n"
+               "Confirmed: the maintainer, 2026-10-20: \"fold them\"\n")
+        self.queued_in_work("3. " + old.replace("\n", "\n   ", old.count("\n") - 1))
+        self.sweep("begin")
+        self.sweep("drift", CARDS_PAGE, "Press Check", "Check now", "v1.3.1")
+        self.sweep("drift", "README.md", "other", "new", "v1.3.1")                    # waits already: left
+        self.assertEqual(self.sweep("queue"), f"1 queued: {CARDS_PAGE} · 1 already queued: README.md")
+        names = sorted(self.items())
+        [removal] = glob.glob(os.path.join(self.t, "inbox", "remove-*.txt"))
+        with open(removal) as f:
+            self.assertEqual(f.read(), "Docs sweep: README.md\n")
+        [text] = self.items().values()
+        self.assertTrue(text.startswith(f"**Docs sweep: README.md, {CARDS_PAGE}.** *(S · docs)*\n"), text)
+        self.assertIn("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n", text)
+        self.assertNotIn("it is new since", text)
+        self.assertIn(f"\n- {CARDS_PAGE}\n  - It still says Press Check;", text)
+        self.assertIn('"fold them"', text)                                             # a maintainer line stays
+        self.assertEqual(text.count("Confirmed: the maintainer, 2026-10-13"), 1)
+
+    def test_new_pages_fold_into_a_sweep_item_that_waits_in_the_inbox_and_its_file_goes(self):
+        self.sweep("begin")
+        self.sweep("drift", "README.md", "Check", "Check now", "v1.3.1")
+        self.sweep("queue")
+        [first] = self.items()
+        self.sweep("begin")
+        self.sweep("drift", CARDS_PAGE, "Press Check", "Check now", "v1.3.1")
+        self.assertEqual(self.sweep("queue"), f"1 queued: {CARDS_PAGE}")
+        self.assertEqual(glob.glob(os.path.join(self.t, "inbox", "remove-*.txt")), [])
+        [text] = self.items().values()
+        self.assertTrue(text.startswith(f"**Docs sweep: README.md, {CARDS_PAGE}.** *(S · docs)*\n"), text)
+        self.assertIn("\n- README.md\n  - It still says Check;", text)
+
+    def test_a_pending_old_style_item_folds_too(self):
+        put(os.path.join(self.t, "inbox", "02-docs-readme-md.item"),
+            "**README.md still says Check; it is Check now since v1.3.1.** *(S · docs)*\nThe docs sweep of 2026-10-19 "
+            "found README.md no longer matches the app.\n- It still says Check; it is Check now since v1.3.1.\n"
+            "Change only what drifted; the page's other words stay.\nConfirmed: the maintainer, 2026-10-13: \"x\"\n")
+        self.sweep("begin")
+        self.sweep("drift", CARDS_PAGE, "Press Check", "Check now", "v1.3.1")
+        self.sweep("queue")
+        [text] = self.items().values()
+        self.assertTrue(text.startswith(f"**Docs sweep: README.md, {CARDS_PAGE}.**"), text)
+        self.assertIn("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n", text)
+
+    def test_the_tools_sweep_item_in_work_md_folds_through_the_tools_inbox(self):
+        put(os.path.join(self.t, "work.md"), "# Tools queue\n\n## Queue (in order)\n\n1. **Docs sweep: dev/devboard/README.md."
+            "** *(S · docs)*\n   - dev/devboard/README.md\n     - It still says the Gate box; it is the Gate room since v1.3.1.\n")
+        self.sweep("begin")
+        self.sweep("drift", "dev/runner/README.md", "a", "b", "v1.3.1")
+        self.sweep("queue")
+        [removal] = glob.glob(os.path.join(self.t, "inbox", "tools", "remove-*.txt"))
+        with open(removal) as f:
+            self.assertEqual(f.read(), "Docs sweep: dev/devboard/README.md\n")
+        [(name, text)] = self.items(os.path.join("inbox", "tools")).items()
+        self.assertEqual(name, "99-docs-sweep.item")
+        self.assertTrue(text.startswith("**Docs sweep: dev/devboard/README.md, dev/runner/README.md.**"), text)
+        self.assertIn("the Gate room", text)
 
     def test_a_page_of_the_tools_goes_to_their_inbox(self):
         self.sweep("begin")
@@ -166,8 +236,8 @@ class Sweep(unittest.TestCase):
         self.sweep("queue")
         self.assertEqual(self.items(), {})
         [(name, text)] = self.items(os.path.join("inbox", "tools")).items()
-        self.assertEqual(name, "99-docs-dev-devboard-readme-md.item")
-        self.assertTrue(text.startswith("**dev/devboard/README.md still says the Gate box; it is the Gate room"))
+        self.assertEqual(name, "99-docs-sweep.item")
+        self.assertTrue(text.startswith("**Docs sweep: dev/devboard/README.md.** *(S · docs)*\n"))
         self.assertIn("- Re-shoot dev/devboard/board.png: with dev/pictures/shoot.py, at its size (20 × 10 px), never "
                       "by hand.\n", text)
 
@@ -195,7 +265,7 @@ class Sweep(unittest.TestCase):
         self.sweep("picture", f"{self.repo}/README.md", "./docs/using/dashboard.png", "v1.3.1")
         self.sweep("drift", "README.md", "Check", "Check now", "v1.3.1")
         self.assertEqual(self.sweep("queue"), "2 queued: dev/devboard/README.md, README.md")
-        self.assertEqual(list(self.items(os.path.join("inbox", "tools"))), ["99-docs-dev-devboard-readme-md.item"])
+        self.assertEqual(list(self.items(os.path.join("inbox", "tools"))), ["99-docs-sweep.item"])
         [readme] = self.items().values()
         self.assertEqual(readme.count("Re-shoot docs/using/dashboard.png"), 1)
 

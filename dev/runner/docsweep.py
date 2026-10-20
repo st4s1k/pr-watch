@@ -8,11 +8,15 @@ periodically to keep everything up to date, images docs etc"; the session itself
   docsweep.py drift <page> <old> <new> <vX.Y.Z>      the session found a page that no longer matches the app: it still
                                                      says <old>; it is <new> since that release
   docsweep.py picture <page> <picture> <vX.Y.Z>      a picture on <page> that shows an old look (both from the repo root)
-  docsweep.py queue [--unfinished]                   after the session: one S · docs item per page that drifted, its
-                                                     drifts and its pictures to re-shoot in it; PR Watch's pages through
-                                                     queue-add.py, the tools' (dev/) through inbox/tools/. A page whose
-                                                     sweep item still waits (its queue, its inbox, Waiting for the
-                                                     maintainer) is left. --unfinished: the session did not end READY,
+  docsweep.py queue [--unfinished]                   after the session: one docs item per lane ("Docs sweep: <pages>.",
+                                                     S, M over 4 pages), a bullet per page with its drifts and its
+                                                     pictures to re-shoot in it; PR Watch's pages through queue-add.py,
+                                                     the tools' (dev/) through inbox/tools/. A page a waiting sweep item
+                                                     names (its queue, its inbox, Waiting for the maintainer) is left;
+                                                     when a sweep item of the lane waits in its queue or inbox, the new
+                                                     pages fold into it: it goes out (a removal file, or its inbox
+                                                     file deleted) and the one new item holds both, every Confirmed
+                                                     line kept. --unfinished: the session did not end READY,
                                                      so the next sweep starts from this one's "from". Prints what it
                                                      did, in one line for queue.log
 
@@ -121,62 +125,129 @@ def size_of(picture):
     return "%d × %d px" % struct.unpack(">II", head[16:24])
 
 
-def item(page, drifts, pictures, day):
-    """The S · docs item of one page: its title, then each drift and each picture to re-shoot."""
-    lane = lane_of(page)
-    places = len(drifts) + (len(pictures) if not drifts else 0)
-    if len(drifts) == 1:
-        d = drifts[0]
-        title = f"{page} still says {clean(d['old'])}; it is {clean(d['new'])} since {d['version']}."
-    elif places > 1:
-        title = f"{page} no longer matches the app in {places} places."
-    else:
-        title = f"{page} shows an old look in {os.path.basename(pictures[0]['picture'])}."
-    lines = [f"**{title}** *(S · docs)*", f"The docs sweep of {day} found {page} no longer matches the app."]
-    lines += [f"- It still says {clean(d['old'])}; it is {clean(d['new'])} since {d['version']}." for d in drifts]
+NEW = "Docs sweep: "
+MANY = 4                                               # pages: more is an M
+
+
+def bullets(page, drifts, pictures, lane):
+    """One page's bullet: the page, then each drift and each picture to re-shoot, one level in."""
+    lines = [f"- {page}"]
+    lines += [f"  - It still says {clean(d['old'])}; it is {clean(d['new'])} since {d['version']}." for d in drifts]
     for p in pictures:
         since = f", its look changed in {p['version']}" if p.get("version") else ""
         size = size_of(p["picture"])
-        lines.append(f"- Re-shoot {p['picture']}{since}: with {RESHOOT[lane]}, at its size"
+        lines.append(f"  - Re-shoot {p['picture']}{since}: with {RESHOOT[lane]}, at its size"
                      + (f" ({size})" if size else "") + ", never by hand.")
-    lines += ["Change only what drifted; the page's other words stay.", CONFIRMED]
+    return lines
+
+
+def item(pages, day, extra=()):
+    """The docs item of one lane's sweep; pages: [(page, its bullet lines)]. S · docs, M over 4 pages. extra: the
+    Confirmed lines of a waiting item it replaces that are not ours."""
+    names = [p for p, _ in pages]
+    lines = [f"**{NEW}{', '.join(names)}.** *({'M' if len(names) > MANY else 'S'} · docs)*",
+             f"The docs sweep of {day} found {'this page' if len(names) == 1 else 'these pages'} no longer matching the app."]
+    for _, bullet in pages:
+        lines += bullet
+    lines += ["Change only what drifted; the page's other words stay.", CONFIRMED, *extra]
     return "\n".join(lines) + "\n"
 
 
-def waiting_titles(lane):
-    """The titles <lane>'s runner still has: its Queue, its inbox's pending items and Waiting for the maintainer."""
+def sweep_pages(text):
+    """([(page, its bullet lines)], the Confirmed lines that are not ours) of a waiting docs-sweep item's text, in the
+    new form (a bullet per page, its lines one level in) or the old (one page: its title, bullets the page's)."""
+    lines = [l.rstrip() for l in text.strip().splitlines()]
+    lines = [re.sub(r"^\d+\. ", "", l) if i == 0 else l.strip() if not l.lstrip().startswith("-") else l
+             for i, l in enumerate(lines)]
+    extra = [l for l in lines if l.startswith("Confirmed:") and not l.startswith(CONFIRMED[:60])]
+    title = re.match(queuefile.BOLD, lines[0]).group(1)
+    if not title.startswith(NEW):                      # the old form
+        page = title.split(" ")[0]
+        return [(page, [f"- {page}"] + ["  - " + l.strip()[2:] for l in lines[1:] if l.lstrip().startswith("- ")])], extra
+    marks = [l for l in lines[1:] if l.lstrip().startswith("- ")]
+    base = min((len(l) - len(l.lstrip()) for l in marks), default=0)    # a Queue item's lines sit 3 in
+    pages = []
+    for l in marks:
+        text = l.strip()[2:]
+        if len(l) - len(l.lstrip()) == base:
+            pages.append((text, [f"- {text}"]))
+        else:
+            pages[-1][1].append(f"  - {text}")
+    return pages, extra
+
+
+def is_sweep(title):
+    return title.startswith(NEW) or any(o in title for o in OURS)
+
+
+def pages_of(title):
+    """The pages a waiting sweep item's title names."""
+    if title.startswith(NEW):
+        return [x.strip() for x in title[len(NEW):].rstrip(".").split(", ")]
+    return [title.split(" ")[0]]
+
+
+def waiting_items(lane, lists=("queue", "waiting")):
+    """[(title, text, inbox path or '')] of <lane>'s runner: the lists asked (its Queue, Waiting for the maintainer)
+    and its inbox's pending items."""
     if lane == "tools":
         text, inbox = groom.text_of("tools"), TOOLS_INBOX
     else:
         shown = subprocess.run(["git", "-C", paths.work("dev"), "show", "HEAD:WORK.md"], capture_output=True, text=True)
         text, inbox = shown.stdout, INBOX
-    titles = []
-    for at in ("queue", "waiting"):
+    found = []
+    for at in lists:
         if queuefile.MARK[at] in text:
-            titles += [queuefile.readable(b) for b in queuefile.read(text, at)[2]]
-    for path in glob.glob(os.path.join(inbox, "*.item")):
+            found += [(queuefile.readable(b), "\n".join(b), "") for b in queuefile.read(text, at)[2]]
+    for path in sorted(glob.glob(os.path.join(inbox, "*.item"))):
         with open(path) as f:
-            m = re.match(r"\s*\*\*(.+?)\*\*", " ".join(f.read().split()))
-        titles.append(m.group(1) if m else "")
-    return titles
+            body = f.read()
+        m = re.match(r"\s*\*\*(.+?)\*\*", " ".join(body.split()))
+        found.append((m.group(1) if m else "", body, path))
+    return found
+
+
+def waiting_titles(lane):
+    """The titles <lane>'s runner still has: its Queue, its inbox's pending items and Waiting for the maintainer."""
+    return [t for t, _, _ in waiting_items(lane)]
+
+
+def waiting_sweep(lane):
+    """The docs-sweep item <lane> still has in its Queue or its inbox (not Waiting for the maintainer): {title, text,
+    path} (path: the inbox file of one not applied yet, '' for one in the list), or None."""
+    for title, text, path in waiting_items(lane, ("queue",)):
+        if is_sweep(title):
+            return {"title": title, "text": text, "path": path}
+    return None
 
 
 def still_queued(page, titles):
-    return any(t.startswith(page + " ") and any(o in t for o in OURS) for t in titles)
+    return any(is_sweep(t) and page in pages_of(t) for t in titles)
 
 
-def put(page, text):
-    """<text> queued in <page>'s queue: '' when it went in, else why not."""
-    name = "docs-" + records.slug(page)
-    if lane_of(page) == "tools":                       # the tools runner puts it in work.md at its next pass
+def put(lane, text):
+    """<text> queued in <lane>'s queue: '' when it went in, else why not."""
+    name = "docs-sweep"
+    if lane == "tools":                                # the tools runner puts it in work.md at its next pass
         records.write_new(TOOLS_INBOX, f"99-{name}", ".item", text)
         return ""
     os.makedirs(paths.SESSIONS, exist_ok=True)
     path = os.path.join(paths.SESSIONS, name + ".item")
     with open(path, "w") as f:
         f.write(text)
-    r = subprocess.run([sys.executable, QUEUE_ADD, name, path], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, QUEUE_ADD, name, path, "--force"], capture_output=True, text=True)
     return "" if r.returncode == 0 else (r.stderr.strip().splitlines() or [f"queue-add.py exit {r.returncode}"])[-1]
+
+
+def retire(lane, old):
+    """The waiting sweep item <old> goes out, the new one holds it: its inbox file deleted, or a removal file (its
+    title without the final period) in the lane's inbox. Returns what undoes it."""
+    if old["path"]:
+        os.remove(old["path"])
+        return lambda: open(old["path"], "w").write(old["text"])
+    path = records.write_new(TOOLS_INBOX if lane == "tools" else INBOX, "remove-docs-sweep", ".txt",
+                             old["title"].rstrip(".") + "\n")
+    return lambda: os.remove(path)
 
 
 def queue(finished):
@@ -189,6 +260,7 @@ def queue(finished):
     day = (record.get("at") or datetime.date.today().isoformat())[:10]
     titles = {}
     queued, waiting, failed = [], [], []
+    fresh = {}                                         # lane -> [(page, bullet lines)] of this sweep
     for page in pages:
         lane = lane_of(page)
         if lane not in titles:
@@ -202,11 +274,19 @@ def queue(finished):
                                                             for p in (pictures_on(page) if its else [])]:
             if p["picture"] not in [q["picture"] for q in pictures]:   # every picture of a page that drifted, once
                 pictures.append(p)
-        why = put(page, item(page, its, pictures, day))
-        if why:
-            failed.append({"page": page, "why": why})
-        else:
-            queued.append(page)
+        fresh.setdefault(lane, []).append((page, bullets(page, its, pictures, lane)))
+    for lane, new in fresh.items():
+        old = waiting_sweep(lane)                      # one waits: this sweep's pages fold into it
+        kept, extra = sweep_pages(old["text"]) if old else ([], [])
+        undo = retire(lane, old) if old else None      # first: queue-add counts the place without the old item
+        why = put(lane, item(kept + new, day, extra))
+        if why and undo:
+            undo()                                     # the new one did not go in: the old stays
+        for page, _ in new:
+            if why:
+                failed.append({"page": page, "why": why})
+            else:
+                queued.append(page)
     record.update(queued=queued, waiting=waiting, failed=failed, finished=finished)
     records.save(RECORD, record)
     print(summary(record))

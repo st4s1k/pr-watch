@@ -62,6 +62,7 @@ PUSHED = {                                             # a push by someone else 
     LEFT: "#{pr} is now at {new} (pushed by {who}); your worktree {where} was left as it is: {detail}. A push of "
           "{branch} may undo that push; build on {new} first.",
 }
+SEEN = "fixmove-seen.json"                             # {"<repo>#<PR>": {"head": the head the last check read}}
 TOLD = "fixmove-told.json"                              # {"<repo>#<PR>": {"head": the head a LEFT was told for}}
 
 
@@ -166,8 +167,10 @@ def tell(config, repo_name, number, outcome, text, new, detail, now, when):
 def catch_up(config, repo, mine, now):
     """At each check: a PR of yours (the cards' "mine": number, head, branch) whose head moved by a push, with its
     fix session's worktree on an older commit of the branch: the worktree follows, the guard takes the head as the
-    base, the session hears it. A worktree left is told once for each head. Never raises."""
+    base, the session hears it. A head the last check read already is no push (a retarget changes the base only):
+    nothing moves, no base is written, nobody is told. A worktree left is told once for each head. Never raises."""
     repo_name, path = repo["name"], os.path.join(config["state_dir"], TOLD)
+    seen_path = os.path.join(config["state_dir"], SEEN)
     for pr in mine:
         try:
             number, new, branch = pr["number"], pr.get("head"), pr.get("branch")
@@ -177,9 +180,13 @@ def catch_up(config, repo, mine, now):
             fetched = devhands.git(where, "fetch", "--quiet", "origin", branch)
             if fetched.returncode == 0:                # the cards can hold a head older than the branch's (a rebase just pushed)
                 new = devhands.git(where, "rev-parse", "FETCH_HEAD").stdout.strip() or new
+            key = f"{repo_name}#{int(number)}"
+            seen = files.read_tables(seen_path)
+            if (seen.get(key) or {}).get("head") == new:                   # the same head as at the last check: a retarget, no push
+                continue
+            files.write_json(seen_path, {**seen, key: {"head": new}})
             env = identity(where, repo)
             outcome, detail = follow(where, branch, None, new, env, "the push to")
-            key = f"{repo_name}#{int(number)}"
             told = files.read_tables(path)
             if not outcome or (outcome == LEFT and (told.get(key) or {}).get("head") == new):
                 continue

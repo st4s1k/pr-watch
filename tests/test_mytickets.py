@@ -110,7 +110,7 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('.band.tickets > h2').textContent"), "My tickets 4")
         self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"), r"^from Jira at \d\d:\d\d$")
         self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => [g.tagName, g.textContent])"),
-                         [["DIV", f"Sprint 42 · ends {clock.day(END)} · 2"], ["DIV", "Started, no sprint · 1"],
+                         [["DIV", f"Sprint 42 · ends {clock.day(END)} · 2"], ["DIV", "Started, outside this sprint · 1"],
                           ["BUTTON", "Sprint 43 · 1"], ["BUTTON", "Sprint 41 · 1"]])
         self.assertEqual(page.js(ROWS), ["API-7", "API-8", "API-10"],
                          "your PR first, then Jira's rank; In Review in no active sprint: Started; the others folded")

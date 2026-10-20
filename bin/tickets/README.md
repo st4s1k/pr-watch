@@ -173,7 +173,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 - The groups go by where the work is, top to bottom:
   1. One heading per active sprint, "Sprint 42 · ends Wed 14 Oct · 9", the one that ends first first. Its Done
      tickets in a fold under it, "Done · 33".
-  2. "Started, no sprint · 2", open: not done, outside an active sprint, and Jira says in progress, or your PR,
+  2. "Started, outside this sprint · 2", open: not done, outside an active sprint, and Jira says in progress, or your PR,
      session, claim or WORK.md is on it, or PR Watch's session.
   3. A fold per future sprint, the soonest first: "Sprint 43 · starts Mon 19 Oct · 3".
   4. "Backlog · 4": not done, not started, in no active or future sprint.

@@ -32,16 +32,31 @@ def dropped_by(reviews: Iterable[Review], login: str, lock: Union[int, str], hea
     return before if before["state"] == "APPROVED" and before.get("commit_id") == head else None
 
 
+def _with_commit(review: Dict[str, Any], reviews: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """An approval whose commit latestReviews leaves empty, with the commit of that reviewer's newest approval in
+    `reviews` (oldest first); no commit there either: as it was.
+    Why: GitHub Enterprise gave an approval of the head an empty commit (2026-10-20), so Merge found no approval."""
+    if review.get("state") != "APPROVED" or (review.get("commit") or {}).get("oid"):
+        return review
+    login = (review.get("author") or {}).get("login")
+    for other in reversed(reviews):
+        oid = (other.get("commit") or {}).get("oid")
+        if oid and other.get("state") == "APPROVED" and (other.get("author") or {}).get("login") == login:
+            return {**review, "commit": {"oid": oid}}
+    return review
+
+
 def latest(pr: Dict[str, Any]) -> List[Dict[str, Any]]:
     """gh's latestReviews of `pr`, with each reviewer it leaves out taken from its reviews: their last decisive review,
     else their last one (gh's shape: author {login}, state, commit {oid}, submittedAt).
     Why: GitHub Enterprise gave a PR an empty latestReviews while its reviews held a teammate's approval of
     the head (2026-10-16), so Merge waited for an approval it had and Ready asked them to review again."""
-    kept = [r for r in pr.get("latestReviews") or [] if isinstance(r, dict)]
+    reviews = sorted((r for r in pr.get("reviews") or [] if isinstance(r, dict)),
+                     key=lambda r: r.get("submittedAt") or "")
+    kept = [_with_commit(r, reviews) for r in pr.get("latestReviews") or [] if isinstance(r, dict)]
     seen = {(r.get("author") or {}).get("login") for r in kept}
     last: Dict[str, Dict[str, Any]] = {}
-    for review in sorted((r for r in pr.get("reviews") or [] if isinstance(r, dict)),
-                         key=lambda r: r.get("submittedAt") or ""):
+    for review in reviews:
         login = (review.get("author") or {}).get("login")
         if not login or login in seen or review.get("state") == "PENDING":
             continue

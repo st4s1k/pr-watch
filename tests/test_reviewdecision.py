@@ -73,6 +73,21 @@ class Latest(unittest.TestCase):
         self.assertEqual([(r["author"]["login"], r["state"]) for r in reviewdecision.latest(pr)],
                          [("octo", "CHANGES_REQUESTED"), ("lena", "COMMENTED")])
 
+    def test_an_approval_with_an_empty_commit_takes_the_commit_of_that_reviewer_s_newest_approval_in_reviews(self):
+        """Bug (2026-10-20): GitHub Enterprise gave latestReviews' approval an empty commit, reviews had it, and
+        Merge waited for an approval it had."""
+        pr = {"latestReviews": [gh("ana", "APPROVED", 5, commit="")],
+              "reviews": [gh("ana", "APPROVED", 1, commit="1111111"), gh("ana", "APPROVED", 4, commit="3fae635"),
+                          gh("ana", "COMMENTED", 6, commit="9999999"), gh("lena", "APPROVED", 2, commit="2222222")]}
+        got = reviewdecision.latest(pr)
+        self.assertEqual([(r["author"]["login"], r["commit"]["oid"]) for r in got],
+                         [("ana", "3fae635"), ("lena", "2222222")])
+
+    def test_an_approval_with_no_commit_in_either_list_stays_empty(self):
+        pr = {"latestReviews": [{"author": {"login": "ana"}, "state": "APPROVED", "commit": None}],
+              "reviews": [gh("ana", "APPROVED", 1, commit="")]}
+        self.assertFalse((reviewdecision.latest(pr)[0].get("commit") or {}).get("oid"))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -64,7 +64,7 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
   assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false,
-    limitWait: NO_RESET, model: 'opus' })
+    limitWait: NO_RESET, model: 'opus', stopped: false })
 })
 
 test('"default" passes no --model and no --effort; the feature runner is "runner" in its .how, its Pause "queue"', async () => {
@@ -177,7 +177,7 @@ test('at most 6 times on; no session id, or not cut off by the network or a Paus
   const w = world({ runs: Array(9).fill(cut) })
   const end = await session(w, 'x', 'build')
   assert.equal(w.calls.length, 7)
-  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, limitWait: NO_RESET, model: 'opus' })
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, limitWait: NO_RESET, model: 'opus', stopped: false })
   assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
   const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
   await session(noSid, 'x', 'build')
@@ -335,4 +335,20 @@ test('the model a session ran on: the lane\'s; on "default" the one Claude Code 
   assert.equal((await session(default_, 'x', 'build')).model, 'claude-opus-5-5')    // an Opus default: no retry on Opus
   const unknown = world({ said: 'default high off' })
   assert.equal((await session(unknown, 'x', 'build')).model, '')
+})
+
+test('cut off by a Pause, then its STOP comes while it waits: not started again, said so in its end', async () => {
+  const looks = [false, true, true]
+  const w = world({ runs: [{ answer: '', sid: 's9' }], paused: () => looks.shift() ?? true })
+  w.came = (file) => file === '/s/STOP' && w.slept.length > 0       // pressed while it waits for Resume
+  const end = await session(w, 'Do it.', 'build', { ends: '/s/STOP' })
+  assert.deepEqual([end.stopped, end.result, w.calls.length], [true, '', 1])
+  assert.deepEqual(w.slept, [30])
+})
+
+test('a STOP already there does not hold back a session that starts at once', async () => {
+  const w = world()
+  w.came = (file) => file !== ''
+  const end = await session(w, 'Do it.', 'fix', { ends: '/s/STOP' })
+  assert.deepEqual([end.stopped, end.result, w.calls.length], [false, 'READY abc1234 build', 1])
 })

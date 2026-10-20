@@ -38,11 +38,12 @@ export function whyNot(w: WaitsWorld, held: string) {
 }
 
 // Returns once a Claude session may start: true; false when <file> came first (a loop's STOP). Each new reason to wait
-// is said once, and "resumed" once it ends
-export function ready(w: WaitsWorld, file: string, held: string): boolean {
+// is said once, and "resumed" once it ends. <waitOnly>: the file ends a wait only, never a start that has none (a
+// session of an item that goes on when its runner's STOP came)
+export function ready(w: WaitsWorld, file: string, held: string, waitOnly = false): boolean {
   let said = ''
   for (;;) {
-    if (w.came(file)) return false
+    if (w.came(file) && (said || !waitOnly)) return false
     const why = whyNot(w, held)
     if (!why) {
       if (said) w.say('resumed: nothing paused, the health check is green')

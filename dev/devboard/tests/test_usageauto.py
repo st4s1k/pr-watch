@@ -115,7 +115,7 @@ class AutoGate(UsageCase):
         self.assertEqual(self.gate("--cost", "14")[0], 2)                   # today's override does not lift it
         reset = self.now + timedelta(hours=6)                               # the week's last 12 h: still waits
         self.week(reset, 100)
-        rc, said = self.gate()
+        rc, said = self.gate("--cost", "1")                                 # a cost: at exactly 100 % with none, the week is not over
         self.assertEqual(rc, 2)
         self.assertIn("nothing is left for the builds this week", said)
         self.assertIn(f"builds wait until {reset.astimezone():%a %H:%M}.", said)

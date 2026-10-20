@@ -21,7 +21,8 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
-from core import ownmodes, tmux, tools  # noqa: E402
+from core import files, ownmodes, tmux, tools  # noqa: E402
+from tickets import starts  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
@@ -270,6 +271,12 @@ class DevStart(Setup):
         self.assertEqual(self.started, [("api", 199)], "still starting")
         self.due(T0 + devstart.STARTING + timedelta(minutes=1))
         self.assertEqual(len(self.started), 2, "a start that never finished is over: tried again")
+
+    def test_a_ticket_whose_my_tickets_start_is_under_way_gets_no_start_from_auto_fix(self):
+        files.write_json(starts.path(self.config["state_dir"]),
+                         {"ABC-120": {"key": "ABC-121", "state": "starting", "at": "2026-10-20T07:55:00Z"}})
+        self.due()
+        self.assertEqual(self.started, [])
 
     # ---------- it cannot ----------
 

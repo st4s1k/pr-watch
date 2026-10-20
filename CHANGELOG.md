@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session My tickets starts again is the ticket's session at once
+
+- **Fixed** When PR Watch starts a ticket's session again after the old one ended, for example after a restart, that
+  session is now the ticket's. Before, `open` on its own PR answered "claim it first" and Auto-fix started a second
+  session. Auto-fix also starts nothing for a story whose My tickets start is still under way.
+
 ## v1.209.0 · 2026-10-20
 
 ### A fix session that ended starts again when new work comes

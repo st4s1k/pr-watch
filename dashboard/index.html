@@ -1989,7 +1989,7 @@ function bindButtons(root) {                            // a card's or a panel r
   const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt,
     export: b => sessionSheet.exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons, ...ciUi.buttons, ...mergedUi.buttons, ...mergedList.buttons};
   for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
-  cardSteps.bind(root, didPanel.open); ciUi.bind(root);   // the folds of a card's steps and checks stay as you left them; What it did
+  cardSteps.bind(root, didPanel.open, didPanel.refresh); ciUi.bind(root);   // the folds of a card's steps and checks stay as you left them; What it did
 }
 async function endSession(button) {                     // Stop asks first: the pass is lost; End session does not
   const [repo, pr] = button.dataset.bg.split("#"), action = button.dataset.bgAct;

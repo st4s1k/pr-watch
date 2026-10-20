@@ -7,7 +7,7 @@
 // they ran: its what, its why under it, ×N at the right; pr-watch's own bookkeeping faint, never hidden, nothing cut;
 // this pane scrolls on its own. A click or ↑ ↓ picks a step; it opens on the first step with rows. Esc or Close closes
 // it. As tall as the window allows; on a phone the steps sit above the rows. Opened by a card's What it did
-// (cardSteps.bind()). The page's esc, when and span.
+// (cardSteps.bind()), a running review's too. The page's esc, when and span.
 const didPanel = (() => {
   const BOOK = "bookkeeping";                           // bin/reviews/actions.py BOOK: the app's rows
   const $ = id => document.getElementById(id);
@@ -17,9 +17,11 @@ const didPanel = (() => {
   const steps = () => given.done.steps;
   const rowsOf = step => (given.done.did || []).filter(row => row[0] === step.name);
 
+  const title = () => given.running ? "What the review is doing" : "What the review did";
+
   function sub() {                                      // "api #92 review of 9c5502d · yesterday 20:10 · 6 min"
     const done = given.done, took = cardSteps.numbers(done).took;
-    const rest = [done.head ? `review of ${done.head}` : "", when(done.endedAt), took === null ? "" : span(took)].filter(Boolean);
+    const rest = [done.head ? `review of ${done.head}` : "", done.endedAt ? when(done.endedAt) : "", took === null ? "" : span(took)].filter(Boolean);
     return `<b>${esc(given.key.replace("#", " #"))}</b> ${esc(rest.join(" · "))}`;
   }
 
@@ -31,7 +33,7 @@ const didPanel = (() => {
   }
 
   const entry = (step, i) => `<div class="didstep cs-${esc(step.state)}${i === picked ? " on" : ""}" role="option" aria-selected="${i === picked}"`
-    + ` data-didstep="${i}"><span class="didmark">${cardSteps.mark(step.state)}</span><b>${esc(step.name)}</b>`
+    + ` data-didstep="${i}"><span class="didmark">${step.state === "working" ? ICON.spinner : cardSteps.mark(step.state)}</span><b>${esc(step.name)}</b>`
     + `<span class="didn">${step.actions ?? ""}</span><span class="didwhat" title="${esc(cardSteps.says(step))}">${esc(cardSteps.says(step))}</span></div>`;
 
   const row = ([, what, why, count, kind]) => `<div class="didrow${kind === BOOK ? " bk" : ""}"><span><span class="didw">${cardSteps.code(what)}</span>`
@@ -53,18 +55,31 @@ const didPanel = (() => {
     $("didRows").innerHTML = rows(); $("didRows").scrollTop = 0;
   }
 
-  // given: {key "api#92", done (the pass's {steps, did, title, startedAt, endedAt, head}), result: the card's
-  // {tone, words} or null}
-  function open(info) {
-    if (!shown()) back = deps.remember();
-    given = info;
-    picked = Math.max(0, steps().findIndex(step => rowsOf(step).length));
+  function draw() {                                     // the header, summary and step list of `given`; the picked step's rows
+    $("didTitle").textContent = title();
     $("didSub").innerHTML = sub(); $("didSum").innerHTML = summary();
     $("didSteps").innerHTML = steps().map(entry).join("");
     $("didSteps").querySelectorAll("[data-didstep]").forEach(e => e.onclick = () => pick(Number(e.dataset.didstep)));
-    $("didPanel").classList.add("open"); deps.syncLayers();
     pick(picked);
+  }
+
+  // given: {key "api#92", running (the pass has not ended), done (the pass's {steps, did, title, startedAt, endedAt,
+  // head}), result: the card's {tone, words} or null}
+  function open(info) {
+    if (!shown()) back = deps.remember();
+    given = info;
+    const now = steps().findIndex(step => step.state === "working");   // a running pass opens on its running step
+    picked = now >= 0 ? now : Math.max(0, steps().findIndex(step => rowsOf(step).length));
+    $("didPanel").classList.add("open"); deps.syncLayers();
+    draw();
     $("didTitle").focus();
+  }
+  // the open panel's own pass drawn again with new rows (a stream update, or the pass ending); the picked step kept
+  function refresh(info) {
+    if (!shown() || !given || given.key !== info.key || given === info) return;
+    const rows = $("didRows").scrollTop;
+    given = info; picked = Math.min(picked, steps().length - 1);
+    draw(); $("didRows").scrollTop = rows;
   }
   function close() {
     if (!shown()) return false;
@@ -94,5 +109,5 @@ const didPanel = (() => {
     });
     $("didClose").onclick = close;
   }
-  return {mount, open, close, shown, layer};
+  return {mount, open, refresh, close, shown, layer};
 })();

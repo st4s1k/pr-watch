@@ -27,6 +27,14 @@ class TheOwners(unittest.TestCase):
         self.assertEqual(self.owners({"tell": tell()})["pusher"], "you")
         self.assertEqual(self.owners({}, push_on=True)["pusher"], "you", "nobody to push")
 
+    def test_a_live_fix_session_is_the_fixer_whatever_the_message_said(self):
+        """Seen on #109: the session lived, its line said it waited, and the card handed its comments to "you"."""
+        held = dict(tell(), told={"status": "held"})
+        for thread in ({}, {"tell": tell("stopped")}, {"tell": held}):
+            found = mine.ready_owners(REBASE_OFF, "web", thread, None, True, "Fixing #107")
+            self.assertEqual((found["fixer"], found["pusher"]), ("Fixing #107", "Fixing #107"), thread)
+        self.assertEqual(mine.ready_owners(REBASE_OFF, "web", {}, None, False, None)["fixer"], "you", "no session lives")
+
     def test_nobody_told_is_you(self):
         self.assertEqual(self.owners({}), {"fixer": "you", "checks": {}, "conflict": "you", "rebase": "you", "pusher": "you"})
 

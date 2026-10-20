@@ -115,18 +115,26 @@ const mineMove = (() => {
     return Object.assign({}, s, {word: esc(word), colour: said.yours ? "amber" : "red", mark: "", line: esc(r.line)});
   }
 
+  // The fix session's own words (pr.live, bin/sessionlive.py), first under the title while it lives: "<name> · <doing>",
+  // then "waits for <on>: <waits>"; its Open terminal here. The maintainer (2026-10-20, #109): "what is it doing".
+  const nowOf = pr => (pr.live || []).find(one => one.fix && (one.doing || one.waits)) || null;
+  const nowWaits = one => !one.waits ? "" : one.on ? `waits for ${one.on}: ${one.waits}` : `waits for ${one.waits}`;
+
   const opened = new Set();                             // the folds of the others you opened: a redraw keeps them open
   const picks = (pr, s, view = ownerUi.view()) =>       // the sentence carries the session's menu: its group's name is plain
     !!(pr.thread || {}).tell && move(pr, s, view).words.some(w => typeof w !== "string");
 
   function Move({pr, s, view = ownerUi.view(), onTell = () => {}, onTerm = () => {}}) {
-    const said = move(pr, s, view), t = (pr.thread || {}).tell || null, act = view.local && said.act;
+    const said = move(pr, s, view), t = (pr.thread || {}).tell || null, one = nowOf(pr), act = view.local && !one && said.act;
     const pick = t ? tellingUi.picker(t, view.local, onTell) : words => words;
     const part = w => typeof w === "string" ? w
       : html`<b class=${"mmwho" + (said.tone ? " " + said.tone : "")}>${pick(w.pick, t ? tellingUi.hover(t) : "")}</b>`;
     const under = !!t && said.words.some(w => typeof w !== "string") && !mineOwners.told(pr, view);   // else in its group
     const facts = under ? tellingUi.facts(t, view, said.timed) : [], also = under && tellingUi.also(t), key = keyOf(pr);
-    return html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
+    const now = one && html`<div class="mmnow"><p class="mmdoing"><b>${one.name}</b> · ${one.doing || nowWaits(one)}${view.local && html` <button
+      type="button" class="linkbtn mmact" title=${TERM.title} onClick=${onTerm}>${TERM.label}</button>`}</p>${
+      one.doing && one.waits && html`<p class="mmaside">${nowWaits(one)}</p>`}</div>`;
+    return html`${now}<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
       type="button" class="linkbtn mmact" title=${act.title} onClick=${onTerm}>${
       act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside}</span>`}</p>${
       facts.length > 0 && html`<div class="mmfacts">${facts.join(" · ")}</div>`}${

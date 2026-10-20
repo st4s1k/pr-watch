@@ -61,6 +61,13 @@ class TheSevenPoints(unittest.TestCase):
     def test_a_draft_waits_for_you(self):
         self.assertEqual(alone({"draft": True}), ("draft", "It is a draft · you", "you"))
 
+    def test_comments_the_session_fixed_wait_for_the_push_not_for_you(self):
+        who = dict(WHO, pusher="Fixing #107")
+        self.assertEqual(alone({"comments": 2}), ("comments", "2 comments open · Fixing #107", "Fixing #107"))
+        found = of({"comments": 2, "local": 1}, who=who)["missing"]
+        self.assertEqual([(one["kind"], one["say"]) for one in found],
+                         [("local", "Fixes not pushed · Fixing #107"), ("comments", "2 comments fixed, wait for the push · Fixing #107")])
+
     def test_fixes_only_in_your_checkout(self):
         self.assertEqual(alone({"local": 1}), ("local", "Fixes not pushed · you", "you"))
 

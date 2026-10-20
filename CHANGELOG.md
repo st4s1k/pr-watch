@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card says what its fix session is doing and what it waits for
+
+- **Changed** A My PRs card now starts with its fix session's own words while the session lives: "Fixing #109 · what it does", then "waits for who: what", with Open terminal.
+- **Fixed** Comments the session fixed and staged no longer read "open · you". They say "fixed, wait for the push", and a live fix session owns the rest instead of "you".
+
 ## v1.214.1 · 2026-10-20
 
 ### The fix session's own push no longer counts as someone else's

@@ -135,7 +135,9 @@ def cards(config, repos, sessions, past):
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
                                   (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]))
-            who = ready_owners(config, repo["name"], thread, solve, bool(push["on"]))
+            live = sessionlive.card(config, repo["name"], pr["number"], running, listed, prwatch.clock())
+            fixing = next((one["name"] for one in live if one.get("fix")), None)
+            who = ready_owners(config, repo["name"], thread, solve, bool(push["on"]), fixing)
             clashes += ownerclash.card_clashes(config, repo["name"], pr["number"], who["fixer"], thread, fixers)
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
@@ -154,8 +156,7 @@ def cards(config, repos, sessions, past):
                               activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait,
                               handed=handed_now,
                               solve=solve,
-                              live=sessionlive.card(config, repo["name"], pr["number"], running, listed,
-                                                    prwatch.clock())))
+                              live=live))
     ownerclash.report_cards(prwatch.HOST, config, clashes, [repo["name"] for repo in repos])
     return found
 
@@ -168,17 +169,19 @@ def open_on_card(facts, handed, conflict):
         + (1 if stuck else 0)
 
 
-def ready_owners(config, repo_name, thread, solve, push_on=False):
+def ready_owners(config, repo_name, thread, solve, push_on=False, live_fixer=None):
     """Who must act on what a PR of yours lacks to be ready (myprs.ready): the session told while it is on the PR
     ("fixer"), the session on each failing check ("checks": {name: who}), who resolves the conflict (its Solve, else
     the fixer), who rebases it (PR Watch while Auto-rebase is on, else the fixer) and whose push the fixes wait for
-    ("pusher": the fixer while Auto-push is on, else you); "you" when no session is on it."""
+    ("pusher": the fixer while Auto-push is on, else you); "you" when no session is on it. live_fixer: the short name of
+    the fix session that lives on the PR (its line, sessionlive.card()): it is the fixer whatever its last message said."""
     told = (thread or {}).get("tell") or {}
     fixer = "you"
     if told.get("state") in ON_IT and (told.get("told") or {}).get("status") not in NOT_ON_IT:
         fixer = owners.short(told["name"], repo_name) if told.get("name") else "the session Auto-fix started"
     on_checks = {key[len("check:"):]: one["who"] for key, one in ((thread or {}).get("owners") or {}).items()
                  if key.startswith("check:") and one.get("kind") in CHECK_OWNERS}
+    fixer = live_fixer if fixer == "you" and live_fixer else fixer
     return {"fixer": fixer, "checks": on_checks,
             "conflict": owners.short(solve["who"], repo_name) if solve else fixer,
             "rebase": "PR Watch" if rebase.on(config) else fixer, "pusher": fixer if push_on else "you"}

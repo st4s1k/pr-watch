@@ -357,8 +357,10 @@ it). Each release runs the tests of the files changed since the last tag tested 
 "test only what changed on each release with the full suite nightly"): git's changed files, mapped by PR Watch's own
 tests/changed.py (a file it maps to no test: every test; git that cannot tell: every test), test_pages.Pictures left
 out (the README pictures, 159 s), a test file the release deleted left out; none covered: passed, nothing run. A
-release whose failures wait for a newer one's run ("vY is out already") does not move `state/.changed-since`: the
-newer run counts its files from before it, so those tests run again. Once a night, from 02:00, the full suite, the
+run's failures are queued at its end whatever release is newest (a run takes ~50 min, a release comes every ~10-30:
+waiting for the newest one queued nothing); the next run counts its files from it. A queued failure leaves the queue
+like any item: its build fixes it and the runner moves it to Done; a test queued already is said, not queued again.
+Once a night, from 02:00, the full suite, the
 pictures in it: on a new release, or on the newest one when none came (`state/.night-ran`: when the last one ended;
 `runner/ts/testpick.ts`, `pickworld.mjs`). It reruns the failed tests 4 at a time, puts those that pass then in
 `state/flaky.log` and queues each real failure as an S · bug item ("<test> fails on vX.Y.Z", at most 8 new ones per run: a test queued already takes no place;

@@ -119,7 +119,7 @@ Layout:
   paused it: "Paused by you since 03:18 · tests the newest release at Resume"); Log on a failed run opens a pane of its own,
   "Suite log · vX.Y.Z", that takes the keyboard and closes on Escape: what failed first, each failed test or check
   with its first error lines, then the whole log, scrollable; `hooks/reader/suitelog.ts` reads it), Usage (two lines of one shape,
-  the 5-hour window, then the week, each its % and a thin bar, the week's with the calendar ┃ and the pause ┇ marks;
+  the 5-hour window, then the week, each its % and a thin bar (the week's, the calendar's and the gap with one decimal, "18.9 % · 2.3 % ahead", "calendar 16.6 %", so they add up; 2026-10-20), the week's with the calendar ┃ and the pause ┇ marks;
   under it grey lines, each led by its mark: the calendar and when the week resets, then the gate's rows, their
   controls in one row, "┇ Builds may use [the whole week ▾]" (a dropdown of seven choices, each with what it does now,
   after Rules below), under it the choice's box (its number, ▲ ▼, the arrow keys, or a click on the number to type

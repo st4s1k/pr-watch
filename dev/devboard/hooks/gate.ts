@@ -46,10 +46,12 @@ export const STEP_MS = 10 * 60 * 1000                  // a time it says, to the
 
 // The week used as the gate reads it: with its tenths when usage.py said them, else the whole % shown
 export const usedOf = (u: Pick<Usage, 'week' | 'week_used'>) => u.week_used ?? u.week
+// A % with one decimal (the maintainer, 2026-10-20: "show tenths everywhere"): the week, the calendar and the gap add up
+export const tenth = (n: number) => n.toFixed(1)
 // How far ahead of the calendar the week runs, in points (0 on pace or behind)
-export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
+export const aheadOf = (u: Pick<Usage, 'pace'>) => (/ahead/.test(u.pace || '') ? parseFloat(u.pace) : 0)
 // How far behind it, in points (0 on pace or ahead)
-export const behindOf = (u: Pick<Usage, 'pace'>) => (/behind/.test(u.pace || '') ? parseInt(u.pace, 10) : 0)
+export const behindOf = (u: Pick<Usage, 'pace'>) => (/behind/.test(u.pace || '') ? parseFloat(u.pace) : 0)
 
 // The resume line's gap (GAP when not said), its switch (on unless gate.json says false; the maintainer, 2026-10-14:
 // "I'd rather make it a toggle instead of setting it to 0") and its points above the calendar as set, never under it
@@ -220,8 +222,8 @@ export function gateParts(u: Week & Pick<Usage, 'gate_back' | 'gate_opens'>, bac
   const today = todayOf(u)
   if (today) return ['builds ' + Math.round(today.own) + ' % of their ' + Math.round(today.allowed) + ' % today', ...(g.waits && back ? [back] : []), ...opens]
   if (u.gate_budget != null) return ['builds ' + Math.round(buildsOf(u)) + ' % of their ' + u.gate_budget + ' %', ...(g.waits && back ? [back] : []), ...opens]
-  if (g.waits) return [ahead + ' % ahead', ...(back ? [back] : []), ...opens]
-  return [ahead > 0 ? ahead + ' % ahead (' + u.gate_points + ' % allowed)' : 'on pace', ...opens]
+  if (g.waits) return [tenth(ahead) + ' % ahead', ...(back ? [back] : []), ...opens]
+  return [ahead > 0 ? tenth(ahead) + ' % ahead (' + u.gate_points + ' % allowed)' : 'on pace', ...opens]
 }
 
 // A runner's wait at the gate in words (the maintainer, 2026-10-13: room for the next build): "waits for room · about

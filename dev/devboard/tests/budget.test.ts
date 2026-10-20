@@ -75,7 +75,7 @@ test("the card: the budget's row, its box and state (wrapped), you and PR Watch,
   const shown = lines(B60, 100)
   const at = shown.indexOf('[chart]')
   expect(shown.slice(at - 2, at).map((t) => t.trim())).toEqual(['Fri 18:40', 'Fri 13:20'])
-  expect(shown.slice(shown.indexOf('┃ calendar 32 % · resets Mon 07:59'))).toEqual(['┃ calendar 32 % · resets Mon 07:59', '',
+  expect(shown.slice(shown.indexOf('┃ calendar 32.0 % · resets Mon 07:59'))).toEqual(['┃ calendar 32.0 % · resets Mon 07:59', '',
     '┇ Builds may use their own budget ▾',
     BOX + 'of the week, spread evenly',
     '  builds used 36 % · their share by now: 19 % · 17 % over it',

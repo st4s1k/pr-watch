@@ -88,7 +88,7 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const line = await keptRun(io, f, '.progress-usage', [], (out) => splitLines(out)[1] || '')
   const m = /(\d+) % of this 5 h window(?: \(([^)]*)\))?.*?(\d+) % of the week(?: \(resets ([^)]*)\))?/.exec(line)
   if (!m) return null
-  const calendar = /calendar (\d+) %, (on pace|\d+ (?:points|%) (?:ahead|behind))/.exec(line)
+  const calendar = /calendar (\d+(?:\.\d+)?) %, (on pace|\d+(?:\.\d+)? (?:points|%) (?:ahead|behind))/.exec(line)
   const rule = asRecord(await readJson(io, f.gate))
   const points = typeof rule.points === 'number' ? rule.points : 0
   const mode = modeOf(rule)

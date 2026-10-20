@@ -226,14 +226,14 @@ test('the plain gate words say where builds pause, the gate\'s times, the last 1
   const u: Usage = { window: 5, window_resets: '15:20', week: 20, week_resets: 'Mon 12 08:00', calendar: 11, pace: '9 % behind',
     gate_points: 15, gate_on: true, gate_back: '', gate_opens: 'Sun 20:00' }
   const usage = (change: Partial<Usage>) => said({ usage: { ...u, ...change } }, 'Usage')!.split('\n').slice(1)
-  const week = (pace: string) => '  20 % of the week · calendar 11 % · ' + pace
+  const week = (pace: string) => '  20.0 % of the week · calendar 11.0 % · ' + pace
   expect(usage({})).toEqual([week('9 points behind'), '  builds pause past 15 points ahead, no pause from Sun 20:00'])   // too long for one
   expect(usage({ pace: '9 % ahead', gate_points: 0, gate_back: 'Thu 14:20' }))
     .toEqual([week('9 points ahead'), '  builds pause past the calendar, builds go on about Thu 14:20, no pause from Sun 20:00'])
   expect(usage({ pace: '9 % ahead', gate_points: 0, gate_free: true })).toEqual([week('9 points ahead') + " · no pause in the week's last 12 h"])
   expect(usage({ gate_points: 22, gate_on: false })).toEqual([week('9 points behind') + ' · builds never wait'])
   expect(usage({ gate_mode: 'workdays', gate_on: false, gate_keep: 24 })).toEqual([week('9 points behind') + ' · builds stop at 76 %'])
-  expect(usage({ calendar: null })).toEqual(['  20 % of the week'])            // no calendar: no pace and no gate
+  expect(usage({ calendar: null })).toEqual(['  20.0 % of the week'])            // no calendar: no pace and no gate
 })
 
 test("the gate's pause says until when: room for the build, or the week's last 12 h when they come first", () => {

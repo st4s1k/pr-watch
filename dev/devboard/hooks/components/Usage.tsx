@@ -15,7 +15,7 @@
 import { withNext, type Room } from '../dayroom.ts'
 import { CHARTS, chartOf, type Chart } from '../dayview.ts'
 import type { Usage as Week } from '../model.ts'
-import { aheadOf, allowedOf, behindOf, buildsOf, gateOf, gateParts, keepLine, modeNow, ownMode, stopWords, usedOf } from '../gate.ts'
+import { aheadOf, allowedOf, behindOf, buildsOf, gateOf, gateParts, keepLine, modeNow, ownMode, stopWords, tenth, usedOf } from '../gate.ts'
 import { fitParts, pad, segsWidth, width as textWidth, type Seg, type TextSeg } from '../text.ts'
 import { weekTone } from '../usagebar.ts'
 import { inside } from '../ui/Card.tsx'
@@ -55,15 +55,17 @@ export function gateWords(u: Week, room = 99) {
 }
 
 // The pace, on the calm line and the card alike: "2 % ahead", "on pace" or "20 % behind"
-export const paceWords = (u: Week) => (aheadOf(u) > 0 ? aheadOf(u) + ' % ahead' : behindOf(u) > 0 ? behindOf(u) + ' % behind' : 'on pace')
+export const paceWords = (u: Week) => (aheadOf(u) > 0 ? tenth(aheadOf(u)) + ' % ahead' : behindOf(u) > 0 ? tenth(behindOf(u)) + ' % behind' : 'on pace')
 
 // The card's: the pace; '' with no pace line
 const weekPace = (u: Week) => (!u.pace ? '' : paceWords(u))
 
 const percent = (u: Week, n: number) => (u.estimated ? '≈ ' : '') + n + ' %'
+// The week's, with its tenths (Anthropic's whole % plus this Mac's use since it went up)
+const weekPercent = (u: Week) => (u.estimated ? '≈ ' : '') + tenth(usedOf(u)) + ' %'
 
-// The names' column, where both % start: 16 wide, down to one space after "5-hour window" before the week drops its pace
-const nameWidth = (u: Week, w: number) => Math.max(14, Math.min(16, w - textWidth(percent(u, u.week) + (u.pace ? ' · ' + weekPace(u) : ''))))
+// The names' column, where both % start: 16 wide, down to the week's name ("Week ▾") before the week drops its pace; the window row keeps its own 14
+const nameWidth = (u: Week, w: number) => Math.max(7, Math.min(16, w - textWidth(weekPercent(u) + (u.pace ? ' · ' + weekPace(u) : ''))))
 
 // A line's head: its name in grey, then its % in bold, ≈ before an estimate
 const head = (u: Week, name: string, n: number, col: number): Seg[] => [grey(pad(name, col)), { t: percent(u, n), b: true }]
@@ -74,7 +76,7 @@ const windowParts = (u: Week, col: number): Seg[][] =>
 
 // "Week            44 % · 16 % ahead", the pace in the week's tone; `name` in place of the grey "Week"
 const weekParts = (u: Week, col: number, name: Seg[]): Seg[][] =>
-  [name.length ? [...name, { t: percent(u, u.week), b: true }] : head(u, 'Week', u.week, col), u.pace ? [{ t: weekPace(u), c: weekTone(u) }] : []]
+  [name.length ? [...name, { t: weekPercent(u), b: true }] : [grey(pad('Week', col)), { t: weekPercent(u), b: true }], u.pace ? [{ t: weekPace(u), c: weekTone(u) }] : []]
 
 // Where the card draws a chart, the week's name is the dropdown that picks it: "Week ▾" (Week, Day), then spaces to
 // the % column; elsewhere none
@@ -86,7 +88,7 @@ function chartName(shown: Chart | null, col: number, onChart?: (pick: Chart) => 
 }
 
 // "┃ calendar 28 % · resets Mon 07:59": the week's reset by its weekday and time, no date ("Mon 12 07:59")
-const calendarParts = (u: Week): Seg[][] => [u.calendar != null ? [{ t: '┃ ', b: true }, grey('calendar ' + u.calendar + ' %')] : [],
+const calendarParts = (u: Week): Seg[][] => [u.calendar != null ? [{ t: '┃ ', b: true }, grey('calendar ' + tenth(u.calendar) + ' %')] : [],
   u.week_resets ? [grey('resets ' + u.week_resets.replace(/^(\w+) \d+ /, '$1 '))] : []]
 
 // A mark the week's chart draws, named: "┇ runs out · at this week's usual pace, 1.5 % an hour: builds run about 6 h,
@@ -128,7 +130,7 @@ type UsageProps = { usage?: Week | null; width: number; chart?: Chart; onChart?:
 export function usageStatus(u: Week | null | undefined): TextSeg[] {
   if (!u) return [{ t: 'no numbers yet', c: 'warning' }]
   const g = gateOf(u)
-  return [{ t: percent(u, u.week), b: true }, { t: ' · ', c: 'inactive' }, { t: paceWords(u), c: weekTone(u) },
+  return [{ t: weekPercent(u), b: true }, { t: ' · ', c: 'inactive' }, { t: paceWords(u), c: weekTone(u) },
     ...(g.pauses ? [{ t: ' · pause at ' + g.pause + ' %', d: true }] : [])]
 }
 
@@ -147,7 +149,7 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
   const free = freeParts(u, iw)
   const line = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Line key={key} width={iw} segs={fitParts(parts, iw)} />] : [])
   const gapped = (key: string, parts: Seg[][]) => (parts.some((p) => p.length) ? [<Gap key={'u-gap-' + key} />, ...line('u-' + key, parts)] : [])
-  const top = [<Gap key="u-gap" />, <Line key="u-win" width={iw} segs={fitParts(windowParts(u, col), iw)} />,
+  const top = [<Gap key="u-gap" />, <Line key="u-win" width={iw} segs={fitParts(windowParts(u, Math.max(14, col)), iw)} />,
     <Painted key="window" columns={iw} draw={{ kind: 'mini', fraction: u.window / 100 }} />, <Gap key="u-gap-win" />,
     <Line key="u-week" width={iw} segs={fitParts(weekParts(u, col, chartName(shown, col, onChart)), iw)} />, ...weekRows(u, iw, chart, room),
     <Gap key="u-gap-week" />]
@@ -170,8 +172,8 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
 // bar the rest
 export function UsageLine({ usage: u, width }: { usage: Week; width: number }) {
   const g = gateOf(u)
-  const words: TextSeg[] = [{ t: '  ' + u.week + ' %', b: true }, { t: '  ' + paceWords(u), c: weekTone(u) },
-    { t: (u.calendar != null ? ' · calendar ' + u.calendar + ' %' : '') + (g.pauses && u.gate_points > 0 ? ' · pause at ' + g.pause + ' %' : ''), c: 'inactive' }]
+  const words: TextSeg[] = [{ t: '  ' + tenth(usedOf(u)) + ' %', b: true }, { t: '  ' + paceWords(u), c: weekTone(u) },
+    { t: (u.calendar != null ? ' · calendar ' + tenth(u.calendar) + ' %' : '') + (g.pauses && u.gate_points > 0 ? ' · pause at ' + g.pause + ' %' : ''), c: 'inactive' }]
   const bar = Math.max(8, Math.min(30, width - 8 - segsWidth(words)))
   return <BoardLine key="usage" width={width}
     segs={[{ t: pad('USAGE', 8), d: true, b: true }, { key: 'week', columns: bar, draw: { kind: 'usage', usage: u } }, ...words]} />

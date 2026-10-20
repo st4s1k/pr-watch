@@ -35,7 +35,6 @@ per-file totals (by size and mtime) keeps reruns fast.
 """
 import glob
 import json
-import math
 import os
 import re
 import sys
@@ -510,15 +509,15 @@ def when(at, now):
 
 
 def ahead(used, calendar):
-    """How far the week runs ahead of the line, in whole %: any bit ahead is 1 (a build waits from there at 0 points),
-    behind rounded."""
-    return math.ceil(used - calendar) if used > calendar else round(used - calendar)
+    """How far the week runs ahead of the line, in % with one decimal: the two numbers shown, one decimal each, taken
+    apart (the maintainer, 2026-10-20), so what is said adds up."""
+    return round(round(used, 1) - round(calendar, 1), 1)
 
 
 def side(used, calendar):
-    """The week against the line in words: "on pace", "2 % ahead" or "3 % behind"."""
+    """The week against the line in words: "on pace" (under 0.1 %), "2.3 % ahead" or "3.0 % behind"."""
     gap = ahead(used, calendar)
-    return "on pace" if not gap else f"{abs(gap)} % {'ahead' if gap > 0 else 'behind'}"
+    return "on pace" if abs(gap) < 0.1 else f"{abs(gap):.1f} % {'ahead' if gap > 0 else 'behind'}"
 
 
 def pace(used, week_reset, now, points, builds=None):
@@ -530,7 +529,7 @@ def pace(used, week_reset, now, points, builds=None):
     (from 2.0 % at 08:00, 1.2 % a day), you about 7.6 % a work day, on pace again about ..." and no pause words (the dev
     board reads all three)."""
     g = gate(used, week_reset, now, points)
-    words = f"calendar {g['calendar']:.0f} %, {side(used, g['calendar'])}"
+    words = f"calendar {g['calendar']:.1f} %, {side(used, g['calendar'])}"
     if g["start"]:
         words += f" since the refill of {g['start'].astimezone():%a %H:%M}"
     if builds:
@@ -711,8 +710,8 @@ def main(argv):
                      + (f", {line:.0f} % to go on after a pause" if line != points else ""))
             needs = needs_words(cost, running)
             back = f"Room about {when(g['back'], now)}, n" if g["back"] else "N"
-            sys.stderr.write(f"Build waits for room: {round(used, 1):g} % of the week is used, the calendar is at "
-                             f"{g['calendar']:.0f} % ({side(used, g['calendar'])}{slack}).{needs} {back}o pause from "
+            sys.stderr.write(f"Build waits for room: {used:.1f} % of the week is used, the calendar is at "
+                             f"{g['calendar']:.1f} % ({side(used, g['calendar'])}{slack}).{needs} {back}o pause from "
                              f"{g['opens'].astimezone():%a %H:%M}. Small fixes can go on; the maintainer lifts it for "
                              f"today with: date +%Y-%m-%d > {override}\n")
             sys.exit(2)

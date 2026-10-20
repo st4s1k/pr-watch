@@ -220,7 +220,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    gate's points (gate.json, 0 by default) and what it does: "on pace" or "2 % ahead · on pace again about Thu 14:20",
    and "no pause from Sun 20:00" (the week's last 12 h never pause; 2026-10-07). The card (2026-10-09, the maintainer:
    "can you make something like this for the week under the 5 hour"): the 5-hour line and bar, then the week's in the
-   same shape, "Week  44 % · 16 % ahead" over a thin bar with the calendar ┃ and the pause ┇; then grey lines led by
+   same shape, "Week  44.0 % · 16.0 % ahead" (one decimal, 2026-10-20: the week, the calendar and the gap add up) over a thin bar with the calendar ┃ and the pause ┇; then grey lines led by
    their marks: "┃ calendar 28 % · resets Mon 07:59", then one row, "┇ Builds may use [up to the calendar ▾]" (2026-10-15,
    the maintainer: "maybe a dropdown with usage modes ... put them together somehow beautifully", then "yes" to
    mockups/usage-onemode; build: `specs/board-ghostty.md`, "Builds may use"), under it the choice's box ("25 % ▲▼

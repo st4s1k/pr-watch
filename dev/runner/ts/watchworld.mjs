@@ -72,6 +72,7 @@ export function watchWorld(given) {
     panes: (name) => out('tmux', ['list-panes', '-t', name, '-F', '#{pane_pid}']).split(/\s+/).filter(Boolean),
     held: () => waits.paused() || !!waits.red(),
     steps: (answer) => readText(answer + '.live'),
+    mtime,
     asleep: clocksSlept,
     claudeAt: claudeWrite,
     dark: darkWake,

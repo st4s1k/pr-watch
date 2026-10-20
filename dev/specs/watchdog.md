@@ -21,7 +21,9 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   (`devboard/hooks/reader/hang.ts`, the board's rule too). A Claude session (a build, a fix, a rebase, a triage) is
   stuck only when its steps stop too: the newest step in its `<answer>.live` (live.py's) is a sign of life, as a line
   is. A build that reviews its diff writes no line for 20 min, but a step every minute (three false alarms on
-  2026-10-08, each a doctor spent). The Mac's sleep is no run time and no quiet time: a stage is stuck only after
+  2026-10-08, each a doctor spent). A suite's sign of life is its report file (the tee of tests/run.sh, found by the
+  tee in the tests job's processes): a slow suite that still writes is not stuck (2026-10-20: 54 min under load 45,
+  a doctor sent, though it moved). The Mac's sleep is no run time and no quiet time: a stage is stuck only after
   three times its usual time awake. Claude's service stalling is no stuck session: when no Claude session's transcript
   (`~/.claude/projects/*/*.jsonl`) was written since the stuck one went quiet, the watchdog notes "Claude is not
   answering, waiting" once in queue.log and sends no doctor until some session moves (2026-10-19: all sat silent

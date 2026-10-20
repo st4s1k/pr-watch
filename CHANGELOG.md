@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ticket state machine, step 2: the table decides the session's step words, and every click carries the page's version
+
+- **Changed** PR Watch's own session on a ticket can no longer say a step the table has no row for. `pr-watch-ctl.sh step`
+  and `ask` answer with one line, for example "ABC-1 is in build: plan is not a step from there", exit 2, and keep nothing.
+  The refusal is logged as `refused` in `state-machine.log`; `unask` is never refused.
+- **Changed** Start, Build it, Stop, Resume and Send on My tickets send the version of the ticket the page showed. A ticket
+  that moved since says "This ticket changed: reload" and the page draws it again.
+- **Changed** The `pr-implement` skill tells the session what to do after a refused step. It goes on from the state
+  named and never repeats the refused word.
+
 ## v1.212.4 · 2026-10-20
 
 ### A handed rebase is allowed with the PR's branch at its end

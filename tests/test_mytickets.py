@@ -261,6 +261,22 @@ class MyTickets(unittest.TestCase):
                          "- [planned] A second export that day gets a number\n")
         return window
 
+    def test_a_press_on_a_ticket_that_changed_says_reload(self):
+        """Step 2 of the ticket state machine: a click carries the version of the ticket's states the page showed;
+        a ticket that moved since is refused with "This ticket changed: reload" and its session runs on."""
+        window = self.held("plan")
+        page = self.page(self.url + "#my-tickets")
+        page.click('.tkrow[data-key="API-8"] .otitle')
+        page.wait("!!document.querySelector('.tkcard[data-key=\"API-8\"]')")
+        files.write_json(os.path.join(self.box.state, "tickets", "states.json"),
+                         {"step": {"API-8": {"state": "plan", "version": 7, "at": "2026-10-20T10:00:00Z"}}})
+        self.addCleanup(os.remove, os.path.join(self.box.state, "tickets", "states.json"))
+        state = "(document.querySelector('.tkrow[data-key=\"API-8\"] .pstate') || {}).textContent"
+        page.click(".tkcard button.danger")
+        page.wait(f"({state} || '').trim() === 'This ticket changed: reload'")
+        self.assertEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
+                         "its session still runs")
+
     def test_a_click_on_a_row_pr_watchs_session_holds_opens_its_card_and_stop_ends_its_session(self):
         """Item: "Start on a ticket", part 6. The card: the question and your answer box, the steps, the repo, the
         criteria, Open terminal, Open in Jira and Stop; Stop ends the session and the row has Resume."""

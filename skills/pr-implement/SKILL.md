@@ -53,6 +53,8 @@ it: the desktop app's folder has a space).
    **A step or ask that answers "Stop:" (exit 3) means your user claimed the ticket, or it is no longer theirs to
    push** (reassigned, Done or out of its sprint: `step $KEY pr` asks Jira first). Run nothing more for it, push
    nothing. Leave your branch, your folder and the plan as they are.
+   **A step or ask refused with "<KEY> is in <state>: … from there" kept nothing.** Go on from <state>: `planned`
+   goes only to `build` or back to `plan`, and `done` only after the merge. Never repeat the refused word.
 5. **Write the plan, every question, the PR and every reply by the writing-std skill**: plain, short, the point
    first.
 6. **Your user's answer is steering.** When their answer asks you to comment on a PR or on Jira, do exactly that,

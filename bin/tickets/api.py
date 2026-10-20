@@ -17,7 +17,8 @@ adds (extraprompt.py). Start in my session, a row's menu item, opens your own se
 picked there (mysession.py). folder(), start_record(), started(), settle_start(), session_of(), subtasks_of() and
 not_yours() are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's
 kept start, starts.py, its subtasks from Jira, and which of them are not yours).
-shadow.py logs the state moves (states.py)."""
+shadow.py logs the state moves (states.py); door.py has the table decide the session's step words and asks, and
+checks the version a click carries."""
 from __future__ import annotations
 
 import sys
@@ -27,7 +28,7 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
-                     dialog, dialogpick, drafts, extraprompt, failures, family, fields, finish, flow, instructions,
+                     dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, instructions,
                      jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
                      search, shadow, skillload, start, starts, states, stop, storystart, subtasks, view, who,
                      work as ticketwork)
@@ -72,7 +73,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     Jira login; acts: start.Acts, for the sessions of PR Watch's that ended (start.sweep()). While Plan is on, the
     tickets it starts next say "Queued · 1st" (autoplan.queued()). "flow": the stepper's three switches
     (flow.switches()). Each row's "menu": Start in my session or Open terminal (mysession.menus()), a story's or a
-    ticket's of its own, never a subtask's; a story's Start or Resume (storystart.buttons())."""
+    ticket's of its own, never a subtask's; a story's Start or Resume (storystart.buttons()). "versions": {key: the
+    version of its states} (door.versions()), sent back by the next Start, Build it, Send or Stop on that key."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.opened(host, config, state_dir) if fresh else read.kept(state_dir)
@@ -80,8 +82,10 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
         kept = {}                                         # another site's read: none of yours
     mode = automode.last(state_dir)                       # Start's dialog opens on the last choice
     if not login:
-        return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config), startFull=mode)
+        return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config), startFull=mode,
+                    versions=door.versions(state_dir))
     start.sweep(host, state_dir, acts)
+    versions = door.versions(state_dir)                   # after the sweep: it moves the sessions that ended
     found = who.facts(state_dir, on(config))
     shown = own.lines(state_dir, found, acts.prompted, acts.dialog,
                       buildwait.taken(config, state_dir, kept), host.clock(), acts.live)
@@ -90,20 +94,24 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     heads = storystart.buttons(state_dir, kept, found)
     said = move.said(state_dir, host.clock())
     return dict(view.view(kept, login, found, host.clock(), mine, menus, heads, said), flow=flow.switches(config),
-                startFull=mode)
+                startFull=mode, versions=versions)
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
     """The handler of a press, Start, Build it, Send, a choice, Stop or Start in my session (PRESSES): the request's
     {"key"} ("text" for Send; "id", "question", "choice" for a choice); its answer {"ok", "message" when not,
-    "answer": the tab's answer after it}."""
+    "answer": the tab's answer after it}. A click of CLICKS that carries a "version" other than the ticket's now
+    is refused with door.STALE (409), the answer drawn again."""
     def handle(request: dict, state_dir: str) -> tuple:
         asked = request or {}
+        if which in CLICKS and door.stale(state_dir, str(asked.get("key") or ""), asked.get("version"), which):
+            return 409, dict(start.no(door.STALE), answer=answer(host, state_dir, on, acts))
         status, said = PRESSES[which](host, state_dir, on, acts, str(asked.get("key") or ""), asked)
         return status, dict(said, answer=answer(host, state_dir, on, acts))
     return handle
 
 
+CLICKS = (START, BUILD, ANSWER, STOP)                  # the presses that carry the page's version (Resume is START)
 PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (status, {"ok", "message" when not})
     START: lambda host, state_dir, on, acts, key, asked: _start(host, state_dir, on, acts, key, asked.get("full")),
     AUTO: lambda host, state_dir, on, acts, key, asked: autoswitch.flip(host, state_dir, acts, key,
@@ -154,7 +162,9 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/instructions/edit     {"id", "where", "value"}: one changed, its kind kept
         POST /api/tickets/instructions/remove   {"id"}: one gone, a text's file with it
         POST /api/tickets/instructions/mine     {"skill"}: Start in my session's skill, "" for none
-    Each change answers {"ok", "message" when not} and the list as GET gives it; it answers only on the Mac (LOCAL)."""
+    Each change answers {"ok", "message" when not} and the list as GET gives it; it answers only on the Mac (LOCAL).
+    Start, Build it, Send and Stop also take "version": the key's "versions" entry of the answer the page showed; an
+    old one is refused with "This ticket changed: reload" (409, the answer drawn again)."""
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
             ("GET", INSTRUCTIONS): lambda query, state_dir: (200, _yours(host, state_dir)),
@@ -321,20 +331,29 @@ def before_push(host: Host, state_dir: str, key: str) -> None:
 
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
     """PR Watch's session on ticket `key` starts step `name` (STEPS); ValueError for a key or step that is none,
-    Claimed for a ticket you claimed."""
+    Claimed for a ticket you claimed, states.Refused when the table has no row for the step from where the ticket is
+    (door.py): nothing kept then."""
+    ticketwork.checked(name)
+    ticketwork.hold(state_dir, key)
+    door.said(state_dir, key, name)
     return shadow.after(states.BY_SESSION, state_dir, key, ticketwork.step, state_dir, key, name, at)
 
 
 def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
     """That session asks you `question` and waits; ValueError for a key that is none or a question that is no line,
-    Claimed for a ticket you claimed."""
+    Claimed for a ticket you claimed, states.Refused when the ticket is in no state it may ask in (door.py)."""
+    ticketwork.asked(question)
+    ticketwork.hold(state_dir, key)
+    door.said(state_dir, key, "ask")
     return ticketwork.ask(state_dir, key, question, at)
 
 
 def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
     """That session takes back its open question, answered elsewhere, with `why` (actions.log); ValueError for a key
     that is none, no open question or no why, Claimed for a ticket you claimed."""
-    return ticketwork.unask(state_dir, key, why, at)
+    kept = ticketwork.unask(state_dir, key, why, at)
+    door.said(state_dir, key, "unask")
+    return kept
 
 
 def move_repo(host: Host, state_dir: str, acts: Acts, key: str, repo: str) -> str:

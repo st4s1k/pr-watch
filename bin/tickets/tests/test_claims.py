@@ -58,7 +58,7 @@ class Claims(unittest.TestCase):
         api.step(self.state, "ABC-8", "read", T0)
         self.assertEqual(api.work(self.state, "ABC-8")["step"], "read", "another ticket goes on")
         api.unclaim(self.state, "ABC-7")
-        self.assertEqual(api.step(self.state, "ABC-7", "build", T0)["step"], "build", "let go: it may go on")
+        self.assertEqual(api.step(self.state, "ABC-7", "planned", T0)["step"], "planned", "let go: it may go on")
 
     def test_a_storys_claim_stops_its_session_on_a_subtask_and_names_the_story(self):
         files.write_json(read.path(self.state), {"rows": [
@@ -70,7 +70,7 @@ class Claims(unittest.TestCase):
         self.assertEqual(raised.exception.key, "ABC-1", "the story claimed")
         api.unclaim(self.state, "ABC-1")
         api.claim(self.state, "EPIC-1", "a terminal", T0)
-        self.assertEqual(api.step(self.state, "ABC-1", "build", T0)["step"], "build", "an epic is no story")
+        self.assertEqual(api.step(self.state, "ABC-1", "read", T0)["step"], "read", "an epic is no story")
 
     def test_a_wrong_step_on_a_claimed_ticket_still_says_the_step_is_wrong(self):
         api.claim(self.state, "ABC-7", "a terminal", T0)

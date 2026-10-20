@@ -4,7 +4,9 @@
 // stays small: the first open asks the server for its style and code (GET /api/later, dashboard/pages.py's LATER)
 // and adds them, as a terminal adds xterm.js. Each open asks for the tickets and reads Jira when its read is a check
 // old (POST /api/tickets/read); while the tab shows, the kept read again at most every minute (GET
-// /api/tickets). A press posts to /api/tickets/<act>; the answer it gives is drawn. A switch of the flow turns at
+// /api/tickets). A press posts to /api/tickets/<act> with the version of the ticket's states the page showed
+// (answer.versions: Start, Build it, Send and Stop are refused when it moved since); the answer it gives is drawn,
+// a refused press's too (the reload). A switch of the flow turns at
 // once and goes through the page's act ("ticket-plan-on", as My PRs' switches: config.json and settings.log), then
 // the tab reads its answer again (refused: the switch turns back). The page's renderPrs calls place() on every
 // draw.
@@ -40,7 +42,8 @@ const ticketTab = (() => {
   }
 
   async function press(key, which, more) {              // {ok, message}, its answer drawn
-    const got = await api.post(`/api/tickets/${which}`, Object.assign({key}, more));
+    const version = ((answer || {}).versions || {})[key] || "0.0";
+    const got = await api.post(`/api/tickets/${which}`, Object.assign({key, version}, more));
     if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
     return got;
   }

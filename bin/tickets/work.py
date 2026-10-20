@@ -45,11 +45,25 @@ def worked(state_dir: str) -> set:
     return {name for name in names if keys.KEY.fullmatch(name) and os.path.isdir(folder(state_dir, name))}
 
 
+def checked(name: str) -> str:
+    """The step's name; ValueError for one that is no step."""
+    if name not in STEPS:
+        raise ValueError(f"{name!r} is no step: one of {', '.join(STEPS)}")
+    return name
+
+
+def asked(question: str) -> str:
+    """The question as one line; ValueError for one that is no line of 1 to LONGEST characters."""
+    question = " ".join((question or "").split())
+    if not question or len(question) > LONGEST:
+        raise ValueError(f"a question is one line of 1 to {LONGEST} characters")
+    return question
+
+
 def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
     """The session starts step `name`: kept with its time; a stop and your answer go (it moved on), an open question
     stays: it waits for your answer or unask(). Claimed when you claimed the ticket."""
-    if name not in STEPS:
-        raise ValueError(f"{name!r} is no step: one of {', '.join(STEPS)}")
+    checked(name)
     return _change(state_dir, key, {"step": name, "stepAt": at.strftime(clock.STAMP), "stopped": None,
                                     "stoppedAt": None, **ANSWERED})
 
@@ -57,9 +71,7 @@ def step(state_dir: str, key: str, name: str, at: datetime) -> dict:
 def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
     """The session asks you one question and waits: kept with its time, until your answer or its unask(). Claimed
     when you claimed the ticket."""
-    question = " ".join((question or "").split())
-    if not question or len(question) > LONGEST:
-        raise ValueError(f"a question is one line of 1 to {LONGEST} characters")
+    question = asked(question)
     return _change(state_dir, key, {"question": question, "askedAt": at.strftime(clock.STAMP), **ANSWERED})
 
 
@@ -70,7 +82,7 @@ def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:
     why = " ".join((why or "").split())
     if not why or len(why) > LONGEST:
         raise ValueError(f"why is one line of 1 to {LONGEST} characters")
-    _hold(state_dir, key)
+    hold(state_dir, key)
     kept = _write(state_dir, key, {"question": None, "askedAt": None}, when=lambda kept: bool(kept.get("question")))
     if kept is None:
         raise ValueError(f"{key} has no open question to take back")
@@ -125,11 +137,12 @@ def record(state_dir: str, key: str) -> dict:
 
 
 def _change(state_dir: str, key: str, change: Change) -> dict:
-    _hold(state_dir, key)
+    hold(state_dir, key)
     return _write(state_dir, key, change) or {}
 
 
-def _hold(state_dir: str, key: str) -> None:
+def hold(state_dir: str, key: str) -> None:
+    """Claimed for a ticket you claimed (claims.hold()): nothing more of its session is kept."""
     claims.hold(state_dir, key, read.story_of(state_dir, key))   # yours: nothing more of its session is kept
 
 

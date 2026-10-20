@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session has Open terminal on its card again
+
+- **Fixed** A fix session that PR Watch started has **Open terminal** on the line that names it in a My PRs card. Before, the card gave no way to watch that session or type into it. It shows on this Mac's page only.
+
 ## v1.215.8 · 2026-10-21
 
 ### A My PRs card opens with Ready or Not ready and a checklist of its points

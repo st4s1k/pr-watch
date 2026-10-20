@@ -30,6 +30,17 @@ def of(state_dir, repo_name, number):
     return files.read_tables(path(state_dir)).get(key_of(repo_name, number)) or {}
 
 
+def open_all(state_dir):
+    """{PR key: {id: change}} of every change not done and not closed, whichever PR; PRs with none are left out."""
+    found = {}
+    for key, changes in files.read_tables(path(state_dir)).items():
+        opened = {one: change for one, change in changes.items()
+                  if isinstance(change, dict) and not change.get("done") and not change.get("closed")}
+        if opened:
+            found[key] = opened
+    return found
+
+
 def edit(state_dir, repo_name, number, change):
     """The PR's changes edited by change(changes) under the file's lock; returns what change() gave."""
     where, key = path(state_dir), key_of(repo_name, number)

@@ -14,7 +14,8 @@ story built as itself, the keys of its subtasks its guard took at the launch (bi
 their steps and questions under their own keys (holding()); "theirs": those that were not yours when it first began
 on them (an infra owner's, say), kept across Resumes: before the push their assignee is not asked, the story's is
 (left.py). "from": while a start moves the session to the repo your
-user named, the old session's {repo, tmux, where, session}, which that start ends (repomove.py)."""
+user named, the old session's {repo, tmux, where, session}, which that start ends (repomove.py). The state machine
+(states.py) sees the state of each story's session."""
 from __future__ import annotations
 
 import os
@@ -22,7 +23,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
-from tickets import fields  # noqa: E402
+from tickets import fields, states  # noqa: E402
 
 FILE = "starts.json"
 RUNNING = ("starting", "started")                      # a start that holds its story: no second one
@@ -85,6 +86,7 @@ def claim(state_dir: str, story: str, record: dict) -> dict | None:
         if (data.get(story) or {}).get("state") in RUNNING:
             return None
         files.write_json(where, {**data, story: record})
+    states.seen(state_dir, states.SESSION, story, states.session_state(record), states.BY_APP)
     return record
 
 
@@ -97,4 +99,5 @@ def settle(state_dir: str, story: str, was: dict, value: dict | None) -> bool:
             return False
         data.pop(story, None)
         files.write_json(where, {**data, **({story: value} if value else {})})
+    states.seen(state_dir, states.SESSION, story, states.session_state(value or {}), states.BY_APP)
     return True

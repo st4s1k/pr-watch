@@ -10,18 +10,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **Auto's builds' line climbs at an angle from 0, then turns parallel to the calendar; the pause line starts at 0 the same way; from Fri 17:00 builds have no limit.** Today auto's builds' line is a new slope each morning (what is left ÷ time to the reset), at an angle to the calendar and never parallel, and the pause line starts at calendar + 5 % at the week's first instant. *(M · behaviour)*
-   The maintainer (2026-10-20): "why does build pause line has to be at an angle to the calendar line (usage auto), why isn't it parallel to the calendar as the pause line? starting slow ... and then gradually becoming parallel with the calendar line ... also after Fri 17:00 (configurable) all the usage can be taken by build, no more limits for build"; "it is at an angle until it reaches the percentage set for parallel line"; "use about 5% under the calendar"; "the transition from angle to parallel could be smooth ... for the pause line the same, it's impossible for it to jump to pause line first instant of the first day"; "smoothness is too strong, less smoothness"; "can we make smoothness configurable as well".
-   Confirmed: "yes I like it", then "yes on the curve" after the corner became a setting (2026-10-20), to mockup dev/mockups/usage-buildcurve (usage-buildcurve.png, body.html holds the exact functions).
-   Shape (each week from the pace line's start, the week's start or a refill; % of the week):
-   - Builds' line = softmax(start × t, calendar(t) − gap), softmax(a, b) = r·ln(e^(a/r) + e^(b/r)): starts at 0 at "start" (5 % a day), turns into calendar − "gap" (5 %) with a corner of roundness r (1 % in the mockup).
-   - Pause line = softmin(pause start × t, calendar(t) + points): starts at 0 at "pause start" (twice the calendar's pace), turns into calendar + points (today's points, 5 %) with the same roundness; resume stays pause line − gap as today; no pause in the week's last 12 h as today.
-   - From "free from" (Fri 17:00, this Mac's time) to the reset the builds' line is off: builds may use everything left (the week's 100 % still holds).
-   Settings (gate.json, the gate box on the board, each an edit field like today's numbers): start (% a day, 5), gap under the calendar (%, 5), pause start (× the calendar's pace, 2), corner (roundness, sharp to soft, 1 %), free from (day + time, Fri 17:00). Today's auto stays as its own choice, "auto (daily)" in the "Builds may use" dropdown (gate.json mode "auto-daily"), working exactly as today with its learned work day (workday.py stays for it); "auto" is the new shape, and a gate.json that says "auto" gets the new shape. The maintainer (2026-10-20), asked whether today's auto stays: "yes, keep it as auto (daily)". Auto (daily) keeps its past (a bug today): each recalculation (the day's start at the reset's time, or the learned work day changing mid-day) starts a new piece at that moment, from where the line stands then; the line before it never moves. The charts draw every piece of the week, each slope as it was used (the pieces kept in a state file the gate writes when a slope changes, read by the board). The maintainer (2026-10-20): "also want to see on chart the slopes used after each recalculation, the slope should change from the present not the past as well"; "but it redraws the line in the past as well". Tests: auto (daily)'s lines are unchanged where nothing recalculates (today's auto tests move to it); a work-day change at 12:00 leaves the line before 12:00 as it was and starts the new slope at 12:00; the board draws one piece per recalculation.
-   Where: dev/usage/budget.py (auto_line, line_maker, kept, gate; the "never in the week's last 12 h" rule), dev/usage/usage.py (the pause line), the board's dev/devboard/hooks/gate.ts and usagemodel.ts, the gate box and the usage charts (Week and Day views, the zig-zag and go-on time that read these lines), dev/defaults/gate.json.
-   Tests: budget.py: the builds' line is 0 at the start, rises at "start" there, is within 0.1 % of calendar − gap a day later, and is off from Fri 17:00; the pause line is 0 at the start and within 0.1 % of calendar + points by 24 h; a corner of 0 gives the plain max/min; the board's tests draw the same lines from the same numbers (one shared fixture for Python and TS).
-
-
 ## Waiting for the maintainer
 
 Nothing waits.
@@ -1093,3 +1081,13 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   second, "on pace" under 0.1 %. The gate's decision is unchanged. In the narrowest card the names' column gives way so
   the pace stays, and the calendar line drops its reset time there. The board reloads by itself; usage.py is live at
   once.
+- **Auto's builds' line climbs at an angle from 0, then turns parallel to the calendar; the pause line starts at 0 the
+  same way; from Fri 17:00 builds have no limit.** *(M · behaviour)* 408044d: "Auto" is now a curve: the builds' line
+  starts at 0, climbs 5 % a day and turns into the calendar less 5 % with a rounded corner; from Fri 17:00 (this Mac's
+  time) to the reset it is 100 %, no limit. The calendar's pause line is a curve too: from 0 at twice the calendar's
+  pace, turning into the calendar plus the points; the resume line follows it. Today's auto stays as "auto (daily)", and
+  its line is kept in pieces: each recalculation (the day's start, or the learned work day changing) starts a piece from
+  where the line stands, and the line before it never moves; the charts draw every piece. gate.json has six new numbers
+  (start, under, pause_start, corner, free_day, free_hour), each a box on the board's card (auto five, the calendar two
+  more); the week and day charts, the zig-zag and the go-on times follow the curves, one shared fixture checks Python
+  and the board. The board reloads by itself (version 1.55.0); the gate's new look is live at the runners' next restart.

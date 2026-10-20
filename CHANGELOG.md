@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Solve's handed rebase of a stacked PR starts from the merged PR's old head
+
+- **Fixed** A PR built on a PR of yours that squash-merged now gets a handed rebase that replays only its own commits. Solve used to start from the merge base with main, which replays the merged PRs' old copies and conflicts on them. It now starts from the newest old head of a merged PR of yours that the PR sits on. A PR on main alone still starts from its merge base.
+
 ## v1.212.0 · 2026-10-20
 
 ### A ticket's states are drawn in the docs, and PR Watch logs the moves it would refuse

@@ -1,4 +1,4 @@
-"""hooks/resume-after-clear.py: after /clear in the pr-watch-dev session, the hook sends "resume" as the first message
+"""hooks/resume-after-clear.py: after /clear in the pr-watch-dev session, the hook has "resume" typed into the terminal
 and hands Claude the top block of resume-here.md. Other sessions get nothing. The records sit in a temp
 CLAUDE_CONFIG_DIR.
 
@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,6 +38,18 @@ class ResumeAfterClear(unittest.TestCase):
         self.notes = os.path.join(self.cfg, "resume-here.md")
         with open(self.notes, "w") as f:
             f.write(NOTES)
+        self.typed = os.path.join(self.cfg, "typed.txt")
+        self.sender = os.path.join(self.cfg, "sender.sh")      # stands for the AppleScript call into Ghostty
+        with open(self.sender, "w") as f:
+            f.write(f'#!/bin/sh\necho "$@" >> {self.typed}\n')
+        os.chmod(self.sender, 0o755)
+
+    def typed_text(self):
+        for _ in range(50):                                     # the child is detached: wait for it
+            if os.path.exists(self.typed):
+                return open(self.typed).read().strip()
+            time.sleep(0.1)
+        return ""
 
     def tearDown(self):
         shutil.rmtree(self.cfg)
@@ -46,7 +59,7 @@ class ResumeAfterClear(unittest.TestCase):
             json.dump({"pid": pid, "sessionId": sid, "name": name}, f)
 
     def run_it(self, sid="new-id", source="clear"):
-        env = dict(os.environ, CLAUDE_CONFIG_DIR=self.cfg)
+        env = dict(os.environ, CLAUDE_CONFIG_DIR=self.cfg, RESUME_SENDER=self.sender, RESUME_DELAY="0")
         hook = {"hook_event_name": "SessionStart", "source": source, "session_id": sid}
         r = subprocess.run([sys.executable, SCRIPT, self.notes], input=json.dumps(hook), capture_output=True,
                            text=True, env=env)
@@ -57,7 +70,9 @@ class ResumeAfterClear(unittest.TestCase):
         self.record(4242, "new-id", "pr-watch-dev")
         out = self.run_it()
         self.assertEqual(out["hookEventName"], "SessionStart")
-        self.assertEqual(out["initialUserMessage"], "resume")
+        self.assertNotIn("initialUserMessage", out)             # Claude Code ignores it in an interactive session
+        self.assertEqual(self.typed_text(), "resume")           # a detached child types it into the terminal
+        self.assertIn("types \"resume\" for them", out["additionalContext"])
         self.assertIn("Cron ae49b8ae checks the PRs.", out["additionalContext"])
         self.assertIn("the state map mockup", out["additionalContext"])
         self.assertNotIn("an old line", out["additionalContext"])
@@ -65,11 +80,14 @@ class ResumeAfterClear(unittest.TestCase):
 
     def test_a_record_not_yet_on_the_new_id_is_found_by_its_process(self):
         self.record(os.getpid(), "old-id", "pr-watch-dev")      # this test runs the hook: its process is an ancestor
-        self.assertEqual(self.run_it()["initialUserMessage"], "resume")
+        self.run_it()
+        self.assertEqual(self.typed_text(), "resume")
 
     def test_another_session_gets_nothing(self):
         self.record(4242, "new-id", "API-4664 · Implementing")
         self.assertEqual(self.run_it(), {})
+        time.sleep(0.5)
+        self.assertFalse(os.path.exists(self.typed))
 
     def test_only_after_clear(self):
         self.record(4242, "new-id", "pr-watch-dev")

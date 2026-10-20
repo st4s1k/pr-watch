@@ -240,6 +240,11 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         if (!(await finish())) return 'stopping'
         if (w.pushQueue()) w.say('  pushed the queue change')
         base = ''
+      } else if (end.stopped) {                     // its STOP came while paused: the loop's head ends it
+        w.setAside(used)
+        start = used
+        built.again()
+        continue
       } else if (end.limited || end.offline) {      // nothing is lost: the item is built again on the same base
         w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
           : `  the network, the API or the login is down: the same item again in ${netWait / 60} min`)

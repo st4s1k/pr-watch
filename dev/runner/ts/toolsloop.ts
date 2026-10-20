@@ -138,7 +138,11 @@ export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise
   }
   if (end.result.startsWith('READY')) await land(w, item, branch)
   else if (end.result) parkItem(w, item, branch, `the build session says: ${end.result.slice(end.result.indexOf(' ') + 1)}`)
-  else if (end.limited || end.offline) {            // nothing kept: built afresh
+  else if (end.stopped) {                           // its STOP came while paused: nothing kept, built afresh
+    w.dropTree(branch)
+    w.flight(['clear'])
+    return 'again'
+  } else if (end.limited || end.offline) {          // nothing kept: built afresh
     w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
       : '  the network, the API or the login is down: the same item again in 30 min')
     w.dropTree(branch)

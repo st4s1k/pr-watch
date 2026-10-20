@@ -58,5 +58,5 @@ export function sessionWorld(given, dir, got) {
 
 // A Claude session in <dir> for a part that runs in node (the errors loop, the groom): session(<task>, <label>, <opts>),
 // the paths in its task this clone's (world.mjs's fillPrompt)
-export const sessionIn = (f, dir) => (task, label, opts) =>
-  session(sessionWorld(f, dir, ''), fillPrompt(task, f), label, opts)
+export const sessionIn = (f, dir, ends = '') => (task, label, opts) =>   // <ends>: the runner's STOP file, which ends
+  session(sessionWorld(f, dir, ''), fillPrompt(task, f), label, { ...opts, ends })           // a wait while paused

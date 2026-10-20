@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review may make a ticket's folder in tickets_dir
+
+- **Fixed** A review can now run `mkdir -p` for a ticket's folder in `tickets_dir`. Before, it was refused in
+  don't-ask mode, though the review may write there and the jira-ticket skill lists `mkdir`. Other folders stay refused.
+
 ## v1.215.13 · 2026-10-21
 
 ### A My PRs card opens in four calm parts

@@ -154,7 +154,9 @@ Layout:
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
-  after their restart; the board reloads by itself), the last two held while they wait, and "Last done <title> · 15:30"; then
+  after their restart; the board reloads by itself), the last two held while they wait (an item done is in flight no more),
+  with nothing in flight why the tools runner builds nothing ("Tools runner paused by the usage gate · room about 06:59"),
+  and "Last done <title> · 15:30"; then
   work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items
   gone live, newest first, each its time and commit, with the same dropdown, 4 at first, and "3 done today" in the
   fold's title line: main's "work.md: <title> done (<sha>)" commits, on GitHub's main or the clone's, `hooks/reader/toolsdone.ts`). The NOW card in the RUNNERS card: the runner's, the bug runner's, the tools runner's state a line each, then the others' and the watchdog's ("paused by you" for a runner you paused), each runner's line ending with Pause (Resume) and Session as its In flight card since v1.177.3 (`hooks/components/Now.tsx`; the others and the watchdog have none), each runner with its own use of the week so far and then the other runner sessions' ("● runner        running   ≈ 31 %" … "  others   ≈ 6 %"; each session's transcript and its agents' from the week's start, by runner: `hooks/reader/shares.ts`, kept per session in state/.progress-shares.json; on a narrow board the state is cut with …, never the name or the share). Bars are one row of ━ with the marks on it. Clicks: every card and line has a hit

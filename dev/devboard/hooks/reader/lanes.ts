@@ -19,23 +19,34 @@ export const otherLane = (line: string) => [TOOLS, BUGS, ERRORS].some((tag) => l
 // What a "start: " line builds
 export const startItem = (line: string) => after(line, 'start: ').split(' (while')[0]!
 
+// The usage gate's note before a runner's pause line has no stamp: it is the lane of the line after it, which this
+// gives (null for any other line). Each runner writes its own at each look, one after the other: read as the feature
+// runner's, the tools runner's note was its last line (no pause read) and no other runner had its room time
+const GATE_NOTE = /^Build (paused|waits for room):/
+const noteOf = (log: string[], i: number) => (GATE_NOTE.test(log[i]!) && stamp(log[i + 1] ?? '') ? log[i + 1]! : null)
+
 // The feature runner's lines and the bug runner's: the tests job's, the errors loop's and the tools runner's left out,
-// the bug runner's "[bugs] " taken off, so one reader serves both
+// the bug runner's "[bugs] " taken off, so one reader serves both; each gate note with its runner's lines
 export function lanes(log: string[], job: Set<number>) {
   const items: string[] = []
   const bugs: string[] = []
   log.forEach((l, i) => {
-    const text = l.slice(17)
+    const note = noteOf(log, i)
+    const line = note ?? l
+    const text = line.slice(17)
     if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS)) return
-    if (text.startsWith(BUGS) && stamp(l)) bugs.push(l.slice(0, 17) + text.slice(BUGS.length))
+    if (text.startsWith(BUGS) && stamp(line)) bugs.push(note ? l : l.slice(0, 17) + text.slice(BUGS.length))
     else items.push(l)
   })
   return { items, bugs }
 }
 
-// The lines of the runner whose queue.log lines start <tag>, the tag taken off
-export const tagged = (log: string[], tag: string) =>
-  log.filter((l) => l.slice(17).startsWith(tag) && stamp(l)).map((l) => l.slice(0, 17) + l.slice(17 + tag.length))
+// The lines of the runner whose queue.log lines start <tag>, the tag taken off; its gate notes kept as they are
+export const tagged = (log: string[], tag: string) => log.flatMap((l, i) => {
+  const note = noteOf(log, i)
+  if (note) return note.slice(17).startsWith(tag) ? [l] : []
+  return l.slice(17).startsWith(tag) && stamp(l) ? [l.slice(0, 17) + l.slice(17 + tag.length)] : []
+})
 
 // The last words of a session that ended with no result line (its answer file, else its errors)
 async function said(io: Io, path: string) {

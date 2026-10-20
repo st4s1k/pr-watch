@@ -8,7 +8,7 @@ import type { BoardData, Flight, Tone } from './model.ts'
 import { pageLink, releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
-import { buildWait, lockSaid, NOTHING } from './runnerwait.ts'
+import { buildWait, lockSaid, NOTHING, toolsWait } from './runnerwait.ts'
 import type { Toggle } from './state.ts'
 import { pad, type Seg, type TextSeg } from './text.ts'
 import { BUILD_STAGES, TOOLS_STAGES, type StageDef } from './stages.ts'
@@ -98,7 +98,7 @@ export const BUGS_LANE: LaneDef = {
 }
 
 // What the tools item in flight is doing, in a word
-export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live', done: 'live' }
+export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live' }
 
 // The tools' last item gone live today, like the build lane's last release, under its item or its idle line (the
 // maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner"): "Last done <title> · 15:30"
@@ -108,11 +108,12 @@ function lastDone(d: BoardData): Said[] {
 }
 
 // The tools': work.md's item (never the branch it is built on), who builds it, its stage since when; built in a cloud
-// session, that session's page on ⌘Click (runner/ts/cloud.ts)
+// session, that session's page on ⌘Click (runner/ts/cloud.ts); nothing in flight, why their runner builds nothing
+// (runnerwait.ts)
 function readTools(d: BoardData): LaneState {
   const f = d.tools?.flight
   const foot = lastDone(d)
-  if (!f) return { flight: null, word: 'work.md', idle: [{ key: 'none', segs: [{ t: 'Nothing builds now.', c: 'inactive' }] }], foot }
+  if (!f) return { flight: null, word: 'work.md', idle: toolsWait(d), foot }
   return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
     halted: f.built != null,
     status: f.built != null ? [{ t: 'paused · ' + f.built + ' min built', c: 'warning' as const, b: true }]   // the clock stops

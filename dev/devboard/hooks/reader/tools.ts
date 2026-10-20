@@ -103,9 +103,11 @@ export function stages(now: Date, record: Record_, pausedAt: Date | null = null)
   })
 }
 
-// The item in flight in the shape of the runners' (In flight's), with its stage, branch and note
+// The item in flight in the shape of the runners' (In flight's), with its stage, branch and note; none once it is done
+// (live after the runners' restart: it shows under Done, toolsdone.ts; the maintainer, 2026-10-20, on one done at 00:43
+// still in flight at 03:39, "live since 00:43 · 176 min")
 export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | null = null): ToolsFlight | null {
-  if (!record) return null
+  if (!record || str(record.stage) === 'done') return null
   const began = iso(record.since)
   const stage = stages(now, record, pausedAt).find((x) => x.state === 'running')
   return { item: plain(str(record.item)), size: str(record.size), kind: str(record.kind), commit: '', stages: stages(now, record, pausedAt), next: null,
@@ -115,7 +117,8 @@ export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | 
 }
 
 // The tools runner: building, waiting, paused, stopping, restarting, stopped (a stop with a reason, or gone with no
-// word), off (never started, or stopped by STOP-tools), else running. <lines>: its own lines, "[tools] " taken off
+// word), off (never started, or stopped by STOP-tools), else running; paused by the gate, when its room comes. <lines>:
+// its own lines, "[tools] " taken off
 async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: Record_ | null): Promise<ToolsRunner> {
   const alive = procs(table, /tools-runner\.sh loop/).length > 0
   const last = lines[lines.length - 1] || ''
@@ -130,14 +133,16 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
   }
   if (stop?.why?.startsWith('stopped (STOP')) stop = null      // stop-tools: the maintainer's, no red
   const by = str(record?.by) || 'runner'
+  const gate = paused(lines)                                    // the usage gate's pause, its room time from its note
   let state: string
   if (restarting) state = 'restarting'
   else if (!alive) state = stop ? 'stopped' : 'off'
   else if (stopTools) state = 'stopping'
-  else if (paused(lines)) state = 'paused'
+  else if (gate) state = 'paused'
   else if (record && by === 'runner' && ['build', 'check', 'merge'].includes(str(record.stage))) state = 'building'
   else state = (await exists(io, f.at('.tools-idle'))) ? 'waiting' : 'running'
-  return { running: alive, state, last: last.slice(11), stopped: stop, item: state === 'building' ? plain(str(record?.item)) : '' }
+  return { running: alive, state, last: last.slice(11), stopped: stop, item: state === 'building' ? plain(str(record?.item)) : '',
+    paused: gate }
 }
 
 // When the tools build was paused: the top line's Pause or its own (state/PAUSED, PAUSED-tools), the earlier; null when not

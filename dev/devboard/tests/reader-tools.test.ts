@@ -75,6 +75,13 @@ test('a record with no item, or no file, is nothing in flight', async () => {
   expect(toolsFlight(NOW, { item: 'x.', stage: 'build', since: ago(3), note: 'building in the cloud', link })!.link).toBe(link)
 })
 
+test('done: no item in flight any more, nor its clock (it shows under Done)', async () => {
+  const done = { item: 'x.', stage: 'done', since: ago(176), at: { build: ago(240), live: ago(200), done: ago(176) } }
+  expect(toolsFlight(NOW, done)).toBeNull()
+  const io = fakeIo({ files: { [FLIGHT]: JSON.stringify(done) } })
+  expect((await tools(io, filesOf(io), [], [])).flight).toBeNull()
+})
+
 const proc = (pid: string, ppid: string, secs: number, command: string): Proc => ({ pid, ppid, secs, command })
 const TABLE = [proc('7001', '1', 600, '/bin/bash /x/runner/tools-runner.sh loop')]
 const NONE = [proc('1', '0', 600, '/sbin/launchd')]    // a table without it
@@ -101,6 +108,17 @@ test('running, building, waiting, stopping, paused, restarting', async () => {
   const stop = [...idle, 'STOP-tools']
   expect((await runnerOf(['start: x'], TABLE, undefined, stop)).state).toBe('stopping')
   expect((await runnerOf(['start: x'], TABLE, undefined, [...stop, '.restart-pr-watch-tools-runner'])).state).toBe('restarting')
+})
+
+test("paused by the usage gate: when its room comes, from its own note, never another runner's", async () => {
+  const note = (room: string) => 'Build waits for room: the builds used 6.3 % today. Room about ' + room + '.'
+  const log = [note('08:26'), '2026-10-20 03:25 [bugs] paused by the usage gate; looking again in 30 min',
+    note('07:10'), '2026-10-20 03:25 paused by the usage gate; looking again in 30 min',
+    note('06:59'), '2026-10-20 03:25 [tools] paused by the usage gate; looking again in 30 min']
+  const io = fakeIo()
+  const r = (await tools(io, filesOf(io), log, TABLE)).runner!
+  expect([r.state, r.paused]).toEqual(['paused', { until: '06:59', next_look: '03:55' }])
+  expect((await runnerOf(['started: x'], TABLE)).paused).toBeNull()
 })
 
 test('gone: off, or stopped with its reason', async () => {

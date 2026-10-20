@@ -2306,19 +2306,35 @@ class Components(ReadOnly):
         drawn = page.js(f"(() => {{ const d = document.createElement('div'); d.innerHTML = cardSteps.running('api#158', "
                         f"{json.dumps(lock)}); return [[...d.querySelectorAll('.cstep')].map(e => [e.className,"
                         " e.querySelector('.cswhat').textContent, e.querySelector('.csstate').textContent]),"
-                        " !!d.querySelector('.cs-working .csmark svg.spin'), d.querySelector('.csfold summary').textContent,"
-                        " d.querySelector('.csfold').open, [...d.querySelectorAll('.csdid tbody tr')].map(e => e.textContent),"
-                        " d.querySelector('.csdid code').textContent]; })()")
+                        " !!d.querySelector('.cs-working .csmark svg.spin'), d.querySelectorAll('.csfold, .csdid').length,"
+                        " d.querySelector('.csteps .csmore [data-csdid]').textContent]; })()")
         self.assertEqual(drawn[0], [["cstep cs-done", "holds the merge while the review runs", "done · 3 actions"],
                                     ["cstep cs-skipped", none, "skipped"],
                                     ["cstep cs-working", "reads every changed file at the PR head", "working · 4 actions"],
                                     ["cstep cs-waiting", "looks for problems and tries to disprove each one", "waiting"],
                                     ["cstep cs-waiting", "posts one comment per problem, on its line, with a fix", "waiting"],
                                     ["cstep cs-waiting", "posts the verdict and takes the lock off", "waiting"]])
-        self.assertEqual(drawn[1:], [True, "What the review did · 7 actions", False,
-                                     ["Lockpr-watch bookkeeping (start of pass)to keep the lock and the status current3",
-                                      "Coderead values.yaml at the PR headto see the new affinity defaults4"],
-                                     "values.yaml"])
+        self.assertEqual(drawn[1:], [True, 0, "What it did"], "no table on the card; What it did opens the panel")
+        page.js(f"(() => {{ window.host = document.createElement('div'); host.innerHTML = cardSteps.running('api#158',"
+                f" {json.dumps(lock)}); document.body.append(host); cardSteps.bind(host, didPanel.open, didPanel.refresh);"
+                " host.querySelector('[data-csdid]').click(); return 0; })()")
+        live = page.js("[$('didTitle').textContent, $('didSum').textContent, [...document.querySelectorAll('#didSteps .didstep')]"
+                       ".map(e => [e.querySelector('b').textContent, e.className.includes('cs-working'), e.classList.contains('on')]),"
+                       " [...document.querySelectorAll('#didRows .didrow')].map(e => [e.textContent, e.classList.contains('bk')])]")
+        self.assertEqual(live[0], "What the review is doing")
+        self.assertEqual(live[1], "1 step done1 skipped7 actions")
+        self.assertEqual([step[0] for step in live[2] if step[1]], ["Code"], "the running step marked")
+        self.assertEqual([step[0] for step in live[2] if step[2]], ["Code"], "the panel opens on the running step")
+        self.assertEqual(live[3], [["read values.yaml at the PR headto see the new affinity defaults×4", False]])
+        page.js("document.querySelector('#didSteps [data-didstep=\"0\"]').click(); 0")
+        self.assertEqual(page.js("document.querySelectorAll('#didRows .didrow.bk').length"), 1, "bookkeeping in the faint grey")
+        page.js("document.querySelector('#didSteps [data-didstep=\"2\"]').click(); 0")
+        grown = json.loads(json.dumps(lock)); grown["did"].append(["Code", "read `new.py`", "", 1])
+        page.js(f"host.innerHTML = cardSteps.running('api#158', {json.dumps(grown)}); cardSteps.bind(host, didPanel.open, didPanel.refresh); 0")
+        self.assertEqual(page.js("document.querySelectorAll('#didRows .didrow').length"), 2, "a new row shows in the open panel")
+        self.assertEqual(page.js("[...document.querySelectorAll('#didSteps .didstep')].findIndex(e => e.classList.contains('on'))"), 2,
+                         "the picked step kept")
+        page.js("didPanel.close(); host.remove(); 0")
         self.assertEqual(page.js(f"cardSteps.segments(cardSteps.parts({json.dumps(lock)}))"), '<i class="done"></i><i class="skip"></i>'
                          '<i class="now"></i><i class=""></i><i class=""></i><i class=""></i>', "a skipped step grey")
         self.assertEqual(page.js("cardSteps.segments(cardSteps.parts({step: 2, of: 6}))"), '<i class="done"></i><i class="now"></i>'
@@ -2353,25 +2369,6 @@ class Components(ReadOnly):
                            " again = cardSteps.follow(prs, cards); return [first, again, prs[0].background.progress.step,"
                            " prs[1].background.progress || null]; })()")
         self.assertEqual(followed, [True, False, 3, None], "your private reviews' cards follow the stream, once a change")
-
-    def test_what_the_review_did_wraps_only_its_what_and_why(self):
-        """Item: "What the review did: the Step column breaks one letter per line." Its header read "S/T/E/P" and each
-        step "Ti/c/k/et", every row five lines tall: every cell could break anywhere, so the table squeezed the step
-        to one letter. The step and × columns never wrap; what it did and why do."""
-        page = self.dashboard()
-        long = "fetch the parent story and every sub-task it names, then read each one in full " * 3
-        lock = {"steps": [dict(name="Ticket", what="reads the story", state="working")],
-                "did": [["Ticket", long, long, 12], ["Lock", "pr-watch bookkeeping", "to keep the lock current", 1]]}
-        lines = page.js(f"(() => {{ const d = document.createElement('div'); d.style.width = '360px';"
-                        f" document.body.append(d); d.innerHTML = cardSteps.running('api#1', {json.dumps(lock)});"
-                        " d.querySelector('.csdid').closest('details').open = true;"
-                        " const count = cell => { const r = document.createRange(); r.selectNodeContents(cell);"
-                        " return new Set([...r.getClientRects()].map(b => Math.round(b.top))).size; };"
-                        " const rows = [...d.querySelectorAll('.csdid tr')].map(tr => [...tr.cells].map(count));"
-                        " d.remove(); return rows; })()")
-        self.assertEqual([[row[0], row[-1]] for row in lines], [[1, 1]] * 3, "the step and × on one line, header too")
-        self.assertGreater(lines[1][1], 1, "what it did wraps")
-        self.assertGreater(lines[1][2], 1, "why wraps")
 
     def test_what_it_did_opens_every_step_left_and_the_picked_steps_rows_right(self):
         """Item: "A finished review is one line on its card; "What it did" opens its steps in a panel, steps left, rows

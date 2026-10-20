@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A running review's card opens "What it did" in the panel
+
+- **Changed** A review that is running now shows **What it did** at the end of its step list, like a finished one.
+  It opens the same panel, titled **What the review is doing**, on the running step. The table "What the review did ·
+  N actions" is gone from the card.
+- **Changed** The open panel adds new rows as the review runs. When the review ends, it becomes **What the review
+  did**. PR Watch's own rows stay faint.
+
 ## v1.215.2 · 2026-10-20
 
 ### The review no longer answers a handed change

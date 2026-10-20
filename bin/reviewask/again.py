@@ -8,7 +8,8 @@ collaborator, an app GitHub knows as a person) counts as asked at that head and 
 A PR's facts, as the top hands them (bin/mergefacts.py asking()): number, head, draft, reviewedBy (reviewed():
 each person's latest approval, change request or dismissed review, with its commit), sameAs (the earlier heads
 among those the head only rebased), unsure (those the compare could not tell yet: their reviewer waits for the next
-check) and openFrom (the logins with a comment on it still open, theirs not answered, not marked)."""
+check) and openFrom (the logins with a comment on it still open, theirs not answered, not marked) and commentsBehind (the
+comments were read before the PR's last update: nobody is asked this check)."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -38,11 +39,12 @@ def reviewed(latest, me):
 
 def lost(pr):
     """The logins whose review the push lost, sorted: dismissed, or given at a head that does not stand (one the
-    compare could not tell yet waits)."""
+    compare could not tell yet waits; one with no commit in the read shows no push)."""
     unsure, head = set(pr.get("unsure") or []), pr.get("head")
     return sorted({review["login"] for review in pr.get("reviewedBy") or [] if review.get("commit") != head
-                   and (review["state"] not in HOLDS or not automerge.stands(pr, review.get("commit"))
-                        and review.get("commit") not in unsure)})
+                   and (review["state"] not in HOLDS
+                        or review.get("commit") and not automerge.stands(pr, review["commit"])
+                        and review["commit"] not in unsure)})
 
 
 def to_compare(pr):
@@ -53,7 +55,10 @@ def to_compare(pr):
 
 
 def due(pr, asked):
-    """The logins to ask now: lost, not asked at this head, none of their comments still open."""
+    """The logins to ask now: lost, not asked at this head, none of their comments still open. None while the
+    comments read is older than the PR's last update (commentsBehind): theirs may not be in openFrom yet."""
+    if pr.get("commentsBehind"):
+        return []
     waiting = {login.lower() for login in pr.get("openFrom") or []}
     return [login for login in lost(pr) if login not in asked and login.lower() not in waiting]
 

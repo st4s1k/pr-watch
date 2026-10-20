@@ -24,6 +24,7 @@ const queueRow = (() => {
       const q = pr.queued;
       const kind = SHORT_PASSES[Object.keys(SHORT_PASSES).find(k => q[k])]; if (kind) parts.push(kind.queued);
       if (again) parts.push("again after the pass that runs now");
+      if (q.windowOpen) parts.push("waits for the review's window to close");
       if (q.folderBusy) parts.push(`after ${q.folderBusy.replace("#", " #")}: one at a time in its own folder`);
       if (q.planUntil) parts.push(planWait(q));
       else if (q.quietUntil) parts.push(q.pushes ? `waits until you stop pushing, until ${when(q.quietUntil)}` : `waits for its author until ${when(q.quietUntil)}`);

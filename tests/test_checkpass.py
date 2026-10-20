@@ -385,6 +385,26 @@ class Yours(Base):
                          "another's PR keeps today's verdicts")
 
 
+class Held(Base):
+
+    def listed(self, sessions):
+        from core import files
+        self.config["auto_review"] = {"enabled": True}
+        files.write_json(background.home(self.config, "queue.json"), [
+            {"repo": "api", "pr": 12, "lines": 3, "why": "auto", "at": "2026-10-20T14:36:00Z", "checks": {"head": "a"}}])
+        files.write_json(background.home(self.config, "sessions.json"), sessions)
+        with mock.patch.object(background, "active", return_value=(True, None)), \
+                mock.patch.object(prwatch, "live_claims", return_value={}):
+            return background.listing(self.config)["checks"]["api#12"]
+
+    def test_a_pass_in_line_names_the_open_review_window_it_waits_for(self):
+        window = {"repo": "api", "pr": 12, "startedAt": "2026-10-20T14:00:00Z", "passEndedAt": "2026-10-20T14:20:00Z"}
+        self.assertEqual(self.listed({"pr-watch-api-12": window}).get("windowOpen"), True)
+
+    def test_a_pass_in_line_names_no_wait_with_no_window_open(self):
+        self.assertNotIn("windowOpen", self.listed({}))
+
+
 class Due(Base):
 
     def test_a_pass_in_line_leaves_it_the_check_its_checks_go_green(self):

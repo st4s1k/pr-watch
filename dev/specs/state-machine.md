@@ -90,4 +90,9 @@ My PRs card and My tickets row show the same state name and owner ("Conflicts wi
 3. Session words through the door; then clicks (Start, Build it, Stop, Resume, the answer) with the page's version.
 4. The repair rules replace sweep, mergedend, finish and subtasks, one per release.
 5. One owner per job: the conflict and check sessions, the app's push, the new names, the reminders, the chat's Reworking and the merge hold.
+   Its goal (the maintainer, 2026-10-20, "yes"): no orders mid-session. Each session gets one job when it starts
+   (its findings and comments, a conflict, a failing check), reports facts back through the table ("fixes staged",
+   "conflicts solved"), and PR Watch moves the state, pushes, and starts the next session; no "Push now", no handed
+   command sent into a running session. Why: on 2026-10-20 most stalls of API-4664's five PRs were orders read one
+   way, a command not lent, or an old note.
 6. The PR items behind the door; the duplicate fields go.

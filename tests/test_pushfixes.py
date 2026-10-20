@@ -522,6 +522,18 @@ class Comments(Base):
         self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host)[0], 0)
         self.assertEqual(len(self.posts), 1, "posted once")
 
+    def test_a_push_that_is_not_the_offered_work_still_gets_the_replies_word(self):
+        """Seen on team-repo #108: offered at one patch, the session rebased and folded the comment fixes, the review
+        read that push (another patch id): the word to post the replies was never sent."""
+        self.fix_the_comment()
+        self.assertTrue(pushfixes.offer(self.config, "api", 199, T0))
+        fixpush.change(self.config["state_dir"], "api", 199, {"offered": "the-patch-offered-before-the-rebase"})
+        sha = self.folded()
+        self.assertTrue(self.seen(sha))
+        [reply] = [one for one in self.told() if "post-replies" in one["text"]]
+        self.assertEqual(reply["ids"], ["c5"])
+        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["sha"], sha)
+
     def test_a_reply_your_session_posted_after_the_message_is_not_posted_twice(self):
         """Item: post-replies trusted the last read, not GitHub: told to post after its push, your session had
         replied on GitHub already. post-replies reads each thread again first, posts nothing and says so."""

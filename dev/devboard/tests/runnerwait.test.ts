@@ -1,13 +1,14 @@
 // What an In flight card says with nothing in flight (hooks/runnerwait.ts): what its runner waits for in place of
 // "Nothing builds or ships now.": the ship lock, stopped and why, a pause by you or by the health check, the usage
 // gate; the line kept only when it has nothing to do. The bug runner's card says its lock waits the same way. And the
-// reader's lock wait (reader/lockwait.ts): the runner's last line, as runner/ts/hold.ts says it.
+// reader's lock wait (reader/lockwait.ts): the runner's last line, as runner/ts/hold.ts says it. The tools' card says
+// in one line why their runner builds nothing.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
-import { buildWait } from '../hooks/runnerwait.ts'
+import { buildWait, toolsWait } from '../hooks/runnerwait.ts'
 import { lockWait } from '../hooks/reader/lockwait.ts'
-import { BUGS_IDLE, BUGS_STOPPED, GATED, LOCK, LOCK_WAITS, RUNNING } from './fixtures.ts'
+import { BUGS_IDLE, BUGS_STOPPED, GATED, LOCK, LOCK_WAITS, RUNNING, TOOLS_HELD } from './fixtures.ts'
 import { board, find, must, said } from './kit.tsx'
 
 const IDLE: BoardData = { ...RUNNING, flight: null }
@@ -74,6 +75,38 @@ test("the bug runner's card says its lock wait the same way; stopped, it says on
   const stopped = must(board({ ...RUNNING, bugs: { ...BUGS_STOPPED, runner: { ...BUGS_STOPPED.runner, waits: LOCK } } }, 140), 'bug-flight')
   expect(find(stopped, 'bf-lock')).toBeUndefined()
   expect(find(must(board({ ...RUNNING, bugs: BUGS_IDLE }, 140), 'bug-flight'), 'bf-wait')).toBeDefined()   // no wait: as before
+})
+
+// The tools runner in `state`, nothing in flight
+const toolsIn = (more: Partial<NonNullable<NonNullable<BoardData['tools']>['runner']>>): BoardData =>
+  ({ ...RUNNING, tools: { ...TOOLS_HELD, flight: null, runner: { running: true, state: 'running', ...more } } })
+const toolsWords = (d: BoardData) => toolsWait(d).map((s) => [...s.segs, ...(s.end || [])].map((x) => ('t' in x ? x.t : '')).join(''))
+
+test("the tools' card, nothing in flight: why their runner builds nothing, in one line", () => {
+  const gated = toolsIn({ state: 'paused', paused: { until: '06:59', next_look: '03:55' } })
+  const card = must(board(gated, 80, { tools: true }), 'tools-flight')
+  expect(said(must(card, 'tf-gate'))).toBe('Tools runner paused by the usage gate · room about 06:59')
+  expect(find(card, 'tf-none')).toBeUndefined()
+  expect(said(must(board(gated, 60, { tools: true }), 'tf-gate'))).toMatch(/… · room about 06:59$/)   // narrow: its time whole
+  expect([
+    toolsWords(toolsIn({ state: 'paused', paused: { until: '', next_look: '03:55' } })),
+    toolsWords(toolsIn({ running: false, state: 'stopped', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } })),
+    toolsWords(toolsIn({ running: false, state: 'off' })),
+    toolsWords(toolsIn({ state: 'waiting' })),
+    toolsWords(toolsIn({ state: 'stopping' })),
+    toolsWords(toolsIn({ state: 'running' })),
+    toolsWords({ ...RUNNING, tools: { ...TOOLS_HELD, flight: null } }),               // no runner read: as before
+    toolsWords({ ...toolsIn({ state: 'paused' }), lane_pauses: { tools: '21:05' } }),  // its own Pause line says it already
+  ]).toEqual([
+    ['Tools runner paused by the usage gate'],
+    ['Tools runner stopped at 02:10: no worktree'],
+    ['Tools runner not running'],
+    ['Tools runner waiting for an item'],
+    ['Tools runner stops after this item'],
+    ['Nothing builds now.'],
+    ['Nothing builds now.'],
+    [],
+  ])
 })
 
 const at = (time: string, text: string) => '2026-10-12 ' + time + ' ' + text

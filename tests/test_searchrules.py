@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
@@ -94,7 +95,8 @@ class EverySession(unittest.TestCase):
         args, _ = self.full_review()
         self.assertEqual(args[args.index("--add-dir") + 1], self.tickets)
         gone = {"state_dir": self.state, "tickets_dir": os.path.join(self.state, "none")}
-        self.assertNotIn("--add-dir", reviewtools.launch_flags(gone), "a folder not there is not given")
+        with mock.patch.dict(os.environ, {"HOME": self.state}):          # no skills folder either
+            self.assertNotIn("--add-dir", reviewtools.launch_flags(gone), "a folder not there is not given")
 
 
 class Prompts(unittest.TestCase):

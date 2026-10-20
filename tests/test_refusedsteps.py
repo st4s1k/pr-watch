@@ -157,6 +157,13 @@ class PrivateReview(unittest.TestCase):
 
 
 class RecordFolder(unittest.TestCase):
+    def setUp(self):
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        patch = mock.patch.dict(os.environ, {"HOME": home.name})
+        patch.start()
+        self.addCleanup(patch.stop)
+
     """Seen 2026-10-07: a private recheck's `ls <state_dir>/self-review/<repo>` was refused, though it may read and
     write there. Tried in don't-ask mode with Claude Code 2.1.294: outside the session's folders even an exact
     Bash(ls <folder>) rule is refused. With the folder added (--add-dir), ls and ls -la run, and touch or a Write
@@ -188,6 +195,23 @@ class RecordFolder(unittest.TestCase):
             gone = dict(config, tickets_dir=os.path.join(state, "none"))
             self.assertEqual(selftools.launch_flags(gone, "api", background.spelled)[:3],
                              ["--add-dir", folder, "--disallowedTools"], "not there: only its record folder")
+
+
+class SkillsFolder(unittest.TestCase):
+    """Seen 2026-10-19 (v1.205.1): a private review's `grep -rn title ~/.claude/skills/ticket-workflow/SKILL.md` was
+    refused in don't-ask mode: only tickets_dir was one of its folders."""
+
+    def test_a_pass_gets_the_skills_folder_to_read_when_there_and_still_no_write_rule_for_it(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            skills = os.path.join(home, ".claude", "skills")
+            config = {"state_dir": home}
+            self.assertNotIn(skills, reviewtools.launch_flags(config), "not there: not given")
+            os.makedirs(skills)
+            self.assertEqual(reviewtools.launch_flags(config)[:2], ["--add-dir", skills])
+            flags = selftools.launch_flags(config, "api", background.spelled)
+            self.assertIn(skills, flags)
+            self.assertFalse([rule for rule in selftools.allowed_tools(config, "api", background.spelled, APP, 199)
+                              if rule.startswith("Edit(") and skills in rule], "no write rule for a skill folder")
 
 
 class FullReview(unittest.TestCase):

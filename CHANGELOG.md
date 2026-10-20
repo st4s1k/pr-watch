@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session with nothing open gives up its place
+
+- **Fixed** Auto-fix no longer refuses a stack's fourth PR while the fix sessions of the first three sit idle. A start
+  that finds all three places taken now ends one idle session with nothing left (its worktree stays) and starts.
+  Sessions in the middle of a step or with work left keep their place.
+
 ## v1.215.6 · 2026-10-21
 
 ### A PR with nothing open is not called stuck when its fix session is gone

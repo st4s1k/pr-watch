@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Merge counts an approval whose commit GitHub leaves empty
+
+- **Fixed** Merge now merges a PR whose approval GitHub's `latestReviews` lists with no commit. On the Enterprise host,
+  the card said "Approved, nothing open" over "Merge: waits for an approval" and nothing merged. The commit now
+  comes from that reviewer's newest approval in the PR's `reviews`. With no commit in either, the PR waits as before.
+
 ## v1.211.2 · 2026-10-20
 
 ### Replies are asked for after any push of the session

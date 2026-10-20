@@ -70,8 +70,9 @@ The amber is the "Not ready" word's (`dashboard/ui/mineready/`). Every theme, fr
   (state, who), and the day its history starts.
 - **To go** is worked out, not kept: the shortest way over the tables' rows from now to Merged, then Finishing and
   Done for a PR with a ticket; ties go by row order, so it is the same every time.
-- **Never a lit state the app did not go through.** A PR older than its kept history starts with one grey line,
-  "Kept from Oct 22; earlier steps were not recorded".
+- **Never a lit state the app did not go through.** When a PR's kept history starts after the PR opened, its list
+  shows one grey line at its top, "Kept from Oct 22", and nothing before it. Settled: the maintainer, 2026-10-21, "yes,
+  Kept from is fine".
 
 ## Cases
 
@@ -119,7 +120,7 @@ nothing: groom.py keeps an item pinned after a missing title where it is.)
 ## What the debate changed
 
 - The critic and the rival both found that the PR's way has no source: the PR table is drawn, never kept. Added item 1,
-  which keeps it from now on, and the "kept from" line for older PRs.
+  which keeps it from now on, and the "Kept from <day>" line for older PRs (settled).
 - Loops: one row per state with a count; a state the PR is in again is Now, never ✓.
 - Amber: also the summary's now word, the Now heading and row, the now box and its tag, the legend; dashed to-go arrows
   grey, not blue. Blue means running, links and folds only.

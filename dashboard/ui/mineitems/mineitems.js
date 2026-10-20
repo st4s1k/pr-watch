@@ -2,8 +2,8 @@
 // The maintainer, 2026-10-10: "need to improve the visual on my pr cards, hard to read, a lot of text, little
 // structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Open part
 // lists (ui/mineopen/), whoever owns it (ui/mineowners/), each in one shape whatever its kind: {kind, id (its owner's
-// key in pr.thread.owners), ref (what its row calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
-// check, check-soft, conflict), severity, title (part 4: a finding's own, at most 8 words, pr-review writes one, else
+// key in pr.thread.owners), ref (what its caret's label calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
+// check, check-soft, conflict), severity, who and words (a comment's: the row shows "lena: words"), title (part 4: a finding's own, at most 8 words, pr-review writes one, else
 // its problem's first sentence; a comment's first line; a check's name and the failing test its pass named, as "build
 // failed: TierUsageIT"; the row cuts it to one line with "…"; the opened item holds the full text), fresh (new since the last review), where, call (it
 // waits for your call), word (a settled one: what settled it), item (the finding, thread or check itself)}. KINDS lists
@@ -27,10 +27,13 @@ const mineItems = (() => {
     severity: f.severity || "", title: titleOf(f), fresh: !!pr.review.previousHead && f.since === "new",
     where: f.where || at(f.file, f.line) || "the PR", call: !f.mark && findingsUi.isCall(pr, f), word: f.mark || "", item: f});
   const NO_LINE = {conversation: "conversation", review: "a review"};   // a comment on no line: where it is
-  const comment = t => ({kind: "comment", id: t.label || t.id, ref: t.label || "comment", mark: "comment", severity: "",
-    title: `${t.by}: “${firstLine((t.comments[0] || {}).text)}”`, fresh: false, where: NO_LINE[t.kind] || at(t.path, t.line) || "the PR",
-    call: !t.mark && !t.answered && (t.said || {}).state === "your call",
-    word: teamUi.wordOf(t), item: t});                  // open as teamUi.open() counts it
+  const comment = t => {
+    const words = firstLine((t.comments[0] || {}).text);   // the row shows "lena: words"; the title keeps the quotes for a screen reader
+    return {kind: "comment", id: t.label || t.id, ref: t.label || "comment", mark: "comment", severity: "", who: t.by, words,
+      title: `${t.by}: “${words}”`, fresh: false, where: NO_LINE[t.kind] || at(t.path, t.line) || "the PR",
+      call: !t.mark && !t.answered && (t.said || {}).state === "your call",
+      word: teamUi.wordOf(t), item: t};                 // open as teamUi.open() counts it
+  };
   const change = h => ({kind: "change", id: h.id, ref: h.id, mark: "comment", severity: "", title: firstLine(h.what),
     fresh: false, where: "handed", call: false, word: h.closed || (h.done ? (h.done.pushed ? "pushed" : "done") : ""), item: h});
   const check = c => ({kind: "check", id: ownerUi.checkId(c), ref: "check", mark: c.required ? "check" : "check-soft",

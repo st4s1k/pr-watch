@@ -945,10 +945,10 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(places)[:2], [["src/retry.py:42", "src/retry.py", link], ["src/retry.py:50", "src/retry.py", link[:-2] + "50"]],
                          "where, first in each finding's row: the file's path and line, as the comments' (its row: the name alone)")
         self.assertEqual(page.js(places)[2][:2], ["tests/test_retry.py", "tests/test_retry.py"], "no line: the file alone")
-        self.assertEqual(page.js("[document.querySelector('.minecard .mpart[data-part=open] > .mpname').textContent,"
+        self.assertEqual(page.js("[document.querySelector('.minecard .mpart[data-part=open] .mohead').textContent,"
                                  " [...document.querySelectorAll('.finding > .ffold > summary')].map(e => e.textContent)]"),
-                         ["Open 2", ["The fix", "The fix"]],
-                         "the part's name, \"Open\" and the count; each fix behind a blue › with words; no fix, no fold")
+                         ["Open · 2 that block", ["The fix", "The fix"]],
+                         "the part's heading, \"Open\" and how many block; each fix behind a blue › with words; no fix, no fold")
         self.assertEqual(page.js("[...document.querySelectorAll('.finding')].map(f => [f.classList.contains('marked'),"
                                  " !!f.closest('.moitem').querySelector('.monew'), f.querySelector('[data-mark]').value])"),
                          [[False, False, ""], [False, True, ""], [True, False, "not relevant"]])
@@ -1142,8 +1142,8 @@ class Pages(unittest.TestCase):
                                  f" !== {fill}(document.querySelector('.band.mine')), {fill}(document.getElementById('mine-api-1')) !== 'rgba(0, 0, 0, 0)']"),
                          ["rgba(0, 0, 0, 0)", True, True], "the opened card's fill differs from the band's; a closed row has none")
         self.assertEqual(page.js("setMine(), (c => [...c.children].map(e => e.className))(document.getElementById('mine-api-1'))"),
-                         ["top", "mmove", "mstrip", "mparts", "cardbar"],
-                         "open: whose move, where it stands, its parts, the buttons last (mockups/mycard-rival)")
+                         ["top", "mready", "mmove", "mstrip", "mparts", "cardbar"],
+                         "open: Ready, whose move, where it stands, its parts, the buttons last (mockups/mycard-rival)")
         self.assertEqual(page.js("[...document.querySelectorAll('#mine-api-1 .mpart')].map(p => p.dataset.part)"), ["open", "review"])
         self.assertEqual(page.js("document.querySelector('#mine-api-1 .rvline .pushhint').textContent"),
                          page.js("pushNext(state.myPrs[5], 'a push')"), "the review's line says what starts the next review, no button")
@@ -1154,7 +1154,7 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js(f"{click}('#mine-api-6 .pwhat .byline')"), "a click on the row opens a folded card")
         self.assertTrue(page.js("setMine(), document.getElementById('mine-api-6').classList.contains('open')"), "kept across renders")
         self.assertEqual(page.js("(c => [...c.children].map(e => e.className))(document.getElementById('mine-api-6'))"),
-                         ["top", "mmove", "mstrip", "mparts", "cardbar"])
+                         ["top", "mready", "mmove", "mstrip", "mparts", "cardbar"])
         self.assertEqual(page.js("document.querySelector('#mine-api-6 .mfacts').textContent"), "reviewed at "
                          + page.js("state.myPrs[0].head.slice(0, 7)") + ": nothing found")
         under = ("(fold => { state.merged = Object.assign({}, state.merged, {mine: []}); if (fold) mineFold['api#6'].open = false;"
@@ -1828,8 +1828,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelectorAll('.minecard .chan, .minecard [data-chan-open], "
                                  ".minecard code:not(.waitnote code)').length"), 0,
                          "no channel box, no Open channel, no join line (the claim note's command is its own)")
-        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fsettle')].map(e => e.textContent)"),
-                         ["agreed: not a problem (IDE formatting wins)"], "the why under a finding the review marked")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard .fsettled .fhow')].map(e => e.textContent)"),
+                         ["agreed: not a problem (IDE formatting wins)"], "how a finding the review marked was settled, in the Settled part")
         page.js(f"{self.OPEN_ROW}('#finding-api-199-f2')")   # settled: its row in the settled fold
         # a reply reads as written (the maintainer, on a staged diff pasted in one: "this doesn't even fit in my screen")
         self.assertEqual(page.js("[...document.querySelectorAll('#finding-api-199-f2 .thread > .tline')]"
@@ -5503,9 +5503,9 @@ class Pages(unittest.TestCase):
     OPEN_ALL = ("document.querySelectorAll('.minecard .mofold, .minecard details.mrfold').forEach(d => d.open = true);"
                 " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Its parts.", "Open.",
-                  "Who has it.", "Settled.", "Checks.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Its parts.", "Open.", "Who has it.", "Settled.", "Checks.", "Review.",
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Open.",
+                  "Who has it.", "Settled.", "Its parts.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Open.", "Who has it.", "Settled.", "Its parts.", "Review.",
                   "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
@@ -5575,11 +5575,11 @@ class Pages(unittest.TestCase):
         self.assertEqual([parts[t] for t in ("A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.")],
                          [["top"], ["mready"], ["mmove"], ["mstrip"]],
                          "its row, then ready or not, then whose move it is, then where it stands (ui/mineready/, ui/minemove/, ui/minestrip/)")
-        self.assertEqual(parts["Its parts."], ["mpname"] * 3, "the names of the parts it has: Open, Checks, Review")
-        self.assertEqual([parts[t] for t in ("Open.", "Checks.", "Review.")], [["mpart open"], ["mpart checks"], ["mpart review"]],
-                         "then its parts, each by its name (ui/mineparts/)")
+        self.assertEqual(parts["Its parts."], ["mpname"], "the names of the parts it has: only Review here (Open and Settled have none)")
+        self.assertEqual([parts[t] for t in ("Open.", "Review.")], [["mohead"], ["mpart review"]],
+                         "Open by its heading, Review by its name (ui/mineparts/)")
         self.assertEqual([parts[t] for t in ("Who has it.", "Settled.")], [["mogh"], [""]],
-                         "inside Open: its first owner's head, then the settled line (a summary, no class; ui/mineopen/)")
+                         "inside Open: its first owner's head, then the Settled fold (a summary, no class; ui/mineopen/)")
         self.assertEqual(page.js("TOUR.find(c => c.id === 'mine').stops.find(s => s.title === 'A PR of yours.').text"),
                          "Ready, or the first thing missing and who acts. Click to open.", "the stop says the row opens")
         self.assertEqual(parts["Auto-fix."], ["fixslot"])

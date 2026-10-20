@@ -3,9 +3,8 @@
 // and the card said nothing. While one runs on a PR with nothing else open (no failed check, no call), the row's
 // words say which, "Waits for test" (two or more: "Waits for 2 checks"), with a blue mark: something moves, nobody
 // acts. Under them since when, then "then Merge merges it" when that is all Merge waits for (its line's kind
-// "checks", bin/automerge/rules.py), else "approved" when approved. Opened: one line per such check in the card's
-// Checks part, its name its Details on GitHub (mockups/cardparts), its start, "required", the checks passed. One
-// GitHub does not require changes nothing. Mockup: mockups/ci-running. The page's esc and needsYouUi; when is a prop.
+// "checks", bin/automerge/rules.py), else "approved" when approved. Opened, Ready's Checks row (ui/mineready/) names
+// it and since when. One GitHub does not require changes nothing. Mockup: mockups/ci-running. The page's esc and needsYouUi; when is a prop.
 const ciRunning = (() => {
   const runs = pr => ((pr.ci || {}).runningChecks || []).filter(c => c.required);   // the oldest first
   const names = pr => runs(pr).map(c => c.name);
@@ -30,15 +29,8 @@ const ciRunning = (() => {
     return merges(pr) ? `Merge merges it when ${listed(list)} ${one ? "passes" : "pass"}.`
       : `The ${one ? "check" : "checks"} ${listed(list)} still ${one ? "runs" : "run"}.`;
   }
-  function lines(pr, when) {                            // the opened row's lines, one per check
-    const passed = (pr.ci || {}).passed || 0;
-    const more = passed ? ` · ${passed} other ${passed === 1 ? "check" : "checks"} passed` : "";
-    return runs(pr).map(c => `<div class="cirun">${ciUi.name(c)}`
-      + `<span class="run">running${c.since ? ` since ${esc(when(c.since))}` : ""}</span><span class="m">· required${more}</span></div>`).join("");
-  }
-
   function draw(el, {pr, when}) {
-    el.innerHTML = `<div class="card"><div>${esc(sentence(pr))}</div><div>${esc(waits(pr, when))}</div>${lines(pr, when)}</div>`;
+    el.innerHTML = `<div class="card"><div>${esc(sentence(pr))}</div><div>${esc(waits(pr, when))}</div></div>`;
   }
   const check = (name, required = true) => ({name, required, since: "2026-10-08T17:24:00Z",
     url: `https://github.com/acme/api/actions/runs/1/job/${name.length}`});
@@ -49,5 +41,5 @@ const ciRunning = (() => {
     "Merge off, approved": of(null, check("test")),
     "two checks": of({kind: "checks", text: "waits for test, polaris (running since 17:24)"}, check("test"), check("polaris")),
     "a long name": of(null, check("integration-tests-against-the-staging-database-with-seed-data")),
-  }}), {over, runs, waits, sentence, lines});
+  }}), {over, runs, waits, sentence});
 })();

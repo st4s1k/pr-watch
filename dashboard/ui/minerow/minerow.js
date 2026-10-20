@@ -17,7 +17,7 @@ const mineRowUi = (() => {
     fact = s.line || fact;
     const state = prRow.why(`<span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span>`)
       + (fact ? `<div class="mwhen">${fact}</div>` : "") + call;
-    const notes = `${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}`;   // yours: no author
+    const notes = `${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}${open && pr.head ? `${sep}pushed ${esc(pr.head.slice(0, 7))}` : ""}`;   // yours: no author
     return `<div class="top">${prRow.button(pr, open)}${prRow.html(Object.assign({}, pr, {author: ""}), {kind: mark(s), state, notes, time, lead: caretUi.html(open)})}</div>`;
   }
 

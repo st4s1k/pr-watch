@@ -921,6 +921,21 @@ class Handed(Base):
         self.assertFalse(self.lent("git cherry-pick " + new), "not named")
         self.assertFalse(self.lent("git push origin main"))
 
+    def bases(self, session="s1"):
+        return guard.grown(guard.limits(["/w"], branches=[BRANCH], more=devhands.grants_path(self.config, session)))["bases"]
+
+    def test_a_handed_rebase_drops_the_guard_s_old_base_of_the_branch_and_other_hands_keep_it(self):
+        """Bug (2026-10-20): #108's push of the rebase PR Watch handed was refused for 3.5 h: "built on an older base"."""
+        old, new = "76cfc80" + "0" * 33, "e1e208d" + "0" * 33
+        self.running_session()
+        path = devhands.grants_path(self.config, "s1")
+        prwatch.write_json(path, {guard.BASES: {BRANCH: "ca4d60b" + "0" * 33, "other": "b" * 40}})
+        self.assertEqual(handchange.hand(self.config, "api", 199, "Drop the lock's timer", "", self.BY, now=T0)[0], 0)
+        self.assertEqual(self.bases(), {BRANCH: "ca4d60b" + "0" * 33, "other": "b" * 40}, "no rebase handed")
+        what = f"Rebase this branch yourself onto {new[:7]}. Run `git rebase --onto {new} {old}`."
+        self.assertEqual(handchange.hand(self.config, "api", 199, what, "", self.BY, now=T0)[0], 0)
+        self.assertEqual(self.bases(), {"other": "b" * 40})
+
     def test_a_hand_naming_a_commit_to_carry_lets_the_session_cherry_pick_that_sha(self):
         sha = "ab12cd3" + "4" * 33
         self.running_session()

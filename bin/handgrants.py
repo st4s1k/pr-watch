@@ -43,10 +43,24 @@ def grant_files(config, key):
     return list(dict.fromkeys([*glob.glob(os.path.join(config["state_dir"], devhands.GRANTS, "*.json")), *mine]))
 
 
-def grant(config, repo_name, number, what):
-    """The commands the change `what` names, lent in the PR's worktree to its sessions; how many."""
+def guard_base(config, repo_name, number, branch, base):
+    """The grants files that name what a session may do (guard.grown()) learn `base`, the commit `branch` now sits
+    on (None: the entry goes): every file in devgrants/ and the one of each started session of the PR."""
+    for path in grant_files(config, thread.key_of(repo_name, number)):
+        with files.locked(path):                       # two rebases at once each keep their branch's entry
+            data = files.read_tables(path)
+            bases = {name: sha for name, sha in data.get(guard.BASES, {}).items() if name != branch}
+            files.write_json(path, {**data, guard.BASES: {**bases, **({branch: base} if base else {})}})
+
+
+def grant(config, repo_name, number, what, branch=None):
+    """The commands the change `what` names, lent in the PR's worktree to its sessions; how many. A rebase of the
+    PR's `branch` drops the guard's base of that branch: the session's push of the rebased commit is built on the new
+    one, and PR Watch's earlier rebase must not refuse it."""
     commands = wanted(what)
     key = thread.key_of(repo_name, number)
+    if branch and any(words[1] == "rebase" for words in commands):
+        guard_base(config, repo_name, number, branch, None)
     for path in grant_files(config, key) if commands else []:
         with files.locked(path):
             data = files.read_tables(path)

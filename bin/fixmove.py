@@ -34,7 +34,6 @@ sys.path.insert(0, HERE)
 from core import files  # noqa: E402
 import devhands  # noqa: E402
 import handgrants  # noqa: E402
-from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
 from rebase import steps  # noqa: E402
@@ -64,16 +63,6 @@ PUSHED = {                                             # a push by someone else 
           "{branch} may undo that push; build on {new} first.",
 }
 TOLD = "fixmove-told.json"                              # {"<repo>#<PR>": {"head": the head a LEFT was told for}}
-
-
-def guard_base(config, repo_name, number, branch, base):
-    """The grants files that name what a session may do (guard.grown()) learn `base`, the commit `branch` now sits
-    on (None: the entry goes): every file in devgrants/ and the one of each started session of the PR."""
-    for path in handgrants.grant_files(config, thread.key_of(repo_name, number)):
-        with files.locked(path):                       # two rebases at once each keep their branch's entry
-            data = files.read_tables(path)
-            bases = {name: sha for name, sha in data.get(guard.BASES, {}).items() if name != branch}
-            files.write_json(path, {**data, guard.BASES: {**bases, **({branch: base} if base else {})}})
 
 
 def stash_name(new, why="the rebase to"):
@@ -144,11 +133,11 @@ def move(config, repo, number, result, now):
         new, repo_name = result.get("newHead"), repo["name"]
         branch = (selfreview.read(config, repo_name, number) or {}).get("branch")
         if branch and result.get("state") == "skipped":
-            guard_base(config, repo_name, number, branch, None)
+            handgrants.guard_base(config, repo_name, number, branch, None)
         if result.get("state") != "rebased" or not new or not branch:
             return
         if result.get("main"):
-            guard_base(config, repo_name, number, branch, result["main"])
+            handgrants.guard_base(config, repo_name, number, branch, result["main"])
         where = devhands.worktree_path(config, repo_name, number)
         outcome, detail = follow(where, branch, result.get("head"), new, identity(where, repo))
         if outcome:
@@ -194,7 +183,7 @@ def catch_up(config, repo, mine, now):
             told = files.read_tables(path)
             if not outcome or (outcome == LEFT and (told.get(key) or {}).get("head") == new):
                 continue
-            guard_base(config, repo_name, number, branch, new)
+            handgrants.guard_base(config, repo_name, number, branch, new)
             who = devhands.git(where, "log", "-1", "--format=%an", new).stdout.strip() or "someone"
             fields = dict(where=where, branch=branch, detail=detail, who=who, stash=stash_name(new, "the push to"))
             tell(config, repo_name, number, outcome, PUSHED[outcome].format(pr=int(number), new=new[:7], **fields),

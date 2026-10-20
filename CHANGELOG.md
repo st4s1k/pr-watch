@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A rebase handed to the fix session no longer blocks its push
+
+- **Fixed** A fix session's push of a rebase PR Watch handed it is no longer refused with "built on an older base".
+  Handing a rebase (`git rebase --onto`) now drops the guard's old base for that branch. Before, the session waited
+  hours for a move that never came.
+
 ## v1.211.0 · 2026-10-20
 
 ### A My PRs card shows its working fix session, and no longer says "ready to push" over open comments

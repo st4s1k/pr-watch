@@ -174,6 +174,43 @@ class FixSession(devstart_tests.Setup):
         with open(selfreview.record_path(self.config, "api", number), "w") as out:
             json.dump(review, out)
 
+    def end_fix_session(self, number=199):
+        """The PR's fix session started, then its window is gone: the turn records it as ended."""
+        launched = self.start_both()
+        listed = self.found
+        self.found = listed + [session("ABC-121 · Fixing #199", self.where, sid=launched[199]["session"])]
+        self.due(T0 + timedelta(minutes=1))                        # seen running
+        self.found = listed
+        self.alive.discard("pr-watch+dev-api-%d" % number)
+        self.settle(number)
+        self.due(T0 + timedelta(minutes=5))
+        self.assertEqual(devstart.read(self.config)["api#%d" % number]["state"], "ended")
+        return launched
+
+    def hand(self, at):
+        from handed import api as handed
+        return handed.add(self.config["state_dir"], "api", 199, "Rename it.", "Lena asked.", "ABC-120 · Implementing",
+                          at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+
+    def test_a_fully_automatic_prs_ended_fix_session_starts_again_when_new_work_comes(self):
+        self.end_fix_session()
+        self.assertEqual(self.due(T0 + timedelta(minutes=6)), [], "no work since it ended: nothing starts")
+        self.hand(T0 + timedelta(minutes=7))
+        self.started.clear()
+        said = self.due(T0 + timedelta(minutes=8))
+        self.assertEqual(said, ["api #199: Auto-fix starts ABC-121's session (ABC-121 · Fixing #199 ended)"])
+        self.assertEqual(self.started, [("api", 199)])
+        hands = FakeHands(alive=self.alive)
+        self.assertEqual(devstart.run(self.config, "api", 199, T0 + timedelta(minutes=8), hands),
+                         (True, "started ABC-121's session"))
+        self.assertEqual(hands.launched[0]["name"], "ABC-121 · Fixing #199")
+
+    def test_an_ended_fix_session_does_not_start_again_for_work_it_was_started_with(self):
+        self.end_fix_session()
+        self.started.clear()
+        self.assertEqual(self.due(T0 + timedelta(minutes=9)), [])
+        self.assertEqual(self.started, [])
+
     def test_with_build_by_itself_off_the_tickets_session_gets_the_findings_as_before(self):
         self.config["tickets"] = {"auto_build": False}
         review = selfreview.read(self.config, "api", 199)

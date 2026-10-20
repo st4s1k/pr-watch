@@ -50,12 +50,13 @@ const tellingUi = (() => {
       const picked = e => {
         const value = e.target.value;
         e.target.value = "";
-        if (value === "do:stop" || value === "do:again") onTell(value.slice(3), t);
+        if (/^do:(stop|again|start)$/.test(value)) onTell(value.slice(3), t);
         else if (value) onTell("switch", list.find(one => one.session === value));
       };
-      const moves = [...list.length ? [{value: "", label: "Switch to:", off: true}] : [],
+      const moves = [...t.state === "ended" ? [{value: "do:start", label: "Start a new fix session", title: "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work"}] : [],
+        ...list.length ? [{value: "", label: "Switch to:", off: true}] : [],
         ...list.map(one => ({value: one.session, label: one.name, title: hover(one)})),
-        ...list.length ? [] : [{value: "", label: "No other Claude session of yours runs", off: true}],
+        ...list.length || t.state === "ended" ? [] : [{value: "", label: "No other Claude session of yours runs", off: true}],
         ...stop ? [{value: "do:stop", label: "Stop telling", title: "pr-watch tells this session nothing more about this PR, and says so to it"}] : [],
         ...again(t) ? [{value: "do:again", label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}] : []];
       return html`<button type="button" class="ddbox plain tpick" value="" ...${dropdown.props(moves)}

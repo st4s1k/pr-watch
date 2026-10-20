@@ -1259,7 +1259,7 @@ function mineCard(pr, s = mineState(pr)) {             // the row, its words who
     queueRow.held(b) ? "paused" : b.asking ? "slow" : "") : "";
   return `<div class="card minecard s-${(moveRow || s).colour}${open ? " open" : ""}${pr.stale ? " stale" : ""}" id="mine-${esc(pr.repo)}-${pr.number}" data-key="${esc(key)}">`
     + mineRowUi.top(pr, moveRow || s, {open, fact: moveRow ? "" : esc(mineReady.row(pr, when)) || fact, call: needsYouUi.tag(pr), time: ageHtml(pr)}) + rail
-    + (open ? mineReady.line(pr) + mineMove.slot(pr) + mineStrip.html(pr) + mineParts.html(pr, s) + bar : "") + "</div>";
+    + (open ? mineReady.line(pr, when) + mineMove.slot(pr) + mineStrip.html(pr) + mineParts.html(pr, s) + bar : "") + "</div>";
 }
 function mineButton(pr, s, onBar) {                    // its card's button: Review now, Go first or Stop (the panel's row too); on the card's bar its session's own Stop
   const key = `${pr.repo}#${pr.number}`, b = pr.background, q = pr.queued, bg = state.background || {};

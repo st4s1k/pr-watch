@@ -58,15 +58,17 @@ row, its name after its switch; every phone keeps the row.
   (**Next check**, **Queue**, **Get code**, **Review**, **Result**), as in
   [Reviewing now](../cards/README.md#the-reviews-stages). Open or folded; gone when the review ends.
 - An opened card sits on a darker surface of its own, a little in from the band's sides. In it, in this order: the
-  row; **Ready.** in green, or **Not ready:** and each missing point with who acts (the seven points below); one
-  sentence that says whose move it is; where the PR stands; then its parts, each with its name in a muted
+  row; **Ready** in green or **Not ready** in amber, then one row per point (the seven points below) and an
+  **Approval** row, each with its name, mark, words and owner: a green dot done, an amber spinner while a required
+  check runs (with since when), an amber dot to act, a grey ring waiting; whose move it is, when the rows do not
+  already say it; where the PR stands; then its parts, each with its name in a muted
   column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
 - A PR is **ready** when seven things hold on its head: the private review read it and nothing of it is open or
   unpushed; every teammate comment is answered and read; every criterion of the ticket is met (out of scope does not
   count); nothing is waited for (no wait mark, the PR it builds on is merged); no question is open to anyone (the
   wait mark, for now); every required check is green and it is not behind main or in conflict; nothing waits for
-  your call. **Ready.** then adds *"· waits for an approval"* until a teammate approves; a push that dismisses an
-  approval is not a missing point.
+  your call. The **Approval** row waits for a teammate until one approves; a push that dismisses an approval is
+  not a missing point.
 - The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
   min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
   is a menu: pick another session there, or **Stop telling**. With nobody's move, it says the state: *"Approved,

@@ -1,7 +1,20 @@
-/* Ready, or what is missing (ui/mineready/mineready.js): the opened My PRs card's first line, in the text's size and
-   colour, "Ready." bold in the theme's green. No colour of its own: the theme's tokens. */
+/* Ready, or what is missing (ui/mineready/mineready.js): the opened My PRs card's first part, "Ready" bold in the
+   theme's green or "Not ready" bold in its amber, then a grid, a row per point: name, mark, words, owner. Mockup:
+   mockups/ready-lines, S3. No colour of its own: the theme's tokens. */
 @layer components {
   .mready { margin: 0 0 2px; font-size: 14.5px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; }
-  .mready .ok { color: var(--green); }
+  .mrhead { margin: 0; font-weight: 700; }
+  .mrhead .ok { color: var(--green); }
+  .mrhead .no { color: var(--amber); }
+  .mrgrid { display: grid; grid-template-columns: max-content 14px 1fr auto; column-gap: 10px; row-gap: 5px; align-items: center; margin-top: 6px; }
+  .mrname, .mrwho { color: var(--muted); }
+  .mrwho { font-size: 13px; text-align: right; white-space: nowrap; }
+  .mrmark { display: inline-flex; justify-content: center; align-items: center; }
+  .mrmark svg.spin { width: 14px; height: 14px; margin: 0; vertical-align: baseline; }
+  .mr-ok::before, .mr-act::before { content: ""; width: 8px; height: 8px; border-radius: 50%; }
+  .mr-ok::before { background: var(--green); }
+  .mr-act::before { background: var(--amber); }
+  .mr-wait::before { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid var(--muted); border-radius: 50%; }
+  .mr-run { color: var(--amber); }
   .mineready-frame { padding: var(--space-s) var(--space-m); }
 }

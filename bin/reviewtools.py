@@ -40,13 +40,14 @@ def denied_tools():
 
 def launch_flags(config):
     """Claude Code's flags of a session with this list, after it, at its start and when reopened: the review record
-    folder (tickets_dir), when there, as one of its folders, so a grep or find there runs (outside them don't-ask mode
-    refuses even a read-only command, whatever the list says), then its denied_tools()."""
+    folder (tickets_dir) and the skills' folder, when there, as its folders, so a grep or find there runs (outside
+    them don't-ask mode refuses even a read-only command, whatever the list says), then its denied_tools()."""
     return records_folder(config) + ["--disallowedTools", *denied_tools()]
 
 
 def records_folder(config):
-    """["--add-dir", tickets_dir] when that folder is there, else []: a session's own folder for its reads of the
-    ticket, the public review's and a private pass's (bin/selfreview.py)."""
-    records = config.get("tickets_dir") or ""
-    return ["--add-dir", records] if os.path.isdir(records) else []
+    """["--add-dir", folder] for each read-only folder that is there: tickets_dir (a session's own folder for its reads
+    of the ticket, the public review's and a private pass's: bin/selfreview.py) and ~/.claude/skills (a grep of a
+    skill's file). Writes stay with allowed_tools(): only tickets_dir and the session's own folder."""
+    folders = [config.get("tickets_dir") or "", os.path.join(os.path.expanduser("~"), ".claude", "skills")]
+    return [flag for folder in folders if os.path.isdir(folder) for flag in ("--add-dir", folder)]

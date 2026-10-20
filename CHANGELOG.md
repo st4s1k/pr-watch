@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A private review can search the skills' files with grep, rg and find
+
+- **Fixed** A private review's `grep` of a skill file, such as `~/.claude/skills/ticket-workflow/SKILL.md`, is no longer
+  refused. `~/.claude/skills` is now one of the folders every review and private pass may read, when it exists.
+- **Changed** Writing stays only in the review records folder and the session's own folder. No rule lets a pass edit a skill.
+
 ## v1.215.4 · 2026-10-21
 
 ### Auto-rebase waits for a fix session's unpushed move

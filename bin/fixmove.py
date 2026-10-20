@@ -108,7 +108,8 @@ def follow(where, branch, old, new, env, why="the rebase to"):
     head = run("rev-parse", "HEAD").stdout.strip()
     if head == new:
         return "", ""
-    if head != old and (old or run("merge-base", "--is-ancestor", head, new).returncode != 0):
+    same_patch = run("rev-parse", f"{head}^{{tree}}").stdout == run("rev-parse", f"{new}^{{tree}}").stdout
+    if head != old and not same_patch and (old or run("merge-base", "--is-ancestor", head, new).returncode != 0):
         return LEFT, "it has commits not on GitHub"
     stashed, saved = bool(run("status", "--porcelain", "--untracked-files=no").stdout.strip()), ""
     if stashed:
@@ -184,7 +185,9 @@ def catch_up(config, repo, mine, now):
             where = devhands.worktree_path(config, repo_name, number)
             if not (new and branch and os.path.exists(os.path.join(where, ".git"))):
                 continue
-            devhands.git(where, "fetch", "--quiet", "origin", branch)
+            fetched = devhands.git(where, "fetch", "--quiet", "origin", branch)
+            if fetched.returncode == 0:                # the cards can hold a head older than the branch's (a rebase just pushed)
+                new = devhands.git(where, "rev-parse", "FETCH_HEAD").stdout.strip() or new
             env = identity(where, repo)
             outcome, detail = follow(where, branch, None, new, env, "the push to")
             key = f"{repo_name}#{int(number)}"

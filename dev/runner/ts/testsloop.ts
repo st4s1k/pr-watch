@@ -63,11 +63,7 @@ export function testsLook(w: TestsJobWorld, told = new Set<string>()): 'stopped'
     return 'nap'
   }
   w.testsJob('failed', tag, '')
-  const newest = w.newestTag()                      // a newer release came out meanwhile, maybe with the fix: its run
-  if (newest !== tag) {                             // decides, its changed files counted from before this one's
-    w.say(`tests ${tag}: failed; ${newest} is out already: its run queues what still fails`)
-    return 'nap'
-  }
+  // queued whatever is newest: the next run counts from here, so a failure in untouched code is never seen again
   queueBugs(w, tag, ran.log, ran.failed)
   w.counted(tag)
   return 'nap'

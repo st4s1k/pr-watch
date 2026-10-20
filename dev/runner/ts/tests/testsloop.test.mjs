@@ -1,7 +1,7 @@
 // The tests job's loop (runner/ts/testsloop.ts) on a made-up world: Stop ends it, a tag tested already or none is idle,
 // Pause holds a new tag (the tests job's own Pause too) and Resume tests the newest, a release's changed files' tests
 // (one feature's, every test but the pictures, none), the night's full suite once, a release that passed or failed
-// (its failures queued, or left to a newer release's run), a run the Mac slept through again at once, a release not
+// (its failures queued, a newer release out or not), a run the Mac slept through again at once, a release not
 // checked out (untested, tried again) or checked out once a stale lock is gone, a step after the suite that fails, a
 // nap between looks. The bash side: devboard/tests/test_testsjob.py.
 // Run by node's own test runner (devboard/check.sh runner):
@@ -192,22 +192,32 @@ test('a release that fails: what still fails alone is queued as a bug item', () 
   assert.equal(w.done, 'v1.2.0')
 })
 
-test('a newer release out while it ran: nothing queued, its run decides', () => {
+test('a newer release out while it ran: its failures are queued all the same', () => {
   const w = world({ tags: ['v1.2.0', 'v1.2.1'], runs: [FAILED, AGAIN] })
   testsLook(w)
-  assert.deepEqual(w.added, [])
-  assert.equal(w.said.at(-1), 'tests v1.2.0: failed; v1.2.1 is out already: its run queues what still fails')
-  assert.deepEqual([w.steps.at(-1), w.done], ['failed v1.2.0', 'v1.2.0'])
+  assert.deepEqual(w.added.map((i) => i.title), ['test_x.A.test_a fails on v1.2.0.'])
+  assert.deepEqual([w.steps.at(-1), w.done], ['queued v1.2.0 test_x.A.test_a', 'v1.2.0'])
 })
 
-test("the newer release's changed run counts its files from before the failed one: its failures are tested again", () => {
-  const w = world({ tags: ['v1.2.1', 'v1.2.2', 'v1.2.2'], tested: 'v1.2.0', base: 'v1.2.0', runs: [FAILED, AGAIN] })
-  testsLook(w)                                      // v1.2.1 fails, v1.2.2 is out: put off
-  assert.deepEqual([w.done, w.from], ['v1.2.1', 'v1.2.0'])
+test('the same test failing in a second run is queued once', () => {
+  const w = world({ tags: ['v1.2.0', 'v1.2.1'], runs: [FAILED, AGAIN] })
   testsLook(w)
-  assert.deepEqual(w.since, ['v1.2.0', 'c0ffee0v1.2.2'])
+  const queued = w.added[0]
+  const again = world({ runs: [FAILED, AGAIN] })
+  again.queue = () => queued.text                   // the first run's item is in the queue
+  testsLook(again)
+  assert.deepEqual(again.added, [])
+  assert.equal(again.said.at(-1), '  tests v1.2.0: test_x.A.test_a already queued')
+})
+
+test("the newer release's changed run counts its files from the failed one: its failures are queued already", () => {
+  const w = world({ tags: ['v1.2.1', 'v1.2.2', 'v1.2.2'], tested: 'v1.2.0', base: 'v1.2.0', runs: [FAILED, AGAIN] })
+  testsLook(w)                                      // v1.2.1 fails, v1.2.2 is out: queued, counted
+  assert.deepEqual([w.done, w.from], ['v1.2.1', 'v1.2.1'])
+  testsLook(w)
+  assert.deepEqual(w.since, ['v1.2.1', 'c0ffee0v1.2.2'])
   assert.equal(w.said.find((l) => l.startsWith('tests v1.2.2: ')), "tests v1.2.2: the changed files' tests (1 file since " +
-    'v1.2.0), beside the builds')
+    'v1.2.1), beside the builds')
   assert.deepEqual([w.done, w.from], ['v1.2.2', 'v1.2.2'])
   const queued = world({ tags: ['v1.2.1'], tested: 'v1.2.0', base: 'v1.2.0', runs: [FAILED, AGAIN] })
   testsLook(queued)                                 // queued as bug items: counted from it on

@@ -21,7 +21,7 @@ from typing import Any, Callable, Collection, Dict, Iterator, List, Optional, Se
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from rebase import basemerged, clone, outcome, results, stack, steps  # noqa: E402
+from rebase import basemerged, clone, held, outcome, results, stack, steps  # noqa: E402
 
 
 def on(config: Dict[str, Any]) -> bool:
@@ -84,6 +84,9 @@ def run_turn(host, config, repo, mine, candidates, stranded, base, busy, stop, r
         if replaced or not outcome.ready(host, config, repo, where, number, main, head, busy):
             continue
         if outcome.on_main(host, config, repo, where, number, main, head):
+            continue
+        if held.holds(config, repo, where, number, main, head):
+            held.record(host, config, repo, number, main, head)
             continue
         said.append(outcome.record(host, config, repo, number, head, steps.rebase_one(
             host, config, repo, where, dict(pr, number=number), base, main, review)))

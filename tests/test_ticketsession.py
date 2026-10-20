@@ -19,6 +19,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import answerclock  # noqa: E402
+from core import checkround, clock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import devsession  # noqa: E402
 import devtell  # noqa: E402
@@ -130,9 +131,10 @@ class TicketSession(Fixture, unittest.TestCase):
         self.assertEqual(ticketroot.story(self.config, "ABC-999", T0), "ABC-999")
         self.assertEqual(ticketroot.read(self.config), {}, "nothing kept: the folder may get it later")
 
-    def test_with_a_jira_site_a_key_found_nowhere_is_asked_once_per_hour_and_its_answer_kept(self):
+    def test_with_a_jira_site_a_key_found_nowhere_is_asked_once_per_check_and_its_answer_kept(self):
         config, asked = dict(self.config, jira_site="https://acme.atlassian.net"), []
         ask = lambda config, key: asked.append(key)   # noqa: E731
+        checkround.begin(config["state_dir"], T0.strftime(clock.STAMP))
         self.assertIsNone(ticketroot.story(config, "ABC-999", T0, ask), "no story while Jira is asked")
         self.assertIsNone(ticketroot.story(config, "ABC-999", T0 + timedelta(minutes=1), ask), "still asked")
         self.assertEqual(ticketroot.story(config, "ABC-999", T0 + timedelta(minutes=30), ask), "ABC-999",
@@ -145,9 +147,10 @@ class TicketSession(Fixture, unittest.TestCase):
         failed = lambda key: subprocess.CompletedProcess([key], 3, "", "jira-fetch: no credentials at …\n")   # noqa: E731
         self.assertIsNone(ticketroot.asked(config, "ABC-888", failed, T0), "no Jira login")
         self.assertEqual(ticketroot.story(config, "ABC-888", T0 + timedelta(minutes=59), ask), "ABC-888")
-        self.assertEqual(asked, ["ABC-999"], "not asked again within the hour")
-        self.assertIsNone(ticketroot.story(config, "ABC-888", T0 + timedelta(hours=1), ask))
-        self.assertEqual(asked, ["ABC-999", "ABC-888"], "asked again after an hour")
+        self.assertEqual(asked, ["ABC-999"], "not asked again within the same check")
+        checkround.begin(config["state_dir"], (T0 + timedelta(minutes=1)).strftime(clock.STAMP))
+        self.assertIsNone(ticketroot.story(config, "ABC-888", T0 + timedelta(minutes=1), ask))
+        self.assertEqual(asked, ["ABC-999", "ABC-888"], "asked again at the next check")
         story = os.path.join(self.config["tickets_dir"], "api", "ABC-800")
         os.makedirs(story)
         open(os.path.join(story, "ABC-888.xml"), "w").close()

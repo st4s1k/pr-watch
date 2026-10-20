@@ -13,24 +13,22 @@ What Plan leaves to you: a ticket PR Watch's session worked on before (its folde
 yours to Resume; a story whose session ended on a subtask still open, or could not start on one still To Do (Resume or
 Start it first). A story PR Watch's session holds takes its new subtasks into its waiting line, and no session. A
 session Plan started that could not start holds Plan, as the same cause would fail the next ones too: Plan tries that
-ticket again an hour later (RETRY), or at once on your Start, and goes on once it starts, leaves your open tickets, or
+ticket again at the next check, or at once on your Start, and goes on once it starts, leaves your open tickets, or
 someone else is on it. A Jira read that failed starts nothing: its rows may be old."""
 from __future__ import annotations
 
 import sys
-from datetime import timedelta
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock  # noqa: E402
+from core import checkround, clock  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.words import ordinal  # noqa: E402
 from tickets import family, flow, read, search, start, starts, storystart, who, work  # noqa: E402
 
 AUTO = start.BY_PLAN                                   # its starts' "auto" (start.STARTED)
-RETRY = timedelta(hours=1)                             # a start Plan made that failed: tried again after this
 QUEUED = "PR Watch plans it when a session is free (Sessions at once: {most})"   # a queued row's hover
-HELD = "Plan waits: the session on {key} could not start. It tries again in an hour; Start tries now"
+HELD = "Plan waits: the session on {key} could not start. It tries again at the next check; Start tries now"
 
 
 def busy(state_dir: str) -> int:
@@ -133,8 +131,8 @@ def plan(host: Host, state_dir: str, on: Callable[[dict], dict], acts: start.Act
     if not working or not usable(config, kept):
         return
     room, (story, stuck) = flow.at_once(config) - busy(state_dir), failed(state_dir, kept)
-    if stuck:                                             # the same ticket again, once its hour is over
-        if room > 0 and host.clock() >= clock.parse_stamp(stuck["at"]) + RETRY and \
+    if stuck:                                             # the same ticket again, at the next check
+        if room > 0 and checkround.due(state_dir, stuck.get("at")) and \
                 start.start(host, state_dir, on, acts, stuck["key"], auto=AUTO)[0] != 200:
             # refused (someone is on it now, or it left To Do): it holds Plan no more
             starts.settle(state_dir, story, stuck, {name: value for name, value in stuck.items() if name != "auto"})

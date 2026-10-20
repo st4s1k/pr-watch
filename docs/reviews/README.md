@@ -446,7 +446,7 @@ While a session runs, it follows the watcher live with a background monitor on `
   nothing done) when the note's first line says so, no thread of the reviewer's is open and the PR is into the
   repo's default branch (a stacked PR is never approved). Your own PRs: unchanged.
 - A step of `end-pass` that fails is one record in the Errors panel, with the PR's link and what to do. A lock it
-  could not take off is critical: a check 2 minutes later or more tries once more. A failed approval leaves the card
+  could not take off is critical: the next check tries once more. A failed approval leaves the card
   under Ready for your approval, with Approve.
 - A second session is refused (exit 3, with the holder) and skips the event.
 - A claim expires after 2 hours. `bin/watch-prs.py release <repo> <pr> <session>` drops it on a stop before the lock

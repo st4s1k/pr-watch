@@ -120,6 +120,39 @@ def placed():
     return {path: (part, item) for path, part, item in rows}
 
 
+TIMER_NAME = re.compile(r"AGAIN|RETRY")                 # a number under such a name is a wait in seconds
+TIMERS_RULE = "- **The check's interval is the only timer for remote state.**"   # DECISIONS.md: its Kept list
+
+
+def numeric(node):
+    """True for a number or arithmetic on numbers only (600, 2 * 60)."""
+    if isinstance(node, ast.Constant):
+        return isinstance(node.value, (int, float)) and not isinstance(node.value, bool)
+    if isinstance(node, ast.BinOp):
+        return numeric(node.left) and numeric(node.right)
+    return isinstance(node, ast.UnaryOp) and numeric(node.operand)
+
+
+def timers(path, text):
+    """["<path> <NAME>"]: the module-level timers of one source, a name bound to timedelta(...), or to a number
+    whose name holds AGAIN or RETRY."""
+    found = []
+    for node in ast.parse(text).body:
+        if not isinstance(node, ast.Assign):
+            continue
+        call = node.value.func if isinstance(node.value, ast.Call) else None
+        span = getattr(call, "id", None) == "timedelta" or getattr(call, "attr", None) == "timedelta"
+        found += [f"{path} {target.id}" for target in node.targets if isinstance(target, ast.Name)
+                  and (span or numeric(node.value) and TIMER_NAME.search(target.id))]
+    return found
+
+
+def timers_kept():
+    """The text of DECISIONS.md's rule on timers, from its title to the next rule."""
+    text = read("DECISIONS.md")
+    return text[text.index(TIMERS_RULE):].split("\n- **", 1)[0]
+
+
 class Ratchet(unittest.TestCase):
     """The counts of the old way only go down."""
 
@@ -428,6 +461,27 @@ def lower(raised=None):
         json.dump(kept, out, indent=2, sort_keys=True)
         out.write("\n")
     print(json.dumps(kept, indent=2, sort_keys=True))
+
+
+class NoHiddenTimers(unittest.TestCase):
+    """No timer of its own holds back a read of GitHub or Jira, or a retry: the check's interval is the only one. A
+    timer that is no such read stays, named with its why in the rule's Kept list. The maintainer (2026-10-20): "I
+    assume every remote state is updated using this check, I don't want hidden timers"."""
+
+    def test_a_planted_timer_is_named(self):
+        planted = "from datetime import timedelta\nAGAIN = timedelta(minutes=5)\nRETRY = 600\nAGAIN_TEXT = 'words'\n" \
+                  "LIMIT = 30\n"
+        self.assertEqual(timers("bin/x.py", planted), ["bin/x.py AGAIN", "bin/x.py RETRY"])
+
+    def test_every_timer_is_in_the_rule_s_kept_list(self):
+        kept = timers_kept()
+        for path in app_code():
+            for found in timers(path, read(path)):
+                name = found.rsplit(" ", 1)[1]
+                with self.subTest(timer=found):
+                    self.assertRegex(kept, rf"`{re.escape(path)}` [^\n]*\b{name}\b",
+                                     "a timer on a GitHub or Jira read: read at every check, or add it to the rule's "
+                                     "Kept list with why")
 
 
 if __name__ == "__main__":

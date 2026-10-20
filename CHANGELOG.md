@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every check reads your PRs' comments and tries failed steps again; no timer of its own
+- **Changed** Every check now reads the teammates' comments on every open PR of yours. A resolved thread shows at the
+  next check, not up to 10 min later.
+- **Changed** The comments of up to 10 PRs come in one GitHub query. For 3 PRs that is 1 query a check. Before, it
+  was 0 to 3, each PR at most every 10 min.
+- **Changed** A step that failed is tried again at the next check. Before, an Auto-fix start waited 10 min, and a
+  review lock left on a PR waited 2 min. Plan's start and Jira's answer for a ticket's story waited 1 hour.
+- **Added** A test fails on a new timer that is not in the rule's list of kept timers, each with its reason.
+
 ## v1.209.8 · 2026-10-20
 
 ### Fixed Resume on a story whose session ended

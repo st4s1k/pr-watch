@@ -1,28 +1,26 @@
-"""The reviewing locks an end-pass could not take off a PR, kept in <state_dir>/locks-left.json, and the one more
-try of each at a check of its repo (bin/watch-prs.py check), RETRY_AFTER later. Once that try takes the lock off, the
-approval of ours it took out of the count goes back (bin/passapproval.py), unless the pass's findings stood: then
-the PR's mark says it stays gone, and the card offers Approve again.
+"""The reviewing locks an end-pass could not take off a PR, kept in <state_dir>/locks-left.json, and the one more try of
+each at the next check of its repo (bin/watch-prs.py check, core/checkround.py). Once that try takes the lock off, the
+approval of ours it took out of the count goes back (bin/passapproval.py), unless the pass's findings stood: then the
+PR's mark says it stays gone, and the card offers Approve again.
 
 Why: from the error audit, a failed dismissal only printed in the session's window, and its lock held the merge with
 nothing in Errors. The review of the build that made end-pass put the approval back (2026-10-12): the one more try
 took the lock off and put nothing back, so the PR asked for a review again."""
 import os
 import sys
-from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cardread  # noqa: E402
-from core import files  # noqa: E402
+from core import checkround, files  # noqa: E402
 from core.files import locked  # noqa: E402
 import passapproval  # noqa: E402
 import prwatch  # noqa: E402
 
 PASSES = "review passes"                              # in the Errors panel
 LOCK_OFF = "Lock off: this review no longer holds the merge."
-RETRY_AFTER = timedelta(minutes=2)                     # a lock left on: its one more try, once a blip is likely over
-LOCK_LEFT_HINT = ("It may block the merge. A check from 2 min on tries once more to take it off (in Manual: Check "
-                  "now); if it stays, dismiss that review on the PR (the link), as {me}.")
+LOCK_LEFT_HINT = ("It may block the merge. The next check tries once more to take it off (in Manual: Check now); "
+                  "if it stays, dismiss that review on the PR (the link), as {me}.")
 
 
 def locks_left_path(config):
@@ -61,10 +59,10 @@ def forget(config, repo, number, only):
 
 
 def due(config, repo):
-    """{number: its entry} of the locks left on this repo's PRs whose one more try is due, taken off the list (once
-    only). A lock whose id end-pass never read waits while a pass of this Mac holds the PR (the lock on it is that
-    pass's). An entry that is not one of ours is dropped, never a broken check."""
-    path, now, found = locks_left_path(config), prwatch.clock(), {}
+    """{number: its entry} of the locks left on this repo's PRs whose one more try is due (left before this check
+    started), taken off the list (once only). A lock whose id end-pass never read waits while a pass of this Mac holds
+    the PR (the lock on it is that pass's). An entry that is not one of ours is dropped, never a broken check."""
+    path, found = locks_left_path(config), {}
     with locked(path):
         left = files.read_json(path)
         size = len(left)
@@ -75,11 +73,7 @@ def due(config, repo):
             if not (isinstance(entry, dict) and number.isdigit()):
                 del left[key]
                 continue
-            try:
-                waited = now - prwatch.parse_stamp(entry.get("at"))
-            except Exception:
-                waited = RETRY_AFTER
-            if waited < RETRY_AFTER or not entry.get("review") and \
+            if not checkround.due(config["state_dir"], entry.get("at")) or not entry.get("review") and \
                     prwatch.live_claims(config).get((repo["name"], int(number))):
                 continue
             found[int(number)] = entry
@@ -90,7 +84,7 @@ def due(config, repo):
 
 
 def retry(config, repo):
-    """The one more try of each lock end-pass left on this repo's PRs, RETRY_AFTER after it (a try that cannot reach
+    """The one more try of each lock end-pass left on this repo's PRs, at the next check (a try that cannot reach
     GitHub is not one): dismissed if it still holds the merge of an open PR, then our approval it dropped put back
     (also when it was found off: an end-pass whose dismissal landed but whose answer was lost).
     Prints nothing (the check's output is its events); says what it did in actions.log and the Errors panel. Never

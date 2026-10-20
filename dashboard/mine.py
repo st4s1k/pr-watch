@@ -19,6 +19,7 @@ import localreview  # noqa: E402
 import mergefacts  # noqa: E402
 import minereview  # noqa: E402
 import needsyou  # noqa: E402
+import ownerclash  # noqa: E402
 import owners  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
@@ -103,6 +104,7 @@ def cards(config, repos, sessions, past):
     merges = automerge.records(config["state_dir"]) if automerge.on(config) else {}
     rebased_since = automerge.compared(config["state_dir"]) if automerge.on(config) else {}   # approvals' compares
     marks = waits.read(config["state_dir"])
+    fixers, clashes = ownerclash.fix_sessions(config), []
     for repo in repos:
         records = selfreview.records(config, repo["name"])
         rebased = rebase.results(prwatch.HOST, config, repo["name"])
@@ -133,6 +135,8 @@ def cards(config, repos, sessions, past):
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
                                   (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]))
+            who = ready_owners(config, repo["name"], thread, solve, bool(push["on"]))
+            clashes += ownerclash.card_clashes(config, repo["name"], pr["number"], who["fixer"], thread, fixers)
             found.append(dict(pr, repo=repo["name"], conflict=conflict, review=record, background=running,
                               past=past(repo["name"], pr["number"]), queued=queued,
                               **shortpass.queued(sessions, key), stale=bool(repo.get("stale")),
@@ -143,8 +147,7 @@ def cards(config, repos, sessions, past):
                               rebase=rebase.result_card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               thread=thread, ready=myprs.ready(
-                                  dict(facts, current=current, callIds=[one["id"] for one in calls]), record, repo.get("branch"), stack,
-                                  ready_owners(config, repo["name"], thread, solve, bool(push["on"]))),
+                                  dict(facts, current=current, callIds=[one["id"] for one in calls]), record, repo.get("branch"), stack, who),
                               settle=pushfixes.top(debates, push, open_on_card(facts, handed_now, conflict)), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
@@ -153,6 +156,7 @@ def cards(config, repos, sessions, past):
                               solve=solve,
                               live=sessionlive.card(config, repo["name"], pr["number"], running, listed,
                                                     prwatch.clock())))
+    ownerclash.report_cards(prwatch.HOST, config, clashes, [repo["name"] for repo in repos])
     return found
 
 

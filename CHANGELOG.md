@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's states are drawn in the docs, and PR Watch logs the moves it would refuse
+- **Added** Nothing changes on your screen. The docs have a new page, `A ticket's states`, in `docs/how-it-works/ticket-states/`.
+  Its picture shows the story's session, each ticket's steps and a PR's states. The code's own tables draw it.
+- **Added** PR Watch logs each move of a ticket's step and of a story's session in `state-machine.log` in the state folder.
+  A move its table has no row for is logged as `would refuse`. Nothing is refused yet.
+- **Added** Errors shows one warning, source `state machine`, when two parts disagree about who owns a PR's next step.
+  The card may say you while the fix session runs. A handed change may name a command the session is not lent. The guard
+  may keep a base after a rebase was handed away. It clears when the parts agree.
+
 ## v1.211.3 · 2026-10-20
 
 ### Merge counts an approval whose commit GitHub leaves empty

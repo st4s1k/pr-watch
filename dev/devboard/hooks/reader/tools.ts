@@ -105,14 +105,16 @@ export function stages(now: Date, record: Record_, pausedAt: Date | null = null)
 
 // The item in flight in the shape of the runners' (In flight's), with its stage, branch and note; none once it is done
 // (live after the runners' restart: it shows under Done, toolsdone.ts; the maintainer, 2026-10-20, on one done at 00:43
-// still in flight at 03:39, "live since 00:43 · 176 min")
+// still in flight at 03:39, "live since 00:43 · 176 min"); held at Merge or Live, since when with no running counter
+// (the maintainer, 2026-10-20)
 export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | null = null): ToolsFlight | null {
   if (!record || str(record.stage) === 'done') return null
   const began = iso(record.since)
   const stage = stages(now, record, pausedAt).find((x) => x.state === 'running')
   return { item: plain(str(record.item)), size: str(record.size), kind: str(record.kind), commit: '', stages: stages(now, record, pausedAt), next: null,
     ...(pausedAt && stage ? { built: Number(stage.value) || 0 } : {}),
-    stage: str(record.stage) || 'build', since: began ? hm(began) + ' · ' + builtMinutes(now, record, str(record.stage) || 'build', record.since, undefined, pausedAt) + ' min' : '',
+    stage: str(record.stage) || 'build', since: !began ? '' : hm(began) + (!stage ? ''         // held (Merge, Live): no counter
+      : ' · ' + builtMinutes(now, record, str(record.stage) || 'build', record.since, undefined, pausedAt) + ' min'),
     note: str(record.note), branch: str(record.branch), by: str(record.by) || 'runner', link: str(record.link) }
 }
 

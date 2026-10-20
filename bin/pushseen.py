@@ -1,7 +1,8 @@
 """Auto-push's push, seen (bin/fixpush/): your session pushed the settled fixes in the PR's one commit, and the watcher
 or the card's read found the PR at a head whose change over the head reviewed is the work the review read (bin/
 localreview.py landed(): the review moved there with no new pass, a new commit on top or one folded and force-pushed
-alike). When pr-watch told your session to push that work (bin/pushfixes.py), the card says "pushed 4a1b2c3 · fixes f1,
+alike). When pr-watch told your session to push (bin/pushfixes.py; the work read may differ since,
+a rebase or a fold after the offer), the card says "pushed 4a1b2c3 · fixes f1,
 c812", each teammate's comment it fixed says "fixed, pushed 4a1b2c3", and your session is told once to post the replies
 it drafted to them, with one command (bin/postreplies.py), then to settle the threads by its own rules
 (fixpush.THREADS). Each of those threads is read again on GitHub first: one your session already replied to (it may
@@ -45,8 +46,8 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
     host, state_dir, local = host or prwatch.HOST, config["state_dir"], record.get("local") or {}
     try:
         if not pushfixes.active(config, repo_name, number) \
-                or fixpush.of(state_dir, repo_name, number).get("offered") != local.get("patch"):
-            return False
+                or not fixpush.of(state_dir, repo_name, number).get("offered"):
+            return False                                  # not told to push: the push moves the review alone
         now = now or prwatch.clock()
         comments = teamcomments.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
         changes = handed.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))

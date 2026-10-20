@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Replies are asked for after any push of the session
+- **Fixed** When the fix session pushed a commit rebased or folded after the offer, PR Watch now still tells it to post its replies. Before, they stayed unposted and the threads open.
+
 ## v1.211.1 · 2026-10-20
 
 ### A rebase handed to the fix session no longer blocks its push

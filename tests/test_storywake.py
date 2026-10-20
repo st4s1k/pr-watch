@@ -138,8 +138,15 @@ class Wake(unittest.TestCase):
         self.check([card(112)])
         self.assertEqual(self.started, [])
         self.devstart = {"fix": True, "state": "ended", "at": "t1"}
-        self.check([card(112)])
+        with mock.patch.object(storywake.devend, "left", lambda config, prs: True):
+            self.check([card(112)])
         self.assertIn("its fix session is gone", self.lines()[0])
+
+    def test_a_pr_whose_fix_session_is_gone_with_nothing_open_is_not_stuck(self):
+        self.devstart = {"fix": True, "state": "ended", "at": "t1"}
+        with mock.patch.object(storywake.devend, "left", lambda config, prs: False):
+            self.check([card(112)])
+        self.assertEqual(self.started, [])
 
     def test_a_pr_of_a_repo_no_longer_watched_is_still_told_as_gone(self):
         sent = []

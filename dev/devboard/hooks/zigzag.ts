@@ -7,14 +7,19 @@
 // off, it climbs straight on. Where it reaches 100 % is where the week runs out (weekmarks.ts), and the Day view draws
 // it in place of a straight pace (dayview.ts). While builds wait now, its first part is flat: where it ends builds go
 // on (the maintainer, 2026-10-14: "will there be a thin green line from the usage line dot to the resume line? and a
-// time estimate of how long will it take"). x in % of the week's time, y in % of the week used. Pure, no $.
-import type { At } from './chart.ts'
+// time estimate of how long will it take"). The pause and resume lines are curves (curve.ts). x in % of the week's time, y
+// in % of the week used. Pure, no $.
+import { heightAt, type At } from './chart.ts'
+import { firstX, pauseY, shapeOf } from './curve.ts'
 import { gateOf, ownMode, resumeOf } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
 
 const HOUR = 100 / 168                                 // an hour, in % of the week's time
 const IN_USE = 0.05                                    // a step that used less, in % of the week an hour, is an idle one
-const ON = 1e-6                                        // a point this near a line, in % of the week used, is on it
+const ON = 1e-7                                        // a number this near a line, in % of the week used, is on it (a search ends to 1e-9)
+const STEP = 0.5                                       // x, in % of the week's time, between the points along a curve
+const ON_LINE = 0.05                                   // a point this near the pause line, in % of the week used, is on it (the line
+// is drawn in straight bits: at its corner the chord is this far off)
 
 export type Zig = {
   rate: number                                         // the pace it climbs at, in % of the week an hour
@@ -65,24 +70,28 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
   const first = s.points[s.points.length - 1]
   if (rate == null || !first) return null
   const k = rate / HOUR                                // % used per % of time
-  const c = 100 / (100 - s.from)                       // the calendar's climb, the same way
-  const cal = (x: number) => (x - s.from) * c
-  const on = gateOf(u).on && !ownMode(u)                     // budget and rate mode: the week holds nothing (budget.ts: the builds do)
+  const sh = shapeOf(u)
   const [pause, resume] = [u.gate_points, resumeOf(u)]
+  const pauseL = (x: number) => pauseY(sh, s.from, x)                   // the pause line, and the resume line under it
+  const resumeL = (x: number) => pauseY(sh, s.from, x, pause - resume)
+  const on = gateOf(u).on && !ownMode(u)                     // budget and rate mode: the week holds nothing (budget.ts: the builds do)
   const holds = (x: number) => on && x < s.opens       // the gate holds before the week's last 12 h
+  const reaches = (line: (x: number) => number, y: number, from: number) => firstX((x) => line(x) >= y - ON, from, 100) ?? Infinity   // where a line gets to y
   let [x, y] = first
   const path: At[] = [[x, y]]
-  let held = holds(x) && (u.gate_held ? y > cal(x) + resume : y >= cal(x) + pause)
+  let held = holds(x) && (u.gate_held ? y > resumeL(x) + ON : y >= pauseL(x) - ON)
   const zig: Zig = { rate, path, out: null, meets: null, waits: held, back: null }
   for (let n = 0; n < 1000 && x < 100 && y < 100; n++) {
     if (held && holds(x)) {
-      if (resume < pause) x = Math.min(Math.max(x, s.from + (y - resume) / c), s.opens, 100)   // flat till the resume line
+      if (resume < pause) x = Math.min(reaches(resumeL, y, x), s.opens, 100)   // flat till the resume line
       else {                                           // no gap, or the resume line off: flat till the pause line, then on it
-        const flat = Math.min(Math.max(x, s.from + (y - pause) / c), s.opens, 100)
+        const flat = Math.min(reaches(pauseL, y, x), s.opens, 100)
         if (flat > x + 1e-9) path.push([(x = flat), y])  // none where it meets the line: it sits on it already
-        if (holds(x)) {
-          x = Math.min(Math.max(x, s.from + (100 - pause) / c), s.opens, 100)
-          y = Math.min(100, cal(x) + pause)
+        if (holds(x)) {                                // on it, along the curve to where it reaches 100 % or the last 12 h
+          const end = Math.min(reaches(pauseL, 100, x), s.opens, 100)
+          for (let t = x + STEP; t < end; t += STEP) path.push([t, pauseL(t)])
+          x = end
+          y = pauseL(x) >= 100 - ON ? 100 : pauseL(x)
         }
       }
       if (path[path.length - 1]![0] < x) path.push([x, y])
@@ -90,10 +99,10 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
       if (y >= 100) break
       continue
     }
-    const hit = holds(x) && k > c ? (pause - y + k * x - c * s.from) / (k - c) : Infinity   // where it meets the pause line
+    const hit = holds(x) ? firstX((t) => y + k * (t - x) >= pauseL(t) - ON, x, Math.min(s.opens, 100)) ?? Infinity : Infinity   // where it meets the pause line
     const full = x + (100 - y) / k                      // where it reaches 100 %
     const end = Math.min(full, hit >= x ? hit : Infinity, holds(x) ? s.opens : Infinity, 100)
-    y = end === full ? 100 : y + k * (end - x)
+    y = end === full ? 100 : end === hit ? pauseL(end) : y + k * (end - x)   // on the line where it meets it
     x = end
     path.push([x, y])
     if (end === hit) {
@@ -111,9 +120,8 @@ export function zigzag(s: WeekSeries, u: Usage): Zig | null {
 // ends on it. Neither chart draws that part: it only repeats the amber line, in the week's tone over it (the
 // maintainer, 2026-10-14, the resume line off: "I don't understand why are we still rendering the zig-zag with resume
 // off, it looks like a red line over the pause")
-export function rides(line: [At, At] | null, a: At, b: At) {
+export function rides(line: At[] | null, a: At, b: At) {
   if (!line) return false
-  const [[x0, y0], [x1, y1]] = line
-  const off = ([x, y]: At) => Math.abs(y - (y0 + ((x - x0) * (y1 - y0)) / (x1 - x0)))
-  return off(a) < ON && off(b) < ON
+  const off = ([x, y]: At) => Math.abs(y - heightAt(line, x))
+  return off(a) < ON_LINE && off(b) < ON_LINE
 }

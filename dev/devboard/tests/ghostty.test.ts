@@ -5,7 +5,7 @@
 import { expect, type Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import { test } from './test.ts'
-import { CELL, CHART_ROWS } from '../hooks/chart.ts'
+import { type At, CELL, CHART_ROWS, heightAt, scale } from '../hooks/chart.ts'
 import { GATE_MS } from '../hooks/gate.ts'
 import { dayRow } from '../hooks/components/WeekChart.tsx'
 import { journeyShape } from '../hooks/journey.ts'
@@ -17,7 +17,7 @@ import { filesOf } from '../hooks/reader/paths.ts'
 import { usage } from '../hooks/reader/usage.ts'
 import { drawsBlocks, drawsPictures } from '../hooks/terminal.ts'
 import { pauseLine, weekPicture, weekPixels } from '../hooks/weekchart.ts'
-import { JOURNEY, SHIPPING } from './fixtures.ts'
+import { FLAT, JOURNEY, SHIPPING } from './fixtures.ts'
 import { board, colours, findAll, fits, must, opened, pane, rgb, start, stubs, TOOLS } from './kit.tsx'
 import { fakeIo, STATE } from './world.ts'
 
@@ -25,7 +25,7 @@ const P = PALETTES.dark
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const SERIES: WeekSeries = { points: [[10, 2], [20, 10], [30, 25], [40, 44]], from: 0, opens: 92.86, days: DAYS }
 // Ahead, the card drawn at every width; the same week behind, in green
-const AHEAD: Usage = { ...SHIPPING.usage!, week: 44, calendar: 28, pace: '16 % ahead', gate_points: 25, series: SERIES }
+const AHEAD: Usage = { ...SHIPPING.usage!, ...FLAT, week: 44, calendar: 28, pace: '16 % ahead', gate_points: 25, series: SERIES }
 const BEHIND: Usage = { ...AHEAD, calendar: 50, pace: '6 % behind' }
 const chars = (cells: { 0: string }[]) => cells.map((c) => c[0]).join('')
 
@@ -153,7 +153,8 @@ test("the chart's pixels: the calendar's ends, the dot at now, clear elsewhere; 
   const src = weekPixels(SERIES, BEHIND, P, 40, CHART_ROWS)
   expect([src.width, src.height]).toEqual([40 * CELL.x, CHART_ROWS * CELL.y])
   const grey = solid(mix(P.track, P.tick, 0.45))
-  expect([pixel(src, 6, 185), pixel(src, 633, 6)]).toEqual([grey, grey])                // Monday 0 %, Monday 100 %
+  const [x30, y30] = scale(src.width, src.height, [0, 100], [0, 100])([30, 30]).map(Math.round) as [number, number]
+  expect([pixel(src, x30, y30), pixel(src, 633, 6)]).toEqual([grey, grey])              // the calendar at 30 %, its end (Monday 100 %)
   expect([pixel(src, 257, 106), pixel(src, 261, 106)]).toEqual([solid(P.success), solid(P.success)])   // now: 40 %, 44 %
   expect(pixel(src, 600, 150)[3]).toBe(0)
   const amber = (s: { rgba: string }) => {
@@ -166,10 +167,15 @@ test("the chart's pixels: the calendar's ends, the dot at now, clear elsewhere; 
   expect(amber(weekPixels(SERIES, { ...BEHIND, gate_on: false }, P, 40, CHART_ROWS))).toBe(0)
 })
 
-test('the pause line: from where the pace line starts up to the week\'s last 12 h or 100 %; none with the gate off', () => {
-  expect(pauseLine(SERIES, BEHIND)).toEqual([[0, 25], [75, 100]])                    // 100 % on Saturday
-  expect(pauseLine(SERIES, { ...BEHIND, gate_points: 5 })).toEqual([[0, 5], [92.86, 97.86]])   // the last 12 h first
-  expect(pauseLine({ ...SERIES, from: 50 }, BEHIND)).toEqual([[50, 25], [87.5, 100]])          // after a refill
+test('the pause line: a curve from where the pace line starts, up to the week\'s last 12 h or 100 %; none with the gate off', () => {
+  const ends = (line: At[] | null) => line && [line[0], line.at(-1)]
+  const flat = pauseLine(SERIES, BEHIND)!                                            // a sharp corner, 100 times the calendar's pace
+  expect(ends(flat)).toEqual([[0, 0], [75, 100]])                                    // from 0, 100 % on Saturday
+  expect([heightAt(flat, 10), heightAt(flat, 50)]).toEqual([35, 75])                 // the calendar plus 25 from the first bit on
+  const curve = pauseLine(SERIES, { ...BEHIND, gate_pause_start: undefined, gate_corner: undefined })!   // the defaults: 2, corner 1
+  expect([Math.round(heightAt(curve, 5) * 100) / 100, Math.round(heightAt(curve, 30) * 100) / 100]).toEqual([10, 54.99])   // twice the calendar, then calendar + 25 less the corner
+  expect(ends(pauseLine(SERIES, { ...BEHIND, gate_points: 5 }))).toEqual([[0, 0], [92.86, 97.86]])   // the last 12 h first
+  expect(ends(pauseLine({ ...SERIES, from: 50 }, BEHIND))).toEqual([[50, 0], [87.5, 100]])           // after a refill: from 0 there too
   expect([pauseLine(SERIES, { ...BEHIND, gate_on: false }), pauseLine(SERIES, { ...BEHIND, gate_points: 100 })]).toEqual([null, null])
 })
 

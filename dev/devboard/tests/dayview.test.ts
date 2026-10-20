@@ -12,7 +12,7 @@ import { climbRate } from '../hooks/zigzag.ts'
 import type { BoardData, Usage, WeekSeries } from '../hooks/model.ts'
 import { PALETTES } from '../hooks/palette.ts'
 import type { Seg } from '../hooks/text.ts'
-import { SHIPPING } from './fixtures.ts'
+import { FLAT, SHIPPING } from './fixtures.ts'
 import { board, face, findAll, fits, opened, pick, said, stubs } from './kit.tsx'
 
 const P = PALETTES.dark
@@ -24,7 +24,7 @@ const x = (hours: number) => hours * HOUR
 const series = (used: number[]): WeekSeries =>
   ({ points: used.map((y, k) => [x(k), y]), from: 0, opens: x(156), days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: START.toISOString() })
 // The resume line off: after the pause the zig-zag rides the pause line (its wait and go-on: the test of its own)
-const WEEK: Usage = { ...SHIPPING.usage!, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, gate_resume: false,
+const WEEK: Usage = { ...SHIPPING.usage!, ...FLAT, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, gate_resume: false,
   series: series([0, 0, 0, 1, 4, 7, 10]) }
 const dayFor = (u: Usage) => sure(dayOf(u.series!, u))
 const text = (segs: Seg[]) => segs.map((s) => ('t' in s ? s.t : '')).join('')
@@ -79,17 +79,17 @@ test("the week's tenths move the meeting time: 37.4 % meets the line 20 to 40 mi
 test('past the pause line\'s end the pace meets 100 %: a pause point over 100 %, the week\'s last 12 h', () => {
   const at = (pts: [number, number][], u: Partial<Usage> = {}) => dayFor({ ...WEEK, ...u, series: { ...WEEK.series!, points: pts.map(([h, y]) => [x(h), y]) } })
   const saturday = at([[0, 0], [124, 84], [126, 88], [128, 92]])                    // Sat 15:59, 2 % an hour; the line ended at 13:59
-  expect([saturday.pause, hm(sure(saturday.at)), saturday.low, saturday.high, saturday.line![1][0]]).toEqual([false, '20:00', 80, 100, 75])
+  expect([saturday.pause, hm(sure(saturday.at)), saturday.low, saturday.high, saturday.line!.at(-1)![0]]).toEqual([false, '20:00', 80, 100, 75])
   const sunday = at([[0, 0], [150, 90], [154, 94], [157, 97]], { gate_points: 5 })  // Sun 20:59: past 19:59, no pause
-  expect([sunday.pause, hm(sure(sunday.at)), sunday.line![1][0]]).toEqual([false, '00:00', x(156)])
+  expect([sunday.pause, hm(sure(sunday.at)), sunday.line!.at(-1)![0]]).toEqual([false, '00:00', x(156)])
   expect(text(paceSays(sunday, 80, 'warning'))).toBe("At this week's usual pace, the week runs out at about 00:00.")
   expect(text(paceSays(at([[0, 0], [154, 97], [157, 100]], { gate_on: false }), 80, 'warning'))).toBe('The week has run out.')
 })
 
-test('after a refill the day\'s lines start at it: the used, the calendar at 0 %, the pause line at the points', () => {
+test('after a refill the day\'s lines start at it: the used, the calendar and the pause line at 0 %', () => {
   const s = { ...WEEK.series!, from: 50, points: [[50, 0], [x(87), 3], [x(90), 6]] as [number, number][] }   // Thu 19:59
   const d = sure(dayOf(s, { ...WEEK, series: s }))
-  expect([d.used[0], d.calendar[0], d.line![0], d.low]).toEqual([[50, 0], [50, 0], [50, 25], 0])
+  expect([d.used[0], d.calendar[0], d.line![0], d.low]).toEqual([[50, 0], [50, 0], [50, 0], 0])
   expect([d.cross, d.pause, text(paceSays(d, 80, 'warning'))]).toEqual([null, true, "At this week's usual pace, builds do not pause before 08:00."])
 })
 

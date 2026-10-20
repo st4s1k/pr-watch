@@ -117,22 +117,28 @@ had a row of controls per setting; the gate's switch, mode dropdown, resume row 
 - The row (`components/BuildsMay.tsx`): the mark, the grey words "Builds may use", the dropdown. A card too narrow for the
   longest face beside the words (under 40 inside) puts the dropdown on the line under them, from column 2. The mark: red
   for work days and a fixed share (where builds stop, the charts' red line), amber for the calendar, blue for the
-  builds' own line (budget, rate, auto), grey for the whole week.
+  builds' own line (budget, rate, auto, auto (daily)), grey for the whole week.
 - The choice's box (`gatebox.tsx`, `bare`: no switch; the number, "%", ▲ ▼, three digits' room so nothing moves), then
   a word or two: work days "for each work day left" (0 to 20), a fixed share "kept for your own work" (0 to 100), the
   calendar "ahead at most: pause at 89 %" (0 to 50) and a second box "lower to go on: at 84 %", the 84 green (the gap,
-  up to the pause points), budget "of the week, spread evenly", rate "a day, no catching up" (0 to 100). The whole week
-  has no box, nor has auto. Under the dropdown's column in a card 60 or more inside (two columns before it, so a one-digit number sits
+  up to the pause points), then two more, "× the calendar's pace at first" (the pause line's start, 0 to 10) and "corner, sharp
+  to soft" (0 to 10); budget "of the week, spread evenly", rate "a day, no catching up" (0 to 100); auto five (the maintainer,
+  2026-10-20): "% a day at first", "% under the calendar", "corner, sharp to soft", "free from Fri" (the day, 1 to 7) and ":00 on,
+  no limit" (the hour, 0 to 23). The whole week has no box, nor has auto (daily). Under the dropdown's column in a card 60 or more inside (two columns before it, so a one-digit number sits
   right under it), else from column 2; the words wrap in what is left.
 - Then one line of what the choice does now, two spaces in, wrapped: work days "Thu, Fri left: 16 % stays yours ·
   builds stop at 84 %" (or "no work day left · builds may use it all"), a fixed share "builds stop at 80 % of the week",
   both with " · they wait now" in red once the week is past it; the calendar "pause 89 % · builds go on about Thu 06:20,
   in about 18 h" (else "on pace"); budget and rate the state and the go-on lines below; the whole week "builds never
-  wait"; auto "you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds get 5 % until Mon 08:00,
+  wait"; auto "builds' line 41.2 % now · no limit from Fri 17:00" (from then "no limit until Mon 08:00", " · they wait now" in red
+  over the line); auto (daily) "you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds get 5 % until Mon 08:00,
   evenly" (the 15 and 5 bold; with nothing left, "builds wait until Mon 08:00" in red; no pause words, no exemption).
   "no pause from Sun 20:00" stays last where the last 12 h lift the gate (calendar, budget, rate), not for the
   work days and the share, which have no such exception.
-- The menu: auto first, then the rest; each row its name and its effect now, the words the maintainer's ("keeps your
+- The charts draw the curves (`hooks/curve.ts`, the twin of `usage/curve.py`): the pause and resume lines as paths from 0, the
+  builds' line in auto as a curve to where they are free, then 100 %, auto (daily)'s as a piece for each recalculation
+  (`state/gate-pieces.json`). Shape: `mockups/usage-buildcurve`.
+- The menu: auto first, then auto (daily), then the rest; each row its name and its effect now, the words the maintainer's ("keeps your
   7.6 % a work day, the rest evenly", "they never wait", "8 % a work day: stop at
   84 % now", "20 % kept: stop at 80 % now", "40 % ahead at most: pause at 89 %", "40 % of the week, spread evenly",
   "5 % a day, no catching up"). A pick writes `"mode"`; every number stays, so a switch back finds them.

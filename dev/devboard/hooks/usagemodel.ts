@@ -6,8 +6,9 @@
 export type PaceLine = { from: string; to: string; now: string }
 
 // What builds may use (gate.json "mode"; reader/gatemode.ts): the whole week, all but the work days' share, all but a
-// fixed share, up to the calendar, their own budget, their own rate, or auto (your learned work day kept, the rest evenly)
-export type GateMode = 'whole' | 'workdays' | 'share' | 'calendar' | 'budget' | 'rate' | 'auto'
+// fixed share, up to the calendar, their own budget, their own rate, auto (a curve under the calendar, free from Fri 17:00:
+// curve.ts) or auto (daily: your learned work day kept, the rest evenly, a piece of line for each recalculation)
+export type GateMode = 'whole' | 'workdays' | 'share' | 'calendar' | 'budget' | 'rate' | 'auto' | 'auto-daily'
 
 export type Usage = {
   window: number
@@ -25,8 +26,15 @@ export type Usage = {
   gate_budget_set?: number                         // gate.json's "budget" as set, 40 by default: gate_budget only in its mode
   gate_rate_from?: number                          // the rate's day: the builds' own use at its start, % of the week (usage.py)
   gate_allowed?: number                            // the rate's line now, % of the week from that start (usage.py)
-  gate_auto_day?: number                           // auto: your learned work day, % of the week (usage.py, workday.py)
-  gate_auto_rate?: number                          // auto: the builds' rate now, % a day: what is left over the time to the reset
+  gate_auto_day?: number                           // auto (daily): your learned work day, % of the week (usage.py, workday.py)
+  gate_auto_rate?: number                          // auto (daily): the builds' rate now, % a day: what is left over the time to the reset
+  gate_start?: number                              // the curves' numbers (gate.json, curve.ts): the builds' start, % a day (5)
+  gate_under?: number                              // the builds' line under the calendar, % (5)
+  gate_pause_start?: number                        // the pause line's start, times the calendar's pace (2)
+  gate_corner?: number                             // how round the curves' corners are, % (1; 0 is sharp)
+  gate_free_day?: number                           // the builds are free from this day, 1 Monday to 7 Sunday (5), ...
+  gate_free_hour?: number                          // ... at this hour, this Mac's time (17)
+  gate_pieces?: GatePiece[]                        // auto (daily): the week's line in pieces, one per recalculation (state/gate-pieces.json)
   gate_back?: string                               // usage.py: "Thu 14:20", when the week is on pace again ('' when not ahead)
   gate_opens?: string                              // "Sun 20:00", where the week's last 12 h start: no pause from then
   gate_free?: boolean                              // in the week's last 12 h now: no pause
@@ -45,6 +53,9 @@ export type Usage = {
   pace_line?: PaceLine                             // where the calendar is 0 % and 100 %, and the read's time
   series?: WeekSeries                              // the week hour by hour, read while the pane is open
 }
+
+// One piece of auto (daily)'s line (usage/pieces.py): where it starts (ISO), its use there, % of the week, and its slope
+export type GatePiece = { at: string; y0: number; per_day: number }
 
 // The week hour by hour (usage.py --series): each point's x in % of the week's time from its start (Monday to Monday)
 // and y in % of the week used, the last one now; where the pace line starts (a refill, else 0) and the week's last

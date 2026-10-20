@@ -9,7 +9,7 @@ import { dayHm } from '../hooks/reader/clock.ts'
 import { lengths, queueCuts } from '../hooks/lists.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
 import { PALETTES } from '../hooks/palette.ts'
-import { LONG, RUNNING } from './fixtures.ts'
+import { FLAT, LONG, RUNNING } from './fixtures.ts'
 import { board, drawBoard, findAll, must, said, shownAll } from './kit.tsx'
 
 const item = (title: string, cost: number, more: Partial<QueueItem> = {}): QueueItem =>
@@ -17,7 +17,7 @@ const item = (title: string, cost: number, more: Partial<QueueItem> = {}): Queue
 // 1 M units = 1 % of the window and 0.1 % of the week; the gate off unless asked, no resume line (gate.ts: builds go on
 // at the pause line's own times)
 const usage = (window: number, week: number, more: Partial<Usage> = {}): Usage => ({ window, window_resets: '03:50', week,
-  week_resets: 'Mon 12 08:00', calendar: 50, pace: '', gate_points: 0, gate_on: false, gate_gap: 0, window_unit: 1, week_unit: 10, ...more })
+  week_resets: 'Mon 12 08:00', calendar: 50, pace: '', gate_points: 0, gate_on: false, gate_gap: 0, window_unit: 1, week_unit: 10, ...FLAT, ...more })
 const none = { queue: [], bugs: [], tools: [] }
 
 test("an item's need: its cost; the one being built its cost less what it spent, at least a quarter of it", () => {

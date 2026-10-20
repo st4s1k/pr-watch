@@ -1,5 +1,5 @@
 // A small RGBA canvas the board draws its pictures on (the Usage card's week and day, weekchart.ts, daychart.ts): a
-// line, a dashed line, an upright line, the area under a line, a block, a dot, a ring. Clear where nothing is drawn, so the
+// line, a dashed line (through points too), an upright line, the area under a line, a block, a dot, a ring. Clear where nothing is drawn, so the
 // terminal's background shows through. Pure, no $.
 import type { Rgb } from './palette.ts'
 
@@ -29,15 +29,24 @@ function spot(cv: Canvas, x: number, y: number, r: number, c: Rgb) {
   }
 }
 
-// A line `thick` pixels wide; dashed, `dash` pixels drawn then as many left out
-export function line(cv: Canvas, [x0, y0]: Point, [x1, y1]: Point, c: Rgb, thick = 1, dash = 0) {
-  const length = Math.hypot(x1 - x0, y1 - y0)
-  const steps = Math.max(1, Math.ceil(length * 2))
-  for (let s = 0; s <= steps; s++) {
-    if (dash && Math.floor((s / steps) * length / dash) % 2) continue
-    spot(cv, x0 + ((x1 - x0) * s) / steps, y0 + ((y1 - y0) * s) / steps, thick / 2, c)
-  }
+// A line through the points, `thick` pixels wide; dashed, `dash` pixels drawn then as many left out, the dashes going on
+// across the points
+export function dashed(cv: Canvas, points: Point[], c: Rgb, thick = 1, dash = 0) {
+  let walked = 0
+  points.slice(1).forEach(([x1, y1], i) => {
+    const [x0, y0] = points[i] as Point
+    const length = Math.hypot(x1 - x0, y1 - y0)
+    const steps = Math.max(1, Math.ceil(length * 2))
+    for (let s = 0; s <= steps; s++) {
+      if (dash && Math.floor((walked + (s / steps) * length) / dash) % 2) continue
+      spot(cv, x0 + ((x1 - x0) * s) / steps, y0 + ((y1 - y0) * s) / steps, thick / 2, c)
+    }
+    walked += length
+  })
 }
+
+// A line `thick` pixels wide; dashed, `dash` pixels drawn then as many left out
+export const line = (cv: Canvas, a: Point, b: Point, c: Rgb, thick = 1, dash = 0) => dashed(cv, [a, b], c, thick, dash)
 
 // Lines through every point, one after the other
 export function polyline(cv: Canvas, points: Point[], c: Rgb, thick = 1) {

@@ -2,9 +2,9 @@
 // an older board may lack is optional here.
 import type { Versions } from './models.ts'
 import type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem } from './queuemodel.ts'
-import type { GateMode, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
+import type { GateMode, GatePiece, PaceLine, Usage, WeekSeries } from './usagemodel.ts'
 
-export type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem, GateMode, PaceLine, Usage, WeekSeries }
+export type { DocsSweep, Flaky, Groom, Parked, Queue, QueueItem, GateMode, GatePiece, PaceLine, Usage, WeekSeries }
 
 export type Tone = 'success' | 'error' | 'warning' | 'permission' | 'inactive' | 'subtle' | 'inverseText'
   | 'diffAdded' | 'diffRemoved'

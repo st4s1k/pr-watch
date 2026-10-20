@@ -1,5 +1,5 @@
 // "Builds may use …" (components/BuildsMay.tsx; the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put
-// them together somehow beautifully", then "yes" to mockups/usage-onemode C): the one row and its seven choices, the menu
+// them together somehow beautifully", then "yes" to mockups/usage-onemode C): the one row and its eight choices, the menu
 // with what each does now, a pick written to gate.json with every number kept, each choice's box writing its own number,
 // the work days' now-line, the gap never over the pause points, gate.json and the board's value one for the other, and
 // the red line where builds stop.
@@ -15,12 +15,12 @@ import { CHOICE_LINE, CHOICES } from './fixtures.ts'
 import { board, face, find, findAll, GATE, has, must, opened, pick, runs, said, stubs } from './kit.tsx'
 import { count } from './pixelcount.ts'
 
-const [WHOLE, WORKDAYS, SHARE, CALENDAR, , RATE, AUTO] = CHOICES
-const NUMBERS = { budget: 40, keep: 20, keep_day: 8, rate: 5 }                  // every choice's number, as the fixtures keep them
+const [WHOLE, WORKDAYS, SHARE, CALENDAR, , RATE, DAILY, AUTO] = CHOICES
+const NUMBERS = { budget: 40, keep: 20, keep_day: 8, rate: 5, start: 5, under: 5, pause_start: 2, corner: 1, free_day: 5, free_hour: 17 }                  // every choice's number, as the fixtures keep them
 const json = (mode: GateMode) => JSON.stringify({ mode, points: 40, ...NUMBERS })
 const state = (d: typeof WHOLE) => said(must(board(d!, 100), 'u-state'))                  // one column: the line whole
 
-test('the row says "Builds may use" and the choice, its dropdown the seven choices, auto first, each with what it does now', async ($, on) => {
+test('the row says "Builds may use" and the choice, its dropdown the eight choices, auto first, each with what it does now', async ($, on) => {
   stubs(on, [CALENDAR!])
   const b = board(CALENDAR!, 140)
   expect([said(must(b, 'u-gate')), face(findAll(must(b, 'tb-u-gate-mode'), 'Button')[0]!)]).toEqual(['┇ Builds may use ', 'up to the calendar ▾'])
@@ -28,7 +28,8 @@ test('the row says "Builds may use" and the choice, its dropdown the seven choic
   await ui.press({ key: 'u-gate-mode' })
   const rows = findAll(must(((await ui.drawn()) as unknown) as never, 'dropdown'), 'Button')
   expect(rows.map((r) => String(r.props?.label).replace(/ +/g, ' ').trim())).toEqual([
-    'auto keeps your 7.6 % a work day, the rest evenly',
+    'auto 5 % a day at first, then 5 % under the calendar; no limit from Fri 17:00',
+    'auto (daily) keeps your 7.6 % a work day, the rest evenly',
     'the whole week they never wait', 'all but my work days 8 % a work day: stop at 84 % now',
     'all but a fixed share 20 % kept: stop at 80 % now', '✓ up to the calendar 40 % ahead at most: pause at 89 %',
     'their own budget 40 % of the week, spread evenly', 'their own rate 5 % a day, no catching up'])
@@ -37,7 +38,7 @@ test('the row says "Builds may use" and the choice, its dropdown the seven choic
 test('a pick writes gate.json with the mode and every number of every choice kept', async ($, on) => {
   const { calls, clock } = stubs(on, [WHOLE!])
   const ui = await opened($, 140)
-  for (const mode of ['workdays', 'share', 'budget', 'rate', 'calendar', 'auto', 'whole'] as const) {
+  for (const mode of ['workdays', 'share', 'budget', 'rate', 'calendar', 'auto', 'auto-daily', 'whole'] as const) {
     await pick(ui, 'u-gate-mode', mode)
     await clock.advance(400)
     expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', json(mode)])
@@ -56,15 +57,44 @@ for (const [mode, key, was] of [['workdays', 'keep_day', 9], ['share', 'keep', 2
     await clock.advance(400)
     const wrote = JSON.parse(calls.writes.at(-1)![1])
     expect(wrote).toEqual({ mode, points: key === 'points' ? was : 40, budget: key === 'budget' ? was : 40, keep: key === 'keep' ? was : 20,
-      keep_day: key === 'keep_day' ? was : 8, rate: key === 'rate' ? was : 5 })
+      keep_day: key === 'keep_day' ? was : 8, rate: key === 'rate' ? was : 5, start: 5, under: 5, pause_start: 2, corner: 1, free_day: 5, free_hour: 17 })
   })
 }
 
-test('the boxes of each choice: the whole week has none, the calendar two (the pause points, then the gap), the rest one', () => {
-  const boxes = (d: typeof WHOLE) => ['gate-box', 'gap-box'].filter((k) => find(must(board(d!, 140), 'w-usage'), k))
-  expect(CHOICES.map(boxes)).toEqual([[], ['gate-box'], ['gate-box'], ['gate-box', 'gap-box'], ['gate-box'], ['gate-box'], []])
+test('the boxes of each choice: the whole week and auto (daily) have none, the calendar four, auto five, the rest one', () => {
+  const keys = ['gate-box', 'gap-box', 'pstart-box', 'corner-box', 'start-box', 'under-box', 'freeday-box', 'freehour-box']
+  const boxes = (d: typeof WHOLE) => keys.filter((k) => find(must(board(d!, 140), 'w-usage'), k))
+  expect(CHOICES.map(boxes)).toEqual([[], ['gate-box'], ['gate-box'], ['gate-box', 'gap-box', 'pstart-box', 'corner-box'], ['gate-box'],
+    ['gate-box'], [], ['corner-box', 'start-box', 'under-box', 'freeday-box', 'freehour-box']])
   expect(find(must(board(CALENDAR!, 140), 'w-usage'), 'gap-box')?.props?.props).toEqual({ points: 5, on: true, max: 40, bare: true })
   expect(runs(must(board(CALENDAR!, 140), 'u-gate-gap')).at(-1)).toEqual(['84 %', 'success'])           // "lower to go on: at 84 %"
+  expect(said(must(board(CALENDAR!, 140), 'u-gate-3'))).toMatch(/× the calendar's pace at first$/)
+  expect(said(must(board(AUTO!, 140), 'u-gate-5'))).toMatch(/:00 on, no limit$/)
+})
+
+for (const [mode, box, key, was] of [['auto', 'start-box', 'start', 6], ['auto', 'under-box', 'under', 6], ['auto', 'corner-box', 'corner', 2],
+  ['auto', 'freeday-box', 'free_day', 6], ['auto', 'freehour-box', 'free_hour', 18], ['calendar', 'pstart-box', 'pause_start', 3],
+  ['calendar', 'corner-box', 'corner', 2]] as const) {
+  test(`in ${mode} the ${box} writes its own number (${key}), the others kept`, async ($, on) => {
+    const d = CHOICES.find((c) => c.usage?.gate_mode === mode)!
+    const { calls, clock } = stubs(on, [d])
+    const ui = await opened($, 140)
+    await ui.key({ key: 'up', in: box })
+    await clock.advance(400)
+    expect(JSON.parse(calls.writes.at(-1)![1])).toEqual({ mode, points: 40, ...NUMBERS, [key]: was })
+  })
+}
+
+test('the free day is never 0: its box on Monday, pressed down, writes nothing; the other days go through', async ($, on) => {
+  const { calls, clock } = stubs(on, [{ ...AUTO!, usage: { ...AUTO!.usage!, gate_free_day: 1 } }])
+  const ui = await opened($, 140)
+  await ui.key({ key: 'down', in: 'freeday-box' })
+  await clock.advance(400)
+  expect(calls.writes).toEqual([])
+  await ui.key({ key: 'up', in: 'freeday-box' })                             // 0, then 1: still Monday
+  await ui.key({ key: 'up', in: 'freeday-box' })
+  await clock.advance(400)
+  expect(JSON.parse(calls.writes.at(-1)![1])).toMatchObject({ free_day: 2 })
 })
 
 test('the gap never goes over the pause points', async ($, on) => {
@@ -89,21 +119,33 @@ test('the now-line: the work days left and where builds stop; they wait now in r
   expect(state(RATE!)).toMatch(/^ {2}builds used 2 % today · their line now: 2 % · /)
 })
 
-test('auto has no box and says what stays yours and what builds get', () => {
+test('auto (daily) has no box and says what stays yours and what builds get', () => {
   const state = (d: typeof WHOLE) => said(must(board(d!, 400), 'u-state'))                  // wide: the line whole
-  expect(state(AUTO!)).toBe('  you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds get 5 % until Mon 07:59, evenly')
-  expect(state({ ...AUTO!, usage: { ...AUTO!.usage!, gate_auto_rate: 0 } })).toBe(
+  expect(state(DAILY!)).toBe('  you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds get 5 % until Mon 07:59, evenly')
+  expect(state({ ...DAILY!, usage: { ...DAILY!.usage!, gate_auto_rate: 0 } })).toBe(
     '  you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds wait until Mon 07:59')
-  expect(runs(must(board({ ...AUTO!, usage: { ...AUTO!.usage!, gate_auto_rate: 0 } }, 400), 'u-state')).at(-1)).toEqual(['builds wait until Mon 07:59', 'error'])
-  const none = { ...AUTO!, usage: { ...AUTO!.usage!, week: 85 } }               // 85 + 15.2 kept is past 100: nothing is left
+  expect(runs(must(board({ ...DAILY!, usage: { ...DAILY!.usage!, gate_auto_rate: 0 } }, 400), 'u-state')).at(-1)).toEqual(['builds wait until Mon 07:59', 'error'])
+  const none = { ...DAILY!, usage: { ...DAILY!.usage!, week: 85 } }               // 85 + 15.2 kept is past 100: nothing is left
   expect(state(none)).toMatch(/ · builds wait until Mon 07:59$/)
-  const weekend = { ...AUTO!, usage: { ...AUTO!.usage!, gate_keep: 0, pace_line: { ...CHOICE_LINE, now: '2026-10-17T09:00:00' } } }
+  const weekend = { ...DAILY!, usage: { ...DAILY!.usage!, gate_keep: 0, pace_line: { ...CHOICE_LINE, now: '2026-10-17T09:00:00' } } }
   expect(state(weekend)).toMatch(/ · no work day left · builds get 20 % until Mon 07:59, evenly$/)
-  expect(state({ ...AUTO!, usage: { ...AUTO!.usage!, gate_auto_day: undefined } })).toMatch(/^ {2}Thu, Fri left/)
-  const waits = (u: Partial<Usage>) => gateOf({ ...AUTO!.usage!, gate_builds: 20, ...u } as Usage).waits
+  expect(state({ ...DAILY!, usage: { ...DAILY!.usage!, gate_auto_day: undefined } })).toMatch(/^ {2}Thu, Fri left/)
+  const waits = (u: Partial<Usage>) => gateOf({ ...DAILY!.usage!, gate_builds: 20, ...u } as Usage).waits
   expect([waits({ week: 50 }), waits({ week: 85 }), waits({ week: 85, gate_free: true }), waits({ week: 50, gate_builds: 30 })])
     .toEqual([false, true, true, true])                                          // past the share kept, or over their line: the last 12 h no exemption
-  expect([AUTO!.usage!.gate_mode, ['gate-box', 'gap-box'].filter((k) => find(must(board(AUTO!, 140), 'w-usage'), k))]).toEqual(['auto', []])
+  expect([DAILY!.usage!.gate_mode, ['gate-box', 'gap-box'].filter((k) => find(must(board(DAILY!, 140), 'w-usage'), k))]).toEqual(['auto-daily', []])
+})
+
+test("auto's now-line: its line now and where the builds are free; they wait in red over it; free, no limit until the reset", () => {
+  const state = (d: typeof WHOLE) => said(must(board(d!, 400), 'u-state'))
+  expect(state(AUTO!)).toBe("  builds' line 43.2 % now · no limit from Fri 17:00")                 // Thu 17:00: the calendar 48.2 % less 5
+  expect(state({ ...AUTO!, usage: { ...AUTO!.usage!, gate_free_day: 6, gate_free_hour: 9 } })).toMatch(/ · no limit from Sat 09:00$/)
+  const over = { ...AUTO!, usage: { ...AUTO!.usage!, gate_builds: 50 } }
+  expect(state(over)).toBe("  builds' line 43.2 % now · no limit from Fri 17:00 · they wait now")
+  expect(runs(must(board(over, 400), 'u-state')).at(-1)).toEqual(['they wait now', 'error'])
+  const free = { ...AUTO!, usage: { ...AUTO!.usage!, gate_builds: 50, pace_line: { ...CHOICE_LINE, now: '2026-10-16T18:00:00' } } }
+  expect(state(free)).toBe('  no limit until Mon 07:59')                                           // from Fri 17:00 the line is 100 %
+  expect(gateOf(free.usage! as Usage).waits).toBe(false)
 })
 
 test('the work days: today and each work day before the reset date; the day starts at the reset hour', () => {

@@ -66,10 +66,10 @@ Layout:
   this file): it hands its arguments to `devboard/progress.mjs`, the board's own read run by node. The readers that
   were here (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
   2026-10-07: `devboard/hooks/reader/` (below).
-- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget) and its data, `usage-*.json` (not in git).
+- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget), `curve.py` (the builds' and the pause curves), `pieces.py` (auto (daily)'s line in pieces) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
-  `gate.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
+  `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
@@ -301,20 +301,22 @@ each build's cost when it ships; a new Claude session every 2–3 queue items (l
 Builds may use (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them together somehow
 beautifully", then "yes" to `mockups/usage-onemode`; `specs/board-ghostty.md`, "Builds may use"): `"mode"` in
 `state/gate.json`, set on the Usage card's one row, "Builds may use [the whole week ▾]". Only builds wait; the
-maintainer's own sessions and PR Watch's never. Seven choices; each keeps its own numbers (`points`, `gap`, `resume`,
-`budget` 40, `keep` 20, `keep_day` 8, `rate` 5), so a switch back finds them:
+maintainer's own sessions and PR Watch's never. Eight choices; each keeps its own numbers (`points`, `gap`, `resume`,
+`budget` 40, `keep` 20, `keep_day` 8, `rate` 5, and the curves': `start` 5, `under` 5, `pause_start` 2, `corner` 1,
+`free_day` 5, `free_hour` 17), so a switch back finds them:
 
 | Choice | `mode` | A build waits while … |
 | --- | --- | --- |
-| auto | `auto` | the builds' own use is over their line of the day: from their use at the day's start up by (100 - the week then - the learned work day × the work days left) % over the time to the reset; or the week would pass 100 % less that kept share; no override and no last-12-h exemption ("builds wait until Mon 08:00" when nothing is left) |
+| auto | `auto` | the builds' own use is over their curve (`usage/curve.py`): 0 at the week's start (or a refill), climbing `start` % a day, turning into the calendar less `under` % with a rounded corner (`corner`); from `free_day` at `free_hour` (this Mac's time, Fri 17:00) to the reset the curve is 100 %, no limit; or the week would pass 100 %; no override and no last-12-h exemption |
+| auto (daily) | `auto-daily` | what auto was before the curve: the builds' own use is over their line of the day: from their use at the day's start up by (100 - the week then - the learned work day × the work days left) % over the time to the reset; or the week would pass 100 % less that kept share; no override and no last-12-h exemption ("builds wait until Mon 08:00" when nothing is left). Its line is kept in pieces: each recalculation (the day's start, or the learned work day changing mid-day) starts a piece from where the line stands then, and the line before it never moves (`usage/pieces.py`, `state/gate-pieces.json`, drawn by the charts) |
 | the whole week | `whole` | never |
 | all but my work days | `workdays` | the week, the running builds and its cost are over 100 % less `keep_day` × the work days left |
 | all but a fixed share | `share` | the same, less `keep` |
-| up to the calendar | `calendar` | the week is over the pace line plus `points`; then until it is `gap` points lower (the resume line); never in the last 12 h |
+| up to the calendar | `calendar` | the week is over the pause line: 0 at the week's start (or a refill), climbing `pause_start` times the calendar's pace, turning into the calendar plus `points` with the same `corner` (`usage/curve.py`); then until it is `gap` points lower (the resume line); never in the last 12 h |
 | their own budget | `budget` | the builds' own use is over their line: 0 at the week's start (or a refill) to `budget` at the reset; or the week would pass 100 %; never in the last 12 h |
 | their own rate | `rate` | the builds' own use is over their line of the day: from their use at the day's start (the reset's hour) up by `rate` % a day; a quiet day is not carried over; same exceptions |
 
-Auto has no number box. The work day is the maintainer's average of the last 28 whole days before today, Mon-Fri, from
+Auto has five boxes: `start`, `under`, `corner`, `free_day` (1 Monday to 7 Sunday) and `free_hour`; the calendar two more, `pause_start` and `corner`. A corner of 0 is the plain max and min. The curves' numbers are the same in `usage/curve.py` and the board's `hooks/curve.ts`, one fixture for both (`devboard/tests/curvecases.ts`). Auto (daily) has no number box. Its work day is the maintainer's average of the last 28 whole days before today, Mon-Fri, from
 their own sessions and PR Watch's (never the runners'), in % of the week; worked out once a day (`usage/workday.py`,
 kept in `usage/usage-workday.json`), `keep_day`'s 8 until there is one. A runner session whose `.txt.sid` is older than
 the runners' look-back counts as the maintainer's, so the average can come out high.

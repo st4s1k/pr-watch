@@ -7,14 +7,14 @@ import { test } from './test.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
 import { pauseLine } from '../hooks/weekchart.ts'
 import { climbRate, rides, turnOf, zigzag } from '../hooks/zigzag.ts'
-import { SHIPPING } from './fixtures.ts'
+import { FLAT, SHIPPING } from './fixtures.ts'
 
 const H = 100 / 168                                                               // an hour, in % of the week
 const near = (n: number | null | undefined) => (n == null ? n : Math.round(n * 1e4) / 1e4)
 // Every 15 minutes for 24 h: 1 % an hour, with one idle hour and one spike; then now at 30 %, the calendar at 14.3 %
 const steps = Array.from({ length: 97 }, (_, k) => [k * H / 4, k < 40 ? k / 4 : k < 44 ? 10 : k === 44 ? 13 : 13 + (k - 44) / 4] as [number, number])
 const S: WeekSeries = { points: [...steps, [24 * H + 0.01, 30]], from: 0, opens: 156 * H, days: [], start: '2026-10-12T07:59' }
-const U: Usage = { ...SHIPPING.usage!, gate_points: 20, gate_on: true, gate_gap: 5 }
+const U: Usage = { ...SHIPPING.usage!, ...FLAT, gate_points: 20, gate_on: true, gate_gap: 5 }
 
 test('the usual pace: the median of the 15-minute steps with use; an idle step, a spike or the short last one do not move it', () => {
   expect(near(climbRate(S))).toBe(1)
@@ -60,10 +60,11 @@ test('the parts that ride the pause line, both ends on it: with no gap or the re
   const s = { ...S, points: [[0, 0], [H, 2], [2 * H, 4], [24 * H, 25]] as [number, number][] }   // 2 % an hour
   const riding = (u: Usage) => {                                                  // each part of the path: on the line?
     const path = zigzag(s, u)!.path
-    return path.slice(1).map((b, i) => rides(pauseLine(s, u), path[i]!, b))
+    const parts = path.slice(1).map((b, i) => rides(pauseLine(s, u), path[i]!, b))
+    return parts.filter((v, i) => i === 0 || v !== parts[i - 1])                 // runs of the same answer as one: it rides along the curve in many bits
   }
   expect([riding({ ...U, gate_resume: false }), riding({ ...U, gate_gap: 0 })]).toEqual([[false, true], [false, true]])   // up to it, then on it
   expect(riding({ ...U, gate_resume: false, gate_points: 5 })).toEqual([false, true, false])   // flat to it, on it, up in the last 12 h
-  expect([riding(U).length > 3, riding(U).includes(true)]).toEqual([true, false])   // a gap: up, flat, up, never on it
+  expect([riding(U).includes(true), zigzag(s, U)!.path.length > 3]).toEqual([false, true])   // a gap: up, flat, up, never on it
   expect(rides(null, [0, 20], [80, 100])).toBe(false)                              // the gate off: no line
 })

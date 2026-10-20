@@ -2,17 +2,20 @@
 // together somehow beautifully", to two stacked dropdowns: "I don't understand how to use it", then "yes" to the one
 // sentence, mockups/usage-onemode C): the gate's switch, mode dropdown, resume row and keep row in one row, "┇ Builds may
 // use [the whole week ▾]". The choice's box (its number, gatebox.tsx bare: no switch) sits under it, in line with the
-// dropdown's column (a narrow card: from column 2), then one line of what it does now. Seven choices, each its menu row's
-// name and its effect from the live week: auto (the first: your learned work day kept, the rest evenly to the reset;
-// the maintainer, 2026-10-15: "yes"; no box), the whole week, all but my work days (a share kept for each work day left),
-// all but a fixed share, up to the calendar (the pause line, and its second box: where builds go on), their own budget,
+// dropdown's column (a narrow card: from column 2), then one line of what it does now. Eight choices, each its menu row's
+// name and its effect from the live week: auto (the first: the builds' curve, free from Fri 17:00, five boxes; the
+// maintainer, 2026-10-20), auto (daily: your learned work day kept, the rest evenly to the reset; 2026-10-15: "yes";
+// no box), the whole week, all but my work days (a share kept for each work day left),
+// all but a fixed share, up to the calendar (the pause line, its second box where builds go on, and the curve's two),
+// their own budget,
 // their own rate (the maintainer, 2026-10-19: "yes, speed limit, fold it in"). The mark's colour is the choice's: red
 // where builds stop for your share (the charts' keep line), warning for the calendar, blue for the builds' own line,
 // grey for the whole week. Only builds wait; your sessions and PR Watch's never.
-import { FIELD, gapOf, gateNow, gateOf, keepLine, modeNow, resumeOf, usedOf } from '../gate.ts'
+import { allowedOf, FIELD, gapOf, gateNow, gateOf, keepLine, modeNow, tenth, usedOf } from '../gate.ts'
 import { BARE } from '../gatebox.tsx'
 import type { GateMode, Usage } from '../model.ts'
 import { dayHm } from '../reader/clock.ts'
+import { resumePoint } from '../gatepause.ts'
 import { keptOf, MODES, workdayNames, workdaysLeft } from '../reader/gatemode.ts'
 import { aboutHours } from '../zigzag.ts'
 import { type ElementSeg, type TextSeg, width as textWidth, wrapSegs } from '../text.ts'
@@ -31,11 +34,16 @@ const BESIDE = 60                                       // a card this wide insi
 // a narrow card at column 2
 const startOf = (w: number) => (w >= BESIDE ? MARK + textWidth(ASK) - 2 : 2)
 
-const LABELS: Record<GateMode, string> = { auto: 'auto', whole: 'the whole week', workdays: 'all but my work days', share: 'all but a fixed share',
+const LABELS: Record<GateMode, string> = { auto: 'auto', 'auto-daily': 'auto (daily)', whole: 'the whole week', workdays: 'all but my work days', share: 'all but a fixed share',
   calendar: 'up to the calendar', budget: 'their own budget', rate: 'their own rate' }
 
 // The longest face the dropdown has ("all but a fixed share ▾"): a card too narrow for it beside "Builds may use" puts the
 // dropdown on a line of its own under it, the same for every pick
+const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']             // a day's number, 1 Monday to 7 Sunday
+
+// "Fri 17:00": where the builds are free from (gate.json's free day and hour)
+const freeWords = (u: Usage) => `${DAYS[gateNow(u).freeDay]} ${String(gateNow(u).freeHour).padStart(2, '0')}:00`
+
 const FACE_W = Math.max(...Object.values(LABELS).map((l) => textWidth(l) + 2))
 
 // What the Usage card hands over: the dropdown's pick, and when builds go on as the card reads it (Usage.tsx goOnOf)
@@ -49,17 +57,18 @@ const spanOf = (u: Usage): [Date, Date] | null => (u.pace_line ? [new Date(u.pac
 // The choice's effect now, a menu row's note (word for word the maintainer's, mockups/usage-onemode): "8 % a work day:
 // stop at 84 % now"; each from the live week, whatever the pick is
 function noteOf(mode: GateMode, u: Usage): string {
-  const { keepDay, keep, budget, rate } = gateNow(u)
+  const { keepDay, keep, budget, rate, start, under } = gateNow(u)
   const span = spanOf(u)
   const stop = (kept: number | null) => (kept != null && (mode !== 'workdays' || span) ? ': stop at ' + (100 - kept) + ' % now' : '')
   const notes: Record<GateMode, string> = {
     whole: 'they never wait',
     workdays: keepDay + ' % a work day' + stop(keptOf('workdays', keep, keepDay, span?.[0] ?? null, span?.[1] ?? null)),
     share: keep + ' % kept' + stop(keep),
-    calendar: u.gate_points + ' % ahead at most' + (u.calendar != null ? ': pause at ' + (u.calendar + u.gate_points) + ' %' : ''),
+    calendar: u.gate_points + ' % ahead at most' + (gateOf(u).pause != null ? ': pause at ' + gateOf(u).pause! + ' %' : ''),
     budget: budget + ' % of the week, spread evenly',
     rate: rate + ' % a day, no catching up',
-    auto: u.gate_auto_day != null ? 'keeps your ' + u.gate_auto_day.toFixed(1) + ' % a work day, the rest evenly' : 'learns your work day, the rest evenly',
+    auto: start + ' % a day at first, then ' + under + ' % under the calendar; no limit from ' + freeWords(u),
+    'auto-daily': u.gate_auto_day != null ? 'keeps your ' + u.gate_auto_day.toFixed(1) + ' % a work day, the rest evenly' : 'learns your work day, the rest evenly',
   }
   return notes[mode]
 }
@@ -71,7 +80,7 @@ export function modeDrop(u: Usage, onMode?: (mode: string) => void): ElementSeg 
 }
 
 // The mark's colour: the choice's (see the top)
-const MARKS: Record<GateMode, TextSeg['c']> = { auto: 'permission', whole: 'inactive', workdays: 'error', share: 'error', calendar: 'warning',
+const MARKS: Record<GateMode, TextSeg['c']> = { auto: 'permission', 'auto-daily': 'permission', whole: 'inactive', workdays: 'error', share: 'error', calendar: 'warning',
   budget: 'permission', rate: 'permission' }
 
 // A choice's box: a bare gatebox.tsx Client, the number to `max`
@@ -80,8 +89,20 @@ function boxOf(key: string, points: number, max: number): ElementSeg {
   return { element: <Client key={key} module="../gatebox.tsx" props={{ points, on: true, max, bare: true }} width={BARE} />, columns: BARE }
 }
 
-// The choice's boxes, each with its words after it: [the box, its words]; none for the whole week. The calendar has a
-// second, where builds go on after a wait ("lower to go on: at 84 %", the 84 green)
+// The curve's boxes each with its words: the pause line's start and corner (the calendar's), the builds' start, their line
+// under the calendar, the corner, and where they are free from (auto's)
+const pauseBoxes = (u: Usage): [ElementSeg, TextSeg[]][] => [
+  [boxOf('pstart-box', gateNow(u).pauseStart, 10), [grey("× the calendar's pace at first")]],
+  [boxOf('corner-box', gateNow(u).corner, 10), [grey('corner, sharp to soft')]]]
+const autoBoxes = (u: Usage): [ElementSeg, TextSeg[]][] => [
+  [boxOf('start-box', gateNow(u).start, 100), [grey('% a day at first')]],
+  [boxOf('under-box', gateNow(u).under, 100), [grey('% under the calendar')]],
+  [boxOf('corner-box', gateNow(u).corner, 10), [grey('corner, sharp to soft')]],
+  [boxOf('freeday-box', gateNow(u).freeDay, 7), [grey('free from ' + DAYS[gateNow(u).freeDay])]],
+  [boxOf('freehour-box', gateNow(u).freeHour, 23), [grey(':00 on, no limit')]]]
+
+// The choice's boxes, each with its words after it: [the box, its words]; none for the whole week and auto (daily). The
+// calendar has a second, where builds go on after a wait ("lower to go on: at 84 %", the 84 green), and the curve's two
 function boxesOf(u: Week): [ElementSeg, TextSeg[]][] {
   const pause = gateOf(u).pause
   const { keepDay, keep, budget, rate } = gateNow(u)
@@ -90,7 +111,9 @@ function boxesOf(u: Week): [ElementSeg, TextSeg[]][] {
     case 'share': return [[boxOf('gate-box', keep, FIELD.share!.max), [grey('kept for your own work')]]]
     case 'calendar': return [[boxOf('gate-box', u.gate_points, FIELD.calendar!.max), [grey('ahead at most' + (pause != null ? ': pause at ' + pause + ' %' : ''))]],
       [boxOf('gap-box', gapOf(u), u.gate_points), [grey('lower to go on' + (u.calendar != null ? ': at ' : '')),
-        ...(u.calendar != null ? [{ t: u.calendar + resumeOf(u) + ' %', c: 'success' as const }] : [])]]]
+        ...(u.calendar != null ? [{ t: Math.round(resumePoint(u, u.calendar) * 10) / 10 + ' %', c: 'success' as const }] : [])]],
+      ...pauseBoxes(u)]
+    case 'auto': return autoBoxes(u)
     case 'budget': return [[boxOf('gate-box', budget, FIELD.budget!.max), [grey('of the week, spread evenly')]]]
     case 'rate': return [[boxOf('gate-box', rate, FIELD.rate!.max), [grey('a day, no catching up')]]]
     default: return []
@@ -119,9 +142,9 @@ function workdaysSegs(u: Week): TextSeg[] {
   return [...lead, ...waiting(u)]
 }
 
-// Auto's: "you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly";
+// Auto (daily)'s: "you use about 7.6 % a work day · Thu, Fri left: 15 % stays yours · builds get 5 % until Mon 08:00, evenly";
 // with nothing left for them (or a rate of 0), "builds wait until Mon 08:00" in red
-function autoSegs(u: Week): TextSeg[] {
+function dailySegs(u: Week): TextSeg[] {
   const reset = u.pace_line ? dayHm(new Date(u.pace_line.to)) : ''
   const room = Math.max(0, 100 - usedOf(u) - (u.gate_keep ?? 0))
   const day: TextSeg[][] = u.gate_auto_day != null ? [[grey('you use about ' + u.gate_auto_day.toFixed(1) + ' % a work day')]] : []
@@ -130,6 +153,18 @@ function autoSegs(u: Week): TextSeg[] {
   const get: TextSeg[] = none ? [{ t: 'builds wait' + (reset ? ' until ' + reset : ''), c: 'error' }]
     : [grey('builds get '), bold(Math.round(room) + ' %'), grey((reset ? ' until ' + reset : '') + ', evenly')]
   return [...day, left, get].flatMap((p, i) => (i ? [grey(' · '), ...p] : p))
+}
+
+// Auto's: "builds' line 41.2 % now · no limit from Fri 17:00", in the free hours "no limit until Mon 08:00"; " · they wait
+// now" in red when they are over their line
+function autoSegs(u: Week): TextSeg[] {
+  const line = allowedOf(u)
+  const reset = u.pace_line ? ' until ' + dayHm(new Date(u.pace_line.to)) : ''
+  const parts: TextSeg[][] = [
+    ...(line != null && line < 100 ? [[grey("builds' line "), bold(tenth(line) + ' %'), grey(' now')]] : []),
+    [grey(line === 100 ? 'no limit' + reset : 'no limit from ' + freeWords(u))],
+    ...(gateOf(u).waits ? [[{ t: 'they wait now', c: 'error' as const }]] : [])]
+  return parts.flatMap((p, i) => (i ? [grey(' · '), ...p] : p))
 }
 
 // " · they wait now" once the week is past the line the share kept sets
@@ -151,12 +186,14 @@ function nowLines(u: Week, goOn: GoOn | null): TextSeg[][] {
     case 'share': return [[grey('builds stop at ' + keepLine(u) + ' % of the week'), ...waiting(u)]]
     case 'calendar': return [calendarSegs(u, goOn)]
     case 'auto': return [autoSegs(u), ...(goOn ? [goOnSegs(goOn)] : [])]
+    case 'auto-daily': return [dailySegs(u), ...(goOn ? [goOnSegs(goOn)] : [])]
     default: return [stateSegs(u), ...(goOn ? [goOnSegs(goOn)] : [])]
   }
 }
 
 // The rows: the dropdown row, the choice's boxes, the now-line(s) two spaces in. Keys: u-gate (u-gate-pick when the
-// dropdown is under it), u-gate-v, u-gate-gap, u-state, u-back
+// dropdown is under it), u-gate-v, u-gate-gap, u-gate-3 to u-gate-5, u-state, u-back
+const BOX_KEYS = ['u-gate-v', 'u-gate-gap', 'u-gate-3', 'u-gate-4', 'u-gate-5']
 export function buildsMayRows(usage: Usage, w: number, { goOn, onMode }: BuildsMayProps) {
   const u: Week = { ...usage, gate_mode: modeNow(usage) }
   const mark: TextSeg = { t: '┇ ', c: MARKS[u.gate_mode] }
@@ -164,7 +201,7 @@ export function buildsMayRows(usage: Usage, w: number, { goOn, onMode }: BuildsM
   const head = stacked ? [<Line key="u-gate" width={w} segs={[mark, grey(ASK.trimEnd())]} />,
     <Line key="u-gate-pick" width={w} segs={[grey('  '), modeDrop(u, onMode)]} />]
     : [<Line key="u-gate" width={w} segs={[mark, grey(ASK), modeDrop(u, onMode)]} />]
-  const boxes = boxesOf(u).flatMap(([box, words], i) => boxLines(['u-gate-v', 'u-gate-gap'][i]!, w, box, words))
+  const boxes = boxesOf(u).flatMap(([box, words], i) => boxLines(BOX_KEYS[i]!, w, box, words))
   const state = nowLines(u, goOn).flatMap((segs, i) => wrapSegs(segs, w - 2).map((s, j) =>
     <Line key={['u-state', 'u-back'][i] + (j ? '-' + j : '')} width={w} segs={[grey('  '), ...s]} />))
   return [...head, ...boxes, ...state]

@@ -6,7 +6,7 @@
 // their lines whatever the card draws above them.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import { CHART_ROWS, scale, sizeOf } from '../hooks/chart.ts'
+import { CHART_ROWS, heightAt, scale, sizeOf } from '../hooks/chart.ts'
 import { dayRow } from '../hooks/components/WeekChart.tsx'
 import { frame, height, inFlow, type Node } from '../hooks/layout.ts'
 import type { Usage, WeekSeries } from '../hooks/model.ts'
@@ -14,14 +14,14 @@ import { mix, PALETTES, type Rgb } from '../hooks/palette.ts'
 import { pauseLine, weekPixels } from '../hooks/weekchart.ts'
 import { catchesUp, columnOf, daysOf, goesOn, marksOf, midnights, runsOut, timeRows, type Mark } from '../hooks/weekmarks.ts'
 import { zigzag } from '../hooks/zigzag.ts'
-import { BUDGET, SHIPPING } from './fixtures.ts'
+import { BUDGET, FLAT, SHIPPING } from './fixtures.ts'
 import { count } from './pixelcount.ts'
 import { board, find, must, runs, said, shownAll } from './kit.tsx'
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 // The maintainer's board on 2026-10-14 01:28: 61.9 % used of a week from Mon 07:59, the gate at 40 points
 const TODAY: WeekSeries = { points: [[0, 0], [5, 10], [15, 40], [24.69, 61.9]], from: 0, opens: 92.86, days: DAYS, start: '2026-10-12T07:59' }
-const U: Usage = { ...SHIPPING.usage!, week: 61, calendar: 25, pace: '38 % ahead', gate_points: 40, gate_opens: 'Sun 19:59',
+const U: Usage = { ...SHIPPING.usage!, ...FLAT, week: 61, calendar: 25, pace: '38 % ahead', gate_points: 40, gate_opens: 'Sun 19:59',
   week_resets: 'Mon 19 07:59', series: TODAY }
 // The gate 2 points lower: the week runs out later (Fri 23:50), so the calendar catches up first (Fri 16:00). With U
 // it would catch up after the run-out (Fri 15:20), and is not shown
@@ -84,8 +84,9 @@ test('the card: the times above the chart, a line for each mark with a blank lin
     '', 'no pause from Sun 19:59'])
   expect(runs(must(b, 'u-out'))[0]).toEqual(['┇ ', 'error'])
   const plain = inFlow(must(board({ ...SHIPPING, usage: U }, 100), 'usage')).map(said)   // no chart: no marks' lines
-  expect(plain.slice(-6)).toEqual(['┇ Builds may use ', ' '.repeat(24) + 'ahead at most: pause at 65 %', ' '.repeat(24) + 'lower to go on: at 60 %', '  pause 65 %', '',
-    'no pause from Sun 19:59'])
+  const box = ' '.repeat(24)
+  expect(plain.slice(-8)).toEqual(['┇ Builds may use ', box + 'ahead at most: pause at 65 %', box + 'lower to go on: at 60 %', box + "× the calendar's pace at first",
+    box + 'corner, sharp to soft', '  pause 65 %', '', 'no pause from Sun 19:59'])
 })
 
 test('a catch-up after the run-out shows nowhere: no mark, white line, time, legend row or words; before it, all of them', () => {
@@ -160,7 +161,7 @@ test('no zig-zag over the pause line where it rides it (no gap, the resume line 
   const W = { ...U, gate_points: 30 }                                                // builds wait: the week's tone red
   for (const off of [{ ...W, gate_resume: false }, { ...W, gate_gap: 0 }]) {
     const z = zigzag(TODAY, off)!                                                    // flat to the pause line, then on it to 100 %
-    expect([near(z.back![0]), near(z.out), z.path.length]).toEqual([31.9, 70, 3])
+    expect([near(z.back![0]), near(z.out), z.path.length > 3]).toEqual([31.9, 70, true])   // along the curve: a point every half of a percent
     const src = weekPixels(TODAY, off, P, 96, CHART_ROWS)
     expect(inside(src, P.error, col(31.9), col(70))).toBe(0)                         // no red line over the amber one
     expect(inside(src, P.error, col(70) - 12, col(70) + 12)).toBeGreaterThan(50)    // the run-out upright
@@ -169,9 +170,8 @@ test('no zig-zag over the pause line where it rides it (no gap, the resume line 
   expect(inside(weekPixels(TODAY, W, P, 96, CHART_ROWS), P.error, col(36.9), col(70))).toBeGreaterThan(50)   // a gap: up, flat, up, as before
   const A = { ...U, gate_points: 50, gate_resume: false }                           // under the pause line, amber: up to it, then on it
   const meets = zigzag(TODAY, A)!.meets!
-  const [from, to] = pauseLine(TODAY, A)!
-  const [[x0, y0], [x1, y1]] = [at(from), at(to)]
-  const under = (x: number, y: number) => y > y0 + ((x - x0) * (y1 - y0)) / (x1 - x0) + 4   // below the pause line, off it
+  const pausePx = pauseLine(TODAY, A)!.map(at)
+  const under = (x: number, y: number) => y > heightAt(pausePx, x) + 4              // below the pause line, off it
   expect(inside(weekPixels(TODAY, A, P, 96, CHART_ROWS), P.warning, col(24.69), col(meets), under)).toBeGreaterThan(20)   // the climb
 })
 

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session's worktree on the newest commit is no longer warned
+
+- **Fixed** A fix session whose worktree is already on the PR's newest commit no longer hears "left as it is: it has
+  commits not on GitHub". After PR Watch rebased a PR, the next check used the older head and took the worktree for
+  ahead of GitHub. The check now reads the branch's head from GitHub first.
+- **Fixed** A worktree the session rebased by hand to the same change as GitHub's new head now moves to that head. It
+  was left with the same warning before.
+
 ## v1.210.0 · 2026-10-20
 
 ### Every check reads your PRs' comments and tries failed steps again; no timer of its own

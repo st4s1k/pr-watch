@@ -41,6 +41,9 @@ class Solve(unittest.TestCase):
             patcher = mock.patch.object(target, value, return_value=CONFLICT if value == "conflict_card" else {})
             patcher.start()
             self.addCleanup(patcher.stop)
+        patcher = mock.patch.object(solveconflict.solverebase, "command", return_value="")
+        self.command = patcher.start()
+        self.addCleanup(patcher.stop)
         for name, value in (("hand", hand),):
             patcher = mock.patch.object(solveconflict.handchange, name, side_effect=value)
             patcher.start()
@@ -64,6 +67,14 @@ class Solve(unittest.TestCase):
                          "pass's notes per file: src/a.py: keep both imports")
         put.assert_not_called()
         self.assertEqual(solveconflict.card(self.config, "api", PR)["at"], "2026-10-17T09:00:00Z")
+
+    def test_the_hand_names_the_exact_rebase(self):
+        self.command.return_value = "git rebase --onto 9f8e7d6c5b4a bc25d68a1b2c"
+        with self.chosen([OURS]):
+            ok, said = solveconflict.solve(self.config, "api", PR, T0, sessions=[OURS])
+        self.assertTrue(ok, said)
+        self.command.assert_called_once_with(self.config, "api", PR, "main")
+        self.assertTrue(self.hands[0].endswith(" Run exactly: git rebase --onto 9f8e7d6c5b4a bc25d68a1b2c"))
 
     def test_with_none_pr_watchs_own_session_starts(self):
         with self.chosen([]), \

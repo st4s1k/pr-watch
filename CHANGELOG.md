@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed Resume on a story whose session ended
+
+- **Fixed** Resume on a story whose session ended now brings that session back, also when every subtask already has
+  its PR. Before, API-4664 answered "has no subtask of yours to start" and its PRs' cards waited for a session nobody
+  could bring back.
+
 ## v1.209.7 · 2026-10-20
 
 ### Ask again waits for a review with no commit and for unread comments

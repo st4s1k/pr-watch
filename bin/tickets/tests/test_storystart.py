@@ -124,6 +124,19 @@ class StartAStory(Setup):
         self.assertEqual((held["key"], held["state"], held["waiting"]), ("ABC-11", "starting", ["ABC-12"]))
         self.assertTrue(kit.lines[0].startswith("ABC-11: Resume on My tickets"), kit.lines)
 
+    def test_resume_on_a_session_kept_under_the_story_s_own_key_when_every_subtask_has_its_pr(self):
+        kit = self.kit([story(), sub("ABC-11", status="In Progress", category="indeterminate"),
+                        sub("ABC-12", status="In Progress", category="indeterminate")], repos=REPOS[:1])
+        files.write_json(starts.path(self.state), {"ABC-1": {
+            "key": "ABC-1", "title": "ABC-1's title", "repo": "api", "why": pick.ONLY, "state": "ended",
+            "at": "2026-10-06T09:00:00Z", "session": "s1", "error": "its window is gone"}})
+        for key in ("ABC-11", "ABC-12"):
+            work.step(self.state, key, "plan", kit.clock())
+        self.assertEqual(self.buttons(), {"ABC-1": {"label": "Resume", "act": "start", "primary": False}})
+        self.assertEqual(self.go(kit, "ABC-1"), (200, {"ok": True}))
+        self.assertEqual(starts.kept(self.state)["ABC-1"]["state"], "starting")
+        self.assertTrue(kit.lines[0].startswith("ABC-1: Resume on My tickets"), kit.lines)
+
     def test_a_resume_refused_starts_nothing_else(self):
         kit = self.kit([story(), sub("ABC-11", status="In Progress", category="indeterminate"), sub("ABC-12")],
                        repos=REPOS[:1])

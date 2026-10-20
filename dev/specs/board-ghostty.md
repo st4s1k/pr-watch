@@ -118,13 +118,13 @@ had a row of controls per setting; the gate's switch, mode dropdown, resume row 
   longest face beside the words (under 40 inside) puts the dropdown on the line under them, from column 2. The mark: red
   for work days and a fixed share (where builds stop, the charts' red line), amber for the calendar, blue for the
   builds' own line (budget, rate, auto, auto (daily)), grey for the whole week.
-- The choice's box (`gatebox.tsx`, `bare`: no switch; the number, "%", ▲ ▼, three digits' room so nothing moves), then
+- The choice's box (`gatebox.tsx`, `bare`: no switch; the number, its unit ("%" unless said), ▲ ▼, three digits' room so nothing moves), then
   a word or two: work days "for each work day left" (0 to 20), a fixed share "kept for your own work" (0 to 100), the
   calendar "ahead at most: pause at 89 %" (0 to 50) and a second box "lower to go on: at 84 %", the 84 green (the gap,
-  up to the pause points), then two more, "× the calendar's pace at first" (the pause line's start, 0 to 10) and "corner, sharp
-  to soft" (0 to 10); budget "of the week, spread evenly", rate "a day, no catching up" (0 to 100); auto five (the maintainer,
-  2026-10-20): "% a day at first", "% under the calendar", "corner, sharp to soft", "free from Fri" (the day, 1 to 7) and ":00 on,
-  no limit" (the hour, 0 to 23). The whole week has no box, nor has auto (daily). Under the dropdown's column in a card 60 or more inside (two columns before it, so a one-digit number sits
+  up to the pause points), then two more, "2 × the calendar's pace at first" (the pause line's start, 0 to 10) and "corner: 0
+  sharp, 10 soft" (no unit, 0 to 10); budget "of the week, spread evenly", rate "a day, no catching up" (0 to 100); auto five (the maintainer,
+  2026-10-20): % "a day at first", % "under the calendar", the corner, "Fri" "builds free from this day" (the day's
+  name, 1 to 7) and "17:00" "on, no limit" (the hour, 0 to 23; the maintainer, 2026-10-20: "why is everything is percentages"). The whole week has no box, nor has auto (daily). Under the dropdown's column in a card 60 or more inside (two columns before it, so a one-digit number sits
   right under it), else from column 2; the words wrap in what is left.
 - Then one line of what the choice does now, two spaces in, wrapped: work days "Thu, Fri left: 16 % stays yours ·
   builds stop at 84 %" (or "no work day left · builds may use it all"), a fixed share "builds stop at 80 % of the week",

@@ -14,7 +14,7 @@ MOVE = re.compile(r"\bonto ([0-9a-f]{7,40})\b")        # a hand to move the bran
 def flow(state_dir, repo_name, number, head=None, since=None):
     """{"open": the changes not done yet, "fixed": the ones done on `head` (the PR's head the review read at) and not
     pushed, "unread": of those, the ones done after `since` (the review's last read of your local work) and not read: a
-    change done with no new code, or answered by the review (bin/threadreply.py), counts as read}, each a list
+    change done with no new code counts as read}, each a list
     of ids."""
     found = {"open": [], "fixed": [], "unread": []}
     for change_id, change in store.of(state_dir, repo_name, number).items():

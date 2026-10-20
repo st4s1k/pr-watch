@@ -1075,7 +1075,7 @@ class Handed(Base):
         code, said = handchange.finish(self.config, "api", 199, "h1", "the PR's description says it", here=self.clone)
         self.assertEqual((code, said), (0, f"h1: done, on the PR at {self.head[:7]} · on its My PRs card"))
 
-    def test_a_change_done_with_new_code_waits_for_the_review_and_the_review_can_answer_it(self):
+    def test_a_change_done_with_new_code_waits_for_the_review_to_read_that_code(self):
         self.settle_all()
         self.hand()
         self.write("src/db.py", DB.replace("db line 9\n", "no timer\n"))
@@ -1084,15 +1084,28 @@ class Handed(Base):
         self.assertEqual(handchange.finish(self.config, "api", 199, "h1", "no timer", now=later, here=self.clone)[0], 0)
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
                          ([], "h1 waits for the review to read the fix"))
-        code, said = threadreply.reply(self.config, "api", 199, "h1", "read it, fine", thread.REVIEW)
-        self.assertEqual(code, 0, said)
+        with mock.patch.object(prwatch, "clock", return_value=later + timedelta(minutes=1)):
+            code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
         self.assertEqual(pushready.settled(self.config, "api", 199, self.record()), (["f1", "h1"], None))
 
-    def test_only_the_review_may_name_a_handed_change_and_only_one_that_is_done(self):
+    def test_the_review_naming_a_done_handed_change_is_refused_and_nothing_is_recorded(self):
+        """Bug (2026-10-20): a handed change is never put to the review, so the review never answers one; only its fix
+        session does, with change-done."""
         self.settle_all()
         self.hand()
-        self.assertEqual(threadreply.reply(self.config, "api", 199, "h1", "fine", thread.REVIEW)[0], 1, "not done yet")
-        self.assertEqual(threadreply.reply(self.config, "api", 199, "h9", "fine", thread.REVIEW)[0], 1, "not known")
+        self.write("src/db.py", DB.replace("db line 9\n", "no timer\n"))
+        git(self.clone, "add", "src")
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        self.assertEqual(handchange.finish(self.config, "api", 199, "h1", "no timer", now=later, here=self.clone)[0], 0)
+        log = list(thread.of(self.config["state_dir"], "api", 199)["log"])
+        code, said = threadreply.reply(self.config, "api", 199, "h1", "read it, fine", thread.REVIEW)
+        self.assertEqual(code, 1, said)
+        self.assertIn("no finding h1", said)
+        self.assertNotIn("handed", said)
+        self.assertEqual(thread.of(self.config["state_dir"], "api", 199)["log"], log)
+        self.assertEqual(pushready.settled(self.config, "api", 199, self.record()),
+                         ([], "h1 waits for the review to read the fix"))
 
     def command(self, *args, background=""):
         out = io.StringIO()

@@ -13,9 +13,10 @@ word to push it. A word relayed by another session never moves a fix session: on
   "fixed locally" with that place, once per head the review is at (`handchange.ask_review()`, again at each carry
   turn: one done while the review was behind goes once it reaches that head).
 - Auto-push (`bin/pushready.py`): a change not done holds the push; one done after the review's last read waits for
-  that read, unless it has no new code (the work is the patch the review last read) or the review answered it with
-  `threadreply.py <repo> <pr> <h-id> "<text>"`: either counts as read (`done.read`); the rest go with the findings' fixes, named "handed by <session>: <what>". The push seen
-  (`bin/pushseen.py`) marks each one pushed.
+  that read, unless it has no new code (the work is the patch the review last read): that counts as read
+  (`done.read`); the rest go with the findings' fixes, named "handed by <session>: <what>". The push seen
+  (`bin/pushseen.py`) marks each one pushed. The review never answers a handed change (`threadreply.py` refuses its
+  id): only its fix session does, with change-done.
 
 ## What it gives
 

@@ -47,10 +47,12 @@ const mineGroups = (() => {
   }
   const fold = (what, words, inner) => `<details class="mofold" data-mofold="${esc(what)}"${folds.has(what) ? " open" : ""}><summary>${
     esc(words)}</summary>${inner}</details>`;
-  function group(pr, g, bodies, v) {                    // its name and state, the others on the ticket, its rows
-    const key = keyOf(pr), facts = g.facts.length ? ` <span class="mogfacts">· ${esc(g.facts.join(" · "))}</span>` : "";
+  const TERM = `<button type="button" class="linkbtn mogterm" title="Its window here: watch it work and answer its questions; Close leaves it running">Open terminal</button>`;
+  function group(pr, g, bodies, v) {                    // its name and state, Open terminal for a session PR Watch started, the others on the ticket, its rows
+    const key = keyOf(pr), facts = g.facts.length ? ` <span class="mogfacts">· ${esc(g.facts.join(" · "))}</span>` : "",
+      term = g.told && v.local && ownerUi.started((pr.thread || {}).tell) ? ` ${TERM.replace("<button ", `<button data-open-term="${esc(key)}" `)}` : "";
     return `<div class="mogroup ${g.tone}" data-group="${esc(g.key)}"><div class="mogh"><b class="mmwho ${g.tone}"${g.told
-      ? ` data-open-pick="${esc(key)}"` : ""}>${esc(g.who)}</b>${facts}</div>${g.also ? fold(`also ${key}`, g.also.summary,
+      ? ` data-open-pick="${esc(key)}"` : ""}>${esc(g.who)}</b>${facts}${term}</div>${g.also ? fold(`also ${key}`, g.also.summary,
       `<div class="mogfacts">${esc(g.also.text)}</div>`) : ""}${g.items.map(i => row(pr, i, bodies, v)).join("")}</div>`;
   }
   function settled(pr, list, bodies, v) {               // one line that names each, its rows inside
@@ -83,6 +85,8 @@ const mineGroups = (() => {
     root.querySelectorAll("details[data-mofold]").forEach(d => d.ontoggle = () => d.open ? folds.add(d.dataset.mofold) : folds.delete(d.dataset.mofold));
   }
   function mount(root, prs, view = ownerUi.view(), stateOf = mineState) {   // the session's menu in its group, unless the sentence has it
+    root.querySelectorAll("[data-open-term]").forEach(el => el.onclick = () =>   // the fix session's window, as the sentence's
+      openTerminal({dataset: {term: el.dataset.openTerm, dev: "1"}, textContent: "Open terminal"}));
     root.querySelectorAll("[data-open-pick]").forEach(el => {
       const pr = prs.find(p => keyOf(p) === el.dataset.openPick), t = pr && (pr.thread || {}).tell;
       if (!t || mineMove.picks(pr, stateOf(pr), view)) return;

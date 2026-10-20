@@ -71,7 +71,7 @@ row, its name after its switch; every phone keeps the row.
   not a missing point.
 - The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
   min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
-  is a menu: pick another session there, or **Stop telling**. With nobody's move, it says the state: *"Approved,
+  is a menu: pick another session there, or **Stop telling**. A session PR Watch started has **Open terminal** on the line that names it, on this Mac's page only. With nobody's move, it says the state: *"Approved,
   nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"after the fixes"*, *"an approval"*). Green is done; the stage now has

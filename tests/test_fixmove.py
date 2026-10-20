@@ -257,6 +257,25 @@ class Move(unittest.TestCase):
         self.assertEqual(self.said(), [])
         self.assertFalse(os.path.exists(os.path.join(self.config["state_dir"], fixmove.TOLD)))
 
+    def test_a_head_that_did_not_change_is_no_push_so_no_base_and_no_message_even_with_the_session_s_own_commit(self):
+        grants = devhands.grants_path(self.config, "s1")
+        os.makedirs(os.path.dirname(grants))
+        with open(grants, "w") as out:
+            json.dump({}, out)
+        devstart.change(self.config, "API-12", {"pr": "api#199", "ticket": "API-12", "state": "started",
+                                                "session": "s1"})
+        git(self.where, "reset", "--quiet", "--hard", self.new)
+        self.catch_up(self.new)                              # the head is seen: the worktree is on it
+        write(self.where, "own.txt", "own\n")                # a retarget changes the base only; the session rebases
+        git(self.where, "add", "own.txt")
+        git(self.where, "commit", "--quiet", "-m", "own")
+        own = self.head()
+        self.catch_up(self.new)
+        self.assertEqual(self.head(), own)
+        self.assertEqual(self.said(), [])
+        with open(grants) as source:
+            self.assertEqual(json.load(source).get(guard.BASES, {}), {})
+
     def test_a_worktree_rebased_by_hand_to_the_same_patch_moves_to_the_head_instead_of_being_left(self):
         git(self.where, "reset", "--quiet", "--hard", self.new)
         git(self.where, "commit", "--quiet", "--amend", "-m", "the change, by hand")

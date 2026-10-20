@@ -6,7 +6,7 @@ import { test } from './test.ts'
 import { dayOf, HOUR, waitOf } from '../hooks/dayview.ts'
 import { cuts } from '../hooks/forecast.ts'
 import type { BoardData, QueueItem, Usage, WeekSeries } from '../hooks/model.ts'
-import { LONG } from './fixtures.ts'
+import { FLAT, LONG } from './fixtures.ts'
 import { board, must, said } from './kit.tsx'
 
 const item = (title: string, cost: number): QueueItem => ({ n: 1, title, size: 'S', kind: 'bug', building: false, cost })
@@ -21,7 +21,7 @@ const series = (now: number, rate = 2, hours = 16.8): WeekSeries => ({
   from: 0, opens: 156 * HOUR, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: LINE.from })
 // The gate on, builds pause 2 points over the calendar, no resume line
 const usage = (s: WeekSeries | undefined, week = 10): Usage => ({ window: 0, window_resets: '03:50', week, week_resets: 'Mon 12 08:00',
-  calendar: 10, pace: '', gate_points: 2, gate_on: true, gate_gap: 0, gate_opens: 'Sun 20:00', pace_line: LINE, week_unit: 10,
+  calendar: 10, pace: '', gate_points: 2, gate_on: true, gate_gap: 0, gate_opens: 'Sun 20:00', pace_line: LINE, week_unit: 10, ...FLAT,
   ...(s ? { series: s } : {}) })
 const words = (u: Usage, l = lists) => cuts(l, u).queue.map((c) => c.words)
 const hm = (ms: number) => new Date(ms).toTimeString().slice(0, 5)

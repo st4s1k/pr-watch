@@ -3,11 +3,12 @@
 // its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
 // the points). For Ghostty's chart, the week every 15 minutes (usage.py --series, kept so in state/.progress-series). The
 // gate is state/gate.json; a wait that holds until the resume line, state/gate-held.json (usage.py --gate writes it).
-// With gate.json's mode budget, rate or auto (the builds' own line, usage/budget.py) usage.py says the builds' use ("builds 36.6 %
-// of their 40 %"; a rate: "builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00)"; auto: "... (from 2.0 % at 08:00, 1.2 %
-// a day), you about 7.6 % a work day") and when their line reaches it ("on
-// pace again about"), and the series their course beside the week's. The mode and its numbers: gatemode.ts.
-import type { LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
+// With gate.json's mode budget, rate, auto or auto-daily (the builds' own line, usage/budget.py) usage.py says the builds' use
+// ("builds 36.6 % of their 40 %"; a rate: "builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00)"; auto-daily: "... (from
+// 2.0 % at 08:00, 1.2 % a day), you about 7.6 % a work day"; auto: "builds 3.1 % of their 4.0 % (1.0 % under the calendar)")
+// and when their line reaches it ("on pace again about"), and the series their course beside the week's. Auto (daily)'s
+// pieces are state/gate-pieces.json (usage/pieces.py), this week's only. The mode and its numbers: gatemode.ts.
+import type { GatePiece, LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
 import type { Files } from './paths.ts'
@@ -16,6 +17,7 @@ import { DEFAULTS, dayLine, fieldsOf, keptOf, modeOf, numberOf } from './gatemod
 import { calibrationOf, paceLine, workdayOf } from './weekstart.ts'
 
 const KEEP_MS = 60000
+const SAME_RESET_MS = 3600000                          // the same weekly reset, give or take its seconds (usage/pieces.py)
 export const GAP = 5                                   // the resume line's gap when gate.json says none (usage.py's GAP)
 
 // The runners' pause (run-queue.sh ready): by the maintainer (PAUSED, the board's Pause; it waits for Resume) or by
@@ -99,24 +101,46 @@ export async function usage(io: Io, f: Files, series = false): Promise<Usage | n
   const builds = /builds (\d+(?:\.\d+)?) % of their/.exec(line)
   const [budget, keep, keepDay, rate] = [numberOf(rule, 'budget', DEFAULTS.budget), numberOf(rule, 'keep', DEFAULTS.keep),
     numberOf(rule, 'keep_day', DEFAULTS.keepDay), numberOf(rule, 'rate', DEFAULTS.rate)]
-  const said = mode === 'auto' ? /you about (\d+(?:\.\d+)?) % a work day/.exec(line)?.[1] : undefined   // auto: your learned work day, as
+  const daily = mode === 'auto-daily'
+  const said = daily ? /you about (\d+(?:\.\d+)?) % a work day/.exec(line)?.[1] : undefined   // auto: your learned work day, as
   const kept = asRecord(await readJson(io, workdayOf(f))).day                                  // it says it, else the last one it kept (the menu)
   const day = said != null ? Number(said) : typeof kept === 'number' ? kept : undefined
-  const autoRate = mode === 'auto' ? /, (\d+(?:\.\d+)?) % a day\)/.exec(line) : null            // and the builds' rate now
+  const autoRate = daily ? /, (\d+(?:\.\d+)?) % a day\)/.exec(line) : null            // and the builds' rate now
   const pace_line = (await lineOf(io, f)).pace_line
   const [now, reset] = [pace_line ? iso(pace_line.now) : null, pace_line ? iso(pace_line.to) : null]   // work days count from now to the reset
   const from = dayLine(mode) ? /from (\d+(?:\.\d+)?) % at/.exec(line) : null     // a rate's day: its start's use, and its line now
   const allowed = dayLine(mode) ? /of their (\d+(?:\.\d+)?) % today/.exec(line) : null
   return { window: Number(m[1]), window_resets: (m[2] || '').replace('resets ', ''), week: Number(m[3]), week_resets: m[4] || '',
     calendar: calendar ? Number(calendar[1]) : null, pace: calendar ? calendar[2]! : '', gate_points: points, gate_mode: mode,
-    ...fieldsOf(mode, budget, keptOf(mode, keep, mode === 'auto' ? day ?? DEFAULTS.keepDay : keepDay, now, reset)), gate_keep_day: keepDay, gate_keep_set: keep, gate_rate: rate,
+    ...fieldsOf(mode, budget, keptOf(mode, keep, daily ? day ?? DEFAULTS.keepDay : keepDay, now, reset)), gate_keep_day: keepDay, gate_keep_set: keep, gate_rate: rate, ...curveNumbers(rule),
     gate_budget_set: budget, ...(from ? { gate_rate_from: Number(from[1]) } : {}),
     ...(allowed ? { gate_allowed: Number(allowed[1]) } : {}), ...(day != null ? { gate_auto_day: day } : {}),
     ...(autoRate ? { gate_auto_rate: Number(autoRate[1]) } : {}),
     gate_gap: gap, gate_resume: rule.resume !== false, gate_held: !!holds && holds.getTime() > io.now.getTime(),
     gate_back: time('on pace again about'), gate_opens: time('no pause from'), gate_free: line.includes('no pause now'),
     estimated: line.includes('≈'), ...(tenths ? { week_used: Number(tenths[1]) } : {}), ...(builds ? { gate_builds: Number(builds[1]) + (from ? Number(from[1]) : 0) } : {}),   // a rate's is today's: from the day's start on
-    ...await unitsOf(io, f), ...(pace_line ? { pace_line } : {}), ...(series ? await seriesOf(io, f) : {}) }
+    ...(daily ? await piecesOf(io, f, reset, pace_line ? iso(pace_line.from) : null) : {}), ...await unitsOf(io, f), ...(pace_line ? { pace_line } : {}), ...(series ? await seriesOf(io, f) : {}) }
+}
+
+// The curves' numbers of gate.json (curve.ts), each its default when it has none
+function curveNumbers(rule: Record<string, unknown>): Pick<Usage, 'gate_start' | 'gate_under' | 'gate_pause_start' | 'gate_corner' | 'gate_free_day' | 'gate_free_hour'> {
+  return { gate_start: numberOf(rule, 'start', DEFAULTS.start), gate_under: numberOf(rule, 'under', DEFAULTS.under),
+    gate_pause_start: numberOf(rule, 'pause_start', DEFAULTS.pauseStart), gate_corner: numberOf(rule, 'corner', DEFAULTS.corner, 10),
+    gate_free_day: numberOf(rule, 'free_day', DEFAULTS.freeDay, 7, 1), gate_free_hour: numberOf(rule, 'free_hour', DEFAULTS.freeHour, 23) }
+}
+
+// Auto (daily)'s pieces of this week (state/gate-pieces.json, usage/pieces.py), each slope in % a day; none of another week
+async function piecesOf(io: Io, f: Files, reset: Date | null, start: Date | null): Promise<Pick<Usage, 'gate_pieces'>> {
+  const kept = asRecord(await readJson(io, f.at('gate-pieces.json')))
+  const [week, from] = [iso(kept.week_reset), iso(kept.start)]    // of this week and this start of the line (a refill starts it again)
+  if (!reset || !start || !week || !from || !Array.isArray(kept.pieces)) return {}
+  if (Math.abs(week.getTime() - reset.getTime()) >= SAME_RESET_MS || Math.abs(from.getTime() - start.getTime()) >= SAME_RESET_MS) return {}
+  const pieces: GatePiece[] = []
+  for (const p of kept.pieces) {
+    const [at, y0, perSec] = [asRecord(p).at, asRecord(p).y0, asRecord(p).per_sec]
+    if (iso(at) && typeof y0 === 'number' && typeof perSec === 'number') pieces.push({ at: String(at), y0, per_day: perSec * 86400 })
+  }
+  return pieces.length ? { gate_pieces: pieces } : {}
 }
 
 // M units in 1 % of the week and of the 5-hour window, from usage.py's calibration next to it (what /usage last said);

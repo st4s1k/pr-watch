@@ -225,12 +225,16 @@ export const LOCK_WAITS: BoardData = { ...RUNNING, flight: null, runner: { ...RU
 export const BUDGET_WEEK: WeekSeries = { points: [[0, 0], [10, 36], [21, 47], [31.58, 67]], from: 0, opens: 92.86,
   builds: [[0, 0], [10, 25], [21, 28.4], [31.58, 36.2]], prwatch: 8.1, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   start: '2026-10-12T07:59' }
+// The pause line as it was before the curve: the calendar plus the points from the first instant (a start of 100 times the
+// calendar's pace, a sharp corner). The tests that count on exact places on it spread it in; curve.test.ts has the curve.
+export const FLAT = { gate_pause_start: 100, gate_corner: 0 }
+
 export const BUDGET: BoardData = { ...SHIPPING, usage: { ...SHIPPING.usage!, week: 67, calendar: 32, pace: '35 % ahead', gate_points: 35,
   gate_budget: 60, gate_builds: 36.2, gate_held: true, gate_back: 'Fri 13:20', gate_opens: 'Sun 19:59', week_resets: 'Mon 19 07:59',
   series: BUDGET_WEEK } }
 
 // What builds may use (gate.json "mode"), one fixture each beside BUDGET's: the whole week, a share kept for each work day
-// left and a fixed one, the calendar, a budget, the rate; the week's pace line read on Thu 15 Oct 17:00, the reset Mon 19 Oct
+// left and a fixed one, the calendar, a budget, the rate, auto (daily) and auto's curve; the week's pace line read on Thu 15 Oct 17:00, the reset Mon 19 Oct
 export const CHOICE_LINE = { from: '2026-10-12T07:59:00', to: '2026-10-19T07:59:00', now: '2026-10-15T17:00:00' }
 const choice = (usage: Partial<Usage>): BoardData => ({ ...SHIPPING, usage: { ...SHIPPING.usage!, week: 80, calendar: 49, pace: '31 % ahead',
   gate_points: 40, gate_gap: 5, gate_keep_day: 8, gate_keep_set: 20, gate_rate: 5, gate_budget_set: 40, gate_auto_day: 7.6, pace_line: CHOICE_LINE, ...usage } })
@@ -239,7 +243,8 @@ export const CHOICES: BoardData[] = [choice({ gate_mode: 'whole', gate_on: false
   choice({ gate_mode: 'share', gate_on: false, gate_keep: 20 }),
   choice({ gate_mode: 'calendar', gate_on: true }), choice({ gate_mode: 'budget', gate_on: true, gate_budget: 40, gate_builds: 12 }),
   choice({ gate_mode: 'rate', gate_on: true, gate_rate_from: 20, gate_allowed: 2, gate_builds: 22.4 }),
-  choice({ gate_mode: 'auto', gate_on: true, gate_auto_rate: 1.2, gate_keep: 15.2, gate_rate_from: 20, gate_allowed: 2, gate_builds: 22.4 })]
+  choice({ gate_mode: 'auto-daily', gate_on: true, gate_auto_rate: 1.2, gate_keep: 15.2, gate_rate_from: 20, gate_allowed: 2, gate_builds: 22.4 }),
+  choice({ gate_mode: 'auto', gate_on: true, gate_builds: 12 })]
 
 export const EVERY: BoardData[] = [RUNNING, SHIPPING, FAILING, JOB_IDLE_FAILED, STOPPING, STOPPED, { ...RUNNING, tests_job: null }, IN_PARTS,
   STOPPING_NOW, STOPPING_AFTER, STOPPED_BY_YOU,

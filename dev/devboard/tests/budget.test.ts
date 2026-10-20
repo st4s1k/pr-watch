@@ -23,7 +23,7 @@ import { KEEP, segsWidth, wrapSegs, type Seg } from '../hooks/text.ts'
 import { weekTone } from '../hooks/usagebar.ts'
 import { weekPixels } from '../hooks/weekchart.ts'
 import { marksOf } from '../hooks/weekmarks.ts'
-import { BUDGET, BUDGET_WEEK, BUGS_IDLE, SHIPPING } from './fixtures.ts'
+import { BUDGET, BUDGET_WEEK, BUGS_IDLE, FLAT, SHIPPING } from './fixtures.ts'
 import { board, face, find, findAll, GATE, must, opened, pick, runs, said, shownAll, stubs } from './kit.tsx'
 import { count } from './pixelcount.ts'
 import { cardRows, unwrapped } from './screen.ts'
@@ -54,8 +54,8 @@ test('the plan: the builds wait flat till their line reaches them, then ride it;
 test("the Day view draws the builds' line and their own use in blue, its foot down to them; none in the pause line's mode", () => {
   const day = dayOf(BUDGET_WEEK, B40)!                                           // Wed 12:59: the builds' line at about 12 %
   const b = day.builds!
-  expect([b.line.map(([x, y]) => [near(x), near(y)]), b.used[b.used.length - 1], b.dot, day.low])
-    .toEqual([[[near(day.from), near(day.from * 0.4)], [near(day.to), near(day.to * 0.4)]], [31.58, 36.2], [31.58, 36.2], 10])
+  expect([b.line.map((piece) => piece.map(([x, y]) => [near(x), near(y)])), b.used[b.used.length - 1], b.dot, day.low])
+    .toEqual([[[[near(day.from), near(day.from * 0.4)], [near(day.to), near(day.to * 0.4)]]], [31.58, 36.2], [31.58, 36.2], 10])
   expect(dayOf(BUDGET_WEEK, { ...B40, gate_budget: undefined })!.builds).toBeNull()
   const blue = (d: typeof day) => count(dayPixels(d, PALETTES.dark.warning, PALETTES.dark, 96, CHART_ROWS), PALETTES.dark.blue)
   expect([blue(day) > 50, blue({ ...day, builds: null })]).toEqual([true, 0])
@@ -67,8 +67,8 @@ test('the gate in budget mode: no pause mark; the builds wait over their line, t
   expect(gateOf({ ...B60, gate_free: true }).waits).toBe(false)
   expect([weekTone(B60), weekTone({ ...B60, gate_held: false, gate_builds: 10, series: undefined })]).toEqual(['error', 'warning'])
   expect(gateParts(B60, 'builds go on about Fri 13:20')).toEqual(['builds 36 % of their 60 %', 'builds go on about Fri 13:20', 'no pause from Sun 19:59'])
-  expect(gateJson({ mode: 'budget', points: 35, gap: 5, budget: 40, keep: 20, keepDay: 8, rate: 5 }))
-    .toBe('{"mode":"budget","points":35,"budget":40,"keep":20,"keep_day":8,"rate":5}')
+  expect(gateJson({ mode: 'budget', points: 35, gap: 5, budget: 40, keep: 20, keepDay: 8, rate: 5, start: 5, under: 5, pauseStart: 2, corner: 1,
+    freeDay: 5, freeHour: 17 })).toBe('{"mode":"budget","points":35,"budget":40,"keep":20,"keep_day":8,"rate":5,"start":5,"under":5,"pause_start":2,"corner":1,"free_day":5,"free_hour":17}')
 })
 
 test("the card: the budget's row, its box and state (wrapped), you and PR Watch, the run-out, the calendar above, no pause last", () => {
@@ -160,7 +160,7 @@ test("the queue's pause lines by the builds' line: room for the builds' own use,
   expect(found.queue).toEqual([{ at: 1, faint: 'week', gate: true, words: 'builds pause here · go on ≈ Tue 07:10' }])   // 2 + 3.5 % of 40: 23.1 h in
   expect(found.bugs).toEqual([])
   expect(cuts(lists, { ...u, gate_mode: 'whole', gate_on: false, gate_budget: undefined }).queue).toEqual([])   // the whole week: none
-  expect(cuts(lists, { ...u, gate_budget: undefined, gate_points: 50 }).queue).toEqual([])   // the pause line's mode: far off
+  expect(cuts(lists, { ...u, gate_budget: undefined, gate_points: 50, ...FLAT }).queue).toEqual([])   // the pause line's mode: far off
 })
 
 test("the Day view's room by the builds' line: the next build fits under it, or waits till it climbs; its words", () => {
@@ -186,7 +186,7 @@ test("a rate is the builds' line from the day's start by the rate: its start poi
   expect([near(allowedOf(u)), todayOf(u)]).toEqual([5.5, { own: 1, allowed: 3.5, from: 2 }])    // the week's 10 % in
   expect(allowedOf({ ...u, pace_line: undefined, gate_allowed: 3.5 })).toBe(5.5)                // no pace line read: usage.py's words
   const p = budgetPlan(WEEK, u)!
-  expect(p.line.map(([x, y]) => [near(x), near(y)])).toEqual([[0, 2], [14.29, 7]])               // to the day's end, not the reset
+  expect(p.line[0]!.map(([x, y]) => [near(x), near(y)])).toEqual([[0, 2], [14.29, 7]])               // to the day's end, not the reset
   expect([reachesAt(u, 4), reachesAt(u, 8)].map((at) => dayHm(new Date(at!)))).toEqual(['Mon 17:36', 'Wed 08:00'])   // past the day's end: tomorrow's line
   // starts at their use (3 %), so the 5 % more a next build needs climb from there: 24 h at the slope
   expect(ownLine({ ...u, gate_rate_from: undefined })).toBeNull()                              // no use at the day's start said
@@ -228,7 +228,7 @@ test('the box sets the budget up to 100, the dropdown picks the choice; gate.jso
   const { calls, clock } = stubs(on, [BUDGET])
   const ui = await opened($, 140)
   expect((await ui.find({ key: 'gate-box' }))?.type).toBe('Client')
-  const json = (mode: string, budget: number) => JSON.stringify({ mode, points: 35, budget, keep: 20, keep_day: 8, rate: 5 })
+  const json = (mode: string, budget: number) => JSON.stringify({ mode, points: 35, budget, keep: 20, keep_day: 8, rate: 5, start: 5, under: 5, pause_start: 2, corner: 1, free_day: 5, free_hour: 17 })
   await ui.key({ key: 'up', in: 'gate-box' })
   await clock.advance(400)
   expect(calls.writes.at(-1)).toEqual([GATE + '.tmp', json('budget', 61)])

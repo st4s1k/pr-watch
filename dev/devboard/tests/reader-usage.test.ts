@@ -19,7 +19,7 @@ test("usage.py's line in numbers, with the gate's points and times; 0 points whe
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 22, "on": false}' } })
   expect(await usage(io, filesOf(io))).toEqual({ window: 18, window_resets: '14:20', week: 76, week_resets: 'Mon 12 08:00', calendar: 27,
     pace: '49 points ahead', gate_points: 22, gate_mode: 'whole', gate_on: false, gate_keep_day: 8, gate_keep_set: 20, gate_rate: 5,
-    gate_budget_set: 40, gate_gap: 5, gate_resume: true, gate_held: false, gate_back: 'Thu 14:20',
+    gate_start: 5, gate_under: 5, gate_pause_start: 2, gate_corner: 1, gate_free_day: 5, gate_free_hour: 17, gate_budget_set: 40, gate_gap: 5, gate_resume: true, gate_held: false, gate_back: 'Thu 14:20',
     gate_opens: 'Sun 20:00', gate_free: false, estimated: false })
   const none = fakeIo({ now: NOW, runs: usagePy('≈ 5 % of this 5 h window · 40 % of the week') })
   expect(await usage(none, filesOf(none))).toMatchObject({ week: 40, calendar: null, gate_points: 0, gate_on: true, estimated: true,
@@ -91,18 +91,38 @@ test("the builds' budget from gate.json, their use from usage.py's words, their 
   expect(await usage(day, filesOf(day))).toMatchObject({ gate_mode: 'rate', gate_rate: 5, gate_rate_from: 2, gate_allowed: 4, gate_builds: 5.1 })   // their use from the day's start on
   expect((await usage(io, filesOf(io)))?.gate_rate_from).toBeUndefined()           // only a rate's words
   const auto = LINE.replace(', on pace again', ', builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00, 1.2 % a day), you about 7.6 % a work day, on pace again')
-  const learned = fakeIo({ now: NOW, runs: usagePy(auto), files: { [STATE + '/gate.json']: '{"mode": "auto"}',
+  const learned = fakeIo({ now: NOW, runs: usagePy(auto), files: { [STATE + '/gate.json']: '{"mode": "auto-daily"}',
     [TOOLS + '/usage/usage-calibration.json']: JSON.stringify({ week_reset: '2026-09-28T08:00:00', week_per_pct: 2e6 }) } })
   const got = await usage(learned, filesOf(learned))
-  expect(got).toMatchObject({ gate_mode: 'auto', gate_on: true, gate_auto_day: 7.6, gate_auto_rate: 1.2, gate_rate_from: 2, gate_allowed: 4, gate_builds: 5.1 })
+  expect(got).toMatchObject({ gate_mode: 'auto-daily', gate_on: true, gate_auto_day: 7.6, gate_auto_rate: 1.2, gate_rate_from: 2, gate_allowed: 4, gate_builds: 5.1 })
   expect(Math.round((got?.gate_keep ?? 0) * 10) / 10).toBe(22.8)                                          // Wed, Thu, Fri before the reset's Monday: 3 × 7.6
-  const unread = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"mode": "auto"}' } })
+  const unread = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"mode": "auto-daily"}' } })
   expect((await usage(unread, filesOf(unread)))?.gate_auto_day).toBeUndefined()      // no auto words yet: none
   const other = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"mode": "share"}',
     [TOOLS + '/usage/usage-workday.json']: '{"date": "2026-10-06", "day": 7.6}' } })
   expect((await usage(other, filesOf(other)))?.gate_auto_day).toBe(7.6)               // not in auto: the last one it learned, for the menu
   const none = fakeIo({ now: NOW, runs: (argv: string[]) => (argv.includes('--series') ? JSON.stringify({ ...series, builds: 'x' }) : usagePy()(argv)) })
   expect((await usage(none, filesOf(none), true))?.series?.builds).toBeUndefined()   // a series from before: no builds
+})
+
+test("the curves' numbers from gate.json, each kept in its range; auto (daily)'s pieces of this week, their slopes a day", async () => {
+  const CALIBRATION = TOOLS + '/usage/usage-calibration.json'
+  const week = { [CALIBRATION]: JSON.stringify({ week_reset: '2026-09-28T08:00:00', week_per_pct: 2e6 }) }
+  const rule = '{"mode": "auto", "start": 6, "under": 4, "pause_start": 3, "corner": 99, "free_day": 0, "free_hour": 30}'
+  const io = fakeIo({ now: NOW, runs: usagePy(), files: { ...week, [STATE + '/gate.json']: rule } })
+  expect(await usage(io, filesOf(io))).toMatchObject({ gate_mode: 'auto', gate_start: 6, gate_under: 4, gate_pause_start: 3, gate_corner: 10,
+    gate_free_day: 1, gate_free_hour: 23 })                                         // a corner to 10, a day from Monday, an hour to 23
+  expect((await usage(io, filesOf(io)))?.gate_pieces).toBeUndefined()                // only auto (daily) has pieces
+  const pieces = (reset: string, start = '2026-10-05T08:00:00') => JSON.stringify({ week_reset: reset, start, pieces: [{ at: '2026-10-05T08:00:00', y0: 1, per_sec: 1 / 86400, day: 8 },
+    { at: '2026-10-07T12:00:00', y0: 3, per_sec: 2 / 86400, day: 9 }, { at: 'x', y0: 3, per_sec: 1, day: 9 }] })
+  const daily = (reset: string, start?: string) => fakeIo({ now: NOW, runs: usagePy(), files: { ...week, [STATE + '/gate.json']: '{"mode": "auto-daily"}',
+    [STATE + '/gate-pieces.json']: pieces(reset, start) } })
+  const mine = daily('2026-10-12T08:00:00')
+  expect((await usage(mine, filesOf(mine)))?.gate_pieces).toEqual([{ at: '2026-10-05T08:00:00', y0: 1, per_day: 1 }, { at: '2026-10-07T12:00:00', y0: 3, per_day: 2 }])
+  const old = daily('2026-10-05T08:00:00')
+  expect((await usage(old, filesOf(old)))?.gate_pieces).toBeUndefined()              // pieces of another week
+  const refilled = daily('2026-10-12T08:00:00', '2026-10-06T10:00:00')
+  expect((await usage(refilled, filesOf(refilled)))?.gate_pieces).toBeUndefined()    // the line started again at a refill: not these
 })
 
 test("with a calibration, the pace line: from the week's start, or a refill of this week, to its reset; the read's time", async () => {

@@ -14,18 +14,33 @@ points, gap, resume, keep, keep_day, budget (40 by default) and rate (5 by defau
 
 The builds' own line is one line from a start point at a slope (line_from). Budget: 0 where the pace line starts (the
 week's start, or a refill) to the budget at the reset. Rate: each day it starts at the builds' own use at the day's start
-(the reset's hour) and climbs at the rate a day; a quiet day is not carried over. Auto: the same, its rate what is left of
+(the reset's hour) and climbs at the rate a day; a quiet day is not carried over. Auto: curve.py's curve, free from Fri
+17:00. Auto (daily): the same as the rate, its rate what is left of
 the week at the day's start, less the learned day × the work days left, spread evenly to the reset. A build waits while
 the builds' own use (builds.py: the runners' sessions) plus what the builds running still spend and its own cost is over
-the line now, or while the week's total plus those would pass 100 % (auto: 100 % less what is kept); never in the week's
-last 12 h (auto waits then too). The maintainer's own sessions and PR Watch's are never held. Pure: usage.py reads the
+the line now, or while the week's total plus those would pass 100 % (auto-daily: 100 % less what is kept); never in the
+week's last 12 h (auto and auto-daily wait then too). The maintainer's own sessions and PR Watch's are never held. Pure: usage.py reads the
 files and says the words.
 """
 from collections import namedtuple
+import importlib.util
+import os
+import sys
 from datetime import timedelta
 
-MODES = ("whole", "workdays", "share", "calendar", "budget", "rate", "auto")
-DEFAULTS = {"keep_day": 8, "keep": 20, "budget": 40, "rate": 5}   # each choice's number before gate.json has one
+try:
+    import curve
+except ImportError:                                      # a test loads this file by its path: curve.py is beside it
+    _spec = importlib.util.spec_from_file_location("curve", os.path.join(os.path.dirname(os.path.abspath(__file__)), "curve.py"))
+    curve = importlib.util.module_from_spec(_spec)
+    sys.modules["curve"] = curve
+    _spec.loader.exec_module(curve)
+Curve = curve.Curve
+
+MODES = ("whole", "workdays", "share", "calendar", "budget", "rate", "auto", "auto-daily")
+DEFAULTS = {"keep_day": 8, "keep": 20, "budget": 40, "rate": 5,   # each choice's number before gate.json has one
+            "start": 5, "under": 5, "pause_start": 2, "corner": 1, "free_day": 5, "free_hour": 17}
+TOPS = {"corner": 10, "free_day": 7, "free_hour": 23}             # the most each curve number may be (100 if not here)
 DAY = 86400                                              # seconds
 WORK_DAYS = 5                                            # Mon-Fri: weekday() under it
 
@@ -49,10 +64,12 @@ def mode_of(rule):
     return "share" if is_number(rule.get("keep")) and rule.get("keep_on") is not False else "whole"
 
 
-def number(rule, key, top=100):
-    """gate.json's `key`, 0 to `top`; its default (DEFAULTS) when it has none or it is not a number."""
+def number(rule, key, top=None):
+    """gate.json's `key`, 0 to `top` (TOPS, else 100); its default (DEFAULTS) when it has none or it is not a number."""
     value = rule.get(key)
-    return float(max(0, min(top, value))) if is_number(value) else float(DEFAULTS[key])
+    top = TOPS.get(key, 100) if top is None else top
+    low = 1 if key == "free_day" else 0
+    return float(max(low, min(top, value))) if is_number(value) else float(DEFAULTS[key])
 
 
 def day_start(now, reset):
@@ -74,9 +91,12 @@ def workdays_left(now, reset):
 
 def kept(rule, now, reset, day=None):
     """The share of the week kept for the maintainer's own work, %: workdays "keep_day" (8) a work day left, at most 100;
-    auto the learned work day `day` (workday.py; "keep_day" before there is one) the same way; share "keep" (20)."""
+    auto-daily the learned work day `day` (workday.py; "keep_day" before there is one) the same way; share "keep" (20);
+    auto's curve keeps none: it is the line that holds the builds back."""
     mode = mode_of(rule)
     if mode == "auto":
+        return 0.0
+    if mode == "auto-daily":
         return min(100.0, (day if day is not None else DEFAULTS["keep_day"]) * workdays_left(now, reset))
     if mode == "workdays":
         return min(100.0, number(rule, "keep_day") * workdays_left(now, reset))
@@ -115,31 +135,45 @@ def auto_line(day, walk, week_walk, at, reset):
     has left then (`week_walk`: the week's course) less the share kept for the maintainer (`day` × the work days left),
     spread evenly over the time to the reset; the day's end as the rate's."""
     day0 = day_start(at, reset)
-    room = max(0.0, 100 - own_at(week_walk, day0) - kept({"mode": "auto"}, day0, reset, day))
+    room = max(0.0, 100 - own_at(week_walk, day0) - kept({"mode": "auto-daily"}, day0, reset, day))
     left = (reset - day0).total_seconds()                # not over after the reset (a reading kept a few minutes past it)
     return Line(day0, own_at(walk, day0), room / left if left > 0 else 0.0, day_start(day0 + timedelta(hours=36), reset))
 
 
 def line_maker(mode, rule, walk, start, reset, week_walk=None, day=None):
-    """A function from a moment to the builds' line there: the budget's one line, or the rate's or auto's line of that
-    moment's day (auto: `week_walk` the week's course, `day` the learned work day)."""
+    """A function from a moment to the builds' line there: the budget's one line, auto's curve, or the rate's or
+    auto-daily's line of that moment's day (auto-daily: `week_walk` the week's course, `day` the learned work day)."""
     if mode == "rate":
         rate = number(rule, "rate")
         return lambda at: rate_line(rate, walk, at, reset)
     if mode == "auto":
+        free = curve.free_from(int(number(rule, "free_day")), int(number(rule, "free_hour")), reset)
+        fixed = Curve(start, reset, number(rule, "start") / DAY, number(rule, "under"), number(rule, "corner"), free, None)
+        return lambda _at: fixed
+    if mode == "auto-daily":
         return lambda at: auto_line(day, walk, week_walk or [], at, reset)
     fixed = budget_line(number(rule, "budget"), start, reset)
     return lambda _at: fixed
 
 
+def pause_at(cal, points, drop, rule):
+    """The pause line where the calendar is at `cal` %, less `drop` (the resume line's): curve.py's, from 0."""
+    return curve.pause_at(cal, points, drop, number(rule, "pause_start"), number(rule, "corner"))
+
+
 def line_at(line, at):
-    """A Line at `at`, in % of the week."""
+    """A Line or the curve at `at`, in % of the week."""
+    if isinstance(line, Curve):
+        return curve.builds_at(line, at)
     return line_from(line.at0, line.y0, line.per_sec, at)
 
 
 def reaches(line, used):
     """When the line reaches `used` %: None when it never does (a slope of 0, or past the line's end); a use under its
-    start gives its start."""
+    start gives its start. The curve: its first moment there, up to where the builds are free."""
+    if isinstance(line, Curve):
+        free = line.free if line.free and line.free > line.at0 else line.reset
+        return curve.first(lambda at: curve.builds_at(line, at) >= used, line.at0, free)
     if line.per_sec <= 0:
         return None
     at = line.at0 + timedelta(seconds=max(0.0, used - line.y0) / line.per_sec)
@@ -159,7 +193,7 @@ def gate(own, used, line, now, opens, need=0.0, top=100):
     back = None
     if over and not full:
         back = reaches(line, own + need)
-        if back is None and line.end and line.per_sec > 0:        # a rate's day ends: the next line starts at their use,
+        if back is None and isinstance(line, Line) and line.end and line.per_sec > 0:        # a rate's day ends: the next line starts at their use,
             back = line.end + timedelta(seconds=need / line.per_sec)   # so the build's cost has to climb first
     return {"line": now_line, "over": over, "full": full, "waits": (over or full) and not free, "free": free,
             "back": back if back and back < opens else None, "opens": opens}

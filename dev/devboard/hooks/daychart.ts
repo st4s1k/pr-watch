@@ -10,11 +10,11 @@
 // week's, when it is within the day's height. In budget mode the builds' line blue and dashed, their own use a blue
 // line with its dot, as the week's. No words in it: the hours are a text row under it. Pure, no $.
 import type { ImageSource } from 'claude-code'
-import { clip, keeper, scale, sizeOf, type At } from './chart.ts'
+import { clipPath, keeper, scale, sizeOf, type At } from './chart.ts'
 import { HOUR, type Day } from './dayview.ts'
 import { base64 } from './base64.ts'
 import { mix, type Palette, type Rgb } from './palette.ts'
-import { across, area, block, canvas, dot, line, polyline, ring, upright, type Canvas, type Point } from './pixels.ts'
+import { across, area, block, canvas, dashed, dot, line, polyline, ring, upright, type Canvas, type Point } from './pixels.ts'
 import { rides } from './zigzag.ts'
 
 const BAR = 8                                          // the room's bar: this many pixels each side of now, wider than the dot
@@ -26,9 +26,8 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   const cv = canvas(width, height)
   const at = scale(width, height, [day.from, day.to], [day.low, day.high])
   const [top, foot] = [at([day.from, day.high])[1], at([day.from, day.low])[1]]
-  const draw = (l: [At, At], c: Rgb, dash: number) => {           // a line cut to the chart's height
-    const part = clip(l, [day.low, day.high])
-    if (part) line(cv, at(part[0]), at(part[1]), c, 2, dash)
+  const draw = (l: At[], c: Rgb, dash: number) => {               // a line cut to the chart's height, a path in runs
+    for (const run of clipPath(l, [day.low, day.high])) dashed(cv, run.map(at), c, 2, dash)
   }
   for (let h = 1; h < 24; h++) upright(cv, at([day.from + h * HOUR, 0])[0], top, foot, p.track, h % 3 ? 0.45 : 1)   // the hours
   const used = day.used.map(at)
@@ -38,7 +37,7 @@ export function dayPixels(day: Day, tone: Rgb, p: Palette, columns: number, rows
   if (day.line) draw(day.line, p.warning, 8)
   if (day.resume) draw(day.resume, p.success, 8)
   if (day.builds) {                                                                     // budget mode, as the week's
-    draw(day.builds.line, p.blue, 8)
+    for (const piece of day.builds.line) draw(piece, p.blue, 8)
     if (day.builds.used.length) polyline(cv, day.builds.used.map(at), p.blue, 3)
     dot(cv, at(day.builds.dot), 4, p.blue)
   }

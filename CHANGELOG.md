@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix of the PR description alone can be marked fixed locally
+
+- **Fixed** A session that fixes only the PR description and sends it with `reply --diff` is now read as a change. `localreview.py read` keeps a patch id for it, and `selfmark.py <id> "fixed locally"` works for the description finding before the push.
+
 ## v1.209.1 · 2026-10-20
 
 ### A session My tickets starts again is the ticket's session at once

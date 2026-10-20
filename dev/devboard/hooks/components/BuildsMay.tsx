@@ -12,7 +12,7 @@
 // where builds stop for your share (the charts' keep line), warning for the calendar, blue for the builds' own line,
 // grey for the whole week. Only builds wait; your sessions and PR Watch's never.
 import { allowedOf, FIELD, gapOf, gateNow, gateOf, keepLine, modeNow, tenth, usedOf } from '../gate.ts'
-import { BARE } from '../gatebox.tsx'
+import { BARE, DAYS, type Unit } from '../gatebox.tsx'
 import type { GateMode, Usage } from '../model.ts'
 import { dayHm } from '../reader/clock.ts'
 import { resumePoint } from '../gatepause.ts'
@@ -37,13 +37,11 @@ const startOf = (w: number) => (w >= BESIDE ? MARK + textWidth(ASK) - 2 : 2)
 const LABELS: Record<GateMode, string> = { auto: 'auto', 'auto-daily': 'auto (daily)', whole: 'the whole week', workdays: 'all but my work days', share: 'all but a fixed share',
   calendar: 'up to the calendar', budget: 'their own budget', rate: 'their own rate' }
 
-// The longest face the dropdown has ("all but a fixed share ▾"): a card too narrow for it beside "Builds may use" puts the
-// dropdown on a line of its own under it, the same for every pick
-const DAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']             // a day's number, 1 Monday to 7 Sunday
-
 // "Fri 17:00": where the builds are free from (gate.json's free day and hour)
 const freeWords = (u: Usage) => `${DAYS[gateNow(u).freeDay]} ${String(gateNow(u).freeHour).padStart(2, '0')}:00`
 
+// The longest face the dropdown has ("all but a fixed share ▾"): a card too narrow for it beside "Builds may use" puts the
+// dropdown on a line of its own under it, the same for every pick
 const FACE_W = Math.max(...Object.values(LABELS).map((l) => textWidth(l) + 2))
 
 // What the Usage card hands over: the dropdown's pick, and when builds go on as the card reads it (Usage.tsx goOnOf)
@@ -83,23 +81,25 @@ export function modeDrop(u: Usage, onMode?: (mode: string) => void): ElementSeg 
 const MARKS: Record<GateMode, TextSeg['c']> = { auto: 'permission', 'auto-daily': 'permission', whole: 'inactive', workdays: 'error', share: 'error', calendar: 'warning',
   budget: 'permission', rate: 'permission' }
 
-// A choice's box: a bare gatebox.tsx Client, the number to `max`
-function boxOf(key: string, points: number, max: number): ElementSeg {
+// A choice's box: a bare gatebox.tsx Client, the number to `max`, its unit after it (% unless it says)
+function boxOf(key: string, points: number, max: number, unit: Unit = '%'): ElementSeg {
   const { Client } = drawing().el
-  return { element: <Client key={key} module="../gatebox.tsx" props={{ points, on: true, max, bare: true }} width={BARE} />, columns: BARE }
+  const props = { points, on: true, max, bare: true, ...(unit === '%' ? {} : { unit }) }
+  return { element: <Client key={key} module="../gatebox.tsx" props={props} width={BARE} />, columns: BARE }
 }
 
 // The curve's boxes each with its words: the pause line's start and corner (the calendar's), the builds' start, their line
-// under the calendar, the corner, and where they are free from (auto's)
+// under the calendar, the corner, and where they are free from (auto's). The unit is the box's own (the maintainer,
+// 2026-10-20: "why is everything is percentages"): × for the pace, none for the corner, the day's name, the hour
+const cornerBox = (u: Usage): [ElementSeg, TextSeg[]] => [boxOf('corner-box', gateNow(u).corner, 10, ''), [grey('corner: 0 sharp, 10 soft')]]
 const pauseBoxes = (u: Usage): [ElementSeg, TextSeg[]][] => [
-  [boxOf('pstart-box', gateNow(u).pauseStart, 10), [grey("× the calendar's pace at first")]],
-  [boxOf('corner-box', gateNow(u).corner, 10), [grey('corner, sharp to soft')]]]
+  [boxOf('pstart-box', gateNow(u).pauseStart, 10, '×'), [grey("the calendar's pace at first")]], cornerBox(u)]
 const autoBoxes = (u: Usage): [ElementSeg, TextSeg[]][] => [
-  [boxOf('start-box', gateNow(u).start, 100), [grey('% a day at first')]],
-  [boxOf('under-box', gateNow(u).under, 100), [grey('% under the calendar')]],
-  [boxOf('corner-box', gateNow(u).corner, 10), [grey('corner, sharp to soft')]],
-  [boxOf('freeday-box', gateNow(u).freeDay, 7), [grey('free from ' + DAYS[gateNow(u).freeDay])]],
-  [boxOf('freehour-box', gateNow(u).freeHour, 23), [grey(':00 on, no limit')]]]
+  [boxOf('start-box', gateNow(u).start, 100), [grey('a day at first')]],
+  [boxOf('under-box', gateNow(u).under, 100), [grey('under the calendar')]],
+  cornerBox(u),
+  [boxOf('freeday-box', gateNow(u).freeDay, 7, 'day'), [grey('builds free from this day')]],
+  [boxOf('freehour-box', gateNow(u).freeHour, 23, 'hour'), [grey('on, no limit')]]]
 
 // The choice's boxes, each with its words after it: [the box, its words]; none for the whole week and auto (daily). The
 // calendar has a second, where builds go on after a wait ("lower to go on: at 84 %", the 84 green), and the curve's two

@@ -19,6 +19,7 @@ import devhands  # noqa: E402
 import devstart  # noqa: E402
 from core import files  # noqa: E402
 from guard import api as guard  # noqa: E402
+from handed import api as handed  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SHA = r"[0-9a-f]{7,40}"
@@ -62,12 +63,32 @@ def grant(config, repo_name, number, what, branch=None):
     if branch and any(words[1] == "rebase" for words in commands):
         guard_base(config, repo_name, number, branch, None)
     for path in grant_files(config, key) if commands else []:
-        with files.locked(path):
-            data = files.read_tables(path)
-            kept = (data.get(guard.ALLOW) or {}).get(key) or {}
-            more = [*(kept.get("commands") or []), *commands]
-            unique = [words for i, words in enumerate(more) if words not in more[:i]]
-            folder = devhands.worktree_path(config, repo_name, number)
-            files.write_json(path, {**data, guard.ALLOW: {**(data.get(guard.ALLOW) or {}),
-                                                          key: {"folder": folder, "commands": unique}}})
+        lend(config, path, repo_name, number, commands)
+    return len(commands)
+
+
+def lend(config, path, repo_name, number, commands):
+    """`commands` added to the PR's entry of the grants file `path` (guard.ALLOW), the ones it holds kept."""
+    key = thread.key_of(repo_name, number)
+    with files.locked(path):
+        data = files.read_tables(path)
+        kept = (data.get(guard.ALLOW) or {}).get(key) or {}
+        more = [*(kept.get("commands") or []), *commands]
+        unique = [words for i, words in enumerate(more) if words not in more[:i]]
+        folder = devhands.worktree_path(config, repo_name, number)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        files.write_json(path, {**data, guard.ALLOW: {**(data.get(guard.ALLOW) or {}),
+                                                      key: {"folder": folder, "commands": unique}}})
+
+
+def lend_open(config, repo_name, number, session):
+    """What the PR's open hands lend, put into the grants file of `session`, a session of the PR started after them
+    (they wrote only the files that existed at their hand): how many commands. A done or closed hand lends nothing.
+
+    Why: on 2026-10-20 PR Watch handed #110 a rebase, then Auto-fix started a new session whose file never held it:
+    the rebase was refused and the session stopped."""
+    commands = [words for change in handed.of(config["state_dir"], repo_name, number).values()
+                if not change.get("done") and not change.get("closed") for words in wanted(change.get("what") or "")]
+    if commands:
+        lend(config, devhands.grants_path(config, session), repo_name, number, commands)
     return len(commands)

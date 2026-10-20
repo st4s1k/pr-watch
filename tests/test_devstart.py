@@ -31,6 +31,7 @@ import devhands  # noqa: E402
 import devstart  # noqa: E402
 import permrules  # noqa: E402
 import devtell  # noqa: E402
+from handed import api as handed, store  # noqa: E402
 import jobfiles  # noqa: E402
 import launches  # noqa: E402
 import minethread  # noqa: E402
@@ -176,6 +177,24 @@ class DevStart(Setup):
         tell = self.tell()
         self.assertEqual((tell["state"], tell["ticket"], tell["ids"]), ("started", "ABC-120", ["f1", "f2"]))
         self.assertIn("Auto-fix started ABC-120's session", self.actions())
+
+    def test_a_session_started_after_a_hand_holds_the_open_hands_lent_commands_from_its_start(self):
+        """Item "A fix session started after a hand gets that hand's lent commands at its start" (seen 2026-10-20 on
+        #110): the hand lent its rebase only to the sessions of that moment, so the new session was refused it."""
+        for what in ("Run `git rebase --onto 831ba50 3b4d1af`", "Run `git rebase --onto aaaaaaa bbbbbbb`"):
+            change = handed.add(self.config["state_dir"], "api", 199, what, "", "a terminal", "2026-10-07T08:00:00Z")
+        store.close(self.config["state_dir"], "api", 199, [change], "replaced by h3")   # a closed hand lends nothing
+        self.found = [session("main", "/work/api-main")]
+        self.due()
+        hands = FakeHands()
+        self.assertTrue(devstart.run(self.config, "api", 199, T0, hands)[0])
+        given = files.read_tables(devhands.grants_path(self.config, hands.launched[0]["session"]))
+        lent = given[guard.ALLOW]["api#199"]
+        self.assertEqual(lent["folder"], self.where)
+        self.assertIn(["git", "rebase", "--onto", "831ba50", "3b4d1af"], lent["commands"])
+        self.assertIn(["git", "rebase", "--continue"], lent["commands"])
+        self.assertIn(["git", "rebase", "--abort"], lent["commands"])
+        self.assertNotIn(["git", "rebase", "--onto", "aaaaaaa", "bbbbbbb"], lent["commands"], "a closed hand")
 
     def test_a_fix_session_that_lives_stays_on_the_card_whatever_the_ticket_session_line_says(self):
         """2026-10-20, #108: the fix session ran (waiting on PR Watch) and the card dropped its line and Open terminal,

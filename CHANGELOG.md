@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session started after a hand gets the hand's commands
+
+- **Fixed** A fix session that PR Watch starts after a hand can now run the rebase it was handed. Before, a hand
+  lent its commands only to sessions already running, so the new session was refused `git rebase --onto` and stopped.
+  Now the session gets the open hands' commands, with `--continue` and `--abort`, before its first prompt. A closed
+  hand lends nothing.
+
 ## v1.212.2 · 2026-10-20
 
 ### A retarget no longer writes a guard base or tells a worktree it moved

@@ -283,6 +283,7 @@ def begin(config, repo_name, number, review, of, claimed, label, ids, labels, no
     empty why: no longer wanted, the claim gone); the findings it was to carry are untold again when its window did not
     start. One that takes the PR from a session of yours takes its ticket (bin/takeover.py: handover()). of: the PR's
     ticket (ticketsession.of_pr())."""
+    import handgrants                                     # here: it imports this module
     import pushfixes                                      # here: it imports needsyou, which reads this module
     ticket, (role, name) = of["key"], fixsession.started(config, of, repo_name, number) if of.get("fix") else (
         ROLE.format(label=label, repo=repo_name), session_name(config, label))
@@ -301,6 +302,7 @@ def begin(config, repo_name, number, review, of, claimed, label, ids, labels, no
         raise devhands.Refused("")
     told = {"session": session, "name": name, "cwd": where, "repo": repo_name}   # before it starts: the hook at its
     devtell.remember(config, repo_name, number, told, now, f"its first prompt: {', '.join(ids)}", "prompt", ids=ids)
+    handgrants.lend_open(config, repo_name, number, session)    # the open hands lend it their commands too
     limits = devhands.pr_limits(config, where, branch, session)
     try:                                                                         # first prompt then adds nothing
         hands.launch(config, repo, window_name(repo_name, number), where, session, name, text, limits,

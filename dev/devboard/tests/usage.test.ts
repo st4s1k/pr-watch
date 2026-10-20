@@ -217,7 +217,7 @@ test('the week bar: used, the calendar tick and the pause mark, and the lines th
   expect(card).toContain('┃ calendar 40.0 % · resets Mon 08:00')
   const row = card.indexOf('┇ Builds may use up to the calendar ▾')
   expect(card.slice(row, row + 6)).toEqual(['┇ Builds may use up to the calendar ▾', BOX + 'ahead at most: pause at 55 %', BOX + 'lower to go on: at 50 %',
-    BOX + "× the calendar's pace at first", BOX + 'corner, sharp to soft', '  pause 55 %'])
+    BOX + "the calendar's pace at first", BOX + 'corner: 0 sharp, 10 soft', '  pause 55 %'])
   expect(card.at(-1)).toBe('no pause from Sun 20:00')
 })
 
@@ -244,9 +244,9 @@ test('the card: the 5-hour window, then the week in the same shape, the grey lin
     BOX + 'ahead at most: pause at',                                                  // the boxes from column 2, their words after them
     BOX + '53 %',
     BOX + 'lower to go on: at 48 %',
-    BOX + "× the calendar's pace at",
+    BOX + "the calendar's pace at",
     BOX + 'first',
-    BOX + 'corner, sharp to soft',
+    BOX + 'corner: 0 sharp, 10 soft',
     '  pause 53 %',
     '',
     'no pause from Sun 19:59',
@@ -275,7 +275,7 @@ test('the card in the whole week: "builds never wait" under the pick, no pause m
 
 test('a narrow card drops each line\'s last parts, its gate\'s words under the controls; the box stays', () => {
   expect(lines(DRAWN, 110)).toEqual(['▾ USAGE', '', '5-hour window 44 % · resets 01:49', '─'.repeat(33), '', 'Week        44.0 % · 16.0 % ahead',
-    expect.any(String), '', '┃ calendar 28.0 %', '', ...GATE_ROW, BOX + 'ahead at most: pause', BOX + 'at 53 %', BOX + 'lower to go on: at', BOX + '48 %', BOX + "× the calendar's pace", BOX + 'at first', BOX + 'corner, sharp to soft',
+    expect.any(String), '', '┃ calendar 28.0 %', '', ...GATE_ROW, BOX + 'ahead at most: pause', BOX + 'at 53 %', BOX + 'lower to go on: at', BOX + '48 %', BOX + "the calendar's pace at", BOX + 'first', BOX + 'corner: 0 sharp, 10', BOX + 'soft',
     '  pause 53 %', '', 'no pause from Sun 19:59'])
   expect(lines({ ...DRAWN, estimated: true }, 110).slice(2, 6)).toEqual(['5-hour window ≈ 44 %', '─'.repeat(33),
     '',

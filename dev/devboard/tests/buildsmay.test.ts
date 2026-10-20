@@ -7,6 +7,8 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { CHART_ROWS } from '../hooks/chart.ts'
 import { gateJson, gateNow, gateOf, keepLine, withGate } from '../hooks/gate.ts'
+import { BARE } from '../hooks/gatebox.tsx'
+import { asNode, textOf } from '../hooks/layout.ts'
 import type { GateMode, Usage, WeekSeries } from '../hooks/model.ts'
 import { PALETTES } from '../hooks/palette.ts'
 import { dayStart, modeOf, workdayNames, workdaysLeft } from '../hooks/reader/gatemode.ts'
@@ -68,8 +70,27 @@ test('the boxes of each choice: the whole week and auto (daily) have none, the c
     ['gate-box'], [], ['corner-box', 'start-box', 'under-box', 'freeday-box', 'freehour-box']])
   expect(find(must(board(CALENDAR!, 140), 'w-usage'), 'gap-box')?.props?.props).toEqual({ points: 5, on: true, max: 40, bare: true })
   expect(runs(must(board(CALENDAR!, 140), 'u-gate-gap')).at(-1)).toEqual(['84 %', 'success'])           // "lower to go on: at 84 %"
-  expect(said(must(board(CALENDAR!, 140), 'u-gate-3'))).toMatch(/× the calendar's pace at first$/)
-  expect(said(must(board(AUTO!, 140), 'u-gate-5'))).toMatch(/:00 on, no limit$/)
+})
+
+// The maintainer, 2026-10-20, on auto's boxes: "why is everything is percentages": % only for a share, × for the pace,
+// none for the corner, the day's name, the hour; each box as wide as ever, its words without the unit
+for (const [d, faces] of [[AUTO, { 'start-box': '  5 % ▲▼ ', 'under-box': '  5 % ▲▼ ', 'corner-box': '  1   ▲▼ ', 'freeday-box': 'Fri   ▲▼ ',
+  'freehour-box': '17:00 ▲▼ ' }], [CALENDAR, { 'pstart-box': '  2 × ▲▼ ', 'corner-box': '  1   ▲▼ ' }]] as const) {
+  test(`in ${d!.usage!.gate_mode} each box shows its own unit: ${Object.values(faces).join('|')}`, async ($, on) => {
+    stubs(on, [d!])
+    const ui = await opened($, 140)
+    const shown: Record<string, string> = {}
+    for (const box of Object.keys(faces)) shown[box] = textOf(asNode(await ui.drawn({ in: box })))
+    expect(shown).toEqual(faces)
+    expect(Object.values(shown).map((f) => f.length)).toEqual(Object.values(faces).map(() => BARE))
+  })
+}
+
+test("the boxes' words: no unit of their own, the corner's ends named", () => {
+  const words = (d: typeof WHOLE, key: string) => said(must(board(d!, 140), key)).trim()
+  expect(['u-gate-v', 'u-gate-gap', 'u-gate-3', 'u-gate-4', 'u-gate-5'].map((k) => words(AUTO, k))).toEqual(['a day at first', 'under the calendar',
+    'corner: 0 sharp, 10 soft', 'builds free from this day', 'on, no limit'])
+  expect([words(CALENDAR, 'u-gate-3'), words(CALENDAR, 'u-gate-4')]).toEqual(["the calendar's pace at first", 'corner: 0 sharp, 10 soft'])
 })
 
 for (const [mode, box, key, was] of [['auto', 'start-box', 'start', 6], ['auto', 'under-box', 'under', 6], ['auto', 'corner-box', 'corner', 2],

@@ -118,14 +118,16 @@ def session_name(config, label):
 
 def claim(config, ticket, pr_key, label, now, need, held=None):
     """The ticket's start, claimed once: "claimed" when none of it runs, starts (one STARTING old is over) or ended
-    (unless it takes the PR from yours: need["takes"]), its last failure is AGAIN old and fewer than AT_ONCE others run
+    (unless it takes the PR from yours: need["takes"], or is a Fully automatic PR's fix session started again:
+    need["again"]), its last failure is AGAIN old and fewer than AT_ONCE others run
     or start; "full" when that many do (the caller keeps it as a failed start: tried again AGAIN later); "held" when it
     would be claimed but your checkout holds a PR of the ticket (`held`: why, bin/fixhold.py), kept as a held start (a
     call; the next turn looks again), the first time for that why; else None."""
     with files.locked(path(config)):
         data = read(config)
         kept = data.get(ticket) or {}
-        if kept.get("state") == "started" or kept.get("state") == "ended" and not need["takes"] or waits(kept, now):
+        if kept.get("state") == "started" or kept.get("state") == "ended" and not (need["takes"] or need.get("again")) \
+                or waits(kept, now):
             return None
         if held:
             return hold(config, data, ticket, pr_key, label, held, now)

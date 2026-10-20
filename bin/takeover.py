@@ -7,7 +7,8 @@ ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's cloc
 never while a prompt in its window holds it (bin/promptwait.py): it waits for you.
 A PR of a story that builds by itself (bin/fixsession.py) gets its own fix session at once, with no wait for a claim.
 A session Auto-fix started (its ticket's record claimed "start") is never taken from, and one that ended by itself is
-not started again by itself. The one it starts has the ticket in its repo from its launch (handover()); for every PR of
+not started again by itself, except a PR's own fix session of a Fully automatic ticket: it starts again when work
+came that the ended one did not take (newer()). The one it starts has the ticket in its repo from its launch (handover()); for every PR of
 the ticket there, the failing checks yours was told and the teammates' comments that wait for a word go to it again, and
 the carry holds what goes to your side until it is first seen running (bin/threadcarry.py). Its card line: "PR Watch's
 own session fixes this: no session of yours answered in 10 min".
@@ -123,7 +124,11 @@ def need(config, repo_name, number, review, chosen, ticket, started, now, found=
         start = {"why": NOBODY, "said": NOBODY, "wait": not chosen.get("fix"), "takes": False}   # a PR's own fix
         # session (bin/fixsession.py): nobody else is to claim it, so it starts at once
     elif mine(own, started):
-        return None                                       # its own: never taken from, never started again by itself
+        if not (chosen.get("fix") and chosen["ended"] and newer(config, repo_name, number, review, started,
+                                                                  chosen["ended"]["at"])):
+            return None                                   # its own: never taken from, started again only by newer()
+        gone = GONE.format(name=chosen["ended"]["name"])
+        start = {"why": gone, "said": gone, "wait": False, "takes": False, "again": True}
     elif chosen["ended"]:
         gone = GONE.format(name=chosen["ended"]["name"])
         start = {"why": gone, "said": gone, "wait": True, "takes": True}
@@ -134,6 +139,21 @@ def need(config, repo_name, number, review, chosen, ticket, started, now, found=
         return None
     return start if work(config, repo_name, number, review) or chosen.get("fix") and checks(config, repo_name, number) \
         else None
+
+
+def newer(config, repo_name, number, review, started, since):
+    """True when the PR has work the ended session (`started`: its record in bin/devstart.py) did not take: a finding,
+    comment or failing check not among the ids it was started with and not told to it, or a change handed at or after
+    `since` (the time it ended). The maintainer, 2026-10-20: a fix session that ended starts again by itself when new
+    work comes in, with Fully automatic on."""
+    taken, told = set(started.get("ids") or []), (thread.of(config["state_dir"], repo_name, number).get("told") or {})
+    ids = open_ids(config, repo_name, number, review) + checks(config, repo_name, number) \
+        + teamcomments.pending(config["state_dir"], repo_name, number)
+    waiting = [label for label, at in teamcomments.waiting(config["state_dir"], repo_name, number).items()
+               if at >= since]
+    return any(one not in taken and one not in told for one in ids) or bool(waiting) or any(
+        not change.get("done") and change.get("at", "") >= since
+        for change in handed.of(config["state_dir"], repo_name, number).values())
 
 
 def checks(config, repo_name, number):

@@ -3043,6 +3043,12 @@ class Components(ReadOnly):
         page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, rest: [{session: 's9', name: 'WEB-3', busy: false}]}); 0")
         self.assertEqual(page.js("said()[0]"), "Your move: API-12 ended: pick the next session.",
                          "one of another ticket counts as one to pick")
+        page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, also: [{session: 's2', name: 'API-7', busy: false}]}); 0")
+        self.assertEqual(page.js(f"dropdown.choices({pick}).map(o => [o.value, o.label])"),
+                         [["do:start", "Start a new fix session"], ["", "Switch to:"], ["s2", "API-7"]],
+                         "an ended session's menu starts with Start a new fix session")
+        page.js(f"(s => {{ s.value = 'do:start'; s.dispatchEvent(new Event('change')); }})({pick}); 0")
+        self.assertEqual(page.js("told.slice(-1)[0][0]"), "start", "picking it asks PR Watch to start one")
         self.assertEqual(page.errors(), [])
 
     def test_the_sentence_says_whose_move_it_is_first(self):

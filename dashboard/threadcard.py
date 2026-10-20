@@ -95,10 +95,11 @@ def of(config, repo_name, number, review, listed, now=None):
         ids = [str(item.get("id")) for item in findingwords.open_findings(settle.work(review, settled))]
         near = [{"session": one["session"], "name": health.label(one), "branch": "this ticket"}
                 for one in chosen["near"]]                # on the ticket, every one said no to the PR
-        tell = tellcard.card(config, repo_name, number, branch, chosen["sessions"],
-                             near + devsession.elsewhere(config, repo_name, branch, found), len(ids + labels),
+        # an ended ticket's menu lists the story's live sessions only (chosen["sessions"]), never another story's
+        other = [] if chosen["ended"] else near + devsession.elsewhere(config, repo_name, branch, found)
+        tell = tellcard.card(config, repo_name, number, branch, chosen["sessions"], other, len(ids + labels),
                              chosen["ticket"], chosen["ended"], chosen["claimed"],
-                             devsession.besides(found, chosen["sessions"]))
+                             [] if chosen["ended"] else devsession.besides(found, chosen["sessions"]))
         shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids + labels)
     shown["owners"] = owners.of(repo_name, review, entry, answerclock.of(config, repo_name, number),
                                 shown.get("tell"), told.get("name"), quiet,

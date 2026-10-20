@@ -841,6 +841,11 @@ shipped is in `CHANGELOG.md`.
   one's branch only, and kept reading that PR.
   Except (2026-10-16): while a story builds by itself, each PR gets a fix session of its own, at once (the rule "In
   the automatic flow each PR gets a fix session of its own").
+  Except (2026-10-20): with Fully automatic on, a fix session that ended starts again by itself when work comes that
+  it did not take (a finding, a teammate's comment, a failing check, or a handed change newer than its end:
+  takeover.newer()), replacing "nothing starts again by itself" there. Elsewhere the card's menu offers "Start a new
+  fix session" first, then only live sessions of that ticket's story. Why: the maintainer (2026-10-20): "1 yes", to
+  "with Fully automatic on, should a fix session that ended start again by itself when new work comes in?".
 - **In the automatic flow each PR gets a fix session of its own, named by its ticket; the ticket's session only
   builds.** While a story builds by itself (My tickets' Build by itself on and PR Watch's own session on the story),
   each PR of it is a ticket of its own for its sessions (kept under "<repo>#<PR>": bin/fixsession.py,

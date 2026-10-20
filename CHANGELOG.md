@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session that ended starts again when new work comes
+
+- **Added** With Fully automatic on, a PR whose fix session ended gets a new one by itself when new work comes. New work is a finding, a teammate's comment, a failing check or a handed change that the old session did not take. The new session starts in the PR's worktree with its staged work.
+- **Added** On any other PR whose fix session ended, "Pick the next session" now starts with "Start a new fix session". Picking it starts one at the next check.
+- **Changed** That menu lists only live sessions of the ticket's story. Sessions of other stories and PR Watch's own dev sessions are gone from it.
+
 ## v1.208.0 · 2026-10-20
 
 ### A review reads a .NET package's files

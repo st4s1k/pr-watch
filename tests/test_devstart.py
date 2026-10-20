@@ -32,6 +32,7 @@ import permrules  # noqa: E402
 import devtell  # noqa: E402
 import jobfiles  # noqa: E402
 import launches  # noqa: E402
+import minethread  # noqa: E402
 import needsyou  # noqa: E402
 import selfreview  # noqa: E402
 import threadcard  # noqa: E402
@@ -365,6 +366,37 @@ class DevStart(Setup):
         self.assertEqual(devstart.read(self.config)[TIE]["state"], "ended")
         self.assertEqual(self.due(T0 + timedelta(hours=2)), [], "an ended one is not started again by itself")
         self.assertEqual(self.started, [("api", 199)])
+
+    def ended_start(self):
+        """The ticket's started session ended, seen long after its start."""
+        self.due()
+        devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
+        self.started.clear()
+        devstart.change(self.config, TIE, dict(devstart.read(self.config)[TIE], state="started", session="s9",
+                                               tmux="pr-watch+dev-api-199", at="2026-10-07T09:00:00Z"))
+        ticketsession.change(self.config, TIE, {"session": "s9", "name": "ABC-120 · Auto-fix"})
+        self.alive.clear()
+        devstart.due(self.config, T0 + timedelta(hours=1), lambda: None)
+        self.assertEqual(devstart.read(self.config)[TIE]["state"], "ended")
+
+    def test_start_a_new_fix_session_on_an_ended_ones_card_starts_one_at_the_next_turn(self):
+        self.ended_start()
+        self.found = [session("OTHER-7", "/work/other")]
+        self.assertEqual(self.tell()["state"], "ended")
+        with mock.patch.object(minethread.health, "sessions", return_value=self.found), \
+                mock.patch.object(threadcard.ticketsession.devsession, "place",
+                                  side_effect=lambda config, folder: self.look(folder)):
+            self.assertEqual(minethread.start_now(self.config, "api", 199, {}),
+                             (True, "api #199: PR Watch starts a session for ABC-120 now"))
+        self.assertEqual(self.due(T0 + timedelta(hours=2)),
+                         ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"])
+        self.assertEqual(self.started, [("api", 199)])
+
+    def test_an_ended_ones_menu_lists_no_session_of_another_story(self):
+        self.ended_start()
+        self.found = [session("OTHER-7", "/work/other"), session("pr-watch-dev", "/work/pr-watch")]
+        tell = self.tell()
+        self.assertEqual((tell["state"], tell.get("rest"), tell.get("others")), ("ended", None, None))
 
     def test_open_terminal_opens_its_window_while_it_runs(self):
         self.assertIsNone(devstart.window(self.config, "api", 199))

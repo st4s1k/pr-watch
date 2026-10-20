@@ -5,6 +5,8 @@
 import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { withApiKey } from './apikey.mjs'
 import { guardSettings } from './screen.ts'
 import { session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
@@ -17,7 +19,8 @@ async function runClaude(f, dir, answer, label, args) {
   const live = spawn('/usr/bin/python3', [join(f.t, 'runner', 'live.py'), answer, label],
     { stdio: ['pipe', 'inherit', 1] })            // its errors on the tmux pane, as from bash
   const err = openSync(answer + '.err', 'a')
-  const env = { ...process.env, WHO: f.who }
+  const { env, line } = withApiKey({ ...process.env, WHO: f.who }, f.s)   // the API credit while state/api-key.on exists
+  if (line) appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line} (${label})\n`)
   const claude = spawn('claude', args, { cwd: dir, stdio: ['inherit', live.stdin, err], env })
   closeSync(err)
   live.stdin.destroy()                              // claude has its own end of the pipe: live.py reads to its end

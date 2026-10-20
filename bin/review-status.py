@@ -72,6 +72,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import buildprocs  # noqa: E402
 import prwatch  # noqa: E402
+from refs import api as refs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 if repo.count("/") == 2:
     os.environ["GH_HOST"], repo = repo.split("/", 1)
@@ -93,6 +94,14 @@ dry_run = os.environ.get("DRY_RUN") == "1"
 POLL = max(0.05, float(os.environ.get("PR_WATCH_STATUS_POLL") or 5))   # seconds between two looks at the local files
 MILESTONE_PUSH = 15                                    # a detail, waiting or workflow change pushes at most this often
 COUNT_PUSH = 20                                        # a count that moved, alone, pushes the lock at most this often
+
+
+def reference_sources():
+    """What the last sync recorded of each reference repo (no network), for the lock's step 3; [] without a config."""
+    try:
+        return refs.status(prwatch.load())
+    except (SystemExit, OSError, KeyError):
+        return []
 
 
 def heartbeat(running):
@@ -193,7 +202,7 @@ if final:
     record = reviews.pass_record(status)
     comments = record.get("comments")
     body = reviews.final_body(status, moment, steps, began, record.get("head"),
-                              comments if isinstance(comments, int) else None)
+                              comments if isinstance(comments, int) else None, reference_sources())
     if not dry_run:                                     # the card's finished steps, also with no lock to update
         reviews.save_starts(status, transcript, began, finished=reviews.finished_steps(status, steps, began))
     if dry_run:
@@ -246,7 +255,7 @@ while os.path.exists(status):
     if now >= retry_at and (since is None or (last_key and current != last_key[0]) or (moved and since >= MILESTONE_PUSH)
                             or now >= next_at or (shown != pushed_shown and since >= COUNT_PUSH)):
         body = reviews.running_body(current, detail, waiting, skips, reviews.load_plan(status), workflows,
-                                    reviews.pass_minutes(status))
+                                    reviews.pass_minutes(status), reference_sources())
         if current is not None:
             reviews.save_starts(status, transcript, calls_at_start, shown)   # the card's "changed at" moves too
         wait = heartbeat(running)

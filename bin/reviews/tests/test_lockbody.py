@@ -88,6 +88,32 @@ class Questions(Case):
         self.assertNotIn("actions", body)
         self.assertNotIn("bookkeeping", body)
 
+    def test_the_sources_step_names_each_repo_with_its_commit_a_failed_fetch_and_none_set(self):
+        self.plan()
+        moment = datetime.now(timezone.utc)
+        repos = [{"name": "architecture", "sha": "a1b2c3d" + "0" * 33, "error": None},
+                 {"name": "platform library", "sha": "4e5f6a7" + "0" * 33, "error": None}]
+        body = api.final_body(self.status, moment, {}, {}, sources=repos)
+        self.assertIn("3. **Sources** \u00b7 fetches the reference repos at their latest main (architecture at a1b2c3d, "
+                      "platform library at 4e5f6a7) and reads their decision records, contracts and library code wherever "
+                      "the change touches them; sibling services for house style.", body)
+        failed = [dict(repos[0], error="no access to origin"), {"name": "platform library", "sha": None, "error": "x"}]
+        said = api.final_body(self.status, moment, {}, {}, sources=failed)
+        self.assertIn("architecture: not fetched, no access to origin (reads a1b2c3d)", said)
+        self.assertIn("platform library: not fetched, x", said)
+        self.assertIn("**Sources** \u00b7 no reference repos set", api.final_body(self.status, moment, {}, {}))
+        running = api.running_body(3, "x", "", {}, api.load_plan(self.status), "", 1, sources=repos)
+        self.assertIn("architecture at a1b2c3d", running)
+
+    def test_the_steps_of_how_this_review_works_are_numbered_one_to_seven(self):
+        self.plan()
+        body = api.final_body(self.status, datetime.now(timezone.utc), {}, {})
+        how = body.split("How this review works", 1)[1]
+        self.assertEqual([line.split(".")[0] for line in how.splitlines() if line[:1].isdigit()],
+                         ["1", "2", "3", "4", "5", "6", "7"])
+        self.assertIn("4. **Code** \u00b7", how)
+        self.assertIn("7. **Verdict** \u00b7", how)
+
     def test_running_at_step_2_all_open_and_the_first_is_checking_now(self):
         run = self.plan()
         body = api.running_body(2, "reading the ticket", "", {}, api.load_plan(self.status), "", 1)

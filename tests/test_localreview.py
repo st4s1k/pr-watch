@@ -18,6 +18,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
+import devhands  # noqa: E402
 import difflines  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
@@ -376,6 +377,21 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertEqual((local["head"], local["folder"], local["lines"]),
                          (self.head, localreview.SENT, {"src/db.py": [[4, 5]], "src/retry.py": [[42, 42]]}))
         self.assertEqual(self.finding("f1")["mark"], "fixed locally")
+
+    def test_a_later_word_reads_the_sessions_worktree_not_the_older_diff(self):
+        thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Description fixed",
+                   REVIEWED + timedelta(minutes=1), who="API-12", diff="--- a/pr-body.md\n+++ b/pr-body.md\n+x\n")
+        tree = devhands.worktree_path(self.config, "api", 199)
+        git(self.clone, "worktree", "add", "-q", tree, "feature/retry")
+        with open(os.path.join(tree, "src", "retry.py"), "w") as out:
+            out.write(RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n"))
+        git(tree, "add", "src")
+        thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Staged, read again",
+                   REVIEWED + timedelta(minutes=2), who="API-12")
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn("+for _ in range(3): retry()", text)
+        self.assertNotIn("pr-body.md", text)
 
     def test_a_fix_of_the_description_alone_is_a_change_and_its_finding_can_be_marked(self):
         body = ("--- a/pr-body.md\n+++ b/pr-body.md\n@@ -1 +1 @@\n-old text\n+new text\n")   # no `diff --git` header

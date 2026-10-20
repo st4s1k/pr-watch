@@ -108,11 +108,10 @@ if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prw
 import background, cardread  # noqa: E402,E401
 import codeswap, pausedstart  # noqa: E402,E401
 import eventnews  # noqa: E402
-from core import pagelink  # noqa: E402
+from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
 import mineevent  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-from core import runlocks  # noqa: E402
 import claudeupdate, selfrefs, startsoon, ticketstart  # noqa: E402,E401
 import updatestep  # noqa: E402
 
@@ -532,7 +531,7 @@ def check_prs():
     """Steps 1, 2 and 4 over every repo, then health.json."""
     started = now()
     if not dry_run:
-        mark(".pr-watchd.last", started)
+        checkround.begin(STATE, started)            # what waits for the next check goes from here on
     last = prwatch.read_health(CONFIG)
     HEALTH["previous"] = last.get("repos") or {}
     HEALTH["was_failing"] = last.get("failing") or {}

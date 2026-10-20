@@ -307,7 +307,7 @@ set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log
   Watch's session holds takes its new subtasks into its line ("Waits for ABC-11's PR") and no session. A Jira read that
   failed starts nothing: its rows may be old.
 - A session Plan started that could not start holds Plan: the same cause would fail the next ones too. The queued
-  rows say so on hover. Plan tries that ticket again an hour later, or at once when you press Start on it, and goes
+  rows say so on hover. Plan tries that ticket again at the next check, or at once when you press Start on it, and goes
   on once it starts, leaves your open tickets, or someone else is on it.
 - **Build** (`auto_build`, `autobuild.py`): a plan that waits for Build it is built as if you had pressed it, whatever
   its points. The session is told, as by Build it. A ticket you claimed waits for your Build it. One its session did not get goes

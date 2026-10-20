@@ -16,9 +16,9 @@ The card says "Auto-fix: started ABC-123's session · fixing f1, f2" with Open t
 yours, "PR Watch's own session fixes this: no session of yours answered in 10 min". A start that cannot be made
 (no clone of the repo, AT_ONCE of them running or starting, the branch gone, Claude Code not logged in, the pr-fix
 skill not installed, a session that ends at once) is a call (bin/needsyou.py): an amber "needs your call" with the
-reason, tried again AGAIN later. While your own checkout has work not on GitHub on the branch of a PR of the ticket,
-the start is held (bin/fixhold.py): a call that says why, and the next turn after it is cleared starts it. A start
-that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. How a session it started ends
+reason, tried again at the next check. While your own checkout has work not on GitHub on the branch of a PR of the
+ticket, the start is held (bin/fixhold.py): a call that says why, and the next turn after it is cleared starts it. A
+start that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. How a session it started ends
 (its window gone, or its work done: its push seen and its replies posted, or the PR given back to you) is
 bin/devend.py's. Its worktree stays while the PR is open (a next start takes it up, staged work and all) and goes once
 the PR is merged or closed.
@@ -60,7 +60,7 @@ import takeover  # noqa: E402
 import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
 import tiekey  # noqa: E402
-from core import files, tmux  # noqa: E402
+from core import checkround, files, tmux  # noqa: E402
 from settle import api as settle  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -68,7 +68,6 @@ from thread import api as thread  # noqa: E402
 SOURCE = "my PRs"                                      # in the Errors panel
 FILE = "devstarts.json"                                # in the state folder
 AT_ONCE = 3                                            # sessions Auto-fix started that run at once
-AGAIN = timedelta(minutes=10)                          # a start that failed is tried again
 CALLS = {"failed": "Auto-fix could not start {label}'s session: {why}",   # call()'s words, by the start's state
          "held": fixhold.START}
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
@@ -120,19 +119,19 @@ def session_name(config, label):
 def claim(config, ticket, pr_key, label, now, need, held=None):
     """The ticket's start, claimed once: "claimed" when none of it runs, starts (one STARTING old is over) or ended
     (unless it takes the PR from yours: need["takes"], or is a Fully automatic PR's fix session started again:
-    need["again"]), its last failure is AGAIN old and fewer than AT_ONCE others run
-    or start; "full" when that many do (the caller keeps it as a failed start: tried again AGAIN later); "held" when it
+    need["again"]), its last failure was before the last check started, and fewer than AT_ONCE others run or start;
+    "full" when that many do (the caller keeps it as a failed start: tried again at the next check); "held" when it
     would be claimed but your checkout holds a PR of the ticket (`held`: why, bin/fixhold.py), kept as a held start (a
     call; the next turn looks again), the first time for that why; else None."""
     with files.locked(path(config)):
         data = read(config)
         kept = data.get(ticket) or {}
         if kept.get("state") == "started" or kept.get("state") == "ended" and not (need["takes"] or need.get("again")) \
-                or waits(kept, now):
+                or waits(config, kept, now):
             return None
         if held:
             return hold(config, data, ticket, pr_key, label, held, now)
-        if sum(one.get("state") == "started" or waits(one, now) and one.get("state") == "starting"
+        if sum(one.get("state") == "started" or waits(config, one, now) and one.get("state") == "starting"
                for other, one in data.items() if other != ticket) >= AT_ONCE:
             return "full"
         files.write_json(path(config), {**data, ticket: {"pr": pr_key, "ticket": label, "state": "starting",
@@ -151,10 +150,11 @@ def hold(config, data, ticket, pr_key, label, why, now):
     return "held"
 
 
-def waits(kept, now):
-    """True while a start of the ticket is under way (less than STARTING old) or failed less than AGAIN ago."""
-    wait = {"starting": STARTING, "failed": AGAIN}.get(kept.get("state"))
-    return bool(wait) and now < prwatch.parse_stamp(kept["at"]) + wait
+def waits(config, kept, now):
+    """True while a start of the ticket is under way (less than STARTING old: a session's own wait), or failed since
+    the last check started (tried again at the next check: core/checkround.py)."""
+    starting = kept.get("state") == "starting" and now < prwatch.parse_stamp(kept["at"]) + STARTING
+    return starting or kept.get("state") == "failed" and not checkround.due(config["state_dir"], kept.get("at"))
 
 
 def due(config, now, found, look=None, start=None):

@@ -37,7 +37,8 @@ auth login --web; auth refresh; run rerun (recorded); api (GET, and -X/-f/--inpu
 html_url; comments paged by per_page and page; one review by its id, with its node_id, and its comments) with --jq for the simple forms
 the code uses; api graphql: the reviewThreads query (paged by first and after), the reviews(last: N) query (node id,
 databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), the heads'
-statusCheckRollup contexts of several PRs at once (each pr<n>: pullRequest(number: <n>): checks, below), and any mutation
+statusCheckRollup contexts of several PRs at once (each pr<n>: pullRequest(number: <n>): checks, below), the teammates'
+comments of several PRs at once (each alias: its reviews, comments and first page of threads), and any mutation
 recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's
 isResolved) also applied; pr list (--state, --head); pr view; pr merge (merge(): a PR's "merge_refused" refuses it);
 pr edit --base (edit()); release
@@ -77,6 +78,7 @@ ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(HOME, ".fake-gh")
 FIX = os.path.join(ROOT, "fixtures")
 ARGS = sys.argv[1:]
 HOST = os.environ.get("GH_HOST") or "github.com"
+ALIAS = re.compile(r"(\w+): pullRequest\(number: (\d+)\)")   # one PR of a query that asks for several
 
 
 def now():
@@ -396,6 +398,8 @@ def graphql(fields, expr):
         return checks(fields, expr)
     if "search(query:" in query:
         return merged_search(fields, expr)
+    if first and last and ALIAS.search(query):
+        return yours(fields, expr, int(first.group(1)), int(last.group(1)))
     if not first and not last:
         die(f"fake gh: no fixture for graphql {' '.join(query.split())[:80]}", kind="graphql")
     full = f"{fields.get('owner')}/{fields.get('name')}"
@@ -404,22 +408,51 @@ def graphql(fields, expr):
         die(data["graphql_error"])
     pr_object(data, full, int(fields.get("number", "0")))
     if last:
-        nodes = [{"id": node_of(r), "databaseId": r["id"], "state": r["state"], "isMinimized": bool(r.get("minimized")),
-                  "body": r.get("body", ""), "author": {"login": r["user"]["login"]}}
-                 for r in data.get("reviews", {}).get(fields["number"], [])[-int(last.group(1)):]]
-        found = {"reviews": {"nodes": nodes}}
+        found = {"reviews": {"nodes": review_nodes(data, fields["number"], int(last.group(1)))}}
         if re.search(r"comments\(last:", query):
-            found["comments"] = {"nodes": [{"id": comment_node(c), "databaseId": c.get("id"),
-                                            "isMinimized": bool(c.get("minimized")), "body": c.get("body", ""),
-                                            "author": {"login": c["user"]["login"]}}
-                                           for c in data.get("issue_comments", {}).get(fields["number"], [])[-100:]]}
+            found["comments"] = {"nodes": comment_nodes(data, fields["number"])}
         return emit({"data": {"repository": {"pullRequest": found}}}, expr)
-    threads = data.get("review_threads", {}).get(fields["number"], [])
-    start, size = int(fields.get("after") or 0), int(first.group(1))
+    return emit({"data": {"repository": {"pullRequest": {"reviewThreads": threads_page(
+        data, fields["number"], int(fields.get("after") or 0), int(first.group(1)))}}}}, expr)
+
+
+def review_nodes(data, number, last):
+    """A PR's last reviews, as reviews(last: N) gives them."""
+    return [{"id": node_of(r), "databaseId": r["id"], "state": r["state"], "isMinimized": bool(r.get("minimized")),
+             "body": r.get("body", ""), "author": {"login": r["user"]["login"]}}
+            for r in data.get("reviews", {}).get(number, [])[-last:]]
+
+
+def comment_nodes(data, number):
+    """A PR's last 100 conversation comments, as comments(last: 100) gives them."""
+    return [{"id": comment_node(c), "databaseId": c.get("id"), "isMinimized": bool(c.get("minimized")),
+             "body": c.get("body", ""), "author": {"login": c["user"]["login"]}}
+            for c in data.get("issue_comments", {}).get(number, [])[-100:]]
+
+
+def threads_page(data, number, start, size):
+    """One page of a PR's review threads, from the index `start` (the cursor)."""
+    threads = data.get("review_threads", {}).get(number, [])
     more = start + size < len(threads)
-    return emit({"data": {"repository": {"pullRequest": {"reviewThreads": {
-        "pageInfo": {"hasNextPage": more, "endCursor": str(start + size) if more else None},
-        "nodes": threads[start:start + size]}}}}}, expr)
+    return {"pageInfo": {"hasNextPage": more, "endCursor": str(start + size) if more else None},
+            "nodes": threads[start:start + size]}
+
+
+def yours(fields, expr, first, last):
+    """The teammates' comments read of several PRs at once (bin/teamcomments/read.py), each under its alias (pr12:
+    pullRequest(number: 12)): its last reviews, its conversation and the first page of its review threads. A PR that
+    is not there fails the whole query, as gh does on its error."""
+    full = f"{fields.get('owner')}/{fields.get('name')}"
+    data = repo(full)
+    if data.get("graphql_error"):
+        die(data["graphql_error"])
+    found = {}
+    for alias, number in ALIAS.findall(fields.get("query", "")):
+        pr_object(data, full, int(number))
+        found[alias] = {"reviews": {"nodes": review_nodes(data, number, last)},
+                        "comments": {"nodes": comment_nodes(data, number)},
+                        "reviewThreads": threads_page(data, number, 0, first)}
+    return emit({"data": {"repository": found}}, expr)
 
 
 def merged_search(fields, expr):
@@ -448,7 +481,7 @@ def checks(fields, expr):
     data = repo(full)
     if data.get("graphql_error"):
         die(data["graphql_error"])
-    asked = re.findall(r"(\w+): pullRequest\(number: (\d+)\)", fields.get("query", ""))
+    asked = ALIAS.findall(fields.get("query", ""))
     found = {alias: head_checks(data, full, int(number)) for alias, number in asked}
     return emit({"data": {"repository": found}}, expr)
 

@@ -3,8 +3,8 @@ and their reviews' own text (conversation.py), and who asks for changes, after e
 whole to <state_dir>/team-comments/read.json under its lock (a thread read again just before a post replaces its own:
 keep(); the check's write keeps that for a PR it did not read now):
 
-    {"<repo name>#<number>": {"updatedAt": the PR's updated time as read (read again only once it moves), "readAt",
-                              "shape": what the read took (SHAPE; a record of another shape is read again once),
+    {"<repo name>#<number>": {"updatedAt": the PR's updated time as the cards said it, "readAt",
+                              "shape": what the read took (SHAPE),
                               "changesRequested": [the logins whose last say on it is a change request],
                               "approvals": {login: when their latest approval was given (yours and bots' left out)},
                               "threads": [thread, …] in GitHub's order, then the comments on no line, oldest first}}
@@ -14,21 +14,19 @@ keep(); the check's write keeps that for a PR it did not read now):
               "at", "text", "url", "mine"}, …]}; a comment on no line has its "kind" too, and your replies that answer
               it (conversation.py, named.py)
 
-Your PRs and their updated time come from the cards the check read (<state_dir>/dashboard-cards.json,
-bin/cardread.py): a PR whose time did not move costs no read, unless it has something open (a thread, a change
-request), read again every AGAIN s (GitHub's updated time does not count a resolve or a dismissal; it does count a new
-comment or review, so a comment on no line alone is no reason to read again). Only threads whose first comment is not
-yours; a resolved one stays, marked resolved (its card shows it so, and nothing waits on it). A
-pr-review lock or the old Stale-main guard's hold
-(core.reviewbody) is no change request. A repo the check did not read well keeps its PRs as last read; a PR of yours
-no longer open goes. A read that fails keeps what was read before (read again at the next check); the failure is one
-record in the Errors panel, unless the check's own chip says it (not logged in, the rate limit, GitHub down, out of
-reach)."""
+Your PRs come from the cards the check read (<state_dir>/dashboard-cards.json, bin/cardread.py): read at every check,
+all of them, one query per AT_ONCE PRs (the check's interval is the only timer: core/checkround.py), so a resolve or a
+dismissal, which GitHub's updated time does not count, shows at the next check. A PR with more than one page of threads
+reads the rest on its own. Only threads whose first comment is not yours; a resolved one stays, marked resolved (its
+card shows it so, and nothing waits on it). A pr-review lock or the old Stale-main guard's hold (core.reviewbody) is no
+change request. A repo the check did not read well keeps its PRs as last read; a PR of yours no longer open goes. A
+query that fails keeps what was read before of each of its PRs (read again at the next check); the failure is one record
+in the Errors panel, unless the check's own chip says it (not logged in, the rate limit, GitHub down, out of reach)."""
 import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, files, github, log, reviewbody  # noqa: E402
+from core import files, github, log, reviewbody  # noqa: E402
 from teamcomments import authors, conversation  # noqa: E402
 
 FOLDER = "team-comments"
@@ -37,19 +35,17 @@ PAGES = 10                                             # of 100 threads: a PR's 
 TEXT = authors.TEXT                                    # characters kept of a comment in a thread
 THREAD = """id isResolved isOutdated path line originalLine
         comments(first: 50) { nodes { databaseId url createdAt body author { login } } }"""   # thread()'s fields
+THREADS = "pageInfo { hasNextPage endCursor } nodes { " + THREAD + " }"   # one page of review threads
 QUERY = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
-    """ + conversation.REVIEWS + """
-    """ + conversation.COMMENTS + """
-    reviewThreads(first: 100, after: $after) { pageInfo { hasNextPage endCursor }
-      nodes { """ + THREAD + """ } } } } }"""
+    reviewThreads(first: 100, after: $after) { """ + THREADS + """ } } } }"""   # a PR's threads after its first 100
 SAYS = ("APPROVED", "CHANGES_REQUESTED", "DISMISSED")   # the reviews that change what a reviewer asks
 SOURCE = "teammates' comments"                         # the Errors panel's name for this feature's failures
 FAILED = "Teammates' comments not read"
 SAID_BY_THE_CHECK = {"auth", "rate", "down", "offline"}   # the check's own chip says these: no record here
 TIMEOUT = 30                                           # s: the check ends with this read, it never waits long
-AGAIN = 600                                            # s: a PR with something open is read again this often
-SHAPE = 5                                              # what one() reads: 2 since it takes the comments on no line,
+AT_ONCE = 10                                           # PRs per query, as cardread's CHECKS_AT_ONCE (~10 s each)
+SHAPE = 5                                              # what a read keeps: 2 since it takes the comments on no line,
 #                                                        3 since a reply of yours answers only the say it names,
 #                                                        4 since a review's text says whether it approves,
 #                                                        5 since it keeps when each teammate last approved
@@ -146,12 +142,6 @@ def where_is(thread):
     return conversation.KINDS.get(thread.get("kind")) or f"at {place(thread)}"
 
 
-def resolvable(thread):
-    """True while GitHub has the thread open and could resolve it with the PR's updated time unmoved: a review
-    thread (a comment on no line is never resolved, and a reply to it moves that time)."""
-    return unresolved(thread) and not thread.get("kind")
-
-
 def keep(state_dir, key, thread):
     """One thread read again on its own (fresh.py) replaces the one of its id in the PR `key`'s record, under the
     file's lock."""
@@ -180,67 +170,95 @@ def thread_ids(found):
     return {key: {thread["id"] for thread in record.get("threads") or []} for key, record in found.items()}
 
 
-def one(host, repo, pr, at):
-    """A PR of yours read now: its record (module docstring). Raises what gh raised."""
+def mine(numbers):
+    """The query of these PRs of yours, each under its alias (pr12: pullRequest(number: 12)): its reviews, its
+    conversation and the first page of its review threads."""
+    return "query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { " + " ".join(
+        "pr" + str(number) + ": pullRequest(number: " + str(number) + ") { " + conversation.REVIEWS + " "
+        + conversation.COMMENTS + " reviewThreads(first: 100) { " + THREADS + " } }" for number in numbers) + " } }"
+
+
+def shown(page, me):
+    """The threads of one page of review threads that the card shows (thread())."""
+    return [one for one in (thread(node, me) for node in page.get("nodes") or [] if node) if one]
+
+
+def next_page(page):
+    """The cursor of the page after this one of review threads, or None for the last."""
+    info = page.get("pageInfo") or {}
+    return info.get("endCursor") if info.get("hasNextPage") else None
+
+
+def pages(host, repo, number, after):
+    """The threads of a PR of yours after its first page (from the cursor `after`), read one page per call. Raises
+    what gh raised."""
     owner, name = repo["repo"].split("/", 1)
-    threads, pull, after = [], None, None
-    for _ in range(PAGES):
+    threads = []
+    for _ in range(PAGES - 1):
         found = host.github.gh(repo["host"], "api", "graphql", "-f", f"query={QUERY}", "-f", f"owner={owner}",
-                               "-f", f"name={name}", "-F", f"number={pr['number']}",
-                               *(["-f", f"after={after}"] if after else []), timeout=TIMEOUT)
-        node = (((found or {}).get("data") or {}).get("repository") or {}).get("pullRequest") or {}
-        pull = pull if pull is not None else node                # its reviews and conversation: the first page's
-        page = node.get("reviewThreads") or {}
-        threads += [shown for shown in (thread(one, repo["me"]) for one in page.get("nodes") or [] if one) if shown]
-        info = page.get("pageInfo") or {}
-        if not info.get("hasNextPage") or not info.get("endCursor"):
+                               "-f", f"name={name}", "-F", f"number={number}", "-f", f"after={after}",
+                               timeout=TIMEOUT)
+        page = ((((found or {}).get("data") or {}).get("repository") or {}).get("pullRequest") or {}) \
+            .get("reviewThreads") or {}
+        threads += shown(page, repo["me"])
+        after = next_page(page)
+        if not after:
             break
-        after = info["endCursor"]
+    return threads
+
+
+def record(node, threads, pr, at, me):
+    """A PR of yours as read (module docstring): node, its reviews and conversation as GitHub gave them; threads, its
+    review threads the card shows."""
+    reviews = conversation.nodes(node, "reviews")
     return {"updatedAt": pr.get("updatedAt"), "readAt": at, "shape": SHAPE,
-            "threads": threads + conversation.threads(pull, repo["me"]),
-            "changesRequested": changes_requested(conversation.nodes(pull, "reviews"), repo["me"]),
-            "approvals": approvals(conversation.nodes(pull, "reviews"), repo["me"])}
+            "threads": threads + conversation.threads(node, me),
+            "changesRequested": changes_requested(reviews, me), "approvals": approvals(reviews, me)}
 
 
-def due(last, pr, at):
-    """True when the PR is to be read: never read, its record of another shape or none (one read before v1.161.1
-    lacks the comments on no line, and its updated time may never move again), its updated time moved (or the cards
-    do not say it), or it has something open that its updated time would not show moving (a review thread not resolved:
-    resolvable(), a change request) and was read AGAIN s ago or more."""
-    if not last or last.get("shape") != SHAPE or not pr.get("updatedAt") \
-            or last.get("updatedAt") != pr["updatedAt"]:
-        return True
-    if not (any(resolvable(thread) for thread in last.get("threads") or []) or last.get("changesRequested")):
-        return False
-    try:
-        return (clock.parse_stamp(at) - clock.parse_stamp(last["readAt"])).total_seconds() >= AGAIN
-    except (KeyError, TypeError, ValueError):
-        return True
+def batch(host, repo, prs, at):
+    """({number: its record}, [(number, why)]) of these PRs of yours (AT_ONCE at most), read now in one query, and the
+    rest of the threads of a PR with more than one page; a PR whose rest could not be read is left out, with why.
+    Raises what gh raised for the query."""
+    owner, name = repo["repo"].split("/", 1)
+    found = host.github.gh(repo["host"], "api", "graphql", "-f", f"query={mine([pr['number'] for pr in prs])}",
+                           "-f", f"owner={owner}", "-f", f"name={name}", timeout=TIMEOUT)
+    nodes, records, failures = ((found or {}).get("data") or {}).get("repository") or {}, {}, []
+    for pr in prs:
+        node = nodes.get(f"pr{pr['number']}") or {}
+        page = node.get("reviewThreads") or {}
+        after = next_page(page)
+        try:
+            threads = shown(page, repo["me"]) + (pages(host, repo, pr["number"], after) if after else [])
+        except Exception as failure:                      # this PR as last read; the others are read
+            failures.append((pr["number"], log.one_line(failure, 200)))
+            continue
+        records[pr["number"]] = record(node, threads, pr, at, repo["me"])
+    return records, failures
 
 
-def refresh(host, config, state_dir, at, again=frozenset()):
-    """The check's turn (the host's check point): your PRs that are due (due()) read again, and those of `again`
-    ("<repo>#<number>": a post there may have landed, said.unsure(): the read settles it), the file written whole.
-    Never raises."""
+def refresh(host, config, state_dir, at):
+    """The check's turn (the host's check point): every PR of yours read now, AT_ONCE to a query, the file written
+    whole. Never raises."""
     try:
         before, cards, found, failures, read_now = read(state_dir), yours(state_dir), {}, [], set()
         for repo in config.get("repos") or []:
-            shown = cards.get(repo["name"])
-            if not shown or shown.get("error") or shown.get("stale"):   # not read well: as last read
+            read_well = cards.get(repo["name"])
+            if not read_well or read_well.get("error") or read_well.get("stale"):   # not read well: as last read
                 found.update({key: kept for key, kept in before.items() if key.rsplit("#", 1)[0] == repo["name"]})
                 continue
-            for pr in shown.get("mine") or []:
-                key = f"{repo['name']}#{pr['number']}"
-                if key not in again and not due(before.get(key), pr, at):
-                    found[key] = before[key]
-                    continue
+            mine = read_well.get("mine") or []
+            for at_once in (mine[start:start + AT_ONCE] for start in range(0, len(mine), AT_ONCE)):
+                keys = {pr["number"]: f"{repo['name']}#{pr['number']}" for pr in at_once}
                 try:
-                    found[key] = one(host, repo, pr, at)
-                    read_now.add(key)
-                except Exception as failure:              # kept as it was: its old time reads it again next check
-                    failures.append((key, log.one_line(failure, 200)))
-                    if key in before:
-                        found[key] = before[key]
+                    done, failed = batch(host, repo, at_once, at)
+                    failures += [(keys[number], why) for number, why in failed]
+                except Exception as failure:              # each kept as it was: the next check reads them again
+                    done = {}
+                    failures.append((", ".join(keys.values()), log.one_line(failure, 200)))
+                found.update({key: before[key] for number, key in keys.items() if number not in done and key in before})
+                found.update({keys[number]: one for number, one in done.items()})
+                read_now.update(keys[number] for number in done)
         if found or os.path.exists(path(state_dir)):
             write(state_dir, found, read_now)
         told = [f"{key}: {text}" for key, text in failures if github.failure_kind(text) not in SAID_BY_THE_CHECK]

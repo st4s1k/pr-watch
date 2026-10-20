@@ -3,7 +3,7 @@
 the tickets folder (tickets_dir), where the jira-ticket skill files each export in its story's folder
 (<service>/<EPIC>/<ROOT>/<KEY>.xml: the folder that holds a key's export is named after its story); else, with a Jira
 site set, the skill's jira-root.sh (Jira's own export, two small requests) in a process of its own, no story known
-meanwhile; with no Jira login, or no answer, the key itself, asked again after AGAIN. Kept per key in
+meanwhile; with no Jira login, or no answer, the key itself, asked again at the next check. Kept per key in
 <state_dir>/ticketroots.json: {key: {"story", "from": "folder" or "jira"}, or {"asked": when, "why": what failed}}.
 
 Why: the maintainer, on one dev session per ticket (bin/ticketsession.py): "can you determine the ticket automatically
@@ -23,11 +23,10 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import ticketkey  # noqa: E402
-from core import files  # noqa: E402
+from core import checkround, files  # noqa: E402
 
 FILE = "ticketroots.json"                              # in the state folder
 DEPTH = 5                                              # _external/<service>/<EPIC>/<ROOT>/<KEY>.xml
-AGAIN = timedelta(hours=1)                             # a key found nowhere is asked again after it
 ASK_LIMIT = 90                                         # s jira-root.sh may take
 ROOT_SCRIPT = os.path.join(os.path.dirname(HERE), "skills", "jira-ticket", "jira-root.sh")
 ANSWER = re.compile(r"->\s*(\S+)")                     # jira-root.sh: "<KEY> <type> -> <ROOT> (parent …)"
@@ -98,12 +97,10 @@ def known(config, key):
     return (read(config).get(key) or {}).get("story") or in_folder(config.get("tickets_dir"), key)
 
 
-def due(kept, now):
-    """True when a key found nowhere may be asked again."""
-    try:
-        return not kept.get("asked") or now >= prwatch.parse_stamp(kept["asked"]) + AGAIN
-    except (TypeError, ValueError):
-        return True
+def due(config, kept):
+    """True when a key found nowhere may be asked again: never asked, or asked before the last check started
+    (core/checkround.py)."""
+    return not kept.get("asked") or checkround.due(config["state_dir"], kept["asked"])
 
 
 def pending(kept, now):
@@ -118,7 +115,7 @@ def pending(kept, now):
 def story(config, key, now=None, ask=None):
     """The story `key` is part of: None while Jira is asked (a session chosen meanwhile would be the subtask's), the
     key itself when nothing says (no Jira site or login, no answer). The tickets folder first, at each call (an export
-    may come in later). ask(config, key): asks Jira in the background (spawn() when not given), once per AGAIN."""
+    may come in later). ask(config, key): asks Jira in the background (spawn() when not given), once per check."""
     kept, now = read(config).get(key) or {}, now or prwatch.clock()
     if kept.get("story"):
         return kept["story"]
@@ -128,12 +125,12 @@ def story(config, key, now=None, ask=None):
         return found
     if pending(kept, now):
         return None
-    if not config.get("jira_site") or not due(kept, now):
+    if not config.get("jira_site") or not due(config, kept):
         return key
     with files.locked(path(config)):                    # one ask per key, also when two reads find it at once
         data = read(config)
         now_kept = data.get(key) or {}
-        if now_kept.get("story") or pending(now_kept, now) or not due(now_kept, now):
+        if now_kept.get("story") or pending(now_kept, now) or not due(config, now_kept):
             return now_kept.get("story") or (None if pending(now_kept, now) else key)
         data[key] = {"asked": now.strftime(prwatch.STAMP)}
         prwatch.write_json(path(config), data)

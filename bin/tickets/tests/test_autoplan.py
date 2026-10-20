@@ -3,7 +3,7 @@ on and nothing blocks, in the rows' order, while fewer than Sessions at once pla
 with no Start. It starts a story, never its subtasks one by one: its one session takes them in order, and the story's
 row says Queued. It leaves to you what its session worked on, a story's subtask while another of the story is yours to
 Resume; a subtask of a story its session holds waits and takes no session; a start of its that failed holds it, and is
-tried again an hour later; nothing outside the working hours or after a Jira read that failed. On the test kit, with
+tried again at the next check; nothing outside the working hours or after a Jira read that failed. On the test kit, with
 fake acts; seconds."""
 import os
 import sys
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from unittest import mock  # noqa: E402
-from core import boot, files  # noqa: E402
+from core import boot, checkround, files  # noqa: E402
 from tickets import api, autoplan, claims, pick, read, start, starts, work  # noqa: E402
 from datetime import datetime, timezone  # noqa: E402
 from test_flow import LATER, inside, running  # noqa: E402
@@ -191,15 +191,17 @@ class Plan(Setup):
         self.plan()
         self.assertEqual((starts.kept(self.state), self.acts.launched, self.queued()), ({}, [], {}))
 
-    def test_a_start_of_its_that_failed_holds_it_and_is_tried_again_an_hour_later(self):
+    def test_a_start_of_its_that_failed_holds_it_and_is_tried_again_at_the_next_check(self):
         self.flow()
         failed = {"ABC-8": dict(running("ABC-8")["ABC-8"], state="failed", error="no clone of api here",
                                 at="2026-10-06T09:30:00Z", auto="plan")}
         self.hold(failed)
+        checkround.begin(self.state, "2026-10-06T09:29:00Z")
         self.plan()
         self.assertEqual(self.acts.launched, [], "the same cause would fail ABC-7 too")
-        self.assertEqual(self.queued()["ABC-7"]["title"], autoplan.HELD.format(key="ABC-8"))
-        self.hold({"ABC-8": dict(failed["ABC-8"], at="2026-10-06T08:30:00Z")})
+        self.assertEqual(self.queued()["ABC-7"]["title"], "Plan waits: the session on ABC-8 could not start. It tries "
+                                                          "again at the next check; Start tries now")
+        checkround.begin(self.state, "2026-10-06T09:31:00Z")
         self.plan()
         self.assertEqual(self.acts.launched, [(self.state, "ABC-8")], "the same ticket again")
         self.assertEqual(starts.kept(self.state)["ABC-8"]["state"], "starting")
@@ -218,6 +220,7 @@ class Plan(Setup):
         self.hold({"ABC-8": dict(running("ABC-8")["ABC-8"], state="failed", error="no clone of api here",
                                  at="2026-10-06T08:30:00Z", auto="plan")})
         claims.claim(self.state, "ABC-8", "a terminal", self.kit_.clock())
+        checkround.begin(self.state, "2026-10-06T09:00:00Z")   # a check since it failed: its retry is due
         self.plan()
         self.assertNotIn("auto", starts.kept(self.state)["ABC-8"])
         self.plan()

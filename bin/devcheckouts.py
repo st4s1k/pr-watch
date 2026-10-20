@@ -5,7 +5,7 @@ bin/threadsender.py), the PR's worktree is made, or one an earlier session left 
 start makes its own (<state_dir>/checkouts/.dev/<repo>-<PR>, bin/devhands.py); its guard is given that folder and
 that branch (<state_dir>/devgrants/<session>.json, read at each call: guard.grown()); and the message's first line
 names the folder. That happens once per session and PR: the next messages name the folder given. One that cannot be
-made says why there instead, and is tried again AGAIN later; the message still goes. A session of yours is told as
+made says why there instead, and is tried again at the next check; the message still goes. A session of yours is told as
 before: its folders are yours. The worktree of a PR merged or closed goes with its card (devstart.drop()), and so
 does what was given for it (drop()); what a session was given goes when it ends (devend.ended()).
 
@@ -27,11 +27,10 @@ import devstart  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
-from core import files  # noqa: E402
+from core import checkround, files  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
-AGAIN = devstart.AGAIN                                 # a worktree that could not be made is tried again
 WORK = "Work on {repo} #{pr} only in {where}, a worktree of its branch {branch} made for you."
 NONE = ("pr-watch could not make a worktree of {branch} for you: {why}. Change nothing of {repo} #{pr} from another "
         "PR's folder.")
@@ -63,7 +62,7 @@ def is_fixer(config, kept, target):
 def folder(config, repo_name, number, kept, now, hands=None):
     """(the PR's worktree, its branch) for the session started as `kept`: the one it was started in for its own PR;
     for another PR, the one given to it before, else the worktree made or moved to origin's branch, then given.
-    Raises devhands.Refused with why; a refusal is kept, and the worktree tried again AGAIN after it."""
+    Raises devhands.Refused with why; a refusal is kept, and the worktree tried again at the next check."""
     review, key = selfreview.read(config, repo_name, number) or {}, thread.key_of(repo_name, number)
     if kept.get("pr") == key and kept.get("where"):
         return kept["where"], devhands.branch_of(review)
@@ -71,7 +70,7 @@ def folder(config, repo_name, number, kept, now, hands=None):
     given = files.read_tables(grants).get(key) or {}
     if given.get("folder") and os.path.isdir(given["folder"]):
         return given["folder"], given.get("branch") or devhands.branch_of(review)
-    if given.get("why") and now < prwatch.parse_stamp(given["at"]) + AGAIN:
+    if given.get("why") and not checkround.due(config["state_dir"], given.get("at")):
         raise devhands.Refused(given["why"])
     try:
         branch = devhands.branch_of(review)

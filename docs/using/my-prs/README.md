@@ -236,7 +236,7 @@ row, its name after its switch; every phone keeps the row.
   closes it here. A comment of yours after it answers it, and **Post** puts its reply in the conversation. Bots,
   hidden comments, PR Watch's own notes and a review that says only *"LGTM"* do not show.
 - Your reply last: *"answered, waits for lena"*, muted, not counted. Their next comment opens it again. Resolved on
-  GitHub: *"resolved"* within 10 minutes, muted, not counted.
+  GitHub: *"resolved"* at the next check, muted, not counted.
 - A note in an approving review that your session left as it is: *"not changed"* with its why, muted, not counted.
   **Merge** does not wait on it. GitHub cannot resolve such a note, and no reply goes under it. A reply your session
   drafted still waits with **Post**.
@@ -269,8 +269,7 @@ row, its name after its switch; every phone keeps the row.
 - After the push, your session follows its own rules, as PR Watch's messages ask: it replies, resolves the threads
   that are fixed, and keeps open, with a reply saying why, the ones it disagrees with or that wait on something. PR
   Watch itself never resolves a thread.
-- Read at each check, only for a PR whose updated time moved on GitHub (a quiet PR costs no read), and every 10 minutes
-  for one with a comment not resolved or a change request: GitHub's updated time does not count a resolve.
+- Read at every check, every open PR of yours, one GitHub query per 10 PRs.
 
 ## A change handed to the fix session
 
@@ -383,8 +382,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   checkout, in its own window. The card says *"Auto-fix: started ABC-123's session · fixing f1, f2"*, with **Open
   terminal** to watch it, and it becomes the ticket's session. A guard holds it to its limits, whatever a comment
   says ([Reviews with Claude Code](../../reviews/README.md#the-skills)). One that cannot start says why in amber and
-  needs your call: no clone of the repo, 3 of them running, or the branch gone. PR Watch tries again 10 min later. A
-  session you open on the ticket first is used instead, and with Auto-fix off nothing starts.
+  needs your call: no clone of the repo, 3 of them running, or the branch gone. PR Watch tries again at the next check.
+  A session you open on the ticket first is used instead, and with Auto-fix off nothing starts.
 - **Your session is gone or silent.** With the PR's Auto-fix on, PR Watch's own session can take the PR from the
   ticket's session of yours. It does so when findings or comments wait and yours has not answered what it was told
   for 10 min, or ended 10 min ago.

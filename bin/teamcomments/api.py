@@ -34,9 +34,9 @@ every_reply = readback.on                              # (config) -> Post every 
 
 
 def after_check(host, config, state_dir, at):
-    """The check's turn: your PRs that moved read again, the marks, words and told comments of what is gone dropped, a
-    post that timed out settled by the read. Never raises."""
-    read.refresh(host, config, state_dir, at, said.unsure(state_dir))   # a post that may have landed: read now
+    """The check's turn: your PRs read again, the marks, words and told comments of what is gone dropped, a post that
+    timed out settled by the read. Never raises."""
+    read.refresh(host, config, state_dir, at)
     try:
         now = read.read(state_dir)
         marks.prune(state_dir, now)

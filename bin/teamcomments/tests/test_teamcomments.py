@@ -1,5 +1,5 @@
-"""The teammates' comments feature alone, on the test kit: the read after each check (only a PR whose updated time
-moved; a thread by another login kept with its place and text, one by you left out, one resolved shown resolved, your
+"""The teammates' comments feature alone, on the test kit: the read after each check (every PR of yours, ten to a
+query; a thread by another login kept with its place and text, one by you left out, one resolved shown resolved, your
 reply last "answered"; who asks for changes), the card's part with your marks, the status menu's address, and what your session
 is told (each comment once); Post in test_posts.py. Seconds: no install, no dashboard, no Chrome."""
 import os
@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from teamcomments import api  # noqa: E402
-from teamcomments.tests.fixtures import READ, Fixture, pr, said, thread  # noqa: E402
+from teamcomments.tests.fixtures import PAGE, READ, Fixture, pr, prs, said, thread  # noqa: E402
 
 
 class TeamComments(Fixture, unittest.TestCase):
@@ -25,7 +25,7 @@ class TeamComments(Fixture, unittest.TestCase):
                          ("lena", "src/db.py", 42, False, None))
         self.assertEqual([(c["by"], c["text"], c["url"]) for c in shown["comments"]],
                          [("lena", "Wrap it in a transaction.", "https://github.com/acme/api/pull/12#discussion_r1")])
-        self.assertIn("number=12", self.reads(kit)[0])
+        self.assertIn("pr12: pullRequest(number: 12)", self.reads(kit)[0][3])
 
     def test_one_you_opened_does_not_show_and_one_resolved_shows_resolved(self):
         """Item: "a resolved thread shows as resolved": muted (answered), not counted, told to nobody."""
@@ -58,30 +58,66 @@ class TeamComments(Fixture, unittest.TestCase):
         self.assertEqual((shown["answered"], shown["replied"], shown["resolved"]), (True, True, False))
         self.assertEqual(api.take(kit.state_dir, "api", 12), [], "an answered thread is told nothing")
 
-    def test_a_thread_resolved_without_the_pr_moving_shows_resolved_within_10_min(self):
+    def test_a_thread_resolved_without_the_pr_moving_shows_resolved_at_the_next_check(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
         self.cards(kit)
         self.check(kit)
         kit.github.answers[READ] = pr(thread("T1", said(1, "lena", "x"), resolved=True))
-        kit.clock.move(minutes=9)
-        self.check(kit)
-        self.assertFalse(self.card(kit)["threads"][0]["resolved"], "GitHub's updated time does not count a resolve")
         kit.clock.move(minutes=1)
         self.check(kit)
-        self.assertTrue(self.card(kit)["threads"][0]["resolved"])
-        kit.clock.move(minutes=30)
-        self.check(kit)
-        self.assertEqual(len(self.reads(kit)), 2, "only resolved threads: nothing open, quiet again")
+        self.assertTrue(self.card(kit)["threads"][0]["resolved"], "GitHub's updated time does not count a resolve")
 
-    def test_a_quiet_pr_is_not_read_again(self):
+    def test_every_pr_of_yours_is_read_at_every_check(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
         self.cards(kit)
         self.check(kit)
         self.check(kit)
-        self.assertEqual(len(self.reads(kit)), 1, "its updated time did not move")
+        self.assertEqual(len(self.reads(kit)), 2, "its updated time did not move: read all the same")
+
+    def test_a_pr_whose_cards_moved_this_round_has_its_comments_read_this_round(self):
+        kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))
+        self.cards(kit)
+        self.check(kit)
+        kit.github.answers[READ] = pr(thread("T1", said(1, "lena", "x")), thread("T2", said(2, "sam", "And this?")))
         self.cards(kit, updated="2026-10-07T15:10:00Z")
         self.check(kit)
-        self.assertEqual(len(self.reads(kit)), 2)
+        self.assertEqual([one["id"] for one in self.card(kit)["threads"]], ["T1", "T2"])
+        self.assertEqual(api.found(kit.state_dir)["api#12"]["updatedAt"], "2026-10-07T15:10:00Z")
+
+    def test_eleven_prs_of_yours_take_two_queries(self):
+        kit = self.kit(prs(range(1, 12), thread("T1", said(1, "lena", "x"))))
+        self.cards(kit, mine=range(1, 12))
+        self.check(kit)
+        queries = [words[words.index("-f") + 1] for words in self.reads(kit)]
+        self.assertEqual([[number for number in range(1, 12) if f"pr{number}: pullRequest(number: {number})" in query]
+                          for query in queries], [list(range(1, 11)), [11]])
+        self.assertEqual(sorted(api.found(kit.state_dir)), sorted(f"api#{number}" for number in range(1, 12)))
+
+    def test_a_pr_with_more_than_100_threads_reads_the_rest_on_its_own(self):
+        first = pr(*(thread(f"T{n}", said(n, "lena", "x")) for n in range(1, 101)))
+        first["data"]["repository"]["pr12"]["reviewThreads"]["pageInfo"] = {"hasNextPage": True, "endCursor": "c100"}
+        kit = self.kit(first)
+        kit.github.answers[PAGE] = pr(thread("T101", said(101, "sam", "And this?")))
+        self.cards(kit)
+        self.check(kit)
+        self.assertEqual(len(self.card(kit)["threads"]), 101)
+        [rest] = [words for words in self.reads(kit) if "after=c100" in words]
+        self.assertNotIn("reviews(", rest[3], "the next page reads its threads only")
+
+    def test_a_page_that_fails_keeps_that_pr_as_read_and_the_others_read(self):
+        kit = self.kit(prs([11, 12], thread("T1", said(1, "lena", "x"))))
+        self.cards(kit, mine=[11, 12])
+        self.check(kit)
+        answer = prs([11, 12], thread("T1", said(1, "lena", "x")), thread("T2", said(2, "sam", "y")))
+        answer["data"]["repository"]["pr12"] = dict(answer["data"]["repository"]["pr12"], reviewThreads={
+            "pageInfo": {"hasNextPage": True, "endCursor": "c100"}, "nodes": []})
+        kit.github.answers[READ] = answer
+        kit.github.answers[PAGE] = RuntimeError("gh api: HTTP 502")
+        self.cards(kit, mine=[11, 12], updated="2026-10-07T15:10:00Z")
+        self.check(kit)
+        found = api.found(kit.state_dir)
+        self.assertEqual(([one["id"] for one in found["api#11"]["threads"]], found["api#12"]["updatedAt"]),
+                         (["T1", "T2"], "2026-10-07T15:00:00Z"))
 
     def test_a_repo_the_check_did_not_read_keeps_its_prs_and_a_closed_pr_goes(self):
         kit = self.kit(pr(thread("T1", said(1, "lena", "x"))))

@@ -47,7 +47,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const week = must(b, 'usage')
   expect(isCard(week)).toBe(false)
   expect(must(week, 'week').props?.columns).toBe(30)                     // the words are 51 wide: the bar at its most
-  expect(said(week)).toBe('USAGE     20 %  20 % behind · calendar 40 % · pause at 45 %')
+  expect(said(week)).toBe('USAGE     20.0 %  20.0 % behind · calendar 40.0 % · pause at 45 %')
 })
 
 test('narrow: the week in full when it runs ahead of the calendar or near the gate', () => {

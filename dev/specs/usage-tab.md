@@ -100,3 +100,11 @@ the line's own %) and moves with the budget; its switch picks the mode (on: the 
 off: the room check alone); the zig-zag's row says how long passes run and wait; the Day pick names the next pause and
 go-on, with rings and their times; the next pass's room line names its cost, its usual time and the line it fits under
 ("budget" in amber); the catch-up mark is thin grey. dev/specs/board-ghostty.md has each, with the maintainer's words.
+
+## The lines became curves (the maintainer, 2026-10-20)
+
+The dev board's pause line no longer starts at the calendar plus the points on the week's first instant: it starts at 0,
+climbs at twice the calendar's pace and turns into the calendar plus the points, with a rounded corner. "Auto" is a
+curve too, the builds' line: 0 at the start, 5 % a day, turning into the calendar less 5 %, no limit from Fri 17:00;
+today's auto stays as "auto (daily)", its line kept in pieces. Each number is a box on the card. The Usage tab takes the
+same shapes when it takes the gate: dev/mockups/usage-buildcurve (usage-buildcurve.png, body.html), and `usage/curve.py`.

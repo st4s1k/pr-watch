@@ -4,14 +4,15 @@
 // lets it go; a folded list is never selected; a click on a hit layer or the gate's box shuts an open dropdown too
 // (dropdownio.ts the rest). A selected list takes the wheel over it and the arrow and page keys, never the pane; with
 // none selected the keys move the board. The gate's box shows each press at once; gate.json is written GATE_MS after
-// the last of a run. The gate's box sets the number of the choice picked (gate.ts FIELD: the work days' share, the
+// the last of a run. The gate's boxes set the number of the choice picked (gate.ts FIELD, the curves' in gatefields.ts: the work days' share, the
 // share kept, the pause points, the budget, the rate); the calendar's second box the gap; the row's dropdown picks
 // the choice (setGateMode).
 import type { EngineInterface, On } from 'claude-code'
 import { PAD, paneRows } from './components/Pane.tsx'
 import { folded, keptWith } from './folds.ts'
 import { FOLDS_KEY } from './foldsio.ts'
-import { FIELD, gate, GATE_MS, gateJson, gateNow, isMode, withGate, type GateValue } from './gate.ts'
+import { gate, GATE_MS, gateJson, gateNow, isMode, withGate, type GateValue } from './gate.ts'
+import { boxFor, isBox } from './gatefields.ts'
 import { MIN } from './gatelimits.ts'
 import { headAt } from './headclick.ts'
 import { boardRow, wheel } from './layout.ts'
@@ -166,13 +167,13 @@ export function registerInput(on: On) {
       await hit($, e.element.slice(4), d)
       return {}
     }
-    if (e.element !== 'gate-box' && e.element !== 'gap-box') return next(e)
+    if (!isBox(e.element)) return next(e)
     if (clicked(null, 0)) $.ui.invalidate('ui.render')
     const u = board.data?.usage
     const was: GateValue = gateNow(u)
-    const box = e.element === 'gate-box' ? FIELD[was.mode] : { field: 'gap' as const, max: was.points }   // the gap box: up to the points
+    const box = boxFor(e.element, was)
     const n = Math.round(Number(d.points))
-    if (!box || !Number.isFinite(n) || n < MIN || n > box.max) return next(e)
+    if (!box || !Number.isFinite(n) || n < Math.max(MIN, box.low) || n > box.max) return next(e)
     const want = { ...was, [box.field]: n }
     if (!u || JSON.stringify(want) !== JSON.stringify(was)) setGate($, want)
     return { props: { points: n, on: true, max: box.max, bare: true } }

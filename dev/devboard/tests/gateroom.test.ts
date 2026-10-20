@@ -9,6 +9,7 @@ import { fits, gateRoom, stillSpends, type Claims } from '../hooks/gateroom.ts'
 import type { Built } from '../hooks/reader/buildcosts.ts'
 import { price } from '../hooks/reader/expected.ts'
 import type { BoardData, QueueItem, Usage } from '../hooks/model.ts'
+import { FLAT } from './fixtures.ts'
 
 const q = (title: string, size: string, kind: string, building = false): QueueItem => ({ n: 1, title, size, kind, building })
 const built = (units: number, size: string, kind: string): Built => ({ units, size, kind })
@@ -63,7 +64,7 @@ test('a build in flight still spends its cost less what it spent, past it a quar
 // The week Mon 5 Oct 08:00 to Mon 12 Oct 08:00 read Tue 6 Oct 00:48: the calendar at 10 %, 1 % of it 1 h 40.8 min
 const LINE = { from: '2026-10-05T08:00:00', to: '2026-10-12T08:00:00', now: '2026-10-06T00:48:00' }
 const AT_LINE: Usage = { window: 0, window_resets: '03:50', week: 9.7, week_resets: 'Mon 12 08:00', calendar: 10, pace: '',
-  gate_points: 0, gate_on: true, pace_line: LINE, week_unit: 10 }   // 0.3 % under the line: room for one 0.2 % build
+  gate_points: 0, gate_on: true, pace_line: LINE, week_unit: 10, ...FLAT }   // 0.3 % under the line: room for one 0.2 % build
 
 test('three runners at the line, each with a 0.2 % build: one starts, the others wait, each with its own time', () => {
   const each = (title: string) => [{ ...q(title, 'S', 'bug'), cost: 2 }]

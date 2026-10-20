@@ -10,7 +10,7 @@ import { RUNNING } from './fixtures.ts'
 import { GATE, opened, stubs, type Ui } from './kit.tsx'
 
 const [AT, TOP] = [0, UP - NUMBER]                                                // the number's column, ▲'s (▼ the next)
-const json = (points: number) => JSON.stringify({ mode: 'calendar', points, budget: 40, keep: 20, keep_day: 8, rate: 5 })   // gate.json whole
+const json = (points: number) => JSON.stringify({ mode: 'calendar', points, budget: 40, keep: 20, keep_day: 8, rate: 5, start: 5, under: 5, pause_start: 2, corner: 1, free_day: 5, free_hour: 17 })   // gate.json whole
 const U = { ...RUNNING, usage: { ...RUNNING.usage!, gate_points: 5 } }
 const shown = async (ui: Ui) => textOf(asNode(await ui.drawn({ in: 'gate-box' })))
 const down = (ui: Ui, x: number) => ui.pointer({ type: 'down', x, y: 0, button: 'left', in: 'gate-box' })

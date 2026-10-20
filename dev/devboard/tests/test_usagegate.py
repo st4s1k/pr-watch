@@ -45,6 +45,15 @@ class Gate(UsageCase):
         self.assertIn("55.0 % of the week is used, the calendar is at 50.0 % (5.0 % ahead).", said)
         self.assertIn(f"Room about {room(back, self.now)}, no pause from {hm(reset - timedelta(hours=12))}.", said)
 
+    def test_the_pause_line_starts_at_0_so_an_early_week_waits_where_the_flat_5_points_did_not(self):
+        self.rule(points=5, resume=False)
+        self.reading(2, self.now + 167 * timedelta(hours=1))              # an hour in: the calendar at 0.6 %, the line 1.2 %
+        rc, said = self.gate()
+        self.assertEqual(rc, 2)
+        self.assertIn("Room about ", said)
+        self.reading(2, self.now + 143 * timedelta(hours=1))              # a day in: the line is the calendar + 5 %: as before
+        self.assertEqual(self.gate(), (0, ""))
+
     def test_three_runners_at_the_line_each_with_a_small_build_one_starts_the_others_wait_for_room(self):
         reset = self.now + 3.5 * DAY                                      # the calendar at 50 %
         start = reset - 7 * DAY
@@ -258,7 +267,9 @@ class Gate(UsageCase):
         rc, said = self.gate()                                            # 8 h ago (from the week's start, 45 %: never)
         self.assertEqual(rc, 2)                                           # over the resume line now, 17.5 %
         self.assertIn("(7.5 % ahead, 10 % allowed, 5 % to go on after a pause)", said)
-        self.assertIn(f"Room about {room(refill + (reset - refill) * 0.15, self.now)}", said)
+        curve = budget.curve                                              # the pause line less 5 reaches 20 %: where the curve says
+        back = curve.first(lambda at: budget.pause_at(curve.calendar(refill, reset, at), 10, 5, {}) >= 20, refill, reset)
+        self.assertIn(f"Room about {room(back, self.now)}", said)
 
     def test_the_series_every_15_minutes_ends_at_the_week_as_the_board_shows_it(self):
         reset = self.now + 3.5 * DAY                                      # the week started 84 h ago

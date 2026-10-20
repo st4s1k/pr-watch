@@ -12,7 +12,7 @@ import { dayOf, HOUR, type Day } from '../hooks/dayview.ts'
 import type { BoardData, QueueItem, Usage, WeekSeries } from '../hooks/model.ts'
 import { PALETTES, type Rgb } from '../hooks/palette.ts'
 import type { Seg } from '../hooks/text.ts'
-import { BUGS_IDLE, SHIPPING } from './fixtures.ts'
+import { BUGS_IDLE, FLAT, SHIPPING } from './fixtures.ts'
 import { board, findAll, fits, said } from './kit.tsx'
 
 const P = PALETTES.dark
@@ -24,7 +24,7 @@ const text = (segs: Seg[]) => segs.map((s) => ('t' in s ? s.t : '')).join('')
 // Six hours in (13:59): 10 % used; the gate on at 25 points, so builds pause at 28.6 % now; 10 M units in 1 %
 const SERIES: WeekSeries =
   { points: [0, 0, 0, 1, 4, 7, 10].map((y, k) => [x(k), y]), from: 0, opens: x(156), days: ['Mon'], start: START.toISOString() }
-const WEEK: Usage = { ...SHIPPING.usage!, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, gate_gap: 0, gate_resume: false,
+const WEEK: Usage = { ...SHIPPING.usage!, ...FLAT, week: 10, calendar: 4, pace: '6 % ahead', gate_points: 25, gate_on: true, gate_gap: 0, gate_resume: false,
   week_unit: 10, pace_line: { from: iso(0), to: iso(168), now: iso(6) }, series: SERIES }
 
 const q = (title: string, cost: number, building = false, spent = 0): QueueItem =>

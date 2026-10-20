@@ -10,7 +10,7 @@
 // queues' pause line's "from" time (forecast.ts). In budget mode (budget.ts) the builds' line and their own use within
 // the day, the height down to them too, as the week's chart draws them. Pure, no $.
 import { budgetPlan, weekPath } from './budget.ts'
-import type { At } from './chart.ts'
+import { cutAt, heightAt, type At } from './chart.ts'
 import type { Room } from './dayroom.ts'
 import { keepLine, STEP_MS } from './gate.ts'
 import type { Usage, WeekSeries } from './model.ts'
@@ -33,8 +33,8 @@ const DAY = 24 * HOUR
 // wait (hours; null with no gap), when they go on (null when they ride the pause line, or not before the reset)
 export type Turn = { pause: number | null; wait: number | null; on: number | null }
 
-// Budget mode, within the day: the builds' line, their own use and their dot now (budget.ts)
-export type Builds = { line: [At, At]; used: At[]; dot: At }
+// Budget mode, within the day: the builds' line (a path for each piece of it), their own use and their dot now (budget.ts)
+export type Builds = { line: At[][]; used: At[]; dot: At }
 
 export type Day = {
   from: number                                         // the day's first hour, in % of the week
@@ -45,8 +45,8 @@ export type Day = {
   used: At[]                                           // what was used within the day, the last one now
   calendar: [At, At]                                   // the calendar within the day
   pause: boolean                                       // the line the pace meets is where builds pause; else 100 %
-  line: [At, At] | null                                // where builds pause within the day; null with the gate off
-  resume: [At, At] | null                              // where they go on after a wait, the same way; null with no gap
+  line: At[] | null                                    // where builds pause within the day, a path; null with the gate off
+  resume: At[] | null                                  // where they go on after a wait, the same way; null with no gap
   over: boolean                                        // builds wait now (past that line, or for the resume line), or the week ran out
   held: boolean                                        // builds wait for the resume line, under the pause line
   cross: At | null                                     // where the zig-zag first meets it within the day
@@ -62,13 +62,7 @@ export type Day = {
 }
 
 // The week used at `x`, from the points around it (the first or the last one outside them)
-export function usedAt(points: At[], x: number) {
-  const after = points.findIndex(([px]) => px >= x)
-  if (after < 0) return points[points.length - 1]![1]
-  if (after === 0) return points[0]![1]
-  const [[x0, y0], [x1, y1]] = [points[after - 1]!, points[after]!]
-  return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0)
-}
+export const usedAt = heightAt
 
 // The week's day that holds `x` (now, in % of the week), for a week that started at `start` (ms): its first hour is
 // the week's start to the nearest hour of this Mac's clock plus whole days; the first day before that hour, the last
@@ -93,11 +87,9 @@ const inDay = (points: At[], from: number): At[] =>
 function buildsIn(s: WeekSeries, u: Usage, from: number, to: number): Builds | null {
   const plan = budgetPlan(s, u)
   const a = Math.max(from, s.from)
-  return plan && a < to ? { line: [[a, on(plan.line, a)], [to, on(plan.line, to)]], used: inDay(plan.builds, from), dot: plan.dot } : null
+  const line = plan ? plan.line.map((piece) => cutAt(piece, a, to)).filter((piece) => piece.length) : []
+  return plan && a < to ? { line, used: inDay(plan.builds, from), dot: plan.dot } : null
 }
-
-// A line's height at `x`
-const on = ([[x0, y0], [x1, y1]]: [At, At], x: number) => y0 + ((x - x0) * (y1 - y0)) / (x1 - x0)
 
 // A path cut at `to`: its points up to there, and the point where it crosses it
 function upTo(path: At[], to: number): At[] {
@@ -142,7 +134,7 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
   const { from, to, start: first } = dayWindow(start, now[0])
   const used = inDay(points, from)
   const pauses = pauseLine(s, u)
-  const full = pauses ? pauses[1][0] : s.from                           // where 100 % is the line
+  const full = pauses ? pauses[pauses.length - 1]![0] : s.from           // where 100 % is the line
   const met = z && !over ? z.meets ?? z.out : null                    // its first pause, else where it runs out
   const cross = met != null && met <= to ? z!.path.find(([x]) => x === met) ?? null : null
   const ms = (x: number) => msAt(start, x)
@@ -156,18 +148,18 @@ export function dayOf(s: WeekSeries, u: Usage, room: Room | null = null): Day | 
     : { pause: wait.at, wait: turnOf(s, u)?.wait ?? null, on: onAt ? ms(onAt[0]) : null }
   const [a, b] = [Math.max(from, s.from), Math.min(to, full)]           // the day, from where the pace line starts
   const resumes = resumeLine(s, u)
-  const rb = resumes ? Math.min(to, resumes[1][0]) : a
+  const rb = resumes ? Math.min(to, resumes[resumes.length - 1]![0]) : a
   const calendar = (x: number) => ((x - s.from) / (100 - s.from)) * 100
   const builds = buildsIn(s, u, from, to)
-  const low = down10(Math.min(used[0]![1], ...(builds ? [builds.line[0][1], builds.dot[1], ...builds.used.map(([, y]) => y)] : [])))
-  const top = pauses && to <= full ? on(pauses, to) : 100                 // the pause line at the day's end, else 100 %
+  const low = down10(Math.min(used[0]![1], ...(builds ? [...builds.line.flatMap((piece) => piece.map(([, y]) => y)), builds.dot[1], ...builds.used.map(([, y]) => y)] : [])))
+  const top = pauses && to <= full ? heightAt(pauses, to) : 100          // the pause line at the day's end, else 100 %
   const roomTop = now[1] + (room ? room.running + room.cost : 0)
   const goes = room?.at != null ? ((room.at - start) / WEEK_MS) * 100 : null
   return { from, to, start: first, low, high: Math.max(low + 10, Math.min(100, up10(Math.max(top, roomTop)))), used,
     calendar: [[a, calendar(a)], [to, calendar(to)]],
     pause: over ? now[1] < 100 : cross ? met === z!.meets : !!pauses && now[0] <= full,
-    line: pauses && a < b ? [[a, on(pauses, a)], [b, on(pauses, b)]] : null,
-    resume: resumes && a < rb ? [[a, on(resumes, a)], [rb, on(resumes, rb)]] : null, over, held: over && now[1] < 100 && !!u.gate_held, cross,
+    line: pauses && a < b ? cutAt(pauses, a, b) : null,
+    resume: resumes && a < rb ? cutAt(resumes, a, rb) : null, over, held: over && now[1] < 100 && !!u.gate_held, cross,
     at: cross ? ms(cross[0]) : null,
     zig: upTo(z?.path ?? [now], to), room, ring: goes != null && goes <= to ? [goes, roomTop] : null,
     rate: z?.rate ?? null, turn, back: onAt && onAt[0] <= to ? onAt : null, keep: keepLine(u), builds }

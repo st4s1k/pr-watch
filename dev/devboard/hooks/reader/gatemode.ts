@@ -3,8 +3,9 @@
 // keeps. The twin of usage/budget.py: the same mapping of an older gate.json, the same work days. Pure, no $.
 import type { GateMode, Usage } from '../model.ts'
 
-export const MODES: GateMode[] = ['auto', 'whole', 'workdays', 'share', 'calendar', 'budget', 'rate']   // the menu's order: auto first
-export const DEFAULTS = { keepDay: 8, keep: 20, budget: 40, rate: 5 }   // each choice's number before gate.json has one
+export const MODES: GateMode[] = ['auto', 'auto-daily', 'whole', 'workdays', 'share', 'calendar', 'budget', 'rate']   // the menu's order: auto first
+export const DEFAULTS = { keepDay: 8, keep: 20, budget: 40, rate: 5,   // each choice's number before gate.json has one
+  start: 5, under: 5, pauseStart: 2, corner: 1, freeDay: 5, freeHour: 17 }
 const WORK_DAYS = 5                                    // Mon-Fri: getDay() 1 to 5
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && !Number.isNaN(v)
@@ -19,9 +20,9 @@ export function modeOf(rule: Record<string, unknown>): GateMode {
   return isNumber(rule.keep) && rule.keep_on !== false ? 'share' : 'whole'
 }
 
-// gate.json's `key`, 0 to `top`; `fallback` when it has none
-export const numberOf = (rule: Record<string, unknown>, key: string, fallback: number, top = 100) =>
-  (isNumber(rule[key]) ? Math.max(0, Math.min(top, rule[key])) : fallback)
+// gate.json's `key`, `low` to `top`; `fallback` when it has none
+export const numberOf = (rule: Record<string, unknown>, key: string, fallback: number, top = 100, low = 0) =>
+  (isNumber(rule[key]) ? Math.max(low, Math.min(top, rule[key])) : fallback)
 
 // The work days (Mon-Fri) from today on whose date is before the reset's date, this Mac's time: Thu with a Monday
 // reset is Thu and Fri; the reset's own Monday never counts
@@ -39,8 +40,8 @@ export const workdaysLeft = (now: Date, reset: Date) => workdays(now, reset).len
 export const workdayNames = (now: Date, reset: Date) =>
   workdays(now, reset).map((d) => d.toLocaleDateString('en-US', { weekday: 'short' })).join(', ')
 
-// Whether the builds' line is a day's line from their use at the day's start: the rate's and auto's
-export const dayLine = (mode: GateMode) => mode === 'rate' || mode === 'auto'
+// Whether the builds' line is a day's line from their use at the day's start: the rate's and auto (daily)'s
+export const dayLine = (mode: GateMode) => mode === 'rate' || mode === 'auto-daily'
 
 // The latest moment up to `now` at the reset's hour and minute, this Mac's time: where a rate's day starts
 export function dayStart(now: Date, reset: Date): Date {
@@ -49,18 +50,18 @@ export function dayStart(now: Date, reset: Date): Date {
   return start
 }
 
-// The share of the week kept for your own work, %: workdays `keepDay` a work day left, at most 100 (auto the same, its
-// `keepDay` the learned work day); share `keep`; none in the other choices
+// The share of the week kept for your own work, %: workdays `keepDay` a work day left, at most 100 (auto (daily) the same,
+// its `keepDay` the learned work day); share `keep`; none in the other choices (auto's curve keeps none: it holds the builds back)
 export function keptOf(mode: GateMode, keep: number, keepDay: number, now: Date | null, reset: Date | null): number | null {
   if (mode === 'share') return keep
-  if (mode !== 'workdays' && mode !== 'auto') return null
+  if (mode !== 'workdays' && mode !== 'auto-daily') return null
   return Math.min(100, keepDay * (now && reset ? workdaysLeft(now, reset) : 0))
 }
 
 // What the charts read of a choice, in the fields they had before the choices: gate_on is the pause line's (calendar)
-// and the builds' own line's (budget, rate, auto); gate_budget only in budget; gate_keep (the share kept) in workdays,
-// share and auto
+// and the builds' own line's (budget, rate, auto, auto (daily)); gate_budget only in budget; gate_keep (the share kept) in
+// workdays, share and auto (daily)
 export function fieldsOf(mode: GateMode, budget: number, kept: number | null): Pick<Usage, 'gate_on' | 'gate_budget' | 'gate_keep'> {
-  return { gate_on: mode === 'calendar' || mode === 'budget' || dayLine(mode), ...(mode === 'budget' ? { gate_budget: budget } : {}),
+  return { gate_on: mode === 'calendar' || mode === 'budget' || mode === 'auto' || dayLine(mode), ...(mode === 'budget' ? { gate_budget: budget } : {}),
     ...(kept != null ? { gate_keep: kept } : {}) }
 }

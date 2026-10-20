@@ -88,7 +88,8 @@ class Setup(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(work, name, ".git")), name)
         state = os.path.join(self.t, "state")
         with open(os.path.join(state, "gate.json")) as f:
-            self.assertEqual(json.load(f), {"points": 0, "on": True})
+            self.assertEqual(json.load(f), {"points": 0, "on": True, "start": 5, "under": 5, "pause_start": 2, "corner": 1,
+                                             "free_day": 5, "free_hour": 17})
         self.assertTrue(os.path.exists(os.path.join(state, ".test-later")))
         self.assertTrue(os.path.exists(os.path.join(state, "STOPPED")))                   # a new Mac waits for Start
         plist = os.path.join(self.home, "Library", "LaunchAgents", "local.pr-watch-runner.plist")

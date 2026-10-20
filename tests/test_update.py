@@ -19,6 +19,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
+import clone  # noqa: E402
 import prwatch  # noqa: E402
 import repocopies  # noqa: E402
 from core import runlocks  # noqa: E402
@@ -58,8 +59,8 @@ class Copies(unittest.TestCase):
     def make_repos(self):
         """src, remote.git and installed made for real; returns v1.0.0's commit."""
         home = self.box.home
-        shutil.copytree(REPO, self.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "config.json", "*.png",
-                                                                        "dist"))
+        clone.tree(REPO, self.src, ignore=shutil.ignore_patterns(".git", "__pycache__", "config.json", "*.png",
+                                                                 "dist"))
         self.git(self.src, "init", "-q")
         v1 = self.commit("v1", V100, tag="v1.0.0")
         self.git(home, "clone", "-q", "--bare", self.src, self.remote)

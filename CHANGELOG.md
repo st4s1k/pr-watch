@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session PR Watch starts finds the docker command
+
+- **Fixed** A session PR Watch starts can now build the repo's Docker image, so its full test run includes the component tests. The session's `PATH` now has the folder of `docker` (`/usr/local/bin` with Docker Desktop) right after the folders of `claude` and `gh`. Before, that folder came last and jib's `dockerBuild` could not find the command.
+
 ## v1.215.11 · 2026-10-21
 
 ### A review can raise a finding on a file your local work deletes

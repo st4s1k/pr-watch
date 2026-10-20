@@ -66,8 +66,12 @@ def spelled(path: str) -> List[str]:
 
 
 def pane_path(top: Top, claude: str) -> str:
-    """PATH inside the session: claude's and gh's folders first, then the watcher's, then the usual places."""
-    folders = [os.path.dirname(claude), os.path.dirname(top.gh_path())] + os.environ.get("PATH", "").split(":") \
+    """PATH inside the session: claude's, gh's and docker's folders first (jib's dockerBuild runs the `docker` CLI, and
+    Docker Desktop puts it in /usr/local/bin, last in the watcher's own PATH), then the watcher's, then the usual
+    places."""
+    docker = tools.find("docker")
+    folders = [os.path.dirname(claude), os.path.dirname(top.gh_path()), os.path.dirname(docker) if docker else ""] \
+        + os.environ.get("PATH", "").split(":") \
         + ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     return ":".join(dict.fromkeys(folder for folder in folders if folder))
 

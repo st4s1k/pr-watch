@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A review can raise a finding on a file your local work deletes
+
+- **Fixed** A finding about a file your local work deletes is now accepted. `localreview.py add` used to answer "none in that file", because the read's "lines changed" left out deleted files. A deleted file now counts as changed under its old name, on line 1. `pushfixes.py` reads the same list, so it also sees the deletion.
+
 ## v1.215.10 · 2026-10-21
 
 ### A fix session can delete and move files

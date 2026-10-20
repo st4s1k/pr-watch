@@ -14,7 +14,7 @@ hours, a person whose approval or change request on a PR of yours a push lost is
 once their comments on it are answered (not one of theirs open on the card). Lost reads as Merge reads it
 (automerge's `stands()`): their review is of an earlier head the head did not only rebase (git range-diff "="), or
 GitHub dismissed it at an earlier head. A push that only rebased loses nothing, unless GitHub dismissed the
-approval. A head the compare could not tell yet waits for the next check. Never a draft, never a bot, never you. Each ask is one line in actions.log: *"api PR 73: asked lena to review
+approval. A head the compare could not tell yet, a review with no commit in the read, or comments read before the PR's last update wait for the next check. Never a draft, never a bot, never you. Each ask is one line in actions.log: *"api PR 73: asked lena to review
 again: a push since their review"*.
 
 A request is `gh api -X POST repos/<owner>/<name>/pulls/<n>/requested_reviewers -f reviewers[]=<login>`. One GitHub

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Ask again waits for a review with no commit and for unread comments
+- **Fixed** PR Watch no longer asks a teammate to review again right after they approved, with no push between.
+  A review with no commit in what it read is not counted as lost. Nobody is asked while the teammates' comments
+  were read before the PR's last update. A dismissed review is still asked again.
+
 ## v1.209.6 · 2026-10-20
 
 ### Solve hands the exact rebase command

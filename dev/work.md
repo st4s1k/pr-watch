@@ -32,6 +32,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Tests: `--lane tools` writes into inbox/tools/ and not into inbox/ or inbox/bugs/; `--lane nonsense` is refused and names the valid ones.
    Also: point docsweep.py's hand-written tools path at queue-add.py if that is simple, and update the dev/README.md line that says how to queue a tools item (queue-add.py's own docstring too).
    Files: runner/queue-add.py (lane_paths, argument parsing), runner/docsweep.py, README.md, the queue-add tests.
+   Also a bug, found 2026-10-21 by an agent changing an item here: runner/queue-insert.py on this file (dev/work.md) with an item tagged *(S · bug)* adds an empty "## Bugs" list and drops a blank line, because queuefile.insert puts a bug-tagged item in the Bugs list and makes the list when the file has none. The tools queue has one list.
+   Expected: queue-insert.py, queue-remove.py and queuefile know the tools queue (a work.md-shaped file) has no Bugs list: a bug-tagged item stays in its one list, no Bugs list is made, and the file's blank lines are kept.
+   Test: a bug-tagged item inserted into a work.md-shaped file stays in its one list, the file has no "## Bugs", and its blank lines are as before; the same for remove.
+   Files: runner/queue-insert.py, runner/queue-remove.py, runner/queuefile.py (read their docstrings first), their tests.
    Confirmed: the maintainer, 2026-10-21: "queue it".
 
 4. **usage.py's series gives PR Watch's use and your sessions' as a course over the week, like the builds', so the board can say each one's use today and on any day.** *(S · feature)*

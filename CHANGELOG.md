@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.213.0 · 2026-10-20
 
 ### Start finds the repo a ticket's description names
 - **Added** Start now picks the repo that the ticket's description names by its full name or a GitHub link, such as

@@ -110,8 +110,8 @@ test("the curves' numbers from gate.json, each kept in its range; auto (daily)'s
   const week = { [CALIBRATION]: JSON.stringify({ week_reset: '2026-09-28T08:00:00', week_per_pct: 2e6 }) }
   const rule = '{"mode": "auto", "start": 6, "under": 4, "pause_start": 3, "corner": 99, "free_day": 0, "free_hour": 30}'
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { ...week, [STATE + '/gate.json']: rule } })
-  expect(await usage(io, filesOf(io))).toMatchObject({ gate_mode: 'auto', gate_start: 6, gate_under: 4, gate_pause_start: 3, gate_corner: 10,
-    gate_free_day: 1, gate_free_hour: 23 })                                         // a corner to 10, a day from Monday, an hour to 23
+  expect(await usage(io, filesOf(io))).toMatchObject({ gate_mode: 'auto', gate_start: 6, gate_under: 4, gate_pause_start: 3, gate_corner: 1,
+    gate_free_day: 1, gate_free_hour: 23 })                                         // a corner to 1, a day from Monday, an hour to 23
   expect((await usage(io, filesOf(io)))?.gate_pieces).toBeUndefined()                // only auto (daily) has pieces
   const pieces = (reset: string, start = '2026-10-05T08:00:00') => JSON.stringify({ week_reset: reset, start, pieces: [{ at: '2026-10-05T08:00:00', y0: 1, per_sec: 1 / 86400, day: 8 },
     { at: '2026-10-07T12:00:00', y0: 3, per_sec: 2 / 86400, day: 9 }, { at: 'x', y0: 3, per_sec: 1, day: 9 }] })

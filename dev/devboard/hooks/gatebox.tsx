@@ -4,7 +4,7 @@
 // the bare box only. A click on ▲ or ▼ changes the number a point; once clicked, up and down do too. The number is an
 // edit field (the maintainer, 2026-10-15: "all controls that have arrows for incrementing/decrementing numbers should
 // be editable <editable number only> % ^v"): a click on it, or a digit typed, starts an edit, the field underlined in
-// blue with a block where the next digit goes; it takes digits only, three at most, Backspace takes one back; Enter,
+// blue with a block where the next digit goes; it takes digits only (and a "." where the box goes by tenths), three at most, Backspace takes one back; Enter,
 // Tab, a click on the switch or the pointer leaving the box keeps it (within the box's range), Escape drops it; ▲ ▼ step
 // from the typed number. Its own value is the truth while it is pressed: each press shows at once and posts the whole
 // state ({ points, on }), the latest last; a redraw with older props (a read that started before the write) does not
@@ -16,7 +16,7 @@
 // the hour ("17:00"); the day and the hour fill the number's and the unit's room, an edit still types the number.
 // Draws only.
 import type { ClientKeyEvent, ClientPointerEvent, ClientSurface } from 'claude-code'
-import { MAX, MIN, TOP } from './gatelimits.ts'
+import { MAX, MIN, snap, TOP } from './gatelimits.ts'
 
 export { MAX, MIN, TOP }
 const SWITCH = 5                                       // "[on] " or "[off]"
@@ -39,17 +39,18 @@ const faceOf = (n: number, unit: Unit) => (unit === 'day' ? (DAYS[n] || String(n
 
 type Value = { points: number; on: boolean }
 export type Unit = '%' | '×' | '' | 'day' | 'hour'
-type Props = Partial<Value> & { max?: number; bare?: boolean; unit?: Unit }
+type Props = Partial<Value> & { max?: number; bare?: boolean; unit?: Unit; step?: number }
 type State = { own: Value | null; typed: string | null; quiet: number }   // own: the value pressed last, while it holds; typed: the edit
 
 export default function GateBox(props: Props | null, surface: ClientSurface<State>) {
   const { Box, Text } = surface.elements
   const most = Math.min(TOP, Math.max(MIN, Math.round(Number(props?.max ?? MAX))))
-  const clamp = (n: number) => Math.max(MIN, Math.min(most, n))
+  const step = props?.step ?? 1                          // 0.1 for the corner: ▲ ▼ and the typed number go by tenths, a "." is typed
+  const clamp = (n: number) => snap(Math.max(MIN, Math.min(most, n)), step)
   const bare = !!props?.bare
   const unit: Unit = props?.unit ?? '%'
   const [number, up, down] = bare ? [0, UP - NUMBER, DOWN - NUMBER] : [NUMBER - 1, UP, DOWN]   // the columns: the field, ▲, ▼
-  const given = { points: clamp(Math.round(Number((props || {}).points) || 0)), on: bare || (props || {}).on !== false }
+  const given = { points: clamp(Number((props || {}).points) || 0), on: bare || (props || {}).on !== false }
   if (surface.state === undefined) {
     surface.setState({ own: null, typed: null, quiet: 0 })
     surface.every(250, () => {                              // after HOLD_MS with no press, the props are the truth again
@@ -65,14 +66,15 @@ export default function GateBox(props: Props | null, surface: ClientSurface<Stat
   }
   const now = () => surface.state || state
   const cur = () => now().own || given
-  const base = () => (now().typed ? Number(now().typed) : cur().points)   // what ▲ ▼ step from: the typed number while typing
+  const base = () => (now().typed ? Number(now().typed) || 0 : cur().points)   // what ▲ ▼ step from: the typed number while typing
   const edit = (typed: string | null) => surface.setState({ ...now(), typed })
   const done = () => (now().typed ? keep({ ...cur(), points: base() }) : now().typed != null && edit(null))   // an empty edit keeps the old
   surface.onKey((k: ClientKeyEvent) => {
     const typed = now().typed
-    if (k.key === 'up') keep({ ...cur(), points: base() + 1 })
-    else if (k.key === 'down') keep({ ...cur(), points: base() - 1 })
+    if (k.key === 'up') keep({ ...cur(), points: base() + step })
+    else if (k.key === 'down') keep({ ...cur(), points: base() - step })
     else if ((k.key === ' ' || k.key === 'space') && !bare) keep({ points: base(), on: !cur().on })
+    else if (k.key === '.' && step < 1 && !(typed || '').includes('.')) edit((typed || '0') + '.')
     else if (/^[0-9]$/.test(k.key)) edit((typed || '').length < WIDE ? (typed || '') + k.key : typed)
     else if ((k.key === 'backspace' || k.key === 'delete') && typed != null) edit(typed.slice(0, -1))
     else if (k.key === 'return' || k.key === 'tab') done()
@@ -82,8 +84,8 @@ export default function GateBox(props: Props | null, surface: ClientSurface<Stat
     if (e.type === 'leave') return done()
     if (e.type !== 'down' || (e.button && e.button !== 'left')) return
     if (!bare && e.x < SWITCH - 1) keep({ points: base(), on: !cur().on })
-    else if (e.x === up) keep({ ...cur(), points: base() + 1 })
-    else if (e.x === down) keep({ ...cur(), points: base() - 1 })
+    else if (e.x === up) keep({ ...cur(), points: base() + step })
+    else if (e.x === down) keep({ ...cur(), points: base() - step })
     else if (e.x >= number && e.x < up - 1 && now().typed == null) edit('')
   })
   const shown = cur()

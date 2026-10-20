@@ -74,6 +74,11 @@ class Curves(unittest.TestCase):
         self.assertEqual(builds(12, sharp), max(5 / 24 * 12, cal(12) - 5))
         self.assertEqual(pause(12, rule=sharp), min(2 * cal(12), cal(12) + 5))
 
+    def test_a_corner_is_kept_from_0_to_1_a_larger_one_reads_as_1(self):
+        self.assertEqual(budget.number({"corner": 99}, "corner"), 1.0)
+        self.assertEqual(budget.number({"corner": 0.4}, "corner"), 0.4)
+        self.assertEqual(budget.number({}, "corner"), 1.0)
+
     def test_the_builds_have_no_limit_from_the_free_hour_to_the_reset(self):
         self.assertEqual(curve.free_from(5, 17, RESET), at(105))
         self.assertLess(builds(104.99), 100)

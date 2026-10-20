@@ -43,11 +43,20 @@ class Tenths(UsageCase):
         self.assertEqual(self.last(), 37.4)
         rc, said = self.gate()
         self.assertEqual(rc, 2)
-        self.assertIn("Build waits for room: 37.4 % of the week is used, the calendar is at 37 %", said)
+        self.assertIn("Build waits for room: 37.4 % of the week is used, the calendar is at 37.2 % (0.2 % ahead)", said)
         said = self.run_usage().stdout                                    # the % shown stays whole; the pace as the gate's
         self.assertIn(" 37 % of the week (resets", said)
-        self.assertIn("calendar 37 %, 1 % ahead, on pace again about", said)
+        self.assertIn("calendar 37.2 %, 0.2 % ahead, on pace again about", said)
         self.assertIn(", 37.4 % with this Mac's use since it reached 37 % (live, from Anthropic)", said)
+
+    def test_the_pace_words_add_up_from_the_two_numbers_shown_with_one_decimal(self):
+        reset = self.now + 7 * DAY * (1 - 0.166)                          # the calendar at 16.6 %
+        self.rule(points=0)
+        self.calibrate()
+        self.replies((self.now - timedelta(minutes=30), 900))             # 0.9 % since it went up to 18
+        self.reading(18, reset, rose={"at": at(self.now - timedelta(hours=1)), "to": 18})
+        said = self.run_usage().stdout
+        self.assertIn("calendar 16.6 %, 2.3 % ahead, on pace again about", said)
 
     def test_when_the_live_numbers_cannot_be_read_the_last_readings_tenths_stay(self):
         reset = self.now + 3 * DAY

@@ -16,7 +16,7 @@ test('/progress answers in its sections from the same read as the board, no proc
   expect(lines[2]).toBe('Released today: 1 (v1.72.3):')
   expect(lines[3]).toBe('  00:36  v1.72.3  The Review now card test passes every time')
   expect(lines).toContain('          52 in its list, 1 more in the inbox')
-  expect(lines.slice(-3)).toEqual(['Usage', '  20 % of the week · calendar 40 % · 20 points behind',
+  expect(lines.slice(-3)).toEqual(['Usage', '  20.0 % of the week · calendar 40.0 % · 20 points behind',
     '  builds pause past 5 points ahead, no pause from Sun 20:00'])                 // the gate on its own line: too long for one
   expect(calls.reads).toBe(1)
   expect(calls.runs.filter((argv) => argv.some((a) => a.includes('python')))).toEqual([])

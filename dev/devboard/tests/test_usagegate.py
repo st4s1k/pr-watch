@@ -42,7 +42,7 @@ class Gate(UsageCase):
         rc, said = self.gate()
         self.assertEqual(rc, 2)
         back = reset - 7 * DAY + 7 * DAY * 0.55                           # where the line reaches 55 %
-        self.assertIn("55 % of the week is used, the calendar is at 50 % (5 % ahead).", said)
+        self.assertIn("55.0 % of the week is used, the calendar is at 50.0 % (5.0 % ahead).", said)
         self.assertIn(f"Room about {room(back, self.now)}, no pause from {hm(reset - timedelta(hours=12))}.", said)
 
     def test_three_runners_at_the_line_each_with_a_small_build_one_starts_the_others_wait_for_room(self):
@@ -53,7 +53,7 @@ class Gate(UsageCase):
         self.assertEqual(self.gate("--cost", "0.2", "--running", "0"), (0, ""))   # the first: nothing runs yet
         rc, said = self.gate("--cost", "0.2", "--running", "0.2")         # the second counts the first one's build
         self.assertEqual(rc, 2)
-        self.assertIn("Build waits for room: 49.7 % of the week is used, the calendar is at 50 % (on pace).", said)
+        self.assertIn("Build waits for room: 49.7 % of the week is used, the calendar is at 50.0 % (0.3 % behind).", said)
         self.assertIn("The builds running still need about 0.2 % and this one about 0.2 %.", said)
         self.assertIn(f"Room about {room(start + 7 * DAY * 50.1 / 100, self.now)}, no pause from", said)   # the line at 50.1 %
         rc, said = self.gate("--cost", "0.2", "--running", "0.4")         # the third: both builds running
@@ -86,7 +86,7 @@ class Gate(UsageCase):
         self.rule(points=3)
         rc, said = self.gate()
         self.assertEqual(rc, 2)
-        self.assertIn("(5 % ahead, 3 % allowed, 0 % to go on after a pause)", said)   # waits from now: the resume line
+        self.assertIn("(5.0 % ahead, 3 % allowed, 0 % to go on after a pause)", said)   # waits from now: the resume line
         os.remove(os.path.join(self.state, "gate.json"))                  # no gate.json: 0 points
         self.reading(51, reset)
         self.assertEqual(self.gate()[0], 2)
@@ -163,7 +163,7 @@ class Gate(UsageCase):
         rc, said = self.gate()
         self.assertEqual(rc, 2)
         self.assertNotIn("Room about", said)
-        self.assertIn(f"(7 % ahead). No pause from {hm(reset - timedelta(hours=12))}.", said)
+        self.assertIn(f"(6.7 % ahead). No pause from {hm(reset - timedelta(hours=12))}.", said)
 
     def week(self, calendar, *used):
         """The week with its calendar now at `calendar` %, and its use over time: (calendar %, % of the week used) each,
@@ -182,7 +182,7 @@ class Gate(UsageCase):
         rc, said = self.gate()
         self.assertEqual(rc, 2)                                           # over the resume line, 55 %: it waits
         back = reset - 7 * DAY + 7 * DAY * 0.52                           # where the resume line reaches 57 %
-        self.assertIn("57 % of the week is used, the calendar is at 50 % (7 % ahead, 10 % allowed, 5 % to go on after"
+        self.assertIn("57.0 % of the week is used, the calendar is at 50.0 % (7.0 % ahead, 10 % allowed, 5 % to go on after"
                       " a pause).", said)
         self.assertIn(f"Room about {room(back, self.now)}, no pause from", said)
         self.assertTrue(os.path.exists(held))                             # told to the board
@@ -207,7 +207,7 @@ class Gate(UsageCase):
         self.week(52, *steady)                                            # later: under the pause line (54 %), over the
         rc, said = self.gate()                                            # resume line (52 %)
         self.assertEqual(rc, 2)
-        self.assertIn("(1 % ahead, 2 % allowed, 0 % to go on after a pause).", said)
+        self.assertIn("(1.0 % ahead, 2 % allowed, 0 % to go on after a pause).", said)
         self.week(53.5, *steady)                                          # the calendar past 53 %
         self.assertEqual(self.gate(), (0, ""))
 
@@ -257,7 +257,7 @@ class Gate(UsageCase):
         self.reading(20, reset)                                           # 20 % since the refill: over its line's 14 %
         rc, said = self.gate()                                            # 8 h ago (from the week's start, 45 %: never)
         self.assertEqual(rc, 2)                                           # over the resume line now, 17.5 %
-        self.assertIn("(8 % ahead, 10 % allowed, 5 % to go on after a pause)", said)
+        self.assertIn("(7.5 % ahead, 10 % allowed, 5 % to go on after a pause)", said)
         self.assertIn(f"Room about {room(refill + (reset - refill) * 0.15, self.now)}", said)
 
     def test_the_series_every_15_minutes_ends_at_the_week_as_the_board_shows_it(self):
@@ -496,7 +496,7 @@ class Modes(UsageCase):
         self.reading(55, reset)
         rc, said = self.gate()
         self.assertEqual(rc, 2)
-        self.assertIn("55 % of the week is used, the calendar is at 50 % (5 % ahead).", said)
+        self.assertIn("55.0 % of the week is used, the calendar is at 50.0 % (5.0 % ahead).", said)
         self.rule(mode="calendar", points=10, gap=5, keep=20, budget=10)  # the other choices' numbers do not count
         self.assertEqual(self.gate(), (0, ""))
 
@@ -552,7 +552,7 @@ class Modes(UsageCase):
         for rule in ({"mode": "whole"}, {"mode": "workdays"}, {"mode": "share"}):
             self.rule(**rule)
             said = self.run_usage().stdout
-            self.assertIn("calendar 50 %, 5 % ahead", said)
+            self.assertIn("calendar 50.0 %, 5.0 % ahead", said)
             self.assertNotIn("builds ", said.splitlines()[1])
 
 

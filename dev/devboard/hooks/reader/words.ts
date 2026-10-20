@@ -2,7 +2,7 @@
 // nice to have some formatting", then "yes" to specs/progress-format.txt): the header, Released, Running now, Needs
 // your answer and Usage, a blank line between; a section with nothing in it is left out. A line is at most LINE
 // columns, a title in it cut with "…".
-import { gateParts, ownMode, stopWords } from '../gate.ts'
+import { gateParts, ownMode, stopWords, tenth, usedOf } from '../gate.ts'
 import type { BoardData, Release, Usage } from '../model.ts'
 import { needs } from './needs.ts'
 import { running } from './running.ts'
@@ -42,7 +42,7 @@ function gateWords(u: Usage) {
 // Usage in one line: the week against the calendar and the gate, the gate on a line of its own when both do not fit
 // (the week only: the 5-hour windows never run out, 2026-10-04)
 function usage(u: Usage) {
-  const week = '  ' + [u.week + ' % of the week', ...(u.calendar !== null ? ['calendar ' + u.calendar + ' %',
+  const week = '  ' + [tenth(usedOf(u)) + ' % of the week', ...(u.calendar !== null ? ['calendar ' + tenth(u.calendar) + ' %',
     u.pace.replace(/ % (ahead|behind)$/, ' points $1')] : [])].filter(Boolean).join(' · ')
   const gate = u.calendar !== null ? gateWords(u) : ''
   if (!gate) return [week]

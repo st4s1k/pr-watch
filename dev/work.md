@@ -10,6 +10,30 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
+1. **The dev board's mod stays out of PR Watch's own sessions: a fix or ticket session in a service repo never loads it or says "devboard: reloaded".** *(S · bug)*
+   Seen 2026-10-20 13:05 in "API-4815 · Fixing #108" (a PR Watch fix session in a service repo's worktree): three lines "devboard: reloaded (8 hooks: …)" and "devboard: plugin.json changed — reloaded", each time a dev/devboard file changed on main. Noise in a job's session, and against the rule that the board is the development pipeline's only (memory devboard-scope; PR Watch never depends on the board).
+   Where: how the mod is installed (installed for every session, not for the pr-watch clone only: dev/setup.sh, dev/devboard's plugin.json and the create-mod install step); its session.start hook.
+   Fix: the mod loads only in sessions whose folder is the pr-watch clone or one of its worktrees; anywhere else its hooks return at once and say nothing, also on a reload. Test: session.start in a folder outside the clone registers nothing and prints nothing; in the clone it loads as today.
+
+2. **The watchdog remembers the last trouble it handled by its line, not by a line count.** *(S · bug)*
+   On 2026-10-20 at 16:06 the watchdog sent a doctor for the bug runner's release v1.197.2, which failed and was handled
+   on 2026-10-19 at 19:10. state/.watchdog-seen-<lane> holds how many of the lane's lines it handled. The 04:09 board
+   change 4d11a917 (gate notes go with the runner line after them) put 86 more lines in the bug runner's lane before that
+   failure: it moved from line 2349 to 2435, past the saved 2350, so it read as new. Each board change to how lanes are
+   split can do it again, in any lane. Save the handled line itself (its time and words) and look on from just after it;
+   a saved count from before is read once as today. A test: the same log split two ways finds the handled line once.
+
+3. **The watchdog counts a suite's new test lines as life, so a slow suite that still moves is not called stuck.** *(S · bug)*
+   On 2026-10-20 the tests job's full suite ran 54 min awake (usually 18 min) under load 45 and the watchdog sent a
+   doctor: "no new line or step from it since 13:42". But the suite was not hung: its report file (the tee of
+   tests/parallel.py, $TMPDIR/pr-watch-run.*.report) got new lines every few seconds, 647 classes done, on test_watcher
+   near the end. The stuck rule (devboard/hooks/reader/lanehang.ts, the 'suite' stage) reads only the lane's queue.log
+   lines, which the suite writes only at its end, so a long suite is always "quiet" and is stuck by time alone. Worse:
+   after the doctor, a suite still past three times its usual time is restarted, and 54 min of work is lost. Fix: the
+   suite's newest report line (the file's mtime) counts as its life, the way a build's step does; a suite is stuck only
+   when that file stops growing for its quiet limit. Test: a suite past three times its usual time whose report grew a
+   minute ago gets no doctor and no restart; one whose report stopped growing does.
+
 ## Waiting for the maintainer
 
 Nothing waits.

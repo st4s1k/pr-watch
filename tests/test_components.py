@@ -3386,6 +3386,20 @@ class Components(ReadOnly):
         self.assertEqual(stage, ["Merge", "you", "blocked"], "yours: the checks must run on it")
         self.assertEqual(page.errors(), [])
 
+    def test_the_group_naming_a_session_pr_watch_started_has_open_terminal(self):
+        """Item: "A PR's fix session has Open terminal on its card again, on the line that names it". The group of a
+        session PR Watch started has the button on its name line, and pressing it opens that session's window
+        (dev); a session of your own gets none."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.opened = []; window.openTerminal = b => opened.push([b.dataset.term, b.dataset.dev]); 0")
+        state = "(n => document.querySelector(`.gstate[data-state=\"${n}\"]`))"
+        self.assertEqual(page.js(f"{state}('one owner, stuck').querySelectorAll('.mogh button.linkbtn').length"), 1)
+        page.js(f"{state}('one owner, stuck').querySelector('.mogh button.linkbtn').click(); 0")
+        self.assertEqual(page.js("opened"), [["api#195", "1"]], "the fix session's window, as dev")
+        self.assertEqual(page.js(f"{state}('three owners').querySelectorAll('.mogh button.linkbtn').length"), 0,
+                         "a session of your own: none")
+        self.assertEqual(page.errors(), [])
+
     def test_the_open_part_lists_every_open_item_grouped_by_its_owner(self):
         """Item: "My PRs' opened card says whose move it is", part 2 (specs/mycard-owners-accepted.png: #195, #194).
         Every open item one row: its mark, its ref, the severity word, "new", its title, where, its own clock when it
@@ -3401,7 +3415,7 @@ class Components(ReadOnly):
                  " [...g.querySelectorAll('.moitem')].map(i => [i.querySelector('.momk').className, i.querySelector('.moref').textContent,"
                  " i.querySelector('.motext').textContent, i.querySelector('.mowhere').textContent,"
                  f" (i.querySelector('.moclock') || {{}}).textContent || null])]))({state}")
-        self.assertEqual(page.js(f"{shown}('one owner, stuck'))"), [["mogroup red", "s:API-12", "API-12 · told 23:10 · no answer", False,
+        self.assertEqual(page.js(f"{shown}('one owner, stuck'))"), [["mogroup red", "s:API-12", "API-12 · told 23:10 · no answer Open terminal", False,
             "2 others on this ticket get nothing", [
                 ["momk crit", "f1", "criticalAC 3 is not met: an empty limit is still refused.", "limits.ts:25", None],
                 ["momk crit", "f2", "criticalAC 5 partly met: the log lacks its code", "order_handler.py:57", None],

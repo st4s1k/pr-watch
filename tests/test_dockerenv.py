@@ -92,3 +92,24 @@ class DockerConfig(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DockerOnThePath(unittest.TestCase):
+    """A session's PATH (reviews/launch.py pane_path) puts the folder of the `docker` CLI right after claude's and
+    gh's, so jib's dockerBuild finds it even where the watcher's own PATH has /usr/local/bin last."""
+
+    def test_the_docker_folder_comes_before_the_watchers_own_path(self):
+        from unittest import mock
+        from reviews import launch
+        tmp = tempfile.mkdtemp(prefix="pr-watch-dockerpath-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        fake = os.path.join(tmp, "dockerbin", "docker")
+        os.makedirs(os.path.dirname(fake))
+        open(fake, "w").close()
+        os.chmod(fake, 0o755)
+        top = mock.Mock()
+        top.gh_path.return_value = "/g/gh"
+        with mock.patch.dict(os.environ, {"PR_WATCH_DOCKER": fake, "PATH": "/w/one:/w/two"}):
+            folders = launch.pane_path(top, "/c/claude").split(":")
+        self.assertEqual(folders[:3], ["/c", "/g", os.path.dirname(fake)])
+        self.assertLess(folders.index(os.path.dirname(fake)), folders.index("/w/one"))

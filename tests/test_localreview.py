@@ -377,6 +377,18 @@ class ReadsTheDiffSentWithTheReply(Base):
                          (self.head, localreview.SENT, {"src/db.py": [[4, 5]], "src/retry.py": [[42, 42]]}))
         self.assertEqual(self.finding("f1")["mark"], "fixed locally")
 
+    def test_a_fix_of_the_description_alone_is_a_change_and_its_finding_can_be_marked(self):
+        body = ("--- a/pr-body.md\n+++ b/pr-body.md\n@@ -1 +1 @@\n-old text\n+new text\n")   # no `diff --git` header
+        thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Description fixed",
+                   REVIEWED + timedelta(minutes=1), who="API-12", diff=body)
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertNotIn("no change against the head reviewed", text)
+        self.assertIn("+new text", text)
+        self.assertIn("kept: patch", text)
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "the description now says it")
+        self.assertEqual(self.finding("f1")["mark"], "fixed locally")
+
     def test_its_push_from_that_copy_needs_no_new_review(self):
         self.send_the_fix()
         self.read_and_answer()

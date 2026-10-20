@@ -31,6 +31,7 @@ before you push them, so you push once. The maintainer: "fix locally until the r
     localreview.py read <repo> <pr>
     localreview.py add <repo> <pr> <file> <line> "<problem>" ["<fix>"]
 """
+import hashlib
 import os
 import re
 import sys
@@ -72,11 +73,12 @@ def git(folder, *args, stdin=None):
 
 def patch_id(folder, diff):
     """The diff's patch id, whitespace and all (the same change, the same id, wherever its lines sit), "" for no
-    change."""
+    change. A diff git takes as no patch (a description fix has no `diff --git` header) is still a change: the hash of
+    its text, marked "text-"."""
     if not diff.strip():
         return ""
     code, out = git(folder, "patch-id", "--verbatim", stdin=diff)
-    return out.split()[0] if code == 0 and out.split() else ""
+    return out.split()[0] if code == 0 and out.split() else "text-" + hashlib.sha1(diff.encode()).hexdigest()
 
 
 def current(record):

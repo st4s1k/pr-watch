@@ -195,6 +195,8 @@ class MyTickets(unittest.TestCase):
         claims = os.path.join(self.box.state, "tickets", "claims.json")   # meanwhile, from a terminal: no launch
         files.write_json(claims, {"API-8": {"by": "a terminal", "at": datetime.now(timezone.utc).strftime(clock.STAMP)}})
         page.click('.tkrow[data-key="API-8"] .tstate button')
+        page.wait("!!document.querySelector('#dialog.open')")
+        page.click("#dlgB1")                              # the dialog's Start
         state = "(s => s && [s.className, s.textContent.trim()])(document.querySelector('.tkrow[data-key=\"API-8\"] .pstate'))"
         page.wait(f"({state} || [])[1] === 'You claimed it'")
         self.assertEqual(page.js(state), ["pstate m-you", "You claimed it"], "the server's refusal, said on the row")
@@ -211,6 +213,32 @@ class MyTickets(unittest.TestCase):
                          ["pstate m-you", "Could not start: Claude Code or tmux is not installed"])
         self.assertEqual(page.js(f"{button}('API-8')"), ["small", "Start"])
         self.assertEqual(page.js(ROWS)[0], "API-8", "it needs you: first")
+        self.assertEqual(page.errors(), [])
+
+    def test_start_opens_the_dialog_and_posts_the_choice(self):
+        page = self.page(self.url + "#my-tickets")
+        row = '.tkrow[data-key="API-8"] .tstate button'
+        claims = os.path.join(self.box.state, "tickets", "claims.json")   # a claim refuses the start: nothing launches
+        files.write_json(claims, {"API-8": {"by": "a terminal", "at": datetime.now(timezone.utc).strftime(clock.STAMP)}})
+        self.addCleanup(lambda: os.path.exists(claims) and os.remove(claims))
+        mode = os.path.join(self.box.state, "tickets", "startmode.json")
+        page.click(row)
+        page.wait("!!document.querySelector('#dialog.open .startopt')")
+        got = page.js("[document.getElementById('dlgTitle').textContent,"
+                      " [...document.querySelectorAll('#dialog .startopt')].map(o => [o.querySelector('b').textContent,"
+                      " o.querySelector('input').checked])]")
+        self.assertEqual(got, ["Start API-8 · Name the export by date",
+                               [["Build it, then I decide", True], ["Fully automatic", False]]])
+        page.click("#dlgB0")                              # Cancel: nothing is posted
+        page.wait("!document.querySelector('#dialog.open')")
+        self.assertFalse(os.path.exists(mode))
+        self.assertFalse(page.js("!!document.querySelector('.tkrow[data-key=\"API-8\"] .pstate')"), "no press, no refusal")
+        page.click(row)
+        page.wait("!!document.querySelector('#dialog.open .startopt')")
+        page.click("#dialog .startopt:nth-child(2) input")
+        page.click("#dlgB1")
+        page.wait("((s => s && s.textContent.trim())(document.querySelector('.tkrow[data-key=\"API-8\"] .pstate'))) === 'You claimed it'")
+        self.assertEqual(files.read_json(mode), {"full": True}, "the posted choice, kept for the next dialog")
         self.assertEqual(page.errors(), [])
 
     def held(self, step, question=None):

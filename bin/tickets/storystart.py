@@ -56,10 +56,11 @@ def buttons(state_dir: str, kept: dict, found: dict) -> dict:
 
 
 def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.Acts, key: str, auto: str = "",
-          only: list | None = None) -> tuple:
+          only: list | None = None, full: bool | None = None) -> tuple:
     """Start (or Resume) on story `key`: (200, {"ok": True}) once one of its subtasks started or waits, else the first
     refusal, (4xx, {"ok": False, "message"}). A subtask's key stands for its story. auto: as start.start()'s (Plan's
-    start resumes nothing); only: the subtasks Plan may take (None: every one of todo())."""
+    start resumes nothing); only: the subtasks Plan may take (None: every one of todo()); full: the dialog's
+    choice (start.start()'s), given to each start."""
     kept = read.kept(state_dir)
     rows = kept.get("rows") or []
     mine = next((row for row in rows if row.get("key") == key), None)
@@ -69,15 +70,15 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: single.A
     if why:
         return 409, single.no(why)                        # someone else's story, or none of its subtasks yours
     if not left:
-        return single.start(host, state_dir, on, acts, key, auto)   # a ticket with no subtasks: as itself
+        return single.start(host, state_dir, on, acts, key, auto, full)   # a ticket with no subtasks: as itself
     held = starts.kept(state_dir).get(story) or {}
     first = "" if auto else again(held, left)
     if first:
-        status, said = single.start(host, state_dir, on, acts, first, auto)
+        status, said = single.start(host, state_dir, on, acts, first, auto, full)
         if status != 200:
             return status, said
     fresh = [key for key in todo(held, left, work.worked(state_dir)) if only is None or key in only]
-    answers = [single.start(host, state_dir, on, acts, one, auto) for one in order.ordered(fresh, rows)]
+    answers = [single.start(host, state_dir, on, acts, one, auto, full) for one in order.ordered(fresh, rows)]
     if first:
         return 200, {"ok": True}
     if not answers and held.get("state") in starts.RUNNING:

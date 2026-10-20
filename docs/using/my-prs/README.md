@@ -295,12 +295,12 @@ pr-watch tells your PR's ticket's Claude session its findings, and carries what 
 to each other: nothing to copy, nothing to join, nobody watches a file.
 
 - **Fix**, the flow's second step (Enable Auto-fix; on by default; `auto_fix.on`), sends nothing
-  itself: on, each card with open findings gets its own **Auto-fix** switch, at the left of its bar. A new PR of yours
-  starts with it on, the moment PR Watch first sees it, while **New PRs start with Fix on** is on (Settings → Automation,
-  on by default): the PR your ticket's session opens is fixed and pushed with nobody pressing anything. A PR you turn
-  off stays off. One that is on stays there, also with nothing open, until you turn it off (kept in the state folder,
-  `autofix.json`). The **?** after a card's switch, or a flow step's name, says what it does on and off, and its
-  default.
+  itself: on, each card gets its own **Auto-fix** switch, at the left of its bar, with **Auto-push** beside it, also
+  with nothing open. A new PR of yours starts with both off, so you read its findings and decide. The PR of a ticket you
+  started **Fully automatic** (My tickets, Start) starts with both on, the moment PR Watch first sees it: it is fixed
+  and pushed with nobody pressing anything. A PR you turn off stays off (kept in the state folder, `autofix.json`).
+  **Auto-push** is greyed while the PR's Auto-fix is off. The **?** after a card's switch, or a flow step's name, says
+  what it does on and off, and its default.
 - A card's **Auto-fix**, off: pr-watch tells that PR's sessions nothing by itself, so you read its
   findings and mark what you do not want first; **Send to my session** is yours and still tells the ticket's
   session, which lists the findings and asks you before it changes anything. Turned on: its open findings (none

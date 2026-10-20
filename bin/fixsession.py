@@ -1,13 +1,14 @@
 #!/usr/bin/python3
 """A PR's own fix session, in My tickets' automatic flow. While a story builds by itself (Build by itself on and PR
-Watch's own session on the story: tickets.builds_by_itself()), each PR of it is a ticket of its own for its sessions
+Watch's own session on the story: tickets.builds_by_itself()) or Start's dialog chose Fully automatic for it
+(tickets.fully_automatic()), each PR of it is a ticket of its own for its sessions
 (bin/ticketsession.py of_pr(): kept under "<repo>#<PR>"). Its findings, teammates' comments and failing checks go to a
 fix session of that PR alone: Auto-fix starts it once it has work, with no wait for a claim (bin/takeover.py), in the
 PR's own worktree, named "<the PR's key> · Fixing #<PR>" (name()). The story's implementing session ("<STORY> ·
 Implementing") is never picked for a PR, and hears one line each time a fix session of its story starts (STARTED)
 or pushes (due(), tell()); it hands each PR's rebase, test run and push to that PR's fix session with `change`. A fix
 session's first prompt names the story's session it answers to. A fix session runs until its PR is merged or closed
-(bin/devend.py). With Build by itself off, the ticket's session gets them, as before.
+(bin/devend.py). With both off, the ticket's session gets them, as before.
 
     fixsession.py run <repo> <pr> <story> <fix session's name> <sha or start> <state folder>
 
@@ -42,8 +43,9 @@ BEGUN = "start"                                        # in a push's sha place: 
 
 
 def automatic(config, story):
-    """True while the story's PRs each get a fix session of their own (tickets.builds_by_itself())."""
-    return tickets.builds_by_itself(config, story)
+    """True while the story's PRs each get a fix session of their own: it builds by itself (tickets.builds_by_itself())
+    or Start's dialog chose Fully automatic (tickets.fully_automatic())."""
+    return tickets.builds_by_itself(config, story) or tickets.fully_automatic(config["state_dir"], story)
 
 
 def name(key, number):

@@ -1719,6 +1719,8 @@ class Pages(unittest.TestCase):
                                  f"!!{switch}.closest('.cardbar .cbleft'), {switch}.closest('.switch').querySelector('.swhelp').dataset.help]"),
                          [False, "Auto-fix?", True, "pr_auto_fix"], "off by default, at the left of the card's bar, its ? says what it does")
         self.assertFalse(os.path.exists(told), "nothing goes by itself")
+        self.assertEqual(page.js("[...document.querySelectorAll('.minecard [data-autopush-pr=\"api#199\"]')].map(b => b.disabled)"),
+                         [True], "Auto-push is shown beside it, greyed while the PR's Auto-fix is off")
         page.click('.minecard [data-autofix-pr="api#199"]')
         page.wait("$('toastText').textContent.startsWith('api #199: Auto-fix on: f1, f3 go to its Claude session now')")
         sent = box.wait_for(lambda: os.path.exists(told) and open(told).read())
@@ -1736,7 +1738,7 @@ class Pages(unittest.TestCase):
                         "the sentence names the session told, above the buttons")
         self.assertIn("config changed: auto_fix of api #199: false → true (dashboard: its My PRs card)",
                       box.state_file("settings.log"))
-        self.assertEqual(json.loads(box.state_file("autofix.json")), {"api#199": True}, "kept in the state folder")
+        self.assertEqual(json.loads(box.state_file("autofix.json")), {"api#199": True, "met": True}, "kept in the state folder")
         self.assertEqual([m for m in box.mutations() if "/199" in m["path"]], [], "nothing on GitHub")
         self.assertEqual(page.errors(), [])
 
@@ -3681,7 +3683,7 @@ class Pages(unittest.TestCase):
                          "notifications", "errors.still_failing_minutes"],
             "automation": ["tickets.auto_plan", "tickets.auto_build", "tickets.ask_reviewers",
                            "tickets.finish_in_jira",
-                           "auto_review.mine.on", "auto_fix.on", "auto_fix.new_prs", "auto_push.on", "post_every_reply.on",
+                           "auto_review.mine.on", "auto_fix.on", "auto_push.on", "post_every_reply.on",
                            "ask_again.on", "auto_rebase.on", "solve_conflicts.on", "auto_merge.on",
                            "auto_review.enabled", "auto_approve", "suggest_conflicts", "investigate_checks"],
             "reviews": ["review_level", "auto_review.max_lines", "auto_review.max_per_day",

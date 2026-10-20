@@ -6,7 +6,8 @@
 // once you send, "Your answer: … · sending…" in the box's place at once, then the server's line ("Your answer: …",
 // "· approve it in its session" while Claude Code holds it); one refused brings the box back with your words and the
 // reason under it, red (ui/mytickets/ keeps both while the card folds). Steps: done green with ✓, the current one
-// amber or blue; Repo: the repo and why, and what else it needs; Acceptance: each criterion of its plan with its
+// amber or blue; Its PRs: the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto"), its
+// line under it; Repo: the repo and why, and what else it needs; Acceptance: each criterion of its plan with its
 // status; Jira comments: what your account posted for the story and its subtasks (ui/jiracomments/), closed;
 // then the buttons: the row's Build it (on a phone, where the row has no room for it), Open terminal (on the
 // Mac, while its session runs), Open in Jira, and Stop while it runs.
@@ -36,8 +37,14 @@ const ticketCard = (() => {
     in its window</div>` : html`<div class="tchoices">${d.choices.map((label, n) => html`<button class="small"
     disabled=${busy} onClick=${() => onChoose(d, n)}>${label}</button>`)}</div>`}</div>`;
 
+  // Its PRs: the Fully automatic switch, slim as a flow's (the card's own press, bin/tickets/autoswitch.py), what off means
+  const itsPrs = (prs, busy, onAct) => named("Its PRs", html`<div class="tk-auto"><label class="switch small wordsfirst"><input
+    type="checkbox" checked=${prs.full} disabled=${busy} aria-label="Fully automatic"
+    onChange=${e => onAct("auto", {on: e.currentTarget.checked})}/><span class="track"></span><span>Fully automatic</span></label>
+    <div class="tdim">${prs.line}</div></div>`);
+
   // c: the row's card; r: its row (key, url, button); busy: a press waits; local: the page runs on the Mac;
-  // onAct(act): a press ("stop", or the row's own); onTerm(button): Open terminal; sent(q): your answer {text, why} to
+  // onAct(act, more): a press ("stop", "auto" with {on}, or the row's own); onTerm(button): Open terminal; sent(q): your answer {text, why} to
   // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onChoose(dialog, n): a choice;
   // stamp: changes when the tab's read does (its Jira comments read again); readComments: theirs, the server's by default
   function TicketCard({c, r, busy, local, onAct, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
@@ -47,6 +54,7 @@ const ticketCard = (() => {
       ${c.dialog && named("In its window", dialog(c.dialog, busy, onChoose))}
       ${qs.length > 0 && named("Question", html`<div class="tqs">${qs.map(q => question(q, keyed, sent(q), busy, onAnswer))}</div>`)}
       ${named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
+      ${c.prs && itsPrs(c.prs, busy, onAct)}
       ${named("Repo", html`<div>${c.repo.name} ${c.repo.why && html`<span class="tdim">· ${c.repo.why}</span>`}${
         c.repo.needs && html`<div class="tdim">${c.repo.needs}</div>`}</div>`)}
       ${named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
@@ -71,7 +79,8 @@ const ticketCard = (() => {
   // the samples, for the gallery here and on My tickets: asks you, plan ready, answered, held, building, ended
   const steps = (at, tone) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name,
     state: n < at ? "done" : n === at ? tone : ""}));
-  const card = more => Object.assign({questions: [], dialog: null, untested: "", repo: {name: "payments", why: "from the parent's PRs",
+  const card = more => Object.assign({questions: [], dialog: null, untested: "", prs: {full: false,
+    line: "From the dialog at Start. Off: its PRs wait for you in My PRs."}, repo: {name: "payments", why: "from the parent's PRs",
     needs: ""}, criteria: [], empty: "", term: true, stop: true}, more);
   const criteria = (...statuses) => ["A voided market settles its bets at stake", "A cancelled event voids its markets",
     "Settled bets are never settled twice", "A void shows in the bet's history"].slice(0, statuses.length)
@@ -90,6 +99,7 @@ const ticketCard = (() => {
       steps: steps(1, "you"), questions: [{key: "API-191", text: "Which market states count as void?",
         answer: "Your answer: Both, Voided and Cancelled · approve it in its session"}], criteria: criteria("", "", "")}),
     building: card({say: "It runs the repo's tests.", owner: "Its move.", tone: "run", steps: steps(3, "run"),
+      prs: {full: true, line: "From the dialog at Start. Off: its PRs wait for you in My PRs."},
       repo: {name: "payments", why: "from the parent's PRs", needs: "Also needs: a PR in platform"},
       criteria: criteria("done", "done", "done", "test written")}),
     subtasks: card({say: "It asks you 2 questions.", owner: "Yours to answer.", tone: "you", steps: steps(1, "you"),

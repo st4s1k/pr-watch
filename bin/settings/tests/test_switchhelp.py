@@ -34,7 +34,7 @@ class Words(unittest.TestCase):
                                  "working_hours": "Off by default.", "auto_rebase": "Off by default.",
                                  "mine_review": "On by default.", "auto_fix": "On by default.", "auto_push": "On by default.",
                                  "auto_merge": "Off by default.", "repo_auto_review": "On by default.",
-                                 "pr_auto_fix": "On by default.", "pr_auto_push": "On by default.",
+                                 "pr_auto_fix": "Off by default.", "pr_auto_push": "Off by default.",
                                  "ticket_plan": "Off by default.", "ticket_build": "Off by default."})
 
     def test_a_changed_default_changes_the_words(self):

@@ -72,6 +72,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 | `folder(state_dir, key)` | the ticket's folder, `$WORK` of PR Watch's own session on it; `ValueError` for a key that is no Jira key (`work.py`) |
 | `start_record(state_dir, story)` | the story's start as kept: its `state` (`starting` once Start claimed it, `started`, `failed`, `ended`) and the ticket it works on, `key`; `{}` with none (`starts.py`) |
 | `builds_by_itself(config, story)` | true while the story builds by itself: Build by itself is on and PR Watch's own session holds the story; each of its PRs then gets a fix session of its own (`bin/fixsession.py`) |
+| `fully_automatic(state_dir, story)` | true while PR Watch's own session holds the story and Start's dialog chose Fully automatic (`automode.py`); each of its PRs then gets a fix session at once, with Auto-fix and Auto-push on at first sight (`bin/fixsession.py`) |
 | `started(state_dir)` | `{story: its start}` of each whose session runs (`started`), for `bin/ticketgoon.py` |
 | `settle_start(state_dir, story, was, value)` | the story's start set to `value` (None: none) while it is still `was`; `False` when it was given up or changed meanwhile (`starts.py`; `bin/ticketstart.py`) |
 | `session_of(state_dir, key)` | the start of PR Watch's own session on the ticket, its story's for a subtask, or None: Open terminal's (`starts.py`; `bin/ticketstart.py`) |

@@ -27,7 +27,7 @@ from typing import Callable, Protocol
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import (branches, clonefiles, pick, read, search, situation, starts, storywork, view, who,  # noqa: E402
+from tickets import (automode, branches, clonefiles, pick, read, search, situation, starts, storywork, view, who,  # noqa: E402
                      work)
 
 STARTING = timedelta(minutes=20)                       # a start not done by then is over (its process died)
@@ -37,6 +37,7 @@ TOLD, HELD = ("sent", "held"), "held"                 # the messenger's: a messa
 BUILD_NOW = ("Build it now by the pr-implement skill: your branch, the change, a test per criterion, the tests, the "
              "draft PR.")                              # the flow's Build says it too
 BUILD_IT = "PR Watch: Build it. Your user said yes to your plan of {key}. " + BUILD_NOW
+STORY_CHOICE = ("full", "prs")                         # the record's fields that belong to the story: its next subtask keeps them
 BY_PLAN = "plan"                                       # a start's "auto" when My tickets' Plan made it (autoplan.py)
 FINISH = "finish"                                      # a start's "auto" when a merge restarts a session
 STARTED = {"": "Start", BY_PLAN: "Plan by itself",     # a start's "auto" (none: your Start), in actions.log
@@ -60,6 +61,11 @@ class Acts(Protocol):
         starts again in the same conversation on that row's, `text` its first message; the record's new {kind, model,
         effort}. None when it runs on that row's already (nothing restarts; tell() it). Raises with why when it
         cannot start again."""
+        ...
+
+    def automatic(self, config: dict, keys: list, on: bool) -> None:
+        """Auto-fix and Auto-push of the open PRs `keys` ("<repo>#<PR>") set to `on`: the card's Fully automatic switch
+        (autoswitch.py)."""
         ...
 
     def ended(self, config: dict, record: dict) -> str:
@@ -147,10 +153,12 @@ def end_moved(config: dict, acts: Acts, record: dict, why: str) -> None:
         acts.close(config, record["from"], why)
 
 
-def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, auto: str = "") -> tuple:
+def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, auto: str = "",
+          full: bool | None = None) -> tuple:
     """Start (or Resume) on ticket `key`: (200, {"ok": True}) once its start is kept and launched, else (4xx,
     {"ok": False, "message": why, in the row's words}). auto: "plan" when My tickets' flow starts it by itself (a key
-    of STARTED; its record keeps it, for the session's first prompt), "" for your Start."""
+    of STARTED; its record keeps it, for the session's first prompt), "" for your Start. full: the dialog's Fully
+    automatic (automode.py); None keeps the record's, else takes the last choice."""
     config, now = config_of(host, state_dir), host.clock()
     row, rows = row_of(state_dir, key)
     if not read.signed(host, config) or not row:
@@ -182,15 +190,17 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
                                                           # none again), Plan's one resume;
                                                           # a move's old session, its start not done; the subtask
                                                           # before, its own worktree and its PR's branch
+    story_prs = {"prs": held["prs"]} if held.get("prs") else {}   # the story's PRs seen, whichever subtask starts
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
     planned = [other for other in held.get("byPlan") or [] if other in waiting]   # those Plan put there
     failed_plan = held.get("key") == key and held.get("state") == "failed" and held.get("auto") == BY_PLAN
     mark = auto or (BY_PLAN if failed_plan else "")   # your Start on a failed Plan start keeps Plan's hold
     after = {"after": held["key"]} if held.get("key") not in (None, key) else {}   # its worktree held another's work
     record = {"key": key, "title": row.get("title") or "", "repo": repo, "why": why, "state": "starting",
-              "at": now.strftime(clock.STAMP), **sprint_of(row), **told, **after,
+              "at": now.strftime(clock.STAMP), **sprint_of(row), **told, **story_prs, **after,
               **({"waiting": waiting} if waiting else {}), **({"byPlan": planned} if planned else {}),
-              **({"auto": mark} if mark else {})}
+              **({"auto": mark} if mark else {}),
+              "full": full if full is not None else held.get("full", automode.last(state_dir))}
     if not starts.claim(state_dir, story, record):
         return 409, no(f"PR Watch's session is on {story} already")
     os.makedirs(work.folder(state_dir, key), exist_ok=True)

@@ -1,0 +1,15 @@
+/* Start on a ticket's dialog (ui/startdialog/startdialog.js): the page's dialog with two radio rows in its body. Values
+   from mockups/ticket-start-dialog (extra.css .dl-opt): 10px 12px, 10px corners, the chosen row tinted, the name in
+   the title colour over its muted words. The tint is the text colour at 5 %, as the mockup's white at 5 % on its
+   dark panel, so a light theme shows it too. Not in the page: the tab fetches it (ui/tickettab/). */
+@layer components {
+  .startsub { color: var(--muted); font-weight: 500; }   /* the ticket's title after its key, as the mockup's h3 span */
+  .startopt { display: flex; gap: 12px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; }
+  .startopt + .startopt { margin-top: 14px; }              /* the mockup's 14px between its rows */
+  .startopt.on { background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .startopt input { margin-top: 3px; }
+  .startopt b { display: block; font-weight: 600; margin-bottom: 2px; color: var(--title); }
+  .startopt div { color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .startdialog-frame { width: 560px; }                   /* the dialog's own width, as in the mockup */
+  .startdialog-frame .dialog { position: static; display: flex; padding: 0; background: none; backdrop-filter: none; }
+}

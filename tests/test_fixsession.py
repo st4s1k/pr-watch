@@ -86,6 +86,18 @@ class FixSession(devstart_tests.Setup):
         records = devstart.read(self.config)
         self.assertEqual((records["api#199"]["fix"], records["api#199"]["story"]), (True, "ABC-120"))
 
+    def test_a_fully_automatic_story_gets_fix_sessions_with_build_by_itself_off(self):
+        self.config["tickets"] = {"auto_build": False}
+        path = os.path.join(self.config["state_dir"], "tickets", "starts.json")
+        with open(path) as source:
+            kept = json.load(source)
+        kept["ABC-120"]["full"] = True               # Start's dialog: Fully automatic
+        with open(path, "w") as out:
+            json.dump(kept, out)
+        with mock.patch.object(claimwait, "WAIT", timedelta(minutes=10)):
+            self.assertEqual(self.due(), ["api #199: Auto-fix starts ABC-121's session (nobody was on it)",
+                                          "api #200: Auto-fix starts ABC-122's session (nobody was on it)"])
+
     def test_a_fix_sessions_first_prompt_names_its_story_session(self):
         text = self.start_both()[199]["text"]
         self.assertIn(f"You answer to {IMPLEMENTING}, your story's session", text)

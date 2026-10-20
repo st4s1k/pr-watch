@@ -39,6 +39,28 @@ class Verdict(unittest.TestCase):
                 self.assertNotIn("ask on the description", line)
                 self.assertIn("the description is not reviewed: never an ask about it", line)
 
+    def test_a_stacked_pr_never_approves_nor_says_ready_for_approval(self):
+        """Errors 947cebe28a91, 560b2245c683, b613117f02bf: auth PR 258, into API-4680, was approved."""
+        for approve in (True, False):
+            with self.subTest(approve=approve):
+                line = passverdict.line(settings(approve=approve), into_default=lambda: False)
+                self.assertIn("end-pass --verdict comment", line)
+                self.assertNotIn("--verdict approve", line)
+                self.assertNotIn("ready for approval", line)
+                self.assertIn("findings stand: --verdict request", line)
+
+    def test_a_pr_into_the_default_branch_or_one_whose_base_is_unknown_keeps_its_line(self):
+        self.assertIn("--verdict approve", passverdict.line(settings(), into_default=lambda: True))
+        def unknown():
+            raise RuntimeError("no network")
+        self.assertIn("--verdict approve", passverdict.line(settings(), into_default=unknown))
+
+    def test_end_pass_refuses_approve_on_a_stacked_pr_only(self):
+        self.assertIn("--verdict comment", passverdict.stacked_refused("approve", lambda: False))
+        self.assertIsNone(passverdict.stacked_refused("approve", lambda: True))
+        self.assertIsNone(passverdict.stacked_refused("request", lambda: False))
+        self.assertIsNone(passverdict.stacked_refused("comment", lambda: False))
+
 
 if __name__ == "__main__":
     unittest.main()

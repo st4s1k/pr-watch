@@ -263,8 +263,10 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     board reloads by itself); under it their **Queue**, work.md's queue (never through PR Watch's queue), its first row
     the item being built, with Queue's dropdown, 4 at first; each as wide as the fold. Whoever builds writes
     `state/tools-flight.json` at each stage (`runner/tools-flight.py`; the tools runner, specs/tools-runner.md, or by
-    hand with `--by hand`); Merge and Live are held (‖) while they wait. Nothing in flight: "Nothing builds now." No
-    Watch of its own: the tools runner's sessions are on the Sessions card ("tools build · pid …").
+    hand with `--by hand`); Merge and Live are held (‖) while they wait. An item whose stage is done is no item in
+    flight: it shows under Done. Nothing in flight, why the tools runner builds nothing, in one line ("Tools runner
+    paused by the usage gate · room about 06:59", "Tools runner stopped at 02:10: no worktree"), "Nothing builds now."
+    while it runs (2026-10-20). No Watch of its own: the tools runner's sessions are on the Sessions card ("tools build · pid …").
     What went live today (2026-10-12; the maintainer: "I don't see what was delivered by the dev tool runner", then
     "yes" to a "Last done" line and a Done view of today's items): their In flight card ends with "Last done <title> ·
     15:30", like the build lane's "Last release", with an item in flight or not (a long title is cut, never the time);

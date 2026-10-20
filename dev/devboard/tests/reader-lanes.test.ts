@@ -69,6 +69,16 @@ test("the tools runner's lines are neither runner's", () => {
   expect(buildMinutes(tagged(built, TOOLS))).toBe(25)                       // the tools runner's usual build, from its own lines
 })
 
+test("the usage gate's note, which has no stamp, goes with the pause line after it: each runner its own room time", () => {
+  const note = (room: string) => 'Build waits for room: the builds used 6.3 % today. Room about ' + room + '.'
+  const log = [note('08:26'), '2026-10-20 03:25 [bugs] paused by the usage gate; looking again in 30 min',
+    note('07:10'), '2026-10-20 03:25 paused by the usage gate; looking again in 30 min',
+    note('06:59'), '2026-10-20 03:25 [tools] paused by the usage gate; looking again in 30 min']
+  const { items, bugs } = split(log)
+  expect([paused(items)?.until, paused(bugs)?.until, paused(tagged(log, TOOLS))?.until]).toEqual(['07:10', '08:26', '06:59'])
+  expect(tagged(log, TOOLS)).toEqual([note('06:59'), '2026-10-20 03:25 paused by the usage gate; looking again in 30 min'])
+})
+
 test("a planned restart is each runner's own mark", async () => {
   expect(await planned(fakeIo(), 'pr-watch-bugs')).toBe(false)
   const io = fakeIo({ files: { [STATE + '/.restart-pr-watch-bugs']: '' } })

@@ -216,8 +216,9 @@ export type ErrorCounts = { handled_today: number; in_progress: number; done: nu
 // min"), `branch` what it is built on, `by` who builds it (runner: the tools runner; hand)
 // `built`: set while it is paused, the minutes built so far
 export type ToolsFlight = Flight & { built?: number; stage: string; since: string; note: string; branch: string; by?: string; link?: string }
-// The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running
-export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string }
+// The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running;
+// `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
+export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null }
 // An item that went live: its title, when ("15:30") and its commit
 export type ToolsDone = { title: string; time: string; sha: string }
 // `waiting`: the items it parked, under work.md's "Waiting for the maintainer"; `questions`: what each asks; `done`:

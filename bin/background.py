@@ -730,6 +730,13 @@ def progress(config, name):
     return reviews.pass_progress(home(config, name, "status"))
 
 
+def window_holds(records, entry):
+    """True while another pass's window (a review's, open for questions) has the PR's session name: a short pass in line
+    starts after it closes (bin/reviews/startpick.py)."""
+    held = records.get(session_name(entry["repo"], entry["pr"]))
+    return held is not None and shortpass.kind(held) != shortpass.kind(entry)
+
+
 def listing(config):
     """{"active", "asks" (a Review now runs: Only when you ask), "why", "failing": {why, since, pr} while none can start
     (not logged in, tmux; setupFixes: True when the setup fixes it: startfail.none_starts()) else None, "held": {"web#77": {why, since}}, each PR whose own start fails, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt (None while it owes: owes True, sessionend.pass_closing()),
@@ -741,7 +748,8 @@ def listing(config):
     place (1 = next to start in its own queue, PR reviews or My PRs, among the ones that may start now: only for
     those), quietUntil, unanswered, open (while it waits for its author: when it starts at the latest, and the
     reviewer's comments unanswered and open; only then), pushes (a private review that waits until your pushes stop:
-    only then), folderBusy ("web#77": the pass that works in its repo's own folder, repos[].folder, which takes one
+    only then), windowOpen (a short pass's entry only: another pass's window has its PR's name, the pass starts after
+    it closes), folderBusy ("web#77": the pass that works in its repo's own folder, repos[].folder, which takes one
     at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then),
     planUntil (Claude's plan limit holds every start until its reset, bin/planlimit.py: only then)}},
     "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
@@ -783,6 +791,7 @@ def listing(config):
         if shortpass.kind(entry):                         # a short pass: apart, never the card's Review now or
             apart[shortpass.kind(entry)][key] = {"why": entry.get("why"), "at": entry.get("at"),   # Go first
                                                  **shortpass.taken(entry),
+                                                 **({"windowOpen": True} if window_holds(records, entry) else {}),
                                                  **({"private": True} if entry.get("private") else {}),
                                                  **({"retried": True} if entry.get("retried") else {})}
             continue

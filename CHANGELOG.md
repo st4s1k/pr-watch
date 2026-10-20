@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets sessions come back after the Mac restarts
+
+- **Changed** After the Mac restarts, PR Watch starts again every ticket session the restart ended, also one it resumed
+  before. A crash within the same start of the Mac still resumes once.
+- **Changed** A fix session that Auto-fix started and the restart ended starts again while its PR has work waiting.
+
 ## v1.209.2 · 2026-10-20
 
 ### A fix of the PR description alone can be marked fixed locally

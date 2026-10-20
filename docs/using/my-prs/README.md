@@ -392,7 +392,8 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   with **Open terminal**. It gets what yours was told and has not answered: findings, failing checks and teammates'
   comments, on every PR of the ticket. Your session, if it claims or answers for the PR later, is told it is taken;
   picking it in the session's name menu on the card gives it back. A session PR Watch started is never taken from, and one that
-  ended by itself is not started again by itself.
+  ended by itself is not started again by itself, except after a restart of the Mac: then it starts again, once per
+  restart.
 - **Your own work comes first.** When the repo has a **Local folder** and your branch there has commits not on
   GitHub, or its checkout has uncommitted changes, PR Watch's own session does not start and does not push. This
   holds for every PR of the ticket. The card needs your call: *"Not fixed by PR Watch: your local branch … has

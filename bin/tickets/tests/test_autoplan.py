@@ -14,8 +14,10 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import files  # noqa: E402
+from unittest import mock  # noqa: E402
+from core import boot, files  # noqa: E402
 from tickets import api, autoplan, claims, pick, read, start, starts, work  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
 from test_flow import LATER, inside, running  # noqa: E402
 from tickets.tests.startfixtures import REPOS, SITE, Setup, row  # noqa: E402
 
@@ -237,6 +239,36 @@ class Plan(Setup):
         self.assertEqual(len(self.acts.launched), 1, "a second end is yours to Resume")
         self.assertEqual(start.start(self.kit_, self.state, lambda config: {}, self.acts, "ABC-8")[0], 200)
         self.assertIn("autoResumed", starts.kept(self.state)["ABC-8"], "your Resume keeps the mark: still once")
+
+    def test_a_session_a_restart_of_the_mac_ended_is_resumed_again_once_per_restart(self):
+        self.rows(inside("ABC-8"))
+        self.flow()
+        old = running("ABC-8", state="started", at="2026-10-05T08:00:00Z", autoResumed="2026-10-05T08:30:00Z")
+        self.hold(old)
+        self.acts.gone = {"s-ABC-8": "its window is gone"}
+        restart = datetime(2026, 10, 6, 7, 0, tzinfo=timezone.utc)
+        with mock.patch.object(boot, "since", return_value=restart):
+            start.sweep(self.kit_, self.state, self.acts)
+            self.assertTrue(starts.kept(self.state)["ABC-8"]["bootEnded"])
+            self.plan()
+        self.assertEqual(self.acts.launched, [(self.state, "ABC-8")], "ended by the restart: resumed again")
+        kept = starts.kept(self.state)["ABC-8"]
+        self.assertNotIn("bootEnded", kept)
+        self.hold({"ABC-8": dict(kept, state="ended", crashed=True, error="its window is gone")})
+        with mock.patch.object(boot, "since", return_value=restart):
+            start.sweep(self.kit_, self.state, self.acts)
+            self.plan()
+        self.assertEqual(len(self.acts.launched), 1, "a crash in the same boot keeps the once rule")
+
+    def test_a_crash_with_no_restart_between_keeps_the_once_rule(self):
+        self.rows(inside("ABC-8"))
+        self.flow()
+        self.hold(running("ABC-8", state="started", at="2026-10-06T09:00:00Z", autoResumed="2026-10-05T08:30:00Z"))
+        self.acts.gone = {"s-ABC-8": "its window is gone"}
+        with mock.patch.object(boot, "since", return_value=datetime(2026, 10, 6, 7, 0, tzinfo=timezone.utc)):
+            start.sweep(self.kit_, self.state, self.acts)
+            self.plan()
+        self.assertEqual(self.acts.launched, [])
 
     def test_a_session_you_stopped_or_that_merged_is_not_resumed(self):
         self.rows(inside("ABC-7"), inside("ABC-8"))

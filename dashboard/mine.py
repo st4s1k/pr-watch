@@ -129,6 +129,7 @@ def cards(config, repos, sessions, past):
             wait = waitmark.card(config, marks, repo["name"], pr["number"], records.get(pr["number"]) or pr)
             thread, solve = threadcard.of(config, repo["name"], pr["number"], record, listed), solveconflict.card(
                 config, repo["name"], pr)
+            handed_now = handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"])
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
                                   (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]))
@@ -143,22 +144,31 @@ def cards(config, repos, sessions, past):
                               follows=follows(stack, pr["number"], rebased),
                               thread=thread, ready=myprs.ready(
                                   dict(facts, current=current, callIds=[one["id"] for one in calls]), record, repo.get("branch"), stack,
-                                  ready_owners(config, repo["name"], thread, solve)),
-                              settle=pushfixes.top(debates, push), fixPush=push,
+                                  ready_owners(config, repo["name"], thread, solve, bool(push["on"]))),
+                              settle=pushfixes.top(debates, push, open_on_card(facts, handed_now, conflict)), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
                               activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait,
-                              handed=handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"]),
+                              handed=handed_now,
                               solve=solve,
                               live=sessionlive.card(config, repo["name"], pr["number"], running, listed,
                                                     prwatch.clock())))
     return found
 
 
-def ready_owners(config, repo_name, thread, solve):
+def open_on_card(facts, handed, conflict):
+    """How many things besides the review's findings are open on a card: teammates' comments, handed changes not done
+    or closed, a conflict with main. Any of them and the card is not "all agreed"."""
+    stuck = (facts.get("behindMain") or {}).get("conflicts") or facts.get("mergeable") == "CONFLICTING" or conflict
+    return int(facts.get("comments") or 0) + sum(1 for one in handed if not one["done"] and not one["closed"]) \
+        + (1 if stuck else 0)
+
+
+def ready_owners(config, repo_name, thread, solve, push_on=False):
     """Who must act on what a PR of yours lacks to be ready (myprs.ready): the session told while it is on the PR
     ("fixer"), the session on each failing check ("checks": {name: who}), who resolves the conflict (its Solve, else
-    the fixer) and who rebases it (PR Watch while Auto-rebase is on, else the fixer); "you" when no session is on it."""
+    the fixer), who rebases it (PR Watch while Auto-rebase is on, else the fixer) and whose push the fixes wait for
+    ("pusher": the fixer while Auto-push is on, else you); "you" when no session is on it."""
     told = (thread or {}).get("tell") or {}
     fixer = "you"
     if told.get("state") in ON_IT and (told.get("told") or {}).get("status") not in NOT_ON_IT:
@@ -167,7 +177,7 @@ def ready_owners(config, repo_name, thread, solve):
                  if key.startswith("check:") and one.get("kind") in CHECK_OWNERS}
     return {"fixer": fixer, "checks": on_checks,
             "conflict": owners.short(solve["who"], repo_name) if solve else fixer,
-            "rebase": "PR Watch" if rebase.on(config) else fixer}
+            "rebase": "PR Watch" if rebase.on(config) else fixer, "pusher": fixer if push_on else "you"}
 
 
 def follows(stack, number, rebased):

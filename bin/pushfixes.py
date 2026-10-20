@@ -158,9 +158,12 @@ def card(config, repo_name, number, record, head):
             "line": fixpush.shown(fixpush.of(config["state_dir"], repo_name, number), record, head)}
 
 
-def top(debates, push):
+def top(debates, push, open_items=0):
     """The card's debates (settle's card()) with its first line saying your session pushes them while it may
-    (push: card()'s), not "ready to push", which asks your push."""
+    (push: card()'s), not "ready to push", which asks your push. While something else is open on the card
+    (open_items: teammates' comments, handed changes, a conflict) neither is said: it is not all agreed."""
+    if open_items:
+        return dict(debates, top="")
     return dict(debates, top=fixpush.READY) if push["ready"] else debates
 
 

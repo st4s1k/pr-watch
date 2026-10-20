@@ -16,12 +16,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "bin"))
 import background  # noqa: E402
+import devstart  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import rogue  # noqa: E402
 import sessionend  # noqa: E402
-from core import sessionfile  # noqa: E402
+from core import sessionfile, tmux  # noqa: E402
+from thread import api as thread  # noqa: E402
 import sessionlog  # noqa: E402
 
 PER_PAGE = 50
@@ -123,6 +125,22 @@ def from_scan(flagged, found):
     return rows
 
 
+def from_starts(config):
+    """The fix and ticket sessions Auto-fix started whose window runs, as live rows (sessions.log knows reviews only):
+    Open terminal reaches them as the card's does (the row's "dev")."""
+    rows = []
+    for ticket, kept in devstart.read(config).items():
+        repo_name, number = thread.pr_of(kept.get("pr"))
+        if kept.get("state") != "started" or not repo_name or not tmux.alive(kept.get("tmux") or ""):
+            continue
+        rows.append({"tmux": kept["tmux"], "pid": None, "session": kept.get("session"), "repo": repo_name, "pr": number,
+                     "job": "fix session", "head": None, "startedAt": kept.get("at"), "endedAt": None, "why": "",
+                     "detail": f"{kept.get('name') or ticket}, started by Auto-fix", "state": "running", "until": None,
+                     "rogue": "", "own": "", "dev": True,
+                     "can": {"term": True, "end": "", "export": False, "endIt": False}})
+    return rows
+
+
 def exportable_of(config):
     """(repo, PR, session) of every session Export can save (past.json keeps a PR's latest passes)."""
     return {(record.get("repo"), record.get("pr"), record.get("session"))
@@ -143,7 +161,7 @@ def rows_of(config, now, found):
     flagged = {mark.get("tmux") or f"pid {mark['pid']}": mark for mark in rogue.rogues(config, found, now)} \
         if found else {}
     rows = from_book(config, found or rogue.records(config), exportable_of(config), flagged)
-    return ordered(rows + from_scan(flagged, found))
+    return ordered(rows + from_scan(flagged, found) + from_starts(config))
 
 
 def tallied(row):

@@ -1,0 +1,316 @@
+<title>Ticket State Machine</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Ubuntu+Sans:wght@500;600;700&family=Noto+Sans:wght@400;500&display=swap">
+<style>
+/* Layout: one column; one diagram on its own surface, the key and three notes under it. */
+:root {
+  --bg: #f3f6f8; --surface: #ffffff; --fg: #17242c; --muted: #5a6b75; --rule: #d5dfe5;
+  --accent: #1673b8; --accent-soft: #e3f0fa;
+  --code: #0f8a7e; --code-soft: #e0f4f1;
+  --you: #b26a00; --you-soft: #fdf2e0;
+  --hold: #6d7c86; --hold-soft: #eef2f4;
+  --stop: #c0392b; --stop-soft: #fbe9e7;
+  --line: #7f939f; --group: #f7fafc;
+  --display: "Ubuntu Sans", "Segoe UI", system-ui, sans-serif;
+  --text: "Noto Sans", system-ui, -apple-system, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0f171c; --surface: #16222a; --fg: #e3ecf1; --muted: #93a6b1; --rule: #2a3a44;
+  --accent: #5fb0ec; --accent-soft: #15334a; --code: #4fd1c0; --code-soft: #12332f;
+  --you: #f0b25a; --you-soft: #3a2a12; --hold: #9aabb5; --hold-soft: #22313a;
+  --stop: #f07a6c; --stop-soft: #3d1e1b; --line: #6f8794; --group: #131e25; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0f171c; --surface: #16222a; --fg: #e3ecf1; --muted: #93a6b1; --rule: #2a3a44;
+  --accent: #5fb0ec; --accent-soft: #15334a; --code: #4fd1c0; --code-soft: #12332f;
+  --you: #f0b25a; --you-soft: #3a2a12; --hold: #9aabb5; --hold-soft: #22313a;
+  --stop: #f07a6c; --stop-soft: #3d1e1b; --line: #6f8794; --group: #131e25; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font-family: var(--text); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 32px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 20px; }
+h1 { font-family: var(--display); font-size: 28px; font-weight: 700; margin: 0; text-wrap: balance; }
+.lead { margin: 6px 0 0; color: var(--muted); max-width: 70ch; }
+.panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; padding: 16px; min-width: 0; }
+.scroll { overflow-x: auto; }
+svg { display: block; width: 100%; min-width: 820px; height: auto; }
+
+.b rect { stroke-width: 1.5; }
+.ses rect { fill: var(--accent-soft); stroke: var(--accent); }
+.code rect { fill: var(--code-soft); stroke: var(--code); }
+.you rect { fill: var(--you-soft); stroke: var(--you); }
+.hold rect { fill: var(--hold-soft); stroke: var(--hold); stroke-dasharray: 5 4; }
+.stop rect { fill: var(--stop-soft); stroke: var(--stop); }
+.dashed rect { stroke-dasharray: 5 4; }
+.end rect.inner { fill: none; stroke: var(--accent); }
+.grp.pr { fill: none; stroke-width: 1.6; }
+.grp { fill: var(--group); stroke: var(--line); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.gl { font-family: var(--display); font-weight: 600; font-size: 13px; fill: var(--muted); }
+.t { font-family: var(--display); font-weight: 600; font-size: 15px; fill: var(--fg); }
+.s { font-family: var(--text); font-size: 11.5px; fill: var(--muted); }
+.o { font-family: var(--text); font-size: 11.5px; font-weight: 500; fill: var(--fg); }
+.lbl { font-family: var(--text); font-size: 11.5px; fill: var(--fg); }
+.e { fill: none; stroke: var(--line); stroke-width: 1.6; }
+.ah { fill: var(--line); }
+.rem { font-family: var(--display); font-size: 11px; font-weight: 700; fill: var(--you); }
+.remk { color: var(--you); font-weight: 700; font-size: 12px; font-family: var(--display); }
+.swt { font-family: var(--text); font-size: 10.5px; font-weight: 600; fill: var(--code); }
+.sn { cursor: help; outline: none; }
+.sn:hover circle, .sn:focus circle { fill: var(--fg); }
+.tip { position: fixed; z-index: 20; max-width: 300px; padding: 8px 10px; border-radius: 8px; background: var(--fg); color: var(--surface); font-size: 13px; line-height: 1.4; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,.18); }
+.sn circle { fill: var(--accent); }
+.sn text { font-family: var(--display); font-weight: 700; font-size: 11px; fill: var(--surface); }
+.num { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--accent); color: var(--surface); font-family: var(--display); font-weight: 700; font-size: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; min-width: 860px; }
+th { text-align: left; font-family: var(--display); font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--rule); }
+td { padding: 9px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+td b { font-weight: 600; font-family: var(--display); }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12px; color: var(--muted); }
+h2 { font-family: var(--display); font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+.sub { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; max-width: 80ch; }
+
+.key { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.key span { display: inline-flex; align-items: center; gap: 8px; }
+.sw { width: 18px; height: 12px; border-radius: 3px; border: 1.5px solid; }
+.sw.ses { background: var(--accent-soft); border-color: var(--accent); }
+.sw.code { background: var(--code-soft); border-color: var(--code); }
+.sw.you { background: var(--you-soft); border-color: var(--you); }
+.sw.hold { background: var(--hold-soft); border-color: var(--hold); border-style: dashed; }
+.swk { color: var(--code); font-weight: 600; font-size: 12px; }
+.num.sm { width: 16px; height: 16px; font-size: 10px; font-style: normal; }
+.sw.stop { background: var(--stop-soft); border-color: var(--stop); }
+.notes { margin: 0; padding-left: 20px; color: var(--muted); display: grid; gap: 4px; max-width: 80ch; }
+.notes b { color: var(--fg); font-weight: 500; }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Ticket State Machine</h1>
+    <p class="lead">Every state a ticket can be in, its PR's states inside "PR open", how each is reached, where it goes next, and who owns it. Proposed: one owner with one job per state.</p>
+  </header>
+
+  <section class="panel">
+    <div class="scroll">
+      <svg viewBox="0 0 1080 1220" role="img" aria-label="Ticket state machine with its PR machine inside, and owners">
+        <defs>
+          <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path class="ah" d="M0 0 L10 5 L0 10 z"/>
+          </marker>
+        </defs>
+
+        <!-- TICKET: before the PR -->
+        <rect class="grp" x="315" y="52" width="737" height="94" rx="14"/>
+        <text class="gl" x="315" y="44">WORKING: from any of these steps it can ask you, or stop</text>
+        <path class="e" d="M144 98 H168" marker-end="url(#a)"/>
+        <path class="e" d="M294 98 H328" marker-end="url(#a)"/>
+        <path class="e" d="M454 98 H472" marker-end="url(#a)"/>
+        <path class="e" d="M598 98 H616" marker-end="url(#a)"/>
+        <path class="e" d="M742 98 H760" marker-end="url(#a)"/>
+        <path class="e" d="M886 98 H904" marker-end="url(#a)"/>
+        <path class="e" d="M82 128 V188" marker-start="url(#a)" marker-end="url(#a)"/>
+        <path class="e" d="M128 126 L198 188" marker-end="url(#a)"/>
+        <path class="e" d="M250 188 V128" marker-end="url(#a)"/>
+        <path class="e" d="M292 128 L340 188" marker-start="url(#a)" marker-end="url(#a)"/>
+        <path class="e" d="M420 148 V188" marker-end="url(#a)"/>
+        <path class="e" d="M615 148 V188" marker-start="url(#a)" marker-end="url(#a)"/>
+        <text class="lbl" x="640" y="294" text-anchor="middle">push, if still yours: the PR opens</text>
+        <path class="e" d="M968 233 H932" marker-end="url(#a)"/>
+
+        <g class="b ses"><rect x="20" y="70" width="124" height="56" rx="10"/><text class="t" x="32" y="93">To Do</text><text class="s o" x="32" y="112">you, or Plan</text></g>
+        <g class="b code"><rect x="170" y="70" width="124" height="56" rx="10"/><text class="t" x="182" y="93">Starting</text><text class="s o" x="182" y="112">app</text></g>
+        <g class="b ses"><rect x="330" y="70" width="124" height="56" rx="10"/><text class="t" x="342" y="93">Reading</text><text class="s o" x="342" y="112">plan session</text></g>
+        <g class="b ses"><rect x="474" y="70" width="124" height="56" rx="10"/><text class="t" x="486" y="93">Planning</text><text class="s o" x="486" y="112">plan session</text></g>
+        <g class="b you"><rect x="618" y="70" width="124" height="56" rx="10"/><text class="t" x="630" y="93">Plan ready</text><text class="rem" x="734" y="93" text-anchor="end">4 h</text><text class="s o" x="630" y="112">you: Build it</text><text class="s" x="630" y="140"></text></g>
+        <g class="b ses"><rect x="762" y="70" width="124" height="56" rx="10"/><text class="t" x="774" y="93">Building</text><text class="s o" x="774" y="112">build session</text></g>
+        <g class="b ses"><rect x="906" y="70" width="124" height="56" rx="10"/><text class="t" x="918" y="93">Testing</text><text class="s o" x="918" y="112">build session</text></g>
+
+        <g class="b you"><rect x="20" y="190" width="130" height="86" rx="10"/><text class="t" x="32" y="212">Yours by hand</text><text class="s o" x="32" y="230">you</text><text class="s" x="32" y="246">your own session;</text><text class="s" x="32" y="262">let go: To Do</text></g>
+        <g class="b hold"><rect x="165" y="190" width="140" height="86" rx="10"/><text class="t" x="177" y="212">Waits its turn</text><text class="s o" x="177" y="230">app</text><text class="s" x="177" y="246">sessions full, or the</text><text class="s" x="177" y="262">PR before it not open</text></g>
+        <g class="b stop"><rect x="330" y="190" width="170" height="86" rx="10"/><text class="t" x="342" y="212">Stopped</text><text class="rem" x="490" y="212" text-anchor="end">4 h</text><text class="s o" x="342" y="230">you: Resume</text><text class="s" x="342" y="246">could not start, you</text><text class="s" x="342" y="262">stopped it, or it ended</text></g>
+        <g class="b you"><rect x="530" y="190" width="170" height="86" rx="10"/><text class="t" x="542" y="212">Asks you</text><text class="rem" x="690" y="212" text-anchor="end">4 h</text><text class="s o" x="542" y="230">you</text><text class="s" x="542" y="246">waits for your answer,</text><text class="s" x="542" y="262">then back to its step</text></g>
+        <g class="b stop"><rect x="760" y="190" width="170" height="86" rx="10"/><text class="t" x="772" y="212">Not yours</text><text class="rem" x="920" y="212" text-anchor="end">4 h</text><text class="s o" x="772" y="230">you</text><text class="s" x="772" y="246">reassigned, Done, or out</text><text class="s" x="772" y="262">of sprint: stops pre-push</text></g>
+
+        <!-- PR OPEN: the PR machine inside the ticket -->
+        <rect class="grp pr" x="10" y="322" width="1062" height="698" rx="16"/>
+        <text class="gl" x="10" y="316">PR OPEN: one machine per PR</text>
+        <g transform="translate(0 270)">
+        <!-- the open group -->
+        <rect class="grp" x="230" y="110" width="760" height="290" rx="14"/>
+        <text class="gl" x="320" y="100">OPEN: from any of these, a conflict, falling behind main or a failed check</text>
+
+        <!-- inside the group -->
+        <path class="e" d="M440 178 H518" marker-end="url(#a)"/>
+        <text class="lbl" x="479" y="170" text-anchor="middle">findings</text>
+        <text class="swt" x="479" y="195" text-anchor="middle">Auto-fix</text>
+        <path class="e" d="M350 150 V128 H870 V148" marker-end="url(#a)"/>
+        <text class="lbl" x="610" y="123" text-anchor="middle">nothing open</text>
+        <path class="e" d="M778 192 H702" marker-end="url(#a)"/>
+        <text class="lbl" x="740" y="186" text-anchor="middle">a comment</text>
+        <path class="e" d="M610 206 V298" marker-end="url(#a)"/>
+        <text class="lbl" x="618" y="256">fixes staged</text>
+        <path class="e" d="M704 208 L788 296" marker-start="url(#a)" marker-end="url(#a)"/>
+        <path class="e" d="M518 328 H442" marker-end="url(#a)"/>
+        <text class="lbl" x="480" y="321" text-anchor="middle">push word</text>
+        <text class="swt" x="480" y="345" text-anchor="middle">Auto-push</text>
+        <path class="e" d="M350 300 V208" marker-end="url(#a)"/>
+        <text class="lbl" x="342" y="258" text-anchor="end">review reads it</text>
+
+        <!-- in and out of the group, left -->
+        <path class="e" d="M202 178 H258" marker-end="url(#a)"/>
+        <path class="e" d="M202 328 H228" marker-start="url(#a)" marker-end="url(#a)"/>
+
+        <!-- down to the jobs and back up -->
+        <path class="e" d="M290 402 V448" marker-end="url(#a)"/>
+        <text class="lbl" x="296" y="422">main moved</text>
+        <text class="swt" x="296" y="436">Auto-rebase</text>
+        <path class="e" d="M400 448 V358" marker-end="url(#a)"/>
+        <text class="lbl" x="406" y="430">rebased</text>
+        <path class="e" d="M442 485 H518" marker-end="url(#a)"/>
+        <text class="lbl" x="480" y="478" text-anchor="middle">conflict</text>
+        <path class="e" d="M540 402 V448" marker-end="url(#a)"/>
+        <text class="lbl" x="546" y="422">conflicts</text>
+        <text class="swt" x="546" y="436">Solve conflicts</text>
+        <path class="e" d="M640 448 V358" marker-end="url(#a)"/>
+        <text class="lbl" x="646" y="430">solved</text>
+        <path class="e" d="M810 402 V448" marker-end="url(#a)"/>
+        <text class="lbl" x="816" y="422">a check failed</text>
+        <text class="swt" x="816" y="436">Check pass</text>
+        <path class="e" d="M930 448 V380 H690 V358" marker-end="url(#a)"/>
+        <text class="lbl" x="936" y="430">fixed</text>
+
+        <!-- to the merge -->
+        <path class="e" d="M960 170 H1030 V598 H962" marker-end="url(#a)"/>
+        <text class="lbl" x="1044" y="384" text-anchor="middle" transform="rotate(90 1044 384)">approved and green</text>
+        <text class="swt" x="1018" y="384" text-anchor="middle" transform="rotate(90 1018 384)">Auto-merge</text>
+        <path class="e" d="M870 626 V668" marker-end="url(#a)"/>
+        <text class="lbl" x="880" y="652">squash</text>
+        <path class="e" d="M778 590 H702" marker-end="url(#a)"/>
+        <path class="e" d="M702 612 H778" marker-end="url(#a)"/>
+        <text class="lbl" x="740" y="630" text-anchor="middle">once more</text>
+
+        <!-- open states -->
+        <g class="b ses"><rect x="260" y="150" width="180" height="56" rx="10"/><text class="t" x="274" y="173">In review</text><text class="s" x="274" y="192"><tspan class="o">review session</tspan> · reads it</text></g>
+        <g class="b ses"><rect x="520" y="143" width="180" height="70" rx="10"/><text class="t" x="534" y="165">Fixing</text><text class="s o" x="534" y="183">your session first;</text><text class="s" x="534" y="199">fix session after 10 min</text></g>
+        <g class="b hold"><rect x="780" y="150" width="180" height="56" rx="10"/><text class="t" x="794" y="173">Waits for GitHub</text><text class="rem" x="950" y="173" text-anchor="end">4 h</text><text class="s" x="794" y="192"><tspan class="o">CI, teammates</tspan> · approve</text></g>
+        <g class="b code"><rect x="260" y="300" width="180" height="56" rx="10"/><text class="t" x="274" y="323">Pushing</text><text class="s" x="274" y="342"><tspan class="o">app</tspan> · one commit</text></g>
+        <g class="b code"><rect x="520" y="300" width="180" height="56" rx="10"/><text class="t" x="534" y="323">Staged</text><text class="s" x="534" y="342"><tspan class="o">app</tspan> · waits</text></g>
+        <g class="b you"><rect x="780" y="300" width="180" height="56" rx="10"/><text class="t" x="794" y="323">Your call</text><text class="rem" x="950" y="323" text-anchor="end">4 h</text><text class="s" x="794" y="342"><tspan class="o">you</tspan> · 3 rounds, no deal</text></g>
+
+        <!-- the jobs below -->
+        <g class="b code"><rect x="260" y="450" width="180" height="70" rx="10"/><text class="t" x="274" y="472">Behind main</text><text class="s o" x="274" y="490">app</text><text class="s" x="274" y="506">rebases when it is clean</text></g>
+        <g class="b ses"><rect x="520" y="450" width="180" height="70" rx="10"/><text class="t" x="534" y="472">Conflicts with main</text><text class="s o" x="534" y="490">conflict session</text><text class="s" x="534" y="506">only if git can't replay it</text></g>
+        <g class="b ses"><rect x="780" y="450" width="180" height="70" rx="10"/><text class="t" x="794" y="472">Check failing</text><text class="s o" x="794" y="490">check session</text><text class="s" x="794" y="506">only if a rerun stays red</text></g>
+
+        <!-- left -->
+        <g class="b you"><rect x="20" y="143" width="180" height="70" rx="10"/><text class="t" x="34" y="165">Draft</text><text class="s o" x="34" y="183">you</text><text class="s" x="34" y="199">mark it ready</text></g>
+        <g class="b you"><rect x="20" y="293" width="180" height="70" rx="10"/><text class="t" x="34" y="315">Held</text><text class="rem" x="190" y="315" text-anchor="end">4 h</text><text class="s o" x="34" y="333">you</text><text class="s" x="34" y="349">a person, or unpushed work</text></g>
+        <g class="b stop dashed"><rect x="20" y="673" width="180" height="70" rx="10"/><text class="t" x="34" y="695">Closed</text><text class="s" x="34" y="713">from any state, not merged</text><text class="s" x="34" y="729">its jobs end</text></g>
+        <g class="b ses"><rect x="20" y="443" width="180" height="70" rx="10"/><text class="t" x="34" y="465">Reworking</text><text class="s o" x="34" y="483">build session</text><text class="s" x="34" y="499">your change, from the chat</text></g>
+        <g class="b you"><rect x="20" y="553" width="180" height="100" rx="10"/><text class="t" x="34" y="575">Chat</text><text class="s o" x="34" y="593">you and build session</text><text class="s" x="34" y="609">any state; ended: resumes</text><text class="s" x="34" y="625">plan changes: to Planning</text><text class="s" x="34" y="641">new ticket: its card</text></g>
+        <path class="e" d="M110 551 V515" marker-end="url(#a)"/>
+        <text class="lbl" x="118" y="538">the PR needs a change</text>
+        <path class="e" d="M200 470 H238 V345 H258" marker-end="url(#a)"/>
+        <text class="lbl" x="244" y="420">staged</text>
+
+        <!-- merge -->
+        <g class="b stop"><rect x="520" y="563" width="180" height="70" rx="10"/><text class="t" x="534" y="585">Merge refused</text><text class="rem" x="690" y="585" text-anchor="end">4 h</text><text class="s o" x="534" y="603">you</text><text class="s" x="534" y="619">after one more try</text></g>
+        <g class="b code"><rect x="780" y="563" width="180" height="70" rx="10"/><text class="t" x="794" y="585">Merging</text><text class="s" x="794" y="603"><tspan class="o">app</tspan> · Auto-merge</text><text class="s" x="794" y="619">holds for an open chat change</text></g>
+        <g class="b ses end"><rect x="780" y="670" width="180" height="56" rx="10"/><rect class="inner" x="784" y="674" width="172" height="48" rx="7"/><text class="t" x="794" y="693">Merged</text><text class="s" x="794" y="712">ticket goes to Finishing</text></g>
+        </g>
+
+        <path class="e" d="M968 126 V300 H300 V418" marker-end="url(#a)"/>
+        <text class="swt" x="156" y="64" text-anchor="middle">Plan</text>
+        <text class="swt" x="751" y="64" text-anchor="middle">Build</text>
+        <text class="swt" x="308" y="350">Auto review</text>
+        <g class="b hold"><rect x="290" y="1052" width="420" height="132" rx="10"/><text class="t" x="304" y="1075">Paused</text><text class="s o" x="370" y="1075">from any state; back where it was after</text>
+        <text class="s" x="304" y="1097">· outside the working hours (automatic moves only)</text>
+        <text class="s" x="304" y="1115">· usage limit reached, or the network is down</text>
+        <text class="s" x="304" y="1133">· a session crashed mid-job: restarted once, then Stopped</text>
+        <text class="s" x="304" y="1151">· push refused, someone pushed meanwhile: back to In review</text>
+        <text class="s" x="304" y="1169">· a switch is off: the state waits for you instead</text></g>
+        <!-- TICKET: after the merge -->
+        <path class="e" d="M870 996 V1048" marker-end="url(#a)"/>
+        <text class="lbl" x="880" y="1040">every PR of the ticket merged</text>
+        <path class="e" d="M870 1106 V1148" marker-end="url(#a)"/>
+        <text class="lbl" x="880" y="1132">QA note, Jira move</text>
+        <path class="e" d="M110 1014 V1148" marker-end="url(#a)"/>
+        <g class="b ses"><rect x="780" y="1050" width="180" height="56" rx="10"/><text class="t" x="794" y="1073">Finishing</text><text class="s" x="794" y="1092"><tspan class="o">build session</tspan> · delivery</text></g>
+        <g class="b ses end"><rect x="780" y="1150" width="180" height="56" rx="10"/><rect class="inner" x="784" y="1154" width="172" height="48" rx="7"/><text class="t" x="794" y="1173">Done</text><text class="s" x="794" y="1192">session ends after 30 min</text></g>
+        <g class="b stop end"><rect x="20" y="1150" width="180" height="56" rx="10"/><text class="t" x="34" y="1173">Over</text><text class="s" x="34" y="1192">PR closed: next subtask</text></g>
+        <!-- session numbers: the list under the diagram -->
+        <g class="sn" tabindex="0" role="img" aria-label="Build session" data-name="Build session"><circle cx="186" cy="727" r="9"/><text x="186" y="731" text-anchor="middle">2</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Plan session" data-name="Plan session"><circle cx="440" cy="84" r="9"/><text x="440" y="88" text-anchor="middle">1</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Plan session" data-name="Plan session"><circle cx="584" cy="84" r="9"/><text x="584" y="88" text-anchor="middle">1</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Build session" data-name="Build session"><circle cx="872" cy="84" r="9"/><text x="872" y="88" text-anchor="middle">2</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Build session" data-name="Build session"><circle cx="1016" cy="84" r="9"/><text x="1016" y="88" text-anchor="middle">2</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Build session" data-name="Build session"><circle cx="946" cy="1064" r="9"/><text x="946" y="1068" text-anchor="middle">2</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Review session" data-name="Review session"><circle cx="426" cy="434" r="9"/><text x="426" y="438" text-anchor="middle">3</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Fix session" data-name="Fix session"><circle cx="686" cy="428" r="9"/><text x="686" y="432" text-anchor="middle">4</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Conflict session" data-name="Conflict session"><circle cx="686" cy="734" r="9"/><text x="686" y="738" text-anchor="middle">5</text></g>
+        <g class="sn" tabindex="0" role="img" aria-label="Check session" data-name="Check session"><circle cx="946" cy="734" r="9"/><text x="946" y="738" text-anchor="middle">6</text></g>
+      </svg>
+    </div>
+    <div class="key">
+      <span><i class="sw ses"></i>a Claude session owns it</span>
+      <span><i class="sw code"></i>the app's own code, no AI</span>
+      <span><i class="sw you"></i>you</span>
+      <span><i class="sw hold"></i>GitHub, CI, teammates</span>
+      <span><i class="sw stop"></i>stopped</span>
+      <span><b class="swk">Auto-fix</b> a switch: off, the state waits for you</span>
+      <span><b class="remk">4 h</b> waits longer: one reminder on the card and your phone</span>
+      <span><i class="num sm">1</i> hover for the session</span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Sessions</h2>
+    <p class="sub">Names: <span class="mono">&lt;job&gt;-&lt;ticket&gt;-&lt;repo&gt;-&lt;pr&gt;</span>. The repo, because PR numbers repeat across repos and a story can span two. No PR yet: no PR part. No ticket: no ticket part (<span class="mono">fix-api-201</span>). A second session for the same job adds its round (<span class="mono">fix-ABC-11-api-201-2</span>). Ticket keys keep their case; the rest is lower case.</p>
+    <p class="sub">The whole list, fixed in code: nothing else starts a Claude session. The numbers match the diagram. The app's own code, no AI, does Starting, Staged, Pushing, Behind main and Merging.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>#</th><th>Session, its name</th><th>Its one job</th><th>Owns</th><th>Starts when</th><th>Ends when</th><th>Skill, model row</th></tr></thead>
+        <tbody>
+          <tr><td><span class="num">1</span></td><td><b>Plan session</b><br><span class="mono">plan-ABC-11-api</span></td><td>read the ticket and the repos, write plan.md</td><td>Reading, Planning</td><td>Start, or the Plan switch</td><td>plan written: Plan ready</td><td><span class="mono">pr-implement</span><br>Planning a ticket</td></tr>
+          <tr><td><span class="num">2</span></td><td><b>Build session</b><br><span class="mono">build-ABC-11-api</span></td><td>test first, code each criterion, open the PR; after the merge, the QA note and Jira move</td><td>Building, Testing, Reworking, Finishing</td><td>Build it, or the Build switch (same conversation as 1); you write in the chat</td><td>Done: 30 min after the merge</td><td><span class="mono">pr-implement</span><br>Building a ticket</td></tr>
+          <tr><td><span class="num">3</span></td><td><b>Review session</b><br><span class="mono">review-ABC-11-api-201</span></td><td>find problems in the head; nothing goes to GitHub</td><td>In review</td><td>PR opened, or a push</td><td>findings written</td><td><span class="mono">pr-review</span><br>Your first private review, Your private recheck</td></tr>
+          <tr><td><span class="num">4</span></td><td><b>Fix session</b><br><span class="mono">fix-ABC-11-api-201</span></td><td>change the code for findings and comments, write the replies</td><td>Fixing</td><td>findings or a comment, with Auto-fix</td><td>fixes staged</td><td><span class="mono">pr-fix</span><br>none today (Claude Code's own): new row "Fixing a PR"</td></tr>
+          <tr><td><span class="num">5</span></td><td><b>Conflict session</b><br><span class="mono">conflict-ABC-11-api-201</span></td><td>rebase on main, solve the conflict, run the tests</td><td>Conflicts with main</td><td>a trial merge conflicts and git can't replay an earlier fix (rerere), with Solve conflicts by itself</td><td>solved and staged, or Your call</td><td><span class="mono">pr-conflict (new)</span><br>Conflict pass</td></tr>
+          <tr><td><span class="num">6</span></td><td><b>Check session</b><br><span class="mono">check-ABC-11-api-201</span></td><td>find why a check failed; fix it, or say it is not ours</td><td>Check failing</td><td>a required check failed and stays red after the app reruns it once</td><td>fix staged, or you are told</td><td><span class="mono">pr-check (new, from pr-fix)</span><br>Failing-check pass</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="panel">
+    <ul class="notes">
+      <li><b>Plan session and build session are one conversation.</b> At Build it, it restarts on the "Building a ticket" model from Settings (Sonnet, if you pick it); the plan is in plan.md, so nothing is read again.</li>
+      <li><b>Chat with the ticket session, from any state.</b> An ended session resumes in the same conversation. Its answer decides the move: just an answer, none; the plan changes, back to Planning and Plan ready; the open PR needs a change, Reworking (it takes its turn on the branch); a new ticket is needed, the "a ticket is needed" card. The merge holds while a change you asked for is open.</li>
+      <li><b>Code first, AI only if code can't.</b> A failed check is rerun once by the app before a check session starts; a conflict git solved before is replayed by git (rerere) with no session.</li>
+      <li><b>Nothing waits forever.</b> Each state that waits for you reminds you once after 4 hours (a setting), on the card and your phone.</li>
+      <li><b>One source.</b> The app's table draws this diagram, and the My PRs card shows the same state name and owner: "Conflicts with main · conflict session".</li>
+      <li><b>One job holds the branch at a time,</b> in this order: conflict, rebase, fixes, check, push.</li>
+      <li><b>Conflict, Behind main, Check failing</b> can start from any open state. Each ends in Staged or Pushing, then the review reads the push.</li>
+      <li><b>A story with subtasks:</b> one build session; the next subtask starts once this PR opens (Waits its turn).</li>
+      <li><b>A rebase that changes no patch</b> keeps the review: it goes straight back to where it was.</li>
+    </ul>
+  </section>
+</div>
+
+<div class="tip" id="tip" hidden></div>
+<script>
+const tip = document.getElementById("tip");
+function show(el, x, y) {
+  tip.textContent = el.dataset.name; tip.hidden = false;
+  const w = tip.offsetWidth, h = tip.offsetHeight;
+  tip.style.left = Math.max(8, Math.min(x + 12, innerWidth - w - 8)) + "px";
+  tip.style.top = Math.max(8, y - h - 12) + "px";
+}
+document.querySelectorAll(".sn").forEach(el => {
+  el.addEventListener("mousemove", e => show(el, e.clientX, e.clientY));
+  el.addEventListener("mouseleave", () => { tip.hidden = true; });
+  el.addEventListener("focus", () => { const r = el.getBoundingClientRect(); show(el, r.right, r.top); });
+  el.addEventListener("blur", () => { tip.hidden = true; });
+  el.addEventListener("click", () => { const r = el.getBoundingClientRect(); show(el, r.right, r.top); });
+});
+</script>

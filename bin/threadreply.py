@@ -44,7 +44,6 @@ import selfreview  # noqa: E402
 import checktell  # noqa: E402
 import takeover  # noqa: E402
 import threadcarry  # noqa: E402
-from handed import api as handed  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -66,23 +65,24 @@ def split_ids(said, failing=()):
     return [one for one in (part.strip() for part in said.split(",")) if one]
 
 
-def kept_as(review, one, record, failing=(), changes=()):
+def kept_as(review, one, record, failing=()):
     """The id `one` is kept under: a finding's own (a fixed one too: a pass may record it fixed before the review
     answers your session's message about it), a check failing now (failing: their ids, check:<name>), or the label of
     the teammate's comment thread it names ("c" and the id of any comment in it; record: the PR's comments as read,
-    teamcomments.found(), None: none taken), or a handed change done (changes: their ids, h<n>); None when not known."""
-    if one in ids_in(review, "findings") + ids_in(review, "fixed") + list(failing) + list(changes):
+    teamcomments.found(), None: none taken); None when not known. A handed change (h<n>) is never one: it is never put
+    to the review, and only its fix session answers it, with change-done."""
+    if one in ids_in(review, "findings") + ids_in(review, "fixed") + list(failing):
         return one
     found = teamcomments.named(record, one) if one.startswith("c") else None
     return teamcomments.label(found) if found else None
 
 
-def ids_of(review, said, record, failing=(), changes=()):
+def ids_of(review, said, record, failing=()):
     """The ids `said` names ("f1,f3", "c14628", "check:test", or "all": the open findings), each as kept_as() keeps it,
     or None with an unknown one."""
     if said == "all":
         return [str(item.get("id")) for item in findingwords.open_findings(review)] or None
-    named = [kept_as(review, one, record, failing, changes) for one in split_ids(said, failing)]
+    named = [kept_as(review, one, record, failing) for one in split_ids(said, failing)]
     return list(dict.fromkeys(named)) if named and all(named) else None
 
 
@@ -100,11 +100,11 @@ def checks_named(config, repo_name, number, sender):
     return [thread.check_id(name) for name in checktell.failing_names(config, repo_name, number)]
 
 
-def refusal(repo_name, number, review, said, record, sender, failing=(), changes=()):
+def refusal(repo_name, number, review, said, record, sender, failing=()):
     """Why `said` is refused: the ids not known, then the known ones; a teammate's comment named from your side points
     to the comment command instead. record: the PR's comments as read; failing: the checks your side may name."""
     taken = nameable(record, sender)
-    unknown = [one for one in split_ids(said, failing) if not kept_as(review, one, taken, failing, changes)] or [said]
+    unknown = [one for one in split_ids(said, failing) if not kept_as(review, one, taken, failing)] or [said]
     comments = [one for one in unknown if sender == thread.YOU and kept_as({}, one, record)]
     if comments:
         return (f"{repo_name} #{number}: nothing sent: {', '.join(comments)} names a teammate's comment; say your "
@@ -116,16 +116,7 @@ def refusal(repo_name, number, review, said, record, sender, failing=(), changes
     what = "finding" + (" or comment" if labels else "") + (" or failing check" if checks else "")
     return (f"{repo_name} #{number}: no {what} {', '.join(unknown)}; its findings: {known or 'none'}"
             + (f"; fixed: {fixed}" if fixed else "") + (f"; teammates' comments: {labels}" if labels else "")
-            + (f"; failing checks: {', '.join(failing) or 'none'}" if checks else "")
-            + (f"; handed changes done: {', '.join(changes)}" if changes else ""))
-
-
-def changes_done(config, repo_name, number, sender):
-    """The handed changes the sender may name: the review's answer on one the fix session said done."""
-    if sender != thread.REVIEW:
-        return []
-    return [one for one, change in handed.of(config["state_dir"], repo_name, number).items()
-            if change.get("done") and not change.get("closed")]
+            + (f"; failing checks: {', '.join(failing) or 'none'}" if checks else ""))
 
 
 def checks_only(said, failing=()):
@@ -151,15 +142,14 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
     review = selfreview.read(config, repo_name, number)
     record = teamcomments.found(config["state_dir"]).get(thread.key_of(repo_name, number))
     failing = checks_named(config, repo_name, number, sender)
-    changes = changes_done(config, repo_name, number, sender)
-    ids = ids_of(review, said, nameable(record, sender), failing, changes)
+    ids = ids_of(review, said, nameable(record, sender), failing)
     if not review and not checks_only(said, failing):   # a check's word needs no review
         return 1, f"{repo_name} #{number}: no private review of it is recorded"
     taken = sender == thread.YOU and session and takeover.refusal(config, repo_name, number, session.get("session"))
     if taken:
         return 1, taken
     if ids is None:
-        return 1, refusal(repo_name, number, review, said, record, sender, failing, changes)
+        return 1, refusal(repo_name, number, review, said, record, sender, failing)
     if not text.strip():
         return 1, "say something: the text is empty"
     if fixplace.empty(diff):
@@ -177,9 +167,6 @@ def reply(config, repo_name, number, said, text, sender, now=None, diff=None, se
             thread.say(config["state_dir"], repo_name, number, sender, side, about, text, now or prwatch.clock(),
                        who=who, diff=diff or "", session=(session or {}).get("session") or "", goes_to=asker or "",
                        folder=where)
-    for one in ids:                                     # the review's answer on a handed change is its read of it
-        if one in changes:
-            handed.mark(config["state_dir"], repo_name, number, one, read=(now or prwatch.clock()).strftime(prwatch.STAMP))
     prwatch.log_action(config["state_dir"], f"{repo_name} PR {number}: {who} on {', '.join(ids)}: "
                                             f"{prwatch.one_line(text, 160)}")
     other = health.named(asker) if asker else ""        # the session the answer goes back to, by its name now

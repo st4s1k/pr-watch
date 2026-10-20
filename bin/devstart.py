@@ -62,6 +62,7 @@ import ticketsession  # noqa: E402
 import tiekey  # noqa: E402
 from core import files, tmux  # noqa: E402
 from settle import api as settle  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
@@ -183,6 +184,8 @@ def starts(config, now, found, look, start):
         ticket = ticketsession.of_pr(config, repo_name, number, review)
         if not ticket["key"]:                             # Jira still asked for the story
             continue
+        if tickets.start_record(config["state_dir"], ticket["ticket"]).get("state") == "starting":
+            continue                                      # My tickets is starting its session
         label = label_of(ticket, repo_name, number)
         chosen = ticketsession.chosen(config, repo_name, number, review, listed, look, now)
         need = takeover.need(config, repo_name, number, review, chosen, ticket["key"],

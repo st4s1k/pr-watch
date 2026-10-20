@@ -6,7 +6,7 @@ import type { BoardData, DoctorLane } from '../model.ts'
 import { planned } from './building.ts'
 import { hm } from './clock.ts'
 import { exists, type Io } from './io.ts'
-import { ended, lookOf, stopIn, stuckIn, type Seen } from './lanehang.ts'
+import { ended, lookOf, REPORT, stopIn, stuckIn, type Seen } from './lanehang.ts'
 import type { Files } from './paths.ts'
 import { procs, sessionsIn, treeOf, type Proc } from './procs.ts'
 import type { Note } from './sleep.ts'
@@ -58,6 +58,12 @@ export async function down(io: Io, f: Files, d: BoardData, table: Proc[], log: s
     }
     const steps = new Map<string, string>()          // its sessions' steps, as live.py writes them
     for (const s of sessionsIn(table, tree)) steps.set(s.answer, (await io.read(s.answer + '.live')) ?? '')
-    x.down = !!stuckIn(l, lookOf(l, seen, (o) => trees.get(o.key)!, (answer) => steps.get(answer) ?? ''))
+    const times = new Map<string, number | null>()   // a running suite's report file, when it was written to
+    for (const p of table) {
+      const path = tree.has(p.pid) ? REPORT.exec(p.command)?.[1] : undefined
+      if (path) times.set(path, (await io.stat(path))?.mtimeMs ?? null)
+    }
+    x.down = !!stuckIn(l, lookOf(l, seen, (o) => trees.get(o.key)!, (answer) => steps.get(answer) ?? '',
+      (path) => times.get(path) ?? null))
   }
 }

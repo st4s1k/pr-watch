@@ -21,7 +21,7 @@ export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes
 // Stop at that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer
 // file; <tests>: false: the tests job is gone; <asleep>: the seconds the Mac's clocks slept since it started;
 // <claude>: the newest Claude transcript write, seconds (null: not read); <dark>: the Mac is in dark wake
-export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, asleep = 0,
+export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, mtimes = {}, asleep = 0,
   claude = null, dark = false, tests = true, alive = [], ...opts } = {}) {
   const w = controlWorld({ ...opts, alive: tests ? [...new Set([...alive, 'pr-watch-tests'])] : alive })   // tests: false: the tests job is gone
   return Object.assign(w, {
@@ -46,6 +46,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     panes: (name) => panes[name] ?? [],
     held: () => held,
     steps: (answer) => steps[answer] ?? '',
+    mtime: (path) => mtimes[path] ?? null,
     asleep: () => asleep,
     claudeAt: () => claude,
     dark: () => dark,

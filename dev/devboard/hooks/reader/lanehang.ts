@@ -21,6 +21,7 @@ export type Look = {
   theirLock: boolean                                // the other runner holds the ship lock: its turn to push and release
   lock: string                                      // what holds the ship lock (pid · command), '' when nothing does
   steps: Steps                                      // each of its sessions' newest step, by its label (<answer>.live)
+  report?: Date | null                              // a running suite's report file, written to at (the tee of tests/run.sh)
   asleep: Note[]                                    // the Mac's sleep, noted at each look, the newest now (sleep.ts)
 }
 
@@ -32,13 +33,25 @@ export type Seen = { log: string[]; own: Record<string, string[]>; table: Proc[]
 // What is seen of one lane: its lines, its processes (<treeOf>: a lane's tmux session's and all under them), its
 // sessions' newest steps (<stepsOf>: a session's <answer>.live), and whether the other runner holds the ship lock (its
 // turn; a holder that is no runner's, a cut or a push by hand, may be stuck itself)
-export function lookOf(l: Lane, s: Seen, treeOf: (o: Lane) => Set<string>, stepsOf: (answer: string) => string): Look {
+export function lookOf(l: Lane, s: Seen, treeOf: (o: Lane) => Set<string>, stepsOf: (answer: string) => string,
+  mtimeOf: (path: string) => number | null = () => null): Look {
   const tree = treeOf(l)
   const theirs = (o: Lane) => o.runner && o.key !== 'tools' && o.key !== l.key && treeOf(o).has(s.pid)
   const sessions = sessionsIn(s.table, tree).map((x) => ({ label: x.label, steps: splitLines(stepsOf(x.answer)) }))
   const steps = stepsBy(sessions, s.now)            // a session that works is no hang, though its lane is quiet
-  return { lines: s.own[l.key] ?? [], log: s.log, now: s.now, table: s.table, tree, held: s.held, lock: s.lock, steps,
+  const report = reportOf(s.table, tree, mtimeOf)
+  return { lines: s.own[l.key] ?? [], log: s.log, now: s.now, table: s.table, tree, held: s.held, lock: s.lock, steps, report,
     theirLock: !!s.pid && !tree.has(s.pid) && LANES.some(theirs), asleep: s.asleep }
+}
+
+// The report file tests/run.sh tees a suite into (its tee is in the lane's tree, the path in its command): when it was
+// last written to; null when no suite runs or the file is not there. A slow suite writes lines to it all along, though
+// its lane writes none until the end.
+export const REPORT = /\btee (\S*pr-watch-run\.\w+\.report)\b/
+function reportOf(table: Proc[], tree: Set<string>, mtimeOf: (path: string) => number | null) {
+  const path = table.map((p) => (tree.has(p.pid) ? REPORT.exec(p.command)?.[1] : undefined)).find(Boolean)
+  const at = path ? mtimeOf(path) : null
+  return at === null ? null : new Date(at)
 }
 
 // A stage or session stuck: since when, what it usually takes, the commit its ship ships, what tells this one from
@@ -112,8 +125,8 @@ function running(lane: Lane, k: Look): Stuck[] {
   return [...shipping(lane, k), ...build]
 }
 
-// Its newest sign of life: its lane's newest line, or its session's newest step
-export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step)
+// Its newest sign of life: its lane's newest line, its session's newest step, or a suite's newest report line
+export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step, s.stage === 'suite' ? k.report : null)
 
 // The lane's stage or session stuck now, null when none is: a session whose steps go on is not, nor one that only
 // waited for the Mac to wake

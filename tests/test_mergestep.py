@@ -193,6 +193,17 @@ class Facts(unittest.TestCase):
         self.assertIsNone(behind(compared=None), "the check could not compare it: not known")
         self.assertIsNone(behind(), "a card from before the compare was kept")
 
+    def test_the_comments_read_is_behind_when_the_pr_updated_after_it(self):
+        from unittest import mock
+        import mergefacts
+        from teamcomments import read
+        with mock.patch.object(read, "read", return_value={"api#7": {"updatedAt": "T1"}}):
+            behind = lambda number, at: mergefacts.comments_behind({"state_dir": "x"}, {"name": "api"},
+                                                                   {"number": number, "updatedAt": at})
+            self.assertTrue(behind(7, "T2"), "a review came in since the read")
+            self.assertFalse(behind(7, "T1"))
+            self.assertFalse(behind(8, "T2"), "never read: left alone")
+
     def test_a_review_of_an_earlier_head_with_some_left_open_is_stale(self):
         self.assertEqual(self.facts(self.record("", head="0" * 40)), {"findings": 0, "local": 0, "stale": True})
         self.assertFalse(self.facts(self.record("done", head="0" * 40))["stale"], "nothing was left open")

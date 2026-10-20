@@ -87,6 +87,13 @@ def open_from(config, repo, pr):
                   - {None})
 
 
+def comments_behind(config, repo, pr):
+    """True when the teammates' comments were read before the PR's last update (a PR never read is left to the feature being off): a review that came in since may have
+    comments not read yet, so openFrom cannot be trusted this check."""
+    read = teamcomments.read.read(config["state_dir"]).get(f"{repo['name']}#{pr['number']}")
+    return bool(read and pr.get("updatedAt") and read.get("updatedAt") != pr.get("updatedAt"))
+
+
 def asking(config, repo, pr):
     """Ask again's facts (bin/reviewask/): the card's, with sameAs over each reviewer's commit (a compare only when
     one is of an earlier head), unsure (those the compare could not tell yet) and openFrom."""
@@ -95,7 +102,8 @@ def asking(config, repo, pr):
     commits = reviewask.to_compare(pr)
     same = same_as(config, repo, pr, commits) if commits else []
     unsure = automerge.not_compared(config["state_dir"], f"{repo['name']}#{pr['number']}", pr.get("head"), commits)
-    return dict(pr, sameAs=same, unsure=unsure, openFrom=open_from(config, repo, pr))
+    return dict(pr, sameAs=same, unsure=unsure, openFrom=open_from(config, repo, pr),
+                commentsBehind=comments_behind(config, repo, pr))
 
 
 def read(config, repo, pr, sessions):

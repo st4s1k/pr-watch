@@ -103,11 +103,11 @@ class AtFirstSeen(unittest.TestCase):
         self.assertEqual(api.first(kit, kit.config(), REPO_ENTRY, 201), ["ana"], "still ana's turn")
 
 
-def mine(number=73, head=HEAD, reviews=(), same=(), waiting=(), draft=False, unsure=()):
+def mine(number=73, head=HEAD, reviews=(), same=(), waiting=(), draft=False, unsure=(), behind=False):
     """A PR of yours with the facts again() reads: its reviews by people, the earlier heads it only rebased, those
     the compare could not tell yet, and who still has an open comment on it."""
     return {"number": number, "head": head, "draft": draft, "reviewedBy": list(reviews), "sameAs": list(same),
-            "unsure": list(unsure), "openFrom": list(waiting)}
+            "unsure": list(unsure), "openFrom": list(waiting), "commentsBehind": behind}
 
 
 def review(login, state="APPROVED", commit=OLD):
@@ -141,6 +141,18 @@ class AfterAPush(unittest.TestCase):
         self.assertEqual(asked(self.kit), [], "dismissed with no push since: nothing a push lost")
         self.again(mine(reviews=[review("lena", "DISMISSED")], same=[OLD]))
         self.assertEqual(asked(self.kit), ["lena"], "GitHub dropped it: Merge waits, so it is asked")
+
+    def test_an_approval_with_no_commit_in_the_read_is_not_lost(self):
+        self.again(mine(reviews=[review("lena", commit=None)]))
+        self.assertEqual(asked(self.kit), [], "no commit to compare: no push is known")
+        self.again(mine(reviews=[review("lena", "DISMISSED", None)]))
+        self.assertEqual(asked(self.kit), ["lena"], "dismissed is still lost")
+
+    def test_nobody_is_asked_while_the_comments_read_is_older_than_the_pr(self):
+        self.again(mine(reviews=[review("lena")], behind=True))
+        self.assertEqual(asked(self.kit), [], "their new comments are not read yet")
+        self.again(mine(reviews=[review("lena")]))
+        self.assertEqual(asked(self.kit), ["lena"])
 
     def test_a_push_the_compare_could_not_tell_yet_waits_for_the_next_check(self):
         self.again(mine(reviews=[review("lena")], unsure=[OLD]))

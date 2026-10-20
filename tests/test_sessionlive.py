@@ -85,6 +85,17 @@ class Live(unittest.TestCase):
                                         f"{clock.when(AT, NOW)}")
         self.assertIn("Fixing #108", found["title"])
 
+    def test_the_line_comes_apart_for_the_card(self):
+        """A fix session whose line names the user as `on` (a push waits for a word from outside) still has its doing
+        and its wait, each on its own, for the card's two lines."""
+        kept = {"doing": "push of 399ed57 refused again", "waits": "the guard cleared", "on": "team-repo", "at": AT}
+        found = sessionlive.words(row(), "ABC-1 \u00b7 Fixing #109", kept, [], NOW)
+        self.assertEqual({key: found[key] for key in ("name", "doing", "waits", "on")},
+                         {"name": "Fixing #109", "doing": "push of 399ed57 refused again", "waits": "the guard cleared",
+                          "on": "team-repo"})
+        bare = sessionlive.words(row(), "ABC-1 \u00b7 Fixing #109", None, [], NOW)
+        self.assertEqual((bare["doing"], bare["waits"]), ("", ""))
+
     def test_no_line_says_only_what_code_reads(self):
         found = sessionlive.words(row(), "ABC-1 · Fixing #107", None, [], NOW)
         self.assertEqual(found["text"], "Fixing #107 · idle")

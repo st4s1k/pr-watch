@@ -3140,6 +3140,25 @@ class Components(ReadOnly):
                          "a point of yours among the others: still your move")
         self.assertEqual(page.errors(), [])
 
+    def test_the_fix_sessions_own_words_head_the_card_even_when_it_waits_on_you(self):
+        """Item, #109: the fix session set "doing" and "waits" (on: team-repo) and the card showed nothing of it. While
+        the session lives the card says "<name> · <doing>" and "waits for <on>: <waits>" with Open terminal."""
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.MOVE)
+        line = {"fix": True, "name": "Fixing #109", "text": "x", "title": "x", "doing": "push of 399ed57 refused again",
+                "waits": "the guard cleared", "on": "team-repo"}
+        page.js(f"moveAs(null, {{live: [{json.dumps(line)}]}}); 0")
+        self.assertEqual(page.js("[...el.querySelectorAll('.mmnow p')].map(p => p.textContent.trim())"),
+                         ["Fixing #109 \u00b7 push of 399ed57 refused again Open terminal", "waits for team-repo: the guard cleared"])
+        self.assertEqual(page.js("el.querySelectorAll('.mmnow button.mmact').length"), 1, "Open terminal")
+        page.js(f"moveAs(null, {{live: [{json.dumps(dict(line, waits='', on=''))}]}}); 0")
+        self.assertEqual(page.js("el.querySelectorAll('.mmnow p').length"), 1, "no wait, no second line")
+        page.js(f"moveAs(null, {{live: [{json.dumps(dict(line, fix=False, name='Review'))}]}}); 0")
+        self.assertEqual(page.js("el.querySelectorAll('.mmnow').length"), 0, "a review's line is the Sessions part's")
+        page.js(f"moveAs(null, {{live: [{json.dumps(dict(line, doing='', waits=''))}]}}); 0")
+        self.assertEqual(page.js("el.querySelectorAll('.mmnow').length"), 0, "it set no line: nothing to say")
+        self.assertEqual(page.errors(), [])
+
     def test_a_failing_check_a_session_is_on_is_not_your_move(self):
         """Item, #107: the row said "Your move · 1 failing check" while its fix session worked on the PR. A missing point
         a session owns is never "Your move": the row says the point, in blue, and the opened sentence does not call it

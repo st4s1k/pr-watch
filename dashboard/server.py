@@ -266,7 +266,7 @@ import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 import threadcarry  # noqa: E402
-import merged.api as merged_api, netpause.api as netpause_api, reviews.api as reviews_api  # noqa: E402,E401
+import merged.api as merged_api, netpause.api as netpause_api, reviews.api as reviews_api, checksteps.api as checksteps_api  # noqa: E402,E401
 from phone import api as phone_api  # noqa: E402
 from refs import api as refs_api  # noqa: E402
 sys.path.insert(0, HERE)
@@ -426,7 +426,7 @@ def watcher(config=None):
     return {"running": running, "installed": os.path.exists(PLIST), "elsewhere": prwatch.watcher_elsewhere(config),
             "lastCheck": last, "lastFinished": prwatch.read_health(config).get("finishedAt"), "lastEnd": end,
             "secondsAgo": ago, "interval": prwatch.interval_of(config), "checking": checking, "afterHours": slow,
-            "intervalRules": intervals.rules(),
+            "intervalRules": intervals.rules(), "steps": checksteps_api.shown(WATCH_DIR, prwatch.clock()),
             "off": prwatch.off_state(config), "pauseNote": prwatch.pause_note(config),
             "asked": os.path.exists(os.path.join(WATCH_DIR, prwatch.CHECK_NOW_FILE)),
             "notify": not os.path.exists(os.path.join(WATCH_DIR, ".pr-watchd.no-notify"))}

@@ -11,11 +11,12 @@ const pageShell = (() => {
   // shut down: a red dot and what is stopped), Check now and the interval, then at the right its buttons, Power last
   const header = title => html`<header>
     <div class="titlebox"><h1 id="title">${title}</h1><span class="owner" id="owner"></span></div>
-    <div class="chip grey" id="chip" title="">
+    <div class="chip grey" id="chip" title="" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false"
+      onClick=${() => checkSteps.toggle()} onKeyDown=${e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); checkSteps.toggle(); } }}>
       <svg class="ring" id="ring" viewBox="0 0 22 22" aria-hidden="true"><circle class="bg" cx="11" cy="11" r="8"/>
         <circle class="fg" id="ringFg" cx="11" cy="11" r="8" stroke-dasharray="50.27" stroke-dashoffset="0"/></svg>
       <span class="offdot" aria-hidden="true"></span><span class="hand" aria-hidden="true"></span><span class="text" id="chipText">…</span><span
-        class="next" id="chipNext"></span><span class="stops" id="chipStops"></span>
+        class="next" id="chipNext"></span><span class="stops" id="chipStops"></span><span class="down" aria-hidden="true"></span>
     </div>
     ${controls()}
     <div class="hright">

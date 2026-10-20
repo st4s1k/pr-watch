@@ -103,6 +103,7 @@ const TOUR = (() => {
       // the header, left to right
       {at: ".titlebox", title: "The title.", text: "Its name. Under it: whether reviews run by themselves, or what stops them."},
       {at: "#chip", title: "The status.", text: "The last check's result and age. The ring counts down; Manual shows a hand."},
+      {at: "#chip", title: "Check steps.", text: "Click to see what the check read and did."},
       {at: "#runBtn", title: "Check now.", text: "It reads GitHub right away and draws fresh cards."},
       {at: "#everyBtn", title: "How often it checks.", text: "Pick every minute up to every hour, or manual. Its menu also sets working hours."},
       {at: "#updBtn", title: "Update.", text: "A new release shows this button. It asks first, then installs and restarts."},

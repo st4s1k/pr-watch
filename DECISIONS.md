@@ -3669,3 +3669,16 @@ shipped is in `CHANGELOG.md`.
   readme ... somewhere in docs"; then "a week is too long dude, this is not production code it's a pet project", "we
   can analyze it as we use it"; and on the first drawing (Mermaid): "the mermaid diagram is ugly, but the diagram in
   artifact is pretty, I want that one"; and for step 2, "step 2 right behind it: the table starts deciding".
+
+- **The header's status opens the check's steps.** A click on the chip (it has a ▾) opens a panel of the check's four
+  steps in the order the check runs them: Read GitHub, Write the cards, Act on each PR, Read Jira (the mockup's order
+  would make "step 2 of 4" untrue: the cards are written before the acts, which read them, and Jira is read last, in a
+  process of its own). Each step has its seconds and its lines; amber is what needs a look. "› each PR" lists every
+  PR with what changed since the last check, or "no change". The "read fresh or reused" rows are dropped: every check
+  reads every PR fresh. One state file, `check-steps.json`, written by the watcher as it goes (`bin/checksteps/`) and
+  read by the page's existing poll: no timer of its own. A Jira row still running two minutes after the check's end
+  reads "kept the last read". The page grows about 12 KB (the component, its gallery states, the tour's stop):
+  `dashboard_bytes` raised.
+
+  Why: the maintainer, 2026-10-20: "what does checking... do? is it possible to click it and see a popup of checks, to
+  see how it progresses"; "lgtm" to the mockup `check-round`; and "ok" to dropping the fresh-or-reused rows.

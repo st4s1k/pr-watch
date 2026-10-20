@@ -98,7 +98,7 @@ class Setup(unittest.TestCase):
         self.assertEqual(agent["ProgramArguments"], ["/bin/bash", self.t + "/run-queue.sh", "boot"])
         self.assertEqual(agent["EnvironmentVariables"]["PATH"], self.env["PATH"])
         self.assertIn(f"launchctl bootstrap gui/{os.getuid()} {plist}", self.calls())
-        self.assertEqual(os.readlink(os.path.join(self.home, ".claude", "skills", "devboard")), self.t + "/devboard")
+        self.assertEqual(os.readlink(os.path.join(self.clone, ".claude", "skills", "devboard")), self.t + "/devboard")
         key = re.sub(r"[^A-Za-z0-9]", "-", self.clone)
         self.assertEqual(os.readlink(os.path.join(self.home, ".claude", "projects", key, "memory")), self.t + "/memory")
         with open(os.path.join(self.clone, ".claude", "settings.local.json")) as f:
@@ -143,7 +143,7 @@ class Setup(unittest.TestCase):
             f.write('{"points": 27, "on": false}')                                          # yours: kept
         ran = self.setup("work", "state", "board", "hooks", "memory")
         self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
-        for line in ("  dev: there", "  gate.json: there", f"  plugin: {self.home}/.claude/skills/devboard -> {self.t}/devboard",
+        for line in ("  dev: there", "  gate.json: there", f"  plugin: {self.clone}/.claude/skills/devboard -> {self.t}/devboard",
                      "  there"):
             self.assertIn(line, ran.stdout)
         with open(os.path.join(self.t, "state", "gate.json")) as f:
@@ -154,7 +154,7 @@ class Setup(unittest.TestCase):
         os.makedirs(os.path.join(self.t, "state"))
         with open(os.path.join(self.t, "state", "queue.log"), "w") as f:
             f.write("2026-10-13 20:00 started\n")
-        link = os.path.join(self.home, ".claude", "skills", "devboard")
+        link = os.path.join(self.clone, ".claude", "skills", "devboard")
         os.makedirs(os.path.dirname(link))
         os.symlink("/somewhere/old/devboard", link)
         ran = self.setup("state", "board")
@@ -162,6 +162,16 @@ class Setup(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", "STOPPED")))
         self.assertEqual(os.readlink(link), self.t + "/devboard")
         self.assertIn("plugin: " + link + " pointed at /somewhere/old/devboard", ran.stdout)
+
+    def test_the_board_links_in_the_clone_only_and_the_old_link_in_home_goes(self):
+        old = os.path.join(self.home, ".claude", "skills", "devboard")
+        os.makedirs(os.path.dirname(old))
+        os.symlink(self.t + "/devboard", old)                                # the old place: loads in every session
+        ran = self.setup("board")
+        self.assertEqual(ran.returncode, 0, ran.stdout + ran.stderr)
+        self.assertFalse(os.path.lexists(old))
+        self.assertEqual(os.readlink(os.path.join(self.clone, ".claude", "skills", "devboard")), self.t + "/devboard")
+        self.assertEqual(git(self.clone, "status", "--porcelain", "--", ".claude/skills"), "")   # git ignores the link
 
     def test_a_wrong_part_says_how_and_a_work_folder_is_no_place_to_run_it(self):
         ran = self.setup("nothing")

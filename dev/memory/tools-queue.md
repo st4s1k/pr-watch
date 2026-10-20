@@ -18,7 +18,7 @@ soon as they are checked, not when the whole batch ends.
 
 **How to apply:** merge each finished, checked item into main right away (git writes a changed file as a new file, so
 a running bash runner keeps its old copy; check the old runner's helper calls still work); board items go live by
-themselves (since 2026-10-07 devboard is linked at ~/.claude/skills/devboard, devboard@skills-dir, watched and
+themselves (since 2026-10-07 devboard is linked at skills/devboard, in the clone's .claude since 2026-10-20 (before: ~/.claude, every session), devboard@skills-dir, watched and
 reloaded on change; the marketplace install was uninstalled: "automatically run /reload-plugins when updated"),
 runner-script items at the next runner restart between items. Never commit to main while a scripted
 fast-forward merge is pending. Related: [[clean-code-owner]], [[board-depends-one-way]], [[plugin-architecture]].

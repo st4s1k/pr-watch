@@ -119,14 +119,19 @@ board() {
   . "$T/runner/ts.sh"
   if node=$(find_node); then say "node: $node ($("$node" --version))"; else say "node: none that runs .ts files (22.18 or newer)"; need "brew install node"; fi
   if command -v tsc >/dev/null; then say "tsc: $(tsc --version)"; else say "tsc: none (the board's type check needs it)"; need "npm install -g typescript"; fi
-  local link="$HOME/.claude/skills/devboard"
+  # In the clone's own .claude, not in ~/.claude: Claude Code loads it, and says "devboard: reloaded", only in sessions
+  # there, never in a fix or ticket session in a service repo (the maintainer's rule: the board is the dev pipeline's)
+  local link="$REPO/.claude/skills/devboard" old="$HOME/.claude/skills/devboard"
+  if [ -L "$old" ] && [ "$(readlink "$old")" = "$T/devboard" ]; then rm -f "$old"; say "plugin: $old removed (it loaded in every session)"; fi
   if [ -L "$link" ] && [ "$(readlink "$link")" = "$T/devboard" ]; then say "plugin: $link -> $T/devboard"
   elif [ -e "$link" ] && [ ! -L "$link" ]; then say "plugin: $link is a folder of its own: left as it is"
   else
     mkdir -p "$(dirname "$link")"
     [ -L "$link" ] && say "plugin: $link pointed at $(readlink "$link")"
-    ln -sfn "$T/devboard" "$link" && say "plugin: $link -> $T/devboard (a new Claude Code session loads it)"
+    ln -sfn "$T/devboard" "$link" && say "plugin: $link -> $T/devboard (a new Claude Code session in the clone loads it)"
   fi
+  mkdir -p "$REPO/.git/info"
+  grep -qxF '/.claude/skills/' "$REPO/.git/info/exclude" 2>/dev/null || echo '/.claude/skills/' >> "$REPO/.git/info/exclude"   # not for git
 }
 
 hooks() {

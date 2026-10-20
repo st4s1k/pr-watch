@@ -4,7 +4,8 @@
 question it asks, with your answer box, while its session runs; or the one you answered and your answer, until its
 next step; for a story built as itself, each under its ticket's key, the story's and its subtasks' (storywork.py).
 In its window: Claude Code's own question dialog open there, its question and each choice a button (dialog.py). Steps:
-Read, Plan, Build, Test, PR, done green, the current one amber when it waits for you or blue while it runs. Repo:
+Read, Plan, Build, Test, PR, done green, the current one amber when it waits for you or blue while it runs. Its PRs:
+the Fully automatic switch Start's dialog set, with what off means (automode.py, autoswitch.py). Repo:
 the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
 what its buttons may do: Open terminal and Stop while its session runs. The page adds Open in Jira, and the row's own
 button (Build it, Resume)."""
@@ -23,6 +24,7 @@ ITS_MOVE = "Its move."
 KEPT = " Its branch, worktree and plan stay."
 HELD = "waits for your approval in its session."         # a message of yours Claude Code holds
 NO_PLAN, NO_CRITERIA = "No plan yet.", "Its plan lists no criterion yet."
+PRS_LINE = "From the dialog at Start. Off: its PRs wait for you in My PRs."   # under the Fully automatic switch
 
 
 def why(record: dict, none: str) -> str:
@@ -135,7 +137,7 @@ def card(record: dict, said: dict, pr: dict | None) -> dict:
             "dialog": record.get("dialog") if runs else None,   # dialog.current(): its question, each choice
             "steps": steps(said, pr, told["tone"]),
             "untested": f"Tests not run here: {plan['untested']}" if plan.get("untested") else "",
-            "repo": repo(record, plan),
+            "repo": repo(record, plan), "prs": {"full": record.get("full") is True, "line": PRS_LINE},
             "criteria": [{"text": one["text"], "status": "" if one["status"] == "planned" else one["status"]}
                          for one in listed],
             "empty": "" if listed else NO_PLAN if said.get("step") in situation.PLANNING else NO_CRITERIA,

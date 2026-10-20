@@ -377,6 +377,13 @@ class ThePush(Base):
         self.assertEqual(pushfixes.top(debates, card)["top"], "all agreed · ready to push")
         self.assertFalse(pushfixes.active(self.config, "api", 199), "the hook and the threads say your push")
 
+    def test_a_pr_with_auto_fix_off_still_shows_its_auto_push_switch_for_the_card_to_grey(self):
+        """The card shows both switches always (the maintainer, 2026-10-20); Auto-push greys while its Auto-fix is off."""
+        myprs.put_auto_fix(self.config, "api", 199, False, "test")
+        card = pushfixes.card(self.config, "api", 199, self.record(), self.head)
+        self.assertIs(card["on"], True, "its own state, on by default, shown while the PR's Auto-fix is off")
+        self.assertFalse(pushfixes.active(self.config, "api", 199), "nothing is pushed by itself while Auto-fix is off")
+
     def test_enable_auto_push_on_again_brings_back_each_pr_s_own(self):
         """Off leaves fixpush.json as it was; on again, a PR whose own Auto-push you turned off shows it off, and one
         left alone shows it on."""
@@ -1139,10 +1146,10 @@ class Words(unittest.TestCase):
         self.assertIn("- f1: at most 3 tries\n- f3: " + "x" * 71 + "…\n", said)
         self.assertNotIn("more", said, "a fix's first line only")
 
-    def test_the_switch_is_on_by_default_and_explained(self):
+    def test_the_switch_is_off_by_default_and_explained(self):
         from settings import api as settings
         self.assertIn("pr_auto_push", settings.switch_words())
-        self.assertTrue(settings.switch_words()["pr_auto_push"]["text"].endswith("On by default."))
+        self.assertTrue(settings.switch_words()["pr_auto_push"]["text"].endswith("Off by default."))
         self.assertEqual(settings.switch_words()["pr_auto_push"]["name"], "Auto-push for this PR")
         self.assertIn("in the PR's one commit", settings.switch_words()["pr_auto_push"]["text"])
 

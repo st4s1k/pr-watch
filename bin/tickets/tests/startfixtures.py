@@ -57,6 +57,7 @@ class FakeActs:
         self.launched, self.messages, self.told, self.gone, self.closed, self.prompts = [], [], told, {}, [], set()
         self.moves, self.moved, self.marks = [], None, []   # Build it's switch: its texts, its new fields; tell's marks
         self.dialogs, self.pressed, self.takes = {}, [], True   # {session: its open dialog}; the keys pressed; taken
+        self.automatic_calls = []                       # (keys, on) of each flip of Fully automatic
 
     def launch(self, config, story):
         self.launched.append((config["state_dir"], story))
@@ -69,6 +70,9 @@ class FakeActs:
     def switch(self, config, record, text, story):
         self.moves.append((record["session"], text))
         return self.moved
+
+    def automatic(self, config, keys, on):
+        self.automatic_calls.append((keys, on))
 
     def ended(self, config, record):
         return self.gone.get(record.get("session"), "")

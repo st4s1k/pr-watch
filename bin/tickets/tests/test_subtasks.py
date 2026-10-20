@@ -119,6 +119,12 @@ class Next(unittest.TestCase):
         self.assertEqual(kit.lines[-1], "ABC-12: ABC-11: its PR #201 merged, so PR Watch's session on ABC-1 takes it, "
                                         f"in api ({pick.ONLY})")
 
+    def test_the_next_subtask_keeps_the_storys_fully_automatic_and_its_prs(self):
+        kit = self.kit([pr(201, "MERGED", "abc-11-void")], held=dict(HELD, full=True, prs=["api#201"]))
+        self.follow(kit)
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["full"], kept["prs"]), ("ABC-12", True, ["api#201"]))
+
     def test_the_next_subtask_waits_for_done_after_the_merge(self):
         kit = self.kit([pr(201, "MERGED", "abc-11-void")], finish=True)
         files.write_json(finish.path(self.state), {"ABC-11": {"story": "ABC-1", "repo": "api", "since": "",

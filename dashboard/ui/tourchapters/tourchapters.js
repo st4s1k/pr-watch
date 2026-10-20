@@ -113,7 +113,7 @@ const TOUR = (() => {
       {at: "#powerBtn", title: "Shut down.", text: "It stops every check, review and update, after it asks. Click again to power on."},
       // the tabs, and the links on their row (under them on a phone)
       {at: "#tabs", title: "The tabs.", text: "All shows every repo's PRs. A repo's tab shows its own. My PRs shows yours."},
-      {at: '[data-tab=":tickets"]', title: "My tickets.", text: "By sprint, subtasks under stories. Start a story; click a row for its plan."},
+      {at: '[data-tab=":tickets"]', title: "My tickets.", text: "By sprint. Start asks how far it goes; click a row for its plan."},
       {at: "#logsBtn", title: "Logs.", text: "What the watcher saw, what PR Watch did and every error, in one sheet."},
       {at: "#checkUpd", title: "Check for updates.", text: "It looks for a new release now."},
       {at: "#activityBtn", title: "Activity.", text: "Everything PR Watch did under your name, newest first."},
@@ -186,7 +186,7 @@ const TOUR = (() => {
       {at: partOf("checks"), title: "Checks.", text: "How its checks on GitHub went. A failed one is also an open item.", example: opened},
       {at: partOf("review"), title: "Review.", text: "How the criteria went. Out-of-scope ones sit in a fold of their own.",
         example: opened},
-      {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, your session, else PR Watch's own, fixes this PR. Off by default.",
+      {at: `${openCard} > .cardbar .fixslot`, title: "Auto-fix.", text: "On, its session fixes this PR. On by itself when fully automatic.",
         example: mine(opened.say, () => LOCAL_PAGE && noneOpened())},   // on the Mac only
       {at: `${openCard} > .cardbar .revnow`, title: "Review now.", text: "A private review of this PR now. Nothing of it goes to GitHub.",
         example: opened},

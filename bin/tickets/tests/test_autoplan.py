@@ -66,7 +66,7 @@ class Plan(Setup):
         self.plan()
         self.assertEqual(starts.kept(self.state), {"ABC-8": {
             "key": "ABC-8", "title": "ABC-8's title", "repo": "api", "why": pick.ONLY, "state": "starting",
-            "at": "2026-10-06T10:00:00Z", "sprint": "Sprint 42", "auto": "plan"}},
+            "at": "2026-10-06T10:00:00Z", "sprint": "Sprint 42", "auto": "plan", "full": False}},
             "the sprint that ends first, then Jira's rank; never a future sprint or the backlog")
         self.assertEqual(self.acts.launched, [(self.state, "ABC-8")])
         self.assertEqual(self.kit_.lines, [f"ABC-8: Plan by itself on My tickets: PR Watch starts its session in api "

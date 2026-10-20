@@ -25,6 +25,7 @@
   .tsteps .done { color: var(--tk-green); } .tsteps .now { color: var(--tk-amber); font-weight: 650; }
   .tsteps .now.run { color: var(--tk-blue); }
   .tdim { color: var(--muted); font-size: 12.5px; }
+  .tk-auto { display: flex; flex-direction: column; gap: 6px; }   /* Its PRs: the switch, then its line (mockups/ticket-start-dialog) */
   .tac div { padding: 1px 0; }
   .tbtns { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
   .tbtns .rowact { display: none; }                     /* the row's Build it: here only where the row hides it */

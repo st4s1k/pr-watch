@@ -34,11 +34,16 @@ def story():
 
 class StartAStory(Setup):
 
-    def go(self, kit, key):
-        return storystart.start(kit, self.state, lambda config: {}, self.acts, key)
+    def go(self, kit, key, full=None):
+        return storystart.start(kit, self.state, lambda config: {}, self.acts, key, full=full)
 
     def buttons(self):
         return storystart.buttons(self.state, read.kept(self.state), {})
+
+    def test_the_dialogs_choice_goes_to_the_subtask_that_starts(self):
+        kit = self.kit([story(), sub("ABC-11"), sub("ABC-12")], repos=REPOS[:1])
+        self.assertEqual(self.go(kit, "ABC-1", full=True), (200, {"ok": True}))
+        self.assertTrue(starts.kept(self.state)["ABC-1"]["full"], "the story's record keeps Fully automatic")
 
     def test_its_session_starts_on_the_first_subtask_by_blockers_then_rank_and_the_others_wait(self):
         kit = self.kit([story(), sub("ABC-11", blockedBy=["ABC-12"]), sub("ABC-12"), sub("ABC-13")], repos=REPOS[:1])

@@ -43,19 +43,18 @@ class Save(unittest.TestCase):
         self.assertEqual(errors, {})
         self.assertEqual((clean["check_interval"], clean["review_level"], clean["auto_push"]),
                          (60, "comments", {"on": True}), "Comments only: an approval needs a rule someone wrote")
-        self.assertEqual(clean["auto_fix"], {"on": True, "new_prs": True},
-                         "a new install: Enable Auto-fix and New PRs start with Fix on, both on")
+        self.assertEqual(clean["auto_fix"], {"on": True}, "a new install: Enable Auto-fix on")
         self.assertEqual(clean["working_hours"], {"on": False, "from": "08:00", "to": "19:00"})
         self.assertEqual(clean["errors"], {"still_failing_minutes": 30}, "its default from the host's settings point")
         self.assertEqual(clean["auto_review"], {"enabled": True}, "automatic review's settings: the part's")
         self.assertEqual(clean["repos"], [{"repo": "acme/api", "name": "api"}])
         self.assertEqual(self.calls, ["auto_review"], "no branch to look for, GitHub not asked")
 
-    def test_new_prs_start_with_fix_on_turned_off_is_kept_and_enable_auto_fix_with_it(self):
+    def test_enable_auto_fix_is_kept_and_the_old_new_prs_key_is_dropped(self):
         _, clean = self.check(auto_fix={"on": True, "new_prs": False})
-        self.assertEqual(clean["auto_fix"], {"on": True, "new_prs": False})
+        self.assertEqual(clean["auto_fix"], {"on": True}, "New PRs start with Fix on is gone: a ticket's Start says")
         _, clean = self.check(auto_fix={"on": False})
-        self.assertEqual(clean["auto_fix"], {"on": False, "new_prs": True}, "left out: its default")
+        self.assertEqual(clean["auto_fix"], {"on": False})
 
     def test_a_wrong_field_says_its_rule_and_github_is_asked_only_once_the_shape_is_right(self):
         errors, _ = self.check(remote=True, me="", check_interval=10, repos=[])

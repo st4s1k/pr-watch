@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start on a ticket asks how far PR Watch goes
+
+- **Added** Start on My tickets opens a dialog: "Build it, then I decide" or "Fully automatic". With "Fully
+  automatic", the ticket's PRs get Auto-fix and Auto-push on from their first push, and a fix session starts at once.
+  The dialog opens on your last choice, and a ticket Plan starts by itself takes it.
+- **Added** The row says "· fully automatic", and the opened ticket has an "Its PRs" switch that changes it later,
+  also for the PRs already open.
+- **Changed** Every PR of yours on My PRs shows its Auto-fix and Auto-push switches, also with nothing open. Both start
+  off for a new PR, unless its ticket is fully automatic. Auto-push is greyed while Auto-fix is off.
+- **Changed** Settings › Automation loses "New PRs start with Fix on" (`auto_fix.new_prs`). Your settings file drops
+  the key at its next save.
+
 ## v1.206.0 · 2026-10-20
 
 ### The test suite copies files as APFS clones

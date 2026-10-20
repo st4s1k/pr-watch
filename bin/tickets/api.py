@@ -25,7 +25,7 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import (answer as answers, autobuild, autoplan, branches, buildwait, claims,  # noqa: E402
+from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
                      dialog, dialogpick, drafts, extraprompt, failures, family, fields, finish, flow, instructions,
                      jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
                      search, skillload, start, starts, stop, storystart, subtasks, view, who,
@@ -38,6 +38,7 @@ PLAN = plan.FILE                                       # its session's plan in t
 SOURCE = read.SOURCE                                   # its failures' source in the Errors panel
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
+AUTO = "/api/tickets/auto"                             # the card's Fully automatic switch (autoswitch.py)
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 CHOOSE = "/api/tickets/choose"                         # the card's choice of Claude Code's question dialog
 MINE = "/api/tickets/mine"                             # a row's Start in my session
@@ -76,8 +77,9 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     kept = read.opened(host, config, state_dir) if fresh else read.kept(state_dir)
     if kept.get("site") != read.site_of(config):
         kept = {}                                         # another site's read: none of yours
+    mode = automode.last(state_dir)                       # Start's dialog opens on the last choice
     if not login:
-        return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config))
+        return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config), startFull=mode)
     start.sweep(host, state_dir, acts)
     found = who.facts(state_dir, on(config))
     shown = own.lines(state_dir, found, acts.prompted, acts.dialog,
@@ -86,7 +88,8 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     menus = mysession.menus(state_dir, [head for head, _ in family.listed(kept)], found, acts.runs)
     heads = storystart.buttons(state_dir, kept, found)
     said = move.said(state_dir, host.clock())
-    return dict(view.view(kept, login, found, host.clock(), mine, menus, heads, said), flow=flow.switches(config))
+    return dict(view.view(kept, login, found, host.clock(), mine, menus, heads, said), flow=flow.switches(config),
+                startFull=mode)
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
@@ -101,7 +104,9 @@ def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Call
 
 
 PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (status, {"ok", "message" when not})
-    START: lambda host, state_dir, on, acts, key, asked: storystart.start(host, state_dir, on, acts, key),
+    START: lambda host, state_dir, on, acts, key, asked: _start(host, state_dir, on, acts, key, asked.get("full")),
+    AUTO: lambda host, state_dir, on, acts, key, asked: autoswitch.flip(host, state_dir, acts, key,
+                                                                       asked.get("on") is True),
     BUILD: lambda host, state_dir, on, acts, key, asked: start.build(host, state_dir, acts, key),
     ANSWER: lambda host, state_dir, on, acts, key, asked: answers.answer(host, state_dir, acts, key,
                                                                         str(asked.get("text") or "")),
@@ -113,12 +118,22 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
 }
 
 
+def _start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, key: str, full: object) -> tuple:
+    """Start with the dialog's choice ("full": true or false; none: the last one, automode.py), remembered first."""
+    chosen = full if isinstance(full, bool) else None
+    if chosen is not None:
+        automode.remember(state_dir, chosen)
+    return storystart.start(host, state_dir, on, acts, key, full=chosen)
+
+
 def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     """{(method, path): handler(request, state_dir) -> (status, answer)}:
         GET  /api/tickets         the tab's answer from the kept read
         POST /api/tickets/read    the same, Jira read first when its read is older than one check: the tab opened
         POST /api/tickets/start   Start (or Resume) on {"key"}: PR Watch's own session plans it, a story's subtasks
                                   one at a time (storystart.start())
+                                  "full": the dialog's Fully automatic (true) or Build it, then I decide (false)
+        POST /api/tickets/auto    Fully automatic on {"key", "on"}: the story's choice and its open PRs' switches
         POST /api/tickets/build   Build it on {"key"}: its session told
         POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
         POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)
@@ -197,6 +212,13 @@ def builds_by_itself(config: dict, story: str | None) -> bool:
     session holds the story (its start kept with its session, running or ended since). Each of its PRs then has a fix
     session of its own (bin/fixsession.py), never the story's."""
     return bool(story) and flow.on(config, flow.BUILD) and bool(start_record(config["state_dir"], story).get("session"))
+
+
+# True while PR Watch's own session holds the story and Start's dialog chose Fully automatic (automode.py): its PRs get
+# a fix session at once (bin/fixsession.py), with Auto-fix and Auto-push on at first sight
+fully_automatic = automode.fully_automatic
+adopt_prs = automode.adopt_prs                         # (state_dir, repo, {PR number: its ticket keys}) -> the
+                                                       # "<repo>#<PR>" of those whose story is fully automatic
 
 
 def started(state_dir: str) -> dict:

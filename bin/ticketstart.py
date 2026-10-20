@@ -42,6 +42,7 @@ from guard import api as guard  # noqa: E402
 import devhands  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+import ticketauto  # noqa: E402
 import ticketfacts  # noqa: E402
 import ticketflow  # noqa: E402
 import ticketgoon  # noqa: E402
@@ -328,6 +329,8 @@ class Acts:
         prwatch.log_action(config["state_dir"], f"{key}: PR Watch's session went on as building "
                                                 f"({reviews.model_word(model) or 'its model'})")
         return model
+
+    automatic = staticmethod(ticketauto.switch)       # the card's Fully automatic switch: the open PRs' Auto-fix and Auto-push
 
     def ended(self, config, record):
         """How its session ended, "" while it runs. Once said, its window closes and sessions.log has its end; its

@@ -58,6 +58,13 @@ class Words(unittest.TestCase):
             self.assertEqual((got["kind"], got["tone"], got["text"], got.get("title"), got.get("button")),
                              (kind, tone, text, title, button), text)
 
+    def test_a_fully_automatic_start_says_so_while_its_session_starts_or_runs(self):
+        auto = dict(STARTED, full=True)
+        self.assertEqual(said(dict(auto, state="starting"))["text"], "Starting its session \u00b7 fully automatic")
+        self.assertEqual(said(auto, "build")["text"], "Building \u00b7 the change, 1 of 3 criteria \u00b7 fully automatic")
+        self.assertEqual(said(dict(auto, state="ended", error="exit 1"))["text"], "Its session ended", "over: no word")
+        self.assertEqual(said(dict(STARTED, full=False), "build")["text"], "Building \u00b7 the change, 1 of 3 criteria")
+
     def test_your_answer_held_for_approval_asks_you_and_one_told_goes_back_to_its_step(self):
         got = own.line(dict(STARTED, tmux="pr-watch+dev-api-ABC-8"), {"step": "plan", "asked": "Voided only?",
                                                                       "answer": "Both", "answerHeld": "Approve it there",

@@ -33,7 +33,9 @@ is_text, kept_code = textpass.is_text, textpass.kept
 # Auto-fix: Enable Auto-fix, and each PR's own switch (<state_dir>/autofix.json)
 auto_fix_enabled, auto_fix_on, auto_fixes, auto_fix_switch = autofix.enabled, autofix.active, autofix.read, autofix.card
 put_auto_fix, drop_auto_fixes = autofix.put, autofix.drop
-meet_auto_fixes, known_auto_fixes = autofix.meet, autofix.known   # a new PR's met (New PRs start with Fix on); each seen
+FULLY_AUTOMATIC = autofix.NEW                          # who turns a PR's Auto-fix on for a Fully automatic ticket
+# a new PR's met (on when its ticket is Fully automatic); each PR seen
+meet_auto_fixes, known_auto_fixes = autofix.meet, autofix.known
 # whether a PR of yours is ready on its head (seven points): each point missing, in a few words, with who must act
 ready = readiness.of
 # a private review's finding ids: the highest number its record has, open or fixed; a new one numbers on from it

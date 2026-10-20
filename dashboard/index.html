@@ -1250,7 +1250,7 @@ function mineCard(pr, s = mineState(pr)) {             // the row, its words who
   const running = b && b.phase === "reviewing", inLine = q && !running, pushing = inLine && q.pushes && q.quietUntil, open = mineOpen(pr, s);
   const fact = pushing && !(q.why === "hours" || (state.watcher || {}).afterHours)   // the wait's end ticks on (tick())
     ? `<span data-minequiet="${esc(q.quietUntil)}" data-short>${esc(s.when.replace(/^#\d+ · /, ""))}</span>` : esc(s.when.replace(/^#\d+( · )?/, ""));
-  const team = teamUi.open(pr).length > 0, fix = autofixUi.slot(pr, LOCAL_PAGE && (!!r || team), anyOpen(r) || team), copyAll = !running && (anyOpen(r) || team)
+  const team = teamUi.open(pr).length > 0, fix = autofixUi.slot(pr, LOCAL_PAGE), copyAll = !running && (anyOpen(r) || team)
     ? `<button class="linkbtn" data-copy="${esc(key)}" title="The open findings as text, to paste into a session open in this repo">Copy all as prompt${ICON.robot}</button>`
       + (anyOpen(r) ? threadUi.sendAllButton(pr, LOCAL_PAGE) : "") : "";
   const session = sessionLine.buttons(pr);              // the last line: Auto-fix and Auto-push left; Review now, Copy all, ⋯ right
@@ -1702,13 +1702,13 @@ function giveBack(saved) {
 
 // ---------- dialogs: in the page, Cancel focused ----------
 let dialogDone = null, dialogReturn = null;
-function ask({title, sub = "", body = "", buttons, focus}) {
+function ask({title, titleHtml = "", sub = "", body = "", buttons, focus}) {   // titleHtml: a title with markup in it
   return new Promise(resolve => {
     closeEveryMenu(true);                               // an open menu would sit over the dialog; the focus goes back to its pill
     if (!dialogDone) dialogReturn = remember();         // a dialog that replaces another keeps the first return
     if (whatsNewOpen) whatsNewOpen();                   // What's new replaced: seen, and its box counts
     dialogDone = resolve;
-    $("dlgTitle").textContent = title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
+    $("dlgTitle")[titleHtml ? "innerHTML" : "textContent"] = titleHtml || title; $("dlgSub").innerHTML = sub; $("dlgBody").innerHTML = body;
     // the panel: menu rows, the default (↵, only a primary one) focused, else Cancel (esc), last; a destructive one in red
     const pick = PANEL && buttons.find(b => !b.html && b.primary);
     $("dlgFoot").innerHTML = PANEL ? buttons.map((b, i) => [b, i]).sort(([a], [b]) => (a.value === "cancel") - (b.value === "cancel"))

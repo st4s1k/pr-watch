@@ -24,6 +24,8 @@ from core import files, jira, tmux  # noqa: E402
 from guard import api as guard  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketstart  # noqa: E402
 from tickets import extraprompt, instructions, plan, skillload, starts, work  # noqa: E402
@@ -500,6 +502,31 @@ class Run(unittest.TestCase):
         with self.assertRaises(devhands.Refused):
             ticketstart.ACTS.switch(self.config, self.started(), "PR Watch: Build it.", "ABC-1", FakeHands(fail="launch"),
                                     T0)
+
+
+class Automatic(unittest.TestCase):
+    """The card's Fully automatic switch: the Auto-fix and Auto-push of the ticket's PRs still open (the switches kept
+    for PRs not merged or closed), each flip a line in settings.log."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.config = {"state_dir": os.path.join(self.tmp, "state"), "repos": []}
+        os.makedirs(self.config["state_dir"])
+
+    def test_it_sets_auto_fix_and_auto_push_of_the_open_prs_only(self):
+        state = self.config["state_dir"]
+        myprs.meet_auto_fixes(self.config, [("api", 199)])               # open: its switch is kept, off
+        ticketstart.ACTS.automatic(self.config, ["api#199", "api#200"], True)     # #200: merged, its switch dropped
+        self.assertEqual((myprs.auto_fix_on(self.config, "api", 199), myprs.auto_fix_on(self.config, "api", 200)),
+                         (True, False))
+        self.assertEqual((fixpush.on(state, "api", 199), fixpush.on(state, "api", 200)), (True, True))
+        ticketstart.ACTS.automatic(self.config, ["api#199"], False)
+        self.assertEqual((myprs.auto_fix_on(self.config, "api", 199), fixpush.on(state, "api", 199)), (False, False))
+        with open(os.path.join(state, "settings.log")) as source:
+            said = [line.split(" ", 1)[1].strip() for line in source]
+        self.assertIn("config changed: auto_fix of api #199: false → true (My tickets: Fully automatic)", said)
+        self.assertIn("config changed: auto_push of api #199: true → false (My tickets: Fully automatic)", said)
 
 
 class AtMain(unittest.TestCase):

@@ -28,6 +28,7 @@ BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr":
 START, BUILD = "start", "build"                        # the row's acts: POST /api/tickets/start, /api/tickets/build
 TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run", "waits": ""}   # amber yours, blue running
 STOPPED = "Its branch, worktree and plan stay: Resume goes on from its plan"   # the hover of one you stopped
+FULL = " \u00b7 fully automatic"                         # the row's words after Start's Fully automatic
 PROMPT = "A prompt waits for your approval: Open terminal on its card · its window: "   # the hover of a prompt
 
 
@@ -123,6 +124,8 @@ def line(record: dict, said: dict, pr: dict | None) -> dict:
     while PR Watch's session holds the ticket. record: starts.py's; said: work.record(); pr: your PR that names the
     key ({repo, number, draft}) or None."""
     found = words(record, said, pr)
+    if record.get("full") and record.get("state") in starts.RUNNING:   # Start's dialog: Fully automatic
+        found = dict(found, text=found["text"] + FULL)
     return dict(found, tone=TONES[found["kind"]])
 
 

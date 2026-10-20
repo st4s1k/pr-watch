@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files, git  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, branches, claims, clonefiles, pick, read, start, starts, work  # noqa: E402
+from tickets import api, automode, branches, claims, clonefiles, pick, read, start, starts, work  # noqa: E402
 from tickets.tests.startfixtures import (  # noqa: E402
     SITE, REPOS, NO_CLONE, COMMIT, row, clone, refs, Setup)
 
@@ -27,7 +27,7 @@ class Start(Setup):
         self.assertEqual(self.start(kit, "ABC-8"), (200, {"ok": True}))
         self.assertEqual(starts.kept(self.state), {"ABC-8": {
             "key": "ABC-8", "title": "ABC-8's title", "repo": "api", "why": pick.ONLY, "state": "starting",
-            "at": "2026-10-06T10:00:00Z"}})
+            "at": "2026-10-06T10:00:00Z", "full": False}})
         self.assertEqual(self.acts.launched, [(self.state, "ABC-8")])
         self.assertTrue(os.path.isdir(work.folder(self.state, "ABC-8")), "its folder, for the plan")
         self.assertEqual([call[1][-1] for call in kit.github.calls], ["key=ABC-8"], "one look, the key's branches")
@@ -90,6 +90,27 @@ class Start(Setup):
         self.assertEqual((kept["key"], kept["state"], kept["waiting"]), ("ABC-12", "starting", ["ABC-13"]))
         self.assertEqual(kept["after"], "ABC-11", "its session is told the worktree may hold ABC-11's work")
         self.assertEqual(self.acts.launched, [(self.state, "ABC-1")])
+
+    def test_start_keeps_the_choice_and_plan_takes_the_last_one(self):
+        kit = self.kit([row("ABC-8"), row("ABC-9", parent="ABC-2")])
+        self.assertEqual(start.start(kit, self.state, lambda config: {}, self.acts, "ABC-8", full=True),
+                         (200, {"ok": True}))
+        self.assertTrue(starts.kept(self.state)["ABC-8"]["full"], "the dialog's Fully automatic stays on the record")
+        automode.remember(self.state, True)
+        start.start(kit, self.state, lambda config: {}, self.acts, "ABC-9", auto=start.BY_PLAN)
+        self.assertTrue(starts.kept(self.state)["ABC-9"]["full"], "Plan's start takes the last choice")
+        files.write_json(starts.path(self.state), {"ABC-8": dict(starts.kept(self.state)["ABC-8"], state="ended")})
+        automode.remember(self.state, False)
+        self.start(kit, "ABC-8")
+        self.assertTrue(starts.kept(self.state)["ABC-8"]["full"], "a Resume keeps the record's choice")
+
+    def test_a_start_on_another_subtask_keeps_the_storys_prs_seen(self):
+        kit = self.kit([row("ABC-8", subtask=True), row("ABC-9", subtask=True)])
+        files.write_json(starts.path(self.state), {"ABC-1": {"key": "ABC-8", "repo": "api", "state": "ended",
+                                                              "full": True, "prs": ["api#201"]}})
+        self.assertEqual(self.start(kit, "ABC-9"), (200, {"ok": True}))
+        kept = starts.kept(self.state)["ABC-1"]
+        self.assertEqual((kept["key"], kept["full"], kept["prs"]), ("ABC-9", True, ["api#201"]))
 
     def test_a_start_keeps_the_active_sprint_it_was_in(self):
         sprint = {"id": 42, "name": "Sprint 42", "state": "active", "end": None}

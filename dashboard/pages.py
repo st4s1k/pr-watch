@@ -58,11 +58,12 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsgithub/settingsgithub.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/mineready/mineready.css", "ui/minestrip/minestrip.css", "ui/mineopen/mineopen.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
-                       "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomments/jiracomments.css",
+                       "ui/startdialog/startdialog.css", "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomments/jiracomments.css",
                        "ui/ticketmenu/ticketmenu.css",
                        "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
                        "ui/jiracomments/jiracomments.js",   # and a question's draft, a story's Jira comments
-                       "ui/ticketcard/ticketcard.js",   # then a row's card
+                       "ui/ticketcard/ticketcard.js",   # then a row's card, Start's dialog
+                       "ui/startdialog/startdialog.js",
                        "ui/ticketmenu/ticketmenu.js", "ui/mytickets/mytickets.js")}   # and its ⋯ menu, the tab
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js")   # components: its lists and time field

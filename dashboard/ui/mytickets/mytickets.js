@@ -18,7 +18,8 @@
 // before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
 // story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
 // session is on it", "You claimed it", "Branch ABC-123-void on origin", dim words with a hover. Else Start on a To Do
-// ticket. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes, Send's
+// ticket; Start opens a dialog first (ui/startdialog/): "Build it, then I decide" or "Fully automatic", and a card's
+// "Its PRs" switch changes the second later. A press waits for the server's answer (Build it and Send tell the session first: up to two minutes, Send's
 // retry and its window up to five) and draws
 // the tab it gives; one refused says why on the row. Send's box leaves the card at once: the card says your answer
 // is sending meanwhile (ui/ticketcard/). The key, "API-7 ↗", is the row's one link to Jira. A click elsewhere on a
@@ -77,8 +78,14 @@ const myTickets = (() => {
     onPick=${act => act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", text: refused[r.key].why})
     : r.now && now(r.now);
-  const button = (r, onAct) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
-    disabled=${!!pressing} onClick=${press(r.key, r.button.act, onAct)}>${pressing === r.key ? "…" : r.button.label}</button>`;
+  // Start (not Resume) first asks how far PR Watch goes (ui/startdialog/); the others press at once
+  const asksFirst = b => b.act === "start" && b.label === "Start";
+  const pressed = (r, t) => !asksFirst(r.button) ? press(r.key, r.button.act, t.onAct) : async () => {
+    const chosen = await startDialog.choose({key: r.key, title: r.title, full: t.startFull});
+    return chosen ? press(r.key, "start", t.onAct, {full: chosen.full})() : {ok: true};
+  };
+  const button = (r, t) => r.button && html`<button class=${"small" + (r.button.primary ? " primary" : "")}
+    disabled=${!!pressing} onClick=${pressed(r, t)}>${pressing === r.key ? "…" : r.button.label}</button>`;
   // what its Jira moves say (bin/tickets/move.py): the words, muted; a move asked, its question and Move (primary), Not now
   const jiraLine = (r, onAct) => r.jira && html`<div class=${"tkjira" + (r.jira.ask ? " ask" : "")}>${r.jira.text}${r.jira.ask && html`
     <button class="small primary" disabled=${!!pressing} onClick=${press(r.key, "jiramove", onAct, {point: r.jira.ask.point, yes: true})}>Move</button>
@@ -87,7 +94,7 @@ const myTickets = (() => {
     if ((event.key === "Enter" || event.key === " ") && event.target === event.currentTarget) { event.preventDefault(); flip(); }
   };
   // [the row, its card under it when opened, a story's subtasks while they show], each keyed; t: the tab's {points,
-  // onAct, opened, flip, local, onTerm, flipStory, stamp: its read's note, so a card's Jira comments read again}; sub: a story's subtask
+  // onAct, startFull: the dialog's choice at first, opened, flip, local, onTerm, flipStory, stamp: its read's note, so a card's Jira comments read again}; sub: a story's subtask
   const row = (r, t, sub) => {
     const open = !!r.card && t.opened.has(r.key);
     const flip = r.card ? () => t.flip(r.key) : r.subtasks ? () => t.flipStory(r.key) : null;   // its card, else its subtasks
@@ -95,7 +102,7 @@ const myTickets = (() => {
     return [rowLine(r, t, open, click, flip && keyed(flip), sub), open && html`<${ticketCard.TicketCard} key=${r.key + ":card"}
       c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)}
-      onAct=${act => press(r.key, act, t.onAct)()}/>`,
+      onAct=${(act, more) => press(r.key, act, t.onAct, more)()}/>`,
       ...(r.subtasks && shows(r) ? r.subtasks.flatMap(s => row(s, t, true)) : [])];
   };
   const fold = (r, t) => r.subtasks && html`<button class="tcar" aria-expanded=${shows(r) ? "true" : "false"}
@@ -109,7 +116,7 @@ const myTickets = (() => {
     <span class=${"tst" + (r.tone ? " " + r.tone : "")}>${r.status}</span>
     ${t.points && html`<span class="tm num">${r.points}</span>`}
     <span class=${"tm" + (r.ptone ? " " + r.ptone : "")}>${r.priority}</span>
-    <div class="tstate">${said(r)}${button(r, t.onAct)}${menu(r, t)}</div>
+    <div class="tstate">${said(r)}${button(r, t)}${menu(r, t)}</div>
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
     ${jiraLine(r, t.onAct)}
   </div>`;
@@ -133,7 +140,7 @@ const myTickets = (() => {
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
     const flipStory = key => { flipped.has(key) ? flipped.delete(key) : flipped.add(key); drawAgain(); };
-    const t = {points: a.points, stamp: a.note, onAct, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
+    const t = {points: a.points, stamp: a.note, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "") + (a.points ? "" : " nopoints");
     return html`<section class=${cls} aria-label="My tickets">

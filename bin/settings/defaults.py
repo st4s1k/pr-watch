@@ -39,8 +39,8 @@ DEFAULTS: Dict[str, Any] = {
     "investigate_checks": True,                         # a failing check gets a short pass (bin/checkpass.py)
     "groups": {},                                       # {name: [login, ...]}: named sets of authors, used in rules
     "rules": [],                                        # [{repo?, author? or group?, review_level?, auto_approve?}]
-    "auto_rebase": {"on": False}, "auto_fix": {"on": True, "new_prs": True},   # My PRs' title switches; new_prs:
-    "auto_push": {"on": True},                          # New PRs start with Fix on (bin/myprs/autofix.py)
+    "auto_rebase": {"on": False}, "auto_fix": {"on": True},   # My PRs' title switches
+    "auto_push": {"on": True},
     "solve_conflicts": {"on": True},                    # Solve conflicts by itself, My PRs (bin/solveconflict.py)
     "ask_again": {"on": True},                          # Ask again after fixes, Settings › Automation (bin/reviewask/)
     "post_every_reply": {"on": True},                   # Post every reply, Settings › Automation (teamcomments/readback.py)

@@ -126,7 +126,8 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
         planned = record.get("byPlan") or []             # the ones My tickets' Plan put in line
         chosen = {"key": key, "title": row.get("title") or "", "repo": repo, "why": because, "state": "starting",
                   "at": host.clock().strftime(clock.STAMP), "after": record["key"], **start.sprint_of(row),
-                  **after_pr(record, opened, row), **({"auto": start.BY_PLAN} if key in planned else {})}
+                  **after_pr(record, opened, row), **({"auto": start.BY_PLAN} if key in planned else {}),
+                  **{name: record[name] for name in start.STORY_CHOICE if name in record}}   # the story's, not the subtask's
         rest = waiting[waiting.index(key) + 1:] if key in waiting else []
         chosen.update({"waiting": rest} if rest else {})
         chosen.update({"byPlan": [one for one in planned if one in rest]} if set(planned) & set(rest) else {})

@@ -1,12 +1,10 @@
 // ---------- A reviewing card's steps, live, as the lock says them (bin/reviews/passcard.py) ----------
 // Under "Reviewing · 3/6 Code": the six steps, each with its mark, name, what it does (a skipped one: why) and its state
-// with its action count; under them the fold "What the review did · N actions" (step, what, why, ×). Once the pass
-// ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
-// PRs card with the review's facts after it (line()). Its "What it did" opens the steps and every row in a panel
-// (ui/didpanel/, given to bind()). Its bar's segments too (Reviewing now's). Others' PRs and your private reviews
+// with its action count; then "What it did" at the right, which opens them in the panel (ui/didpanel/) as it does
+// for a finished pass, and keeps it current while the pass runs. Once the pass ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
+// PRs card with the review's facts after it (line()). Its bar's segments too (Reviewing now's). Others' PRs and your private reviews
 // alike. The page's esc, span and ICON.
 const cardSteps = (() => {
-  const shown = new Set();                              // "api#7 did": a fold you opened stays open through a redraw
   const MARK = {done: "✓", waiting: "·", skipped: "–"};      // working: the page's spinner (ICON), read when drawn
   const SEGMENT = {done: "done", working: "now", skipped: "skip"};
   const actions = n => `${n} action${n === 1 ? "" : "s"}`;
@@ -27,27 +25,22 @@ const cardSteps = (() => {
     + `<span class="csname">${esc(s.name)}</span><span class="cswhat">${esc(says(s))}</span>`
     + `<span class="csstate">${esc(words(s))}</span></div>`;
 
-  function fold(key, summary, inner) {
-    return `<details class="csfold" data-csfold="${esc(key)}"${shown.has(key) ? " open" : ""}><summary>${summary}</summary>${inner}</details>`;
-  }
+  const BOOK = "pr-watch bookkeeping";                  // bin/reviews/actions.py's words for the app's own rows
+  const opens = {};                                     // "api#7": what its What it did opens, from its last draw
 
-  function did(key, rows) {                             // the lock's "What the review did", one table
-    if (!(rows || []).length) return "";
-    const total = rows.reduce((n, r) => n + r[3], 0);
-    return fold(`${key} did`, `What the review did · ${actions(total)}`, '<table class="csdid"><thead><tr><th>Step</th>'
-      + "<th>What it did</th><th>Why</th><th>×</th></tr></thead><tbody>" + rows.map(([step, what, why, n]) =>
-        `<tr><td>${esc(step)}</td><td>${code(what)}</td><td>${esc(why)}</td><td>${n}</td></tr>`).join("") + "</tbody></table>");
-  }
+  // the running lock's rows [step, what, why, ×] for the panel: the app's bookkeeping marked, as a finished pass's are
+  const panelRows = rows => (rows || []).map(row => row.length > 4 ? row : [...row, row[1].startsWith(BOOK) ? "bookkeeping" : ""]);
 
-  const list = (key, steps, rows) => `<div class="csteps">${steps.map(row).join("")}${did(key, rows)}</div>`;
+  const askDid = (key, title) => `<button class="linkbtn" data-csdid="${esc(key)}" title="${esc(title)}">What it did</button>`;
 
   function running(key, lock) {                         // "" for a lock read from GitHub: a pass run by hand elsewhere
     const steps = (lock || {}).steps || [];
-    return steps.length ? list(key, steps, lock.did) : "";
+    if (!steps.length) return "";
+    opens[key] = {key, running: true, result: null, done: {steps, did: panelRows(lock.did), title: ""}};
+    return `<div class="csteps">${steps.map(row).join("")}<div class="csmore">${askDid(key, "Every step and what it did so far, in a panel")}</div></div>`;
   }
 
   const ran = done => !!done && (done.steps || []).length > 0;
-  const opens = {};                                     // "api#7": what its What it did opens, from its last draw
 
   // a finished pass's numbers: took (seconds, null when its start or end is not known), actions, done and skipped
   function numbers(done) {
@@ -60,11 +53,11 @@ const cardSteps = (() => {
   // {tone, words} for the panel's summary ("1 finding" amber), or null
   function oneLine(key, done, facts = "", result = null) {
     const f = numbers(done);
-    opens[key] = {key, done, result};
+    opens[key] = {key, running: false, done, result};
     const words = [`Reviewed${f.took === null ? "" : " in " + span(f.took)}`, f.skipped ? done.title : `${done.steps.length} steps`,
       f.actions ? actions(f.actions) : ""].filter(Boolean).join(" · ");
     return `<div class="csdone"><span class="csok">✓</span><span class="csline">${esc(words)}${facts ? `<span class="csrest"> · ${facts}</span>` : ""}</span>`
-      + `<button class="linkbtn" data-csdid="${esc(key)}" title="Every step and what it did, in a panel">What it did</button></div>`;
+      + `${askDid(key, "Every step and what it did, in a panel")}</div>`;
   }
 
   // done: {steps, title, did, startedAt, endedAt, head} of the PR's last pass here, or none: "" with none
@@ -87,12 +80,14 @@ const cardSteps = (() => {
     return moved;
   }
 
-  // a read draws the cards again: a fold stays as you left it; open(given): What it did's panel (ui/didpanel/), given
-  // {key, done, result} of the card's last draw
-  function bind(root, open) {
-    root.querySelectorAll("details[data-csfold]").forEach(d => d.ontoggle = () =>
-      d.open ? shown.add(d.dataset.csfold) : shown.delete(d.dataset.csfold));
-    root.querySelectorAll("[data-csdid]").forEach(b => b.onclick = () => opens[b.dataset.csdid] && open(opens[b.dataset.csdid]));
+  // a read draws the cards again; open(given): What it did's panel (ui/didpanel/), given {key, running, done, result} of
+  // the card's last draw; refresh(given): the open panel's same pass, drawn again with the new rows
+  function bind(root, open, refresh) {
+    root.querySelectorAll("[data-csdid]").forEach(b => {
+      const given = opens[b.dataset.csdid];
+      b.onclick = () => given && open(given);
+      if (given) refresh(given);
+    });
   }
 
   return {parts, segments, running, finished, line, numbers, says, mark, actions, code, follow, bind};

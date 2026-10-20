@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review's "How this review works" names its sources
+- **Added** The fold on a reviewed PR now has a step 3, "Sources". It names each reference repo the review fetched, at
+  its commit (for example "architecture at a1b2c3d"), and says the review reads sibling services for house style.
+- **Changed** A repo that failed to fetch shows "not fetched" with the reason, and the commit read instead. With no
+  reference repos set, the step says "no reference repos set". The steps after it move down: Code is 4, Verdict 7.
+
 ## v1.213.0 · 2026-10-20
 
 ### Start finds the repo a ticket's description names

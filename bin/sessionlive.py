@@ -135,7 +135,7 @@ def state_of(row: Dict[str, Any]) -> str:
 
 def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any]], going: List[Dict[str, Any]],
           now: datetime) -> Dict[str, str]:
-    """{text, title} of one session: its role, working or idle (or a prompt waiting in its window), what its line
+    """{text, title, name, doing, waits, on} of one session: its role, working or idle (or a prompt waiting in its window), what its line
     says it waits for or does and since when, and its runs. row: health.newest(); kept: kept_line(); going: runs()."""
     stamp = (kept or {}).get("at")
     parts = [role(name), state_of(row)]
@@ -150,7 +150,9 @@ def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any
              + (f"; waits for {kept['waits']} ({kept.get('on')})" if kept.get("waits") else "")
              if kept else "It set no line; this is what PR Watch reads"]
     title += [f"{one['what']}{SEP}{span}: {one['command']}" for one, span in zip(going, spans)]
-    return {"text": SEP.join(part for part in parts if part), "title": "\n".join(title)}
+    return {"text": SEP.join(part for part in parts if part), "title": "\n".join(title), "name": role(name),
+            "doing": str((kept or {}).get("doing") or ""), "waits": str((kept or {}).get("waits") or ""),
+            "on": str((kept or {}).get("on") or "")}
 
 
 def of(state_dir: str, session: Optional[str], name: Optional[str], found: Any,
@@ -173,7 +175,8 @@ def card(config: Dict[str, Any], repo: str, number: int, running: Optional[Dict[
     if not own.get("session") and not review:
         return []
     found = listed()
-    lines = [of(config["state_dir"], own.get("session"), own.get("name"), found, now),
+    fix = of(config["state_dir"], own.get("session"), own.get("name"), found, now)
+    lines = [fix and dict(fix, fix=True),
              of(config["state_dir"], review.get("session"), "Review", found, now) if review else None]
     return [one for one in lines if one]
 

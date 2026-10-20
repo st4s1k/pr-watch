@@ -50,7 +50,10 @@ def review(facts: Facts, record: Optional[Dict[str, Any]], gaps: Dict[str, str],
 def comments(facts: Facts, who: Dict[str, Any]) -> List[Item]:
     """Point 2: a teammate's thread still open, and each teammate who has yet to read your "not changed" reply."""
     found = []
-    if facts.get("comments"):
+    if facts.get("comments") and facts.get("local"):   # fixed and staged: only the push is left
+        found.append(item(2, "comments", f"{plural(facts['comments'], 'comment')} fixed, "
+                          f"{'waits' if facts['comments'] == 1 else 'wait'} for the push", who.get("pusher", YOU)))
+    elif facts.get("comments"):
         found.append(item(2, "comments", f"{plural(facts['comments'], 'comment')} open", who["fixer"]))
     for login in facts.get("readers") or []:
         found.append(item(2, "readers", f"Waits for {login} to read your reply", login, False))

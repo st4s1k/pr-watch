@@ -83,7 +83,19 @@ test('the tests job paused by you is left alone, gone too; under the header\'s P
 test('a stop before it started is settled by whoever started it', async () => {
   const w = watchWorld({ lines: [ago(5, 'stopping: x')], stopAt: 2 })
   assert.equal(await watch(w), 0)
-  assert.deepEqual([w.tasks, w.read('.watchdog-seen-runner')], [[], '1\n'])
+  assert.deepEqual([w.tasks, w.read('.watchdog-seen-runner')], [[], `${w.lines()[0]}\n`])
+})
+
+test('a handled trouble is remembered by its line: the same log split another way finds it once', async () => {
+  const failed = ago(5, '  release v1.80.0 failed (see x)')
+  const w = watchWorld({ lines: [ago(6, '  pushed abc1234 to main'), failed], stopAt: 4, files: { '.watchdog-seen-runner': `${failed}\n` } })
+  await watching(w, () => {
+    w.logLines = [ago(9, 'a'), ago(8, 'b'), ago(7, 'c'), ago(6, '  pushed abc1234 to main'), failed, ago(1, 'next item')]
+  })
+  assert.deepEqual([w.tasks, w.started], [[], []])
+  const old = watchWorld({ lines: [ago(6, 'x'), failed], stopAt: 2, files: { '.watchdog-seen-runner': '2\n' } })   // an older count
+  await watch(old)
+  assert.deepEqual([old.tasks, old.read('.watchdog-seen-runner')], [[], `${failed}\n`])
 })
 
 test('a failed release gets a doctor and is cut again, in its own lane and its own tmux session', async () => {

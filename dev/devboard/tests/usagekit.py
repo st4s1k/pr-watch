@@ -41,9 +41,11 @@ class UsageCase(unittest.TestCase):
         self.state = os.path.join(self.d, "state")
 
     def reading(self, week, reset, **more):
-        """What /usage says now, kept fresh beside usage.py: live() takes it without asking Anthropic."""
+        """What /usage says now, kept fresh beside usage.py: live() takes it without asking Anthropic. Stamped an hour
+        ahead: live() drops a reading over 5 min old, so a test stalled that long (a loaded or sleeping Mac) would find
+        none and the gate would let every build through (the auto test failed so once, 2026-10-20 04:10)."""
         write(os.path.join(self.d, "usage", "usage-live.json"), dict({
-            "at": self.now.isoformat(), "window": 10.0, "window_reset": (self.now + timedelta(hours=2)).isoformat(),
+            "at": (self.now + timedelta(hours=1)).isoformat(), "window": 10.0, "window_reset": (self.now + timedelta(hours=2)).isoformat(),
             "week": float(week), "week_reset": reset.isoformat()}, **more))
 
     def rule(self, **rule):

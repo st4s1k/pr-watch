@@ -22,7 +22,8 @@ Watch rebased the PR to 1778664: nothing moved its worktree or told it, and its 
 A push by anyone else moves it the same way (catch_up(), at each check, from the head the cards read): the story's own
 session pushed e1e208d over ebf11b6 on team-repo #107 (2026-10-19) and the PR's fix session stayed on 1d428fc, with
 no way to move (no git reset in its list). A worktree on a commit of GitHub's history of the branch moves; one with
-a commit of its own is left and told once for each head.
+a commit of its own is left and told once for each head. A head the worktree itself made (a commit, an amend or a rebase in its reflog) is the
+session's own push, though GitHub names your login: no base, no message.
 """
 import os
 import sys
@@ -185,6 +186,8 @@ def catch_up(config, repo, mine, now):
             if (seen.get(key) or {}).get("head") == new:                   # the same head as at the last check: a retarget, no push
                 continue
             files.write_json(seen_path, {**seen, key: {"head": new}})
+            if made_here(where, new):
+                continue                       # the session's own push: sessions push under your login
             env = identity(where, repo)
             outcome, detail = follow(where, branch, None, new, env, "the push to")
             told = files.read_tables(path)
@@ -201,6 +204,13 @@ def catch_up(config, repo, mine, now):
             prwatch.report(SOURCE, "warning", f"{repo_name} #{pr.get('number')}: the session's worktree did not follow "
                            f"the push: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                            state_dir=config["state_dir"])
+
+
+def made_here(where, sha):
+    """True when the worktree's HEAD was on `sha` by a commit, an amend or a rebase of the session (not by a reset,
+    which is how a move to someone else's head looks)."""
+    log = devhands.git(where, "reflog", "show", "--format=%H %gs", "HEAD").stdout.splitlines()
+    return any(line.startswith(sha) and not line.split(" ", 1)[1].startswith("reset:") for line in log)
 
 
 def identity(where, repo):

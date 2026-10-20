@@ -104,7 +104,7 @@ row, its name after its switch; every phone keeps the row.
   title, where (*"limits.ts:25"*, *"description"*) and a caret.
 - The title: a finding's own, which the review writes in up to 8 words (*"AC 3 not met: empty cap still
   refused"*); an older finding's first sentence; a comment's first line; a check's name and the test that failed
-  (*"build failed: TierUsageIT"*). A long one takes a second line, never cut with "…".
+  (*"build failed: TierUsageIT"*). A long one is cut to one line with "…"; open the row for the full text.
 - The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
   told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
   calls and the conflict; with none, no heading). A failing check that is not required is no one's: one closed fold,

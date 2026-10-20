@@ -5,7 +5,7 @@
 // key in pr.thread.owners), ref (what its row calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
 // check, check-soft, conflict), severity, title (part 4: a finding's own, at most 8 words, pr-review writes one, else
 // its problem's first sentence; a comment's first line; a check's name and the failing test its pass named, as "build
-// failed: TierUsageIT"; the row wraps it, never cut with "…"), fresh (new since the last review), where, call (it
+// failed: TierUsageIT"; the row cuts it to one line with "…"; the opened item holds the full text), fresh (new since the last review), where, call (it
 // waits for your call), word (a settled one: what settled it), item (the finding, thread or check itself)}. KINDS lists
 // them in the card's order: the review's findings (critical first, ui/findings/) while no review runs, the teammates'
 // comments (ui/teamcomments/), the changes the ticket's session handed the fix session (pr.handed, bin/handed/: h1,

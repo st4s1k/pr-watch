@@ -1,7 +1,7 @@
 /* My PRs' Open part (ui/mineopen/mineopen.js): the open items by owner, one row each. The accepted values:
    mockups/mycard-rival, extra.css: .rv-group (a group, its coloured left edge), .rv-gh (its name and state),
    .rv-item (a row: mark, ref, title, where, the opener), .rv-mk (the marks), .rv-more (the settled line)
-   (specs/mycard-owners-accepted.png). A long title wraps under itself, the row's other parts on its first line
+   (specs/mycard-owners-accepted.png). A long title is cut to one line with "…", beside the row's other parts
    (part 4). The opener is the one caret of every fold (ui/caret/), in blue. Below 560 px
    where goes under the title (specs/mycard-owners.md, part 3's phone). Flat
    selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
@@ -30,7 +30,7 @@
   .momk.conflict { transform: rotate(45deg); border-radius: 1.5px; box-shadow: inset 0 0 0 1.5px var(--red); }
   .moref { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .motext { display: flex; align-items: baseline; min-width: 0; color: var(--title); font-weight: 550; }
-  .motitle { min-width: 0; overflow-wrap: anywhere; }   /* wraps under itself, never cut with "…" (part 4) */
+  .motitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* one line, cut with "…" at the row's width: the opened item holds the full text */
   .mosev { flex: none; color: var(--muted); font-size: 11.5px; font-weight: 600; margin-right: 6px; }   /* in words, not by colour alone */
   .monew { flex: none; color: var(--blue); font-size: 11.5px; font-weight: 700; margin-right: 6px; }
   .mowhere, .moclock { color: var(--muted); font-size: 12.5px; white-space: nowrap; }

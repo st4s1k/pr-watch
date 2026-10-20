@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An open item on a My PRs card shows its text once
+
+- **Changed** An open item's row on a My PRs card is now one line, cut with "…" at the row's width. Before, a long
+  teammate's comment filled the row and showed again when you opened it. Open the row to read the full text, once.
+
 ## v1.209.4 · 2026-10-20
 
 ### localreview.py read reads the session's worktree after a later "read again"

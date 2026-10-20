@@ -66,9 +66,9 @@ def main():
             with open(answer_file + ".sid", "w") as f:
                 f.write(sid + "\n")
         if event.get("type") == "system" and event.get("subtype") == "init":
-            for part in ("model", "effort"):                            # <answer file>.model, .effort: what "default"
+            for part in ("model", "effort", "apiKeySource"):                            # <answer file>.model, .effort: what "default"
                 if event.get(part) not in (None, ""):                   # runs on, at what effort
-                    with open(answer_file + "." + part, "w") as f:
+                    with open(answer_file + "." + part.lower(), "w") as f:
                         f.write(str(event[part]) + "\n")
         if event.get("type") == "assistant":
             for block in (event.get("message") or {}).get("content") or []:

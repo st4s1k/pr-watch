@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.212.0 · 2026-10-20
 
 ### A ticket's states are drawn in the docs, and PR Watch logs the moves it would refuse
 - **Added** Nothing changes on your screen. The docs have a new page, `A ticket's states`, in `docs/how-it-works/ticket-states/`.

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sys
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import actions, lockqa, steps as passsteps, stepsfile  # noqa: E402
@@ -30,12 +30,13 @@ def utc_time(moment: Optional[datetime] = None) -> str:
 
 
 def running_body(current: Optional[int], detail: str, waiting: str, skips: passsteps.Skips, plan: lockqa.Plan,
-                 workflows: str, minutes: Optional[int] = None) -> str:
+                 workflows: str, minutes: Optional[int] = None,
+                 sources: Optional[Sequence[Dict[str, Any]]] = None) -> str:
     """The lock while the pass runs: the line of words and the stepper (`minutes`: since the pass began, None when not
-    known), the fold of the questions so far (`plan`: lockqa.load()), the workflows' tables (workflows.py), and when it
-    was updated."""
+    known), the fold of the questions so far (`plan`: lockqa.load(); `sources`: refs.status(), for its step 3), the
+    workflows' tables (workflows.py), and when it was updated."""
     body = passsteps.headline(current, detail, waiting, skips, minutes)
-    checking = lockqa.checked_fold(plan, True) if current is not None else ""
+    checking = lockqa.checked_fold(plan, True, sources) if current is not None else ""
     body += f"\n\n{checking}" if checking else ""
     if workflows:
         name = REVIEW_STEPS[current - 1][0] if current is not None else "Current step"
@@ -59,12 +60,13 @@ def final_steps(status: str, transcript: Optional[str]) -> Tuple[Dict[int, List[
 
 
 def final_body(status: str, moment: datetime, steps: Steps, began: Mapping[int, int], head: Optional[str] = None,
-               comments: Optional[int] = None) -> str:
+               comments: Optional[int] = None, sources: Optional[Sequence[Dict[str, Any]]] = None) -> str:
     """One line and the stepper (`head`: the commit reviewed; `comments`: the review's open comments; each left out
-    when not known), then the closed fold of what the review checked (lockqa.py), none without questions."""
+    when not known), then the closed fold of what the review checked (lockqa.py; `sources`: refs.status()), none
+    without questions."""
     gone = passsteps.final_skips(steps, began, passsteps.skipped(status))
     top = passsteps.finished_head(head, comments, gone, utc_time(moment))
-    checked = lockqa.checked_fold(lockqa.load(status), False)
+    checked = lockqa.checked_fold(lockqa.load(status), False, sources)
     return f"{top}\n\n{checked}" if checked else top
 
 

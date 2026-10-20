@@ -18,16 +18,39 @@ USAGE = ("usage: review-plan.py ask <status-file> <source> <question>\n"
          "       review-plan.py answer <status-file> <n> yes|no <answer> [<comment link>]\n"
          "       review-plan.py searched <status-file> <files> <lines> <found> [<earlier comments, one line>]\n"
          "       review-plan.py limit <status-file> <what was not checked>")
-HOW = """<details><summary>How this review works</summary>
+HOW_BEFORE = """<details><summary>How this review works</summary>
 
 1. **Lock** · holds the merge while the review runs.
-2. **Ticket** · reads the story and its acceptance criteria, and writes the questions this change must answer.
-3. **Code** · reads every changed file at the PR head, and adds the questions the change itself raises.
-4. **Find** · answers each question from the code, searches the rest for anything else, and tries to disprove every problem before saying it.
-5. **Comments** · posts one comment per problem, on its line, with a fix.
-6. **Verdict** · approves or asks for changes, says what it did not check, and takes the lock off.
+2. **Ticket** · reads the story and its acceptance criteria, and writes the questions this change must answer."""
+HOW_AFTER = """4. **Code** · reads every changed file at the PR head, and adds the questions the change itself raises.
+5. **Find** · answers each question from the code, searches the rest for anything else, and tries to disprove every problem before saying it.
+6. **Comments** · posts one comment per problem, on its line, with a fix.
+7. **Verdict** · approves or asks for changes, says what it did not check, and takes the lock off.
 
 </details>"""
+SOURCES_USE = ("and reads their decision records, contracts and library code wherever the change touches them; "
+               "sibling services for house style.")
+
+
+def source_words(repo: Dict[str, Any]) -> str:
+    """One reference repo as this pass's sync recorded it (refs.status()): "architecture at a1b2c3d", or
+    "architecture: not fetched, <why> (reads a1b2c3d)" when the last fetch failed."""
+    name, sha = plain(repo.get("name") or ""), (repo.get("sha") or "")[:7]
+    if repo.get("error"):
+        return f"{name}: not fetched, {plain(repo['error'])}" + (f" (reads {sha})" if sha else "")
+    return f"{name} at {sha}" if sha else f"{name}: not fetched"
+
+
+def sources_step(repos: Optional[Sequence[Dict[str, Any]]]) -> str:
+    """Step 3 of "How this review works": the reference repos with the commits read, the sibling services."""
+    if not repos:
+        return "3. **Sources** \u00b7 no reference repos set; reads sibling services for house style."
+    return (f"3. **Sources** \u00b7 fetches the reference repos at their latest main ({', '.join(map(source_words, repos))}) "
+            + SOURCES_USE)
+
+
+def how(repos: Optional[Sequence[Dict[str, Any]]]) -> str:
+    return "\n".join([HOW_BEFORE, sources_step(repos), HOW_AFTER])
 
 
 def plain(text: Any) -> str:
@@ -109,9 +132,9 @@ def search_part(search: Dict[str, Any]) -> str:
     return "#### Searched broadly\n\n" + line + (f"\n{search['earlier']}" if search.get("earlier") else "")
 
 
-def checked_fold(plan: Plan, running: bool) -> str:
+def checked_fold(plan: Plan, running: bool, sources: Optional[Sequence[Dict[str, Any]]] = None) -> str:
     """The fold "What the review checked" ("is checking" while it runs), "" when the plan has no question, no search
-    and no limit. Closed; the nested "How this review works" last."""
+    and no limit. Closed; the nested "How this review works" last, its step 3 naming `sources` (refs.status())."""
     questions, search, limits = plan.get("questions") or [], plan.get("searched") or {}, plan.get("limits") or []
     if not (questions or search or limits):
         return ""
@@ -125,7 +148,7 @@ def checked_fold(plan: Plan, running: bool) -> str:
     inner = [questions_part(questions, running)] if questions else []
     inner += [search_part(search)] if search else []
     inner += ["#### Not checked\n\n" + "\n".join(f"⚪ {line}" for line in limits)] if limits else []
-    return fold(title, "\n\n".join(inner + [HOW]))
+    return fold(title, "\n\n".join(inner + [how(sources)]))
 
 
 def command(argv: Sequence[str]) -> Tuple[int, str]:

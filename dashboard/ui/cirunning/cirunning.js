@@ -49,5 +49,5 @@ const ciRunning = (() => {
     "Merge off, approved": of(null, check("test")),
     "two checks": of({kind: "checks", text: "waits for test, polaris (running since 17:24)"}, check("test"), check("polaris")),
     "a long name": of(null, check("integration-tests-against-the-staging-database-with-seed-data")),
-  }}), {over, waits, sentence, lines});
+  }}), {over, runs, waits, sentence, lines});
 })();

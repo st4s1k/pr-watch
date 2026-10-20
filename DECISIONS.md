@@ -1668,14 +1668,14 @@ shipped is in `CHANGELOG.md`.
   raised to 1059398.
   Why: the review of part 5 found #194's row "2 findings" in red, "waits for API-7", under the sentence "Your move:
   the check build failed"; the accepted picture shows it amber, "Your move · 1 failing check", "API-7 on 2 items".
-- **A My PRs card says "Ready." only when nothing is left; else "Not ready:" and each missing point with who must
-  act.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
+- **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it
   builds on merged; (5) no question open to anyone (no source yet: the wait mark is point 4; "Questions for others"
   adds its own); (6) every required check green, not behind main, no conflict; (7) nothing waits for your call. The
-  card's first line says "Ready." in green, then "· waits for an approval" while it has none; else "Not ready:" and
-  each missing point, in a few words, with its owner. The closed row and the menu-bar panel say "ready" or the first
+  opened card's first part says "Ready" in green or "Not ready" in amber, then one row per point and an Approval
+  row: its name, mark (green dot done, amber spinner while a required check runs, amber dot to act, grey ring
+  waiting), words and owner; the sentence beside it says only what the rows do not. The closed row and the menu-bar panel say "ready" or the first
   missing point. A point a session owns names that session ("Fixing #107"), never "Your move": the session told is
   the owner of the findings, comments, criteria, failing checks and conflict, a session on a check wins for that
   check, PR Watch owns a rebase while Auto-rebase is on; "you" only when no session is on it. An approval is not a
@@ -1686,6 +1686,8 @@ shipped is in `CHANGELOG.md`.
   move'". The plan said to also stop the check being "yours" whenever the session told is on any item of the PR; the
   accepted picture (`specs/mycard-owners-accepted.png`, #194) keeps the check yours with a session on the findings
   only, so a check is not yours when the readiness names a session as the owner of the first missing point.
+  Checklist: the maintainer, 2026-10-20, on #109: "plain text looks unfinished, not... neat", then "me too s3"
+  (`mockups/ready-lines`, S3). The checklist's code and styles grew the page: `dashboard_bytes` raised to 1124218.
   The page's always-loaded code grew by the part (`ui/mineready/`) and the tour's example: `dashboard_bytes` raised
   to 1095065.
 - **A PR of yours built on another open PR is quiet when that PR moves: grey "Base moved", red only on a

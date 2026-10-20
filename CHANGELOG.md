@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A retarget no longer writes a guard base or tells a worktree it moved
+
+- **Fixed** A fix session's push is no longer refused after PR Watch retargets its PR to main. The check took the
+  unchanged head for a push by someone else, wrote a guard base and told the session "is now at …".
+- **Fixed** The check now keeps the head it read for each PR (`fixmove-seen.json`). A head it read before moves
+  nothing, writes no base and sends no message.
+
 ## v1.212.1 · 2026-10-20
 
 ### Solve's handed rebase of a stacked PR starts from the merged PR's old head

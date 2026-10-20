@@ -35,6 +35,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import closedpr  # noqa: E402
 import devhands  # noqa: E402
+import devend  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 import prwatch  # noqa: E402
@@ -73,7 +74,8 @@ def stuck(config, repo_name, pr, story_session):
     if told.get("status") in messenger.MISSED and told.get("session") != story_session:
         return f"stuck:send:{told.get('at')}", "a message to its session did not go"
     kept = devstart.of_ticket(config, repo_name, number, selfreview.read(config, repo_name, number))
-    if kept.get("fix") and kept.get("state") == "ended" and not kept.get("done") and not current:
+    if kept.get("fix") and kept.get("state") == "ended" and not kept.get("done") and not current \
+            and devend.left(config, [(repo_name, number, selfreview.read(config, repo_name, number) or {})]):
         return f"stuck:fixer:{kept.get('at')}", "its fix session is gone"
     result = rebase.results(prwatch.HOST, config, repo_name).get(number)
     if (rebase.result_card(result, pr.get("head")) or {}).get("state") == "skipped":

@@ -192,6 +192,41 @@ class Skipped(Base):
                          (199, "skipped", "conflicts", "not rebased: conflicts with main in app.txt"))
 
 
+class HeldByItsFixSession(Base):
+    """The PR's fix session (bin/devhands.py's worktree) holds a commit GitHub lacks."""
+
+    def feature(self):
+        return {"app.txt": "one\ntwo-pr\nthree\n"}
+
+    def worktree(self, base, text):
+        """A fix session's worktree of #199 on `base` with one unpushed commit that settles the conflict."""
+        self.clone()
+        clone = os.path.join(self.kit.state_dir, "checkouts", "api")
+        place = os.path.join(self.kit.state_dir, "checkouts", ".dev", "api-199")
+        git(clone, "fetch", "-q", "origin")
+        git(clone, "worktree", "add", "-q", "--detach", place, base)
+        with open(os.path.join(place, "app.txt"), "w") as out:
+            out.write(text)
+        git(place, "commit", "-q", "-am", "my change")
+
+    def test_a_pr_whose_move_waits_unpushed_in_its_worktree_is_not_rebased_handed_or_told(self):
+        main = self.commit({"app.txt": "one\ntwo-main\nthree\n"}, "Main's two")
+        self.worktree(main, "one\ntwo-main\ntwo-pr\nthree\n")
+        done = []
+        self.kit.on("rebase.done", lambda *args: done.append(args))
+        said = api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: None)
+        kept = api.results(self.kit, self.config, "api")[199]
+        self.assertEqual((said, done, self.kit.reported, self.remote_head()), ([], [], [], self.head))
+        self.assertEqual((kept["state"], kept["why"], kept["text"]), ("skipped", "waits", "waits for its push"))
+
+    def test_a_worktree_fix_on_the_old_base_does_not_hold_the_conflict(self):
+        self.commit({"app.txt": "one\ntwo-main\nthree\n"}, "Main's two")
+        self.worktree(git(self.work, "rev-parse", "main^"), "one\ntwo-pr\nthree\nfour\n")
+        api.run_repo(self.kit, self.config, API, self.mine(), lambda *args: None)
+        kept = api.results(self.kit, self.config, "api")[199]
+        self.assertEqual((kept["state"], kept["why"]), ("skipped", "conflicts"))
+
+
 class RebaseNow(Base):
     """Rebase now's dialog: what it would do, read from GitHub now; never a PR whose private review runs."""
 

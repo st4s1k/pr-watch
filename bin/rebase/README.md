@@ -7,6 +7,7 @@ PR, and each open PR trial-merged into main so that only one in conflict gets a 
 - `auto.py`: Auto-rebase's switch and one repo's turn at the watcher's check; one run at a time on this Mac.
 - `steps.py`: one PR's rebase, step by step, in a worktree of pr-watch's clone: your checkout, someone else's
   commits, the rebase, the repo's check, the push with lease, the comment, the private review (the top's).
+- `held.py`: a PR whose fix session holds the move unpushed in its worktree is left alone until its push.
 - `outcome.py`: what became of a PR at a turn: tried already, on main already, its result kept and said.
 - `results.py`: what Auto-rebase last did to each PR, and pr-watch's own pushes of it.
 - `stack.py`: the PRs of yours built on one it pushed, moved after it with `git rebase --onto`.

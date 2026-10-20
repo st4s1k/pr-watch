@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Auto-rebase waits for a fix session's unpushed move
+
+- **Fixed** A PR whose fix session already holds the move to the new base, not yet pushed, is no longer rebased again.
+  Before, Auto-rebase hit conflicts the session had settled, said "yours to do" and handed the same move twice. Now
+  the card says "waits for its push", and nothing is handed or told. After the push it looks again as usual.
+
 ## v1.215.3 · 2026-10-20
 
 ### A running review's card opens "What it did" in the panel

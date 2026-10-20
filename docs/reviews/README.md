@@ -32,7 +32,7 @@ code: `bin/guard/` (its README).
 pr-fix's session also runs only a list of commands fixed at its start, as a review does, so nothing waits on a prompt.
 The list holds the build and test commands of its repos, read from their build files: `./mvnw`, `mvn`, `./gradlew`,
 `npm test`, `make`, `go test` and the like. Never a step that deploys, publishes or releases. It holds git's reads,
-`git add`, `git commit --amend` and the push with a lease. It holds gh's reads of the PR, and its description and push
+`git add`, `git rm`, `git mv`, `git commit --amend` and the push with a lease. It holds gh's reads of the PR, and its description and push
 note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `not-mine`, `reply`, `comment`, `claim`,
 `unclaim`, `post-replies` and `report`. PR Watch's own commands read and resolve the threads, and the ticket is
 printed by its fetch. Only pr-fix, check-reference and writing-std load as skills. A command it needs and is refused,

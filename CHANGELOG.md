@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session can delete and move files
+
+- **Fixed** A fix session can now remove and move files. `git rm` and `git mv` are on its list, next to `git add`. Before, `git rm` was refused in don't-ask mode, so a teammate's request to delete a test class could not be done.
+
 ## v1.215.9 · 2026-10-21
 
 ### A fix session has Open terminal on its card again

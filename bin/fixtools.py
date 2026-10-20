@@ -30,7 +30,7 @@ CHECK = "~/.claude/skills/writing-std/check.py"        # writing-std's check of 
 # git's writes, whole rules: the fixes staged, folded into the PR's one commit, and pushed with a lease (the guard keeps
 # the push on origin, to the session's own branch). Never a rule ending in ":*": Claude Code reads that as the old
 # literal prefix, with no wildcard, and refused the push (Claude Code 2.1.296)
-GIT = ("git add *", "git commit --amend", "git commit --amend *", "git push --force-with-lease=*")
+GIT = ("git add *", "git rm *", "git mv *", "git commit --amend", "git commit --amend *", "git push --force-with-lease=*")
 # gh: the PR and its runs read, its description and the push note from a file; no gh api: PR Watch's own commands
 # read and resolve its threads (SCRIPTS)
 GH = ("gh pr view *", "gh pr diff *", "gh pr checks *", "gh run view *", "gh pr edit * --body-file *",

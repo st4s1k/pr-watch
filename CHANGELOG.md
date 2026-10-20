@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card names its open points in order
+
+- **Added** The line at the top of a My PRs card names every open point in the checklist's order, for example
+  "Waits for #109 to merge, then a teammate's approval". The Merge step names the first one, "after #109", then
+  "an approval" once #109 has merged.
+- **Changed** While a card is "Not ready", its Merge step is amber, not blue. Blue stays for a step that runs.
+- **Fixed** A step's text under Review, Fix, Push and Merge is no longer cut with "…". It wraps to a second line.
+
 ## v1.215.14 · 2026-10-21
 
 ### A review may make a ticket's folder in tickets_dir

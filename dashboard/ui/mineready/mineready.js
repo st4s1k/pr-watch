@@ -12,9 +12,20 @@
 const mineReady = (() => {
   const OWN_LINE = ["reviewing", "unreviewed"];        // their states say it themselves: the queue, the run (ui/minerow/)
   const first = pr => ((pr.ready || {}).missing || [])[0] || null;
-  const approval = r => r.approval ? "" : " · waits for an approval";
-
   const bare = m => m.say.endsWith(` · ${m.owner}`) ? m.say.slice(0, -(m.owner.length + 3)) : m.say;   // the words without their owner
+  const APPROVAL = {kind: "approval", say: "a teammate's approval", short: "an approval", owner: "teammate"};
+  const SHORT = {base: m => `after ${m.owner}`};          // Merge's label for a point, by kind; else its words
+  function points(pr) {                                 // the open points in the checklist's order, then the approval: the one source of the header and Merge's label; null while the server has not said
+    const r = pr.ready;
+    if (!r) return null;
+    const open = [...r.missing].sort((a, b) => a.point - b.point).map(m => Object.assign({short: (SHORT[m.kind] || bare)(m)}, m));
+    return r.approval ? open : [...open, APPROVAL];
+  }
+  function header(pr, when) {                           // "Waits for #109 to merge, then a teammate's approval"
+    const [one, ...more] = points(pr);
+    const head = one.kind === "approval" ? `Waits for ${one.say}` : one.kind === "running" && ciRunning.waits(pr, when) || one.say;
+    return [head, ...more.map(m => bare(m).replace(/^Waits for /, ""))].join(", then ");
+  }
   const POINTS = [[1, "Review", "nothing open"], [2, "Comments", "none open"], [3, "Criteria", "all met"], [4, "Waits", "nothing"],
     [5, "Questions", "none open"], [6, "Checks", "all green"], [7, "Your call", "nothing"]];   // ready.py's order; its words while the point holds
   const MARK = {running: "run", reviewing: "run", wait: "wait", base: "wait", readers: "wait"};   // the rest: someone must act
@@ -43,11 +54,11 @@ const mineReady = (() => {
       + `<div class="mrgrid">${rows.join("")}</div></div>`;
   }
   function row(pr, when) {                              // plain text: the closed row's line, or ""
-    const r = pr.ready, one = first(pr);
+    const r = pr.ready;
     if (!r) return "";
-    if (r.ready) return `ready${approval(r)}`;
-    if (OWN_LINE.includes(one.kind)) return "";
-    return one.kind === "running" && ciRunning.waits(pr, when) || one.say;
+    if (r.ready && r.approval) return "ready";
+    if (OWN_LINE.includes(points(pr)[0].kind)) return "";
+    return header(pr, when);
   }
   const yours = pr => !first(pr) || pr.ready.missing.some(m => m.owner === "you");   // one point is yours, or nothing is missing
   const owned = pr => yours(pr) ? null : first(pr);    // all the points are a session's or someone else's: the first, else null
@@ -61,5 +72,5 @@ const mineReady = (() => {
       "1 comment open · Fixing #107", "Conflicts with main · Fixing #107")}}},
     "a check runs, no approval": {pr: {ready: {ready: false, approval: false, missing: [{point: 6, kind: "running",
       say: "test running", owner: "GitHub"}]}, ci: {runningChecks: [{name: "test", required: true, since: "2026-10-20T20:23:00Z"}]}}},
-  }}), {line, row, yours, owned});
+  }}), {line, row, yours, owned, points});
 })();

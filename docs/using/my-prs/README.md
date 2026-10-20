@@ -77,6 +77,9 @@ row, its name after its switch; every phone keeps the row.
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead. On a
   phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
+  A step's fact is never cut with "…": it wraps. While the card is **Not ready**, **Merge** is amber and names the
+  first open point (*"after #109"*, then *"an approval"* once #109 has merged); the line at the card's top names every
+  open point in the checklist's order (*"Waits for #109 to merge, then a teammate's approval"*).
 - **Open** and **Settled** span the card and have no name beside them; both are left out when empty.
   - **Open · nothing that blocks** (or *"2 that block"*): every open item, one row each, grouped by who has it
     (below); a failing check that is not required is a grey ✕ row at the end, and does not count as blocking.

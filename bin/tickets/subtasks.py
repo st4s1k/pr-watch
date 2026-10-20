@@ -119,7 +119,8 @@ def take_next(host: Host, config: dict, state_dir: str, story: str, record: dict
             dropped += [(key, said)] if key in waiting else []
             continue
         try:
-            repo, because = pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
+            repo, because = pick.pick(watched, row, rows, found, clonefiles.lister(state_dir),
+                                       pick.full_names(config))
         except ValueError as failure:
             dropped += [(key, str(failure))] if key in waiting else []
             continue

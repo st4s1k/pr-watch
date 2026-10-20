@@ -182,7 +182,7 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
     watched = [repo["name"] for repo in config.get("repos") or []]
     try:
         repo, why = (held["repo"], held.get("why") or "") if again and held.get("repo") in watched else \
-            pick.pick(watched, row, rows, found, clonefiles.lister(state_dir))
+            pick.pick(watched, row, rows, found, clonefiles.lister(state_dir), pick.full_names(config))
     except ValueError as failure:
         return 409, no(str(failure))
     told = {name: held[name] for name in ("build", "builtFor", "moved", "from", "after", "afterPr", "autoResumed")

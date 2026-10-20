@@ -131,7 +131,8 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: starting
     try:
         lead = left[0] if left else row                   # a story's repo: its subtasks' PRs and branches
         repo = held["repo"] if held.get("repo") in watched else \
-            pick.pick(watched, lead, rows, found, clonefiles.lister(state_dir))[0]
+            pick.pick(watched, lead, rows, found, clonefiles.lister(state_dir),
+                                 pick.full_names(config))[0]
     except ValueError as failure:
         return 409, {"ok": False, "message": str(failure)}
     claimed, _ = claims.claim(state_dir, key, BY, now)

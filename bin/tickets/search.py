@@ -22,8 +22,9 @@ CHUNK = 100                                            # tickets per FAMILY sear
 SUBTASKS = "parent = {key} ORDER BY Rank ASC"          # one story's subtasks
 SEARCH = "/rest/api/3/search/jql"
 PAGE = 100                                             # issues per page: Jira's most
+DESCRIPTION = 20000                                    # letters of a description kept
 PAGES = 50                                             # 5,000 tickets, Done ones too: a hard limit, years of work
-BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks", "components")
+BASE = ("summary", "status", "issuetype", "priority", "parent", "issuelinks", "components", "description")
 BLOCKED_BY = "is blocked by"                           # Jira's Blocks link, read from the blocked ticket
 DEPENDS_ON = "depends on"                              # Jira's Depends link, read from the ticket that depends
 DONE = "done"                                          # a status category: the work is over
@@ -126,10 +127,24 @@ def linked(links: list, side: str, words: str) -> list:
             and category(link[issue].get("fields") or {}) != DONE]
 
 
+def flat_text(node) -> str:
+    """The words and links of a Jira description (a document of nested nodes, or plain text), in one string: every
+    "text", "url" and "href" in it. Start's pick of a repo reads it (pick.py)."""
+    if isinstance(node, str):
+        return node
+    if isinstance(node, list):
+        return " ".join(filter(None, map(flat_text, node)))
+    if not isinstance(node, dict):
+        return ""
+    own = [node[name] for name in ("text", "url", "href") if isinstance(node.get(name), str)]
+    return " ".join(own + [flat_text(node.get(name)) for name in ("attrs", "marks", "content")])
+
+
 def row(issue: dict, site: str, ids: dict) -> dict:
     """One ticket's facts: {key, title, url, status, category (Jira's status category: new, indeterminate, done), type,
     subtask (its type is a subtask's), priority, parent ({key, title} or None), points (or None), sprint (sprint()),
-    past (past()), blockedBy, dependsOn, components (their names: Start's pick of a repo, pick.py)}."""
+    past (past()), blockedBy, dependsOn, components (their names), description (flat_text(); both for Start's pick of
+    a repo, pick.py)}."""
     fields, key = issue.get("fields") or {}, issue["key"]
     status, parent = fields.get("status") or {}, fields.get("parent")
     return {"key": key, "title": fields.get("summary") or "", "url": f"{site}/browse/{key}",
@@ -145,7 +160,8 @@ def row(issue: dict, site: str, ids: dict) -> dict:
             "blockedBy": blocked_by(fields.get("issuelinks") or []),
             "dependsOn": depends_on(fields.get("issuelinks") or []),
             "components": [one["name"] for one in fields.get("components") or [] if isinstance(one, dict)
-                           and one.get("name")]}
+                           and one.get("name")],
+            "description": flat_text(fields.get("description")).strip()[:DESCRIPTION]}
 
 
 def stories(rows: list) -> list:

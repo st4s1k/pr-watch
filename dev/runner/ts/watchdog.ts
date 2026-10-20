@@ -40,8 +40,17 @@ export type WatchWorld = ControlWorld & DoctorWorld & {
   again(): void                                     // the watchdog started again on the new files, in its own pane
 }
 
-const seenFile = (l: Lane) => `.watchdog-seen-${l.key}`   // how many of the lane's own lines the watchdog handled
-const seen = (w: WatchWorld, l: Lane) => Number(w.read(seenFile(l)).trim()) || 0
+const seenFile = (l: Lane) => `.watchdog-seen-${l.key}`   // the last of the lane's own lines the watchdog handled
+// Where to look on in <lines>: just after the saved line, found by its words, so a board change to how the lanes are
+// split moves nothing. Nothing saved is 0; a line no longer there, or a count saved by an older watchdog, is a count.
+function seen(w: WatchWorld, l: Lane, lines: string[]): number {
+  const saved = w.read(seenFile(l)).replace(/\n$/, '')
+  if (/^\d*$/.test(saved)) return Number(saved) || 0
+  const at = lines.lastIndexOf(saved)
+  return at < 0 ? lines.length : at + 1
+}
+// Handled up to <upto> lines: save the last of them (its time and words)
+const mark = (w: WatchWorld, l: Lane, lines: string[], upto: number) => w.write(seenFile(l), `${lines[upto - 1] ?? '0'}\n`)
 
 // The lane started again: a runner (a build first, when one was being shipped), else its loop
 function startLane(w: WatchWorld, l: Lane, first = '') {
@@ -63,13 +72,13 @@ const after = (cure: Cure, then: string) => (cure.how === 'done' ? `${cure.words
 
 // A release that failed: one doctor, then cut again
 async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
-  const r = releaseIn(k.lines, seen(w, l))
+  const r = releaseIn(k.lines, seen(w, l, k.lines))
   if (!r) return false
-  w.write(seenFile(l), `${r.n + 1}\n`)
+  mark(w, l, k.lines, r.n + 1)
   const what = `release ${r.version} failed`
   const cure = await doctor(w, l, what, `${l.name}'s release ${r.version} failed ("${said(r.line).trim()}"). Find why ` +
     'and fix its cause; the watchdog cuts it again after you (run-queue.sh release), so do not cut it yourself')
-  if (cure.how === 'again') w.write(seenFile(l), `${r.n}\n`)
+  if (cure.how === 'again') mark(w, l, k.lines, r.n)
   if (cure.how !== 'done') return true
   const busy = w.has(CUT)
   if (!busy) w.start(CUT, `LANE=${l.key === 'bugs' ? 'bugs' : ''} ${w.t}/run-queue.sh release`)   // its line in its lane's
@@ -79,12 +88,12 @@ async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
 
 // A runner that stopped with a word of its own: one doctor, then it starts again; one gone with no word starts again
 async function down(w: WatchWorld, l: Lane, k: Look, wasUp: boolean): Promise<boolean> {
-  const stop = l.runner ? stopIn(k.lines, seen(w, l)) : null
+  const stop = l.runner ? stopIn(k.lines, seen(w, l, k.lines)) : null
   if (stop) {
-    w.write(seenFile(l), `${stop.n + 1}\n`)
+    mark(w, l, k.lines, stop.n + 1)
     const what = `stopped (${said(stop.line).trim()})`
     const cure = await doctor(w, l, what, `${l.name} stopped; its last word: "${said(stop.line).trim()}"`)
-    if (cure.how === 'again') w.write(seenFile(l), `${stop.n}\n`)
+    if (cure.how === 'again') mark(w, l, k.lines, stop.n)
     if (cure.how !== 'done') return true
     startLane(w, l, cure.sha)
     w.say(`watchdog: ${l.name} ${what}: ${after(cure, `started again${cure.sha ? `, ${cure.sha.slice(0, 7)} first` : ''}`)}`)
@@ -209,7 +218,8 @@ export async function watch(w: WatchWorld): Promise<number> {
   const code = w.code()
   const log = laneLines(w.lines())
   for (const l of LANES) {                          // what went wrong before it first started is settled by whoever
-    if (!w.there(seenFile(l))) w.write(seenFile(l), `${log[l.key]?.length ?? 0}\n`)   // started it
+    const mine = log[l.key] ?? []                   // started it; a count saved before is made a line, once
+    if (!w.there(seenFile(l)) || /^\d+\n?$/.test(w.read(seenFile(l)))) mark(w, l, mine, w.there(seenFile(l)) ? seen(w, l, mine) : mine.length)
   }
   for (;;) {
     w.sleep(LOOK)

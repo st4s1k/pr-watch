@@ -64,7 +64,7 @@ running for a runner) or stuck (the same rule, `lanehang.ts`); the line goes whe
 2026-10-08: "yes, queue it"). A doctor has no usage gate: the account's limit only, then again once it resets, not counted; at most 30 min
 later, since the watchdog looks at no lane while it waits.
 What went wrong before the watchdog first started, or while `unwatch` had it off, is settled by whoever started it
-(`state/.watchdog-seen-<lane>`, gone at `unwatch`). After the dev board's Stop nothing starts again.
+(`state/.watchdog-seen-<lane>` holds the last handled line itself, so a change in how the board splits the lanes finds nothing twice; gone at `unwatch`). After the dev board's Stop nothing starts again.
 
 ## The doctor
 

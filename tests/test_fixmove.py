@@ -250,8 +250,23 @@ class Move(unittest.TestCase):
         self.assertEqual(len(self.said()), 1)
         self.assertIn("left as it is: it has commits not on GitHub", self.said()[0])
 
-    def test_a_worktree_already_on_the_head_or_none_at_all_is_not_told(self):
+    def test_a_worktree_on_the_newest_commit_while_the_cards_hold_the_older_head_gets_no_warning_and_no_message(self):
+        git(self.where, "reset", "--quiet", "--hard", self.new)
         self.catch_up(self.old)
+        self.assertEqual(self.head(), self.new)
+        self.assertEqual(self.said(), [])
+        self.assertFalse(os.path.exists(os.path.join(self.config["state_dir"], fixmove.TOLD)))
+
+    def test_a_worktree_rebased_by_hand_to_the_same_patch_moves_to_the_head_instead_of_being_left(self):
+        git(self.where, "reset", "--quiet", "--hard", self.new)
+        git(self.where, "commit", "--quiet", "--amend", "-m", "the change, by hand")
+        self.catch_up(self.new)
+        self.assertEqual(self.head(), self.new)
+        self.assertNotIn("left as it is", "".join(self.said()))
+
+    def test_a_worktree_already_on_the_head_or_none_at_all_is_not_told(self):
+        git(self.where, "reset", "--quiet", "--hard", self.new)
+        self.catch_up(self.new)
         shutil.rmtree(self.where)
         self.catch_up(self.new)
         self.assertEqual(self.said(), [])

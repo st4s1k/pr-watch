@@ -3,7 +3,8 @@
 // Nothing real is read: made-up work.md texts, records and files.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import type { Tools } from '../hooks/model.ts'
+import type { BoardData, Tools } from '../hooks/model.ts'
+import { TOOLS_LANE } from '../hooks/lanes.ts'
 import { isoMinutes, plusMinutes } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
@@ -149,6 +150,16 @@ test('a paused build stops its clock at the pause; Resume adds only the time sin
   expect(toolsFlight(NOW, record)!.built).toBeUndefined()             // not paused: the wall clock
   const resumed = toolsFlight(NOW, { ...record, since: ago(1440 + 30), held: { build: 1440 * 60 } })!   // paused a day, back now
   expect(resumed.stages[0]!.value).toBe('30')
+})
+
+test('held at Merge or Live: since when, no running counter (the maintainer, 2026-10-20)', () => {
+  const at = { build: ago(60), check: ago(20), merge: ago(5), live: ago(2) }
+  for (const [stage, words] of [['merge', 'waits to merge since 11:55'], ['live', 'waits to go live since 11:58']] as const) {
+    const f = toolsFlight(NOW, { item: 'x.', stage, since: at[stage], at })!
+    expect(f.since).toBe(words.slice(-5))
+    const status = TOOLS_LANE.read({ tools: { flight: f } } as BoardData)!.status!
+    expect(status.map((x) => ('t' in x ? x.t : '')).join('').trim()).toBe(words)
+  }
 })
 
 const WAITING = JSON.stringify({ item: 'x', stage: 'live', since: ago(21), note: 'waits: the clone has commits of its own not on GitHub' })

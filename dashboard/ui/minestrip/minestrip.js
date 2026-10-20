@@ -65,6 +65,8 @@ const mineStrip = (() => {
   const MERGE = {ready: ["run", "merges next"], held: ["you", "held"], refused: ["you", "refused"],   // Merge on, nothing
     blocked: ["you", "blocked"], base: ["you", "another base"], merged: ["done", "merged"]};   // else waits: its line's kind (ui/mergeline/)
   function merge(pr, now) {                             // now: every stage before it is done
+    const open = mineReady.points(pr);                  // the card's open points (ui/mineready/): the first is Merge's label; waiting (Not ready) is amber
+    if (open && open.length) return [!now ? "wait" : pr.ready.ready ? "run" : "you", open[0].short];
     const waits = WAITS.filter(([holds]) => holds(pr)), fact = waits.map(w => w[1]).join(", ");
     if (!now) return ["wait", fact || "approved"];
     if (waits.length) return [waits.some(w => w[2]) ? "you" : "run", fact];

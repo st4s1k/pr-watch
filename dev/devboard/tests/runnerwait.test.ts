@@ -13,7 +13,7 @@ import { board, find, must, said } from './kit.tsx'
 
 const IDLE: BoardData = { ...RUNNING, flight: null }
 const runner = (more: Partial<BoardData['runner']>): BoardData => ({ ...IDLE, runner: { ...IDLE.runner, ...more } })
-const words = (d: BoardData) => buildWait(d).map((s) => s.segs.map((x) => ('t' in x ? x.t : '')).join(''))
+const words = (d: BoardData) => buildWait(d).map((s) => [...s.segs, ...(s.end || [])].map((x) => ('t' in x ? x.t : '')).join(''))
 
 test("nothing to wait for: today's line, over the last release", () => {
   expect(words(IDLE)).toEqual(['Nothing builds or ships now.'])
@@ -45,7 +45,7 @@ test('each wait in its own words', () => {
     ['Not running.'],
     ['Paused by you.', 'No build starts until Resume.'],
     ['Paused: no network.', 'It goes on by itself when the health check is green.'],
-    ['Waits for room · about Tue 14:00.', 'Looks again 11:02.'],
+    ['Paused by the usage gate · room about Tue 14:00', 'Looks again 11:02.'],
     [],
   ])
 })
@@ -85,9 +85,10 @@ const toolsWords = (d: BoardData) => toolsWait(d).map((s) => [...s.segs, ...(s.e
 test("the tools' card, nothing in flight: why their runner builds nothing, in one line", () => {
   const gated = toolsIn({ state: 'paused', paused: { until: '06:59', next_look: '03:55' } })
   const card = must(board(gated, 80, { tools: true }), 'tools-flight')
-  expect(said(must(card, 'tf-gate'))).toBe('Tools runner paused by the usage gate · room about 06:59')
+  expect(said(must(card, 'tf-gate'))).toBe('Paused by the usage gate · room about 06:59')
+  expect(said(must(card, 'tf-gate-look'))).toBe('Looks again 03:55.')
   expect(find(card, 'tf-none')).toBeUndefined()
-  expect(said(must(board(gated, 60, { tools: true }), 'tf-gate'))).toMatch(/… · room about 06:59$/)   // narrow: its time whole
+  expect(said(must(board(gated, 40, { tools: true }), 'tf-gate'))).toMatch(/… · room about 06:59$/)   // narrow: its time whole
   expect([
     toolsWords(toolsIn({ state: 'paused', paused: { until: '', next_look: '03:55' } })),
     toolsWords(toolsIn({ running: false, state: 'stopped', stopped: { item: '', why: 'no worktree', said: '', time: '02:10' } })),
@@ -98,7 +99,7 @@ test("the tools' card, nothing in flight: why their runner builds nothing, in on
     toolsWords({ ...RUNNING, tools: { ...TOOLS_HELD, flight: null } }),               // no runner read: as before
     toolsWords({ ...toolsIn({ state: 'paused' }), lane_pauses: { tools: '21:05' } }),  // its own Pause line says it already
   ]).toEqual([
-    ['Tools runner paused by the usage gate'],
+    ['Paused by the usage gate', 'Looks again 03:55.'],
     ['Tools runner stopped at 02:10: no worktree'],
     ['Tools runner not running'],
     ['Tools runner waiting for an item'],
@@ -122,4 +123,14 @@ test("the reader: the runner waits while its last line is the lock's wait; the w
     .toEqual({ holder: "a doctor's push and release of abc1234", then: 'pushes def5678 and releases', since: '13:25' })
   expect(lockWait([at('13:25', "  a doctor waits for the bug runner's release v1.154.3, then pushes def5678 and releases")]))
     .toBeNull()                                                     // a doctor's wait: no runner's
+})
+
+test('the usage gate in the same words on all three cards (the maintainer, 2026-10-20: "same wording on all three cards")', () => {
+  const gate = { until: '12:43', next_look: '12:44' }
+  const d: BoardData = { ...runner({ paused: gate }), bugs: { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, state: 'paused', paused: gate } },
+    tools: { ...TOOLS_HELD, flight: null, runner: { running: true, state: 'paused', paused: gate } } }
+  const cards = board(d, 140, { tools: true })
+  const lines = (card: string, k: string) => [said(must(must(cards, card), k + '-gate')), said(must(must(cards, card), k + '-gate-look'))]
+  const want = ['Paused by the usage gate · room about 12:43', 'Looks again 12:44.']
+  expect([lines('flight', 'f'), lines('bug-flight', 'bf'), lines('tools-flight', 'tf')]).toEqual([want, want, want])
 })

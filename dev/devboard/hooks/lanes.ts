@@ -8,7 +8,7 @@ import type { BoardData, Flight, Tone } from './model.ts'
 import { pageLink, releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
-import { buildWait, lockSaid, NOTHING, toolsWait } from './runnerwait.ts'
+import { buildWait, gateSaid, lockSaid, NOTHING, toolsWait } from './runnerwait.ts'
 import type { Toggle } from './state.ts'
 import { pad, type Seg, type TextSeg } from './text.ts'
 import { BUILD_STAGES, TOOLS_STAGES, type StageDef } from './stages.ts'
@@ -75,14 +75,15 @@ function readBugs(d: BoardData): LaneState | null {
   const s = r.stopped || {}
   const stopped = r.state === 'stopped'
   const held = heldByYou(d, 'bugs') && !stopped && r.state !== 'off'
-  const { word, tone } = held ? { word: 'paused', tone: 'warning' as Tone } : bugState(r.state)
+  const gate = r.state === 'paused' && r.paused && !held ? r.paused : null          // said as on the other cards
+  const { word, tone } = held ? { word: 'paused', tone: 'warning' as Tone } : gate ? { word: '', tone: undefined } : bugState(r.state)
   const say = (key: string, name: string, segs: Seg[]): Said => ({ key, segs: [{ t: pad(name, 6), c: 'inactive' }, ...segs] })
   const notes = [
     ...(stopped && s.why ? [say('why', 'why', [{ t: s.why, c: 'error' }])] : []),
     ...(stopped && s.item ? [say('on', 'on', [{ t: s.item }])] : []),
     ...(stopped && s.said ? [say('said', 'said', [{ t: s.said, d: true }])] : []),
     ...(stopped || r.state === 'off' ? [{ key: 'start', segs: startWith(stopped ? 'Start it again' : 'Start it') }] : []),
-    ...(r.state === 'paused' && r.paused ? [{ key: 'pause', segs: [{ t: 'Looks again ' + r.paused.next_look + '.', c: 'inactive' as const }] }] : []),
+    ...(gate ? gateSaid(gate) : []),
   ]
   const quiet = stopped || r.state === 'off' || (r.state === 'paused' && !!r.paused)   // its notes say it all
   const idle = quiet ? [] : r.waits ? lockSaid(r.waits)

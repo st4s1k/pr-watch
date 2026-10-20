@@ -4,11 +4,13 @@
 // (ui/owner/: who is on it and since when), its thread's newest 3 replies (threadUi), then one row: where (the file
 // and line on GitHub), Send to my session, its mark and Copy as prompt; last the fix, or the suggested words for the
 // PR's description, behind a blue › with words. Each fold stays as you left it; the fix of one that waits for your
-// call starts open: its box settles it with either side's fix. The Review part's fold takes the review's summary, the
+// call starts open: its box settles it with either side's fix. A settled one opens to settled() instead (the Settled
+// fold, ui/mineopen/): what it found, how it was settled (green when fixed), where, its replies behind a fold. The Review part's fold takes the review's summary, the
 // ticket's criteria (criteriaUi) and what the head fixed, per file; a long fix folds (foldUi). The page's esc, when,
 // ICON, threadUi, LOCAL_PAGE and fixedShown.
 const findingsUi = (() => {
   const placeOf = f => f.where ? `@${f.where}` : f.file || "";   // a finding about the PR's description or title: under it, not a file
+  const keyOf = pr => `${pr.repo}#${pr.number}`;
   const critical = f => f.severity === "critical";
   const ordered = all => [...all.filter(critical), ...all.filter(f => !critical(f))];   // critical first, else as found
   const word = open => {                                // the card's word for the open ones: "2 findings · 1 critical"
@@ -23,11 +25,12 @@ const findingsUi = (() => {
     return `<span class="fsettle fs-${esc(s.kind)}">${esc(s.text)}</span>${s.kind === "call" ? `<span class="fpos">review: ${
       esc(s.review)}</span><span class="fpos">${esc(threadUi.sessionName(pr))}: ${esc(s.session)}</span>` : ""}`;
   }
+  const SETTLES = ["done", "not relevant", "left as is"];   // the marks the box always lists; another one the finding holds (fixed locally) is listed too
   const marks = (pr, f) => {                            // the box (ui/dropdown/): a finding gone to you also takes either side's fix
     const call = isCall(pr, f);
     return [["", call ? "Your call" : "Open"], ...call ? [["pick:review", "The review's fix"], ["pick:session",
-      `${threadUi.sessionName(pr)}'s fix`]] : [], ["done", "Done"], ...f.mark === "fixed locally" ? [["fixed locally",
-      "Fixed locally"]] : [], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
+      `${threadUi.sessionName(pr)}'s fix`]] : [], ["done", "Done"], ...f.mark && !SETTLES.includes(f.mark) ? [[f.mark,
+      f.mark[0].toUpperCase() + f.mark.slice(1)]] : [], ["not relevant", "Not relevant"], ["left as is", "Left as is"]];
   };
   const top = (pr, left) => (pr.settle || {}).top || (left.length ? word(left) : "all agreed · ready to push");   // the card's first line
   const settles = value => !!value && !value.startsWith("pick:");   // a mark; a pick of a fix keeps the finding open
@@ -49,20 +52,37 @@ const findingsUi = (() => {
       ? `<div class="ffallback">fallback, which leaves open ${esc(f.stays || "")}: <code>${esc(f.fallback)}</code></div>` : ""}</details>`;
   }
 
+  const markBox = (pr, f) => dropdown.box(dropdown.pairs(marks(pr, f)), f.mark || "",   // its status, in the row's end
+    `data-mark="${esc(keyOf(pr))}" data-id="${esc(f.id)}" aria-label="Mark this finding"`, "mark");
+  const copyButton = (pr, f) => `<button class="linkbtn" data-copy="${esc(keyOf(pr))}" data-copy-id="${
+    esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>`;
+  const sideId = (pr, f) => `fside-${pr.repo}-${pr.number}-${f.id}`;
+
   function finding(pr, f) {                             // what is wrong, its owner, its replies, its row, its fix
-    const key = `${pr.repo}#${pr.number}`, call = isCall(pr, f);
+    const key = keyOf(pr), call = isCall(pr, f);
     return `<div class="finding${f.mark ? " marked" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">
       <div class="ftext"><span class="fproblem">${esc(f.problem)}</span>${settleLine(pr, f)}</div>${ownerUi.html(pr, f.id)}${threadUi.thread(pr.thread, f.id, when, key)}
-      ${side(place(pr, f), call ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE), dropdown.box(dropdown.pairs(marks(pr, f)), f.mark || "",
-        `data-mark="${esc(key)}" data-id="${esc(f.id)}" aria-label="Mark this finding"`, "mark"), `<button class="linkbtn" data-copy="${esc(key)}" data-copy-id="${
-        esc(f.id)}" title="The finding as text, to paste into a session open in this repo">Copy as prompt${ICON.robot}</button>`,
-        `fside-${pr.repo}-${pr.number}-${f.id}`)}${fix(pr, f, `${key} ${pr.review.head} ${f.id}`)}</div>`;
+      ${side(place(pr, f), call ? "" : threadUi.sendButton(pr, f, LOCAL_PAGE), markBox(pr, f), copyButton(pr, f),
+        sideId(pr, f))}${fix(pr, f, `${key} ${pr.review.head} ${f.id}`)}</div>`;
+  }
+
+  const FIXED = ["fixed", "done", "fixed locally"];     // a mark that says the finding is dealt with: its settle line is green
+  function settled(pr, f) {                             // a settled finding opened: what it found, how it was settled, where, its replies
+    const key = keyOf(pr), said = ((pr.thread || {}).threads || {})[f.id] || [], fold = `replies ${key} ${f.id}`;
+    const how = (settleOf(pr, f) || {}).text || f.why || `Marked ${f.mark}`;
+    return `<div class="finding fsettled marked${FIXED.includes(f.mark) ? " fixed" : ""}" id="finding-${esc(pr.repo)}-${pr.number}-${esc(f.id)}">`
+      + `<div class="flab">What it found</div><div class="fproblem">${esc(f.problem)}</div>`
+      + `<div class="flab">How it was settled</div><div class="fhow">${esc(how)}</div>`
+      + `<div class="flab">Where</div><div class="fwhere">${place(pr, f)}</div>`
+      + (said.length ? `<details class="ffold" data-ffold="${esc(fold)}"${chosen.get(fold) ? " open" : ""}><summary>${said.length} repl${
+        said.length === 1 ? "y" : "ies"}</summary>${threadUi.thread(pr.thread, f.id, when, key)}</details>` : "")
+      + side("", "", markBox(pr, f), copyButton(pr, f), sideId(pr, f)) + "</div>";
   }
 
   const left = pr => (pr.review.findings || []).filter(f => !f.mark).length;   // the open ones
 
   function fixedList(pr) {                              // what the head fixed, per file, muted, a check before each
-    const r = pr.review, key = `${pr.repo}#${pr.number}`, fixed = r.previousHead ? r.fixed || [] : [];
+    const r = pr.review, key = keyOf(pr), fixed = r.previousHead ? r.fixed || [] : [];
     if (!fixed.length) return "";
     const fileLink = f => f.link ? f.link.replace(/#L\d+$/, "") : pr.url;
     const fileHead = (file, item) => {                  // the folder muted before the name, both wrapping anywhere
@@ -93,5 +113,5 @@ const findingsUi = (() => {
     });
   }
 
-  return {one: finding, side, ordered, isCall, left, review, bind, word, top, settles, fallbackText};
+  return {one: finding, settled, side, ordered, isCall, left, review, bind, word, top, settles, fallbackText};
 })();

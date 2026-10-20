@@ -2,18 +2,19 @@
 // The maintainer (2026-10-09, on an opened card): "it is unclear where what starts, a bit of a jumble", then "your
 // pick" to C2 + › (specs/mycard-parts-accepted.png; mockups/cardparts, extra.css: .k-g2, .k-gl2); then (2026-10-10)
 // "now looks better" to specs/mycard-owners-accepted.png: Checks, Merge and Review one line each. Under the card's
-// sentence (ui/minemove/) and where it stands (ui/minestrip/), one part after another, its name in a muted left
-// column on its part's first line, split by space, no lines. A part with nothing to say is left out:
+// sentence (ui/minemove/), where it stands (ui/minestrip/) and Ready (ui/mineready/), one part after another:
+//   Open     "Open · nothing that blocks", every open item by owner (ui/mineopen/), over the whole card, under no name;
+//   Settled  one closed fold with every finding, comment and change settled (ui/mineopen/), over the whole card too;
+// then the others, each its name in a muted left column on its part's first line, split by space, no lines; a part
+// with nothing to say is left out:
 //   Waits    who its story waits for outside GitHub, what for, the link, and Clear (ui/waitmark/);
 //   Branch   behind its base (ui/rebase/), more than one commit (ui/onecommit/), what a rebase did; a conflict is open;
-//   Open N   every open item by owner, the settled ones folded (ui/mineopen/), N the open ones;
-//   Checks   one line: "✓ all 10 passed", "✕ 1 failed · 9 of 10 passed" (ui/ci/), the required ones that run (ui/cirunning/);
-//   Merge    what Merge waits for, while it is on (ui/mergeline/);
 //   Sessions one line per PR Watch session on it: working or idle, what it waits for, its runs (bin/sessionlive.py);
+//   Merge    why Merge does not go, held, refused, blocked or on another base (ui/mergeline/); the rest the Merge step says;
 //   Review   why Review now did not start; then one line, the criteria's words and a fold with words, "The review:
 //            summary, criteria, what it did": the summary, the criteria, the fixed ones and "✓ Reviewed in 6 min" with
 //            the review's facts and What it did (ui/cardsteps/); or the steps while it runs and its facts under them.
-// The page's esc, when, pushNext and reviewMineSaid.
+// The page's esc, pushNext and reviewMineSaid.
 const mineParts = (() => {
   const short = h => esc(String(h || "").slice(0, 7));
   const running = mineItems.running;
@@ -75,20 +76,22 @@ const mineParts = (() => {
     return (pr.live || []).map(one => `<div class="bgline"><span class="meta" title="${esc(one.title)}">${esc(one.text)}</span></div>`).join("");
   }
 
-  const PARTS = [                                       // [kind, its name, its body (HTML, "" for none)], in the card's order
+  const BLOCKS = ["held", "refused", "blocked", "base"];   // the merge lines that say why it does not go: the Merge step cuts them to one word
+  const PARTS = [                                       // [kind, its name (null: the part spans the card, under no name), its body (HTML, "" for none)], in the card's order
+    ["open", null, pr => mineGroups.open(pr)],
+    ["settled", null, pr => mineGroups.settled(pr)],
     ["waits", () => "Waits", pr => waitMark.part(pr)],
     ["branch", () => "Branch", pr => (mineItems.inConflict(pr) ? "" : rebaseUi.line(pr)) + oneCommit.line(pr) + rebaseUi.done(pr)],
-    ["open", pr => `Open ${mineItems.open(pr).length}`, pr => mineGroups.html(pr)],
     ["sessions", () => "Sessions", pr => liveLines(pr)],
-    ["checks", () => "Checks", pr => ciUi.summary(pr) + ciRunning.lines(pr, when)],
-    ["merge", () => "Merge", pr => mergeLine.html(pr.merge)],
+    ["merge", () => "Merge", pr => BLOCKS.includes((pr.merge || {}).kind) ? mergeLine.html(pr.merge) : ""],
     ["review", () => "Review", review],
   ];
 
   function html(pr, s) {                                // s: the page's mineState(pr)
     const parts = PARTS.map(([kind, name, body]) => [kind, name, body(pr, s)]).filter(([, , body]) => body);
-    return parts.length ? `<div class="mparts">${parts.map(([kind, name, body]) => `<div class="mpart" data-part="${kind}">`
-      + `<div class="mpname">${esc(name(pr))}</div><div class="mpbody">${body}</div></div>`).join("")}</div>` : "";
+    return parts.length ? `<div class="mparts">${parts.map(([kind, name, body]) => name
+      ? `<div class="mpart" data-part="${kind}"><div class="mpname">${esc(name(pr))}</div><div class="mpbody">${body}</div></div>`
+      : `<div class="mpart wide" data-part="${kind}"><div class="mpbody">${body}</div></div>`).join("")}</div>` : "";
   }
 
   function bind(root) {                                 // a status read draws it again: the review's fold stays as you left it

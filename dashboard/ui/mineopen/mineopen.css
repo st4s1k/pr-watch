@@ -1,9 +1,9 @@
-/* My PRs' Open part (ui/mineopen/mineopen.js): the open items by owner, one row each. The accepted values:
-   mockups/mycard-rival, extra.css: .rv-group (a group, its coloured left edge), .rv-gh (its name and state),
-   .rv-item (a row: mark, ref, title, where, the opener), .rv-mk (the marks), .rv-more (the settled line)
-   (specs/mycard-owners-accepted.png). A long title is cut to one line with "…", beside the row's other parts
-   (part 4). The opener is the one caret of every fold (ui/caret/), in blue. Below 560 px
-   where goes under the title (specs/mycard-owners.md, part 3's phone). Flat
+/* My PRs' Open and Settled parts (ui/mineopen/mineopen.js). The accepted values: mockups/mycard-rival, extra.css:
+   .rv-group (a group, its coloured left edge), .rv-gh (its name and state), .rv-item (a row) (specs/mycard-owners-accepted.png),
+   and mockups/full-card, extra.css: .fc-h (the Open heading), .sf-row (a row: mark, title, state, caret), .sf-sec (a
+   kind's heading), .sf-fold (the Settled fold), .fc-x, .sf-ok, .sf-o, .sf-car (specs/mycard-full-accepted.png). A long
+   title is cut to one line with "…", beside the row's other parts (part 4). The opener is the one caret of every fold
+   (ui/caret/), in blue. Below 560 px the state goes under the title (specs/mycard-owners.md, part 3's phone). Flat
    selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .mogroup { padding-left: 10px; border-left: 2px solid var(--line); }
@@ -15,42 +15,44 @@
   .mogfacts { color: var(--muted); font-weight: 400; }
   .mogroup > .mofold { margin: 0 0 3px; font-size: 12.5px; }   /* the others on the ticket */
 
-  .morow { display: grid; grid-template-columns: 12px 48px minmax(0, 1fr) auto 18px; gap: 8px; align-items: start;
+  .mohead, .mosec { color: var(--muted); font-size: 12.5px; }
+  .mohead { margin: 0 0 6px; font-size: 12px; font-weight: 600; }
+  .mosec { margin: 10px 0 2px; }
+  .morow { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto 18px; gap: 8px; align-items: start;
     padding: 4px 0; font-size: 13.5px; line-height: 18px; }   /* each part on the title's first line (part 4) */
-  .morow:has(.moclock) { grid-template-columns: 12px 48px minmax(0, 1fr) auto auto 18px; }
   .momk { width: 9px; height: 9px; margin-top: 4.5px; }   /* centred on an 18px line */
   .momk.crit { background: var(--red); transform: rotate(45deg); border-radius: 1.5px; }
   .momk.major { background: var(--amber); transform: rotate(45deg); border-radius: 1.5px; }
   .momk.minor { border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); }
   .momk.check { width: 10px; height: 10px; margin-top: 4px; background: linear-gradient(45deg, transparent 42%, var(--red) 42% 58%, transparent 58%),
     linear-gradient(-45deg, transparent 42%, var(--red) 42% 58%, transparent 58%); }
-  .momk.check-soft { width: 10px; height: 10px; margin-top: 4px; background: linear-gradient(45deg, transparent 42%, var(--amber) 42% 58%, transparent 58%),
-    linear-gradient(-45deg, transparent 42%, var(--amber) 42% 58%, transparent 58%); }
+  .momk.check-soft { width: 10px; height: 10px; margin-top: 4px; background: linear-gradient(45deg, transparent 42%, var(--muted) 42% 58%, transparent 58%),
+    linear-gradient(-45deg, transparent 42%, var(--muted) 42% 58%, transparent 58%); }   /* a grey cross: never red or amber */
+  .momk.ok { width: 12px; height: 18px; margin-top: 0; }   /* a settled one: a green tick, no box */
+  .momk.ok::before { content: "✓"; display: block; color: var(--green); font-weight: 700; font-size: 13px; line-height: 18px; text-align: center; }
   .momk.comment { border-radius: 2px 2px 2px 0; box-shadow: inset 0 0 0 1.5px var(--blue); }
   .momk.conflict { transform: rotate(45deg); border-radius: 1.5px; box-shadow: inset 0 0 0 1.5px var(--red); }
-  .moref { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .motext { display: flex; align-items: baseline; min-width: 0; color: var(--title); font-weight: 550; }
   .motitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* one line, cut with "…" at the row's width: the opened item holds the full text */
-  .mosev { flex: none; color: var(--muted); font-size: 11.5px; font-weight: 600; margin-right: 6px; }   /* in words, not by colour alone */
-  .monew { flex: none; color: var(--blue); font-size: 11.5px; font-weight: 700; margin-right: 6px; }
-  .mowhere, .moclock { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
-  .moclock.red { color: var(--red); font-weight: 600; }
-  .moclock.amber { color: var(--amber); }
+  .mowho { flex: none; margin-right: 5px; color: var(--muted); font-weight: 400; }   /* a comment's author, before its words */
+  .mosev { flex: none; color: var(--muted); font-size: 11.5px; font-weight: 600; margin-left: 6px; }   /* in words, not by colour alone */
+  .monew { flex: none; color: var(--blue); font-size: 11.5px; font-weight: 700; margin-left: 6px; }
+  .mostate { color: var(--muted); font-size: 13px; white-space: nowrap; text-align: end; }   /* where it is, its clock, or what settled it */
+  .mostate.red { color: var(--red); font-weight: 600; }
+  .mostate.amber { color: var(--amber); }
   .moopen { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0;
     border: 0; background: none; color: var(--blue); }
-  .moitem.settled .motext { color: var(--muted); font-weight: 400; }
+  .moitem.settled .motext { color: var(--text); font-weight: 400; }
   .mobody { margin: 2px 0 10px 20px; min-width: 0; }   /* the whole item, under its row */
 
   .mofold > summary { width: fit-content; color: var(--blue); font-weight: 600; font-size: 13px; }
-  .mpbody > .mofold { margin-left: 12px; }              /* the settled line, under the groups' rows */
+  .mosettled > summary .mocount { color: var(--muted); font-weight: 400; }   /* "Settled" blue, its counts muted */
   .mineopen-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
 
-  @media (max-width: 560px) {                           /* a phone: where and its clock under the title, muted, nothing past the card */
-    .morow, .morow:has(.moclock) { grid-template-columns: 12px 48px minmax(0, 1fr) 18px; gap: 0 8px; }
-    .momk, .moref, .motext, .moopen { grid-row: 1; }
-    .moopen { grid-column: 4; }
-    .mowhere { grid-column: 3; grid-row: 2; }
-    .moclock { grid-column: 3; grid-row: 3; }
-    .mowhere, .moclock { white-space: normal; overflow-wrap: anywhere; }
+  @media (max-width: 560px) {                           /* a phone: its state under the title, muted, nothing past the card */
+    .morow { grid-template-columns: 12px minmax(0, 1fr) 18px; gap: 0 8px; }
+    .momk, .motext, .moopen { grid-row: 1; }
+    .moopen { grid-column: 3; }
+    .mostate { grid-column: 2; grid-row: 2; text-align: start; white-space: normal; overflow-wrap: anywhere; }
   }
 }

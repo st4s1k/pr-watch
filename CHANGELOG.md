@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card opens in four calm parts
+- **Changed** An opened card now shows its four steps joined by a line, then **Open**, then a closed **Settled** fold.
+  The Push step and the card's second line say which commit was pushed, for example `pushed a03f047`.
+- **Changed** **Open** says how many items block, for example "Open · nothing that blocks". A failing check that is not
+  required is a grey ✕ row there, with "not required" at its end.
+- **Changed** **Settled** holds every finding, comment and change that is done, counted by kind. Opened, each kind has
+  a heading and a row with a green ✓. A finding opens to what it found, how it was settled and where.
+- **Changed** The separate **Checks** part is gone. Ready's Checks row and the Open rows say it. **Merge** shows only
+  when it is held, refused, blocked by GitHub or on another base.
+
 ## v1.215.12 · 2026-10-21
 
 ### A session PR Watch starts finds the docker command

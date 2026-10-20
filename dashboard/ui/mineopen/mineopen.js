@@ -1,22 +1,25 @@
-// ---------- My PRs: the Open part, every open item in one list, grouped by who owns it ----------
+// ---------- My PRs: the Open part and the Settled fold, one row per item, the open ones grouped by who owns them ----------
 // The maintainer, 2026-10-10, on #195's card: "need to improve the visual on my pr cards, hard to read, a lot of
 // text, little structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival,
-// extra.css: .rv-group, .rv-item, .rv-more). The findings, the teammates' comments, the failing checks and a conflict
-// (ui/mineitems/), one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a check, a hollow
-// red ◆ the conflict), its ref (f1, c14701, check, main), the severity word small and muted, "new", its title, where,
-// its own clock when it differs from its group's, and the caret that opens it. Grouped by owner (ui/mineowners/),
-// each group under its name and state with a coloured left edge: "API-12 · told 23:10 · no answer" (red), "API-7 ⌄ ·
-// on it 3 min" (blue), "You" (amber). The session told is a menu there (ui/telling/) unless the card's sentence
-// already is (mineMove.picks(): one menu a card); its group also says how it got the PR and, behind a fold with
-// words, the others on the ticket. A row opens under itself (a click, or Enter on its caret: a button with
+// extra.css: .rv-group, .rv-item), and to specs/mycard-full-accepted.png (mockups/full-card, extra.css: .sf-row,
+// .sf-sec, .sf-fold, .fc-find): the card's two last-but-one parts. The findings, the teammates' comments, the failing
+// checks and a conflict (ui/mineitems/), one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment,
+// a grey ✕ a check not required, a red one a required one, a hollow red ◆ the conflict, a green ✓ a settled one), its
+// title (a comment: "lena: first words"), the severity word small and muted, "new", then at the end where it is, its
+// clock when it has one, or what settled it, and the caret that opens it. open() is the Open part: "Open · 2 that
+// block" (or "nothing that blocks"), the owners' groups (ui/mineowners/), each under its name and state with a coloured
+// left edge: "API-12 · told 23:10 · no answer" (red), "API-7 ⌄ · on it 3 min" (blue), "You" (amber), then the checks
+// not required as plain rows. The session told is a menu in its group (ui/telling/) unless the card's sentence already is
+// (mineMove.picks(): one menu a card); its group also says how it got the PR and, behind a fold with words, the
+// others on the ticket. settled() is the Settled part: one closed fold, "Settled · 1 finding, 3 comments, 8 changes",
+// opening to a heading per kind and a row each. A row opens under itself (a click, or Enter on its caret: a button with
 // aria-expanded) to the item in full (BODIES: ui/findings/: its text, owner, newest 3 replies, then where, Send to my
 // session, its status menu and Copy as prompt, its fix behind a fold; ui/teamcomments/ the same, no Send; a handed
-// change: what, who handed it and why, what the fix session did; ui/ci/, ui/rebase/), kept as you left it; one that
-// waits for your call starts open, as does one whose owner line holds
-// Start a new one. Its name mineGroups: the page's mineOpen() says whether a card is open. Settled items
-// fold into one line that names each: "2 settled: f5 fixed, f6 not relevant". mount() draws the session's menu
-// after the cards are drawn, bind() the rows and folds. The page's esc, ICON, mineState and htmPreact; a view gives
-// {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
+// change: what, who handed it and why, what the fix session did; ui/ci/, ui/rebase/; a settled finding: what it found,
+// how it was settled, where, SETTLED_BODIES), kept as you left it; one that waits for your call starts open, as does one
+// whose owner line holds Start a new one. Its name mineGroups: the page's mineOpen() says whether a card is open.
+// mount() draws the session's menu after the cards are drawn, bind() the rows and folds. The page's esc, ICON, mineState
+// and htmPreact; a view gives {when, seconds, span, local}, the page's own unless given (ownerUi.view()).
 const mineGroups = (() => {
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const opened = new Map();                             // "api#195 f1" → open: your click, kept through a redraw
@@ -38,36 +41,46 @@ const mineGroups = (() => {
   const startsOpen = i => i.call || !!i.owner && i.owner.acts === "nobody";
   function row(pr, i, bodies, v) {                      // its line, then what it opens to
     const id = `${keyOf(pr)} ${i.id}`, open = opened.has(id) ? opened.get(id) : startsOpen(i), body = bodies[i.kind];
-    const end = i.clock ? `<span class="moclock ${i.clock.tone}">${esc(i.clock.text)}</span>` : i.word ? `<span class="moclock">${esc(i.word)}</span>` : "";
-    return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow"><span class="momk ${i.mark}" aria-hidden="true"></span>`
-      + `<span class="moref">${esc(i.ref)}</span><span class="motext">${i.severity ? `<span class="mosev">${esc(i.severity)}</span>` : ""}${
-        i.fresh ? '<span class="monew">new</span>' : ""}<span class="motitle">${esc(i.title)}</span></span><span class="mowhere">${esc(i.where)}</span>${end}`
+    const title = (i.who ? `<span class="mowho">${esc(i.who)}:</span> ` : "") + `<span class="motitle">${esc(i.who ? i.words : i.title)}</span>`;
+    const state = i.word || (i.clock || {}).text || i.where;
+    return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow"><span class="momk ${i.word ? "ok" : i.mark}" aria-hidden="true"></span>`
+      + `<span class="motext">${title}${i.severity ? `<span class="mosev">${esc(i.severity)}</span>` : ""}${i.fresh ? '<span class="monew">new</span>' : ""}</span>`
+      + `<span class="mostate${i.clock ? ` ${i.clock.tone}` : ""}">${esc(state)}</span>`
       + `<button type="button" class="moopen" aria-expanded="${open}" aria-label="${esc(`${i.ref} ${i.title}`)}">${caretUi.html(open)}</button></div>`
       + `<div class="mobody"${open ? "" : " hidden"}>${body ? body(pr, i, v) : ""}</div></div>`;
   }
-  const fold = (what, words, inner) => `<details class="mofold" data-mofold="${esc(what)}"${folds.has(what) ? " open" : ""}><summary>${
-    esc(words)}</summary>${inner}</details>`;
+  const fold = (what, summary, inner, cls = "mofold") => `<details class="${cls}" data-mofold="${esc(what)}"${folds.has(what) ? " open" : ""}><summary>${
+    summary}</summary>${inner}</details>`;   // summary: HTML
   const TERM = `<button type="button" class="linkbtn mogterm" title="Its window here: watch it work and answer its questions; Close leaves it running">Open terminal</button>`;
   function group(pr, g, bodies, v) {                    // its name and state, Open terminal for a session PR Watch started, the others on the ticket, its rows
     const key = keyOf(pr), facts = g.facts.length ? ` <span class="mogfacts">· ${esc(g.facts.join(" · "))}</span>` : "",
       term = g.told && v.local && ownerUi.started((pr.thread || {}).tell) ? ` ${TERM.replace("<button ", `<button data-open-term="${esc(key)}" `)}` : "";
     return `<div class="mogroup ${g.tone}" data-group="${esc(g.key)}"><div class="mogh"><b class="mmwho ${g.tone}"${g.told
-      ? ` data-open-pick="${esc(key)}"` : ""}>${esc(g.who)}</b>${facts}${term}</div>${g.also ? fold(`also ${key}`, g.also.summary,
+      ? ` data-open-pick="${esc(key)}"` : ""}>${esc(g.who)}</b>${facts}${term}</div>${g.also ? fold(`also ${key}`, esc(g.also.summary),
       `<div class="mogfacts">${esc(g.also.text)}</div>`) : ""}${g.items.map(i => row(pr, i, bodies, v)).join("")}</div>`;
   }
-  function settled(pr, list, bodies, v) {               // one line that names each, its rows inside
-    return list.length ? fold(`settled ${keyOf(pr)}`, `${list.length} settled: ${list.map(i => `${i.ref} ${i.word}`).join(", ")}`,
-      list.map(i => row(pr, i, bodies, v)).join("")) : "";
+
+  const SETTLED = {                                     // a settled kind: [its word in the count, its heading, its heading for many]
+    finding: ["finding", "Finding", "Findings"], comment: ["comment", "Comment", "Comments"],
+    change: ["change", "Change handed to the session", "Changes handed to the session"],
+  };
+  const SETTLED_BODIES = Object.assign({}, BODIES, {finding: (pr, i) => findingsUi.settled(pr, i.item)});
+  const blocks = n => n ? (n === 1 ? "1 that blocks" : `${n} that block`) : "nothing that blocks";
+
+  function open(pr, {view = ownerUi.view(), bodies = BODIES} = {}) {   // the Open part's body; "" with nothing open
+    const groups = mineOwners.groups(pr, view), soft = mineOwners.notRequired(pr);
+    if (!groups.length && !soft.length) return "";
+    return `<div class="mohead">Open · ${blocks(mineItems.open(pr).filter(i => !i.soft).length)}</div>`
+      + groups.map(g => group(pr, g, bodies, view)).join("") + soft.map(i => row(pr, i, bodies, view)).join("");
   }
 
-  function notRequired(pr, list, bodies, v) {          // the failing checks not required: one closed fold, not under You
-    return list.length ? fold(`soft ${keyOf(pr)}`, `${list.length} not required`, list.map(i => row(pr, i, bodies, v)).join("")) : "";
-  }
-
-  function html(pr, {view = ownerUi.view(), bodies = BODIES} = {}) {   // the Open part's body; "" with nothing open or settled
-    const groups = mineOwners.groups(pr, view), soft = mineOwners.notRequired(pr), done = mineItems.settled(pr);
-    return groups.length || soft.length || done.length
-      ? groups.map(g => group(pr, g, bodies, view)).join("") + notRequired(pr, soft, bodies, view) + settled(pr, done, bodies, view) : "";
+  function settled(pr, {view = ownerUi.view(), bodies = SETTLED_BODIES} = {}) {   // the Settled part's body; "" with nothing settled
+    const done = mineItems.settled(pr), by = Object.fromEntries(Object.keys(SETTLED).map(kind => [kind, done.filter(i => i.kind === kind)]));
+    const kinds = Object.keys(SETTLED).filter(kind => by[kind].length);
+    if (!kinds.length) return "";
+    const counts = kinds.map(kind => `${by[kind].length} ${SETTLED[kind][0]}${by[kind].length === 1 ? "" : "s"}`).join(", ");
+    return fold(`settled ${keyOf(pr)}`, `Settled<span class="mocount"> · ${counts}</span>`, kinds.map(kind => `<div class="mosec">${
+      SETTLED[kind][by[kind].length === 1 ? 1 : 2]}</div>${by[kind].map(i => row(pr, i, bodies, view)).join("")}`).join(""), "mofold mosettled");
   }
 
   function toggle(item) {                               // a row opens or folds; opened, a long fix is measured (foldUi)
@@ -140,13 +153,14 @@ const mineGroups = (() => {
     handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
       at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
       done: {did: "renamed it", at: ago(30), pushed: "4a1b2c3d"}}]};
-  function draw(el, pr) {                               // in an opened card's Open part
-    el.innerHTML = `<div class="band mine"><div class="card minecard open"><div class="mparts"><div class="mpart" data-part="open">`
-      + `<div class="mpname">Open ${mineItems.open(pr).length}</div><div class="mpbody">${html(pr, {view, bodies: {}})}</div></div></div></div></div>`;
+  function draw(el, pr) {                               // in an opened card's Open and Settled parts
+    const parts = [["open", open], ["settled", settled]].map(([kind, body]) => [kind, body(pr, {view, bodies: {}})]).filter(([, body]) => body);
+    el.innerHTML = `<div class="band mine"><div class="card minecard open"><div class="mparts">${parts.map(([kind, body]) =>
+      `<div class="mpart wide" data-part="${kind}"><div class="mpbody">${body}</div></div>`).join("")}</div></div></div>`;
     bind(el); mount(el, [pr], view, () => ({kind: "findings"}));
   }
   return Object.assign(part("mineopen", {draw, frame: "panel mineopen-frame", states: {
     "one owner, stuck": one, "three owners": three, "a review running": running, "clean and approved": clean, "conflicts": conflict,
     "a handed change": handing,
-  }}), {html, bind, mount});
+  }}), {open, settled, bind, mount});
 })();

@@ -11,7 +11,7 @@
 // its message did not reach it; the others on the ticket: tellingUi.also()). A row whose clock differs from its
 // head's says its own ("stuck 22 min"). Groups come red first, then amber (You first), then blue. A view gives
 // {when, seconds, span}, the page's own unless given (ownerUi.view()). A failing check that is not required is no
-// group's: notRequired() lists them for a closed fold (the maintainer, 2026-10-19, on a "You" that held only two: "what
+// group's: notRequired() lists them for plain rows under the groups (the maintainer, 2026-10-19, on a "You" that held only two: "what
 // am I supposed to do"). An item told to a session whose send failed stays in its group, its head saying when PR Watch
 // sends again (told.retryAt).
 const mineOwners = (() => {
@@ -75,7 +75,7 @@ const mineOwners = (() => {
     const rank = g => [RANK[g.tone] ?? 3, g.key === "you" ? 0 : 1];
     return shown.sort((a, b) => rank(a)[0] - rank(b)[0] || rank(a)[1] - rank(b)[1]);
   }
-  const notRequired = pr => mineItems.open(pr).filter(i => i.soft);   // failing checks nobody needs: not yours, a fold of their own
+  const notRequired = pr => mineItems.open(pr).filter(i => i.soft);   // failing checks nobody needs: not yours, plain rows of their own
   const told = (pr, view) => groups(pr, view).some(g => g.told);   // the session told has a group: its facts are there
 
   return {groups, notRequired, told};

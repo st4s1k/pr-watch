@@ -3158,8 +3158,9 @@ class Components(ReadOnly):
                          "a review that runs and a check that runs: the spinner; a wait on someone: the ring")
         self.assertEqual(found[5][5], "since 22:23", "two checks run: one since, the first's")
         row = lambda ready: page.js(f"mineReady.row({{ready: {json.dumps(ready)}}}, () => '17:24')")  # noqa: E731
-        self.assertEqual([row(ready), row(dict(ready, approval=False)), row({"ready": False, "missing": missing})],
-                         ["ready", "ready \u00b7 waits for an approval", "2 findings \u00b7 Fixing #107"])
+        self.assertEqual([row(ready), row(dict(ready, approval=False)), row({"ready": False, "approval": True, "missing": missing})],
+                         ["ready", "Waits for a teammate's approval",
+                          "2 findings \u00b7 Fixing #107, then Fixes not pushed, then Anna, then Conflicts with main"])
         self.assertEqual(row({"ready": False, "missing": [{"kind": "reviewing", "say": "Private review runs", "owner": "the review"}]}),
                          "", "a review that runs: the row keeps its own line")
         self.assertEqual(page.js("[mineReady.line({}), mineReady.row({}, () => ''), mineReady.yours({})]"), ["", "", True])
@@ -3373,6 +3374,27 @@ class Components(ReadOnly):
                         f" reviewDecision: 'APPROVED', merge: {{kind: 'blocked', text: {json.dumps(text)}}}}},"
                         " {when: () => '17:23', seconds: () => 60, span: () => '1 min'})[3])")
         self.assertEqual(stage, ["Merge", "you", "blocked"], "yours: the checks must run on it")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_card_names_its_open_points_in_order_in_the_header_and_the_merge_step(self):
+        """Item: "A My PRs card names its open points in order, the same in the header, the checklist and the Merge
+        step; a step's text is never cut" (mockups/card-one-reason, amber for blue). One function (mineReady.points)
+        gives them: the header joins them, the Merge step names the first; the card waits (Not ready): Merge is amber."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        base = {"point": 4, "kind": "base", "say": "Waits for #109 to merge", "owner": "#109"}
+        page.js("""window.view = {when: () => '17:23', seconds: x => 60, span: () => '1 min'};
+          window.card = ready => Object.assign({repo: 'api', number: 195, current: true, calls: [], ci: {state: 'green'}, thread: null,
+            reviewDecision: null, review: {reviewedAt: new Date().toISOString(), findings: []}, ready}, {}); 0""")
+        waits = json.dumps({"ready": False, "approval": False, "missing": [base]})
+        self.assertEqual(page.js(f"mineReady.row(card({waits}), () => '')"), "Waits for #109 to merge, then a teammate's approval")
+        self.assertEqual(page.js(f"(s => [s.state, s.fact])(mineStrip.stages(card({waits}), view)[3])"), ["you", "after #109"],
+                         "Not ready: the first open point, in amber")
+        done = json.dumps({"ready": True, "approval": False, "missing": []})
+        self.assertEqual(page.js(f"mineReady.row(card({done}), () => '')"), "Waits for a teammate's approval")
+        self.assertEqual(page.js(f"(s => [s.state, s.fact])(mineStrip.stages(card({done}), view)[3])"), ["run", "an approval"])
+        page.js(f"document.body.insertAdjacentHTML('beforeend', mineStrip.html(card({waits}), view)); 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('.mfact')].filter(e => getComputedStyle(e).textOverflow === 'ellipsis').length"),
+                         0, "no step's text is cut with an ellipsis")
         self.assertEqual(page.errors(), [])
 
     def test_the_group_naming_a_session_pr_watch_started_has_open_terminal(self):

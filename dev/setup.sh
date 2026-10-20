@@ -162,6 +162,7 @@ def put(event, matcher, script, command, timeout):
 
 put("PreToolUse", "Workflow", "usage/usage.py --gate", f"/usr/bin/python3 {tools}/usage/usage.py --gate", 120)
 put("UserPromptSubmit", None, "hooks/session-size-reminder.py", f"/usr/bin/python3 {tools}/hooks/session-size-reminder.py", 10)
+put("SessionStart", "clear", "hooks/resume-after-clear.py", f"/usr/bin/python3 {tools}/hooks/resume-after-clear.py", 10)
 allow = settings.setdefault("permissions", {}).setdefault("allow", [])
 for rule in (f"Edit({tools}/**)", f"Bash({tools}/run-queue.sh:*)"):
     if rule not in allow:
@@ -173,7 +174,7 @@ else:
         json.dump(settings, out, indent=2)
         out.write("\n")
     os.replace(path + ".tmp", path)
-    print("  written: the usage gate, the session size reminder, the runner's commands allowed")
+    print("  written: the usage gate, the session size reminder, resume after /clear, the runner's commands allowed")
 EOF
 }
 

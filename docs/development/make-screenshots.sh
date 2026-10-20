@@ -14,6 +14,7 @@
 #     dashboard-tab.png       1240x760   one repo's tab (api)
 #     header.png              1240 wide: the header row
 #     header-check-menu.png   1240 wide: the same with the picker's menu open
+#     header-check-steps.png  1240 wide: the same with the status's panel open: the check's four steps
 #     repos.png, recent.png   Repos and Recent alone, as the side column draws them
 #     tour.png                1240x900   the tour at its stop on a card
 #     settings-<section>.png  1240 wide, as tall as the section: each section of ⚙ Settings (SECTIONS on the page,
@@ -304,6 +305,9 @@ try:
         page.js("openEveryMenu(true); 0")
         shot("header-check-menu", 1240, None, "!document.getElementById('everyMenu').hidden",
              clip=part("header", wide=True, below="#everyMenu"))
+        page.js("closeEveryMenu(); checkSteps.toggle(); 0")                    # the status's panel, the check the fixtures ran
+        shot("header-check-steps", 1240, None, "!document.getElementById('checkSteps').hidden",
+             clip=part("header", wide=True, below="#checkSteps"))
         fresh(f"{url}&theme={THEME}")
         shot("repos", 1240, None, cards, header=False, clip=part("#repoList", pad=0).replace(
             "document.querySelector(sel)", "document.querySelector(sel).parentElement"))

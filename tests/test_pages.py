@@ -2159,6 +2159,52 @@ class Pages(unittest.TestCase):
         self.assertFalse(panel.js("$('pauseNote').classList.contains('show')"), "not in the panel")
         self.assertEqual(page.errors() + panel.errors(), [])
 
+    def test_the_chips_caret_opens_the_checks_steps(self):
+        """The header's status opens the check's four steps (ui/checksteps/, the maintainer, 2026-10-20: "lgtm" to the
+        mockup check-round): while a check runs the chip says "step 2 of 4"; its panel has a row per step (✓ done, ●
+        running, ○ waiting) with its lines, an amber line for what needs a look, "› each PR" with every PR's line, and
+        closes with Esc."""
+        page = self.page()
+        at = "(s => new Date(Date.now() - s * 1000).toISOString())"
+        steps = json.dumps({"startedAt": "2026-10-20T14:58:02Z", "endedAt": None, "prs": [
+            {"repo": "api", "number": 12, "said": [{"text": "pushed abc1234", "amber": False}]},
+            {"repo": "api", "number": 13, "said": [{"text": "test failed", "amber": True}]},
+            {"repo": "web", "number": 8, "said": [{"text": "no change", "amber": False}]}], "steps": [
+            {"key": "github", "name": "Read GitHub", "state": "done", "seconds": 15, "summary": "2 repos, 9 PRs", "lines": [
+                {"text": "api: 6 PRs · 4 s", "amber": False}, {"text": "web: failed: HTTP 502", "amber": True}]},
+            {"key": "cards", "name": "Write the cards", "state": "running", "seconds": 0, "summary": "", "lines": []},
+            {"key": "act", "name": "Act on each PR", "state": "waiting", "seconds": 0, "summary": "", "lines": []},
+            {"key": "jira", "name": "Read Jira", "state": "waiting", "seconds": 0, "summary": "", "lines": []}],
+            "last": {"startedAt": "2026-10-20T14:50:00Z", "endedAt": "2026-10-20T14:50:38Z", "steps": [], "prs": []}})
+        page.js("(given => { state.fetchedAt = new Date().toISOString(); state.health = {level: 'green', kind: 'ok', text: 'OK',"
+                " since: " + at + "(600)}; Object.assign(state.watcher, {running: true, paused: null, interval: 300, asked: false,"
+                " afterHours: null, checking: true, lastEnd: " + at + "(60), steps: given}); renderChip(); })(" + steps + ")")
+        self.assertEqual(page.js("$('chipText').textContent"), "checking now · step 2 of 4")
+        self.assertTrue(page.js("$('checkSteps') === null || $('checkSteps').hidden"), "closed until a click")
+        page.click("#chip")
+        rows = page.js("[...document.querySelectorAll('#checkSteps .cs-row')].map(r => [r.querySelector('.cs-mark').textContent,"
+                       " r.querySelector('.cs-name').textContent])")
+        self.assertEqual(rows, [["✓", "Read GitHub"], ["●", "Write the cards"], ["○", "Act on each PR"], ["○", "Read Jira"]])
+        self.assertEqual(page.js("$('chip').getAttribute('aria-expanded')"), "true")
+        self.assertIn("This check", page.js("document.querySelector('#checkSteps .cs-head').textContent"))
+        amber = page.js("[...document.querySelectorAll('#checkSteps .cs-line.warn')].map(e => e.textContent)")
+        self.assertEqual(amber, ["web: failed: HTTP 502"], "what needs a look is amber")
+        self.assertEqual(page.js("document.querySelectorAll('#checkSteps .cs-pr').length"), 0, "each PR is folded")
+        page.click("#checkSteps .cs-fold")
+        self.assertEqual(page.js("[...document.querySelectorAll('#checkSteps .cs-pr')].map(e => e.textContent)"),
+                         ["api #12 · pushed abc1234", "api #13 · test failed", "web #8 · no change"], "every PR, none cut")
+        self.assertEqual(page.js("document.querySelectorAll('#checkSteps .cs-pr.warn').length"), 1)
+        page.key("Escape", 27)
+        self.assertTrue(page.js("$('checkSteps').hidden"), "Esc closes it")
+        self.assertEqual(page.js("$('chip').getAttribute('aria-expanded')"), "false")
+        page.js("Object.assign(state.watcher.steps, {endedAt: '2026-10-20T14:58:40Z'}); state.watcher.steps.steps[1].state = 'done';"
+                " state.watcher.checking = false; renderChip()")
+        page.click("#chip")
+        self.assertIn("Last check", page.js("document.querySelector('#checkSteps .cs-head').textContent"))
+        self.assertIn("Check now", page.js("document.querySelector('#checkSteps .cs-foot').textContent"))
+        page.js("document.body.click()")
+        self.assertTrue(page.js("$('checkSteps').hidden"), "a click outside closes it")
+
     def test_manual_from_the_pill_and_a_hand_in_the_chip(self):
         """Manual: the first item of the pill's menu, plain "manual"; the pill then says "manual", at once (no holds to
         ask about: a Settings save to 0 only asks to reload the watcher). The watcher checks on no schedule (its starts
@@ -5359,7 +5405,7 @@ class Pages(unittest.TestCase):
                   " ['me', 'ready', 'reviewing', 'author', 'done', 'skipped'].forEach((turn, i) => r.prs.push(Object.assign({}, p, {number: 9000 + i, turn}))); }"
                   " state.background = Object.assign({}, state.background, {running: ['api#214']});")   # and a review in line
 
-    MAIN_STOPS = ["The title.", "The status.", "Check now.", "How often it checks.", "Update.", "What's new.", "Support.",
+    MAIN_STOPS = ["The title.", "The status.", "Check steps.", "Check now.", "How often it checks.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
                   "My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
                   "Author's turn.", "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
@@ -9484,7 +9530,7 @@ class Pages(unittest.TestCase):
         page.js("panelShown(false); 0")
         return page
 
-    MENU_BAR_STOPS = ["Power.", "How often it checks.", "Check now.", "The state.", "Your turn.", "Reviewing.", "Queued.", "My PRs.",
+    MENU_BAR_STOPS = ["Power.", "How often it checks.", "Check now.", "The state.", "Check steps.", "Your turn.", "Reviewing.", "Queued.", "My PRs.",
                       "Switches.", "The menu."]           # Update.: with a new release only; Quit.: in the app's panel only
     TOUR_ROWS = "[...document.querySelectorAll('#tourChapters [role=menuitem]')].map(b => b.textContent)"
 
@@ -10410,6 +10456,8 @@ class Pictures(unittest.TestCase):
         self.assertEqual((width, height >= 1000), (1100, True), height)
         header, menu = taken.pop("header.png"), taken.pop("header-check-menu.png")
         self.assertEqual((header[0], menu[0], 60 <= header[1] < menu[1] <= 400), (1240, 1240, True), (header, menu))   # one row
+        steps = taken.pop("header-check-steps.png")      # the status's panel open under the row
+        self.assertEqual((steps[0], steps[1] > menu[1]), (1240, True), steps)
         for name in ("cards", "my-prs", "review-queue", "repos", "recent"):   # the part alone, as the page draws it
             width, height = taken.pop(f"{name}.png")
             self.assertEqual((300 <= width < 1240, height >= 80), (True, True), (name, width, height))

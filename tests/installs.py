@@ -31,6 +31,7 @@ import tempfile
 from datetime import datetime, timedelta, timezone
 
 import budget
+import clone
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -176,10 +177,15 @@ def copy(box, template):
             continue
         remove(target)
         os.makedirs(os.path.dirname(target), exist_ok=True)
-        with open(os.path.join(template, "files", hashlib.sha256(entry["path"].encode()).hexdigest()), "rb") as source:
-            data = here(source.read())
+        kept = os.path.join(template, "files", hashlib.sha256(entry["path"].encode()).hexdigest())
+        with open(kept, "rb") as source:
+            original = source.read()
+        data = here(original)
         if entry["kind"] == "link":
             os.symlink(data.decode(), target)
+        elif data == original:                            # names no sandbox: shares the template's data
+            clone.file(kept, target)
+            os.chmod(target, entry["mode"])
         else:
             with open(target, "wb") as out:
                 out.write(data)

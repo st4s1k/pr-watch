@@ -13,6 +13,7 @@ import os
 import shutil
 import subprocess
 
+import clone
 import installs
 
 
@@ -35,7 +36,7 @@ def keep(home, template, folders, value):
     os.makedirs(template)
     for folder in folders:
         subprocess.run(["git", "-C", os.path.join(home, folder), "repack", "-a", "-d", "-q"], check=True)
-        shutil.copytree(os.path.join(home, folder), os.path.join(template, folder), symlinks=True)
+        clone.tree(os.path.join(home, folder), os.path.join(template, folder))
     temporary = os.path.join(template, "made.json.tmp")
     with open(temporary, "w") as out:
         json.dump({"home": home, "value": value}, out)
@@ -50,7 +51,7 @@ def copy(template, home, folders):
     made_in, maker = record["home"].encode(), os.path.basename(record["home"]).encode()
     for folder in folders:
         target = os.path.join(home, folder)
-        shutil.copytree(os.path.join(template, folder), target, symlinks=True)
+        clone.tree(os.path.join(template, folder), target)
         for path in entries(target):
             link = os.path.islink(path)
             if link:

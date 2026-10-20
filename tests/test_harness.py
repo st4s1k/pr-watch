@@ -28,6 +28,7 @@ import budget  # noqa: E402
 import bytecode  # noqa: E402
 from core.files import locked  # noqa: E402
 import installs  # noqa: E402
+import clone  # noqa: E402
 import prwatch  # noqa: E402
 import parallel  # noqa: E402
 import repocopies  # noqa: E402
@@ -430,7 +431,7 @@ class CardsFirst(unittest.TestCase):
         app = os.path.join(box.home, "Applications", "PR Watch.app", "Contents", "Resources", "pr-watch")
         # This code as an app's copy (core/installed.py app_of: by its path). A copy, not a symlink: python3 imports a
         # script's modules from its real folder, so through a link core/installed.py was the checkout's.
-        shutil.copytree(os.path.join(REPO, "bin"), os.path.join(app, "bin"),
+        clone.tree(os.path.join(REPO, "bin"), os.path.join(app, "bin"),
                         ignore=shutil.ignore_patterns("__pycache__"))
         own = {"PR_WATCH_CONFIG": ""}                     # as the app starts it: the copy's default
         support = os.path.join(box.home, "Library", "Application Support", "PR Watch", "config.json")

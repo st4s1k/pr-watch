@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The test suite copies files as APFS clones
+
+- **Changed** Nothing changes for you, only the tests. A full test run copies installs and repos with `cp -c`. Copies
+  share their data on disk until written, so the run writes far less.
+- **Added** `tests/clone.py` copies a file or a folder as a clone, and falls back to a plain copy when the volume
+  cannot clone. `tests/test_clone.py` tests it. The test copies of an install, a repo, the update test's source and
+  the harness test's `bin` use it. A file that names a sandbox is still rewritten.
+
 ## v1.205.1 · 2026-10-20
 
 ### My PRs opens again when a PR has a handed change and no session

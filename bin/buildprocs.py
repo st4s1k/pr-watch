@@ -20,6 +20,8 @@ BUILDS = (
     ("Cargo", rf"{PATH}cargo\s+(?:test|build|check)\b"),
     ("pytest", rf"(?:{PATH}pytest\b|{PATH}python[\d.]*\s+-m\s+pytest\b)"),
     ("tox", rf"{PATH}tox\b"),
+    ("unittest", rf"{PATH}python[\d.]*\s+-m\s+unittest\b(?!_)"),
+    ("PR Watch's own tests", rf"(?:(?:{PATH}bash\s+)?{PATH}tests/run\.sh\b|{PATH}python[\d.]*\s+{PATH}tests/parallel\.py\b)"),
 )
 LISTING = ["ps", "-axo", "pid=,ppid=,command="]
 _ROWS = [(tool, re.compile(rf"^{pattern}")) for tool, pattern in BUILDS]

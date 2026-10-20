@@ -6,6 +6,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { CHART_ROWS } from '../hooks/chart.ts'
+import { boxFor, snap } from '../hooks/gatefields.ts'
 import { gateJson, gateNow, gateOf, keepLine, withGate } from '../hooks/gate.ts'
 import { BARE } from '../hooks/gatebox.tsx'
 import { asNode, textOf } from '../hooks/layout.ts'
@@ -89,13 +90,11 @@ for (const [d, faces] of [[AUTO, { 'start-box': '  5 % ▲▼ ', 'under-box': ' 
 test("the boxes' words: no unit of their own, the corner's ends named", () => {
   const words = (d: typeof WHOLE, key: string) => said(must(board(d!, 140), key)).trim()
   expect(['u-gate-v', 'u-gate-gap', 'u-gate-3', 'u-gate-4', 'u-gate-5'].map((k) => words(AUTO, k))).toEqual(['a day at first', 'under the calendar',
-    'corner: 0 sharp, 10 soft', 'builds free from this day', 'on, no limit'])
-  expect([words(CALENDAR, 'u-gate-3'), words(CALENDAR, 'u-gate-4')]).toEqual(["the calendar's pace at first", 'corner: 0 sharp, 10 soft'])
+    'corner: 0 sharp, 1 soft', 'builds free from this day', 'on, no limit'])
+  expect([words(CALENDAR, 'u-gate-3'), words(CALENDAR, 'u-gate-4')]).toEqual(["the calendar's pace at first", 'corner: 0 sharp, 1 soft'])
 })
 
-for (const [mode, box, key, was] of [['auto', 'start-box', 'start', 6], ['auto', 'under-box', 'under', 6], ['auto', 'corner-box', 'corner', 2],
-  ['auto', 'freeday-box', 'free_day', 6], ['auto', 'freehour-box', 'free_hour', 18], ['calendar', 'pstart-box', 'pause_start', 3],
-  ['calendar', 'corner-box', 'corner', 2]] as const) {
+for (const [mode, box, key, was] of [['auto', 'start-box', 'start', 6], ['auto', 'under-box', 'under', 6],   ['auto', 'freeday-box', 'free_day', 6], ['auto', 'freehour-box', 'free_hour', 18], ['calendar', 'pstart-box', 'pause_start', 3]] as const) {
   test(`in ${mode} the ${box} writes its own number (${key}), the others kept`, async ($, on) => {
     const d = CHOICES.find((c) => c.usage?.gate_mode === mode)!
     const { calls, clock } = stubs(on, [d])
@@ -105,6 +104,31 @@ for (const [mode, box, key, was] of [['auto', 'start-box', 'start', 6], ['auto',
     expect(JSON.parse(calls.writes.at(-1)![1])).toEqual({ mode, points: 40, ...NUMBERS, [key]: was })
   })
 }
+
+// The maintainer, 2026-10-20: "the corner goes from 0 to 1, in steps of 0.1": the box tops at 1, ▲ ▼ step a tenth, a
+// typed number goes to its tenth, the face shows the tenths
+test('the corner box: 0 to 1 in tenths, shown as tenths, a typed number rounded to a tenth', async ($, on) => {
+  const { calls, clock } = stubs(on, [{ ...CALENDAR!, usage: { ...CALENDAR!.usage!, gate_corner: 0.5 } }])
+  const ui = await opened($, 140)
+  const face = async () => textOf(asNode(await ui.drawn({ in: 'corner-box' })))
+  const wrote = () => JSON.parse(calls.writes.at(-1)![1]).corner
+  expect(await face()).toBe('0.5   ▲▼ ')
+  await ui.key({ key: 'up', in: 'corner-box' })
+  await clock.advance(400)
+  expect([wrote(), await face()]).toEqual([0.6, '0.6   ▲▼ '])
+  for (let i = 0; i < 6; i++) await ui.key({ key: 'up', in: 'corner-box' })           // over 1: stays at 1
+  await clock.advance(400)
+  expect([wrote(), await face()]).toEqual([1, '  1   ▲▼ '])
+  await ui.key({ key: 'down', in: 'corner-box' })
+  await clock.advance(400)
+  expect(wrote()).toBe(0.9)
+  await ui.pointer({ type: 'down', x: 1, y: 0, button: 'left', in: 'corner-box' })
+  for (const key of ['0', '.', '3', 'return']) await ui.key({ key, in: 'corner-box' })
+  await clock.advance(400)
+  expect(wrote()).toBe(0.3)
+  expect([0.3, 0.4]).toContain(snap(0.35, 0.1))                                          // what the box posts goes to its tenth
+  expect([snap(0.04, 0.1), snap(7.4, 1), boxFor('corner-box', gateNow(CALENDAR!.usage))?.max]).toEqual([0, 7, 1])
+})
 
 test('the free day is never 0: its box on Monday, pressed down, writes nothing; the other days go through', async ($, on) => {
   const { calls, clock } = stubs(on, [{ ...AUTO!, usage: { ...AUTO!.usage!, gate_free_day: 1 } }])

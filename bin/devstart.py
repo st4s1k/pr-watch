@@ -344,16 +344,23 @@ def of_ticket(config, repo_name, number, review):
     return (read(config).get(ticket["key"]) or {}) if ticket["key"] else {}
 
 
+LOST_LINE = ("ended", "telling", "no messaging")        # lines that would hide the session that lives
+
+
 def card(config, repo_name, number, review, tell, ids):
     """The telling line (tellcard.card()'s `tell`) with what Auto-fix's start did for the PR's ticket: "starting" or
     "start failed" with why while nobody is on the ticket; "started" with what it fixes (`ids`) while nobody is, or
-    while it is the one told; else `tell` as it is (Stop telling's words, another session's)."""
+    while it is the one told, and while its window lives whatever the ticket's session line says (ended, or another
+    session told); else `tell` as it is (Stop telling's words, another session's)."""
     kept = of_ticket(config, repo_name, number, review)
     state, shown = kept.get("state"), tell.get("state")
     if shown == "none" and state in ("starting", "failed"):
         return dict(tell, state="start failed" if state == "failed" else "starting", why=kept.get("why"))
-    if state == "started" and (shown == "none" or shown == "telling" and tell.get("session") == kept["session"]):
+    if state == "started" and shown == "telling" and tell.get("session") == kept["session"]:
         return dict(tell, state="started", ids=ids, because=kept.get("because"))
+    if state == "started" and (shown == "none" or shown in LOST_LINE and tmux.alive(kept["tmux"])):   # it lives: its line and terminal stay
+        return dict(tell, state="started", ids=ids, because=kept.get("because"), session=kept["session"],
+                    name=kept.get("name"), tmux=kept["tmux"])
     return tell
 
 

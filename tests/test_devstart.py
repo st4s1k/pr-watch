@@ -177,6 +177,24 @@ class DevStart(Setup):
         self.assertEqual((tell["state"], tell["ticket"], tell["ids"]), ("started", "ABC-120", ["f1", "f2"]))
         self.assertIn("Auto-fix started ABC-120's session", self.actions())
 
+    def test_a_fix_session_that_lives_stays_on_the_card_whatever_the_ticket_session_line_says(self):
+        """2026-10-20, #108: the fix session ran (waiting on PR Watch) and the card dropped its line and Open terminal,
+        the story's session having ended."""
+        self.due()
+        devstart.run(self.config, "api", 199, T0, FakeHands(alive=self.alive))
+        kept = devstart.read(self.config)[TIE]
+        review = selfreview.read(self.config, "api", 199)
+        for shown in ("ended", "none", "telling", "no messaging"):
+            tell = devstart.card(self.config, "api", 199, review, {"state": shown, "name": "OTHER", "session": "s-other"},
+                                 ["f1"])
+            self.assertEqual((tell["state"], tell["session"], tell["name"]), ("started", kept["session"], kept["name"]),
+                             shown)
+        stopped = devstart.card(self.config, "api", 199, review, {"state": "stopped", "session": "s-other"}, ["f1"])
+        self.assertEqual(stopped["state"], "stopped", "Stop telling stays as you said it")
+        self.alive.clear()
+        gone = devstart.card(self.config, "api", 199, review, {"state": "ended"}, ["f1"])
+        self.assertEqual(gone["state"], "ended", "its window is gone: nothing to keep")
+
     def test_its_first_prompt_has_it_follow_pr_watchs_own_fix_skill_never_your_own(self):
         self.due()
         hands = FakeHands()

@@ -64,6 +64,10 @@ class TheSevenPoints(unittest.TestCase):
     def test_fixes_only_in_your_checkout(self):
         self.assertEqual(alone({"local": 1}), ("local", "Fixes not pushed · you", "you"))
 
+    def test_fixes_not_pushed_are_the_pushers(self):
+        who = dict(WHO, pusher="Fixing #107")
+        self.assertEqual(alone({"local": 1}, who=who), ("local", "Fixes not pushed · Fixing #107", "Fixing #107"))
+
     def test_a_review_that_runs(self):
         self.assertEqual(alone({"reviewing": True}), ("reviewing", "Private review runs", "the review"))
 

@@ -19,11 +19,16 @@ def tell(state="telling", name="Fixing #107-web"):
 
 class TheOwners(unittest.TestCase):
 
-    def owners(self, thread, solve=None, config=REBASE_OFF):
-        return mine.ready_owners(config, "web", thread, solve)
+    def owners(self, thread, solve=None, config=REBASE_OFF, push_on=False):
+        return mine.ready_owners(config, "web", thread, solve, push_on)
+
+    def test_fixes_not_pushed_are_the_sessions_under_auto_push_else_yours(self):
+        self.assertEqual(self.owners({"tell": tell()}, push_on=True)["pusher"], "Fixing #107")
+        self.assertEqual(self.owners({"tell": tell()})["pusher"], "you")
+        self.assertEqual(self.owners({}, push_on=True)["pusher"], "you", "nobody to push")
 
     def test_nobody_told_is_you(self):
-        self.assertEqual(self.owners({}), {"fixer": "you", "checks": {}, "conflict": "you", "rebase": "you"})
+        self.assertEqual(self.owners({}), {"fixer": "you", "checks": {}, "conflict": "you", "rebase": "you", "pusher": "you"})
 
     def test_the_session_told_is_the_fixer_of_the_rest(self):
         found = self.owners({"tell": tell()})

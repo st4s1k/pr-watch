@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The fix session's own push no longer counts as someone else's
+
+- **Fixed** A push your fix session makes from the PR's worktree no longer writes a guard base or tells the session
+  "#109 is now at 831ba50 (pushed by you)". GitHub names your login for it. PR Watch took it for another push, and
+  the guard then refused the session's next push as undoing a rebase. PR Watch now sees that the worktree made the
+  commit itself. Its own rebase push still writes a base.
+
 ## v1.214.0 · 2026-10-20
 
 ### The review's "How this review works" names its sources

@@ -51,7 +51,16 @@ test("its height: from the day's first value down to 10 % up to the pause line a
   const later = { ...WEEK, series: series([...Array(30).fill(0).map((_, k) => 12 + k * 0.3), 21.5]) }
   const d = dayFor(later)                                                          // Tuesday: 12 + 7.2 at 08:00
   expect([d.low, d.high, d.used[0]![0]]).toEqual([10, 60, d.from])                 // 25 + 29 % at its end
-  expect(dayFor({ ...WEEK, gate_on: false }).high).toBe(100)                      // the gate off: up to 100 %
+  expect(dayFor({ ...WEEK, gate_on: false }).high).toBe(70)                       // the gate off: up to the pace at its end, 64 %
+})
+
+test("in the gate's own modes, no pause line: the height up to the day's highest drawn point up to 10 %, not 100 %", () => {
+  const later = { ...WEEK, gate_mode: 'auto' as const, series: series([...Array(30).fill(0).map((_, k) => 20 + k * 0.2), 26]) }
+  const d = dayFor(later)                                                          // Tuesday: 20 to 26 %, 1 % an hour on
+  const ys = [...d.used, ...d.zig, d.calendar[1], ...(d.resume ?? []), ...(d.builds ? [...d.builds.line.flat(), ...d.builds.used, d.builds.dot] : [])]
+  const top = Math.max(...ys.map(([, y]) => y))
+  expect([d.line, !!d.builds, top < 90]).toEqual([null, true, true])   // the builds' curve from 0 among them
+  expect(d.high).toBe(Math.max(d.low + 10, Math.ceil(top / 10 - 1e-9) * 10))
 })
 
 test("the zig-zag at this week's usual pace meets the pause line at about 21:40; with the gate off it runs to 100 %", () => {

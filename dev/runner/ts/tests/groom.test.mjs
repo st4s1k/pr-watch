@@ -142,3 +142,28 @@ test("the queues' task names the lists, the decisions, the new titles and the on
   assert.ok(!task.includes('Once a day'))
   assert.match(task, /End with exactly one last line: READY groom, or FAILED groom · <why>\.$/)
 })
+
+test('both scopes carry the fold rules, the pin rule and the ask for an item a spec rewrites', () => {
+  for (const scope of ['queues', 'tools']) {
+    const task = groomPrompt('/t', '/r', scope, ['New.'])
+    assert.match(task, /\(a\) two or more S · docs items fold into one docs item/)
+    assert.match(task, /\(b\) two or more small refactor items \(title starting "Move-out:", S or M\) fold into an open wave of at most 6 parts, or a new wave; L and XL stay alone/)
+    assert.match(task, /\(c\) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved/)
+    assert.match(task, /AFTER takes a title without inner quotes: pick one/)
+    assert.match(task, /code a queued spec's later step rewrites anyway is asked about/)
+    assert.match(task, /never dropped/)
+    assert.match(task, /remove-<name>\.txt/)
+    assert.match(task, /without its final period/)
+    assert.match(task, /every part's facts and every maintainer line/)
+    assert.match(task, /never change an item's words, except inside these folds/)
+    assert.match(task, /Leave everything else as it is/)
+  }
+  const q = groomPrompt('/t', '/r', 'queues', ['N.'])
+  assert.match(q, /\/t\/inbox\/remove-<name>\.txt/)
+  assert.match(q, /\/t\/inbox\/bugs\/remove-<name>\.txt/)
+  assert.match(q, /\/t\/runner\/queue-add\.py <name> <file> --force/)
+  assert.match(q, /\/t\/runner\/groom\.py ask <queue\|bugs\|waiting> /)
+  const tools = groomPrompt('/t', '/r', 'tools', ['N.'])
+  assert.match(tools, /\/t\/inbox\/tools\/remove-<name>\.txt/)
+  assert.match(tools, /\/t\/inbox\/tools\/99-<name>\.item/)
+})

@@ -27,6 +27,7 @@ import devhands  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
+import ticketsession  # noqa: E402
 import ticketstart  # noqa: E402
 from tickets import extraprompt, instructions, plan, skillload, starts, work  # noqa: E402
 
@@ -124,6 +125,21 @@ class Run(unittest.TestCase):
         self.assertEqual((row["tmux"], row["session"], row["kind"], row["model"], row["job"], row["ender"], row["endedAt"]),
                          (launched["window"], launched["session"], "planning", "opus", "planning ABC-11",
                           ticketstart.ENDER, None))
+
+    def test_the_session_it_starts_is_the_ticket_s_in_place_of_an_ended_one(self):
+        ticketsession.change(self.config, "ABC-1 in api", {"session": "old", "name": "ABC-1 · Implementing", "pid": 7,
+                                                     "at": "2026-10-20T07:00:00Z", "ended": "2026-10-20T07:54:11Z"})
+        hands = FakeHands()
+        ticketstart.run(self.config, "ABC-1", T0, hands)
+        own = ticketsession.read(self.config)["ABC-1 in api"]
+        self.assertEqual((own["session"], own["name"], own.get("ended")),
+                         (hands.launched[0]["session"], "ABC-1 · Implementing", None))
+        self.assertEqual(own["why"], "PR Watch started it on My tickets")
+
+    def test_a_session_of_the_ticket_that_runs_is_not_taken_by_the_start(self):
+        ticketsession.change(self.config, "ABC-1 in api", {"session": "live", "name": "mine", "at": "2026-10-20T07:00:00Z"})
+        ticketstart.run(self.config, "ABC-1", T0, FakeHands())
+        self.assertEqual(ticketsession.read(self.config)["ABC-1 in api"]["session"], "live")
 
     def test_a_story_s_session_may_push_the_branch_of_a_subtask_of_that_story_and_no_other(self):
         self.hold(dict(HELD, key="ABC-1"))

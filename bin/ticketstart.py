@@ -40,6 +40,7 @@ sys.path.insert(0, HERE)
 from core import paneinput, tmux  # noqa: E402
 from guard import api as guard  # noqa: E402
 import devhands  # noqa: E402
+import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketauto  # noqa: E402
@@ -47,6 +48,8 @@ import ticketfacts  # noqa: E402
 import ticketflow  # noqa: E402
 import ticketgoon  # noqa: E402
 import ticketmine  # noqa: E402
+import ticketsession  # noqa: E402
+import tiekey  # noqa: E402
 import ticketsend  # noqa: E402
 import storystatus  # noqa: E402
 from tickets import api as tickets  # noqa: E402
@@ -172,9 +175,20 @@ def run(config, story, now=None, hands=None):
     reviews.session_started(config, {"tmux": record["tmux"], "session": record["session"], "repo": record["repo"],
                                      "kind": record["kind"], "model": record["model"], "effort": record["effort"]},
                             now, job=f"{record['kind']} {held['key']}", ender=ENDER)
+    take_ticket(config, story, record, now)
     prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch started its session in {record['where']} "
                                             f"(tmux {record['tmux']}, {reviews.model_word(record) or 'its model'})")
     return True, f"started {held['key']}'s session"
+
+
+def take_ticket(config, story, record, now):
+    """The session just started is the story's in its repo, in place of one that ended (a restart's resume), so it
+    can open its PRs and Auto-fix starts no other. One that still runs stays; a story that builds by itself has fix
+    sessions per PR instead (bin/fixsession.py)."""
+    key = tiekey.of(story, record["repo"])
+    if ticketsession.live(ticketsession.read(config).get(key) or {}) or fixsession.automatic(config, story):
+        return
+    ticketsession.claim(config, key, record, "PR Watch started it on My tickets", now, by=ticketsession.STARTED)
 
 
 def leave(config, held, hands):

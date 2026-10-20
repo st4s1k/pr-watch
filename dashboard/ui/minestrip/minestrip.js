@@ -47,7 +47,7 @@ const mineStrip = (() => {
   }
 
   const PUSH = [                                        // the fixes made here and not pushed yet
-    [pr => !(pr.review.findings || []).some(f => f.mark === "fixed locally"), "done", () => "nothing to push"],
+    [pr => !(pr.review.findings || []).some(f => f.mark === "fixed locally"), "done", pr => pr.head ? `pushed ${pr.head.slice(0, 7)}` : "nothing to push"],
     [pr => ((pr.fixPush || {}).line || {}).needs, "you", () => "held"],
     [pr => pr.autoFix && pr.autoFix.on && (pr.fixPush || {}).on, "run", () => "Auto-push"],
     [() => true, "you", () => "yours to push"],
@@ -57,7 +57,7 @@ const mineStrip = (() => {
   const WAITS = [                                       // [holds(pr), its words, yours]: what Merge waits for, in order
     [pr => pr.behindMain && pr.behindMain.conflicts, "the conflict", true],
     [pr => ci(pr) === "red", "the check", true],
-    [pr => ci(pr) === "running", "the checks", false],
+    [pr => ci(pr) === "running", "checks", false],
     [pr => pr.draft, "a draft", true],
     [pr => pr.reviewDecision === "CHANGES_REQUESTED", "changes asked", false],
     [pr => !["APPROVED", "CHANGES_REQUESTED"].includes(pr.reviewDecision), "an approval", false],

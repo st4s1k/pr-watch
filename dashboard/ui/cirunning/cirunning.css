@@ -1,6 +1,5 @@
 /* CI on My PRs: the required checks that still run (ui/cirunning/cirunning.js). The values of mockups/ci-running
-   (extra.css: .why.chk, .mk-ck): the row's mark blue and still, its words plain; opened, one line per check in the
-   card's Checks part, no line between (mockups/cardparts). Flat selectors: the app's lowest macOS (13.0) has no CSS
+   (extra.css: .why.chk, .mk-ck): the row's mark blue and still, its words plain. Flat selectors: the app's lowest macOS (13.0) has no CSS
    nesting before Safari 16.5 */
 @layer components {
   .pstate.m-chk { --c: var(--blue); }
@@ -9,10 +8,5 @@
      row says it all) */
   .minecard .pstate.m-chk > .mwhen { margin-right: -42px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 620px) { .minecard .pstate.m-chk > .mwhen { margin-right: 0; } }   /* a phone: the row's width */
-  .card .cirun { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; overflow-wrap: anywhere; }
-  .card .cirun + .cirun { margin-top: 6px; }
-  .card .cirun .nm { font-weight: 600; }
-  .card .cirun .run { color: var(--blue); }
-  .card .cirun .m { color: var(--muted); }
   .cirun-frame { padding: var(--space-s) var(--space-m); }   /* the gallery's frame */
 }

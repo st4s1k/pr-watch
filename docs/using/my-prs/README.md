@@ -61,8 +61,8 @@ row, its name after its switch; every phone keeps the row.
   row; **Ready** in green or **Not ready** in amber, then one row per point (the seven points below) and an
   **Approval** row, each with its name, mark, words and owner: a green dot done, an amber spinner while a required
   check runs (with since when), an amber dot to act, a grey ring waiting; whose move it is, when the rows do not
-  already say it; where the PR stands; then its parts, each with its name in a muted
-  column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
+  already say it; where the PR stands, its four steps joined by a line; **Open**, what is still open; **Settled**, one
+  closed fold; then its other parts, each with its name in a muted column on the left; the buttons last. Every fold is a blue **›** with words saying what it opens.
 - A PR is **ready** when seven things hold on its head: the private review read it and nothing of it is open or
   unpushed; every teammate comment is answered and read; every criterion of the ticket is met (out of scope does not
   count); nothing is waited for (no wait mark, the PR it builds on is merged); no question is open to anyone (the
@@ -74,22 +74,26 @@ row, its name after its switch; every phone keeps the row.
   is a menu: pick another session there, or **Stop telling**. A session PR Watch started has **Open terminal** on the line that names it, on this Mac's page only. With nobody's move, it says the state: *"Approved,
   nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
-  (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"after the fixes"*, *"an approval"*). Green is done; the stage now has
+  (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead. On a
   phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
-- The parts, each only when it has something to say:
+- **Open** and **Settled** span the card and have no name beside them; both are left out when empty.
+  - **Open · nothing that blocks** (or *"2 that block"*): every open item, one row each, grouped by who has it
+    (below); a failing check that is not required is a grey ✕ row at the end, and does not count as blocking.
+  - **Settled · 1 finding, 3 comments, 8 changes**: one closed fold. Opened, a heading per kind (**Finding**,
+    **Comments**, **Change handed to the session**) and a row each: a green ✓, the title, and what settled it at the
+    end (*"fixed"*, *"resolved"*, *"done"*). A finding opens to **What it found**, **How it was settled** (green when
+    fixed), **Where**, its replies behind **› 3 replies**, and **Copy as prompt**.
+- The other parts, each only when it has something to say:
   - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
   - **Branch**: behind main, in red, with **Copy as prompt**; more than one commit; what a rebase did.
-  - **Open 2**: every open item, one row each, grouped by who has it (below).
   - **Sessions**: one line for each PR Watch session on the PR, read each check, never guessed: *"Fixing #107 ·
     working · 2 runs going"*, *"Implementing · idle · waits for Fixing #108's test run · since 13:45"*. It says
     working or idle, what the session set with `pr-watch-ctl.sh now` (what it waits for, since when), and its runs
     in the background with how long each has run; the hover lists them. A session that set no line says only what
     PR Watch reads. A review that works is never "may be waiting for your answer". Your own sessions get no line.
-  - **Checks**: one line, *"✓ all 10 passed"* or *"✕ 1 failed · 9 of 10 passed"*, and the required ones that run.
-    While GitHub blocks the merge, it counts only what ran and names what never ran: *"✓ 3 passed · test, Code
-    Quality never ran"*.
-  - **Merge**: what Merge waits for, while Merge is on.
+  - **Merge**: why Merge does not go, only when it is held, refused, blocked by GitHub or on another base; the
+    **Merge** step says the rest.
   - **Review**: one line, the criteria (*"AC 4 of 6 met · 1 partly · 1 missed"*), then the fold **The review:
     summary, criteria, what it did**. Inside: the review's summary, each criterion, what the last push fixed, what
     starts the next review, then **✓ Reviewed in 6 min · 6 steps** with the review's facts after it (*"at 4f1c2a0 ·
@@ -102,15 +106,16 @@ row, its name after its switch; every phone keeps the row.
   buttons: a click on its row opens it.
 - **The open items.** The review's findings, your teammates' comments, the failing
   checks and a conflict with main, one row each: its mark (◆ critical red, ◆ major amber, ○ minor, ☐ a comment, ✕ a
-  check, a hollow red ◆ the conflict), its name (`f1`, `c14701`, `check`, `main`), the severity in a small word, its
-  title, where (*"limits.ts:25"*, *"description"*) and a caret.
+  required check in red, a grey ✕ a check not required, a hollow red ◆ the conflict, a green ✓ a settled one), its
+  title (a comment: *"lena: first words"*), the severity and **new** in small words after it, then at the end where
+  it is (*"limits.ts:25"*, *"description"*), its own time when it has one, or what settled it, and a caret.
 - The title: a finding's own, which the review writes in up to 8 words (*"AC 3 not met: empty cap still
   refused"*); an older finding's first sentence; a comment's first line; a check's name and the test that failed
   (*"build failed: TierUsageIT"*). A long one is cut to one line with "…"; open the row for the full text.
 - The rows are grouped by who has them, each group under its name with a coloured line at its left: *"API-12 ·
   told 23:10 · no answer"* in red when stuck, *"API-7 ⌄ · on it 3 min"* in blue, **You** in amber (your
-  calls and the conflict; with none, no heading). A failing check that is not required is no one's: one closed fold,
-  *"2 not required"*. An item whose send to the session failed stays under that session, which says when PR Watch
+  calls and the conflict; with none, no heading). A failing check that is not required is no one's: a grey row of its
+  own under the groups. An item whose send to the session failed stays under that session, which says when PR Watch
   sends again. Red groups come first, then amber, then blue. A row whose time
   differs from its group's says its own at its end (*"stuck 22 min"*).
 - The session told heads its group with how it got the PR and when it was told; behind a fold, the other sessions
@@ -120,8 +125,7 @@ row, its name after its switch; every phone keeps the row.
   the line on GitHub) and **Send to my session** at the left, its mark and **Copy as prompt** at the right. Its fix
   comes last, behind **› The fix** (*"The suggested words"* for the PR's description). It stays open or folded as
   you left it; one that waits for your call opens by itself, its fix open.
-- On a phone where goes under the title, as a muted second line.
-- Settled items fold into one line that names each: **› 2 settled: f5 fixed, f6 not relevant**.
+- On a phone its state goes under the title, as a muted second line.
 - The line under **My PRs** counts them: *"2 need you · 1 reviewing · 1 queued · 2 clean"*.
 - What the last push fixed and what is new: **Fixed since 1111111: 1** opens the list.
 - A PR of yours keeps one commit. With more, an amber line in **Branch** says so: *"2 commits: fold them into
@@ -441,7 +445,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   "fixed locally" --diff -` (or `--diff <file>`). The card shows it as one line, *"staged diff · 2 files, +6 −0 ·
   Show"*, that opens to it; the review gets it whole with the reply. A diff pasted in the text folds the same way.
 - **A failing check takes your session's word too.** `pr-watch-ctl.sh reply api 199 check:labeler "noted, no change:
-  not required"` keeps it under the check in **Checks**, as a finding's thread. It goes to no review, since none
+  not required"` keeps it under the check in its **Open** row, as a finding's thread. It goes to no review, since none
   answers a check, so it waits for nobody. The session's ack and the check's owner line stay as they are. A check
   that does not fail now is refused, and the command lists the ones that do.
 - **Waiting means a question.** A reply that asks something (a question, a request, *"fixed locally"*) waits for the

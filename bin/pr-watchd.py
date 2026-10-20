@@ -33,20 +33,20 @@ Each cycle, for each repo, each open PR into the default branch that is not the 
    each repo there fails its "login" step (a critical error: reviews would post under another name) and the sweep
    posts nothing there.
 
-3. Updates. Every update_check_interval seconds (0 = never) it fetches this repo's upstream branch and its
-   release tags (bin/update.py) and writes <state_dir>/update.json; the dashboard also looks once when it
-   starts. Between two, every 5 min (prwatch.RELEASE_LOOK) and at the first start after the Mac wakes, a quick
-   look asks GitHub for the release list with the ETag of the last answer (update.quick_check): unchanged is a
-   304, tiny and not counted against the API limit (with a gh login); a changed list runs the full look at
-   once. A release newer than this copy's, found by any, is announced once, at the next cycle: with auto_update,
-   `update.py auto` installs it and sends the one notification (a refusal: "Update not installed"); one that cannot
-   install now is not announced: while a review runs the Update button says why, and each start tries again; one
-   whose DMG went after the look is no update until a look finds it whole. Without auto_update: one notification
-   ("Update available: v1.2.0") and one line in events.log. A failing fetch is recorded (update.json, errors.log),
-   tried again after 30 min at most, and never stops the PR checks. Manual stops the PR checks, never this step: a
-   start Check now did not ask for runs step 3 alone. A pause an older version left counts as Manual. Then each
-   skill edit that clashes with an update moves one step on (bin/skilltalk.py); after an update swapped the code,
-   at the next start: a new module never meets the old ones this one loaded (codeswap).
+3. Updates. Every update_check_interval seconds (0 = never) it fetches this repo's upstream branch and its release
+   tags (bin/update.py) and writes <state_dir>/update.json; the dashboard also looks once when it starts. Between two,
+   every 5 min (prwatch.RELEASE_LOOK) and at the first start after the Mac wakes, a quick look asks GitHub for the
+   release list with the ETag of the last answer (update.quick_check): unchanged is a 304, tiny and not counted
+   against the API limit (with a gh login); a changed list runs the full look at once. A release newer than this
+   copy's, found by any, is announced once, at the next cycle: with auto_update, `update.py auto` installs it and
+   sends the one notification (a refusal: "Update not installed"); one that cannot install now is not announced: while
+   a review runs the Update button says why, and each start tries again; one whose DMG went after the look is no
+   update until a look finds it whole. Without auto_update: one notification ("Update available: v1.2.0") and one line
+   in events.log. A failing fetch is recorded (update.json, errors.log), tried again after 30 min at most, and never
+   stops the PR checks. Manual stops the PR checks, never this step: a start Check now did not ask for runs step 3
+   alone. A pause an older version left counts as Manual. Then each skill edit that clashes with an update moves one
+   step on (bin/skilltalk.py); after an update swapped the code, at the next start: a new module never meets the old
+   ones this one loaded (codeswap).
 
 Working hours ("working_hours", local time): outside them a start checks only after_hours_interval after the end
 of the last check (Off: none until the hours start, whose first check comes at once), and runs step 3 alone between
@@ -79,7 +79,7 @@ finishedAt, lastGoodAt (the last cycle in which every GitHub call worked), badSi
 numbers of the PRs waiting for a review pass (a repo that failed keeps the last good list) / error / failures in a
 row / its own lastGoodAt, and "failing": each step that fails now ("api watch") with its message and since when;
 "unreachable": the hosts this check gave up on. It is also written after each repo, with "checking": true (the last
-check's end kept): the page knows a check runs and what it met.
+check's end kept): the page knows a check runs and what it met. check-steps.json: the steps (bin/checksteps/).
 A check gives up on a host at once: its first call to each host (who gh is logged in as) waits 10 s at most, and
 once a call cannot reach a host (a timeout, a refused connection, DNS), every later call to it in the same check,
 the update step's too, fails at once with that error (core.github.OUT_OF_REACH). The next check tries again.
@@ -105,14 +105,11 @@ import prwatch  # noqa: E402
 if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prwatch.tick_due():
     sys.exit()                                         # nothing due: it ends here, every 10 s, loading nothing more
 
-import background, cardread  # noqa: E402,E401
-import codeswap, pausedstart  # noqa: E402,E401
-import eventnews  # noqa: E402
+import background, cardread, codeswap, eventnews, mineevent, pausedstart  # noqa: E402,E401
 from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
-import mineevent  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-import claudeupdate, ownerclash, selfrefs, startsoon, ticketstart, updatestep  # noqa: E402,E401
+import claudeupdate, ownerclash, selfrefs, startsoon, stepsrun, ticketstart, updatestep  # noqa: E402,E401
 
 dry_run = os.environ.get("DRY_RUN") == "1"
 CONFIG = {}
@@ -130,8 +127,7 @@ LOGINS = {}                                            # host -> (login or None,
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
-REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 15 * 60)   # one repo's read at most: a stuck one
-                                                       # fails alone, the others are still checked
+REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 15 * 60)   # one repo's read at most: a stuck one fails
 
 
 def now():
@@ -220,6 +216,7 @@ def watch(repo, reported):
             append("events.log", entry)
         if not first_time:
             text, number = prwatch.short_event(repo["name"], line)
+            stepsrun.NEWS.extend([(repo["name"], number, text)] if number else [])   # the PR's line of what changed
             notify(text, url=number and prwatch.pr_url(repo, number), card=number and pagelink.card(repo["name"], number),
                    group=f"{repo['name']}#{number}" if number else repo["name"], subtitle=f"review: {decision}")
             # a background pass, now or when the working hours start; any other decision (over the size, the daily
@@ -527,10 +524,11 @@ def start_between_checks():
 
 
 def check_prs():
-    """Steps 1, 2 and 4 over every repo, then health.json."""
+    """The check's steps (bin/checksteps/): read GitHub, write the cards, act on each PR; Jira's is its own process."""
     started = now()
     if not dry_run:
         checkround.begin(STATE, started)            # what waits for the next check goes from here on
+        stepsrun.begin(STATE, started)
     last = prwatch.read_health(CONFIG)
     HEALTH["previous"] = last.get("repos") or {}
     HEALTH["was_failing"] = last.get("failing") or {}
@@ -571,13 +569,14 @@ def check_prs():
         write_health(started, running=True)
     if not dry_run:                                    # whole, once every repo was read: the page draws them
         unread = dict.fromkeys((repo["name"] for repo in CONFIG["repos"]), "paused: no network")   # after a pause
-        cardread.save(CONFIG, CARDS, dict(unread, **{name: entry.get("error") for name, entry in HEALTH["repos"].items()}))
+        stepsrun.save_cards(CONFIG, STATE, CARDS, dict(unread, **{name: entry.get("error") for name, entry in HEALTH["repos"].items()}))
     if not dry_run and not off_meanwhile() and not netpause.on(STATE):
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
     run_short_looks()
     run_background({name: lines for name, lines in reported.items() if f"{name} watch" in RAN_OK})
     run_mine_steps()
+    stepsrun.acts_done(CONFIG, STATE, dry_run)
     log_recoveries()
     write_health(started)
 

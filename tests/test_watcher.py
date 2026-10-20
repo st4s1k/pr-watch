@@ -298,6 +298,30 @@ class Watcher(unittest.TestCase):
             self.assertGreaterEqual(again["fetchedAt"], cards["fetchedAt"])
             self.assertEqual(oct(os.stat(os.path.join(box.state, "dashboard-cards.json")).st_mode & 0o777), "0o600")
 
+    def test_a_check_writes_its_steps_and_each_pr_s_line(self):
+        """The header's panel (bin/checksteps/): the check's four steps in the order it runs them, each with its
+        seconds, and a line per PR of what changed since the check before (the maintainer, 2026-10-20, "lgtm")."""
+        with Sandbox() as box:
+            box.run(CYCLE)
+            first = json.loads(box.state_file("check-steps.json"))
+            self.assertEqual([(step["key"], step["state"]) for step in first["steps"]],
+                             [("github", "done"), ("cards", "done"), ("act", "done"), ("jira", "skipped")])
+            self.assertTrue(all(step["seconds"] >= 0 for step in first["steps"]))
+            self.assertTrue(first["endedAt"])
+            numbers = {(one["repo"], one["number"]) for one in first["prs"]}
+            self.assertEqual({number for name, number in numbers if name == "api"}, {199, 203, 209, 212, 214, 215})
+            self.assertGreaterEqual(len([one for one in numbers if one[0] == "web"]), 3)
+            self.assertIn("first look", {line["text"] for one in first["prs"] for line in one["said"]})
+            self.assertEqual([line["text"].split(":")[0] for line in first["steps"][2]["lines"]],
+                             ["Auto-rebase", "Reviews", "Auto-merge", "Auto-push"])
+            self.assertEqual(box.run(CYCLE, env={"DRY_RUN": "1"}).returncode, 0)
+            self.assertEqual(json.loads(box.state_file("check-steps.json")), first, "a dry run writes nothing")
+            box.run(CYCLE)
+            again = json.loads(box.state_file("check-steps.json"))
+            self.assertEqual(again["last"]["startedAt"], first["startedAt"], "the check before stays")
+            self.assertEqual({line["text"] for one in again["prs"] for line in one["said"]} - {"no change"}, set(),
+                             "nothing moved on GitHub between the two")
+
     def test_a_check_reads_each_pr_s_reviews_once_and_every_pr_s_checks_in_one_query(self):
         """The full suite: three tests job runs under 15 min. A check read a PR's reviews in its look and again in the
         cards' read, and each PR's checks in a GraphQL query of its own (GitHub counts each one against its limit): the

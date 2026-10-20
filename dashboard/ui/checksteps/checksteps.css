@@ -1,0 +1,32 @@
+/* The check's steps panel (ui/checksteps/checksteps.js): look of mockups/check-round (extra.css: .pop, .row, .sub,
+   .fold, .foot), flat on one surface, tokens only. The popover (#checkSteps) is fixed under the header's status;
+   the panel inside it (.cs) is what the gallery shows. Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  #checkSteps { position: fixed; z-index: 30; overflow: auto; box-sizing: border-box; border-radius: var(--r-surface);
+    background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  #checkSteps[hidden] { display: none; }
+  .checksteps-frame { width: 560px; border-radius: var(--r-surface); background: var(--panel); border: 1px solid var(--line); }
+  header .chip[aria-haspopup] { cursor: default; }
+  header .chip .down { width: 0; height: 0; margin-left: 2px; border: 4px solid transparent; border-top-color: currentColor;
+    border-bottom-width: 0; opacity: .7; }
+
+  .cs { font-size: 14px; color: var(--text); }
+  .cs-head { display: flex; justify-content: space-between; gap: var(--space-s); padding: 12px 16px; border-bottom: 1px solid var(--hair); }
+  .cs-head b { font-family: var(--font-title); font-size: 15px; }
+  .cs-head span { color: var(--muted); font-size: 13px; text-align: right; }
+  .cs-row { display: grid; grid-template-columns: 22px 1fr auto; gap: var(--space-s); padding: 9px 16px; border-bottom: 1px solid var(--hair);
+    align-items: start; }
+  .cs-mark { font-size: 13px; padding-top: 1px; color: var(--muted); }
+  .cs-mark.done { color: var(--green); }
+  .cs-mark.running { color: var(--blue); }
+  .cs-mark.failed { color: var(--amber); }
+  .cs-name { font-weight: 600; }
+  .cs-t { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .cs-line, .cs-pr { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .cs .warn { color: var(--amber); }
+  .cs-fold { display: flex; align-items: center; width: auto; margin: 4px 0 0 -4px; padding: 0 4px; border: 0; background: none;
+    color: var(--blue); font-size: 13px; font-weight: 400; }
+  .cs-foot { padding: 10px 16px; color: var(--muted); font-size: 13px; }
+  .cs-now { display: inline; width: auto; padding: 0; border: 0; background: none; color: var(--blue); font: inherit; }
+  .cs-now:hover, .cs-fold:hover { text-decoration: underline; }
+}

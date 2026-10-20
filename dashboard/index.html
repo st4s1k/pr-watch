@@ -830,7 +830,7 @@ function renderChip() {
     : (manual || w.off) && !checking && !updating ? " manual" : "");   // the panel's off: the still hand too
   const long = h.kind === "offline" || h.kind === "slow";   // its words fill the chip: what comes next only in the tooltip
   if (stops) next = "since " + when(w.off.since) + (old ? " · " + old : "");
-  pageShell.status({text, tail: checking && h.kind === "ok" ? again : "", next: (long ? "" : next) || age || old, nextIsTail: (!long && !!next || !!age) && !stops, stops});
+  pageShell.status({text, tail: (checking && h.kind === "ok" ? again : "") + checkSteps.tail(w.steps, w), next: (long ? "" : next) || age || old, nextIsTail: (!long && !!next || !!age) && !stops, stops});
   chip.title = (stops ? `Shut down since ${when(w.off.since)} · ${stops}` + (h.detail ? "\n" : "") : "")
     + (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next && !stops ? `\nNext check: ${next.replace(/^next (?=\d)/, "")}` : "")
     + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
@@ -2442,7 +2442,7 @@ async function panelQuit() {                            // a review running: ask
 }
 function panelSize() {                                  // the app's panel takes the page's height (the pill's menu: room for it)
   if (!PANEL) return;
-  const menu = $("everyMenu").hidden ? 0 : Math.ceil($("everyMenu").getBoundingClientRect().bottom + scrollY) + 8;
+  const menu = Math.max($("everyMenu").hidden ? 0 : Math.ceil($("everyMenu").getBoundingClientRect().bottom + scrollY) + 8, checkSteps.room());
   bridge({height: Math.max($("page").offsetHeight, menu)});
 }
 if (PANEL) {

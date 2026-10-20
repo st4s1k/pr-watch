@@ -43,6 +43,7 @@ const tourMenuBarChapter = (() => {
     {at: "#everyBtn", title: "How often it checks.", text: "Pick how often it reads GitHub. Its menu also sets your working hours."},
     {at: "#runBtn", title: "Check now.", text: "It reads GitHub right away."},
     {at: ["#chip", "#needsYou .needsyou"], title: "The state.", text: "When it last read GitHub, or what stops it. Then what needs your call."},
+    {at: "#chip", title: "Check steps.", text: "Click to see what the check read and did."},
     {at: "#panelBody .pupd", title: "Update.", text: "A new release shows here. Update asks first, then installs and restarts."},
     // the tiles, left to right, each with its list
     tile("me", "Your turn.", "PRs waiting for you, smallest first. Click a row to open it on GitHub.", "nothing waits for you right now."),

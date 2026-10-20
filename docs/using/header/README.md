@@ -32,6 +32,21 @@ The status next to the title says whether the watcher works. Look at it first wh
   them. When the check could read no repo it adds **data from 12:04** (the cards' time), or **page not updated since
   12:04** when the dashboard server stopped.
 
+Click the status (it has a small ▾ after it) to see what the check did. While a check runs it says **checking now ·
+step 2 of 4**.
+
+![The status's panel open under the header: the check's four steps, with what each did](header-check-steps.png)
+
+- A row per step, in the order the check runs them: **Read GitHub** (each repo, its PRs and seconds), **Write the
+  cards**, **Act on each PR** (one line per switch: Auto-rebase, Reviews, Auto-merge, Auto-push, with what it did or
+  what it waits for) and **Read Jira** (your tickets, or **not set up**). ✓ done, ● running, ○ waiting; its seconds
+  on the right.
+- Amber is what needs a look: a switch that waits, a repo whose read failed.
+- **each PR** opens one line per PR: what changed since the last check (**pushed 399ed57**, **unit failed**,
+  **approved**, **conflict with its base**, **new reply from james**), or **no change**. Every PR is listed.
+- After a check the panel stays as **Last check**, with the next check's time and **Check now**. Esc or a click
+  outside closes it.
+
 When something fails, the actions log gets it once, a "still failing" line at most every 30 minutes, and one
 "recovered" line when it works again. [Errors](../errors/README.md) counts it every time.
 

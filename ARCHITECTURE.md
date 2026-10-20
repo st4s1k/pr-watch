@@ -16,7 +16,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
-             · (the rest)
+             · checksteps · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
@@ -162,7 +162,7 @@ source file that maps to no test runs everything. The tests job runs everything.
 `prwatch.report`, `prwatch.when` …) so its callers and tests go on as before, and it wires the app's host at its end
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
 there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`,
-`updates`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
+`updates`, `checksteps`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
 each switch stops). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
 `guard`, `rebase`, `shortpasses`, `reviewask`, `handed`) is used through its api alone.
 
@@ -366,6 +366,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/startfail.py` | `bin/reviews/` | reviews, the rest |
 | `bin/startsoon.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/stoppedlock.py` | `bin/reviews/` | reviews, the rest |
+| `bin/stepsrun.py` | the host | none: the watcher's own wiring of the check's steps (`bin/checksteps/`) |
 | `bin/storyfooter.py` | `bin/ticketauto.py` | `bin/tickets/` | tickets, the rest |
 | `bin/tickets/` | tickets, the rest |
 | `bin/storystatus.py` | `bin/tickets/` | tickets, the rest |

@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Click the header's status to see the check's steps and what changed on each PR
+
+- **Added** The header's status now opens a panel when you click it (it has a small ▾). While a check runs it says
+  `checking now · step 2 of 4`. The panel has a row per step: Read GitHub, Write the cards, Act on each PR and Read
+  Jira. Each row shows its seconds and what it did. Amber marks what needs a look: a switch that waits, a repo that failed.
+- **Added** "each PR" in the panel lists every PR with what changed since the last check, such as `pushed 399ed57`,
+  `unit failed` or `no change`. After a check the panel stays as "Last check", with the next check's time and Check
+  now. Esc or a click outside closes it.
+- **Added** The watcher writes the steps to `check-steps.json` in the state folder as it goes. The page reads it
+  with its existing poll: no new timer.
+
 ## v1.214.5 · 2026-10-20
 
 ### The wait for a build counts PR Watch's own test runs and a busy Mac

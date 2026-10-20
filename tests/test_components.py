@@ -3003,11 +3003,11 @@ class Components(ReadOnly):
                 ("ended", {"ended": {"name": "API-12", "at": "x"}}, "the next session",
                  "Your move: API-12 ended: pick the next session once you open one on ABC-123."),
                 ("starting", {}, "ABC-123", "Auto-fix is starting ABC-123's session."),
-                ("started", {"ids": ["f1"]}, "ABC-123", "ABC-123's session is fixing f1. Open terminal"),
+                ("started", {"ids": ["f1"]}, "API-12", "API-12 is fixing f1. Open terminal"),
                 ("started", {"ids": ["f1"], "because": "no answer in 10 min"}, "PR Watch's own session",
                  "PR Watch's own session fixes this: no answer in 10 min. Open terminal"),
                 ("start failed", {"why": "no clone"}, "ABC-123", "Your move: Auto-fix could not start ABC-123's session: no clone."),
-                ("started", {"ticket": None}, "this PR's session", "this PR's session is on it. Open terminal")):
+                ("started", {"ticket": None}, "API-12", "API-12 is on it. Open terminal")):
             with self.subTest(state=state, name=name):
                 page.js(f"drawn({json.dumps(state)}, {json.dumps(more)}); 0")
                 self.assertEqual(page.js(f"[el.querySelectorAll('[data-dd][data-tell-do=change]').length, {pick}.textContent, said()[0]]"),
@@ -3125,7 +3125,10 @@ class Components(ReadOnly):
         missing = [{"point": 1, "kind": "findings", "say": "2 findings · Fixing #107", "owner": "Fixing #107"},
                    {"point": 6, "kind": "conflict", "say": "Conflicts with main · Fixing #107", "owner": "Fixing #107"}]
         self.assertEqual(line({"ready": False, "approval": True, "missing": missing})[0],
-                         "Not ready: 2 findings · Fixing #107 · Conflicts with main · Fixing #107")
+                         "Not ready: 2 findings · Conflicts with main · Fixing #107", "each owner once")
+        other = missing + [{"point": 2, "kind": "comments", "say": "7 comments open · you", "owner": "you"}]
+        self.assertEqual(line({"ready": False, "approval": True, "missing": other})[0],
+                         "Not ready: 2 findings · Conflicts with main · Fixing #107 · 7 comments open · you")
         row = lambda ready: page.js(f"mineReady.row({{ready: {json.dumps(ready)}}}, () => '17:24')")  # noqa: E731
         self.assertEqual([row(ready), row(dict(ready, approval=False)), row({"ready": False, "missing": missing})],
                          ["ready", "ready · waits for an approval", "2 findings · Fixing #107"])

@@ -43,7 +43,7 @@ def review(facts: Facts, record: Optional[Dict[str, Any]], gaps: Dict[str, str],
             and (one.get("where") or one.get("ac") not in gaps)]
     found = [item(1, "findings", plural(len(left), "finding"), who["fixer"])] if left else []
     if facts.get("local"):
-        found.append(item(1, "local", "Fixes not pushed", YOU))
+        found.append(item(1, "local", "Fixes not pushed", who.get("pusher", YOU)))
     return found
 
 
@@ -108,7 +108,7 @@ def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stac
     facts: mergefacts.of() with "current" (the private review read this head and its title and description) and
     "callIds" (the ids of your calls: a finding among them is yours, not the fixer's);
     record: its private review; main: the repo's default branch; stack: the repo's PRs of yours ("number", "branch");
-    who: {"fixer", "checks": {name: who}, "conflict", "rebase"}, each already short, "you" when nobody is on it."""
+    who: {"fixer", "checks": {name: who}, "conflict", "rebase", "pusher": whose push the fixes wait for}, each already short, "you" when nobody is on it."""
     gaps = criteria.gaps((record or {}).get("acs") or []) if facts.get("current") else {}
     missing = (review(facts, record, gaps, who) + comments(facts, who) + criteria_gaps(facts, record, who)
                + waits(facts, main, stack) + checks(facts, who) + calls(facts))

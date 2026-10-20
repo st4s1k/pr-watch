@@ -30,7 +30,7 @@ const sessionSheet = (() => {
   function actions(row, local, onEndIt) {              // the ones that apply to it
     const key = `${row.repo}#${row.pr}`, can = row.can || {};
     return html`<span class="sacts">
-      ${local && can.term && html`<button class="linkbtn" data-term=${key} title="Its window in a terminal here: type into it; Close leaves it running">Open terminal</button>`}
+      ${local && can.term && html`<button class="linkbtn" data-term=${key} data-dev=${row.dev ? "1" : undefined} title="Its window in a terminal here: type into it; Close leaves it running">Open terminal</button>`}
       ${can.end === "review-stop" && html`<button class="linkbtn" data-bg=${key} data-bg-act="review-stop" data-mine=${row.mine ? "" : undefined} title="Ends its pass now: asks first">Stop</button>`}
       ${can.end === "review-close" && html`<button class="linkbtn" data-bg=${key} data-bg-act="review-close" title="The review is done; this ends its session early. Nothing changes on GitHub.">End session</button>`}
       ${local && can.export && html`<button class="linkbtn" data-export=${key} data-session=${row.session} title="Save this session's whole history as one Markdown file, shown in Finder">Export</button>`}

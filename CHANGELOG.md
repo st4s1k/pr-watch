@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card shows its working fix session, and no longer says "ready to push" over open comments
+
+- **Changed** A My PRs card no longer says "all agreed · ready to push" while teammates' comments, handed changes or a
+  conflict are still open.
+- **Changed** With Auto-push on and a fix session on the PR, "Fixes not pushed" names that session instead of you.
+- **Changed** The line for a session Auto-fix started names the session PR Watch told, and "Not ready" names each
+  owner once.
+- **Fixed** A fix session that still runs keeps its line and Open terminal on the card, also when the story's own
+  session has ended.
+- **Added** Settings' Sessions list shows each fix session Auto-fix started, with Open terminal.
+
 ## v1.210.1 · 2026-10-20
 
 ### A fix session's worktree on the newest commit is no longer warned

@@ -377,6 +377,14 @@ class ThePush(Base):
         self.assertEqual(pushfixes.top(debates, card)["top"], "all agreed · ready to push")
         self.assertFalse(pushfixes.active(self.config, "api", 199), "the hook and the threads say your push")
 
+    def test_nothing_is_ready_to_push_while_a_comment_or_a_conflict_is_open(self):
+        """2026-10-20, #108: "all agreed · ready to push" over 7 open teammate comments."""
+        debates = {"findings": {}, "top": "all agreed · ready to push"}
+        off = {"ready": False}
+        self.assertEqual(pushfixes.top(debates, off)["top"], "all agreed · ready to push")
+        self.assertEqual(pushfixes.top(debates, off, 7)["top"], "")
+        self.assertEqual(pushfixes.top(debates, {"ready": True}, 7)["top"], "", "your session does not push over them")
+
     def test_a_pr_with_auto_fix_off_still_shows_its_auto_push_switch_for_the_card_to_grey(self):
         """The card shows both switches always (the maintainer, 2026-10-20); Auto-push greys while its Auto-fix is off."""
         myprs.put_auto_fix(self.config, "api", 199, False, "test")

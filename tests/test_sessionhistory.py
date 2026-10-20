@@ -241,6 +241,20 @@ class Sheet(Case):
         self.assertEqual((row["state"], row["why"], row["rogue"], row["can"]["endIt"], row["can"]["term"]),
                          ("ended", "its window is gone", "its window is gone", True, False))
 
+    def test_a_fix_session_auto_fix_started_is_a_live_row_with_open_terminal(self):
+        """2026-10-20, #108: its fix session ran and Settings' Sessions list showed review sessions only."""
+        kept = {"pr": "api#199", "state": "started", "session": "s-fix", "name": "ABC-120 · Fixing #199",
+                "tmux": "pr-watch+dev-api-199", "at": at(-5)}
+        with mock.patch.object(sessionsheet.devstart, "read", return_value={"ABC-120": kept}), \
+                mock.patch.object(sessionsheet.tmux, "alive", side_effect=lambda name: name == kept["tmux"]):
+            [row] = self.rows(self.found())
+            self.assertEqual((row["repo"], row["pr"], row["state"], row["can"]["term"], row["dev"], row["job"]),
+                             ("api", 199, "running", True, True, "fix session"))
+            self.assertIn("ABC-120 · Fixing #199", row["detail"])
+        with mock.patch.object(sessionsheet.devstart, "read", return_value={"ABC-120": kept}), \
+                mock.patch.object(sessionsheet.tmux, "alive", return_value=False):
+            self.assertEqual(self.rows(self.found()), [], "its window is gone: no live row")
+
     def test_a_window_with_no_record_shows_as_a_red_row_with_its_pr(self):
         [row] = self.rows(self.found(windows=[("pr-watch-api-999", at(-5))]))
         self.assertEqual((row["tmux"], row["repo"], row["pr"], row["state"], row["rogue"], row["can"]["endIt"]),

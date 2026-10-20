@@ -50,6 +50,7 @@ const mineMove = (() => {
   // row: {what, line}, the closed row's words (row()); a move of yours says its open items unless it names its own
   const yourOpen = (c, line) => ({what: c.open ? count(c.open, c.word) : "", line});
   const own = c => c.t.ticket ? [{pick: c.t.ticket}, "'s session"] : [{pick: "this PR's session"}];
+  const fixer = c => c.t.name ? [who(c)] : own(c);      // the session PR Watch told (the fix session), not an ended story's
   const untold = c => ({tone: "amber", yours: true, words: [who(c), ` did not get the findings: ${tellingUi.status(c.t)}.`],   // Tell again: its menu
     act: ownerUi.started(c.t) && TERM,
     row: yourOpen(c, `${c.name} did not get the findings`)});
@@ -71,7 +72,7 @@ const mineMove = (() => {
     starting: c => ({tone: "blue", words: ["Auto-fix is starting ", ...own(c), "."]}),
     started: c => tellingUi.untold(c.t) ? untold(c) : c.t.because
       ? {tone: "blue", words: [{pick: "PR Watch's own session"}, ` fixes this: ${c.t.because}.`], act: TERM}
-      : {tone: "blue", words: [...own(c), (c.t.ids || []).length ? ` is fixing ${c.t.ids.join(", ")}.` : " is on it."], act: TERM},
+      : {tone: "blue", words: [...fixer(c), (c.t.ids || []).length ? ` is fixing ${c.t.ids.join(", ")}.` : " is on it."], act: TERM},
     "start failed": c => ({tone: "amber", yours: true, words: ["Auto-fix could not start ", ...own(c), `: ${c.t.why}.`],
       row: yourOpen(c, "Auto-fix could not start the session")}),
   };

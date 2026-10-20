@@ -12,11 +12,20 @@ const mineReady = (() => {
   const first = pr => ((pr.ready || {}).missing || [])[0] || null;
   const approval = r => r.approval ? "" : " · waits for an approval";
 
+  const bare = m => m.say.endsWith(` · ${m.owner}`) ? m.say.slice(0, -(m.owner.length + 3)) : m.say;   // the words without their owner
+  function said(missing) {                              // each owner once: "a · b · Owner", the next owner's points after "; "
+    const groups = [];
+    for (const m of missing) {
+      const named = m.say !== bare(m), group = groups.find(g => g.owner === m.owner && g.named === named);
+      if (group) group.says.push(bare(m)); else groups.push({owner: m.owner, named, says: [bare(m)]});
+    }
+    return groups.map(g => g.says.join(" · ") + (g.named ? ` · ${g.owner}` : "")).join(" · ");
+  }
   function line(pr) {                                   // HTML; "" while the server has not said
     const r = pr.ready;
     if (!r) return "";
     return r.ready ? `<p class="mready"><b class="ok">Ready.</b>${esc(approval(r))}</p>`
-      : `<p class="mready">Not ready: ${r.missing.map(m => esc(m.say)).join(" · ")}</p>`;
+      : `<p class="mready">Not ready: ${esc(said(r.missing))}</p>`;
   }
   function row(pr, when) {                              // plain text: the closed row's line, or ""
     const r = pr.ready, one = first(pr);

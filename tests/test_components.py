@@ -3428,12 +3428,13 @@ class Components(ReadOnly):
                          [[], "2 settled: f1 fixed, f2 not relevant"], "nothing open: the settled line alone")
         self.assertEqual(page.errors(), [])
 
-    def test_a_row_s_title_is_the_review_s_else_its_first_sentence_wrapped_never_cut(self):
+    def test_a_row_s_title_is_the_review_s_else_its_first_sentence_on_one_cut_line(self):
         """Item: "My PRs' opened card says whose move it is", part 4. A finding's row shows the title pr-review wrote; one
         with none (an older one) its problem's first sentence, on up to two lines, never cut with "…". A comment: its
         first line. A check: its name and the failing test its pass named, else its name alone."""
         page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
-        long = "An empty limit is refused, though the ticket says it means no cap. Set it in the form."
+        long = ("An empty limit is refused, though the ticket says it means no cap and the form sends it empty on purpose, "
+                "so the whole order is turned down for a value nobody typed. Set it in the form.")
         titles = page.js(f"""mineItems.open({{repo: 'api', number: 9, current: true, review: {{findings: [
             {{id: 'f1', severity: 'critical', problem: 'AC 3 is not met. More.', title: 'AC 3 not met: empty cap still refused'}},
             {{id: 'f2', severity: 'minor', problem: {json.dumps(long)}}}]}},
@@ -3451,8 +3452,28 @@ class Components(ReadOnly):
                     t.getBoundingClientRect().left - r.querySelector('.mosev').getBoundingClientRect().right > 0,
                     ['.moref', '.mowhere', '.moopen'].map(c => Math.abs(top(r.querySelector(c)) - top(t)) < 2)]; })(document.createElement('div'))"""
                         % json.dumps(long))
-        self.assertEqual(frame, [first, False, "clip", "normal", True, 2, True, [True, True, True]],
-                         "the whole first sentence on two lines, nothing cut, wrapping under itself; the rest on its first line")
+        self.assertEqual(frame, [first, False, "ellipsis", "nowrap", False, 1, True, [True, True, True]],
+                         "the whole first sentence in the text, cut by the row to one line with an ellipsis; the rest beside it")
+        self.assertEqual(page.errors(), [])
+
+    def test_an_opened_comment_shows_its_text_once(self):
+        """Item: "An open item on a My PRs card shows its text once". Closed, a teammate's long comment is one cut line;
+        opened, its full text is in the item's body once and the closed row never holds it twice."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        text = "Why not reuse the existing window query here? " * 8
+        got = page.js("""(d => { d.style.width = '760px'; document.body.append(d);
+            const view = {when: () => '10:00', seconds: () => 5, span: () => '5 s', local: true};
+            const t = {id: 'PRRT_9', label: 'c9', path: 'src/usage_query.go', line: 88, by: 'lena', url: '#',
+              comments: [{by: 'lena', text: %s, at: new Date().toISOString()}]};
+            d.innerHTML = mineGroups.html({repo: 'api', number: 9, current: true, thread: null, review: {findings: []},
+              fromReviewers: {threads: [t], changesRequested: []}},
+              {view, bodies: {comment: (pr, i, v) => teamUi.one(pr, i.item, v.when, '', v)}});
+            const item = d.querySelector('.moitem'), title = item.querySelector('.motitle'), body = item.querySelector('.mobody');
+            item.querySelector('.moopen').click();
+            const count = el => el.textContent.split(%s.trim()).length - 1;
+            return [getComputedStyle(title).whiteSpace, title.getBoundingClientRect().height <= 19, count(body), title.scrollWidth > title.clientWidth]; })(document.createElement('div'))"""
+                      % (json.dumps(text.strip()), json.dumps(text.strip())))
+        self.assertEqual(got, ["nowrap", True, 1, True], "one line in the row, cut by its width; the full text once, in the body")
         self.assertEqual(page.errors(), [])
 
     def test_checks_and_review_say_it_in_one_line_and_a_conflict_is_an_open_item(self):

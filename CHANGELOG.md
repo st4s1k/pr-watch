@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.214.3 · 2026-10-20
 
 ### A queued failing-check pass says what it waits for
 - **Fixed** A failing-check pass that waited for the review's open window showed no reason. Its line in the Review queue now says "waits for the review's window to close". `test_a_pass_in_line_names_the_open_review_window_it_waits_for` covers it.

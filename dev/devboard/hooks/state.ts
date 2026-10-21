@@ -8,6 +8,7 @@ import type { Moving } from './ui/context.ts'
 import type { Node } from './layout.ts'
 import type { Note } from './toasts.ts'
 import { clampTop, FIRST_PICKS, lengths, type ListKey, type Picks, type Previews, type Rows } from './lists.ts'
+import { SEEN } from './reader/toolsdone.ts'
 import { statusLine } from './status.ts'
 
 export const PANE = 'devboard'
@@ -23,6 +24,7 @@ export const paths = {
   endsession: '/runner/endsession.py',
   sessions: '/state/sessions.json',
   gate: '/state/gate.json',
+  doneSeen: '/state/' + SEEN,         // the tools' Done: when Mark all as seen was last pressed (reader/toolsdone.ts)
 }
 
 // What the board knows: the reader's last read, or why it failed

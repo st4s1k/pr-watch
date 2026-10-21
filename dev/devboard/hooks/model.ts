@@ -219,12 +219,13 @@ export type ToolsFlight = Flight & { built?: number; stage: string; since: strin
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running;
 // `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null }
-// An item that went live: its title, when ("15:30") and its commit
+// An item that went live: its title, when ("15:30", "yesterday 15:30") and its commit
 export type ToolsDone = { title: string; time: string; sha: string }
 // `waiting`: the items it parked, under work.md's "Waiting for the maintainer"; `questions`: what each asks; `done`:
-// today's items gone live, newest first
+// the items gone live since Mark all as seen was last pressed (never: today's), newest first; `last`: the newest today,
+// seen or not; `seen`: when it was pressed ("11:42"), '' never
 export type Tools = { queue: { next: QueueItem[]; count: number }; flight: ToolsFlight | null; waiting?: string[]; runner?: ToolsRunner | null
-  questions?: Parked[]; done?: ToolsDone[] }
+  questions?: Parked[]; done?: ToolsDone[]; last?: ToolsDone; seen?: string }
 
 // An inbox file a runner could not put in WORK.md: "not queued: <file>: <why>", "not dropped: ...", lane "bugs" or ""
 export type NotApplied = { time: string; lane: string; text: string }

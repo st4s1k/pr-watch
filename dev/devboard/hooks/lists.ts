@@ -27,7 +27,7 @@ export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
   tools: { items: (d) => d?.tools?.queue?.next || [], rows: QUEUE_ROWS, up: 't-up', down: 't-down' },
   released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down', lines: 2 },   // the least: wide, it fills its room (fit.ts)
-  done: { items: (d) => d?.tools?.done || [], rows: QUEUE_ROWS, up: 'dn-up', down: 'dn-down' },   // the tools' items gone live today
+  done: { items: (d) => d?.tools?.done || [], rows: QUEUE_ROWS, up: 'dn-up', down: 'dn-down' },   // the tools' items gone live since Mark all as seen
 }
 export const isList = (key: string): key is ListKey => Object.hasOwn(LISTS, key)
 

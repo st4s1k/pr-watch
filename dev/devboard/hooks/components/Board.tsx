@@ -55,6 +55,7 @@ export type BoardActions = {
   startTests: () => void                  // the Tests job card's Start, when it does not run (switches.ts: start-tests)
   toggle: (what: Toggle) => void          // Sessions' Log, each In flight card's Watch
   dismiss: (key: string) => void          // a notification's key, or '*' for all of them
+  doneSeen: () => void                    // the tools' Done: Mark all as seen
   clearError: (id: string) => void        // an error's id, or '*' for every finished one
   end: (s: RunnerSession) => void
   session: (s: Followed) => void          // a session followed in a window of its own (register.tsx openSession)
@@ -146,7 +147,7 @@ export function Board(p: BoardProps) {
       {wide ? wideRows(parts) : narrowColumn(parts)}
       <Sessions data={d} width={cols} wide={wide} onLog={() => on.toggle('log')} onEnd={on.end} onOpen={on.session} onPress={on.sessions} />
       {view.toggles.log ? <Log data={d} width={cols} /> : null}
-      <ToolsFold data={d} width={cols} updated={view.updated} lane={(l, width) => placed(l, parts, width, wide)} done={list('done', parts)} />
+      <ToolsFold data={d} width={cols} updated={view.updated} lane={(l, width) => placed(l, parts, width, wide)} done={{ ...list('done', parts), onSeen: on.doneSeen }} />
     </Stack>
   )
 }

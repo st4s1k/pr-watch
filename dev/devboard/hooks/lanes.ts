@@ -102,9 +102,10 @@ export const BUGS_LANE: LaneDef = {
 export const STAGE_WORDS: Record<string, string> = { build: 'building', check: 'checking', merge: 'waits to merge', live: 'waits to go live' }
 
 // The tools' last item gone live today, like the build lane's last release, under its item or its idle line (the
-// maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner"): "Last done <title> · 15:30"
+// maintainer, 2026-10-12: "I don't see what was delivered by the dev tool runner"): "Last done <title> · 15:30"; it
+// stays after Mark all as seen (`last`; an older read has only `done`)
 function lastDone(d: BoardData): Said[] {
-  const last = d.tools?.done?.[0]
+  const last = d.tools?.last ?? d.tools?.done?.[0]
   return last ? [{ key: 'last', segs: [{ t: 'Last done ', d: true }, { t: last.title, b: true }], end: [{ t: ' · ' + last.time, d: true }] }] : []
 }
 

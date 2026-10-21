@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the plan reader on the skill's example
+
+- **Fixed** Nothing changes for you, only a test. `test_the_skills_own_example_reads_whole` failed since v1.180.0
+  because the example in the `pr-implement` skill gained a third criterion, `[done]`. The test now expects all three.
+
 ## v1.232.7 · 2026-10-22
 
 ### Fixed 2 failing tests of the network pause

@@ -26,6 +26,12 @@ def health(box):
     return json.loads(box.state_file("health.json") or "{}")
 
 
+def two_minutes_on():
+    """The clock two minutes on: a pause begun now is a minute old, so its held record is written (a drop under a
+    minute shows nothing, 2026-10-15). Later starts keep this clock: one that went back would read as a wake."""
+    return {"PR_WATCH_NOW": (datetime.now(timezone.utc) + timedelta(minutes=2)).strftime("%Y-%m-%dT%H:%M:%SZ")}
+
+
 def errors(box):
     """errors.log: {message: record}."""
     return {record["message"]: record for record in map(json.loads, box.state_file("errors.log").splitlines())}
@@ -432,6 +438,7 @@ class Watcher(unittest.TestCase):
             self.assertEqual(sorted(line.split(" failed: ")[0] for line in lines), ["api login", "api watch"],
                              "the first repo met it; PR Watch paused there, the next checks only ask if it answers")
             self.assertEqual(sorted(health(box)["failing"]), ["api login", "api watch"])
+            box.run(CYCLE, env=two_minutes_on())
             down = errors(box)                          # the pause's one record for the host, info: no notification
             self.assertEqual([(r["source"], r["severity"], r["count"], r["link"], r["recoveredAt"]) for r in down.values()],
                              [("network", "info", 1, None, None)])
@@ -460,10 +467,12 @@ class Watcher(unittest.TestCase):
             box.run(CYCLE)
             self.assertEqual({tuple(call["args"][:2]) for call in box.calls()[before:]}, {("api", "user")},
                              "the health check alone: no repo read")
+            later = two_minutes_on()
+            box.run(CYCLE, env=later)
             network = lambda: [r for r in errors(box).values() if r["source"] == "network"]   # noqa: E731
             self.assertEqual([(r["severity"], r["count"]) for r in network()], [("info", 1)], "one record, no more")
             box.hosts(lambda h: h["github.com"].update(state="ok"))
-            box.run(CYCLE)
+            box.run(CYCLE, env=later)
             state = health(box)
             self.assertIsNone(state["paused"])
             self.assertTrue(all(entry["ok"] for entry in state["repos"].values()), state)

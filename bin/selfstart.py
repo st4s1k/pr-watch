@@ -94,7 +94,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     short = (due and recheck and not changed and bool(old.get("head")) and pr["headRefOid"].startswith(old["head"])
              and (not old.get("text") or old["text"] == words))   # same head and text: only that change to check
     if short:
-        kind, said = "recheck", [myprs.REFS_LINE.format(say=myprs.refs_words(old), commands=reference_diffs(old))]
+        kind, said = "recheck", [myprs.REFS_LINE.format(say=myprs.refs_words(old),
+                                                        commands=reference_diffs(config, old))]
     else:
         kind, said = selfrecheck.decide(repo, pr, old, rebase) if recheck and fetch else ("full", [])
     whole = kind == "full" and fetch                     # a first review, Review now's, or a PR that changed a lot
@@ -162,13 +163,14 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
         for item in findings:
             print(finding_line(item))
     if due and not short:                                 # a pass that reads the PR anyway also checks the change
-        print(myprs.REFS_ALSO.format(say=myprs.refs_words(old), commands=reference_diffs(old)))
+        print(myprs.REFS_ALSO.format(say=myprs.refs_words(old), commands=reference_diffs(config, old)))
     return 0
 
 
-def reference_diffs(record):
-    """The `refs.py diff` commands for the repos the record's mark names, over the files its review read."""
-    return "; ".join(myprs.refs_commands(record.get(myprs.REFS_READ) or {}, myprs.refs_repos(record)))
+def reference_diffs(config, record):
+    """The `refs.py diff` commands for the repos the record's mark names, over the read files that changed."""
+    return "; ".join(myprs.refs_commands(record.get(myprs.REFS_READ) or {}, myprs.refs_repos(record),
+                                         lambda repo, since, paths: refs.changed(config, repo, since, paths)))
 
 
 def finding_line(item):

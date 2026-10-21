@@ -94,12 +94,15 @@ def fields(old: Dict[str, Any], draft: Dict[str, Any], reads: Reads, full: bool)
     return {**({READ: read} if read else {}), **({KEY: mark} if mark else {})}
 
 
-def commands(read: Reads, names: Dict[str, str]) -> List[str]:
-    """`refs.py diff <repo> <commit> -- <paths>`: one per repo in `names` and commit its files were read at."""
+def commands(read: Reads, names: Dict[str, str], changed: Changed) -> List[str]:
+    """`refs.py diff <repo> <commit> -- <paths>`: one per repo in `names` and commit its files were read at, over the
+    files `changed` (refs.changed() on the config) reports changed since: a read file with no diff is not the change."""
     found = []
     for name in sorted(names):
         paths = read.get(name) or {}
         for commit in sorted(set(paths.values())):
-            files = " ".join(shlex.quote(path) for path, at in sorted(paths.items()) if at == commit)
-            found.append(f"refs.py diff {name} {commit} -- {files}")
+            read_at = [path for path, at in sorted(paths.items()) if at == commit]
+            files = " ".join(shlex.quote(path) for path in changed(name, commit, read_at))
+            if files:
+                found.append(f"refs.py diff {name} {commit} -- {files}")
     return found

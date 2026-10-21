@@ -6,8 +6,9 @@
    tokens; the tests check that, the contrast of each text/background pair, and that both copies of Dark stay equal.
    --sw-<theme> is its swatch in the theme pickers (ui/thememenu/), the same in every theme.
    --on-* is the text on a filled colour (buttons, badges); --hl is the highlight (current preset, page); --merged is
-   GitHub's merged purple (a merged PR, ui/mergedlist/). The fonts, the shades of the look and the switch's parts are
-   the same in every theme: mixed from its colours.
+   GitHub's merged purple (a merged PR, ui/mergedlist/). The fonts are the same in every theme. The shades of the look,
+   the surfaces' edge and the switch's parts are mixed from each dark theme's colours; the four light themes set their
+   own (a mix toward white weakens a light theme): a 1 px edge, solid colours, no glow.
    The layers, in the order they win: base (the pages' own CSS, common.css), components (ui/<part>/<part>.css),
    themes (these tokens). */
 @layer base, components, themes;
@@ -30,12 +31,25 @@
   /* flat: no drop shadow, no lifted card (the maintainer: "3d is too oldschool"); a no-op shadow, so a rule that
      lists it with another shadow stays valid */
   --shadow: 0 0 transparent;
-  /* the slim switch: on, the theme's green lightened to its green with a soft glow; off, muted in the panel */
+  /* the slim switch: on, the theme's green lightened to its green with a soft glow; off, muted in the panel (dark
+     themes; the light ones: solid green, an outlined track and a grey knob) */
   --track-off: color-mix(in srgb, var(--muted) 35%, var(--panel));
   --track-ring: inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent);
   --track-on: linear-gradient(135deg, color-mix(in srgb, var(--green) 78%, white), var(--green));
   --track-glow: 0 0 10px color-mix(in srgb, var(--green) 35%, transparent);
   --knob: white;
+  --knob-off: var(--knob);                                        /* the knob of a switch that is off */
+  --track-still: var(--track-ring);                               /* an on switch that is locked or dim: no glow */
+  --edge: transparent;                                            /* the 1 px edge round a surface: the light themes' */
+  --well-edge: color-mix(in srgb, var(--line) 60%, transparent);  /* the opened card's edge on its well */
+  --blur: 1;                                                      /* 0 in the light themes: a ring without its blur */
+  --flow-on: linear-gradient(90deg, color-mix(in srgb, var(--green) 70%, var(--panel)), var(--green));   /* the lit flow line */
+  --flow-glow: 0 0 8px color-mix(in srgb, var(--green) 50%, transparent);
+  --rail-now: 0 0 0 3px color-mix(in srgb, var(--blue) 24%, transparent), 0 0 18px var(--blue);   /* the running step's bar */
+  --dot-run: 0 0 6px var(--blue);                                 /* a running CI dot */
+  --live-wash: radial-gradient(640px 260px at 72% -60px, color-mix(in srgb, var(--blue) 17%, transparent), transparent 72%);   /* Reviewing now */
+  --live-top: 0 0 transparent;                                    /* its top edge: the light themes' */
+  --sweep: color-mix(in srgb, var(--blue) 70%, white);            /* the light that sweeps the step's words */
   --knob-lift: 0 1px 2px rgba(0,0,0,.3);                          /* the menu-bar panel's knob (common.css) */
   --sw-light: linear-gradient(135deg, #ffffff 0 58%, #2563eb 58% 100%);
   --sw-dark: linear-gradient(135deg, #171a21 0 58%, #7aa2ff 58% 100%);
@@ -50,15 +64,37 @@
 }
 /* Steampunk has no white (its text is the lightest colour): its knob and titles are its text colour */
 :root[data-theme="steampunk"] { --knob: var(--text); --title: var(--text); }
+/* The four light themes, over the shared tokens: solid colours, an outlined switch, no blur */
+:root[data-theme="light"], :root[data-theme="githublight"], :root[data-theme="ocean"], :root[data-theme="spring"] {
+  --track-on: var(--green); --track-glow: 0 0 transparent; --track-off: var(--panel);
+  --track-ring: inset 0 0 0 1.5px var(--knob-off); --track-still: 0 0 transparent;
+  --well-edge: var(--edge); --blur: 0;
+  --flow-on: var(--green); --flow-glow: 0 0 transparent;
+  --rail-now: 0 0 0 2px var(--panel), 0 0 0 3.5px color-mix(in srgb, var(--blue) 55%, transparent);
+  --dot-run: 0 0 0 3px color-mix(in srgb, var(--blue) 22%, transparent);
+  --live-wash: none; --live-top: inset 0 3px 0 var(--blue); --sweep: var(--blue);
+}
+:root[data-theme="light"] {
+  --title: #0f1115; --faint: #6b7280; --hair: #e4e7ec; --well: #f6f7f9; --edge: #d5dae1; --knob-off: #848b96;
+}
+:root[data-theme="githublight"] {
+  --title: #0d1117; --faint: #636c76; --hair: #e1e6eb; --well: #f6f8fa; --edge: #d1d9e0; --knob-off: #818b98;
+}
+:root[data-theme="ocean"] {
+  --title: #061a2e; --faint: #5b7186; --hair: #dde9f2; --well: #f4f9fc; --edge: #c9dae6; --knob-off: #788ea1;
+}
+:root[data-theme="spring"] {
+  --title: #0e1212; --faint: #5f6d6a; --hair: #e0ebea; --well: #f5f8f8; --edge: #cfdcda; --knob-off: #7f8e8c;
+}
 /* theme: light */
 :root {
   color-scheme: light;
-  --bg: #f4f5f7; --panel: #ffffff; --line: #e3e6ea; --text: #16181d; --muted: #646b78;
-  --blue: #2563eb; --blue-bg: #edf2ff; --amber: #b45309; --amber-bg: #fff4e0;
+  --bg: #eef0f3; --panel: #ffffff; --line: #d5dae1; --text: #16181d; --muted: #59606c;
+  --blue: #1d4ed8; --blue-bg: #edf2ff; --amber: #a94c08; --amber-bg: #fff4e0;
   --green: #15803d; --green-bg: #ebf8f0; --red: #c2261d; --red-bg: #fde8e7;
-  --me: #c2410c; --me-bg: #fff0e6; --focus: #2563eb; --hl: #1d4ed8; --hl-bg: #e8efff; --merged: #8250df;
-  --grey: #646b78; --grey-bg: #eef0f3;
-  --primary-bg: #2563eb; --primary-ink: #2563eb; --on-primary: #ffffff;
+  --me: #c2410c; --me-bg: #fff0e6; --focus: #1d4ed8; --hl: #1d4ed8; --hl-bg: #e8efff; --merged: #8250df;
+  --grey: #59606c; --grey-bg: #eef0f3;
+  --primary-bg: #1d4ed8; --primary-ink: #1d4ed8; --on-primary: #ffffff;
   --on-green: #ffffff; --on-red: #ffffff; --on-me: #ffffff; --scrim: rgba(8,10,14,.45);
 }
 :root:not([data-theme]), :root[data-theme="auto"] { color-scheme: light dark; }
@@ -89,7 +125,7 @@
 :root[data-theme="githublight"] {                         /* GitHub's own Primer colours, tuned to the contrast checks */
   color-scheme: light;
   --bg: #f6f8fa; --panel: #ffffff; --line: #d1d9e0; --text: #1f2328; --muted: #59636e;
-  --blue: #0969da; --blue-bg: #ddf4ff; --amber: #9a6700; --amber-bg: #fff8c5;
+  --blue: #0969da; --blue-bg: #ddf4ff; --amber: #945f00; --amber-bg: #fff8c5;
   --green: #1a7f37; --green-bg: #dafbe1; --red: #d1242f; --red-bg: #ffebe9;
   --me: #bc4c00; --me-bg: #fff1e5; --focus: #0969da; --hl: #0969da; --hl-bg: #ddf4ff; --merged: #8250df;
   --grey: #59636e; --grey-bg: #eff2f5;

@@ -15,6 +15,7 @@ export type RebaseWorld = {
   fetch(): void                                     // git fetch origin in ../pr-watch, its SSH noise left out
   isAncestor(a: string, b: string): boolean
   mergeBase(a: string, b: string): string
+  resolve(ref: string): string                      // the sha a name (origin/main) points at now
   head(dir: string): string                         // the sha checked out in that folder
   checkout(dir: string, sha: string): boolean       // <sha> checked out there, detached
   fixTree(sha: string): boolean                     // the fix folder clean at <sha> (a worktree of ../pr-watch)
@@ -45,13 +46,14 @@ export const rebasePrompt = (sha: string, onto: string, from: string, fix: strin
 
 // <from>..<sha> moved onto <onto> in the fix folder: the new sha, '' when it could not
 export async function rebaseFix(w: RebaseWorld, sha: string, onto: string, from: string): Promise<string> {
+  const target = w.resolve(onto)                    // main as the session got it: it may move while the session runs
   for (let wait = FIRST_WAIT; ; wait = Math.min(wait * 2, LONGEST_WAIT)) {
     w.fixTree(sha)
     if (w.rebase(w.fix, sha, onto, from)) return w.head(w.fix)
     w.say(`  ${short(sha)} clashes with main (${w.conflicts(w.fix).join(' ')}): a short session settles it`)
     const end = await w.session(rebasePrompt(sha, onto, from, shown(w.fix)), 'rebase')
     const moved = end.result.startsWith('READY') ? end.result.split(/\s+/)[1] ?? '' : ''
-    if (moved && w.isAncestor(onto, moved)) return moved
+    if (moved && w.isAncestor(target, moved)) return moved
     w.abort(w.fix)
     if (!end.offline) return ''
     w.say(`  the network, the API or the login is down: the rebase again in ${wait / 60} min`)

@@ -27,15 +27,23 @@ export const pushWait = (tries: number) => Math.min(60 * 2 ** Math.min(tries - 1
 // <sha> replayed over main in ../pr-watch-work/ship when main moved (its commits after <from>; '': all those not on
 // main): the sha on top of main, '' when it could not (said in queue.log)
 async function overMain(w: PushWorld, sha: string, from: string): Promise<string> {
-  if (w.isAncestor(MAIN, sha)) return sha
-  w.shipTree()
-  const moved = await replay(w, w.ship, sha, MAIN, from)
-  if (!moved) {
-    w.say(`  main moved under ${short(sha)}: stopping (rebase by hand)`)
-    return ''
+  for (let tries = 0; !w.isAncestor(MAIN, sha); tries++) {   // main may move again while a session settles a clash
+    if (tries === 3) {
+      w.say(`  main moved under ${short(sha)} again and again: stopping (rebase by hand)`)
+      return ''
+    }
+    if (tries) w.fetch()
+    w.shipTree()
+    const moved = await replay(w, w.ship, sha, MAIN, from)
+    if (!moved) {
+      w.say(`  main moved under ${short(sha)}: stopping (rebase by hand)`)
+      return ''
+    }
+    w.say(`  ${short(sha)} replayed over main: ${short(moved)}`)
+    sha = moved
+    from = ''                                       // replayed: only its own commits are off main now
   }
-  w.say(`  ${short(sha)} replayed over main: ${short(moved)}`)
-  return moved
+  return sha
 }
 
 // <sha> pushed to main, replayed over it first when main moved, and again each time main moved while the push waited

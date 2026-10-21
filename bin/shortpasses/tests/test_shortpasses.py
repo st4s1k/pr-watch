@@ -117,6 +117,10 @@ class Table(Kinds):
         self.assertEqual(api.launch_flags(self.fix, spelled), ["--disallowedTools", "Bash(git push *)"])
         self.assertEqual(api.launch_flags(self.lint, spelled), [])
 
+    def test_its_launch_adds_its_own_folder_as_one_of_its_folders(self):
+        """Seen 2026-10-20 (v1.213.0): a failing-check pass's grep of its saved log in its own folder was refused."""
+        self.assertEqual(api.folder_flags("/state/background/api-12"), ["--add-dir", "/state/background/api-12"])
+
     def test_a_kind_registered_again_takes_its_place(self):
         other = kind_module("lint pass, again")
         api.register_kind("lint", "lints", "lintQueued", lambda: other)

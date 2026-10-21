@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check pass may grep the log it saved
+
+- **Added** A failing-check pass can now `grep` and `rg` the whole log it saved with `checks-log --whole`. Before, those steps were refused and the pass went on without them.
+- **Fixed** Every short pass (failing-check, conflict and the rest) now starts with its own folder as one of its folders (`--add-dir`). Writes stay as they were.
+
 ## v1.222.0 · 2026-10-21
 
 ### New ticket: a chat on My tickets drafts a Jira ticket and creates it when you press

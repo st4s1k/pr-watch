@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.228.0 · 2026-10-21
 
 ### A ticket in progress is a card on My PRs
 - **Added** A ticket whose PR Watch session runs is now a card on My PRs. It says who is up: **Waits for you** or

@@ -3,8 +3,8 @@
 One chat part that any use of the app drives by a spec in code: the thread, its own Claude session, the reply box, the
 idle end. A use gives only its `Spec` (`spec.py`), never a setting: its skill, its model row, what its session starts
 with, the message kinds it may show, its words for them, its first message. The page side is `dashboard/ui/chat/`.
-Nothing uses it yet: the first use, New ticket, adds its spec in a later part, to `bin/chatuses.py`'s `USES`, which every
-process that runs a chat imports (the watcher, the dashboard, a session's `pr-watch-ctl.sh chat`). Its page files load
+A use adds its spec to `bin/chatuses.py`'s `USES` (New ticket's, `bin/newticket/`), which every process that runs a chat
+imports (the watcher, the dashboard, a session's `pr-watch-ctl.sh chat`). Its page files load
 with My tickets' parts (`dashboard/pages.py`, `LATER`) until another use needs them elsewhere.
 
 ## What it takes
@@ -31,7 +31,9 @@ host by `bin/chatctl.py`): a kind that is not a tool of that chat's spec is refu
 session (its `CLAUDE_CODE_SESSION_ID`) posts only to its own chat.
 
 `api.py` also gives `Spec`, `add_spec`, `spec_of`, `tools_of`, `ctl_words_of`, `open_chat`, `send`, `close`, `undo`,
-`run_ctl`.
+`run_ctl`, and `post(host, chat_id, kind, text, who="session", **fields)`: a message in the thread for a use's own command
+(its ctl words), as the session or as the app. A spec's `clean(text)` -> `(text, what it cut)` runs on every text of yours, and on each attached file that reads as
+UTF-8 text, before the thread or the session has it (a picture stays as it is); one status line says what was cut ("Cut from what the session reads: …").
 
 ## The tools of a chat
 

@@ -108,12 +108,15 @@ def running(config, chat, acts):
     return chat.get("state") == "started" and bool(chat.get("session")) and not acts.ended(config, chat)
 
 
-def keep(state_dir, chat_id, n, texts, files):
-    """Your texts and files, kept as message `n`'s: [{"name", "path"}] in order. A file past MAX_FILE or not base64
-    is skipped."""
-    kept = []
+def keep(state_dir, chat_id, n, texts, files, clean=specs.keep_all):
+    """Your texts and files, kept as message `n`'s: [{"name", "path"}] in order; each text, and each file that reads as
+    UTF-8 text (a log, a note), through `clean`: what it cut is the second answer. A picture or other binary stays as
+    it is. A file past MAX_FILE or not base64 is skipped."""
+    kept, cut = [], []
     for one in texts:
         text, name = str(one.get("text") or ""), str(one.get("name") or "").strip() or "Text"
+        text, notes = clean(text)
+        cut += notes
         if text:
             kept.append({"name": name, "path": thread.attach(state_dir, chat_id, n, text.encode(), "text.txt")})
     for one in files:
@@ -122,9 +125,20 @@ def keep(state_dir, chat_id, n, texts, files):
         except ValueError:
             continue
         if data and len(data) <= thread.MAX_FILE:
+            try:
+                text, notes = clean(data.decode("utf-8"))
+                data, cut = text.encode(), cut + notes
+            except UnicodeDecodeError:
+                pass
             name = os.path.basename(str(one.get("name") or "")) or "file"
             kept.append({"name": name, "path": thread.attach(state_dir, chat_id, n, data, name)})
-    return kept
+    return kept, cut
+
+
+def said_cut(cut):
+    """The line that says what was cut, "" for nothing: each phrase once."""
+    found = list(dict.fromkeys(cut))
+    return "Cut from what the session reads: " + " and ".join(found) if found else ""
 
 
 def told(text, kept):
@@ -159,9 +173,13 @@ def send(host, config, chat_id, acts, now, text="", texts=(), files=(), start_ag
         else:
             start(host, config, chat, acts, now)
         return thread.read(state_dir, chat_id, since=before)
+    clean = specs.spec_of(chat["spec"]).clean
+    text, cut = clean(text)
     message = thread.add(state_dir, chat_id, "you", "say", text, now, sent=True, attachments=[])
-    kept = keep(state_dir, chat_id, message["n"], texts, files)
+    kept, more = keep(state_dir, chat_id, message["n"], texts, files, clean)
     message = thread.mark(state_dir, chat_id, message["n"], attachments=kept) if kept else message
+    if said_cut(cut + more):
+        line(state_dir, chat_id, now, said_cut(cut + more))
     if chat.get("state") == "held" and chat.get("hold") == "usage":
         thread.mark(state_dir, chat_id, message["n"], sent=False)    # the hold's line says why; it goes with the start
     elif running(config, chat, acts):

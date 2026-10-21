@@ -20,6 +20,9 @@ ECHO = specs.Spec(name="echo", skill="writing-std", kind="planning", tools=("not
 OTHER = specs.Spec(name="other", skill="writing-std", kind="planning", tools=("card",), ctl_words=("other-word",),
                    first="Ask what they want.")
 
+CUTTER = specs.Spec(name="cutter", clean=lambda text: (text.replace("TOKEN-1", "[cut]"), ["one line that looked like a token"]
+                                                       if "TOKEN-1" in text else []))
+
 
 class Acts:
     """The real Acts' stand-in: what it was asked, in order."""
@@ -51,9 +54,9 @@ class Acts:
 class Chat(unittest.TestCase):
 
     def setUp(self):
-        for one in (ECHO, OTHER):
+        for one in (ECHO, OTHER, CUTTER):
             api.add_spec(one)
-        self.addCleanup(lambda: [specs.SPECS.pop(name, None) for name in ("echo", "other")])
+        self.addCleanup(lambda: [specs.SPECS.pop(name, None) for name in ("echo", "other", "cutter")])
 
     def kit(self):
         self.acts = Acts()
@@ -311,6 +314,39 @@ class Chat(unittest.TestCase):
             self.assertTrue(os.path.isfile(one["path"]))
         with open(mine["fields"]["attachments"][0]["path"]) as kept:
             self.assertEqual(kept.read(), "long text")
+
+    def test_clean_cuts_secret(self):
+        kit = self.kit()
+        chat = self.open(kit, "cutter")
+        api.send(kit, kit.config(), chat["id"], self.acts, text="my key is TOKEN-1", texts=[{"name": "Log", "text": "a TOKEN-1 b"}])
+        [mine] = self.thread(kit, chat, "say")
+        with open(mine["fields"]["attachments"][0]["path"]) as kept:
+            self.assertEqual(kept.read(), "a [cut] b")
+        self.assertNotIn("TOKEN-1", mine["text"] + self.acts.told[-1][1])
+        self.assertEqual([one["text"] for one in self.thread(kit, chat, "status")],
+                         ["Cut from what the session reads: one line that looked like a token"], "said once, not twice")
+
+    def test_clean_cuts_a_secret_in_an_attached_text_file_and_leaves_a_picture(self):
+        kit = self.kit()
+        chat = self.open(kit, "cutter")
+        log = base64.b64encode(b"start\nTOKEN-1\nend").decode()
+        picture = base64.b64encode(b"\x89PNG TOKEN-1").decode()
+        api.send(kit, kit.config(), chat["id"], self.acts, text="see", files=[{"name": "server.log", "b64": log},
+                                                                                {"name": "shot.png", "b64": picture}])
+        [mine] = self.thread(kit, chat, "say")
+        with open(mine["fields"]["attachments"][0]["path"], "rb") as kept:
+            self.assertEqual(kept.read(), b"start\n[cut]\nend")
+        with open(mine["fields"]["attachments"][1]["path"], "rb") as kept:
+            self.assertEqual(kept.read(), b"\x89PNG TOKEN-1", "binary files are not read as text")
+        self.assertEqual(len(self.thread(kit, chat, "status")), 1)
+
+    def test_post_adds_a_message_as_the_session_or_the_app(self):
+        kit = self.kit()
+        chat = self.open(kit)
+        api.post(kit, chat["id"], "changed", "Changed: a", undo="1")
+        api.post(kit, chat["id"], "status", "Created.", who="app")
+        [changed, status] = self.thread(kit, chat)
+        self.assertEqual((changed["who"], changed["fields"]["undo"], status["who"]), ("session", "1", "app"))
 
     def test_routes(self):
         kit = self.kit()

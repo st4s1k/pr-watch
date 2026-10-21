@@ -15,11 +15,13 @@ TIMEOUT = 20                                           # s for one answer
 
 
 class Failed(Exception):
-    """Jira gave another answer than the JSON asked for, or none: status is its HTTP status, None for no answer."""
+    """Jira gave another answer than the JSON asked for, or none: status is its HTTP status, None for no answer; detail is
+    what Jira said was wrong ("Team: required"), "" when it said nothing."""
 
-    def __init__(self, status, text):
+    def __init__(self, status, text, detail=""):
         super().__init__(text)
         self.status = status
+        self.detail = detail
 
 
 class Refused(Failed):
@@ -53,20 +55,30 @@ def login(site, path=None):
     return (email, token) if site and email and token else None
 
 
-def call(site, path, body=None, login=None, timeout=TIMEOUT):
-    """Jira's JSON answer to GET site+path, or to a POST of `body` (a dict). login: (email, token), else the saved
-    one. Raises Refused or Failed."""
+def detail_of(failure):
+    """What an HTTP error's body says is wrong, as one line: Jira's errorMessages, then each field's error."""
+    try:
+        said = json.loads(failure.read() or b"{}")
+        found = [str(one) for one in said.get("errorMessages") or []] + [f"{name}: {why}" for name, why in (said.get("errors") or {}).items()]
+    except (ValueError, AttributeError, OSError):
+        return ""
+    return "; ".join(found)[:300]
+
+
+def call(site, path, body=None, login=None, timeout=TIMEOUT, method=None):
+    """Jira's JSON answer to GET site+path, or to a POST of `body` (a dict), or to `method` (a PUT) of it. login:
+    (email, token), else the saved one. Raises Refused or Failed."""
     email, token = login or saved()[:2]
     headers = {"Accept": "application/json", "Authorization": "Basic " + b64encode(f"{email}:{token}".encode()).decode()}
     data = None
     if body is not None:
         data, headers["Content-Type"] = json.dumps(body).encode(), "application/json"
-    request = urllib.request.Request(site.rstrip("/") + path, data=data, headers=headers)
+    request = urllib.request.Request(site.rstrip("/") + path, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as answer:
             text = answer.read()
     except urllib.error.HTTPError as failure:
-        raise (Refused if failure.code in (401, 403) else Failed)(failure.code, f"HTTP {failure.code}") from None
+        raise (Refused if failure.code in (401, 403) else Failed)(failure.code, f"HTTP {failure.code}", detail_of(failure)) from None
     except Exception as failure:
         raise Failed(None, f"no answer from {site}: {str(failure)[:120]}") from None
     try:

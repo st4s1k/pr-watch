@@ -38,6 +38,11 @@ def parse(argv):
     return chat_id, kind, text, dict(fields, **({"sources": sources} if sources else {}))
 
 
+def owns(chat, environ):
+    """True unless `environ` names a Claude Code session other than the chat's: a session uses only its own chat."""
+    return not environ.get(SESSION_ENV) or environ[SESSION_ENV] == chat.get("session")
+
+
 def main(host, argv, environ=os.environ):
     """Runs `chat <id> <kind> ...` on the host; returns the exit code. A Claude Code session (`environ` names it) posts
     only to its own chat."""
@@ -52,7 +57,7 @@ def main(host, argv, environ=os.environ):
     if not chat or chat["state"] == thread.ENDED:
         print(f"chat {chat_id} is not open", file=sys.stderr)
         return 2
-    if environ.get(SESSION_ENV) and environ[SESSION_ENV] != chat.get("session"):
+    if not owns(chat, environ):
         print(f"chat {chat_id} is not this session's chat", file=sys.stderr)
         return 2
     tools = specs.tools_of(specs.spec_of(chat["spec"]))

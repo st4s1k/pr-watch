@@ -48,8 +48,8 @@ The part **Jira comments · N**, closed at first, lists each comment you posted 
 subtasks, newest first: its time, the ticket's key, its first line and ↗ to the comment in Jira. A changed comment adds
 *"edited 17:31"*. With none, it says *"No comments posted yet."*; when Jira cannot be read, *"Can't read Jira
 comments: …"* and why. It reads Jira when the card opens and writes nothing there.
-Its buttons are **Open terminal** (on the Mac), **Open in Jira** and **Stop**. Stop keeps the branch, the worktree
-and the plan for **Resume**. PR Watch reads Jira at each check, without making the check wait, and when you open the
+Its buttons are **Stop**, **Open terminal** (on the Mac) and **Open in Jira**. Stop keeps the branch, the worktree
+and the plan for **Resume**, which then shows in Stop's place. PR Watch reads Jira at each check, without making the check wait, and when you open the
 tab. It needs the Jira login of Settings, **Jira**; without it the tab says *"Connect Jira to see your
 tickets."* The check after each read looks for branches with the tickets' keys. `pr-watch-ctl.sh claim-ticket <KEY>`
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next

@@ -295,11 +295,13 @@ class MyTickets(unittest.TestCase):
                                  f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
                                  ".map(b => b.textContent)]"),
                          ["API-8", "tkrow open", "It asks you one question before it plans the build. Yours to answer.",
-                          ["Question", "Steps", "Repo", "Acceptance"], "Voided only, or Cancelled too?", "Your answer",
+                          ["Question", "Steps", "Its PRs", "Repo", "Acceptance"], "Voided only, or Cancelled too?", "Your answer",
                           [["Read ✓", "done"], ["Plan", "now you"], ["Build", ""], ["Test", ""], ["PR", ""]],
                           ["1. The export is named by its date · done", "2. A second export that day gets a number"],
-                          ["Open terminal", "Open in Jira", "Stop"]])
-        self.assertEqual(page.js(f"{card}.querySelector('.tpart:nth-of-type(3) > div').textContent.trim()"),
+                          ["Stop", "Open terminal", "Open in Jira"]])
+        slot = f"(b => [b.textContent, b.getBoundingClientRect().left, b.getBoundingClientRect().width])({card}.querySelector('.tbtns button'))"
+        stop = page.js(slot)
+        self.assertEqual(page.js(f"{card}.querySelector('.tpart:nth-of-type(4) > div').textContent.trim()"),
                          "api · the parent's PRs")
         state = "(document.querySelector('.tkrow[data-key=\"API-8\"] .pstate') || {}).textContent"
         page.js("(t => { t.value = '  Both: Voided and Cancelled '; t.closest('.abox').querySelector('button').click(); })"
@@ -318,7 +320,9 @@ class MyTickets(unittest.TestCase):
         self.assertEqual(page.js(f"[document.querySelector('.tkrow[data-key=\"API-8\"] .tstate button').textContent,"
                                  f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
                                  f".map(b => b.textContent), {card}.querySelector('.tsay').textContent]"),
-                         ["Resume", ["Open in Jira"], "You stopped it. Its branch, worktree and plan stay. Yours to resume."])
+                         ["Resume", ["Resume", "Open in Jira"], "You stopped it. Its branch, worktree and plan stay. Yours to resume."])
+        resume = page.js(slot)
+        self.assertEqual(resume, ["Resume", stop[1], stop[2]], "Resume sits where Stop was, as wide")
         self.assertNotEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
                             "its window closed")
         enter = "(r => { r.focus(); r.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); })" \
@@ -406,7 +410,7 @@ class MyTickets(unittest.TestCase):
         page.wait("!!document.querySelector('.tkcard')")
         self.assertEqual(page.js("[...document.querySelectorAll('.tkcard .tbtns button')]"
                                  ".filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent)"),
-                         ["Build it", "Open terminal", "Open in Jira", "Stop"])
+                         ["Stop", "Build it", "Open terminal", "Open in Jira"])
         self.assertEqual(page.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
 
     def test_a_phone_keeps_key_title_and_what_happens_now(self):

@@ -18,7 +18,7 @@ the release's folder (in the app: the app itself).
 An older install linked ~/.claude/skills/<name> into the app or the checkout: its next sync copies the skill out,
 with the edits made through that link (an app's: the files not as its skills.sha256 says).
 
-A skill a release adds that you already had as a folder of your own is moved to ~/.claude/skill-backups/ and the
+A skill a release adds that you already had as a folder of your own (except KEPT) is moved to ~/.claude/skill-backups/ and the
 release's copy installed in its place. A skill pr-watch no longer ships (RETIRED) is left as it is: never installed,
 merged, backed up or removed; it goes when you delete it. Each sync also closes the channels an older pr-watch opened
 (bin/channelsgone.py).
@@ -42,6 +42,8 @@ from skillfiles import base_dir, copy_dir, digest, files, home, link_path, names
 MANIFEST = "skills.sha256"                               # what an app shipped in skills/ (bin/build-app.sh)
 POINTER = ".pr-watch"                                    # <state_dir>/skills/.pr-watch: the pr-watch folder
 RETIRED = {"open-channel"}                               # no longer shipped: its copy stays yours until you delete it
+KEPT = {"write-ticket"}                                  # a folder of your own of this name stays yours and is used:
+                                                         # never moved, even with --force-skills
 
 
 def state(config, name, sources=()):
@@ -60,6 +62,16 @@ def state(config, name, sources=()):
         if real == os.path.realpath(os.path.join(folder, "skills", name)):
             return "old"
     return "link"
+
+
+def kept(config, name):
+    """True for a skill in KEPT that is yours: a folder, or a link to a folder of your own (not one of the copies
+    this module made). Used in place of the release's, never touched."""
+    return name in KEPT and os.path.isdir(link_path(name)) and state(config, name) in ("folder", "link")
+
+
+def kept_step(name):
+    return f"skill {name}: yours, kept and used in place of pr-watch's"
 
 
 def installed(config, sources=()):
@@ -301,6 +313,9 @@ def install(config, force=False, dry=False):
     for name in sorted(names(prwatch.REPO_DIR) - RETIRED):
         how = state(config, name)
         target = link_path(name)
+        if kept(config, name):
+            steps.append(kept_step(name))
+            continue
         if how == "folder" and not force:
             steps.append(f"skill {name}: {target} is a real folder, left alone (use --force-skills to replace it)")
             continue
@@ -357,6 +372,8 @@ def update(config, sources=(), added=()):
             step, _ = sync_one(config, name, how, source=linked_into(name, sources) if how == "old" else None)
         elif how == "missing" and name in added and not os.path.isdir(copy_dir(config, name)):
             step, _ = sync_one(config, name, how)        # new in this release
+        elif name in added and kept(config, name):
+            step = kept_step(name)                       # new in this release, yours before it: used in its place
         elif how == "folder" and name in added and not os.path.isdir(copy_dir(config, name)):
             step = adopt(config, name)                   # new in this release, yours before it
         else:

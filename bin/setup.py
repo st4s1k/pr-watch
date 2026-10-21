@@ -372,7 +372,9 @@ def optional_checks(raw, brew):
         items.append(item("optional", "optional", "tmux (automatic reviews run in the background, in a session "
                           "you can open)", "brew install tmux", "brew-tmux" if brew else None, key="tmux"))
     for name, linked in skills_state().items():
-        if linked:
+        if skillsync.kept(prwatch.settings_or_defaults(), name):
+            items.append(item("optional", "ok", f"skill {name}: yours, used in place of PR Watch's", key=f"skill:{name}"))
+        elif linked:
             items.append(item("optional", "ok", f"skill {name} installed", key=f"skill:{name}"))
         else:
             why = ("reviews in the background need it" if name == "pr-review"
@@ -390,10 +392,12 @@ def optional_checks(raw, brew):
 
 def skills_state():
     """{skill name: installed for Claude: ~/.claude/skills/<name> links to its copy in the state folder, or, from an
-    older install, into this copy of pr-watch (the next update copies it out)}. A config.json that does not parse:
+    older install, into this copy of pr-watch (the next update copies it out); a write-ticket of your own counts too
+    (skillsync.KEPT)}. A config.json that does not parse:
     as the last good one has them (Re-run setup still opens)."""
     config = prwatch.settings_or_defaults()
-    return {name: skillsync.state(config, name) in ("copy", "old") for name in sorted(skillsync.names(REPO_DIR))}
+    return {name: skillsync.state(config, name) in ("copy", "old") or skillsync.kept(config, name)
+            for name in sorted(skillsync.names(REPO_DIR))}
 
 
 def report(items):

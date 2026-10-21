@@ -1171,6 +1171,49 @@ class SkillSync(unittest.TestCase):
         self.assertEqual(self.reports, ["Skill b now comes with pr-watch"])
         self.assertEqual(self.sync.edited(self.config), ({}, []), "your copy, as the release has it")
 
+    def own_write_ticket(self):
+        """The release adds skills/write-ticket; ~/.claude/skills/write-ticket is a real folder of your own."""
+        self.install()
+        self.put(self.release, "skills/write-ticket/SKILL.md", "write-ticket, the release's\n")
+        self.snapshot = self.release_files()
+        folder = os.path.join(self.home, ".claude", "skills", "write-ticket")
+        self.put(folder, "SKILL.md", "write-ticket, yours\n")
+        return folder
+
+    def test_a_write_ticket_of_your_own_stays_yours_and_is_used(self):
+        folder = self.own_write_ticket()
+        kept = ["skill write-ticket: yours, kept and used in place of pr-watch's"]
+        self.assertEqual(self.update(added={"write-ticket"}), kept)
+        self.assertEqual(self.sync.install(self.config, force=True), ["skill a: up to date"] + kept)
+        self.assertFalse(os.path.islink(folder))
+        with open(os.path.join(folder, "SKILL.md")) as source:
+            self.assertEqual(source.read(), "write-ticket, yours\n")
+        self.assertEqual(self.reports, [])
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".claude", "skill-backups")))
+
+    def test_a_write_ticket_linked_to_a_folder_of_your_own_is_kept_too(self):
+        self.install()
+        self.put(self.release, "skills/write-ticket/SKILL.md", "write-ticket, the release's\n")
+        self.snapshot = self.release_files()
+        mine = os.path.join(self.root, "dotfiles", "write-ticket")
+        self.put(mine, "SKILL.md", "write-ticket, yours\n")
+        link = os.path.join(self.home, ".claude", "skills", "write-ticket")
+        os.symlink(mine, link)
+        kept = ["skill write-ticket: yours, kept and used in place of pr-watch's"]
+        self.assertEqual(self.sync.install(self.config), ["skill a: up to date"] + kept)
+        self.assertEqual(self.update(added={"write-ticket"}), kept)
+        self.assertEqual(os.readlink(link), mine)
+
+    def test_setup_counts_a_kept_write_ticket_as_installed(self):
+        from unittest import mock
+        import setup
+        self.own_write_ticket()
+        with mock.patch.object(prwatch, "settings_or_defaults", lambda: self.config), \
+                mock.patch.object(setup, "REPO_DIR", self.release):
+            self.assertTrue(setup.skills_state()["write-ticket"])
+            lines = [item["text"] for item in setup.checks(None) if item.get("key") == "skill:write-ticket"]
+        self.assertEqual(lines, ["skill write-ticket: yours, used in place of PR Watch's"])
+
     def test_open_channel_is_never_installed_and_a_copy_of_it_is_left_alone(self):
         """open-channel no longer comes with pr-watch (it carries each finding's thread itself): a release that still
         had it installs none, and the copy an older version installed stays, linked, as yours, through every update."""

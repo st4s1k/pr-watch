@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### write-ticket ships with PR Watch: Claude writes a Jira ticket in one plain layout; a write-ticket of your own stays and is used
+
+- **Added** Claude can now write a Jira ticket body in one plain layout, from what you give it. It creates or edits the
+  ticket through `jira-ticket` only when you ask. The skill is `write-ticket`, made general, with a worked example on a
+  made-up shop.
+- **Changed** A `write-ticket` folder you already have in `~/.claude/skills` stays yours and is used in place of PR
+  Watch's. An install or an update never moves it, even with `--force-skills`. Setup says so in one line.
+
 ## v1.219.1 · 2026-10-21
 
 ### Fixed a fix session in the middle of a rebase being warned and given the wrong base

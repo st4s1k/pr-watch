@@ -53,11 +53,14 @@ class Running(unittest.TestCase):
                          "a pass done does not count, nor its window open for questions; only s1 started with its link")
         app = "/Applications/PR Watch.app/Contents/Resources/pr-watch"
         linked = f"/usr/bin/python3 {jobfiles.home(self.config, 's1')}/PR Watch.app/Contents/Resources/pr-watch/bin/review-status.py api 212"
-        by_hand = f"/usr/bin/python3 {app}/bin/review-status.py acme/api 3 9002 /tmp/s2"
+        by_hand = f"/usr/bin/python3 {installed.REPO_DIR}/bin/review-status.py acme/api 3 9002 /tmp/s2"
         self.assertNotIn("review run by hand", [job["kind"] for job in self.running(ps=linked)])
         self.assertEqual(self.running(ps=linked + "\n" + by_hand)[-1],
                          {"pr": None, "kind": "review run by hand", "step": None, "stop": None, "kept": False})
         self.assertEqual(self.running(ps=by_hand)[-1]["kind"], "review run by hand")
+        sandbox = "/usr/bin/python3 /var/folders/x/pr-watch-sandbox-1/state/jobs/u/test/bin/review-status.py acme/api 3 9 /tmp/s"
+        self.assertNotIn("review run by hand", [job["kind"] for job in self.running(ps=sandbox)],
+                         "a test's fake loop under another folder never holds an update")
 
     def test_a_recheck_in_a_session_whose_pass_is_over_counts(self):
         """Typed into a review's window after its pass ("recheck"), or into a reopened session: its status loop runs

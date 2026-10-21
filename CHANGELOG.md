@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR's states are kept at each check, with each one's last 20 moves, for the state map
+
+- **Added** Nothing changes for you yet. At each check, PR Watch keeps the state of each PR of yours, such as
+  In review, Fixing, Staged or Merged. Each one keeps its last 20 moves in `myprs/states.json` in the state folder.
+- **Added** `GET /api/map?repo=<name>&number=<n>` answers what the PR went through, where it is now and what is left
+  on the way to Merged. The state map will draw it.
+- **Changed** Each kept state of a ticket's step now also keeps its last 20 moves, and a move can carry its own time.
+
 ## v1.233.0 · 2026-10-22
 
 ### A PR's states are kept at each check, with each one's last 20 moves, for the state map

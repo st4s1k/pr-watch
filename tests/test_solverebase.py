@@ -20,7 +20,9 @@ class Command(unittest.TestCase):
     def setUp(self):
         self.where = tempfile.mkdtemp(prefix="solverebase-")
         self.addCleanup(shutil.rmtree, self.where, True)
-        self.config = {"repos": [{"name": "api", "repo": "o/api", "host": "h"}]}
+        self.state = tempfile.mkdtemp(prefix="solverebase-state-")
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.config = {"repos": [{"name": "api", "repo": "o/api", "host": "h"}], "state_dir": self.state}
 
     def git(self, *args):
         env = dict(os.environ, GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL="a@a", GIT_COMMITTER_NAME="a",
@@ -81,3 +83,22 @@ class Command(unittest.TestCase):
         self.history()
         self.assertEqual(self.command({"number": 108, "head": "deadbeef", "commits": 1}), "")
         self.assertEqual(self.command({"number": 108, "head": "deadbeef", "commits": 1}, where=""), "")
+
+    def test_a_second_hand_is_built_from_the_branch_after_the_first_hand(self):
+        """h1 rebased the PR's commit onto main's first head in the fix session's worktree, unpushed; main moved again."""
+        self.git("init", "-q", "-b", "main")
+        self.git("commit", "-q", "--allow-empty", "-m", "start")
+        self.git("commit", "-q", "--allow-empty", "-m", "pr")
+        head = self.git("rev-parse", "HEAD")                       # GitHub's head: sits on "start"
+        self.git("checkout", "-q", "-B", "side", "HEAD~1")
+        self.git("commit", "-q", "--allow-empty", "-m", "main 1")
+        first = self.git("rev-parse", "HEAD")
+        place = os.path.join(self.state, "checkouts", ".dev", "api-111")
+        self.git("worktree", "add", "-q", "-b", "fix", place, head)
+        self.git("-C", place, "rebase", "-q", "--onto", first, "HEAD~1")
+        self.git("checkout", "-q", "-B", "side", first)
+        self.git("commit", "-q", "--allow-empty", "-m", "main 2")
+        self.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        main = self.git("rev-parse", "HEAD")
+        said = self.command({"number": 111, "head": head, "commits": 1})
+        self.assertEqual(said, f"git rebase --onto {main} {first}")

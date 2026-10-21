@@ -24,17 +24,31 @@ def worktree(config: Dict[str, Any], repo_name: str, number: int) -> str:
     return os.path.join(config["state_dir"], "checkouts", ".dev", f"{repo_name}-{int(number)}")
 
 
+def ahead(config: Dict[str, Any], repo_name: str, where: str, number: int, head: str) -> str:
+    """The commit the PR's fix session's worktree sits on when GitHub's head lacks it (the clone has it, it is not on
+    GitHub yet), else "". where: pr-watch's clone, which shares its objects with the worktree."""
+    place = worktree(config, repo_name, number)
+    if not os.path.exists(os.path.join(place, ".git")):
+        return ""
+    code, mine, _ = git.run(place, "rev-parse", "HEAD")
+    if code or not mine or mine == head or git.run(where, "cat-file", "-e", f"{mine}^{{commit}}")[0]:
+        return ""
+    return "" if not git.run(where, "merge-base", "--is-ancestor", mine, head)[0] else mine   # else on GitHub already
+
+
+def session_head(config: Dict[str, Any], repo_name: str, where: str, number: int, head: str) -> str:
+    """The head a new rebase hand is built from: the worktree's when an earlier hand left it ahead of GitHub's, else
+    `head`. A second hand names the commit under the PR's own, which the first hand's rebase already rewrote on the
+    branch (team-repo #111, 2026-10-20)."""
+    return ahead(config, repo_name, where, number, head) or head
+
+
 def holds(config: Dict[str, Any], repo: Dict[str, Any], where: str, number: int, main: str, head: str) -> bool:
     """True when the PR's fix session's worktree holds the move unpushed. where: pr-watch's clone, which shares its
     objects with the worktree."""
-    place = worktree(config, repo["name"], number)
-    if not os.path.exists(os.path.join(place, ".git")):
+    mine = ahead(config, repo["name"], where, number, head)
+    if not mine:
         return False
-    code, mine, _ = git.run(place, "rev-parse", "HEAD")
-    if code or not mine or mine == head or git.run(where, "cat-file", "-e", f"{mine}^{{commit}}")[0]:
-        return False
-    if not git.run(where, "merge-base", "--is-ancestor", mine, head)[0]:
-        return False                                   # on GitHub already
     if not git.run(where, "merge-base", "--is-ancestor", main, mine)[0]:
         return True                                   # built on main's head: the move is made
     old_base, new_base = (git.run(where, "merge-base", sha, main) for sha in (head, mine))

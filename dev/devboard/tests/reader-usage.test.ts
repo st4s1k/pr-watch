@@ -76,9 +76,20 @@ test("the live week's tenths as the gate reads them, when usage.py says them; th
   expect((await usage(whole, filesOf(whole)))?.week_used).toBeUndefined()
 })
 
+test('the reader takes PR Watch\'s use as a course and as an older usage.py\'s one number', async () => {
+  const take = async (prwatch: unknown) => {
+    const series = { points: [[0, 0], [31.7, 67.9]], prwatch, from: 0, opens: 92.86, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
+    const io = fakeIo({ now: NOW, runs: (argv: string[]) => (argv.includes('--series') ? JSON.stringify(series) : usagePy()(argv)) })
+    return (await usage(io, filesOf(io), true))?.series?.prwatch
+  }
+  expect(await take([[0, 0], [31.7, 8]])).toEqual([[0, 0], [31.7, 8]])
+  expect(await take(8)).toBe(8)
+  expect(await take('x')).toBeUndefined()
+})
+
 test("the builds' budget from gate.json, their use from usage.py's words, their course and PR Watch's from the series", async () => {
   const words = LINE.replace(', on pace again', ', builds 36.6 % of their 40 %, on pace again')
-  const series = { points: [[0, 0], [31.7, 67.9]], builds: [[0, 0], [31.7, 36.6]], prwatch: 8, from: 0, opens: 92.86, days: ['Mon', 'Tue',
+  const series = { points: [[0, 0], [31.7, 67.9]], builds: [[0, 0], [31.7, 36.6]], prwatch: [[0, 0], [31.7, 8]], from: 0, opens: 92.86, days: ['Mon', 'Tue',
     'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: '2026-10-12T07:59' }
   const runs = (argv: string[]) => (argv.includes('--series') ? JSON.stringify(series) : usagePy(words)(argv))
   const io = fakeIo({ now: NOW, runs, files: { [STATE + '/gate.json']: '{"points": 35, "budget": 40}' } })

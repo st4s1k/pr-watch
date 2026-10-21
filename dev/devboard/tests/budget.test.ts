@@ -196,7 +196,7 @@ test("a rate is the builds' line from the day's start by the rate: its start poi
 
 // A week read Tue 6 Oct 00:48 (the calendar at 10 %, the builds' line at 4 % of their 40 %), the builds 5 % over it,
 // one build running (1 %) and the next one 0.8 %: its room comes where their line reaches 6.8 %
-const WEEK: WeekSeries = { points: [[0, 0], [5, 20], [10, 30]], from: 0, opens: 92.857, builds: [[0, 0], [5, 3], [10, 5]], prwatch: 2,
+const WEEK: WeekSeries = { points: [[0, 0], [5, 20], [10, 30]], from: 0, opens: 92.857, builds: [[0, 0], [5, 3], [10, 5]], prwatch: [[0, 0], [5, 1], [10, 2]],
   days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: '2026-10-05T08:00' }
 const waiting = (own = 5, next = true): BoardData => ({ ...SHIPPING,
   usage: { ...B40, week: 30, calendar: 10, pace: '20 % ahead', gate_held: true, gate_builds: own, gate_back: '', gate_opens: 'Sun 20:00',

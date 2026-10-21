@@ -77,7 +77,7 @@ async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
     if (!ok) return {}
     const { builds, prwatch, ...week } = s as WeekSeries
     return { series: { ...week, ...(Array.isArray(builds) && builds.length ? { builds } : {}),
-      ...(typeof prwatch === 'number' ? { prwatch } : {}) } }
+      ...(typeof prwatch === 'number' || (Array.isArray(prwatch) && prwatch.length) ? { prwatch } : {}) } }
   } catch (err) {
     return {}
   }

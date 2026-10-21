@@ -60,6 +60,6 @@ export type GatePiece = { at: string; y0: number; per_day: number }
 // The week hour by hour (usage.py --series): each point's x in % of the week's time from its start (Monday to Monday)
 // and y in % of the week used, the last one now; where the pace line starts (a refill, else 0) and the week's last
 // 12 h, in the same %; each day's name from the start; when the week started (ISO), for the Day view's hours; the
-// builds' own use at the same x, and PR Watch's so far, in % (usage/builds.py)
+// builds' own use and PR Watch's at the same x (usage/builds.py); an older usage.py gave PR Watch's as one number
 export type WeekSeries = { points: [number, number][]; from: number; opens: number; days: string[]; start?: string
-  builds?: [number, number][]; prwatch?: number }
+  builds?: [number, number][]; prwatch?: [number, number][] | number }

@@ -223,7 +223,7 @@ export const LOCK_WAITS: BoardData = { ...RUNNING, flight: null, runner: { ...RU
 // The builds' own budget (budget.ts): the maintainer's week on 2026-10-14 at 12:59 as mockups/usage-builds-budget drew
 // it, 67 % used, the builds 36.2 %, PR Watch 8.1 %, their budget 60 %: the builds wait
 export const BUDGET_WEEK: WeekSeries = { points: [[0, 0], [10, 36], [21, 47], [31.58, 67]], from: 0, opens: 92.86,
-  builds: [[0, 0], [10, 25], [21, 28.4], [31.58, 36.2]], prwatch: 8.1, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  builds: [[0, 0], [10, 25], [21, 28.4], [31.58, 36.2]], prwatch: [[0, 0], [10, 3], [21, 5], [31.58, 8.1]], days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   start: '2026-10-12T07:59' }
 // The pause line as it was before the curve: the calendar plus the points from the first instant (a start of 100 times the
 // calendar's pace, a sharp corner). The tests that count on exact places on it spread it in; curve.test.ts has the curve.

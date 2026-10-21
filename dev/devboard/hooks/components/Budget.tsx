@@ -61,7 +61,8 @@ export function shareParts(u: Usage): Seg[][] {
   const rest = Math.max(0, week - buildsOf(u))
   const l = paceMs(u)
   const days = l ? (l.now - l.from) / DAY_MS : u.calendar != null ? (u.calendar * 7) / 100 : 0
-  const prwatch = u.series?.prwatch
+  const course = u.series?.prwatch                    // a course, or an older usage.py's one number
+  const prwatch = Array.isArray(course) ? course.at(-1)?.[1] : course
   const you: Seg[] = prwatch != null ? [grey('  your sessions '), bold(Math.round(Math.max(0, rest - prwatch)) + ' %')]
     : [grey('  your sessions and PR Watch '), bold(Math.round(rest) + ' %')]
   return [you, ...(prwatch != null ? [[grey('PR Watch '), bold(Math.round(prwatch) + ' %')]] : []),

@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.220.4 · 2026-10-21
 
 ### The review's fold lists six steps, not seven
 - **Fixed** The "How this review works" fold on a lock now lists the review's six steps, as the stepper does. Before, it

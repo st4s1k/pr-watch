@@ -67,12 +67,14 @@ def spelled(path: str) -> List[str]:
     return [path] if quoted == path else [quoted, f'"{path}"']
 
 
-def pane_path(top: Top, claude: str) -> str:
-    """PATH inside the session: claude's, gh's and docker's folders first (jib's dockerBuild runs the `docker` CLI, and
+def pane_path(top: Top, claude: str, state_dir: str = "") -> str:
+    """PATH inside the session: with the `state_dir`, the Docker stand-in helpers' folder (core/dockerenv.py), then
+    claude's, gh's and docker's folders (jib's dockerBuild runs the `docker` CLI, and
     Docker Desktop puts it in /usr/local/bin, last in the watcher's own PATH), then the watcher's, then the usual
     places."""
     docker = tools.find("docker")
-    folders = [os.path.dirname(claude), os.path.dirname(top.gh_path()), os.path.dirname(docker) if docker else ""] \
+    folders = [dockerenv.stand_in_folder(state_dir) if state_dir else "", os.path.dirname(claude),
+               os.path.dirname(top.gh_path()), os.path.dirname(docker) if docker else ""] \
         + os.environ.get("PATH", "").split(":") \
         + ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     return ":".join(dict.fromkeys(folder for folder in folders if folder))
@@ -81,7 +83,7 @@ def pane_path(top: Top, claude: str) -> str:
 def session_env(top: Top, name: str, claude: str, host: Optional[str] = None, state_dir: str = "") -> List[str]:
     """tmux new-session's -e pairs of a review session `name` run by `claude`, on a repo of GitHub host `host`
     (core/sessionenv.py); with the `state_dir`, its own Docker config (core/dockerenv.py)."""
-    return [*sessionenv.pairs(name, pane_path(top, claude), top.config_path(), host),
+    return [*sessionenv.pairs(name, pane_path(top, claude, state_dir), top.config_path(), host),
             *(dockerenv.pairs(state_dir) if state_dir else [])]
 
 

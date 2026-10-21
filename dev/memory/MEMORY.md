@@ -4,7 +4,7 @@
 - [Usage conservative](usage-conservative.md) — pacing gate on, points live in state/gate.json (21 % on 2026-10-09; read the file, not this line); every number in %; short sessions
 - [Opus only](opus-only.md) — superseded for builds and PR Watch sessions by the model-effort tree (2026-10-15); history only
 - [Skills edited elsewhere](skills-edited-elsewhere.md) — other sessions edit installed skills; bring edits into the repo before builds
-- [Queue order](queue-order.md) — size asc, importance desc (bug > behaviour > feature > docs > polish); tag each item
+- [Queue order](queue-order.md) — turns over size S S S M M L + 3-day jump (2026-10-21); within a size bug > behaviour > feature > docs > polish; tag each item
 - [Stale-main workflow](stale-main-workflow.md) — Stale main is a required workflow check in 5 team repos (test too, not auth yet); the app's guard was removed in v1.33.0
 - [No pills](no-pills.md) — no pill/chip rows in the UI; dropdowns, plain lists with ×, a select on phones
 - [Tour follows features](tour-follows-features.md) — every visible change updates TOUR; stops are tooltips (≤4-word title, ≤15-word line, writing-std), page order

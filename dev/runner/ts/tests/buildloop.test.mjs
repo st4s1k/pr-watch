@@ -30,7 +30,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
     size: 'S',                                       // every item's size: an S item has no plan session
-    steps: [], said: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
+    steps: [], said: [], turned: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
     titles: [], kept: [],                            // the title each ship and park was handed; each keep
     cloud: false,                                    // the lane's cloud setting
     started: { link: 'https://claude.ai/code/session_01abc', why: '' },   // what claude --cloud said
@@ -54,6 +54,7 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     now: () => new Date(2026, 9, 20, 11, 10),        // Tue 2026-10-20 11:10
     groom: async (list, added) => step(`groom ${list} ${added.join('; ')}`.trim()),   // the groom after an add
     docs: async () => step('docs'),
+    turn: (item) => w.turned.push(item),             // the list's turn moves on past the item started
     fetch: () => {},
     onMain: (sha) => (w.onMainShas ?? []).includes(sha),   // the commits already on origin/main
     mainHead: () => w.head ?? 'main0',
@@ -149,6 +150,13 @@ test('the next item builds on the one being shipped, said so', async () => {
   assert.ok(w.said.includes('start: Second. (while the item before is tested)'))
   assert.match(w.tasks[1], /build on commit sha1, not origin\/main: `git -C \.\.\/pr-watch-work\/dev checkout -B <branch> sha1`/)
   assert.ok(w.steps.includes('ship sha2'))
+})
+
+test('the turn moves on at start, never on a pause-here pick', async () => {
+  const w = world({ items: ['First.', 'Second.'], sessions: [ready('sha1')] })
+  w.pauseHereAt = 'Second.'
+  await buildLoop(w, '')
+  assert.deepEqual(w.turned, ['First.'])
 })
 
 test('STOP: the item being shipped finishes first, then stopped and the STOP file gone', async () => {

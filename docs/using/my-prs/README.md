@@ -123,7 +123,12 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
-  a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead. On a
+  a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead. While
+  a session works on a step, its dot breathes and the line to the next step drifts; under the fact a muted line says
+  what it does now (*"running tests · 2 min"*, *"waits for a build slot"*, *"pushing"*, *"rebasing"*, *"editing
+  notes.md"*, *"reading the code"*). A session that is idle leaves the step still. A step that waits on a teammate
+  (an approval, changes asked) is a still hollow blue dot. The "on it" times tick each second, with no redraw. With
+  reduced motion on, nothing moves and the times still tick. On a
   phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
   A step's fact is never cut with "…": it wraps. While the card is **Not ready**, **Merge** is amber and names the
   first open point (*"after #109"*, then *"an approval"* once #109 has merged); the line at the card's top names every

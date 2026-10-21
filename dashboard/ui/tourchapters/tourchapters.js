@@ -52,7 +52,8 @@ const TOUR = (() => {
     Verdict: "a private review: no verdict on GitHub"};
   const privateStep = ([name, what], i) => PRIVATE[name] ? {name, what, state: "skipped", why: PRIVATE[name]} : {name, what, state: "done", actions: i + 2};
   const minePr = () => Object.assign(tourPr(), {current: true, autoFix: {on: false},
-    live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads"}], ci: {state: "running", running: 1,
+    live: [{text: "Fixing #123 \u00b7 working \u00b7 1 run going \u00b7 4 min", title: "It set no line; this is what PR Watch reads", fix: true,
+      busy: true, now: "running tests", nowSince: ago(120)}], ci: {state: "running", running: 1,
     passed: 8, runningChecks: [{name: "test", required: true, url: "#", since: ago(900)}]},   // its check that runs: ui/cirunning/
     review: {head: "abc1234", reviewedAt: ago(3600), fixed: [], findings: [
       {id: "f1", severity: "critical", file: "src/payments/retry.py", line: 48, problem: "The retry never stops.", fix: "for attempt in range(3):"},
@@ -185,7 +186,7 @@ const TOUR = (() => {
         example: opened},
       {at: `${openCard} > .mmove:has(.mmsay, .mmnow)`, title: "Whose move.", text: "Who acts next, and the one thing to do. The name switches the session.",
         example: opened},
-      {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Review, Fix, Push, Merge: green is done, a halo is now, hollow is ahead.",
+      {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Green is done; a breathing dot is at work, a still one waits.",
         example: opened},
       {at: `${partOf("open")} > .mpbody > .mohead`, title: "Open.", text: "What is still open, one row each. Grey is not required.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mogroup:first-child > .mogh`, title: "Who has it.",   // ui/mineopen/

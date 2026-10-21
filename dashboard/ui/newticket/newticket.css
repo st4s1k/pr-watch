@@ -1,0 +1,17 @@
+/* New ticket (ui/newticket/newticket.js): the button at the right of My tickets' title and the chat panel under it. A
+   phone (≤430 px, chat.css's breakpoint): the panel is a fixed full-height sheet with a × (.tkx) to close it. Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .newticket-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame */
+  .band.tickets > h2 .tknew { margin-left: auto; }
+  .tkpanel { position: relative; margin: 6px var(--pad) 12px; }
+  .tkpanel .tkx { display: none; }
+  .tkwait { margin: 0; color: var(--muted); font-size: 12.5px; }
+  @media (max-width: 430px) {                           /* a phone: a full-height sheet */
+    .tkpanel { position: fixed; inset: 0; z-index: 20; margin: 0; padding: 8px; background: var(--bg); display: flex; flex-direction: column; }
+    .tkpanel .cht { flex: 1; max-height: none; }
+    .tkpanel .cht-head { padding-right: 52px; }   /* room for the × */
+    .tkpanel .tkx { display: block; position: absolute; top: 14px; right: 18px; z-index: 21; padding: 0 8px; border: 0;
+      background: none; font-size: 20px; color: var(--muted); }
+  }
+}

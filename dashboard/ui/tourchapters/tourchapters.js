@@ -123,6 +123,7 @@ const TOUR = (() => {
       {at: "#prs .tkflow", title: "My tickets' flow.", text: "Plan and Build run by themselves while on. With Build on, Build it hides.",
         example: {say: "the flow at the top of My tickets.", in: "#prs", draw: () => mineFlow.ticketsSample({plan: true}),
           put: el => $("prs").prepend(el)}},                // above the bands, as the tab draws it
+      {at: "#prs .tknew", title: "New ticket.", text: "Paste anything; its chat drafts a Jira ticket. Created only when you press."},
       {at: "#prs .tkcard .jcpart", title: "Jira comments.", text: "What was posted to Jira for this story, with links."},
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons
       {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,

@@ -1,0 +1,78 @@
+# newticket
+
+A chat on My tickets drafts a Jira ticket from what you paste, and PR Watch's server creates it (or changes a ticket that
+exists) only when you press. The chat is the chat part (`bin/chat/`) with this feature's spec; the session behind it
+follows the `write-ticket` skill and builds the draft with `pr-watch-ctl.sh ticket-draft`. It never writes to Jira:
+the guard refuses `jira-create.py` and `jira-description.py` to it. The page side is `dashboard/ui/newticket/`.
+
+## What it takes
+
+- From the host (`core/host.py`): `config()` (the state folder, `jira_site`, `jira_team`, the repos), `clock()`,
+  `jira` (`login`, `call`: `core/jira.py`, `core/fakes.py`'s Jira in tests) and `report(...)` for a Jira that refused.
+- From the chat part (`chat.api`): `Spec`, `post(...)` (a line in the thread), `get`, `close`.
+- From errors (`errors.api`): `redact`, the secret rules the paste is cut with.
+- From the jira-ticket skill (`skills/jira-ticket/`, loaded by `adf.py`, never copied): `to_adf`, `unwrap`,
+  `copy_fields`, `create_value`.
+- From the top, as `acts` (`routes(host, acts)`): what ends a chat's session (`bin/chatstart.py`'s `ACTS`).
+
+## What it gives
+
+| Hook point | What it does |
+|---|---|
+| none | it plugs into the chat part through its spec (`bin/chatuses.py`), not through a hook point |
+
+`api.py` gives `SPEC` (the chat's spec), `routes(host, acts)`, `run_ctl` and `created(state_dir)` (the keys of the tickets
+it made; My tickets' flow never plans one by itself).
+
+The session's command, `pr-watch-ctl.sh ticket-draft <chat> …` (`ctl.py`, run on the app's host by
+`bin/ticketdraftctl.py`; the session check is the chat command's):
+
+- `set <field>=<value>...` one Changed line per call, with Undo. Fields: `type`, `project`, `parent`, `summary`, `assignee`,
+  `sprint`, `labels`, `priority`, `like`, `looks-like`, `customfield_<n>`, `link=<kind> <KEY>`, `unlink=<KEY>`. A value Jira
+  knows by an id is `<id> (<words>)`; the words show, the id is sent.
+- `body "<markdown>"` the markdown body, whole, in one quoted argument (a session's permission list allows one plain
+  command: no heredoc, pipe or `$(...)`); one line that is a file works too. It is read through `clean.py` (a secret is
+  cut, and the chat says so).
+- `edit <KEY>` change that ticket: its summary and description as read, for a before and after.
+- `needs` the fields Jira requires that nothing fills, with their allowed values.
+- `show` the draft card, "Draft N · Task · "summary" · K criteria", with the one button, Create in Jira….
+
+Exit 2 for an unknown field, bad words, a chat that is not New ticket's, or another session.
+
+The dashboard's addresses (`addresses.py`; `dashboard/newticketroutes.py` adds them): `GET /api/newticket/draft?chat=`
+(the preview), `POST /api/newticket/create {chat, anyway, version}`, `POST /api/newticket/update {chat, version}`. A press names the
+version of the draft it saw; a draft that changed since gets a 409 and the preview again.
+
+## The press
+
+The session cannot press: its permission list has no shell but PR Watch's own command, so it cannot call these addresses
+or Jira.
+
+`create.py`. Create reads the project's create screen, copies from the `like` ticket every field the screen has that it
+set (not assignee, sprint, rank, estimates), puts the draft's own values over them and sends the ticket, then its links.
+It stops with a 409 and its words when a ticket may be the same (`looks-like`, until you press "Create anyway"), when
+Jira requires a field nothing fills ("ask in the chat"), or when Jira refuses or fails (the draft stays; Errors gets the
+status and the key, never the text; a Jira that says what it found wrong, a 4xx, says it in the chat's words and is not an
+error record). One press at a time (a lock), so two presses make one ticket. Done, the chat says "<KEY> created", `created.json` keeps the key, the draft is
+dropped and the chat ends. An edit reads the ticket again first: one changed since it was read is shown again with its
+new before, and nothing is written.
+
+## The files it owns
+
+`<state_dir>/newticket/<chat>.json` (the draft: version, mode, fields, shown words, body, before, plan, history for
+Undo), `<state_dir>/newticket/created.json` (`{"keys": [...]}`).
+
+## Its parts
+
+| File | Job |
+|---|---|
+| `api.py` | `SPEC`, `routes`, `run_ctl`, `created` |
+| `spec.py` | the chat's spec: skill, words for the session, button, Undo |
+| `draft.py` | the draft's file and its changes, undone by version |
+| `ctl.py` | `pr-watch-ctl.sh ticket-draft` |
+| `jiraplan.py` | the create screen, what is copied, what is missing |
+| `create.py` | Create and Update, on a press |
+| `addresses.py` | the dashboard's addresses and the preview |
+| `adf.py` | markdown to Jira's format and back, with the skill's own scripts |
+| `clean.py` | secrets cut from a paste |
+| `tests/` | its tests on the test kit with a fake Jira: no real write |

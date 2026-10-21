@@ -31,6 +31,7 @@
 #     cards.png               the PR column alone, with background reviews on: Go first, Queued, the pills
 #     review-queue.png        the Review queue alone: a Review now, a new PR, your own in private
 #     phone.png               390x844    the dashboard on a phone
+#     new-ticket.png          New ticket's chat, a draft, and the preview above its box, from the gallery (a phone's width)
 #     menu-bar-panel.png      300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
 #                                        and the Your turn rows
 #     menu-bar-panel-states.png  1100 wide: every state of the panel on one sheet, numbered, with a caption each:
@@ -440,6 +441,12 @@ try:
         shot("cards", 1240, None, queued, header=False, clip=part("#prs"))
         shot("review-queue", 1240, None, queued, header=False, clip=part("#lineBox"))
         shot("phone", 390, 844, cards)
+
+        # New ticket's chat with the draft's preview above its box: the gallery's third state, at a phone's width
+        fresh(f"{base}/gallery?t={token}&only=newticket&theme={THEME}")
+        shot("new-ticket", 1240, None, "document.querySelectorAll('.gstate').length === 3"
+                                       " && !!document.querySelector('.gstate[data-state=\"the preview\"] .tkpv')", header=False,
+             clip=part('.gstate[data-state="the preview"] .newticket-frame', pad=0))
 
         # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it
         panel_tall = "document.getElementById('page').offsetHeight"      # the height the page gives the app's panel

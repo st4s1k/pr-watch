@@ -29,6 +29,7 @@
 // (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
 // ticket and its terminal here; Open terminal opens that session again while it runs. On a phone: key, title, what
 // happens now, Start (Build it in the card).
+// With a Jira login, "New ticket" at the right of the title opens the New ticket chat under it (ui/newticket/).
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/mytickets-design.png (mockups/mytickets2).
 const myTickets = (() => {
@@ -136,7 +137,7 @@ const myTickets = (() => {
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first
   function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first}) {
-    const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first));
+    const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), [asking, setAsking] = useState(false);
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
     const flipStory = key => { flipped.has(key) ? flipped.delete(key) : flipped.add(key); drawAgain(); };
@@ -144,7 +145,9 @@ const myTickets = (() => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "") + (a.points ? "" : " nopoints");
     return html`<section class=${cls} aria-label="My tickets">
-      <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}</span></h2>
+      <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}</span>${
+        a.login && html`<${newTicket.Button} on=${asking} onClick=${() => setAsking(!asking)}/>`}</h2>
+      ${a.login && asking && html`<${newTicket.Panel} onClose=${() => setAsking(false)}/>`}
       <p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
       ${a.login && html`<div class="flowbox"><${mineFlow.Flow} ...${mineFlow.tickets(a.flow, onFlip)}/></div>`}

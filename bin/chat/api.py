@@ -12,7 +12,7 @@ Spec, add_spec, spec_of, tools_of, SPECS = spec.Spec, spec.add_spec, spec.spec_o
 ctl_words_of, BASE_TOOLS, CTL_WORD = spec.ctl_words_of, spec.BASE_TOOLS, spec.CTL_WORD
 Refused, IDLE, NO_ANSWER = session.Refused, session.IDLE, session.NO_ANSWER
 chats, get, read = thread.chats, thread.get, thread.read
-run_ctl = ctl.main                                     # pr-watch-ctl.sh chat, on the host (bin/chatctl.py)
+run_ctl, owns = ctl.main, ctl.owns                                     # pr-watch-ctl.sh chat, on the host (bin/chatctl.py)
 
 
 def register(host, acts):
@@ -41,6 +41,12 @@ def send(host, config, chat_id, acts, text="", texts=(), files=(), start=False):
     """Your message (and texts and files) to the chat's session; start: its session starts again first and the unsent
     messages go. Returns the messages added."""
     return session.send(host, config, chat_id, acts, host.clock(), text, texts, files, start)
+
+
+def post(host, chat_id, kind, text, who="session", **fields):
+    """A message in the chat's thread as the session (who: or the app), for a use's own command (its ctl words): the
+    message. The tool list limits the session's own `chat` command, not this."""
+    return thread.add(host.config()["state_dir"], chat_id, who, kind, text, host.clock(), **fields)
 
 
 def close(host, config, chat_id, acts):

@@ -74,6 +74,14 @@ class Plan(Setup):
         self.assertEqual(self.kit_.lines, [f"ABC-8: Plan by itself on My tickets: PR Watch starts its session in api "
                                            f"({pick.ONLY})"])
 
+    def test_created_ticket_not_planned(self):
+        """A ticket the New ticket chat created, even assigned to you, shows as new: Start is yours."""
+        files.write_json(os.path.join(self.state, "newticket", "created.json"), {"keys": ["ABC-8"]})
+        self.rows(inside("ABC-8"), inside("ABC-9"))
+        self.flow(at_once=2)
+        self.plan()
+        self.assertEqual(sorted(starts.kept(self.state)), ["ABC-9"])
+
     def test_it_leaves_what_is_blocked_someone_s_not_to_do_or_worked_on_before(self):
         self.rows(inside("ABC-2", blockedBy=["ABC-1"]), inside("ABC-3"),
                   inside("ABC-4", status="In Progress", category="indeterminate"), inside("ABC-5"), inside("ABC-6"),

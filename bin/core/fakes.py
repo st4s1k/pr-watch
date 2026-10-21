@@ -79,7 +79,7 @@ class Jira:
     """The host's jira: login and call as core/jira.py has them. call() answers from `answers` ({path: its answer});
     an answer that is a function gets the call's body (a search's pages: by its nextPageToken), one that is an
     exception is raised; a path with no answer raises jira.Failed, as a Jira that did not answer. Every call is kept in
-    `calls`: (site, path, body). signed: the login's (email, token), None for none saved."""
+    `calls`: (site, path, body), with the method as a fourth item when one was given (a PUT). signed: the login's (email, token), None for none saved."""
 
     def __init__(self, answers=None, signed=("me@example.com", "token")):
         self.answers, self.calls, self.signed = dict(answers or {}), [], signed
@@ -87,8 +87,8 @@ class Jira:
     def login(self, site, path=None):
         return self.signed if site and self.signed else None
 
-    def call(self, site, path, body=None, login=None, timeout=jira.TIMEOUT):
-        self.calls.append((site, path, body))
+    def call(self, site, path, body=None, login=None, timeout=jira.TIMEOUT, method=None):
+        self.calls.append((site, path, body) + ((method,) if method else ()))
         found = self.answers.get(path.split("?")[0])
         found = found(body) if callable(found) else found
         if isinstance(found, Exception):

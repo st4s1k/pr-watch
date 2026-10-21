@@ -1,0 +1,27 @@
+/* The draft's preview (ui/draftpreview/draftpreview.js), in the chat's slot above the box. Values from mockups/new-ticket
+   (extra.css .pvbox, .pvh, .pvs, .pvt, .pvn, .nacts, .diff, .done, .del, .add), their colours as the theme's tokens. Flat
+   selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .draftpreview-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame */
+  .tkpv { display: grid; gap: 10px; margin: 0 16px 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+    font-size: 13.5px; color: var(--text); }
+  .tkh { color: var(--title); font-weight: 650; font-family: var(--font-title); font-size: 15px; }
+  .tkl1 { color: var(--title); font-weight: 650; }
+  .tkl2 { color: var(--muted); font-size: 12.5px; }
+  .tksum, .tkdiff { padding: 8px 10px; background: var(--well); border-radius: 8px; }
+  .tksum { color: var(--title); font-weight: 600; }
+  .tkdiff { display: grid; gap: 4px; font-size: 13px; }
+  .tkdl b { color: var(--title); }
+  .tkdiff .del { color: var(--red); }
+  .tkdiff .add { color: var(--green); }
+  .tkbody > summary { color: var(--blue); font-size: 13px; }
+  .tkbody .cht-text { margin-top: 6px; max-height: 263px; overflow-y: auto; padding: 8px 10px; border-radius: 8px; background: var(--well); }
+  .tkwhy { margin: 0; color: var(--red); font-size: 12.5px; font-weight: 600; }
+  .tkacts { display: flex; gap: 10px; align-items: center; }
+  .tkdone { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--well); border: 0; }
+  .tkdone .ok { color: var(--green); }
+  .tkdone a { color: var(--blue); }
+  @media (max-width: 430px) {                           /* a phone: the sheet's width */
+    .tkpv { margin: 0 10px 4px; }
+  }
+}

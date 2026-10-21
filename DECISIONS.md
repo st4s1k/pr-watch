@@ -3729,3 +3729,20 @@ shipped is in `CHANGELOG.md`.
   specific usecase in the app, not configurable by me, like a template design pattern". 2026-10-20, of the look in
   `mockups/chat-part2`: "it all happens in the chat", "a deterministic list of tools the session can use to display
   the message", then "lgtm for now".
+- **A part of the app with a chat gives its session the app's tools for that part; the session changes values with
+  them, never the screen's controls alone (2026-10-21).** New ticket's session builds its draft with
+  `pr-watch-ctl.sh ticket-draft <chat> set | body | edit | needs | show` (`bin/newticket/`): any field of Jira's create
+  screen, the links, the body. A call that changes the draft is one "Changed: …" line in the chat, with Undo; the
+  preview shows it at once. The word is in that chat's list only, and only that chat's session runs it. The preview has
+  no field controls: the session fills them from the newest ticket of the epic (`like`), and a field Jira requires that
+  nothing fills is asked in the chat as a question, never guessed. The maintainer, 2026-10-17: "too many controls, check
+  write-ticket skill, it handles many parts, it should be used to autofill values", and "there should always be a chat
+  and the app should have tools to affect the configurations for the given part of the app, that the session can use".
+- **PR Watch creates or edits a Jira ticket only on your press, after its preview (2026-10-21).** The New ticket session
+  drafts; it never writes to Jira (the guard refuses `jira-create.py` and `jira-description.py` to it). Create in Jira…
+  on the draft's card opens the preview above the reply box; only **Create it** (or **Update**) makes PR Watch's server
+  write, from the create screen Jira gives for that project and type. A ticket that may be the same asks "Create
+  anyway?" first. A Jira that refuses or fails leaves the draft and says why; Errors gets the status and the key, never
+  the text or a name. An update reads the ticket again first: one changed since it was read is shown again, nothing is
+  overwritten unseen. A ticket made here is never started by My tickets' flow (`created.json`): Start is yours. Pasted
+  secrets are cut before the session or the thread has them, and the chat says what was cut.

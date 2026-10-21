@@ -215,6 +215,28 @@ refusal, a new criterion, a review fix).
   XML there, and link the key where the work came from (the review thread, WORK.md).
 - A later change to the body of a ticket that exists: follow `jira-ticket` §4d, which says what may be edited and how.
 
+## In PR Watch's New ticket chat
+
+When PR Watch started this session for its New ticket chat (its first prompt says so), you only draft: PR Watch's own
+server creates or edits the ticket, only when your user presses Create in Jira… after its preview. Never run
+`jira-create.py` or `jira-description.py` there, and never write to Jira. Sections 1 to 8 apply; use these commands
+instead of section 9, with the chat's id from your first prompt:
+
+- `pr-watch-ctl.sh ticket-draft <id> set <field>=<value>...`: the type (a Task unless your user says otherwise), the
+  project, the parent, the summary, labels, priority, and the ticket to copy fields from (`like=<KEY>`: the newest
+  ticket of the epic, as section 9 says). Assignee and sprint stay empty unless your user asks; then pass the id and the
+  words, `"sprint=1234 (Sprint 42)"`. Many fields in one call make one "Changed" line in the chat.
+- `... body "<markdown>"`: the markdown body, whole, in one quoted argument. One plain command: a background session
+  refuses a heredoc, a pipe and `$(...)`.
+- `... needs`: the fields Jira requires that nothing fills, with their allowed values. Ask each as a numbered question in
+  the chat, never guess.
+- `... show` last: the draft card with the Create in Jira… button. A ticket that may be the same: name it first and
+  `set looks-like=<KEY>`.
+- `... edit <KEY>` when your user asks to rewrite a ticket that exists: its summary and body then show before and after.
+
+Why: the maintainer, 2026-10-17: "too many controls, check write-ticket skill, it handles many parts, it should be
+used to autofill values".
+
 ## QA version
 
 When asked for QA notes on a ticket: `<KEY>-QA.md`, title says QA ("QA notes: …"), short enough

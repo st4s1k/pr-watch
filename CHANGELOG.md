@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### New ticket: a chat on My tickets drafts a Jira ticket and creates it when you press
+- **Added** A **New ticket** button at the right of My tickets' title opens a chat. Paste or attach a thread, notes or
+  a log. Its session reads your board, the open PRs and the code. It names a ticket that may be the same, asks what it
+  is unsure of, and drafts a Task with no assignee and no sprint. Ask for changes in the chat: each answer shows one
+  "Changed" line with Undo.
+- **Added** The draft's card has **Create in Jira…**. It opens a preview above the reply box. The preview shows the
+  summary, what is copied from the newest ticket of the epic, and the body in a fold. **Create it** is the only thing that writes to
+  Jira. "Rewrite ABC-12 with this" shows the summary and description before and after. **Update** changes that ticket
+  after reading it again.
+- **Added** The session's tools for it: `pr-watch-ctl.sh ticket-draft <chat> set`, `body`, `edit`, `needs` and `show`.
+  Only that chat's session may run them. Secrets in a paste or a text file are cut before the session reads them, and
+  the chat says so.
+- **Changed** A ticket made here is not started by My tickets' flow; Start is yours. The write-ticket skill has a part
+  for this chat.
+
 ## v1.221.0 · 2026-10-21
 
 ### A ticket session's wait for the Mac counts sleep and leaves a mark

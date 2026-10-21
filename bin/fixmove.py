@@ -24,6 +24,9 @@ session pushed e1e208d over ebf11b6 on team-repo #107 (2026-10-19) and the PR's 
 no way to move (no git reset in its list). A worktree on a commit of GitHub's history of the branch moves; one with
 a commit of its own is left and told once for each head. A head the worktree itself made (a commit, an amend or a rebase in its reflog) is the
 session's own push, though GitHub names your login: no base, no message.
+
+A worktree on a twin of the old head (same files and message, another sha: a commit message amended and undone) is
+nothing of its own either: it moves to the new head (team-repo #111, 2026-10-21, left 13 times).
 """
 import os
 import sys
@@ -104,8 +107,13 @@ def follow(where, branch, old, new, env, why="the rebase to"):
     head = run("rev-parse", "HEAD").stdout.strip()
     if head == new:
         return "", ""
-    same_patch = run("rev-parse", f"{head}^{{tree}}").stdout == run("rev-parse", f"{new}^{{tree}}").stdout
-    if head != old and not same_patch and (old or run("merge-base", "--is-ancestor", head, new).returncode != 0):
+    def same(a, b, what):
+        """True when commits `a` and `b` are the same by `what` (a tree or a message): a twin has another sha only."""
+        one = run("show", "--no-patch", f"--format={what}", a).stdout
+        return bool(one) and one == run("show", "--no-patch", f"--format={what}", b).stdout
+    same_patch = same(head, new, "%T")
+    twin_of_old = bool(old) and same(head, old, "%T") and same(head, old, "%B")
+    if head != old and not same_patch and not twin_of_old and (old or run("merge-base", "--is-ancestor", head, new).returncode != 0):
         return LEFT, "it has commits not on GitHub"
     stashed, saved = bool(run("status", "--porcelain", "--untracked-files=no").stdout.strip()), ""
     if stashed:

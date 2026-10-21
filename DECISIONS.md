@@ -500,6 +500,10 @@ shipped is in `CHANGELOG.md`.
   maintainer: "I still hate this", then A (mockups/reviewdid) and the panel D (mockups/whatitdid3): "I wanna be able
   to see all the steps if I need to, no more and N ... more". The page grows 13 KB (the panel, its CSS, the card's
   line): `dashboard_bytes` raised by that much.
+  The window keeps every run of the PR (`bin/reviews/runs.py`, one file per run, 200 per PR at most) and picks one from
+  its header; it opens on the newest run with findings (2026-10-21, "yes, queue it"). `dashboard_bytes` raised again,
+  to 1,162,858: about 6 KB for the dropdown, its CSS and its tour stop, the rest what earlier items had added. On a phone the pick is the system's select, the one exception to "every select
+  is ours" (`test_no_list_of_the_systems_is_left` names that file).
 - **A pass of this Mac that ended after its card's GitHub data was read wins over that data**: no Reviewing now, no
   step. The next check reads GitHub again (not in Manual, while shut down or outside the working hours: those keep
   their own rules).

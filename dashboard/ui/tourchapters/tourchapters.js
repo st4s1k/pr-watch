@@ -229,6 +229,7 @@ const TOUR = (() => {
       {panel: "errors", at: "#errorsPanel .hhead", title: "Health.", text: "PR Watch checks itself, one line per part. Check again runs it now."},
       {panel: "errors", at: "#errorsPanel .errbar", title: "Severity and source.", text: "Show one kind of error. Acknowledge all marks every open one as seen."},
       {panel: "errors", at: "#errList > .eitem", title: "One error.", text: "Once each, with how often and what to do. Acknowledge says you saw it.", example: error},
+      {panel: "did", at: "#didRun", title: "Earlier runs.", text: "Pick a run to see its steps. Amber ones found something."},
     ]},
     tourSettingsChapter,                                // ⚙, then every setting in the order shown (ui/toursettings/)
     tourMenuBarChapter,                                 // the menu-bar panel, in the desktop app only (ui/tourmenubar/)

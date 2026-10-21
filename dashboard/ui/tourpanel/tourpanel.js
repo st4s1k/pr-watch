@@ -20,6 +20,7 @@ const tourPanel = (() => {
     activity: Object.assign(logs("activity"), {ready: () => activityTab.data() !== null}),
     sessions: {opener: "sessionsBtn", open: () => sessionSheet.open(), close: () => sessionSheet.close(), shown: () => sessionSheet.shown(),
       ready: () => sessionSheet.read()},
+    did: {open: () => didPanel.sample(), close: () => didPanel.close(), shown: () => didPanel.shown()},   // no button: the panel's own demo
     errors: {opener: "errorsBtn", open: () => openErrors(), close: () => closeErrors(), shown: () => errorsOpen(), ready: () => errorsData !== null},
   };
   let opened = null;                                    // the panel the tour opened: its name
@@ -32,7 +33,7 @@ const tourPanel = (() => {
   }
   function has(step) {                                  // its opener shown; in a menu, its parts drawn and not hidden
     const panel = PANELS[step.panel];
-    return !!panel && litOnPage($(panel.opener)) && (!panel.drawn || [].concat(step.at)
+    return !!panel && (!panel.opener || litOnPage($(panel.opener))) && (!panel.drawn || [].concat(step.at)
       .every(sel => (el => !!el && getComputedStyle(el).display !== "none")(document.querySelector(sel))));
   }
   const ready = step => !(step && step.panel && PANELS[step.panel].ready) || PANELS[step.panel].ready();

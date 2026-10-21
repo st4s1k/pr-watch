@@ -356,7 +356,7 @@ PHONE = phone_api.register(prwatch.HOST, phone_api.Top(   # Open on your phone: 
     token=lambda: TOKEN, handler=lambda: Handler, config_exists=lambda: config_exists(), read_raw=prwatch.read_raw,
     save_config=prwatch.save_config, dry_run=DRY_RUN))
 refs_api.register(prwatch.HOST, lambda: settings_now())   # the reference repos: Settings' list and Fetch now
-ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES, **newticketroutes.ROUTES, **ticketchatroutes.ROUTES}   # the features' and plugins' own addresses
+ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES, **newticketroutes.ROUTES, **ticketchatroutes.ROUTES, **reviews_api.run_routes}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = newcode.Restart(lambda: updates.installing_now(settings_now()), lambda: hand_over())   # on new code
 last_request = time.time()
@@ -828,9 +828,9 @@ def status():
             prwatch.log_action(config["state_dir"], line)
     except Exception as failure:
         report("background reviews", "warning", f"The threads' turn failed: {failure}", traceback.format_exc())
-    data["myPrs"] = mine.cards(config, repos, sessions,
-                               lambda name, number: sessionend.past(config, reopened, name, number, sessions))
+    data["myPrs"] = mine.cards(config, repos, sessions, lambda name, number: sessionend.past(config, reopened, name, number, sessions))
     data["merged"] = merged_api.cards(prwatch.HOST, config, repos)   # merged within merged_keep
+    reviews_api.forget_runs(config["state_dir"], repos, data["merged"])   # the runs of PRs closed and off the page go
     settings = config["auto_review"]
     data["autoRebase"] = dict(rebase.now_state(prwatch.HOST, config), on=rebase.on(config))   # and Rebase now's run
     data.update(mine.title_switches(config))          # My PRs' switches

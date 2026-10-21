@@ -39,7 +39,9 @@ in place; a click on that card's row makes it a line again. There is no switch f
   line, **✓ Reviewed in 6 min · 6 steps · 61 actions** (a skipped step: *"4 steps done, 2 skipped"*), until the PR's
   next pass. **What it did** at its right opens the panel (**What the review did**) over the page: every step on the left, the picked step's
   every action on the right, in the order they ran, with why under each. PR Watch's own bookkeeping is faint, never
-  hidden. Only the right side scrolls. Click a step, or press ↑ ↓, to pick it; Esc closes the panel.
+  hidden. Only the right side scrolls. Click a step, or press ↑ ↓, to pick it; Esc closes the panel. The header's dropdown
+  lists every run of the PR (time, head, outcome; amber when it found something) and shows the one you pick; it opens
+  on the newest run with findings, or on **now · running** while a review runs. On a phone it is a plain select.
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
 - **Quiet**, folded at first: approved by you, and drafts.

@@ -82,7 +82,7 @@ def waits(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]) -> Lis
 
 def checks(facts: Facts, who: Dict[str, Any]) -> List[Item]:
     """Point 6: a required check that fails (its session's name, else the fixer's), one that still runs (GitHub's),
-    a conflict with main, else a head that lacks main's commits (the rebase's owner: PR Watch while Auto-rebase is on)."""
+    a conflict with its base branch, else a head that lacks main's commits (the rebase's owner: PR Watch while Auto-rebase is on)."""
     ci, found = facts.get("ci") or {}, []
     for check in ci.get("failing") or []:
         if check.get("required"):
@@ -92,11 +92,18 @@ def checks(facts: Facts, who: Dict[str, Any]) -> List[Item]:
         if check.get("required"):
             found.append(item(6, "running", f"{check['name']} running", "GitHub", False))
     if (facts.get("behindMain") or {}).get("conflicts") or facts.get("mergeable") == "CONFLICTING":
-        found.append(item(6, "conflict", "Conflicts with main", who["conflict"]))
+        branch = (facts.get("behindMain") or {}).get("branch") or "main"
+        found.append(item(6, "conflict", f"Conflicts with {branch}", who["conflict"]))
     elif (facts.get("behindMain") or {}).get("branch") or (facts.get("staleMain") or {}).get("state") == "red" \
             or (facts.get("behind") or 0) > 0:
         found.append(item(6, "behind", "Behind main", who["rebase"]))
     return found
+
+
+def left_by_merge(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]) -> bool:
+    """It is built on a branch no open PR of yours has: the PR below merged, and PR Watch moves this one onto main."""
+    base = facts.get("base")
+    return bool(base and base != main and not any(pr.get("branch") == base for pr in stack))
 
 
 def calls(facts: Facts) -> List[Item]:
@@ -112,6 +119,8 @@ def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stac
     "callIds" (the ids of your calls: a finding among them is yours, not the fixer's);
     record: its private review; main: the repo's default branch; stack: the repo's PRs of yours ("number", "branch");
     who: {"fixer", "checks": {name: who}, "conflict", "rebase", "pusher": whose push the fixes wait for}, each already short, "you" when nobody is on it."""
+    if who["conflict"] == YOU and who["rebase"] != YOU and left_by_merge(facts, main, stack):
+        who = dict(who, conflict=who["rebase"])            # basemerged.py's move: PR Watch's, not yours
     gaps = criteria.gaps((record or {}).get("acs") or []) if facts.get("current") else {}
     missing = (review(facts, record, gaps, who) + comments(facts, who) + criteria_gaps(facts, record, who)
                + waits(facts, main, stack) + checks(facts, who) + calls(facts))

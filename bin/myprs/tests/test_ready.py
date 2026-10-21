@@ -120,6 +120,16 @@ class TheSevenPoints(unittest.TestCase):
         self.assertEqual(alone({"mergeable": "CONFLICTING"}),
                          ("conflict", "Conflicts with main · Fixing #107", "Fixing #107"))
 
+    def test_a_conflict_on_the_branch_of_a_merged_pr_is_pr_watchs_while_auto_rebase_is_on(self):
+        """Seen on #110: #109 merged, the card asked you for the 5 min PR Watch's own move took."""
+        stacked = {"mergeable": "CONFLICTING", "base": "feature/x", "behindMain": {"branch": "feature/x", "conflicts": True}}
+        on = dict(WHO, conflict="you", rebase="PR Watch")
+        self.assertEqual(alone(stacked, who=on), ("conflict", "Conflicts with feature/x · PR Watch", "PR Watch"))
+        self.assertEqual(alone(stacked, who=dict(on, rebase="you"))[1:], ("Conflicts with feature/x · you", "you"))
+        under = {"number": 109, "branch": "feature/x"}
+        still = of(stacked, stack=[under], who=on)["missing"]
+        self.assertEqual([one["owner"] for one in still if one["kind"] == "conflict"], ["you"], "its base PR is still open")
+
     def test_a_conflict_the_trial_merge_found(self):
         self.assertEqual(alone({"behindMain": {"conflicts": True}})[0], "conflict")
 

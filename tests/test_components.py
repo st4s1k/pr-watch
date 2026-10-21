@@ -3498,6 +3498,20 @@ class Components(ReadOnly):
             handed: [{id: 'h1', what: 'Move #110 onto #109.'}]}, view).map(g => [g.key, g.who, g.tone, g.items.map(i => i.id)])""")
         self.assertEqual(groups, [["nobody", "Nobody yet", "amber", ["h1"]]])
 
+    def test_a_conflict_pr_watch_moves_is_in_its_own_group_and_its_line_says_so(self):
+        """Bug: #110 sat in conflict after #109 merged (2026-10-21): the card put the conflict under "You" for the 5 min
+        PR Watch's own move took. The ready row names the owner; the group and the line follow it."""
+        page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.view = {when: () => '08:20', seconds: () => 60, span: () => '1 min', local: true};"
+                " window.stacked = who => ({repo: 'api', number: 110, current: true, thread: {tell: null, owners: {}},"
+                " behindMain: {branch: 'feature/x', conflicts: true}, ready: {ready: false, missing: [{point: 6, kind: 'conflict', owner: who}]}}); 0")
+        groups = lambda who: page.js(f"mineOwners.groups(stacked('{who}'), view).map(g => [g.key, g.who, g.items.map(i => i.id)])")  # noqa: E731
+        self.assertEqual(groups("PR Watch"), [["prwatch", "PR Watch", ["conflict"]]])
+        self.assertEqual(groups("you"), [["you", "You", ["conflict"]]])
+        self.assertEqual(page.js("mineSay.sentence(stacked('PR Watch'), {kind: 'behind'})"),
+                         "PR Watch moves it onto main after the PR below merged.")
+        self.assertEqual(page.errors(), [])
+
     def test_a_card_with_two_not_required_failing_checks_shows_them_under_nothing_that_blocks(self):
         """Item: "A My PRs card opens in four calm parts" (specs/mycard-full-accepted.png). The Open part opens with
         "Open · nothing that blocks" and a failing check that is not required is a row of its own: a grey cross, never

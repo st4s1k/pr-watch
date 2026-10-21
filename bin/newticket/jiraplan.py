@@ -10,6 +10,7 @@ from core import jira  # noqa: E402
 from newticket import adf  # noqa: E402
 
 ISSUE = "/rest/api/3/issue"
+SUBTASK_NAMES = ("subtask", "sub-task")
 AUTO = {"project", "issuetype", "summary", "description", "reporter"}   # filled by the draft or by Jira itself
 
 
@@ -28,6 +29,8 @@ def createmeta(host, site: str, project: str, type_name: str) -> Tuple[str, List
     project does not have; core.jira's Failed and Refused for Jira's own answers."""
     types = host.jira.call(site, f"{ISSUE}/createmeta/{project}/issuetypes")["issueTypes"]
     found = next((one for one in types if one["name"].lower() == type_name.lower()), None)
+    if not found and type_name.lower() in SUBTASK_NAMES:                  # a site names its subtask type its own way
+        found = next((one for one in types if one.get("subtask")), None)
     if not found:
         raise ValueError(f"{project} has no ticket type {type_name}; it has: {', '.join(one['name'] for one in types)}")
     meta = host.jira.call(site, f"{ISSUE}/createmeta/{project}/issuetypes/{found['id']}?maxResults=200")

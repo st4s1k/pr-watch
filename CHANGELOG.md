@@ -6,6 +6,23 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's session says a ticket is needed; you open it from My tickets
+- **Added** A ticket's session no longer drafts a ticket. When one is needed it runs `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`
+  and goes on with its own work. My tickets shows "A ticket is needed" under the story's row, with the what, the why and
+  who asked.
+- **Added** **Open a ticket…** opens the New ticket chat, which drafts at once. **Chat about it** opens the same chat, which
+  talks first. **Not needed** drops the ask. A second ask for the same thing shows "asked again" on one card.
+- **Added** The draft starts as a subtask of the story, assigned to you. A change in another repo then starts from My
+  tickets in its own repo. You can change any of it in the chat.
+- **Added** Once you create the ticket, the asking session hears its key in one line and puts it in the story's status
+  comment. `pr-implement` and `pr-fix` say so in their rules.
+
+### A fix session's push note no longer answers a teammate's comment
+
+- **Fixed** A teammate's comment that a fix session fixed now stays open after the push note, so the drafted reply goes up. The `pr-fix` skill's step 5 starts the note with `<!-- pr-watch:push-note -->`, PR Watch's own mark, so the note answers nobody. Before, a note that named nobody was read as the answer to the comment before it.
+
 ## v1.223.5 · 2026-10-21
 
 ### Fixed a stray "1" under "Searched broadly" on the lock

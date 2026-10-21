@@ -124,6 +124,12 @@ const TOUR = (() => {
         example: {say: "the flow at the top of My tickets.", in: "#prs", draw: () => mineFlow.ticketsSample({plan: true}),
           put: el => $("prs").prepend(el)}},                // above the bands, as the tab draws it
       {at: "#prs .tknew", title: "New ticket.", text: "Paste anything; its chat drafts a Jira ticket. Created only when you press."},
+      {at: "#prs .tkneed", title: "A ticket is needed.", text: "A session asks for a ticket. Open one, chat about it, or say no.",
+        example: {say: "a session's ask for a ticket.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
+          const box = document.createElement("div");   // My tickets' part loads with its tab: before it, a plain line
+          typeof ticketNeeded === "undefined" ? box.textContent = "A ticket is needed" : ticketNeeded.draw(box, ticketNeeded.sample());
+          return box;
+        }}},
       {at: "#prs .tkcard .jcpart", title: "Jira comments.", text: "What was posted to Jira for this story, with links."},
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons
       {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,

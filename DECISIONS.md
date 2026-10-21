@@ -3746,3 +3746,12 @@ shipped is in `CHANGELOG.md`.
   the text or a name. An update reads the ticket again first: one changed since it was read is shown again, nothing is
   overwritten unseen. A ticket made here is never started by My tickets' flow (`created.json`): Start is yours. Pasted
   secrets are cut before the session or the thread has them, and the chat says what was cut.
+- **Only the New ticket session drafts a ticket; a ticket's session only says one is needed (2026-10-21).** pr-implement
+  and pr-fix never draft, create or edit a Jira ticket: they run
+  `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"` and go on. My tickets shows "A ticket is needed"
+  under the story's row with Open a ticket… (the chat drafts at once), Chat about it (it talks first) and Not needed;
+  the draft starts as a subtask of the story, assigned to you, so the story's one status comment covers it. A change
+  in another repo is such a ticket too: its subtask starts from My tickets in its own repo. The new key reaches the
+  asking session in one line. The maintainer, 2026-10-17: "the session should never handle ticket opening, ticket
+  opening is for the ticket opening functionality in a separate session"; 2026-10-21: "all we need to do is to create
+  a ticket and assign it to me, from there in my tickets we can start its implementation".

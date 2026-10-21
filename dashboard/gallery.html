@@ -33,7 +33,7 @@
   const PAGE = 1068;      // the page's whole width: its 1100 less 16 a side (My tickets takes both columns)
   const CARDS = 640;      // the cards' column: the page's 1068 less the 400 side column and the gap
   const WIDTH = {rules: SETTINGS, rulegrid: SETTINGS, rulegroups: SETTINGS, mergedlist: PHONE, mytickets: PAGE,
-    chat: CARDS, minemove: CARDS, minestrip: CARDS, mineopen: CARDS, mineready: CARDS};
+    ticketneeded: CARDS, chat: CARDS, minemove: CARDS, minestrip: CARDS, mineopen: CARDS, mineready: CARDS};
   const only = new URLSearchParams(location.search).get("only");
   for (const [name, spec] of Object.entries(parts)) {
     if (only && name !== only) continue;

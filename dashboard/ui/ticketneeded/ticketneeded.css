@@ -1,0 +1,18 @@
+/* A ticket is needed (ui/ticketneeded/ticketneeded.js), under its story's row on My tickets. Values from mockups/new-ticket
+   (extra.css .nq, .nqh, .nqk, .nage, .nqt, .nwhy, .nacts, .nhint, .done, .ok, button.ghost), their colours as the theme's
+   tokens. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .tkneed { display: grid; gap: 8px; margin: 2px var(--pad) 8px; padding: 12px 6px 6px; font-size: 13.5px; color: var(--text); }
+  .tknh { display: flex; justify-content: space-between; }
+  .tknk { color: var(--amber); font-weight: 650; }
+  .tknage { color: var(--muted); font-weight: 400; }
+  .tknt { color: var(--title); font-weight: 600; font-size: 14px; }
+  .tknwhy { color: var(--muted); }
+  .tknacts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 4px; }
+  .tknacts button { white-space: nowrap; }
+  .tknacts .tknghost { background: transparent; border-color: transparent; color: var(--muted); }
+  .tknhint { color: var(--muted); font-size: 12.5px; }
+  .tkndone { display: flex; gap: 8px; align-items: baseline; padding: 8px 10px; background: var(--well); border-radius: 8px; font-size: 13px; }
+  .tkndone .ok { color: var(--green); }
+  .tknlink { padding: 0; border: 0; background: none; color: var(--blue); font: inherit; }
+}

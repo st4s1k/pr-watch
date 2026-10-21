@@ -8,11 +8,12 @@
 // (answer.versions: Start, Build it, Send and Stop are refused when it moved since); the answer it gives is drawn,
 // a refused press's too (the reload). A switch of the flow turns at
 // once and goes through the page's act ("ticket-plan-on", as My PRs' switches: config.json and settings.log), then
-// the tab reads its answer again (refused: the switch turns back). The page's renderPrs calls place() on every
+// the tab reads its answer again (refused: the switch turns back). Each read of the tickets reads a ticket's session's
+// asks for a ticket too (GET /api/newticket/needed); their buttons post to /api/newticket/needed/<open|dismiss>. The page's renderPrs calls place() on every
 // draw.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
-  let code = null, answer = null, failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
+  let code = null, answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
 
   const load = () => code || (code = api.get("/api/later", {name: "mytickets"}).then(({css, js}) => {
     if (!js) throw new Error("no part");
@@ -26,7 +27,7 @@ const ticketTab = (() => {
       box.innerHTML = `<div class="empty">${failed ? "My tickets did not load. It tries again in a minute." : "Reading your tickets…"}</div>`;
       return;
     }
-    myTickets.draw(box, {answer, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
+    myTickets.draw(box, {answer, needed, onNeeded: postNeeded, onSettings: () => { location.hash = SETTINGS; }, onAct: press, onFlip: flip,
       onTerm: openTerminal, local: LOCAL_PAGE});
   }
 
@@ -48,11 +49,19 @@ const ticketTab = (() => {
     return got;
   }
 
+  const readNeeded = () => api.get("/api/newticket/needed").then(got => { if (got && Array.isArray(got.asks)) needed = got.asks; }).catch(() => {});
+
+  async function postNeeded(what, body) {                    // a ticket's session's ask: Open a ticket…, Chat about it ("open"), Not needed ("dismiss")
+    const got = await api.post(`/api/newticket/needed/${what}`, body);
+    await readNeeded(); draw();
+    return got;
+  }
+
   async function ask(fresh) {                           // fresh: the tab opened, Jira read first when it is due
     if (asking) { again = true; return; }                // a read on its way: one more after it (a switch turned)
     asking = true; const sent = askedAt = Date.now();
     try {
-      const [, got] = await Promise.all([load(), fresh ? api.post("/api/tickets/read") : api.get("/api/tickets")]);
+      const [, got] = await Promise.all([load(), fresh ? api.post("/api/tickets/read") : api.get("/api/tickets"), readNeeded()]);
       if (!got || !Array.isArray(got.groups)) throw new Error((got && got.message) || "no answer");
       if (sent > actedAt) answer = got;                  // else a press's newer answer stays
       failed = false;

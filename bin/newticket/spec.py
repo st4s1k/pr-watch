@@ -6,7 +6,7 @@ from typing import Any, Mapping, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import api as chat  # noqa: E402
-from newticket import clean, draft  # noqa: E402
+from newticket import clean, draft, needed  # noqa: E402
 
 NAME = "New ticket"
 WORD = "ticket-draft"                                  # pr-watch-ctl.sh's word of this chat's session (bin/ticketdraftctl.py)
@@ -30,19 +30,38 @@ Your app tools for the draft (the chat id is the one above): `<the script above>
 - `show`: the draft card, after the draft is complete. Run it last.
 A change that makes Jira need more (a Story needs its user story) is done or asked in the same answer.
 
-Defaults for the New ticket button: a Task, assignee and sprint empty (planning's choices), the project and the epic
-from the story named, team, work-stream and labels copied from the newest ticket of that epic (`like`).{about}
+{defaults}{about}
 
 Before you draft, read: what your user pasted; the open tickets of their board and the story named (Jira, read-only);
 their open PRs and the team's in the configured repos; the code they touch at main; the reference repos at their latest
 main. Jira site: {site}; team: {team}; repos: {repos}; reference repos: {references}.
 Answer in this order: what you read (with `--source` links), possible duplicates first (then `set looks-like=<KEY>`),
 numbered questions for what you are unsure of, then the draft with `body` and `set`, and `show` last."""
+DEFAULTS = """Defaults for the New ticket button: a Task, assignee and sprint empty (planning's choices), the project and the epic
+from the story named, team, work-stream and labels copied from the newest ticket of that epic (`like`)."""
+NEEDED = """{key}'s session says a ticket is needed.
+What: {what}
+Why: {why}
+Story: {story}
+Its notes: {notes}
+The draft is already a subtask of {story}, assigned to your user; any of it changes on your user's word (`set`).
+{how}"""
+HOW = {"open": "Draft it now, then show.",
+       "chat": "Talk first: say what you understood and ask; draft only when your user says so."}
+
+
+def defaults(config: Mapping[str, Any], args: Mapping[str, Any]) -> str:
+    """The paragraph on what the draft starts as: a ticket's ask, when the chat was opened for one, else the button's."""
+    found = needed.get(config["state_dir"], str(args.get("needed") or ""))
+    if not found:
+        return DEFAULTS
+    return NEEDED.format(key=found["key"], what=found["what"], why=found["why"], story=found["story"],
+                         notes=found["notes"] or "none", how=HOW.get(found["how"], HOW["chat"]))
 
 
 def context(config: Mapping[str, Any], args: Mapping[str, Any]) -> str:
     about = args.get("about")
-    return CONTEXT.format(about=f"\nWhat it is about: {about}" if about else "",
+    return CONTEXT.format(defaults=defaults(config, args), about=f"\nWhat it is about: {about}" if about else "",
                           site=config.get("jira_site") or "none", team=config.get("jira_team") or "none",
                           repos=", ".join(str(one.get("repo") or one.get("name")) for one in config.get("repos") or []) or "none",
                           references=", ".join(map(str, config.get("reference_repos") or [])) or "none")

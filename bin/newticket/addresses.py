@@ -4,13 +4,17 @@
     POST /api/newticket/create        {"chat", "anyway", "version"}: the ticket is created (create.py); 409 with its words
                                       when not, also when the draft changed since the preview of that "version"
     POST /api/newticket/update        {"chat", "version"}: the ticket of an edit is changed (create.py)
-A chat that is not a New ticket chat, or has no draft, is 404."""
+    GET  /api/newticket/needed        {"asks": [...]}: a ticket's session's asks for a ticket, each with its words
+    POST /api/newticket/needed/open   {"id", "how"}: Open a ticket… (how "open": drafts at once) or Chat about it (how
+                                      "chat": talks first) opens the New ticket chat of that ask: {"ok", "chat": {"id"}}
+    POST /api/newticket/needed/dismiss {"id"}: Not needed
+A chat that is not a New ticket chat, or has no draft, is 404; so is an ask that is not there."""
 import sys
 from typing import Any, Dict, Mapping
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import api as chat  # noqa: E402
-from newticket import create, draft, spec  # noqa: E402
+from newticket import create, draft, needed, spec  # noqa: E402
 
 PATH = "/api/newticket"
 NOT_THERE = (404, {"ok": False, "message": "That draft is not there."})
@@ -42,8 +46,26 @@ def preview(found: Mapping[str, Any]) -> Dict[str, Any]:
     return shown
 
 
-def table(host, acts):
-    """{(method, path): handler(request, state_dir) -> (status, answer)} on `host`, `acts` what reaches outside."""
+NO_ASK = (404, {"ok": False, "message": "That ask is not there any more."})
+CHAT_LINES = {"chat": "New ticket chat started · drafting from {key}'s ask",
+              "told": "{new} created · {key}'s session told the key",
+              "created": "{new} created · {key}'s session is told when a session of {story} runs"}
+
+
+def words(found: Mapping[str, Any]) -> Dict[str, Any]:
+    """An ask with the words My tickets shows: say, from, again (when asked more than once), line (once a chat has it)."""
+    shown = dict(found, say="A ticket is needed", **{"from": f"From: {found['key']}'s session and its notes."})
+    if found["count"] > 1:
+        shown["again"] = "asked again"
+    which = "told" if found["state"] == "created" and found["told"] else found["state"]
+    if which in CHAT_LINES:
+        shown["line"] = CHAT_LINES[which].format(key=found["key"], story=found["story"], new=found["created"])
+    return shown
+
+
+def table(host, acts, after=None):
+    """{(method, path): handler(request, state_dir) -> (status, answer)} on `host`, `acts` what reaches outside; `after`
+    is create's (create.py)."""
     def chat_id(request, state_dir):
         """The id of a New ticket chat that is there (eight hex digits, its record), else ""."""
         found = request.get("chat")
@@ -64,10 +86,33 @@ def table(host, acts):
 
     def made(request, state_dir):
         mine = chat_id(request, state_dir)
-        return create.create(host, host.config(), acts, mine, bool(request.get("anyway")), seen(request)) if mine else NOT_THERE
+        return create.create(host, host.config(), acts, mine, bool(request.get("anyway")), seen(request), after) if mine else NOT_THERE
 
     def changed(request, state_dir):
         mine = chat_id(request, state_dir)
         return create.update(host, host.config(), acts, mine, seen(request)) if mine else NOT_THERE
 
-    return {("GET", PATH + "/draft"): read, ("POST", PATH + "/create"): made, ("POST", PATH + "/update"): changed}
+    def asks(request, state_dir):
+        return 200, {"asks": [words(one) for one in needed.listed(state_dir)]}
+
+    def opened(request, state_dir):
+        """The ask's New ticket chat (the one open already, for a second press), seeded. Open a ticket… on a chat that
+        talks first tells it to draft now."""
+        how = request.get("how")
+        found = needed.pick(state_dir, str(request.get("id") or ""), how) if how in ("open", "chat") else None
+        if not found:
+            return NO_ASK
+        config = host.config()
+        record = chat.open_chat(host, config, spec.NAME, {"needed": found["id"]}, acts)
+        needed.chatting(state_dir, found["id"], record["id"], found["how"])
+        needed.seed(state_dir, record["id"], found)
+        if how == "open" and found["how"] == "chat":
+            chat.send(host, config, record["id"], acts, text="Draft it now.")
+            needed.chatting(state_dir, found["id"], record["id"], "open")
+        return 200, {"ok": True, "chat": {"id": record["id"]}}
+
+    def dismissed(request, state_dir):
+        return (200, {"ok": True}) if needed.dismiss(state_dir, str(request.get("id") or "")) else NO_ASK
+
+    return {("GET", PATH + "/draft"): read, ("POST", PATH + "/create"): made, ("POST", PATH + "/update"): changed,
+            ("GET", PATH + "/needed"): asks, ("POST", PATH + "/needed/open"): opened, ("POST", PATH + "/needed/dismiss"): dismissed}

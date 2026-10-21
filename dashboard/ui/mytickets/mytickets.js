@@ -29,7 +29,9 @@
 // (ui/ticketmenu/): Start in my session, once Settings › Tickets names your skill, opens your own session on the
 // ticket and its terminal here; Open terminal opens that session again while it runs. On a phone: key, title, what
 // happens now, Start (Build it in the card).
-// With a Jira login, "New ticket" at the right of the title opens the New ticket chat under it (ui/newticket/).
+// With a Jira login, "New ticket" at the right of the title opens the New ticket chat under it (ui/newticket/). A ticket's
+// session that says a ticket is needed shows "A ticket is needed" under its story's row (ui/ticketneeded/), whether the card
+// is open or not; its two buttons open that chat, "New ticket · about <KEY>".
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/mytickets-design.png (mockups/mytickets2).
 const myTickets = (() => {
@@ -104,6 +106,7 @@ const myTickets = (() => {
       c=${r.card} r=${r} busy=${!!pressing} local=${t.local} onTerm=${t.onTerm} sent=${sentFor} stamp=${t.stamp}
       onAnswer=${sendAnswer(t.onAct)} onChoose=${choose(r.key, t.onAct)}
       onAct=${(act, more) => press(r.key, act, t.onAct, more)()}/>`,
+      ...(t.needs[r.key] || []).map(t.need),
       ...(r.subtasks && shows(r) ? r.subtasks.flatMap(s => row(s, t, true)) : [])];
   };
   const fold = (r, t) => r.subtasks && html`<button class="tcar" aria-expanded=${shows(r) ? "true" : "false"}
@@ -136,28 +139,34 @@ const myTickets = (() => {
   // "build", "answer" with {text}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first
-  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first}) {
+  // needed: the asks of GET /api/newticket/needed; onNeeded(what, body): its post ("open" with {id, how}, "dismiss" with {id}), its answer
+  function MyTickets({answer, onSettings, onAct, onFlip, onTerm, local, opened: first, needed, onNeeded}) {
     const a = answer, [, redraw] = useState(0), [opened, setOpened] = useState(() => new Set(first)), [asking, setAsking] = useState(false);
     drawAgain = () => redraw(n => n + 1);
     const unfold = id => { unfolded.has(id) ? unfolded.delete(id) : unfolded.add(id); drawAgain(); };
     const flipStory = key => { flipped.has(key) ? flipped.delete(key) : flipped.add(key); drawAgain(); };
-    const t = {points: a.points, stamp: a.note, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
+    const needs = ticketNeeded.placed(needed, a.groups);                         // asking: false, true (a new chat) or {id, about}
+    const need = ask => html`<${ticketNeeded.Needed} key=${"need:" + ask.id} ask=${ask} onDismiss=${() => onNeeded("dismiss", {id: ask.id})}
+      onShow=${() => setAsking({id: ask.chat, about: ask.key})} onOpen=${async how => { const got = await onNeeded("open", {id: ask.id, how}); if (got && got.ok) setAsking({id: got.chat.id, about: ask.key}); }}/>`;
+    const t = {needs, need, points: a.points, stamp: a.note, onAct, startFull: a.startFull, opened, local, onTerm, unfold, flipStory, flip: key => setOpened(was => {
       const shown = new Set(was); shown.has(key) ? shown.delete(key) : shown.add(key); return shown; })};
     const cls = "band tickets" + (a.stale ? " stale" : "") + (a.points ? "" : " nopoints");
     return html`<section class=${cls} aria-label="My tickets">
       <h2><span class="mtitle">My tickets${a.count ? html` <span class="n">${a.count}</span>` : ""}</span>${
         a.login && html`<${newTicket.Button} on=${asking} onClick=${() => setAsking(!asking)}/>`}</h2>
-      ${a.login && asking && html`<${newTicket.Panel} onClose=${() => setAsking(false)}/>`}
+      ${a.login && asking && html`<${newTicket.Panel} key=${asking.id || "new"} id=${asking.id} about=${asking.about}
+        onClose=${() => setAsking(false)}/>`}
       <p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
+      ${(needs[""] || []).map(need)}
       ${a.login && html`<div class="flowbox"><${mineFlow.Flow} ...${mineFlow.tickets(a.flow, onFlip)}/></div>`}
       ${a.groups.flatMap(g => group(g, t))}
     </section>`;
   }
 
   const draw = (el, {answer, onSettings = () => {}, onAct = async () => ({ok: true}), onFlip = () => {}, onTerm = () => {},
-    local = false, opened = []}) => render(html`<${MyTickets} answer=${answer} onSettings=${onSettings} onAct=${onAct}
-      onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened}/>`, el);
+    local = false, opened = [], needed = [], onNeeded = async () => ({ok: true})}) => render(html`<${MyTickets} answer=${answer}
+      onSettings=${onSettings} onAct=${onAct} onFlip=${onFlip} onTerm=${onTerm} local=${local} opened=${opened} needed=${needed} onNeeded=${onNeeded}/>`, el);
 
   // the gallery's states: the design's rows and every group, a story with its subtasks and one of someone else's,
   // cards opened, every status and priority colour, a read that failed, no login, no sprint field, no active sprint,
@@ -239,6 +248,8 @@ const myTickets = (() => {
   return Object.assign(part("mytickets", {draw, frame: "tickets-frame", states: {
     "every group, the folds closed": read({}),
     "a story's subtasks under it, one story folded": read({groups: [groups[0], Object.assign({}, groups[4], {fold: false})]}),
+    "a ticket is needed under its story's row": Object.assign(read({}), {needed: [ticketNeeded.sample({key: "API-213", story: "API-212"}).ask,
+      ticketNeeded.sample({id: "cd34ef56", key: "API-193", story: "API-193", state: "chat", chat: "c1", line: "New ticket chat started · drafting from API-193's ask"}).ask]}),
     "a card opened: it asks you": read({}, ["API-191"]),
     "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
     "every status and priority colour": read({count: 5, groups: [{id: "open", title: "", note: "", rows: colours,

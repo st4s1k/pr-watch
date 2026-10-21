@@ -4158,6 +4158,35 @@ class Components(ReadOnly):
         self.assertLessEqual(self.best(panel, "render()"), 80)
 
 
+    def test_a_ticket_is_needed_shows_under_its_story_row_with_three_buttons(self):
+        """A ticket's session's ask (bin/newticket/needed.py): the gallery's states, then in My tickets under the row of its
+        story; Open a ticket… posts to /api/newticket/needed/open and opens the New ticket panel with the chat it gives."""
+        page = self.page("/gallery?only=ticketneeded", "document.querySelectorAll('.gstate').length > 0")
+        state = lambda name, what: page.js(f"(f => {what})(document.querySelector('.gstate[data-state={json.dumps(name)}]'))")
+        self.assertEqual(state("asks", "[...f.querySelectorAll('button')].map(b => b.textContent)"), ["Open a ticket…", "Chat about it", "Not needed"])
+        self.assertEqual(state("asks", "f.querySelector('.tknk').textContent.trim()"), "A ticket is needed")
+        self.assertEqual(state("asks", "getComputedStyle(f.querySelector('.tknk')).color"), page.colour("--amber"))
+        self.assertIn("asked again", state("asked again", "f.querySelector('.tknk').textContent"))
+        self.assertNotIn("asked again", state("asks", "f.querySelector('.tknk').textContent"))
+        self.assertIn("open the chat", state("chat started", "f.textContent"))
+        self.assertEqual(state("created", "[[...f.querySelectorAll('button')].map(b => b.textContent), f.querySelector('.tkndone').textContent.trim()]"),
+                         [["hide"], "●API-221 created · API-204's session told the key hide"])
+        self.assertEqual(state("created", "getComputedStyle(f.querySelector('.ok')).color"), page.colour("--green"))
+        page = self.page("/gallery?only=mytickets", "document.querySelectorAll('.gstate').length > 0")
+        page.js("window.posted = []; api.get = async () => ({ok: false}); 0")
+        page.js("""(() => { const box = document.body.appendChild(document.createElement('div')); box.id = 'needbox';
+          myTickets.draw(box, Object.assign({}, parts.mytickets.states["a ticket is needed under its story's row"],
+            {onNeeded: async (what, body) => (posted.push([what, body]), {ok: true, chat: {id: 'c9'}})})); return 0; })()""")
+        page.wait("!!document.querySelector('#needbox .tkneed')")
+        self.assertEqual(page.js("document.querySelector('#needbox .tkrow[data-key=API-212]').nextElementSibling.className"), "tkneed",
+                         "right under its story's row, the card closed")
+        self.assertEqual(page.js("document.querySelectorAll('#needbox .tkneed').length"), 2)
+        page.js("[...document.querySelectorAll('#needbox .tkneed button')].find(b => b.textContent === 'Open a ticket…').click(); 0")
+        page.wait("!!document.querySelector('#needbox .tkpanel')")
+        self.assertEqual(page.js("posted"), [["open", {"id": "ab12cd34", "how": "open"}]])
+        self.assertEqual(page.js("document.querySelector('#needbox .tkpanel .cht').getAttribute('aria-label')"), "New ticket · about API-213")
+
+
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
 class ReposSwitch(unittest.TestCase):
     """The Repos list's switch as Components draws it, in a sandbox of its own: its press saves the repo's Automatic

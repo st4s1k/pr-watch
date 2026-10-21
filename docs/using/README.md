@@ -69,6 +69,17 @@ in a paste is cut and the chat says so. A ticket made here is not started by My 
 
 ![New ticket: the chat, and the preview above its box](new-ticket.png)
 
+**A ticket is needed** shows under a story's row when its session finds work outside the ticket's criteria, or in
+another repo. The session only says so (`pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
+with its own work; it never drafts or opens a ticket. **Open a ticket…** opens the New ticket chat, which drafts at
+once. **Chat about it** opens the same chat, which talks first and drafts when you say. Either way the draft is a
+subtask of the story, assigned to you; change any of it in the chat. A second press reaches the chat that is open
+already, and a session that asks twice shows *asked again* on one card. **Not needed** drops it. Once **Create it** makes
+the ticket, the asking session hears its key in one line and puts it in the story's status comment. The card's last
+line stays until you press **hide**.
+
+![A ticket is needed: its three buttons](ticket-needed.png)
+
 **Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
 for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first

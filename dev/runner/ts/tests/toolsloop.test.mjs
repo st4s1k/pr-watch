@@ -42,6 +42,13 @@ test('an item built in a fresh worktree on its branch by one session, then lande
   assert.ok(w.steps.includes('push'))
 })
 
+test("an item started moves its list's turn on", async () => {
+  const w = toolsKit()
+  w.sessions = [{ result: 'READY abc First item.' }]
+  await buildItem(w, ITEM, SMALL)
+  assert.deepEqual(w.turned, [ITEM])
+})
+
 test('a branch a parked item keeps is never taken again', () => {
   assert.equal(freeBranch({ branchExists: (b) => ['tools/x', 'tools/x-2'].includes(b) }, 'X'), 'tools/x-3')
   assert.equal(slugOf('The runner in TypeScript, step 7: the build loops.'), 'the-runner-in-typescript-step-7-the-buil')

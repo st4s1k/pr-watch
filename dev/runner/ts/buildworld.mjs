@@ -119,6 +119,9 @@ export function buildWorld(f) {
     },
     queueError: () => queueError,
     applyInbox: () => pythonLogged(f.log, runner('inbox-apply.py'), work, lane.inbox),
+    turn: (item) => {
+      pythonLogged(f.log, runner('groom.py'), 'turn', work, lane.list.toLowerCase(), item)
+    },
     sortList: () => splitLines(pythonLogged(f.log, runner('groom.py'), 'sort', work, lane.list.toLowerCase()).out)
       .filter(Boolean),
     commitQueue: (message) => {

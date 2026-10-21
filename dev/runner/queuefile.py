@@ -35,6 +35,7 @@ BULLET = re.compile(r"(?:- |\d+\. )\*\*")             # the waiting list's items
                                                      # reader/parked.ts takes both; two numbered ones held 15 inbox files, 2026-10-10)
 LOOSE = re.compile(r"[-*] \*\*")                     # a Queue or Bugs item written as a bullet: "- **title** ..."
 TAG = re.compile(r"\*\((S|M|L|XL) · (\w+)\)\*")
+QUEUED = re.compile(r"^\s*Queued:\s*(\d{4}-\d{2}-\d{2} \d{2}:\d{2})", re.M)   # an item's "Queued: <local time>" line
 BOLD = r"\*\*(.*?\S)\*\*"                         # a bold title: its closing ** never follows a space, as in Markdown
                                                      # (2026-10-15: the title 'begins with "- **" is queued' was cut at
                                                      # its own "- **", and the runner built it twice)

@@ -5,8 +5,8 @@ The item file holds the item's text as in WORK.md, no number (bold title first, 
 maintainer's words, Spec: ...); one the runner's apply could not read is refused with why. The place is counted
 on the queue as the runner will see it at its next look: WORK.md of the build in progress (../pr-watch-work/dev), without
 the item being built, with the inbox's pending removals and items applied.
-The order is runner/groom.py's, the one the runner keeps the list in (Pinned items, then the rule: size ascending,
-then kind; a new item goes after the ones of its own size and kind). Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
+The order is runner/groom.py's, the one the runner keeps the list in (Pinned items, then the rule: by turns over
+size, S S S M M L, from the list's saved turn). A fold by remove+add keeps the oldest part's Queued: line. Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
 import glob
 import os
 import re
@@ -105,7 +105,7 @@ def main():
     inbox = lane_paths(lane)[1]
     if groom.rank(text) is None:
         sys.exit(f"no *(size · kind)* tag in: {text[:80]}")
-    place, items = groom.place(queue(lane), text)      # the list as the runner keeps it: its neighbours there
+    place, items = groom.place(queue(lane), text, groom.turns().get(lane, 0))   # the list as the runner keeps it, from its turn
     before = title(items[place - 2]) if place > 1 else "(top)"
     after = title(items[place - 1]) if place <= len(items) else "(end)"
     print(f"{'bugs ' if lane == 'bugs' else ''}place {place} of {len(items) + 1}: after {before!r}, before {after!r}")

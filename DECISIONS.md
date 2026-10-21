@@ -3152,13 +3152,16 @@ shipped is in `CHANGELOG.md`.
   the names, Your instructions the link to pr-watch-dev. The dashboard's size baseline (`dashboard_bytes`) was
   raised for the reach choice in a text's editor; it was already over by 992 bytes before.
 - **The public copy keeps the presets out of it, not changed.** The presets in this repo stay as they are.
-- **The queue is ordered by kind group, then size, then importance: behaviour, feature and polish first, then every
-  other kind (bug, docs), then the move-outs; in each, S before M before L before XL; within a size, bug > behaviour >
-  feature > docs > polish.** Each item carries its size and kind after its title; a new item goes in by the rule,
-  not on top (runner/groom.py). The maintainer's "not important" makes it polish. The Bugs list keeps its own order.
-  Why: the maintainer: "ORDER (queue) BY size, importance", then "size asc, importance desc"; then (2026-10-15)
-  "behavior feature and polish first, ordered by size S first, then everything else", with the move-outs at the
-  bottom because "they eat too much usage, I want actual useful features".
+- **Each queue is ordered by turns over size: S S S M M L, round and round; within a size, bug > behaviour > feature >
+  docs > polish, then the oldest; the move-outs last in their size; an item queued over 72 hours ago goes right after
+  the pinned ones.** A size with no item passes its turn to the next; XL takes L's turn. Each item carries its size and
+  kind after its title and a "Queued:" line (inbox-apply.py writes it); a new item goes in by the rule, not on top
+  (runner/groom.py). The turn of each list (queue, bugs, the tools' work.md) is kept in state/queue-turns.json and moves
+  on when a runner starts an item. The maintainer's "not important" makes it polish. Bugs follow the same turns.
+  Why: the maintainer, 2026-10-21: "I want a weighted round robin on the queues, to avoid item starvation", then "yes,
+  build it". History: before, "ORDER (queue) BY size, importance", then "size asc, importance desc"; then
+  (2026-10-15) "behavior feature and polish first, ordered by size S first, then everything else", with the move-outs
+  at the bottom because "they eat too much usage, I want actual useful features".
 - **A foundation item may go ahead of its size**, when the items after it would otherwise be built the old way and
   moved again.
   Why: the components foundation (2026-10-03), an L ahead of S and M items: "just do your best to keep a neat

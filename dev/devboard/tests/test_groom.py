@@ -1,5 +1,5 @@
 """Queue grooming (runner/groom.py): one order for every list (Pinned first items on top, other Pinned ones in place,
-then size, then kind, move-outs first), the place queue-add.py gives a new item from that same order, the daily
+then the turns over size S S S M M L, an item queued over 3 days ago right after the pinned ones), the place queue-add.py gives a new item from that same order, the daily
 session's drops and questions. The inbox (runner/inbox-apply.py): what queue-add.py lets in is what the apply reads,
 a removal and an item from the same moment go both or neither, a file applied stays in the inbox (named in its line:
 the runner moves it once its change is on main), one refused goes to done at once. The runners' apply that sorts and
@@ -8,6 +8,7 @@ runs in temp folders: made-up WORK.md and work.md files, temp git repos, a temp 
 
     /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
+import datetime
 import json
 import os
 import shutil
@@ -72,21 +73,56 @@ class Order(unittest.TestCase):
                   item(4, "S bug", "S · bug"), item(5, "S polish two", "S · polish"), item(6, "M bug", "M · bug")]
         blocks[0][0] = "1. **Move-out: a part.** *(S · bug)* Text."
         self.assertEqual(titles(G.groomed(blocks)[0]),
-                         ["S polish", "S polish two", "L feature", "S bug", "M bug", "Move-out: a part"])
+                         ["S bug", "S polish", "S polish two", "M bug", "L feature", "Move-out: a part"])
 
-    def test_behaviour_feature_and_polish_first_by_size_then_the_rest_then_move_outs(self):
-        blocks = [item(1, "S docs", "S · docs"), item(2, "L feature", "L · feature"), item(3, "S bug", "S · bug"),
-                  item(4, "M polish", "M · polish"), item(5, "S behaviour", "S · behaviour"), item(6, "Move-out", "S · feature")]
-        blocks[5][0] = "6. **Move-out: a part.** *(S · feature)* Text."
-        self.assertEqual(titles(G.groomed(blocks)[0]),
-                         ["S behaviour", "M polish", "L feature", "S bug", "S docs", "Move-out: a part"])
+    def test_turns_from_0_give_s_s_s_m_m_l_s_m_l(self):
+        blocks = [item(1, "L1", "L · feature"), item(2, "M1", "M · feature"), item(3, "S1", "S · feature"),
+                  item(4, "S2", "S · feature"), item(5, "M2", "M · feature"), item(6, "S3", "S · feature"),
+                  item(7, "L2", "L · feature"), item(8, "S4", "S · feature"), item(9, "M3", "M · feature")]
+        self.assertEqual(titles(G.groomed(blocks)[0]), ["S1", "S2", "S3", "M1", "M2", "L1", "S4", "M3", "L2"])
 
-    def test_the_tests_jobs_bugs_go_after_every_other_bug_whatever_its_size(self):
-        blocks = [item(1, "test_a.A.test_b fails on v1.2.3", "S · bug"), item(2, "S bug", "S · bug"),
-                  item(3, "M bug", "M · bug"), item(4, "test_c.C.test_d fails on v1.2.4", "S · bug"),
-                  item(5, "S bug two", "S · bug")]
-        self.assertEqual(titles(G.groomed(blocks)[0]), ["S bug", "S bug two", "M bug",
-                                                        "test_a.A.test_b fails on v1.2.3", "test_c.C.test_d fails on v1.2.4"])
+    def test_the_turn_starts_where_the_list_says(self):
+        blocks = [item(1, "S1", "S · feature"), item(2, "M1", "M · feature"), item(3, "L1", "L · feature")]
+        self.assertEqual(titles(G.groomed(blocks, 3)[0]), ["M1", "L1", "S1"])
+        self.assertEqual(titles(G.groomed(blocks, 5)[0]), ["L1", "S1", "M1"])
+        self.assertEqual(titles(G.groomed(blocks, 6)[0]), ["S1", "M1", "L1"])
+
+    def test_an_empty_size_passes_its_turn_to_the_next(self):
+        blocks = [item(1, "L1", "L · feature"), item(2, "S1", "S · feature"), item(3, "S2", "S · feature"),
+                  item(4, "S3", "S · feature"), item(5, "L2", "L · feature"), item(6, "S4", "S · feature")]
+        self.assertEqual(titles(G.groomed(blocks)[0]), ["S1", "S2", "S3", "L1", "L2", "S4"])
+
+    def test_xl_takes_ls_turn(self):
+        blocks = [item(1, "XL1", "XL · feature"), item(2, "S1", "S · feature"), item(3, "L1", "L · feature"),
+                  item(4, "M1", "M · feature")]
+        self.assertEqual(titles(G.groomed(blocks, 4)[0]), ["M1", "XL1", "S1", "L1"])    # XL takes the L turn, then S
+
+    def test_in_a_size_the_kind_decides_then_the_oldest(self):
+        now = datetime.datetime(2026, 10, 21, 12, 0)
+        new, old, older = [f"   Queued: {(now - datetime.timedelta(hours=h)):%Y-%m-%d %H:%M}" for h in (1, 30, 50)]
+        blocks = [item(1, "Polish", "S · polish"), item(2, "Feature new", "S · feature") + [new], item(3, "Bug", "S · bug") + [old],
+                  item(4, "Feature old", "S · feature") + [older]]
+        self.assertEqual(titles(G.groomed(blocks, 0, now)[0]), ["Bug", "Feature old", "Feature new"] + ["Polish"])
+
+    def test_an_item_queued_73_hours_ago_goes_next_71_does_not(self):
+        now = datetime.datetime(2026, 10, 21, 12, 0)
+        ago = lambda h: [f"   Queued: {(now - datetime.timedelta(hours=h)):%Y-%m-%d %H:%M}"]
+        pinned = item(1, "Pinned", "S · polish", "Pinned: first.")
+        small = [item(2, "S1", "S · bug"), item(3, "S2", "S · bug")]
+        self.assertEqual(titles(G.groomed([*small, item(4, "Big", "L · feature") + ago(73), pinned], 0, now)[0]),
+                         ["Pinned", "Big", "S1", "S2"])
+        self.assertEqual(titles(G.groomed([*small, item(4, "Big", "L · feature") + ago(71), pinned], 0, now)[0]),
+                         ["Pinned", "S1", "S2", "Big"])
+        self.assertEqual(titles(G.groomed([item(2, "S1", "S · bug"), item(4, "Big", "L · feature") + ago(80),
+                                           item(5, "Bigger", "M · feature") + ago(100)], 0, now)[0]),
+                         ["Bigger", "Big", "S1"])                                    # oldest first
+
+    def test_pinned_first_stays_over_the_turns_and_a_3_day_item(self):
+        now = datetime.datetime(2026, 10, 21, 12, 0)
+        old = [f"   Queued: {(now - datetime.timedelta(hours=100)):%Y-%m-%d %H:%M}"]
+        blocks = [item(1, "Old", "L · feature") + old, item(2, "Here", "M · feature", "Pinned: after the foundation.") + old,
+                  item(3, "Pin", "XL · feature", "Pinned: first."), item(4, "S1", "S · feature")]
+        self.assertEqual(titles(G.groomed(blocks, 0, now)[0]), ["Pin", "Old", "Here", "S1"])
 
     def test_pinned_first_on_top_other_pins_and_untagged_items_stay_where_they_are(self):
         blocks = [item(1, "S polish", "S · polish"), item(2, "Pinned L", "L · behaviour", "Pinned: first, until it is built."),
@@ -118,12 +154,18 @@ class Order(unittest.TestCase):
 
 
 class Sort(unittest.TestCase):
+    def setUp(self):
+        self.saved = G.TURNS
+        G.TURNS = os.path.join(cleanup.temp_folder(self), "queue-turns.json")
+        json.dump(G.EMPTY_TURNS, open(G.TURNS, "w"))
+        self.addCleanup(setattr, G, "TURNS", self.saved)
+
     def test_a_files_lists_sorted_in_place_each_move_said_and_a_second_sort_changes_nothing(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "WORK.md")
             open(path, "w").write(WORK)
             moved = G.sort(path, ["queue", "bugs"])
-            self.assertEqual(moved, ["3 → 1 A small behaviour.", "2 → 1 A small bug."])
+            self.assertEqual(moved, ["3 → 1 A small behaviour.", "turn S", "2 → 1 A small bug.", "turn S"])
             text = open(path).read()
             self.assertIn("1. **A small behaviour.** *(S · behaviour)* Text.\n2. **A polish.**", text)
             self.assertIn("1. **A small bug.** *(S · bug)* Text.\n2. **A big bug.**", text)
@@ -140,7 +182,7 @@ class Sort(unittest.TestCase):
             open(path, "w").write(work)
             said = G.sort(path, ["queue"])
             self.assertEqual(said, ["numbered (it was a bullet): A bullet that runs on.",
-                                    "numbered (it was a bullet): A star.", "1 → 2 A feature."])
+                                    "numbered (it was a bullet): A star.", "1 → 2 A feature.", "turn S"])
             text = open(path).read()
             self.assertIn("## Queue (in order)\n\n1. **A bullet that runs\n   on.** *(S · behaviour)* Text.\n   More.\n"
                           "2. **A feature.** *(M · feature)* Text.\n3. **A star.** *(L · behaviour)* Text.\n- **No end. Text.\n", text)
@@ -194,6 +236,90 @@ class Sort(unittest.TestCase):
             self.assertIn("## Waiting for the maintainer\n\n- **Another question.** Or not?\n\n## Bugs", text)
 
 
+class Turns(unittest.TestCase):
+    """groom.py as its own process, in a copy of runner/ whose state/ is a temp folder."""
+    def setUp(self):
+        self.d = cleanup.temp_folder(self)
+        self.runner = os.path.join(self.d, "tools", "runner")
+        shutil.copytree(os.path.join(TOOLS, "runner"), self.runner, ignore=shutil.ignore_patterns("__pycache__"))
+        self.turns = os.path.join(self.d, "tools", "state", "queue-turns.json")
+        self.work = os.path.join(self.d, "WORK.md")
+        stamp = (datetime.datetime.now() - datetime.timedelta(hours=73)).strftime("%Y-%m-%d %H:%M")
+        open(self.work, "w").write("## Queue (in order)\n\n1. **S one.** *(S · feature)* x\n2. **S two.** *(S · feature)* x\n"
+                                   "3. **M one.** *(M · feature)* x\n4. **M two.** *(M · feature)* x\n"
+                                   f"5. **Old L.** *(L · feature)* x\n   Queued: {stamp}\n"
+                                   "6. **Pin.** *(M · feature)* x Pinned: first.\n\n## Done\n")
+
+    def groom(self, *args):
+        return subprocess.run([sys.executable, os.path.join(self.runner, "groom.py"), *args], capture_output=True, text=True,
+                              env=dict(os.environ, HOME=self.d))
+
+    def saved(self):
+        return json.load(open(self.turns))
+
+    def test_the_turn_survives_a_fresh_process(self):
+        os.makedirs(os.path.dirname(self.turns), exist_ok=True)
+        json.dump({"queue": 3}, open(self.turns, "w"))
+        r = self.groom("sort", self.work, "queue")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("turn M", r.stdout)
+        self.assertIn("waited 3 days: Old L. goes next", r.stdout)
+        blocks = queuefile.read(open(self.work).read(), "queue")[2]
+        self.assertEqual(titles(blocks), ["Pin", "Old L", "M one", "M two", "S one", "S two"])
+        self.groom("turn", self.work, "queue", "Pin")                       # pinned: no change
+        self.groom("turn", self.work, "queue", "Old L")                     # waited 3 days: no change
+        self.groom("turn", self.work, "queue", "Not there")
+        self.assertEqual(self.saved()["queue"], 3)
+        self.groom("turn", self.work, "queue", "M one.")                    # the first of the turns: M, then one on
+        self.assertEqual(self.saved()["queue"], 4)
+        self.groom("turn", self.work, "queue", "S one")                     # M one, then S one: two on, round the six
+        self.assertEqual(self.saved()["queue"], 0)
+
+    def test_a_3_day_item_is_said_once_until_it_leaves(self):
+        self.assertIn("waited 3 days: Old L. goes next", self.groom("sort", self.work, "queue").stdout)
+        self.assertNotIn("waited 3 days", self.groom("sort", self.work, "queue").stdout)
+        self.assertEqual(self.saved()["said"], ["WORK.md/queue: Old L."])
+        open(self.work, "w").write(open(self.work).read().replace("Queued:", "Was:"))
+        self.groom("sort", self.work, "queue")
+        self.assertEqual(self.saved()["said"], [])
+
+    def test_each_list_says_its_3_day_item_once_whichever_list_is_sorted_between(self):
+        old = f"   Queued: {(datetime.datetime.now() - datetime.timedelta(hours=80)):%Y-%m-%d %H:%M}"
+        open(self.work, "w").write("## Bugs (in order)\n\n1. **Old B.** *(M · bug)* x\n" + old + "\n\n"
+                                   "## Queue (in order)\n\n1. **Old Q.** *(M · feature)* x\n" + old + "\n\n## Done\n")
+        said = [self.groom("sort", self.work, lane).stdout.count("waited 3 days") for lane in ("queue", "bugs", "queue", "bugs")]
+        self.assertEqual(said, [1, 1, 0, 0])
+        self.assertEqual(sorted(self.saved()["said"]), ["WORK.md/bugs: Old B.", "WORK.md/queue: Old Q."])
+
+    def test_an_untagged_or_bad_dated_item_is_no_3_day_item_and_breaks_no_sort(self):
+        open(self.work, "w").write("## Queue (in order)\n\n1. **No tag.** x\n   Queued: 2026-01-01 00:00\n"
+                                   "2. **Bad date.** *(S · feature)* x\n   Queued: 2026-13-40 05:03\n"
+                                   "3. **Fine.** *(S · feature)* x\n\n## Done\n")
+        r = self.groom("sort", self.work, "queue")
+        self.assertEqual((r.returncode, r.stdout), (0, ""), r.stderr)
+
+    def test_the_turn_line_names_the_size_that_goes_next(self):
+        open(self.work, "w").write("## Queue (in order)\n\n1. **L one.** *(L · feature)* x\n2. **M one.** *(M · feature)* x\n"
+                                   "3. **L two.** *(L · feature)* x\n\n## Done\n")
+        self.assertEqual(self.groom("sort", self.work, "queue").stdout, "1 → 2 L one.\nturn M\n")   # slot 0 is S: none
+
+    def test_a_missing_turn_file_starts_at_the_first_s_said_once(self):
+        r = self.groom("sort", self.work, "queue")
+        self.assertEqual(r.stderr, "queue turns: no state/queue-turns.json, starting at the first S\n")
+        self.assertEqual(self.saved()["queue"], 0)
+        self.assertEqual(self.groom("sort", self.work, "queue").stderr, "")
+
+    def test_the_tools_work_md_has_its_own_turn(self):
+        os.makedirs(os.path.dirname(self.turns), exist_ok=True)
+        json.dump({"queue": 3, "tools": 0}, open(self.turns, "w"))
+        os.makedirs(os.path.join(self.d, "t"))
+        tools = os.path.join(self.d, "t", "work.md")
+        shutil.copy(self.work, tools)
+        self.groom("turn", tools, "queue", "S one")
+        self.assertEqual(self.saved()["queue"], 3)
+        self.assertEqual(self.saved()["tools"], 1)
+
+
 class Inbox(unittest.TestCase):
     def setUp(self):
         self.d = cleanup.temp_folder(self)
@@ -227,8 +353,36 @@ class Inbox(unittest.TestCase):
         self.put("01-dash.item", "- **A dashed one.** *(S · bug)* Text.\n  Its next line.\n")
         self.assertEqual(self.apply(), ["A dashed one.\t01-dash.item"])
         text = open(self.work).read()
-        self.assertIn("## Bugs (in order)\n\n1. **A dashed one.** *(S · bug)* Text.\n   Its next line.\n2. **A big bug.**", text)
+        self.assertRegex(text, r"## Bugs \(in order\)\n\n1\. \*\*A dashed one\.\*\* \*\(S · bug\)\* Text\.\n   Its next line\.\n"
+                               r"   Queued: \d{4}-\d\d-\d\d \d\d:\d\d\n2\. \*\*A big bug\.\*\*")
         self.assertNotIn("- **A dashed one.", text)
+
+    def test_inbox_apply_stamps_queued_once_and_keeps_an_existing_stamp(self):
+        self.put("01-new.item", "**A new one.** *(S · bug)* Text.\n")
+        self.put("02-old.item", "**An old one.** *(S · bug)* Text.\nQueued: 2026-10-01 09:30\n")
+        self.apply()
+        bugs = open(self.work).read().split("## Bugs (in order)")[1].split("## Queue")[0]
+        self.assertRegex(bugs, r"\*\*A new one\.\*\* \*\(S · bug\)\* Text\.\n   Queued: \d{4}-\d\d-\d\d \d\d:\d\d\n")
+        self.assertEqual(bugs.count("Queued: "), 2)
+        self.assertIn("Text.\n   Queued: 2026-10-01 09:30\n", bugs)
+
+    def test_queue_add_place_matches_the_sort_at_the_same_turn(self):
+        items = ["**S one.** *(S · feature)* x", "**S two.** *(S · feature)* x", "**M one.** *(M · feature)* x",
+                 "**L one.** *(L · feature)* x"]
+        for turn in range(6):
+            new = "**New M.** *(M · bug)* x"
+            place, rest = G.place(items, new, turn)
+            sorted_blocks = G.groomed([i.split("\n") for i in items + [new]], turn)[0]
+            names = [G.bold(b).rstrip(".") for b in sorted_blocks]
+            self.assertEqual(names[place - 1], "New M", turn)
+            self.assertEqual([n for n in names if n != "New M"], [G.bold(r.split("\n")).rstrip(".") for r in rest])
+
+    def test_a_new_item_goes_after_older_ones_with_no_stamp(self):
+        hour = (datetime.datetime.now() - datetime.timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+        items = ["**Old one.** *(S · bug)* x", f"**Old two.** *(S · bug)* x\nQueued: {hour}"]
+        place, _ = G.place(items, "**New.** *(S · bug)* x")
+        self.assertEqual(place, 3)
+        self.assertEqual(G.groomed([i.split("\n") for i in items], 0)[1], [])    # the sort keeps those two as they are
 
     def test_queue_add_refuses_a_numbered_item_with_why_and_writes_nothing(self):
         tools = os.path.join(self.d, "tools")

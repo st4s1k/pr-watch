@@ -37,6 +37,13 @@ test('an item written as a bullet and numbered: said, and counted apart from the
   assert.deepEqual(w.said, ['  groomed: numbered (it was a bullet): A bullet.', '  groomed: 2 → 1 A bullet.'])
 })
 
+test("groom's turn and 3-day lines are said, not counted as numbered", () => {
+  const w = inbox({ moved: ['3 → 1 A.', 'turn M', 'waited 3 days: B. goes next'] })
+  applyInbox(w, 'base')
+  assert.deepEqual(w.said, ['  groomed: 3 → 1 A.', '  waited 3 days: B. goes next', '  groomed: turn M, 1 moved'])
+  assert.deepEqual(w.commits, ['WORK.md: groomed: 1 moved by the queue rule'])
+})
+
 test('a file not applied is said, and the rest goes on', () => {
   const w = inbox({ out: 'not queued: 18-new.item: its first line starts with a number\nKept.\t02-kept.item\n' })
   assert.deepEqual(applyInbox(w, 'base').files, ['02-kept.item'])

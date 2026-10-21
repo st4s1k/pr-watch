@@ -79,7 +79,7 @@ class DocsDay(Home):
         [call] = self.sessions()
         self.assertEqual(call["cwd"], self.clone)
         self.assertIn(f"{self.t}/runner/docsweep.py drift <page>", call["argv"][1])
-        self.assertEqual(self.items(), ["02-docs-sweep.item"])                    # the runner queues it, after the feature
+        self.assertEqual(self.items(), ["01-docs-sweep.item"])                    # the runner queues it, an S before the M feature
         self.assertEqual(git(self.t, "log", "-1", "--format=%s"), "start")             # nothing committed here
         self.assertTrue(os.path.exists(self.swept) and os.path.exists(self.swept_all))
 

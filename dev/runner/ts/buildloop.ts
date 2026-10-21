@@ -36,6 +36,7 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   onMain(sha: string): boolean                      // the commit is already on origin/main (its item shipped)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(list: string, added: string[]): Promise<unknown>   // the groom after an add (groom.ts)
+  turn(item: string): void                          // groom.py turn: the list's turn moves on past the item started
   docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
   queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
@@ -213,6 +214,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
       }
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)
+      w.turn(item)
       const cloud = cloudPass ? await appCloud(w, item, used, w.list) : null
       if (cloud) {                                  // built in the cloud: its commit ships as a READY, or parks
         if ('parked' in cloud) {

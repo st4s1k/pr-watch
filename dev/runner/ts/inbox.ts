@@ -50,9 +50,14 @@ export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Tak
   for (const l of lines.filter((l) => REFUSED.test(l))) w.say(`  ${l}`)   // never silent
   const took = lines.filter((l) => !REFUSED.test(l)).map((l) => l.split('\t'))
   const groomed = w.sortList()
-  for (const m of groomed) w.say(`  groomed: ${m}`)
   const moved = groomed.filter((m) => m.includes(' → ')).length
-  const numbered = groomed.length - moved          // "numbered (it was a bullet): <title>"
+  const numbered = groomed.filter((m) => m.startsWith('numbered ')).length   // "numbered (it was a bullet): <title>"
+  const turns = groomed.filter((m) => m.startsWith('turn ')).map((m) => m.slice(5))   // "turn S": the lists' next turns
+  for (const m of groomed) {
+    if (m.startsWith('turn ')) continue            // said below with the count of moves
+    w.say(m.startsWith('waited ') ? `  ${m}` : `  groomed: ${m}`)
+  }
+  if (moved && turns.length) w.say(`  groomed: turn ${turns.join('/')}, ${moved} moved`)
   const parts = [...(took.length ? [`queued ${took.map(([what]) => what).join('; ')}`] : []),
     ...(moved ? [`groomed: ${moved} moved by the queue rule`] : []),
     ...(numbered ? [`numbered: ${numbered} written as a bullet`] : [])]

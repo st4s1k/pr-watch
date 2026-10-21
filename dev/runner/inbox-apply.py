@@ -13,9 +13,12 @@ Each item lands with the strings of tests/strings.sh put out of it (runner/strin
 commit hook refuses them, and one hand-written item naming a team repo held the whole queue commit for three hours
 (2026-10-19).
 
+An item with no "Queued: <time>" line gets one as it lands: the 3-day jump of runner/groom.py counts from it.
+
 Prints one line per file: what was applied, for the runner's commit ("dropped <title start>", or the item's title),
 then a tab and the file's name; or why not, for queue.log ("not queued: <file>: <why>", "not dropped: <file>:
 <why>")."""
+import datetime
 import glob
 import os
 import subprocess
@@ -44,6 +47,8 @@ def put(text, f):
         sys.stderr.write(f"{os.path.basename(f)}: {stringscrub.said(scrubbed)}\n")   # to queue.log
     if not pos.isdigit():
         raise queuefile.NotApplied("its name does not start with its place (<NN>-<name>.item)")
+    if not queuefile.QUEUED.search(item):             # the stamp the 3-day jump counts from
+        item = item.rstrip("\n") + f"\nQueued: {datetime.datetime.now():%Y-%m-%d %H:%M}"
     return queuefile.insert(text, int(pos), item, LANE)[0], queuefile.title(queuefile.block_of(item.strip()))
 
 

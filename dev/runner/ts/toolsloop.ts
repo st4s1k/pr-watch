@@ -22,6 +22,7 @@ export const AGAIN_WAIT = 1800                      // seconds before the same i
 
 export type ToolsWorld = LandWorld & PassWorld & InboxWorld & Pick<PlanWorld, 'planFile'> & CloudWorld & {
   groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (groom.ts)
+  turn(item: string): void                          // groom.py turn: the queue's turn moves on past the item started
   firstItem(): { title: string; text: string }      // the first item of work.md's Queue on main (fetched first): its
                                                     // title and its whole text (tools-work.py first, text); both ''
                                                     // when none
@@ -117,6 +118,7 @@ export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise
   }
   w.flight(['build', '--item', item, '--branch', branch, '--by', 'runner'])
   w.say(`start: ${item}`)
+  w.turn(item)
   if (w.cloudOn()) {
     if (await fromCloud(w, item, branch)) return 'built'
     w.flight(['build', '--note', 'building here'])

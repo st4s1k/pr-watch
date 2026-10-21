@@ -88,6 +88,9 @@ export function toolsWorld(f) {
     groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
     queueTree: (commit) => treeAt(commit),
     applyInbox: () => (isDir(inbox) ? runner('inbox-apply.py', inTree('work.md'), inbox, 'queue') : { ok: true, out: '' }),
+    turn: (item) => {
+      runner('groom.py', 'turn', inTree('work.md'), 'queue', item)
+    },
     sortList: () => {
       const sorted = runner('groom.py', 'sort', inTree('work.md'), 'queue')
       return sorted.ok ? splitLines(sorted.out).filter(Boolean) : []

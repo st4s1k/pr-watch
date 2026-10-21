@@ -58,7 +58,8 @@ function foldRules(t: string, scope: Scope): string {
     '(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain\'s head ' +
     'right after the last such item (Pinned: right after "<title>"; AFTER takes a title without inner quotes: pick ' +
     'one). ' +
-    `${how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned). ` +
+    `${how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned) and the oldest ` +
+    "part's Queued: line. " +
     `An item whose code a queued spec's later step rewrites anyway is asked about (${t}/runner/groom.py ask ${ask} ` +
     '"<title start>" "<the spec and its step>"), never dropped.'
 }

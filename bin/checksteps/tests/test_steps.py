@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from checksteps import api, steps  # noqa: E402
 from core import files  # noqa: E402
+from tickets import read as tickets  # noqa: E402
 from kit import Kit  # noqa: E402
 
 FILE = "check-steps.json"
@@ -23,6 +24,10 @@ class Steps(unittest.TestCase):
 
     def read(self):
         return files.read_json(os.path.join(self.kit.state_dir, FILE))
+
+    def reading(self, at):
+        """Jira's read claimed at `at`, as the check's own claim leaves the kept file."""
+        files.write_json(tickets.path(self.kit.state_dir), {"site": "https://jira.example.com", "triedAt": at, "reading": at})
 
     def check(self):
         """One whole check at the kit's clock: GitHub 4 s, the cards 1 s, the acts 3 s."""
@@ -86,6 +91,7 @@ class Steps(unittest.TestCase):
         steps.begin(state, self.at())
         self.kit.clock.move(seconds=5)
         claimed = self.at()
+        self.reading(claimed)
         self.kit.fire("check", self.kit.config(), state, claimed)
         self.assertEqual(self.read()["endedAt"], claimed)
         self.assertEqual([one["state"] for one in self.read()["steps"] if one["key"] == "jira"], ["running"])
@@ -96,9 +102,18 @@ class Steps(unittest.TestCase):
         shown = steps.shown(state, self.kit.clock())
         self.assertEqual(shown["steps"][3]["state"], "done")
 
+    def test_a_check_that_started_no_jira_read_says_kept_the_last_read_at_once(self):
+        api.register(self.kit)
+        steps.begin(self.kit.state_dir, "2026-10-06T09:00:00Z")
+        self.reading("2026-10-06T08:59:00Z")                   # an older check's read, still running
+        self.kit.fire("check", self.kit.config(), self.kit.state_dir, "2026-10-06T09:00:05Z")
+        jira = self.read()["steps"][3]
+        self.assertEqual((jira["state"], jira["summary"]), ("skipped", "kept the last read"))
+
     def test_a_jira_read_that_was_not_due_reads_kept_the_last_read_after_two_minutes(self):
         api.register(self.kit)
         steps.begin(self.kit.state_dir, self.at())
+        self.reading(self.at())
         self.kit.fire("check", self.kit.config(), self.kit.state_dir, self.at())
         self.kit.clock.move(seconds=60)
         self.assertEqual(steps.shown(self.kit.state_dir, self.kit.clock())["steps"][3]["state"], "running")
@@ -110,11 +125,13 @@ class Steps(unittest.TestCase):
         state = self.kit.state_dir
         api.register(self.kit)
         steps.begin(state, "2026-10-06T09:00:00Z")
+        self.reading("2026-10-06T09:00:02Z")
         self.kit.fire("check", self.kit.config(), state, "2026-10-06T09:00:05Z")
         api.jira_done(state, "2026-10-06T09:00:07Z", {"rows": [1]}, ended="2026-10-06T09:00:09Z")
         self.assertEqual([(one["state"], one["summary"]) for one in self.read()["steps"] if one["key"] == "jira"],
                          [("done", "1 tickets")], "claimed after the hook: still this check's")
         steps.begin(state, "2026-10-06T09:05:00Z")
+        self.reading("2026-10-06T09:05:02Z")
         self.kit.fire("check", self.kit.config(), state, "2026-10-06T09:05:05Z")
         api.jira_done(state, "2026-10-06T09:00:06Z", {"rows": []})   # an older check's, late: not this one's
         self.assertEqual([one["state"] for one in self.read()["steps"] if one["key"] == "jira"], ["running"])
@@ -123,6 +140,7 @@ class Steps(unittest.TestCase):
         state = self.kit.state_dir
         api.register(self.kit)
         steps.begin(state, "2026-10-06T09:00:00Z")
+        self.reading("2026-10-06T09:00:02Z")
         self.kit.fire("check", self.kit.config(), state, "2026-10-06T09:00:05Z")
         steps.begin(state, "2026-10-06T09:05:00Z")
         api.jira_done(state, "2026-10-06T09:00:06Z", {"failedAt": "2026-10-06T09:00:06Z", "error": "Jira said 502"},

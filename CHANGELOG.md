@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed 6 failing tests of the pages
+
+- **Fixed** Nothing changes for you, only tests. They expected what the page did before.
+  The changes were Review now's press number, the model lists' lines and Undo last save in the Save bar.
+  Others were Enable Auto-fix on by default, Merge's waiting words on a card, and a Rules list with no room under its word.
+
 ## v1.232.8 · 2026-10-22
 
 ### Fixed a failing test of the plan reader on the skill's example

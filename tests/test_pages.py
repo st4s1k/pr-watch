@@ -1591,7 +1591,7 @@ class Pages(unittest.TestCase):
 
     def test_my_prs_fix_switch_in_the_flow_saves_at_once_and_logs_the_flip(self):
         """Item: "Findings reach your Claude session in the repo by themselves", then "Auto-fix per PR", then "My PRs'
-        switches as one flow". Fix (Enable Auto-fix, off by default) is the flow's second step, after Review; a flip
+        switches as one flow". Fix (Enable Auto-fix, on by default) is the flow's second step, after Review; a flip
         saves auto_fix.on at once, one settings.log line."""
         box = Sandbox()
         self.addCleanup(box.close)
@@ -1601,15 +1601,15 @@ class Pages(unittest.TestCase):
         box_js = "document.querySelector('[data-switch=auto-fix]')"
         self.assertEqual(page.js(f"[{box_js}.checked, !!{box_js}.closest('.mineflow'), {box_js}.closest('.switch').querySelector('b').textContent,"
                                  f" {box_js}.closest('.switch').querySelector('.swhelp').dataset.help, {box_js}.getAttribute('aria-label')]"),
-                         [False, True, "Fix", "auto_fix", "Enable Auto-fix"], "off by default, in the flow, its name says what it does")
+                         [True, True, "Fix", "auto_fix", "Enable Auto-fix"], "on by default, in the flow, its name says what it does")
         fixing = lambda: json.loads(box.read("config.json")).get("auto_fix")   # noqa: E731
         page.click("[data-switch=auto-fix] + .track")
-        self.assertEqual(box.wait_for(fixing), {"on": True}, page.js("$('toastText').textContent"))
-        page.wait("state.autoFix.on && !locks.size")
-        self.assertIn("auto_fix.on: false → true (dashboard: Auto-fix switch)", box.state_file("settings.log"))
-        self.assertTrue(page.js(f"{box_js}.checked"))
+        self.assertEqual(box.wait_for(fixing), {"on": False}, page.js("$('toastText').textContent"))
+        page.wait("!state.autoFix.on && !locks.size")
+        self.assertIn("auto_fix.on: true → false (dashboard: Auto-fix switch)", box.state_file("settings.log"))
+        self.assertFalse(page.js(f"{box_js}.checked"))
         page.click("[data-switch=auto-fix] + .track")
-        self.assertTrue(box.wait_for(lambda: fixing() == {"on": False}))
+        self.assertTrue(box.wait_for(lambda: fixing() == {"on": True}))
         self.assertEqual(box.mutations(), [])
         self.assertEqual(page.errors(), [])
 
@@ -1817,6 +1817,7 @@ class Pages(unittest.TestCase):
         box = Sandbox()
         self.addCleanup(box.close)
         box.install()
+        box.edit_config(lambda c: c.update(auto_fix={"on": False}))   # Fix on by default: off here, to see Push locked
         _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
         page = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.mineflow') && !!$('mine-api-199')")
         heading = ("(h => [h.querySelector('.mtitle').textContent, h.querySelector('.mtitle').getClientRects().length,"
@@ -1859,8 +1860,10 @@ class Pages(unittest.TestCase):
                          {"kind": "waits", "text": "waits for an approval"})
         if not page.js("$('mine-api-199').classList.contains('open')"):
             page.click("#mine-api-199 .caret")
-        self.assertEqual(page.js("(l => [l.textContent, l.className])(document.querySelector('#mine-api-199 .mergeline'))"),
-                         ["waits for an approval", "mergeline ml-waits"])
+        self.assertEqual(page.js("[!!document.querySelector('#mine-api-199 .mergeline'), (s => s && s.getAttribute('aria-label'))("
+                                 "[...document.querySelectorAll('#mine-api-199 .mstage')].find(s => s.textContent.includes('Merge')))]"),
+                         [False, "Merge: ahead, No private review of this head"],
+                         "Merge waits: the step says what for, no line under it (only a hold, a refusal or another base has one)")
         boxes = ("[...document.querySelectorAll('.mineflow .flowstep, .mineflow .flowlink')].map(e => e.getBoundingClientRect())"
                  ".map(r => [Math.round(r.left), Math.round(r.top), r.height > r.width])")
         for width, one_row in ((546, True), (390, True), (320, True), (300, True), (299, False), (290, False)):
@@ -3971,7 +3974,7 @@ class Pages(unittest.TestCase):
         self.type_in(page, "f_update_check_interval_n", "60")
         self.assertEqual(page.js(row), [True, "2 changes · General, Updates"])
         shown = "['cfgUndo', 'cfgClose', 'cfgSetup'].map(id => document.getElementById(id).getClientRects().length > 0)"
-        self.assertEqual(page.js(shown), [False, True, True], "pinned: Save and what goes with it; the sidebar's foot stays")
+        self.assertEqual(page.js(shown), [True, True, True], "pinned: Undo last save, the changes and Save; the sidebar's foot stays")
         self.section(page, "reviews")                     # a long section: it scrolls, the bar stays
         self.assertGreater(page.js("(m => m.scrollHeight - m.clientHeight)(document.getElementById('cfgMain'))"), 0, "a section longer than its part")
         page.js("document.getElementById('cfgMain').scrollTop = 1e6; 0")
@@ -4795,6 +4798,7 @@ class Pages(unittest.TestCase):
         shown, lit, opened, rect, laid = self.DD_SHOWN, self.DD_LIT, self.DD_OPENED, self.DD_RECT, self.DD_LAID
         settings = "document.getElementById('settings').classList.contains('open')"
 
+        page.js(f"{who}.scrollIntoView({{block: 'center'}}); new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))")   # room under it: the list opens under its word; its scroll event has passed
         page.js(f"(el => {{ el.focus(); el.select(); }})({who}); 0")
         self.assertFalse(page.js(opened), "the focus alone opens nothing")
         page.call("Input.insertText", {"text": "e"})        # typed: the list under it, narrowed to what the field holds
@@ -7033,6 +7037,7 @@ class Pages(unittest.TestCase):
 
     # our list (ui/dropdown/) while open: its rows' words, the lit row's, whether it is open; a box's edges and width;
     # a text laid out in the list's own font, in it and unseen: how wide the list must be to show it whole
+    DD_TEXT = "(c => c.label + (c.line ? ' · ' + c.line : ''))"      # a model list's option: its label and its line
     DD_SHOWN = "[...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent)"
     DD_LIT = "(l => l ? l.textContent : null)(document.querySelector('#ddList [role=option].at'))"
     DD_OPENED = "!!document.getElementById('ddList')"
@@ -7043,13 +7048,14 @@ class Pages(unittest.TestCase):
 
     def opens(self, page, name):
         """A click on a box of ours: our list at the box, every choice in it, the one in force lit, its widest choice
-        whole; the box keeps the focus. Its choices' words."""
+        whole; the box keeps the focus. Its choices' words and lines."""
         page.js(f"$('{name}').click(); 0")
         labels = page.js(f"dropdown.choices($('{name}')).map(c => c.label)")
-        self.assertEqual(page.js(self.DD_SHOWN), labels, name)
-        self.assertEqual(page.js(self.DD_LIT), page.js(f"dropdown.chosen($('{name}')).label"), f"{name}: the one in force lit")
+        texts = page.js(f"dropdown.choices($('{name}')).map({self.DD_TEXT})")
+        self.assertEqual(page.js(self.DD_SHOWN), texts, name)
+        self.assertEqual(page.js(self.DD_LIT), page.js(f"({self.DD_TEXT})(dropdown.chosen($('{name}')))"), f"{name}: the one in force lit")
         listed, at = page.js(f"[{self.DD_RECT}($('ddList')), {self.DD_RECT}($('{name}'))]")
-        widest = max(page.js(f"{self.DD_LAID}({json.dumps(label)})") for label in labels)
+        widest = max(page.js(f"{self.DD_LAID}({json.dumps(label)})") for label in texts)
         self.assertGreaterEqual(listed[4] + 1, widest + 16, f"{name}: its widest choice shows whole")
         self.assertTrue(listed[1] >= at[3] or listed[3] <= at[1], f"{name}: under its box, or over it")
         self.assertEqual(page.js(f"[$('{name}').getAttribute('role'), $('{name}').getAttribute('aria-expanded'),"
@@ -10336,6 +10342,9 @@ class Pages(unittest.TestCase):
                                  " document.querySelector('.pmore').getAttribute('href')]"), [5, "+2 more", f"/?t={self.token}"])
         self.assertEqual(page.errors(), [])
 
+    # the last post, its press page (random per page) shown as its type
+    PRESS_ASKED = "(([p, b]) => [p, Object.assign({}, b, {pressPage: typeof b.pressPage})])(asked.pop())"
+
     def test_the_panel_s_rows_act_in_place(self):
         """A row shows its card's actions on hover in place of its number, and GitHub ↗; they post what the card's
         do; a click on the row opens the PR on GitHub in the browser, not the dashboard."""
@@ -10354,7 +10363,8 @@ class Pages(unittest.TestCase):
                          ["flex", "none", ["Go first", "GitHub ↗"]])
         page.js(f"{row}(215).querySelector('[data-revnow]').click(); 0")
         page.wait("asked.length === 1")
-        self.assertEqual(page.js("asked.pop()"), ["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215}],
+        self.assertEqual(page.js(self.PRESS_ASKED), ["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215,
+                                                                     "pressPage": "string", "pressNumber": 1}],
                          "Go first: the card's Review now")
         page.js(f"{row}(215).querySelector('.ptitle').click(); 0")
         self.assertEqual(page.js("opened.pop()"), ["https://github.com/acme/api/pull/215", "_blank", "noopener"], "the row: GitHub")
@@ -10364,7 +10374,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"[...{row}(215).querySelectorAll('.pacts > *')].map(b => b.textContent)"), ["Review now", "GitHub ↗"])
         page.js(f"{row}(215).querySelector('[data-revnow]').click(); 0")
         page.wait("asked.length === 1")
-        self.assertEqual(page.js("asked.pop()"), ["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215}])
+        self.assertEqual(page.js(self.PRESS_ASKED), ["/api/action", {"action": "review-now", "panel": True, "repo": "api", "pr": 215,
+                                                                     "pressPage": "string", "pressNumber": 2}],
+                         "the second press: the next number")
         page.js("(p => { p.turn = 'ready'; p.head = 'abc1234'; })(state.repos.find(r => r.name === 'api').prs.find(p => p.number === 209)); renderPanel(); 0")
         self.assertEqual(page.js(f"[{row}(209).querySelector('.pn').textContent, [...{row}(209).querySelectorAll('.pacts > *')].map(b => b.textContent)]"),
                          ["ready", ["Approve", "Review now", "GitHub ↗"]], "ready for your approval: Approve, and a full review")

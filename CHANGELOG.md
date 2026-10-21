@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session waits for its PR's checks
+
+- **Fixed** A fix session can now wait for its PR's checks. The `pr-fix` skill tells the background agent to run
+  `gh pr checks $PR --watch` with a long Bash timeout, again until it ends. Monitor and sleep loops stay refused.
+- **Fixed** A test now checks that the skill names this command and that the fix session's list lets it through.
+
 ## v1.232.3 · 2026-10-22
 
 ### A failing-check pass starts when the review's pass ends

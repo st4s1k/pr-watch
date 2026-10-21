@@ -16,7 +16,7 @@ const queueRow = (() => {
   const usageWait = q => q && q.usageWait ? `Waits: ${q.usageWait.limit} · ${when(q.usageWait.until)}` : "";   // a Usage tab limit
   const holdWait = q => planWait(q) || usageWait(q);   // either holds every start of it: the card says which and when
   const limited = q => !!(q && (q.planUntil || q.usageWait));
-  function why(pr, running, again) {                    // in the words the card uses
+  function why(pr, running) {                    // in the words the card uses
     const parts = [];
     if (running && held(pr.background)) parts.push(pausedWhy(pr.background));
     else if (running) {
@@ -27,7 +27,6 @@ const queueRow = (() => {
     } else {
       const q = pr.queued;
       const kind = SHORT_PASSES[Object.keys(SHORT_PASSES).find(k => q[k])]; if (kind) parts.push(kind.queued);
-      if (again) parts.push("again after the pass that runs now");
       if (q.windowOpen) parts.push("waits for the review's window to close");
       if (q.folderBusy) parts.push(`after ${q.folderBusy.replace("#", " #")}: one at a time in its own folder`);
       if (limited(q)) parts.push(holdWait(q));
@@ -51,7 +50,8 @@ const queueRow = (() => {
     return resume(pr, cls, "Resume")
       + `<button class="${cls} stop" data-bg="${k}" data-bg-act="review-stop"${mine} title="End this review now: its session closes${pr.mine ? "" : ", its claim and its lock come off"}">Stop</button>`;
   }
-  function row({pr, running, again, n}, i, ends = {}) {   // one row: its place (or the spinner, or the pause), the PR, why
+  function row(entry, i, ends = {}) {   // entry: lineEntries()'s {pr, running, n, next}
+    const {pr, running, n} = entry;   // one row: its place (or the spinner, or the pause), the PR, why
     const k = `${pr.repo}#${pr.number}`, group = queueGroup(pr), move = !running && !pr.stub && !pr.shortRow;   // a short pass: not in your order
     const b = pr.background || {}, own = running ? acts(pr) : "";
     return `<${pr.stub ? "div" : "a"} class="item${running ? held(b) ? " paused" : " now" : ""}"${pr.stub ? "" : ` href="#${lineHash(pr)}" data-line="${i}" title="Its card"`}`
@@ -59,7 +59,7 @@ const queueRow = (() => {
       + (move ? GRIP : "")
       + `<span class="pos">${running ? b.paused ? PAUSE : ICON.spinner : n}</span><div><div class="what">${esc(pr.repo)} #${pr.number}`
       + (pr.lines != null ? `<span class="lines"> · ${pr.lines} lines</span>` : "")
-      + `</div><div class="when lwhy">${esc(why(pr, running, again))}</div>${running || pr.stub ? "" : heldPass.buttons(pr.queued, pr)}</div>`
+      + `</div><div class="when lwhy">${esc(why(pr, running))}</div>${queueFold.html(entry)}${running || pr.stub ? "" : heldPass.buttons(pr.queued, pr)}</div>`
       + (move ? `<span class="lmove">${moveButtons(k, ends[group] || [])}</span>` : "")
       + (own ? `<span class="lpause">${own}</span>` : "") + `</${pr.stub ? "div" : "a"}>`;
   }

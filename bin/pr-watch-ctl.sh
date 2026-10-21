@@ -40,6 +40,8 @@
 #                                        to GitHub; its findings show on the dashboard's My PRs page
 #                   queue-order <repo> <pr> [<repo> <pr> ...] | reset   your own order of the review queue (the
 #                                        dashboard's drag); reset: back to the automatic order
+#                   mac-waits [--json]                   the sessions that wait for the Mac now, one line each
+#                                        (bin/macwait.py: "API-4817 waits for the Mac since 13:17 (pid 75681)"); none: nothing
 #                   errors [--all] [--json]              the open errors (bin/errorsctl.py: neither acknowledged nor
 #                                        working again; --all: every one), newest first; --json: one list for a script
 #                   errors-ack <id>... | --all           acknowledges those (--all: every one not acknowledged yet),
@@ -263,6 +265,7 @@ case "$1" in
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;
   review-mine) "$PY" "$HERE/background.py" review-mine ${2:+"$2"} ${3:+"$3"} ;;
   queue-order) shift; "$PY" "$HERE/background.py" order "$@" ;;
+  mac-waits)   shift; "$PY" -B "$HERE/macwait.py" list "$@" ;;
   errors)      shift; "$PY" "$HERE/errorsctl.py" list "$@" ;;
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
   report)      shift; "$PY" "$HERE/errorsctl.py" report "$@" ;;

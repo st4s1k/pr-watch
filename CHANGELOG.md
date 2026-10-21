@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket session's wait for the Mac counts sleep and leaves a mark
+
+- **Fixed** A session's wait for builds (`bin/buildwait.py`) now counts the time the Mac slept, so a 60 min limit ends after 60 min. It counted `time.monotonic`, which stops during sleep: one wait counted 19 of its 60 min.
+- **Added** While it waits, `bin/buildwait.py` leaves a mark in `<state_dir>/macwait/<pid>.json`. The mark is removed when the wait ends, gives up or is stopped. `pr-watch-ctl.sh mac-waits [--json]` lists live marks.
+- **Changed** `tests/run.sh` holds at its start while a session waits for the Mac, at most 20 min, and says who it waits for. The other waits on `time.monotonic` last seconds and stay.
+
 ## v1.220.4 · 2026-10-21
 
 ### The review's fold lists six steps, not seven

@@ -67,6 +67,7 @@ if [ "${1:-}" = --changed ]; then                       # ARCHITECTURE.md's map 
     echo "== the changed files' tests: $*"
   fi
 fi
+"$PY" -B bin/macwait.py hold                              # a ticket session waits for the Mac: hold (20 min at most)
 FAIL=0
 export PYTHONDONTWRITEBYTECODE=1                         # no __pycache__ here, no ~/Library/Caches/com.apple.python
 RUN_TMP=$(mktemp -d -t pr-watch-run) || exit 1

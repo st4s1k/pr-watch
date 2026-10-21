@@ -7,8 +7,10 @@ gives up after a limit: it cannot hang.
 
 It also waits while the 1-minute load is above twice the cores ("the Mac is busy: load 151").
 Prints "no build running" and exits 0 when none runs and the load is low; after the limit (default 1200 s) prints which build still runs
-and exits 1. Run it with a timeout in the tool call, one longer than the limit.
+and exits 1. While it waits it leaves a mark (bin/macwait.py: pr-watch-ctl.sh mac-waits), so PR Watch's own test runs hold.
+Run it with a timeout in the tool call, one longer than the limit.
 """
+import contextlib
 import os
 import sys
 import time
@@ -16,9 +18,16 @@ import time
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import buildprocs  # noqa: E402
+import macwait  # noqa: E402
 
 LIMIT = 1200
 POLL = 10
+
+
+def awake():
+    """Seconds on the clock that counts the time the Mac sleeps: the limit is a person's wait, on the wall (time.monotonic
+    stops while the Mac sleeps, so a 60 min wait counted 19)."""
+    return time.clock_gettime(time.CLOCK_MONOTONIC)
 
 
 def listing():
@@ -29,7 +38,7 @@ def load():
     return os.getloadavg()[0]
 
 
-def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=time.monotonic, me=None, load=load, cores=None):
+def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=awake, me=None, load=load, cores=None):
     """(True, "no build running") once none runs and the load is at most twice the cores, else (False, the line naming
     what still holds the Mac) when `limit` seconds have passed."""
     start = now()
@@ -48,6 +57,15 @@ def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=time.monotonic, me=None, 
         sleep(min(poll, limit - spent))
 
 
+def marked():
+    """While it waits, the mark of macwait (bin/macwait.py); none when the state folder is not known."""
+    try:
+        import prwatch
+        return macwait.waiting(prwatch.load()["state_dir"], os.getpid(), os.getcwd())
+    except Exception:                                  # a wait must never fail for its mark
+        return contextlib.nullcontext()
+
+
 def main(argv):
     options = {"--limit": LIMIT, "--poll": POLL}
     try:
@@ -59,7 +77,8 @@ def main(argv):
     except (IndexError, ValueError):
         print(__doc__)
         return 2
-    done, line = wait(limit=options["--limit"], poll=options["--poll"])
+    with marked():
+        done, line = wait(limit=options["--limit"], poll=options["--poll"])
     print(line)
     return 0 if done else 1
 

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finished lock no longer greys steps the session did
+
+- **Fixed** A finished review's lock no longer marks Code and Comments as skipped when the session's status jumped from
+  `2` to `4` to `6`. A step before one the session reached counts as done.
+- **Fixed** Comments shows "nothing posted" only when the pass posted no comment. A pass that posted 2 comments says
+  "2 comments" with no skipped step.
+
 ## v1.224.0 · 2026-10-21
 
 ### A ticket's session says a ticket is needed; you open it from My tickets

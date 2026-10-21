@@ -117,15 +117,29 @@ def headline(current: Optional[int], detail: str, waiting: str, skips: Skips, mi
     return f"{line}\n\n{stepper(states)}"
 
 
-def final_skips(steps: Mapping[int, Any], began: Mapping[int, int], skips: Skips,
-                words: str = "short") -> Dict[int, str]:
+def final_skips(steps: Mapping[int, Any], began: Mapping[int, int], skips: Skips, words: str = "short",
+                comments: Optional[int] = None) -> Dict[int, str]:
     """{step: why} of the steps a finished pass skipped: the pass's own reason from its start (`skips`, in a few words,
     or with `words` "why" in full), else what a step never entered means (SKIP_WORDS). `steps`: the steps with actions;
-    `began`: {step: where it began in the log}; a step before the first of them ran before the loop started."""
+    `began`: {step: where it began in the log}; a step before the first of them ran before the loop started, and one
+    before a later step it entered was done inside an earlier one (a status that jumped 2, 4, 6). `comments`: what the
+    pass posted, None when not known: Comments is skipped only when it is 0."""
+    entered = set(steps) | set(began)
     first_seen = min(began, default=len(REVIEW_STEPS) + 1)
-    return {number: skips[number][words] if number in skips else SKIP_WORDS.get(name, NOT_ENTERED)
-            for number, (name, _) in enumerate(REVIEW_STEPS, start=1)
-            if number in skips or not (number in steps or number < first_seen or number in began)}
+    last_seen = max(entered, default=0)
+    gone = {}
+    for number, (name, _) in enumerate(REVIEW_STEPS, start=1):
+        if number in skips:
+            gone[number] = skips[number][words]
+        elif number in entered or number < first_seen:
+            continue
+        elif name == "Comments" and comments:
+            continue
+        elif number < last_seen and not (name == "Comments" and comments == 0):
+            continue
+        else:
+            gone[number] = SKIP_WORDS.get(name, NOT_ENTERED)
+    return gone
 
 
 def done_words(skipped: int) -> str:
@@ -165,9 +179,11 @@ def card_steps(current: Optional[int], counts: Mapping[int, int], skips: Skips) 
             for number in range(1, len(REVIEW_STEPS) + 1)]
 
 
-def finished_card(counts: Mapping[int, int], began: Mapping[int, int], skips: Skips) -> Dict[str, Any]:
+def finished_card(counts: Mapping[int, int], began: Mapping[int, int], skips: Skips,
+                  comments: Optional[int] = None) -> Dict[str, Any]:
     """The six steps of a finished pass for its card, each done (with its count) or skipped with why in full, and the
-    one line it folds to: {"steps", "title": done_words()}. `counts`: {step: actions}, the steps the log saw."""
-    gone = final_skips(counts, began, skips, words="why")
+    one line it folds to: {"steps", "title": done_words()}. `counts`: {step: actions}, the steps the log saw;
+    `comments`: final_skips()."""
+    gone = final_skips(counts, began, skips, words="why", comments=comments)
     return {"steps": [card_step(number, "skipped" if number in gone else "done", counts, gone.get(number))
                       for number in range(1, len(REVIEW_STEPS) + 1)], "title": done_words(len(gone))}

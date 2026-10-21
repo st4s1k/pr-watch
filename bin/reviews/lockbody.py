@@ -64,14 +64,15 @@ def final_body(status: str, moment: datetime, steps: Steps, began: Mapping[int, 
     """One line and the stepper (`head`: the commit reviewed; `comments`: the review's open comments; each left out
     when not known), then the closed fold of what the review checked (lockqa.py; `sources`: refs.status()), none
     without questions."""
-    gone = passsteps.final_skips(steps, began, passsteps.skipped(status))
+    gone = passsteps.final_skips(steps, began, passsteps.skipped(status), comments=comments)
     top = passsteps.finished_head(head, comments, gone, utc_time(moment))
     checked = lockqa.checked_fold(lockqa.load(status), False, sources)
     return f"{top}\n\n{checked}" if checked else top
 
 
-def finished_steps(status: str, steps: Steps, began: Mapping[int, int]) -> Dict[str, Any]:
+def finished_steps(status: str, steps: Steps, began: Mapping[int, int],
+                   comments: Optional[int] = None) -> Dict[str, Any]:
     """The card's steps of the pass that ended, kept in <status>.steps.json ("finished") until the next pass on the PR:
     steps.finished_card() with "did", every row (actions.finished_did())."""
-    return dict(passsteps.finished_card(actions.counts(steps), began, passsteps.skipped(status)),
+    return dict(passsteps.finished_card(actions.counts(steps), began, passsteps.skipped(status), comments),
                 did=actions.finished_did(steps))

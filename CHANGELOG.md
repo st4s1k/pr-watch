@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a stray "1" under "Searched broadly" on the lock
+
+- **Fixed** The lock's "Searched broadly" no longer shows a lone number on its own line. `review-plan.py searched`
+  took a bare number as the line about earlier comments. It now refuses a number there and the `pr-review` skill
+  says the last argument is optional words.
+
 ## v1.223.4 · 2026-10-21
 
 ### A test run's fake review loop no longer holds the app's update

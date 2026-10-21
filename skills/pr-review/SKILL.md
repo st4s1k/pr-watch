@@ -713,11 +713,12 @@ argument: the lock links it. Before the verdict, write the broad search and each
 ```bash
 <review-plan.py> answer <status-file> <n> yes <answer>
 <review-plan.py> answer <status-file> <n> no <answer> <comment-link>
-<review-plan.py> searched <status-file> <files> <lines> <found> <earlier-comments>
+<review-plan.py> searched <status-file> <files> <lines> <found> [<earlier comments, one line>]
 <review-plan.py> limit <status-file> <not-checked>
 ```
 
 `searched` takes the changed files and lines you read for anything else, and how many new problems that found.
+The last words are optional: one line on the earlier comments (for example "both earlier comments fixed in def5678"), never a number.
 Never a finding's text in an answer beyond the one line that says what decided it. The lock shows each next time its
 counts move (each call is one row of bookkeeping).
 

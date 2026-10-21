@@ -41,12 +41,13 @@ def command(config, repo_name, pr, branch):
     """`git rebase --onto <full sha of origin/<branch>> <full sha under the PR's commits>`, or "" when the clone, main or
     the head cannot be read (the hand then goes without it)."""
     where = rebase.clone_holding(prwatch.HOST, config, prwatch.find_repo(config, repo_name), pr["head"])
+    head = rebase.session_head(config, repo_name, where, pr["number"], pr["head"]) if where else pr["head"]
     try:
         main = git.must(where, "rev-parse", f"refs/remotes/origin/{branch}") if where else ""
-        old = git.must(where, "rev-parse", f"{pr['head']}~{pr.get('commits') or 1}") if where else ""
+        old = git.must(where, "rev-parse", f"{head}~{pr.get('commits') or 1}") if where else ""
     except RuntimeError:
         return ""
     if where and (pr.get("commits") or 1) > 1:
         heads = merged_heads(config, prwatch.find_repo(config, repo_name), 30)
-        old = stacked_on(where, pr["head"], pr["commits"], heads) or old
+        old = stacked_on(where, head, pr["commits"], heads) or old
     return f"git rebase --onto {main} {old}" if main and old else ""

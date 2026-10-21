@@ -11,7 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from rebase import auto, clone, conflictpass, conflictrecord, linemap, now, outcome  # noqa: E402
-from rebase import localbranch, rangediff, samepatches, stack, words  # noqa: E402
+from rebase import held, localbranch, rangediff, samepatches, stack, words  # noqa: E402
 from rebase.results import results  # noqa: E402,F401   (what it last did to each PR, by number)
 # a push PR Watch's own fix session made on Auto-push's word, kept so the PRs built on it follow (bin/pushseen.py)
 from rebase.results import fix_pushed  # noqa: E402,F401
@@ -28,6 +28,7 @@ session_line = words.session_line                      # a result in one line fo
 default_branch = clone.default_branch                  # the repo's default branch, as GitHub names it
 # your own checkout (the repo's Local folder): what in it forbids a push of a PR's branch, and your branch's tip there
 local_problem, local_folder, local_tip = localbranch.problem, localbranch.folder_of, localbranch.tip
+session_head = held.session_head                        # the head a new rebase hand starts from (the worktree's if ahead)
 clone_holding = clone.holding                          # pr-watch's clone with these commits, or ""
 # a rebase compared: git range-diff on a PR's patches, a merge commit in a range, where a line moved, and whether a
 # push of yours only rebased a PR (its private review moves then: bin/selfcarry.py)

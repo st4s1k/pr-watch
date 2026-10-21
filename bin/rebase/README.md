@@ -79,6 +79,7 @@ typed. The functions that need the host take it first.
 | `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
 | `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |
+| `session_head(config, repo_name, where, number, head)` | the head a new rebase hand starts from: the fix session's worktree head when an earlier hand left it ahead of GitHub's, else `head` | `bin/solverebase.py` |
 | `local_problem(repo, where, branch, head)` | (why, words) when your own checkout (the repo's Local folder) forbids a push of the branch, else None | `bin/fixhold.py` |
 | `local_folder(repo)`, `local_tip(folder, branch)` | your own checkout's folder, and your branch's tip there, or None | `bin/fixhold.py` |
 | `range_diff(git, where, …)`, `holds_merges(git, where, base, head)` | git range-diff's verdict on a PR's patches and the files whose patches changed; a merge commit in a range | `bin/watch-prs.py` (the pass after an update) |

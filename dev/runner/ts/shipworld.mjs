@@ -9,6 +9,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { hold, noteOf } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
+import { macWaits } from './macworld.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
@@ -44,6 +45,7 @@ export function shipWorld(f, end = '') {
     park,
     say: sayer(f),
     sleep,
+    macWaits,                                        // the ticket sessions that wait for the Mac (macwait.ts)
     session: (task, label, opts) =>
       session(sessionWorld({ ...f, held }, f.repo, end), fillPrompt(task, f), label, opts),
     hold: (step) => {                                // its holder: this node, so a node that died lets go

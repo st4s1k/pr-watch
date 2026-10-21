@@ -204,3 +204,13 @@ test("the live read of a changed run: its tests failed so far until its suite li
     TOOLS + '/state/tests-job.json')
   expect([rerun.failing_now, rerun.rerunning]).toEqual([0, 1])
 })
+
+test('a suite a ticket session stopped ends the run idle: its lines are the job\'s, the same release runs again', () => {
+  const yielded = ['2026-10-21 14:00 tests v1.220.1: the full suite, the night\'s run, beside the builds',
+    '2026-10-21 14:03 tests v1.220.1: yielded: ABC-101 waits for the Mac; this release runs again after',
+    '2026-10-21 14:04 tests: holds: ABC-101 waits for the Mac since 13:17', '2026-10-21 14:20 tests: goes on: no ticket waits',
+    '2026-10-21 14:21 tests v1.220.1: the full suite, the night\'s run, beside the builds']
+  const { runs, job } = parse(yielded)
+  expect(runs.map((r) => [r.tag, r.state, r.open, r.end?.getMinutes()])).toEqual([['v1.220.1', 'idle', false, 3], ['v1.220.1', 'running', true, undefined]])
+  expect(job.size).toBe(yielded.length)
+})

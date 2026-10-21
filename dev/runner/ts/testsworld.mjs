@@ -1,15 +1,18 @@
 // The tests job's world (runner/ts/testsloop.ts, checkout.ts, suite.ts and testpick.ts), read and written for real: git
 // in ../pr-watch and ../pr-watch-work/test and its index.lock (gitlock.mjs), what a run takes (pickworld.mjs),
-// tests/run.sh, the clocks, the switches in state/, .tested-tag, .changed-since and .night-ran; the rest is the bug items' world
-// (world.mjs). Its folders: world.mjs's folders().
+// tests/run.sh (stopped while a ticket session waits for the Mac: macworld.mjs), the clocks, the switches in state/,
+// .tested-tag, .changed-since and .night-ran; the rest is the bug items' world (world.mjs). Its folders: world.mjs's
+// folders().
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { iso, isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { indexLock, unlock } from './gitlock.mjs'
+import { macWaits, runYielding } from './macworld.mjs'
+import { waiting } from './macwait.ts'
 import { pickWorld } from './pickworld.mjs'
 import { loopWorld } from './waitsworld.mjs'
-import { bugWorld, firstLine, git, isDir, logLines, macSlept, noRunner, quietGit, readText, runTests } from './world.mjs'
+import { bugWorld, firstLine, git, isDir, macSlept, noRunner, quietGit, readText } from './world.mjs'
 
 // The TestsJobWorld of runner/ts/testsloop.ts
 export function testsWorld(given) {
@@ -17,7 +20,7 @@ export function testsWorld(given) {
   const testedTag = join(f.s, '.tested-tag')
   const base = join(f.s, '.changed-since')         // the release a changed run counts its files from
   const nightRan = join(f.s, '.night-ran')         // when the last night's run ended, this Mac's time
-  return {
+  const w = {
     ...bugWorld(f),
     ...pickWorld(f.test),
     ...loopWorld({ ...f, pauses: 'tests' }),        // Stop, Pause (the top line's or its own), the nap Stop ends early
@@ -40,11 +43,10 @@ export function testsWorld(given) {
     indexLock: () => indexLock(f.test),
     unlock: () => unlock(f.test),
     suiteLog: (sha) => join(f.t, 'sessions', `suite-${sha.slice(0, 7)}.log`),
-    run: (tests, jobs, log) => {
-      runTests(log, f.test, tests, { TEST_JOBS: String(jobs) })
-      return logLines(log)
-    },
+    macWaits,                                        // the ticket sessions that wait for the Mac: a run is stopped for them
+    run: (tests, jobs, log) => runYielding(log, f.test, tests, { TEST_JOBS: String(jobs) }, () => waiting(w)),
     seconds: () => Date.now() / 1000,
     slept: () => macSlept(f.s) ?? 0,                // seconds this Mac has slept since it started, dark wake too
   }
+  return w
 }

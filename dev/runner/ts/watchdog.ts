@@ -19,6 +19,7 @@ import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
 import { HAND, laneLines, LANES, leftToYou, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { flowLook, type FlowWorld } from './flowlook.ts'
+import type { MacWait } from './macwait.ts'
 import { procsOf, releaseIn } from './trouble.ts'
 
 export const LOOK = 60                              // seconds between two looks
@@ -34,6 +35,7 @@ export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & {
   table(): Proc[]                                   // every process (ps)
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
+  macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac: the runners hold
   steps(answer: string): string                     // a runner session's steps, as live.py writes them (<answer>.live)
   mtime(path: string): number | null                // when a file was last written to (ms); null: not there
   asleep(): number | null                           // seconds the Mac's clocks slept since it started; null: not read
@@ -180,7 +182,8 @@ function seeNow(w: WatchWorld) {
   const holder = table.find((p) => p.pid === pid)?.command.split('\n')[0]!.slice(0, 160) ?? 'a process that is gone'
   const note = w.read('.ship.lock/for').trim()       // who and what for (hold.ts): "the bug runner: release v1.154.3"
   return { log, own: laneLines(log), table, held: w.held(), now: new Date(w.seconds() * 1000), pid,
-    lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w) }
+    lock: pid ? `${pid} · ${holder}${note ? ` (${note})` : ''}` : '', asleep: noteSleep(w),
+    yields: (w.macWaits() ?? []).length > 0 }   // a hold is no hang (macwait.ts)
 }
 
 // A runner paused by you: the header's Pause (state/PAUSED) or its own (state/PAUSED-<lane>); the tests job by its own

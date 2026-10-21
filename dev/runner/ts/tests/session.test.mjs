@@ -16,6 +16,7 @@ import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
 import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
   offline, resultOf, session, settingsOf, sinceOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
+import { asked } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const ANSWER = '/t/sessions/20261007-104100-build.txt'
@@ -48,6 +49,8 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
     paused,
     came: () => false,
     red: () => null,
+    macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
+    macWaits: () => asked(w.macs),
     say: (line) => w.said.push(line),
     sleep: (s) => w.slept.push(s),
     files,

@@ -7,11 +7,13 @@
 // one in testsworld.mjs.
 import { queueBugs } from './bugitems.ts'
 import { checkout, type CheckoutWorld } from './checkout.ts'
+import { holds, POLL, whoWaits, type Hold, type MacWait } from './macwait.ts'
 import { suite, type SuiteWorld } from './suite.ts'
 import { nightDue, planRun, type PickWorld } from './testpick.ts'
 import { NAP, type LoopWorld } from './waits.ts'
 
 export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld & {
+  macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac; null: no such word
   newestTag(): string                               // the newest release tag, vX.Y.Z, fetched first; '' when none
   commitOf(tag: string): string
   testedTag(): string                               // state/.tested-tag: the last tag tested
@@ -23,8 +25,11 @@ export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld &
 }
 
 // One look: 'stopped' after Stop (the job ends), 'again' after a run the Mac slept through (the same tag at once),
-// else 'nap'. <told>: the tags it said "no checkout" of already, once each
-export function testsLook(w: TestsJobWorld, told = new Set<string>()): 'stopped' | 'again' | 'nap' {
+// 'hold' while a ticket session waits for the Mac (no run starts, a run that goes is stopped: the same tag runs again
+// after; the maintainer, 2026-10-21), else 'nap'. <told>: the tags it said "no checkout" of already, once each; <hold>:
+// the hold's line said last
+export async function testsLook(w: TestsJobWorld, told = new Set<string>(), hold: Hold = { said: '' }):
+  Promise<'stopped' | 'again' | 'nap' | 'hold'> {
   if (w.stopped()) {                                // Stop: a suite that runs finishes first
     w.testsJob('off', '', '')
     w.say('tests: stopped by you')
@@ -40,6 +45,10 @@ export function testsLook(w: TestsJobWorld, told = new Set<string>()): 'stopped'
     w.testsJob('paused', tag, '')                   // waits for Resume
     return 'nap'
   }
+  if (holds(w, hold, 'tests: ')) {                  // a run is due: it waits for the ticket session
+    w.testsJob('idle', '', '')
+    return 'hold'
+  }
   const sha = w.commitOf(tag)
   const git = checkout(w, sha, tag)
   if (git) {                                        // .tested-tag stays: the next look tries again
@@ -52,8 +61,13 @@ export function testsLook(w: TestsJobWorld, told = new Set<string>()): 'stopped'
   const plan = planRun(w, sha, w.base() || w.testedTag(), night)
   w.say(`tests ${tag}: ${plan.said}, beside the builds`)
   w.testsJob('running', tag, plan.kind)
-  const ran = suite(w, sha, plan)
+  const ran = await suite(w, sha, plan)
   if (ran.end === 'slept') return 'again'           // no bugs from that run: the same tag again
+  if (ran.end === 'yielded') {                      // stopped for a ticket session: untested, the same tag again after
+    w.say(`tests ${tag}: yielded: ${whoWaits(ran.yielded ?? [])}; this release runs again after`)
+    w.testsJob('idle', '', '')
+    return 'hold'
+  }
   w.tested(tag)                                     // first: a step after it that fails never runs the suite again
   if (plan.kind === 'nightly') w.ranTheNight(w.now())
   if (ran.end === 'passed') {
@@ -70,11 +84,13 @@ export function testsLook(w: TestsJobWorld, told = new Set<string>()): 'stopped'
 }
 
 // The tests job, until Stop
-export function testsJob(w: TestsJobWorld) {
+export async function testsJob(w: TestsJobWorld) {
   const told = new Set<string>()
+  const hold: Hold = { said: '' }
   for (;;) {
-    const next = testsLook(w, told)
+    const next = await testsLook(w, told, hold)
     if (next === 'stopped') return
     if (next === 'nap') w.nap(NAP)
+    if (next === 'hold') w.nap(POLL)
   }
 }

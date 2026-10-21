@@ -5,9 +5,11 @@
 // A fix session that does not finish or leaves the check failing gets one more, on Opus, high (none when it ran on
 // Opus). Still failing after those, or a fix session that did not finish: the item is parked (park.ts, found by
 // the title its build started with) and the queue goes on. A fix session stopped by the account's usage limit is
-// tried again once the limit resets (limitwait.ts), never parked. Pure: the runner's world comes in as a ShipWorld,
+// tried again once the limit resets (limitwait.ts), never parked. A ticket session that waits for the Mac holds each
+// check (macwait.ts). Pure: the runner's world comes in as a ShipWorld,
 // the real one in shipworld.mjs.
 import { docsCheck, type DocsWorld } from './docs.ts'
+import { holdWhile } from './macwait.ts'
 import { shown } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
@@ -55,6 +57,7 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
   const fixed = new Map<Wrong['check'], boolean>() // the checks a fix session was started for: true when none is left
                                                     // to try (it ran on Opus, or it was the Opus retry)
   for (;;) {
+    holdWhile(w)                                    // a ticket session waits for the Mac: no check starts, a re-check too
     const check = syntaxCheck(w, sha)
     if (check.timedOut) {                           // no syntax error: no fix session
       w.say(`  the parse check timed out on ${check.timedOut}: stopping`)

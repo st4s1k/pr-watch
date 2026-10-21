@@ -5,7 +5,7 @@ import type { Bugs, Building, FailedTest, Releasing, Rerun, RunnerSession, Testi
 import { hm, plusMinutes, round } from './clock.ts'
 import { failures } from './failedtests.ts'
 import { exists, linesOf, out, readJson, type Io } from './io.ts'
-import { paused, startItem, stopped } from './lanes.ts'
+import { holds, paused, startItem, stopped } from './lanes.ts'
 import { lockWait } from './lockwait.ts'
 import { filesOf } from './paths.ts'
 import { inFolder, labels, procs, shipRun, underJob, type Found, type Proc } from './procs.ts'
@@ -126,8 +126,8 @@ export async function bugRunner(io: Io, lines: string[], table: Proc[], tree: Se
   else if (waits) state = 'running'                       // at the ship lock: not waiting for a bug
   else state = last.includes('no bugs queued') || (await exists(io, f.at('.bugs-idle'))) ? 'waiting' : 'running'
   const bugs: Bugs & { releasing: Releasing | null } = {
-    runner: { running: alive, state, last: last.slice(11), stopped: stop, paused: paused(lines), stopping: state === 'stopping',
-      waits },
+    runner: { running: alive, state, last: last.slice(11), stopped: stop, paused: paused(lines), holds: holds(lines),
+      stopping: state === 'stopping', waits },
     building: b, ship, releasing: rel, waiting: builtWaiting(lines, b), inbox: await inbox(io, f.inbox + '/bugs'),
   }
   return bugs

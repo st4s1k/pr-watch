@@ -12,6 +12,7 @@
 // ToolsWorld, the real one in toolsworld.mjs.
 import { inCloud, cloudPrompt, parkedSays, type CloudWorld } from './cloud.ts'
 import { applyInbox, type InboxWorld } from './inbox.ts'
+import { holdWhile } from './macwait.ts'
 import { freeName, short, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
@@ -104,7 +105,10 @@ export async function fromCloud(w: ToolsWorld, item: string, branch: string): Pr
   }
   const parked = parkedSays(w.subject(w.head(w.wt)))
   if (parked) parkItem(w, item, branch, `the cloud session says: ${parked}`)
-  else await land(w, item, branch)
+  else {
+    holdWhile(w)                                    // a ticket session waits for the Mac: no check starts
+    await land(w, item, branch)
+  }
   w.dropCloud(got.branch, got.sha)
   return true
 }
@@ -138,8 +142,10 @@ export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise
     w.say(`stopping: no worktree at ${w.wt} for ${branch} (see queue.log)`)
     return 'stopping'
   }
-  if (end.result.startsWith('READY')) await land(w, item, branch)
-  else if (end.result) parkItem(w, item, branch, `the build session says: ${end.result.slice(end.result.indexOf(' ') + 1)}`)
+  if (end.result.startsWith('READY')) {
+    holdWhile(w)                                    // a ticket session waits for the Mac: no check starts
+    await land(w, item, branch)
+  } else if (end.result) parkItem(w, item, branch, `the build session says: ${end.result.slice(end.result.indexOf(' ') + 1)}`)
   else if (end.stopped) {                           // its STOP came while paused: nothing kept, built afresh
     w.dropTree(branch)
     w.flight(['clear'])

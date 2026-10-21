@@ -14,4 +14,6 @@ Run at most one full `tests/run.sh` at a time (since 2026-10-06 that is the runn
 
 Since 2026-10-03 the runner runs at `nice -n 10` (since 2026-10-06 without the utility QoS clamp, which held the tests to the 2 efficiency cores) (run-queue.sh start): a suite at full load made the installed dashboard's 20 s GitHub read take 5 min, and its page sat blurred under "Reading GitHub…" ("I get this often").
 
+Ticket sessions go first (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): the dev runners hold, and the tests job stops its suite, while a ticket session waits for the Mac (`pr-watch-ctl.sh mac-waits`; README "The queue runner").
+
 **How to apply:** start heavy jobs (suites, builds) with `nice -n 10`; queue items sequentially instead of side by side; check `uptime` before starting another heavy job. Speed matters less than a quiet machine. See [[autonomous-queue-work]].

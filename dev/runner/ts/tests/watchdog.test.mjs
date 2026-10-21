@@ -17,6 +17,7 @@ import { test } from 'node:test'
 import { HAND } from '../../../devboard/hooks/reader/watchlanes.ts'
 import { doctorPrompt } from '../doctor.ts'
 import { lookOnce, watch } from '../watchdog.ts'
+import { WAITS } from './mackit.mjs'
 import { ago, NOW, proc, step, watchWorld } from './watchkit.mjs'
 
 const NICE = 'nice -n 10 caffeinate -i'
@@ -141,6 +142,15 @@ test('a Check at 4 h is stuck: one doctor ends its hung process', async () => {
   assert.deepEqual(w.said, ['watchdog: the bug runner Check stuck 4 h (usually under 1 min): a doctor session is on it',
     'watchdog: the bug runner Check unstuck (it ran 4 h): ended the hung parse check (pid 102); the bug runner ships it again'])
   assert.deepEqual(w.killed, [])
+})
+
+test('a Check past its time while a ticket session waits for the Mac: no doctor, a hold is no hang; it is stuck again after', async () => {
+  const w = watchWorld({ ...HUNG, macs: [[WAITS]] })
+  assert.equal(await lookOnce(w), false)
+  assert.deepEqual([w.tasks, w.said], [[], []])
+  const after = watchWorld({ ...HUNG, macs: [[]] })
+  assert.equal(await lookOnce(after), true)
+  assert.deepEqual(after.tasks, ['doctor'])
 })
 
 // ps says how long the ship runs a second more at each look

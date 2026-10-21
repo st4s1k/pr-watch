@@ -11,6 +11,8 @@ import { test } from 'node:test'
 import { RECUTS, nextVersion, releaseCut } from '../release.ts'
 import { keepFailed, releaseLog } from '../releaselog.mjs'
 import { runInto } from '../world.mjs'
+import { POLL } from '../macwait.ts'
+import { WAITS } from './mackit.mjs'
 import { shipKit } from './shipkit.mjs'
 
 const LOG = (unreleased) => `# Changelog\n\n## Unreleased\n\n${unreleased}\n## v1.2.3\n\n**Added**\n\n- Old.\n`
@@ -101,4 +103,13 @@ test('a failed log survives the next cut of the same version; a second in the sa
   } finally {
     rmSync(t, { recursive: true, force: true })
   }
+})
+
+test('a ticket session waits for the Mac: no cut until it ends, said once', () => {
+  const w = shipKit()
+  w.macs = [[WAITS], [WAITS], []]
+  releaseCut(w)
+  assert.deepEqual(w.steps, ['fetch', 'cut v1.3.0 at main0'])
+  assert.deepEqual(w.slept, [POLL, POLL])
+  assert.deepEqual(w.said, ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits', '  released v1.3.0'])
 })

@@ -7,9 +7,9 @@ import { spawnSync } from 'node:child_process'
 import { readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { CTL } from './macworld.mjs'
 import { alive, appStateDir, firstLine, readText } from './world.mjs'
 
-const CTL = '/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/pr-watch-ctl.sh'
 const STATES_LIMIT = 60                             // seconds the states command has
 const SEND_LIMIT = 120                              // seconds a send has
 const TOOLS = ['SendMessage', 'ToolSearch']         // all the messenger has

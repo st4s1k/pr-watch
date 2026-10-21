@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A background pass reads its own saved tool output
+
+- **Added** A background review or short pass can now `grep` or read the file where Claude Code saved one of its own long outputs. It no longer stops with a refused step.
+- **Fixed** The pass gets its own folder under `~/.claude/projects/` as a folder to read, and no write rule names it. A reopened review gets it too.
+
 ## v1.218.0 · 2026-10-21
 
 ### A reusable chat part, the base of New ticket

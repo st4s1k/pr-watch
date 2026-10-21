@@ -32,6 +32,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
+from reviews import projectfolder  # noqa: E402
 import launches  # noqa: E402
 import permrules  # noqa: E402
 from permrules import matches  # noqa: E402
@@ -212,6 +213,24 @@ class SkillsFolder(unittest.TestCase):
             self.assertIn(skills, flags)
             self.assertFalse([rule for rule in selftools.allowed_tools(config, "api", background.spelled, APP, 199)
                               if rule.startswith("Edit(") and skills in rule], "no write rule for a skill folder")
+
+
+class ToolResultsFolder(unittest.TestCase):
+    """Seen 2026-10-20 (v1.210.1): a conflict pass's `grep` of the file Claude Code saved a long output in
+    (~/.claude/projects/<slug of its folder>/<session>/tool-results/) was refused: not one of its folders."""
+
+    def test_a_pass_gets_its_own_project_folder_to_read_and_no_write_rule_for_it(self):
+        with tempfile.TemporaryDirectory() as home, mock.patch.dict(os.environ, {"HOME": home}):
+            where = os.path.join(os.path.realpath(home), "tickets", ".pr-watch", "checkouts", ".passes", "api-109")
+            os.makedirs(where)
+            slug = "".join(c if c.isalnum() else "-" for c in where)   # Claude Code's own spelling of a path
+            folder = os.path.join(home, ".claude", "projects", slug)
+            self.assertEqual(projectfolder.flags(where), ["--add-dir", folder])
+            self.assertTrue(os.path.isdir(folder), "made first: Claude Code makes it only at its first save")
+            self.assertEqual(projectfolder.flags(where), ["--add-dir", folder])
+            config = {"state_dir": home}
+            self.assertFalse([rule for rule in selftools.allowed_tools(config, "api", background.spelled, APP, 199)
+                              if rule.startswith("Edit(") and ".claude/projects" in rule])
 
 
 class FullReview(unittest.TestCase):

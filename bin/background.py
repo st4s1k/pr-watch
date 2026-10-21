@@ -176,7 +176,7 @@ import reviewowes  # noqa: E402
 import reviewstop  # noqa: E402
 import reviewtools  # noqa: E402
 from reviewqueues import queue_of  # noqa: E402
-from reviews import api as reviews  # noqa: E402
+from reviews import api as reviews, projectfolder  # noqa: E402
 import selfreview  # noqa: E402
 import selftools  # noqa: E402
 import sessionend  # noqa: E402
@@ -419,6 +419,7 @@ def reopen(config, repo_name, number, now=None, first=None):
         flags, choice = reviews.model_chosen(config, reviews.ANSWERING if first else record.get("kind") or "full")
         listed = selftools.listed(config, repo["name"], spelled, here) if private \
             else reviewtools.allowed_tools(config, own, here, spelled) + reviewtools.launch_flags(config)
+        listed += projectfolder.flags(record["where"])
         done = tmux.run(
             "new-session", "-d", "-s", name, "-c", record["where"],
             *session_env(name, claude, repo["host"], config["state_dir"]),

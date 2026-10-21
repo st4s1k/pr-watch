@@ -7,6 +7,7 @@
 // orchestrators responisiblity, the main runner", then "too narrow of a rule" on one that only unstuck runners. It
 // starts again by itself on new files (its code changed), so a change to it is live at once. After the dev board's
 // Stop nothing starts again; a runner or the tests job paused by you gets no doctor until Resume.
+// It also reads PR Watch's move log every 10 min and tells pr-watch-dev what flowed wrong (flowlook.ts).
 // Pure: the runner's world comes in as a WatchWorld, the real one from commands.mjs (watchworld.mjs).
 import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { awake, hoursMinutes, usually } from '../../devboard/hooks/reader/hang.ts'
@@ -17,6 +18,7 @@ import { DARK_FILE, darkNext, darkOf, darkText } from './darkwake.ts'
 import { doctor, oneMore, type Cure, type DoctorWorld } from './doctor.ts'
 import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../devboard/hooks/reader/lanehang.ts'
 import { HAND, laneLines, LANES, leftToYou, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
+import { flowLook, type FlowWorld } from './flowlook.ts'
 import { procsOf, releaseIn } from './trouble.ts'
 
 export const LOOK = 60                              // seconds between two looks
@@ -28,7 +30,7 @@ const UP = '.watchdog-up'                           // the lanes' tmux sessions 
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
 
-export type WatchWorld = ControlWorld & DoctorWorld & {
+export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & {
   table(): Proc[]                                   // every process (ps)
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
@@ -231,5 +233,10 @@ export async function watch(w: WatchWorld): Promise<number> {
       return 0
     }
     await lookOnce(w)
+    try {
+      flowLook(w)                                   // PR Watch's flow, at most once per 10 min (flowlook.ts)
+    } catch (e) {
+      w.say(`watchdog: flow look failed (${e instanceof Error ? e.message : e})`)   // never the watchdog's end
+    }
   }
 }

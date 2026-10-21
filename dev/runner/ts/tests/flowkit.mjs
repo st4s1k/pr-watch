@@ -1,0 +1,81 @@
+// Made-up samples and a made-up world for the flow watch (runner/ts/flow.ts, flowlook.ts): PR Watch's move log as
+// lines (made-up keys ABC-101.., repo shop), the tables as `pr-watch-ctl.sh states --json` prints them, and a world
+// with a clock that moves, the log and the tables as text, and what it told pr-watch-dev in a list.
+import { isoSeconds } from '../../../devboard/hooks/reader/clock.ts'
+import { controlWorld } from './controlkit.mjs'
+
+export const NOW = 1_800_000_000                    // seconds since 1970: the watch's clock
+
+// A log line's time, <minutes> before <now>
+export const at = (minutes, now = NOW) => isoSeconds(new Date((now - minutes * 60) * 1000))
+
+// A move line, <minutes> before <now>: "<time> <rest>"
+export const line = (minutes, rest, now = NOW) => `${at(minutes, now)} ${rest}`
+
+// What the app prints: the log's path, and each table's rows (not read), owners, labels, limits and expects
+export const TABLES = JSON.stringify({
+  log: '/state/state-machine.log',
+  tables: [
+    { name: 'step', rows: [], owners: {}, labels: {}, limits: { finishing: 120 }, expects: {} },
+    { name: 'pr', rows: [], owners: { conflicts: ['you', 'you'] }, labels: { conflicts: 'Conflicts with main', merged: 'Merged' },
+      limits: { conflicts: 3 }, expects: { merged: [['step', 'finishing', 10], ['pr', 'rebased', 3]] } },
+    { name: 'pass', rows: [], owners: {}, labels: {}, limits: { waits: 5 }, expects: {} },
+    { name: 'review', rows: [], owners: {}, labels: {}, limits: {}, expects: {} },
+    { name: 'finding', rows: [], owners: {}, labels: {}, limits: {}, expects: {} },
+  ],
+})
+
+// A PR merged, its ticket's step refused a move to done and never at Finishing
+export const MERGED_NO_FINISH = [
+  line(12, 'pr shop#108: open → merged by github v4 · ABC-101'),
+  line(11, 'refused step ABC-101: none → done by jira v1 · shop#108 merged'),
+]
+// A failing-check pass waits 30 min
+export const PASS_WAITS = [line(30, 'pass shop#262:failing-check: queued → waits by watchdog v2')]
+// A PR merged and the one above it conflicting, nobody rebased it
+export const CONFLICT = [
+  line(5, 'pr shop#109: open → merged by github v3'),
+  line(5, 'pr shop#110: open → conflicts by github v2 · shop#109 merged'),
+]
+// A second pass on one head, no row for it
+export const RECHECK = [line(20, 'would refuse review shop#110@abc123: ended → running by watchdog v5')]
+// A finding settled, asked again
+export const RESETTLE = [line(20, 'would refuse finding shop#111/f2: settled → asked by session v3')]
+// The same tickets, every move with a row and in time
+export const QUIET = [
+  line(30, 'step ABC-101: none → started by jira v1'),
+  line(20, 'pr shop#108: open → merged by github v2 · ABC-101'),
+  line(19, 'pr shop#112: open → rebased by pr-watch v3 · shop#108 merged'),
+  line(18, 'step ABC-101: started → finishing by jira v4 · shop#108 merged'),
+  line(17, 'step ABC-101: finishing → done by jira v5'),
+  line(5, 'pr shop#109: open → merged by github v6'),
+  line(4, 'pr shop#110: open → rebased by pr-watch v7 · shop#109 merged'),
+]
+
+// <lines>: the log; <tables>: what the states command prints (null: it prints none); <tells>: what pr-watch-dev's
+// session answers, one a message ({ status, why }, a function of the world, or none: sent)
+export function flowWorld({ lines = [], tables = TABLES, tells = [] } = {}) {
+  const w = controlWorld()
+  return Object.assign(w, {
+    clock: NOW, logText: lines.map((l) => l + '\n').join(''), tablesText: tables, tells, told: [], reads: 0,
+    seconds: () => w.clock,
+    states: () => w.tablesText,
+    appLog: () => {
+      w.reads++
+      return w.logText
+    },
+    appState: () => '/app',
+    tell: (name, text) => {
+      w.told.push({ name, text })
+      const next = w.tells.shift() ?? { status: 'sent', why: '' }
+      return typeof next === 'function' ? next(w) : next
+    },
+    later: (minutes) => {                           // the clock <minutes> on
+      w.clock += minutes * 60
+    },
+    add: (...more) => {
+      w.logText += more.map((l) => l + '\n').join('')
+    },
+    saved: () => JSON.parse(w.files.get('flow.json') ?? '{}'),
+  })
+}

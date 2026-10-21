@@ -1,7 +1,7 @@
 // The watchdog's world (runner/ts/watchdog.ts), read and written for real: the switches' world (controlworld.mjs),
 // state/STOPPED, queue.log's lines, the clock, a nap that Stop ends, the doctor session in ../pr-watch, the processes
 // (ps) and the tmux panes, the waits (Pause, the health check), the Mac's sleep and dark wake, its own code's stamp and
-// its restart in its own tmux pane.
+// its restart in its own tmux pane, the flow look's reads and its message to pr-watch-dev (flowworld.mjs).
 import { spawnSync } from 'node:child_process'
 import { readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -10,6 +10,7 @@ import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { PS, psLines } from '../../devboard/hooks/reader/procs.ts'
 import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
+import { flowWorld } from './flowworld.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
 import { clocksSlept, darkWake, noRunner, readText } from './world.mjs'
@@ -62,6 +63,7 @@ export function watchWorld(given) {
   const waits = waitsWorld(f)
   return {
     ...controlWorld(f),
+    ...flowWorld(f),
     stopped: loop.stopped,
     lines: () => splitLines(readText(f.log)),
     seconds: () => Math.floor(Date.now() / 1000),

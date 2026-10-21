@@ -70,7 +70,7 @@ Layout:
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `state/`: what the runners, the watchdog and the readers write as they run (not in git): `queue.log`, `live.log`,
   `gate.json`, `gate-pieces.json`, `usage-refill.json`, `health.json`, `tests-job.json`, `flaky.log`, `tools-flight.json`, `groom.json`, `.groom-wanted`, `.groom-wanted-tools`, `.groom.lock`, `.groom-tools.lock`, `docsweep.json`, `sessions.json`, `plans/` (the plan sessions' files), the switches (`PAUSED`, `STOPPED`, `STOP`, `STOP-bugs`, `STOP-tools`,
-  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`,
+  `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
@@ -382,7 +382,7 @@ failing says its error in queue.log in one line, never a traceback (a loop's: "s
 (<its error>)", so the watchdog's doctor looks). In `runner/ts/`: the switches, start, stop, pause, resume and
 status (`control.ts`, `controlworld.mjs`; the tmux sessions in `tmux.mjs`), the restart (`restart.ts`), Stop and Start
 (`stop.ts`, `stopworld.mjs`), the watchdog (`watchdog.ts`, what went wrong `trouble.ts`, the doctor `doctor.ts`,
-`watchworld.mjs`; its lanes and their stuck rule are the board's too: `devboard/hooks/reader/watchlanes.ts`,
+`watchworld.mjs`; the flow look, `flow.ts`, `flowlook.ts`, `flowworld.mjs`; its lanes and their stuck rule are the board's too: `devboard/hooks/reader/watchlanes.ts`,
 `lanehang.ts`); the build loops (`buildloop.ts`, the
 inbox, the first item and the save in `inbox.ts`, `buildworld.mjs`; the tools runner's `toolsloop.ts`, `toolsland.ts`,
 `toolsworld.mjs`; what both do at each pass, `pass.ts`); one Claude session and its waits (`session.ts`, `waits.ts`,
@@ -629,6 +629,15 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   the ship that runs (a Check with no line yet shows as running), shows a stuck stage amber ("stuck 3 h 52 min
   (usually under 1 min) · the watchdog is on it"), then "Unstuck at 02:31 (Check ran 4 h)" for an hour; red stays
   for a runner that stopped.
+- The flow watch (2026-10-21, the maintainer: "a monitoring of some sort, to catch bugs in flow in time"; spec: "The
+  flow look" in `specs/watchdog.md`): every 10 min the watchdog reads PR Watch's move log (`state-machine.log`) and its
+  tables (`pr-watch-ctl.sh states --json`) and tells the dev session `pr-watch-dev` one line per new signal, once:
+  a move with no row ("would refuse", "refused"), a key past its state's time limit, an expected next step that did
+  not come in its time. The open signals are in `state/flow.json` (said or not; a signal closes when its key moves
+  on). A session that cannot be reached leaves them unsaid for the next look. No AI runs for a quiet look; the send
+  is one Haiku run. Nothing on the dev board. Until PR Watch prints the tables only the first signal comes, and the
+  day's first line says why. The dev session triages: a real bug goes to the bugs lane (`runner/queue-add.py`), the
+  ticket through its own session; a false signal is an app item on the tables' limits or expects.
 - Paused (2026-10-06, the maintainer: "if connection disappears assume it's paused", "resumed automatically if
   healthcheck is green", "operations that don't require claude let them finish"): `runner/health.py` checks GitHub,
   Claude's servers and Claude's login (`state/health.json`, every 30 s from tmux `pr-watch-health`); while it is red,

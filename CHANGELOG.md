@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The lock's dismissal is checked and tried again after a timeout
+
+- **Fixed** A review lock no longer stays on when GitHub is slow to answer the end of a pass. A dismissal that timed
+  out after 60 s is now checked on GitHub, and sent once more when the lock is still there.
+
 ## v1.217.2 · 2026-10-21
 
 ### A merged subtask is finished when one session builds the whole story

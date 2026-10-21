@@ -137,6 +137,19 @@ class Questions(Case):
         self.assertNotIn("<details>", api.running_body(None, "starting", "", {}, api.load_plan(self.status), "", 1),
                          "before the status names a step")
 
+    def test_a_bare_number_is_not_the_earlier_comments_line(self):
+        run = api.review_plan
+        code, line = run(["searched", self.status, "3", "32", "2", "1"])
+        self.assertEqual(code, 2)
+        self.assertIn("review-plan.py searched", line)
+        self.assertFalse(os.path.exists(self.status + ".plan.json"), "nothing written")
+        self.assertEqual(run(["searched", self.status, "3", "32", "2", "both earlier comments fixed"])[0], 0)
+        body = api.final_body(self.status, datetime.now(timezone.utc), {}, {})
+        self.assertIn("found 2: see the comments.\nboth earlier comments fixed", body)
+        run(["searched", self.status, "3", "32", "0"])
+        body = api.final_body(self.status, datetime.now(timezone.utc), {}, {})
+        self.assertNotIn("both earlier", body, "with 4 arguments no second line")
+
     def test_no_plan_no_fold(self):
         moment = datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc)
         body = api.final_body(os.path.join(self.folder, "none"), moment, {}, {}, None, None)

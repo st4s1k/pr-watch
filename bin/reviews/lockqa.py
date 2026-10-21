@@ -158,7 +158,7 @@ def command(argv: Sequence[str]) -> Tuple[int, str]:
         if verb == "answer" and len(args) in (4, 5) and args[2] in ("yes", "no"):
             answer(args[0], int(args[1]), args[2] == "yes", args[3], *args[4:])
             return 0, f"question {int(args[1])} answered"
-        if verb == "searched" and len(args) in (4, 5):
+        if verb == "searched" and len(args) in (4, 5) and not (len(args) == 5 and args[4].strip().isdigit()):
             searched(args[0], int(args[1]), int(args[2]), int(args[3]), *args[4:])
             return 0, "search noted"
         if verb == "limit" and len(args) == 2:

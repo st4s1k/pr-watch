@@ -857,7 +857,8 @@ def status():
     data.update({"title": config["title"], "watcher": w,
                  "health": health_of(w, health, fetch=fetch, looks=int(config.get("update_check_interval") or 0) > 0, hosts=hosts),
                  "timeline": timeline[:80], "now": stamp(), "update": update_info(), "configured": config_exists(),
-                 "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None)
+                 "github": dict(fetch, asOf=min((repo.get("asOf") or "" for repo in broken), default=None) or None,
+                                triedAt=netpause_api.tried_at(WATCH_DIR))   # the paused start's last try
                  if broken else None,
                  "limits": {"lockSlow": LOCK_SLOW, "lockStuck": LOCK_STUCK, "ageOld": AGE_OLD},
                  "watchOwner": prwatch.watch_owner(config), "support": support_info(),

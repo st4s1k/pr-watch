@@ -535,6 +535,17 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"facts(Object.assign({failed}, {{watcher: {{checking: true}}}}), {{}})"),
                          {"line": "Can't reach github.example.com · VPN or network?",
                           "sub": "checking again now · last read 11:57 (3 min ago)", "spin": True})
+        host = "github: {kind: 'offline', hosts: ['github.example.com'], asOf: iso(180), triedAt: %s}"
+        press = lambda tried, pressed, extra="": page.js(  # Retry pressed `pressed` s ago; the paused start tried `tried` s ago
+            "facts(Object.assign(%s, {%s}), {pressedAt: at - %d * 1000, when: () => '11:59'})" % (
+                failed, host % ("iso(%d)" % tried if tried is not None else "null"), pressed))
+        self.assertEqual(press(None, 3), {"line": "Can't reach github.example.com · VPN or network?",
+                                          "sub": "Checking…", "spin": True}, "pressed, no answer yet: Checking…, no Retry")
+        self.assertEqual(press(60, 3)["sub"], "Checking…", "an older try is not the answer")
+        self.assertEqual(press(2, 3), {"line": "Can't reach github.example.com · VPN or network?",
+                                       "sub": "still can't reach it · 11:59", "retry": True}, "red after the press")
+        self.assertEqual(press(None, 31)["sub"], "still can't reach it · 11:59", "no answer in 30 s: the press's time")
+        self.assertIsNone(page.js("facts({fetchedAt: iso(20), repos: [{name: 'a'}]}, {pressedAt: at - 3000})"), "green: no cover")
         self.assertEqual(page.js("facts({repos: [{error: 'boom'}]}, {})"),
                          {"line": "The check could not read GitHub", "sub": "checked again at the next check · no cards read yet",
                           "retry": True})

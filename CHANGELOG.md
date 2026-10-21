@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Retry on the "Can't reach GitHub" cover shows it is checking
+
+- **Fixed** Pressing Retry on the "Can't reach GitHub" cover now shows "Checking…" with the spinner at once, and
+  hides the button. Before, nothing changed on the page.
+- **Fixed** A red answer says "still can't reach it" with the time of that health check, and shows Retry again. With
+  no answer in 30 seconds, it says the same with the time of the press. A green answer closes the cover when the
+  cards come.
+
 ## v1.227.4 · 2026-10-21
 
 ### Fixed a short pause before a sleep showing as a long outage

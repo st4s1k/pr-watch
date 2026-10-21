@@ -686,7 +686,8 @@ def series(now):
     with x in % of the week's time from its start (Monday to Monday) and y in % of the week used: the week's course
     (course(), the one the gate walks); "builds": the same for the runners' own sessions (builds.py; the maintainer,
     2026-10-14: "will builds still happen the whole week alongside with my work?"), at the same x; "prwatch": what PR
-    Watch's sessions used so far, in %; "from": where the pace line starts (a refill, else 0); "opens": where the
+    Watch's sessions used, the same course (its last point is the week's total of theirs; your own sessions are the
+    week less builds less PR Watch at each point); "from": where the pace line starts (a refill, else 0); "opens": where the
     week's last 12 h start; "days": each day's name from the start; "start": when the week started (ISO), for the Day
     view's hours}. None with no numbers."""
     rows = load_all(now - timedelta(days=7))          # as the plain run each minute, so the cache keeps the same files
@@ -701,8 +702,9 @@ def series(now):
     points = [[x(at), round(y, 2)] for at, y in course(rows, used, begin, now)]
     mine, theirs = builds.parts(rows, ROOT, builds.runner_ids(paths.SESSIONS, begin))
     own = builds.share(mine, rows, used, begin, now)  # course() scales by its rows: the builds' share keeps the week's
+    other = builds.share(theirs, rows, used, begin, now)
     return {"points": points, "builds": [[x(at), round(y, 2)] for at, y in course(mine, own, begin, now)],
-            "prwatch": round(builds.share(theirs, rows, used, begin, now), 2), "from": x(begin),
+            "prwatch": [[x(at), round(y, 2)] for at, y in course(theirs, other, begin, now)], "from": x(begin),
             "opens": x(week_reset - timedelta(hours=FREE_HOURS)),
             "days": [f"{(start + timedelta(days=d)).astimezone():%a}" for d in range(7)], "start": start.isoformat()}
 

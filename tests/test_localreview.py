@@ -368,7 +368,7 @@ class ReadsTheDiffSentWithTheReply(Base):
     def test_the_diff_a_reply_sent_is_read_as_sent(self):
         self.send_the_fix()
         text = self.read_and_answer()
-        self.assertIn("api #199: the local work is the diff sent with the reply by API-12 at 2026-10-09T22:04:00Z "
+        self.assertIn("api #199: the local work is the diff sent with the reply by API-12 at 2026-10-09T22:04:00Z for f1 "
                       f"(branch feature/retry), against {self.head[:7]}, the head reviewed. Read only.", text)
         self.assertNotIn(os.path.realpath(self.clone), text, "no folder looked at")
         self.assertIn("+for _ in range(3): retry()", text)
@@ -377,6 +377,34 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertEqual((local["head"], local["folder"], local["lines"]),
                          (self.head, localreview.SENT, {"src/db.py": [[4, 5]], "src/retry.py": [[42, 42]]}))
         self.assertEqual(self.finding("f1")["mark"], "fixed locally")
+
+    def test_each_fix_sent_since_the_review_is_read_one_diff_per_comment(self):
+        """Seen 2026-10-21: two replies sent a diff each (f1, then f2); the read showed only the newest."""
+        state = self.config["state_dir"]
+        with open(os.path.join(self.copy, "src", "retry.py"), "w") as out:
+            out.write(RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n"))
+        git(self.copy, "add", "src")
+        first = git(self.copy, "diff", "--staged") + "\n"
+        thread.say(state, "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Fixed f1", REVIEWED + timedelta(minutes=1),
+                   who="API-12", diff=first)
+        git(self.copy, "reset", "-q")
+        git(self.copy, "checkout", "--", "src")
+        with open(os.path.join(self.copy, "src", "db.py"), "w") as out:
+            out.write(DB.replace("db line 3\n", "db line 3\nimport contextlib\nimport db\n"))
+        git(self.copy, "add", "src")
+        thread.say(state, "api", 199, thread.YOU, thread.REVIEW, ["f2"], "Fixed f2", REVIEWED + timedelta(minutes=2),
+                   who="API-12", diff=git(self.copy, "diff", "--staged") + "\n")
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn("+for _ in range(3): retry()", text)
+        self.assertIn("+import contextlib", text)
+        self.assertIn("lines changed: src/retry.py 42; src/db.py 4-5", text)
+        self.assertIn("at 2026-10-09T22:04:00Z", text)
+        self.assertIn("at 2026-10-09T22:05:00Z for f2", text)
+        code, text = localreview.read(self.config, "api", 199, "f1")
+        self.assertEqual(code, 0, text)
+        self.assertIn("+for _ in range(3): retry()", text)
+        self.assertNotIn("+import contextlib", text)
 
     def test_a_later_word_reads_the_sessions_worktree_not_the_older_diff(self):
         thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Description fixed",
@@ -464,7 +492,7 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertEqual(self.record()["head"], self.head)
         self.assertNotIn("local", self.record(), "a read counts for one push")
 
-    def test_the_newest_reply_names_what_is_read_a_folder_or_a_diff(self):
+    def test_the_newest_reply_names_the_place_the_record_keeps_a_folder_or_a_diff(self):
         git(self.clone, "checkout", "-q", "feature/retry")
         self.write("src/retry.py", RETRY.replace("retry line 42\n", "for _ in range(5): retry()\n"))
         self.name_the_fix()                               # your clone, with its change
@@ -472,7 +500,7 @@ class ReadsTheDiffSentWithTheReply(Base):
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         self.assertIn("the local work is the diff sent with the reply", text)
-        self.assertNotIn("range(5)", text, "the folder an older reply named is not read")
+        self.assertIn("range(5)", text, "the folder an older reply named is read too")
         self.assertEqual(self.record()["local"]["folder"], localreview.SENT)
         self.at(REVIEWED + timedelta(minutes=2))
         self.name_the_fix(folder=self.clone)              # the newest reply names the folder again
@@ -500,7 +528,7 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertNotIn("not a clone", text)
 
     def test_the_reviews_rules_name_the_fix_the_reply_names(self):
-        self.assertIn("only the fix its newest reply names, the folder it said or the diff it sent",
+        self.assertIn("each fix its replies name, the folder it said or the diff it sent",
                       threadreview.RULES)
         self.assertIn("ask it in your reply where its fix is", threadreview.RULES)
 

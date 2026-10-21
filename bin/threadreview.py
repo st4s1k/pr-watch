@@ -35,7 +35,7 @@ RULES = ("You are the review of {repo} #{pr}: answer questions about your findin
          "pr-watch brings it to that session. {debate} Mark each finding it fixes: {mark} {repo} {pr} <id> "
          "done|\"fixed locally\"|open --why \"<one line>\" (done: a fix you see at a pushed head, with its sha). A fix "
          "made in its checkout and not pushed (it says \"fixed locally\", or auto-fix staged it): read it with {local} "
-         "read {repo} {pr} (only the fix its newest reply names, the folder it said or the diff it sent, against the "
+         "read {repo} {pr} (each fix its replies name, the folder it said or the diff it sent, against the "
          "head you reviewed; it only reads; none named: ask it in your reply where its fix is), answer per finding, "
          "mark each one it fixes \"fixed locally\" (done comes with the push) and each one still open open --why, "
          "raise a new finding only on a line that work changed ({local} "

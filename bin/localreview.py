@@ -5,9 +5,9 @@ before you push them, so you push once. The maintainer: "fix locally until the r
 - read: your session said "fixed locally" (or Auto-fix staged it), and its reply named where the fix is (checked as it
   was sent: bin/fixplace.py): a folder (`reply … --folder`, or the folder a reply that says fixed ran in) or a diff
   (`reply … --diff`); its word that it fixed a teammate's comment (`comment … fixed`) names it the same way, carried in
-  the "fixed locally c<id>" message to the review (bin/teamcarry.py). The review reads only what your session's newest
-  such reply since the review names (sent()), never a folder no reply named: the session that made the fix knows where
-  it is, a guess does not. A folder (check(): a clone or worktree of the PR's repo with that head): against the head it
+  the "fixed locally c<id>" message to the review (bin/teamcarry.py). The review reads only what each
+  such reply of your session since the review names (sent()), never a folder no reply named: the session that made
+  the fix knows where it is, a guess does not. A folder (check(): a clone or worktree of the PR's repo with that head): against the head it
   reviewed, git status, the commits since that head, and the diff, with `git -C <that folder>` and nothing that writes
   (no optional locks: not even the index's stat cache); with another branch checked out, the commits of its copy of the
   PR's branch, moved off that head (`git diff <head> refs/heads/<branch>`). A diff: read as sent; the read's "folder" is
@@ -28,7 +28,7 @@ before you push them, so you push once. The maintainer: "fix locally until the r
   your session for is noted on the card too (bin/pushseen.py). Any other push drops the read and is reviewed again,
   as always, unless it only rebased the PR (bin/selfcarry.py's carried(): the review moves with it).
 
-    localreview.py read <repo> <pr>
+    localreview.py read <repo> <pr> [<id>]
     localreview.py add <repo> <pr> <file> <line> "<problem>" ["<fix>"]
 """
 import hashlib
@@ -170,11 +170,11 @@ def check(config, folder, repo_name, review, head_name=REVIEWED):
 
 
 def sent(config, repo_name, number, review):
-    """Your session's newest reply to the review that named where its fix is: a diff (`reply … --diff`) or a folder
-    (`reply … --folder`, or the folder a reply that says fixed ran in: bin/fixplace.py), or the "fixed locally c<id>"
-    message of a comment it said fixed (`comment … fixed`, the same way: bin/teamcarry.py), since the review came to its
-    head (its "reviewedAt", or a carry's "at" since: a fix pushed is in that head); None for none. A word on a failing
-    check goes to no review: never this."""
+    """Each reply of your session to the review that named where its fix is, oldest first: a diff (`reply … --diff`) or
+    a folder (`reply … --folder`, or the folder a reply that says fixed ran in: bin/fixplace.py), or the "fixed locally
+    c<id>" message of a comment it said fixed (`comment … fixed`, the same way: bin/teamcarry.py), since the review came
+    to its head (its "reviewedAt", or a carry's "at" since: a fix pushed is in that head); [] for none. A folder named
+    twice is read once, by its newest reply. A word on a failing check goes to no review: never this."""
     since = max(str(review.get("reviewedAt") or ""), str((review.get("carried") or {}).get("at") or ""))
     words = [message for message in thread.of(config["state_dir"], repo_name, number).get("log") or []
              if message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
@@ -185,8 +185,10 @@ def sent(config, repo_name, number, review):
         import devhands                                  # here: its import is heavy
         tree = devhands.worktree_path(config, repo_name, number)
         if os.path.isdir(tree):
-            return dict(words[-1], folder=tree, diff=None)
-    return replies[-1] if replies else None
+            return [dict(words[-1], folder=tree, diff=None)]
+    return [message for index, message in enumerate(replies)
+            if message.get("diff") or not any(later.get("folder") == message["folder"] and not later.get("diff")
+                                              for later in replies[index + 1:])]
 
 
 def in_folder(pr, folder, ref, head, branch):
@@ -209,8 +211,8 @@ def in_folder(pr, folder, ref, head, branch):
 def from_reply(pr, message, head, branch):
     """(the read's first lines, its diff's title, where the rest is when it is cut) of the diff your session sent with
     its reply (sent())."""
-    return ([f"{pr}: the local work is {SENT} by {message.get('who') or 'your session'} at {message.get('at')} "
-             f"(branch {branch}), against {head[:7]}, the head reviewed. Read only."],
+    return ([f"{pr}: the local work is {SENT} by {message.get('who') or 'your session'} at {message.get('at')}"
+             f"{' for ' + ', '.join(message['ids']) if message.get('ids') else ''} (branch {branch}), against {head[:7]}, the head reviewed. Read only."],
             f"{SENT} at {message.get('at')}", "the rest is not shown")
 
 
@@ -228,19 +230,33 @@ def in_place(config, repo_name, pr, review, message):
     return (folder, diff, *in_folder(pr, folder, ref, head, branch)), said
 
 
-def read(config, repo_name, number):
+def read(config, repo_name, number, only=""):
     """`localreview.py read`: (exit code, what the review reads) of your local work on the PR, against the head it
-    reviewed: only the fix your session's newest reply names (sent()), in its folder (check()) or its diff, never a
-    folder no reply named; keeps the work's patch id, its changed lines and where it was read in the record."""
+    reviewed: each fix your session's replies name (sent()), one diff per reply, in its folder (check()) or its diff, never a
+    folder no reply named; with `only` (a comment or finding id): just the replies that name it; keeps the work's patch id, its changed lines and where it was read in the record."""
     review = selfreview.read(config, repo_name, number) or {}
     if not review.get("head"):
         return 1, f"{repo_name} #{number}: no private review to read the local work against"
-    pr, head, message = f"{repo_name} #{number}", review["head"], sent(config, repo_name, number, review)
-    place, looked = in_place(config, repo_name, pr, review, message) if message else (None, UNNAMED)
-    if not place:
+    pr, head, messages = f"{repo_name} #{number}", review["head"], [
+        message for message in sent(config, repo_name, number, review) if not only or only in message.get("ids", [])]
+    places, skipped, looked = [], [], UNNAMED
+    for message in messages:
+        place, looked = in_place(config, repo_name, pr, review, message)
+        if place:
+            places.append(place)
+        else:
+            skipped.append(looked)
+    if not places:
         return 1, f"{pr}: the local work was not read: {looked}. {ASK}"
-    folder, diff, said, title, rest = place
-    patch, lines = patch_id(HERE if folder == SENT else folder, diff), difflines.changed(diff)
+    folder = places[-1][0]
+    per_place = [difflines.changed(place[1]) for place in places]
+    # a later diff over a file an earlier one changed is the whole change so far (`git diff --staged` is): the earlier
+    # one is shown but not counted twice, or the patch id never matches the push's
+    kept_parts = [index for index, found in enumerate(per_place)
+                  if not any(found.keys() & later.keys() for later in per_place[index + 1:])]
+    diff = "".join(places[index][1] for index in kept_parts)
+    patch = patch_id(HERE if folder == SENT else folder, diff)
+    lines = {name: found for index in kept_parts for name, found in per_place[index].items()}
     path = selfreview.record_path(config, repo_name, number)
     with locked(path):
         kept = selfreview.read(config, repo_name, number) or {}
@@ -254,10 +270,12 @@ def read(config, repo_name, number):
         prwatch.write_json(path, kept)
     spans = "; ".join(f"{name} " + ", ".join(f"{a}-{b}" if b > a else str(a) for a, b in found)
                       for name, found in lines.items())
+    shown = [line for _, part, said, title, rest in places
+             for line in said + [f"diff ({title}):", part[:SHOWN].rstrip()]
+             + ([f"… cut at {SHOWN} characters: {rest}"] if len(part) > SHOWN else [])]
     return 0, "\n".join(
-        said
-        + ([f"lines changed: {spans}", f"diff ({title}):", diff[:SHOWN].rstrip()]
-           + ([f"… cut at {SHOWN} characters: {rest}"] if len(diff) > SHOWN else [])
+        [f"not read: {why}" for why in skipped]
+        + ([f"lines changed: {spans}"] + shown
            + [f"kept: patch {patch[:12]}. A push of exactly this change needs no new review once each open finding "
               "has your answer from this read: mark each one it fixes \"fixed locally\", each one still open "
               "open --why; a new finding only on a line changed here."]
@@ -375,8 +393,8 @@ def news(config, repo, number, head, text=None):
 
 def main():
     args = sys.argv[1:]
-    if len(args) == 3 and args[0] == "read" and args[2].isdigit():
-        code, text = read(prwatch.load(), args[1], int(args[2]))
+    if len(args) in (3, 4) and args[0] == "read" and args[2].isdigit():
+        code, text = read(prwatch.load(), args[1], int(args[2]), *args[3:])
         print(text)
         sys.exit(code)
     if len(args) in (6, 7) and args[0] == "add" and args[2].isdigit() and args[4].isdigit():

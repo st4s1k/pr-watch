@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the local read showing only the newest fix
+
+- **Fixed** The private review now reads every fix your session sent since the review, not only the newest one.
+  Before, two comments fixed seconds apart showed the review only the second diff.
+- **Changed** `localreview.py read <repo> <pr> [<id>]` shows one diff per reply, each with its comment id. With an id
+  it shows only the replies that name it.
+
 ## v1.220.1 · 2026-10-21
 
 ### An opened item wraps inside its card, and a handed conflict lists its files as names

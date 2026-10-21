@@ -1,0 +1,56 @@
+/* A running ticket's group on My PRs as a card (ui/groupcard/groupcard.js): on the band's surface, flat: no shadow, no
+   coloured edge, no pill. Values as they are in mockups/ticket-card4 (extra.css: .k-t, .k-sub, .k-say, .k-rail, .k-row,
+   .k-bot). The amber and blue lean toward the text as the groups' own words (ui/ticketgroups/). The reset in .tgcard is
+   for My tickets' .tgroup (its sprint heading: padding, bold, 13px), which this section also carries. Loads with My
+   tickets' part. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .tgcard { margin: 6px var(--pad) 0; padding: 0 0 18px; font-size: 15px; font-weight: 400; color: var(--text); border-radius: 12px;
+    background: color-mix(in srgb, var(--text) 4%, transparent); container-type: inline-size; }
+  .tgcard::before { content: none !important; }
+  .tgcard .tghead { padding: 20px 22px 0; }
+  .tgcard .tgtitle { font-size: 17px; font-family: var(--font-title, inherit); }
+  .tgcard .tglink { font-size: 15px; font-weight: 500; }
+  .tgcard .tgsay { margin: 16px 0 0; font-size: 15.5px; line-height: 1.5; color: var(--text); }
+  .tgcard span { font-weight: inherit; }
+  .tgcard .tgown { color: var(--muted); font-weight: 400; }
+  .tgcard .tgown.you { color: color-mix(in srgb, var(--amber) 62%, var(--text)); font-weight: 600; }
+  .tgcard .tgown.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); font-weight: 600; }
+  .tgmeta { margin-top: 2px; font-size: 14.5px; color: var(--muted); }
+  .tgmeta b { font-weight: 600; color: var(--text); }
+  .tgmeta .tgcount { margin: 0; font-size: inherit; }
+  .tgcard .tgword { margin-left: auto; font-size: 15px; font-weight: 650; white-space: nowrap; color: var(--muted); }
+  .tgword.you { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
+  .tgword.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }
+  .tgdim { color: var(--muted); }
+  .tgcard span.tgdim { font-weight: 400; }
+  .tgrail { display: grid; grid-template-columns: repeat(5, 1fr); margin: 16px 22px 0; padding: 16px 8px 14px; list-style: none; border-radius: 12px;
+    background: color-mix(in srgb, var(--text) 3.5%, transparent); }
+  .tgrail li { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; padding-top: 24px; font-size: 14.5px; font-weight: 650; color: var(--muted); }
+  .tgrail li small { min-height: 1em; font-size: 13px; font-weight: 400; color: var(--muted); }
+  .tgrail li i { position: absolute; top: 0; left: 50%; width: 18px; height: 18px; margin-left: -9px; border-radius: 50%; z-index: 1;
+    background: color-mix(in srgb, var(--text) 18%, transparent); }
+  .tgrail li::before { content: ""; position: absolute; top: 7.5px; left: -50%; width: 100%; height: 3px; background: color-mix(in srgb, var(--text) 14%, transparent); }
+  .tgrail li:first-child::before { content: none; }
+  .tgrail li.done::before, .tgrail li.done i { background: var(--green); }
+  .tgrail li.done, .tgrail li.now { color: var(--title); }
+  .tgrail li.now.you i { background: var(--amber); box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 28%, transparent); }
+  .tgrail li.now.run i { background: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 28%, transparent); }
+  .tgrail li.now.you small { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
+  .tgrail li.now.run small { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }
+  .tgrow { display: grid; grid-template-columns: 96px 1fr; gap: 16px; margin: 0 22px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 15px; }
+  .tgrow > b { padding-top: 1px; font-size: 14.5px; font-weight: 600; color: var(--muted); }
+  .tgrow > div { min-width: 0; }
+  .tgrow.tgprs { border-top: 0; }
+  .tgprs-in { margin: 0 calc(-1 * var(--pad)); }   /* the cards' own side padding lines their text up with the rows' */
+  .tgcard .tgchat { padding: 0; }
+  .tgcard .tgchat-k { display: none; }
+  .tgcard .tgchat-row { padding: 0 0 4px; }
+  .tgrow:not(.tgprs) .unfold { color: var(--muted); font-size: 14px; }
+  .tgbot { display: flex; align-items: center; gap: 22px; margin: 2px 22px 0; }
+  .tgbot .tglink, .tgbot button.small { padding: 0; border: 0; background: none; box-shadow: none; font-size: 15px; font-weight: 650; color: var(--blue); }   /* links, as the mockup's */
+  .tgbot .tglink:hover, .tgbot button.small:hover { text-decoration: underline; background: none; }
+  .tgbot button.tgstop { margin-left: auto; color: color-mix(in srgb, var(--red) 62%, var(--text)); }
+  @container (max-width: 480px) {
+    .tgrow { grid-template-columns: 1fr; gap: 4px; }
+  }
+}

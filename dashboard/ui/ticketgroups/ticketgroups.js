@@ -7,9 +7,9 @@
 // any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
 // subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
 // are the last group, "No ticket". Under each ticket's title line is the placeholder of its chat (ui/ticketchat/). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
-// bin/tickets/groups.py's {key: {key, story, title, url, card, running}} (GET /api/tickets/groups), read by
+// bin/tickets/groups.py's {key: {key, story, title, url, card, running, version}} (GET /api/tickets/groups), read by
 // ui/tickettab/. Each group is a block with the id "ticket-<KEY>" ("#my-prs/ticket/<KEY>" lights it: ui/cardfocus/).
-// The page's esc.
+// A ticket whose session runs is a card instead (ui/groupcard/): its PRs are its row. The page's esc.
 const ticketGroups = (() => {
   const TONES = {you: "you", run: "run"};               // card.py's whose move: amber yours, blue its
   const prs = count => count ? `${count} ${count === 1 ? "PR" : "PRs"}` : "No PR yet";
@@ -55,8 +55,10 @@ const ticketGroups = (() => {
     return own.map(card).join("") + [...g.subs].map(([key, xs]) => sub(key, xs, tickets, card)).join("");
   }
 
-  function group(g, tickets, card) {
+  function group(g, tickets, card, local) {
     const info = tickets[g.key] || {key: g.key, title: "", url: "#"};
+    if (info.running && info.card) return groupCard.html(g, info, {say: sentence(g, info), prs: body(g, tickets, card),
+      count: prs(g.xs.length), jira: link(info.url, g.key), local});   // its session runs: a card (ui/groupcard/)
     const title = info.title ? `<b>[${esc(g.key)}] ${esc(info.title)}</b>` : `<b>${esc(g.key)}</b>`;
     return `<section class="tgroup" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}"><div class="tghead"><div class="tgtitle">${
       title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length)}</span></div>${sentence(g, info)}</div><div class="tgchat" data-chat="${esc(g.key)}"${
@@ -66,10 +68,11 @@ const ticketGroups = (() => {
   const noTicket = (g, card) => `<section class="tgroup" id="ticket-none" data-ticket=""><div class="tghead"><div class="tgtitle"><b>No ticket</b><span class="tgcount">${
     prs(g.xs.length)}</span></div></div>${g.xs.map(card).join("")}</section>`;
 
-  // shown: the page's [{pr, s}] in its order; tickets: GET /api/tickets/groups' "tickets"; card(x): one PR's card (HTML)
-  function html(shown, tickets, card) {
+  // shown: the page's [{pr, s}] in its order; tickets: GET /api/tickets/groups' "tickets"; card(x): one PR's card (HTML);
+  // local: the page runs on the Mac (a card's Open terminal)
+  function html(shown, tickets, card, local) {
     const {found, none} = gather(shown, tickets);
-    return placed(found, tickets).map(g => group(g, tickets, card)).join("") + (none.xs.length ? noTicket(none, card) : "");
+    return placed(found, tickets).map(g => group(g, tickets, card, local)).join("") + (none.xs.length ? noTicket(none, card) : "");
   }
 
   const ex = (number, ticket, s = {}) => ({pr: {repo: "api", number, ticket, title: `Change ${number}`},
@@ -78,6 +81,11 @@ const ticketGroups = (() => {
   const info = (key, title, more = {}) => Object.assign({key, story: key, title, url: `https://acme.example/browse/${key}`, card: null, running: false}, more);
   const card = (say, owner, tone) => ({say, owner, tone, steps: []});
   const ASKS = card("It asks you one question before it builds.", "Yours to answer.", "you");
+  const rail = (at, tone, words) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name, state: n < at ? "done" : n === at ? tone : "",
+    words: words[n] || ""}));
+  const running = (more, steps) => info("API-9", "Retention: keep 90 days", {running: true, card: Object.assign({word: "PR Watch works", repo: {name: "payments"},
+    prs: {full: true}, steps, criteria: [{text: "Partitions older than 90 days are dropped", status: "done"},
+    {text: "A locked partition is tried again", status: ""}], empty: "", dialog: null, term: true, stop: true}, more)});
   const STATES = {
     "a ticket with two PRs": {shown: [ex(11, "API-7", {word: "2 findings", colour: "amber", needs: true}), ex(12, "API-7")],
       tickets: {"API-7": info("API-7", "Void a market")}},
@@ -86,8 +94,12 @@ const ticketGroups = (() => {
         "API-5": info("API-5", "Void a market")}},
     "a session without a PR": {shown: [ex(31, "API-7", {word: "2 findings", colour: "amber", needs: true})],
       tickets: {"API-7": info("API-7", "Void a market"), "API-6": info("API-6", "Close the payment check", {running: true, card: ASKS})}},
+    "a ticket card that asks you": {shown: [], tickets: {"API-9": running({say: "It asks you one question before it builds.",
+      owner: "Yours to answer.", tone: "you", word: "Waits for you"}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
+    "a ticket card with two PRs": {shown: [ex(11, "API-9"), ex(12, "API-9")], tickets: {"API-9": running({say: "Both PRs are open.",
+      owner: "Its move.", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "no ticket": {shown: [ex(41, "API-7"), ex(42, "")], tickets: {"API-7": info("API-7", "Void a market")}},
   };
-  const draw = (el, {shown, tickets}) => { el.innerHTML = html(shown, tickets, fakeCard); };
-  return Object.assign(part("ticketgroups", {draw, frame: "band mine ticketgroups-frame", states: STATES}), {html});
+  const draw = (el, {shown, tickets}) => { el.innerHTML = html(shown, tickets, fakeCard, true); };
+  return Object.assign(part("ticketgroups", {draw, frame: "band mine ticketgroups-frame", states: STATES}), {html, bind: groupCard.bind});
 })();

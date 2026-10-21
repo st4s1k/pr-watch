@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the message to an idle ticket session breaking after every check
+
+- **Fixed** PR Watch's ticket session, idle with its steps open, is now told to go on. Each check failed before with
+  "unsupported operand type(s) for -: 'str' and 'datetime.timedelta'". `bin/ticketgoon.py` took the check's time as
+  text. It now reads it as a date.
+
 ## v1.227.5 · 2026-10-21
 
 ### Retry on the "Can't reach GitHub" cover shows it is checking

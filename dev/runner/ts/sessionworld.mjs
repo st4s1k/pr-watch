@@ -55,7 +55,7 @@ export function sessionWorld(given, dir, got) {
     write: (path, text) => writeFileSync(path, text),
     read: readText,
     claude: (answer, label, args) => runClaude(f, dir, answer, label, args),
-    usage: (since) => python(join(f.t, 'usage', 'usage.py'), '--since', since).out,
+    usage: (sids) => sids.length ? python(join(f.t, 'usage', 'usage.py'), '--session', ...sids).out : '0.00 M units (0 replies)',
   }
 }
 

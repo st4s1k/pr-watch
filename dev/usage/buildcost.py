@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """buildcost.py [since]: each runner build session's own time and cost, for comparing builds (the workflows trial,
-2026-10-07: the maintainer, "keep an eye on those workflows, tell me how they perform"). Never queue.log's "M units
-since": that counts every session on the Mac at once. A build's own cost is its transcript
+2026-10-07: the maintainer, "keep an eye on those workflows, tell me how they perform"). The same figure queue.log
+prints per session (usage.py --session). A build's own cost is its transcript
 (Claude Code's folder of the clone's sessions, ~/.claude/projects/<the clone's path>/<sid>.jsonl, the sid in
 sessions/<answer>.sid) plus its
 subagents' and workflow agents' (<sid>/**/*.jsonl), in usage.py's units; its time from its first reply to its last.

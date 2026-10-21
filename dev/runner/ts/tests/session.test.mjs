@@ -15,7 +15,7 @@ import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
 import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
-  offline, resultOf, session, settingsOf, sinceOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
+  offline, resultOf, session, settingsOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
 import { asked } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
 
@@ -44,7 +44,7 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
       files.set(answer + '.sid', run.sid ?? '')
       if (run.model) files.set(answer + '.model', run.model + '\n')     // live.py: the model Claude Code started on
     },
-    usage: (since) => `$0.42 since ${since}`,
+    usage: (sids) => `$0.42 of [${sids}]`,
     stopped: () => '',
     paused,
     came: () => false,
@@ -65,7 +65,7 @@ test("a session runs on its lane's settings and says its result, its cost and wh
     '--effort', 'max', '--output-format', 'stream-json', '--verbose', '--disallowedTools', NO_WAKEUPS, '--settings', GUARD])
   assert.equal(w.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
-  assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 since 2026-10-07T10:41:00Z · opus · max · workflows off'])
+  assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 of [] · opus · max · workflows off'])
   assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false,
     limitWait: NO_RESET, model: 'opus', stopped: false })
 })
@@ -235,7 +235,6 @@ test('its result is the last READY, WAITING, FAILED or PARKED line; its end, lin
   assert.equal(resultOf('**PARKED the look is not settled**'), 'PARKED the look is not settled')
   assert.equal(endLines({ result: 'READY a b', answer: '/a.txt', limited: false, offline: false }), '/a.txt\nREADY a b\n\n')
   assert.equal(endLines({ result: '', answer: '/a.txt', limited: true, offline: true }), '/a.txt\n\nlimited offline\n')
-  assert.equal(sinceOf(new Date(Date.UTC(2026, 9, 7, 8, 5, 9, 999))), '2026-10-07T08:05:09Z')
 })
 
 test('each runner prompt starts with charter.md, then its task and the screen rule; one cut off is not told it again', async () => {

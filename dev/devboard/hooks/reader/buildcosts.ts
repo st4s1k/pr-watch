@@ -1,7 +1,7 @@
 // What each build that finished cost on its own, with its item's size and kind: what a queued item is expected to
 // cost (expected.ts). The three runners' build sessions (sessions/<time>-build.txt, the lane on its .how's second
-// line), each one's transcript and its agents' logs in usage.py's units: usage/buildcost.py's way, never queue.log's
-// "M units since" (that counts every session on the Mac at once). The size and kind from WORK.md or work.md as the
+// line), each one's transcript and its agents' logs in usage.py's units: usage/buildcost.py's way, the same figure
+// queue.log prints per session (usage.py --session). The size and kind from WORK.md or work.md as the
 // build found it (git history). A build is read once, when its answer says READY, and kept in state/.build-costs.json
 // with the newest KEPT; a long log takes a few reads, so a read takes at most NEW of them. How long each took: from its
 // answer file's name (when its session started) to the answer's last write (when it said READY). A build that follows

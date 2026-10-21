@@ -19,7 +19,8 @@
                               would pass 100 %. auto (workday.py: the maintainer's learned work day) as rate, its
                               rate what is left after the work day × the work days left, evenly to the reset, and the
                               week plus them held under 100 % less that; no override, no last-12-h exemption
-    usage.py --since ISO      units since a moment (a build's cost: run before, then with --since)
+    usage.py --since ISO      all use on this Mac since a moment, every session (not one build's cost)
+    usage.py --session SID..  units of those sessions alone: <sid>.jsonl and <sid>/**/*.jsonl (queue.log's cost)
     usage.py --series         the week every 15 minutes, for the dev board's chart in Ghostty (JSON, series() below),
                               the builds' own use beside it (builds.py: the runners' sessions)
     usage.py --calibrate W F WEEK_RESET WINDOW_RESET   what /usage says now: W % of the week, F % of the 5 h
@@ -111,6 +112,19 @@ def load_all(since):
         json.dump(fresh, out)
     os.replace(tmp, CACHE)
     return [row for row in rows if row[0] >= since]
+
+
+def session_rows(sids):
+    """The replies of these sessions only: each one's log and its agents' logs, in any project folder."""
+    rows = []
+    for sid in sids:
+        if not re.fullmatch(r"[0-9A-Za-z-]+", sid):
+            continue
+        found = glob.glob(os.path.join(ROOT, "*", sid + ".jsonl"))
+        found += glob.glob(os.path.join(ROOT, "*", sid, "**", "*.jsonl"), recursive=True)
+        for path in found:
+            rows += [(parse(t), u, o, path) for t, u, o in replies(path)]
+    return rows
 
 
 def parse(text):                                     # None stays None: no 5 h window open has no reset time
@@ -761,6 +775,10 @@ def main(argv):
                              f"{g['opens'].astimezone():%a %H:%M}. Small fixes can go on; the maintainer lifts it for "
                              f"today with: date +%Y-%m-%d > {override}\n")
             sys.exit(2)
+        return
+    if argv[:1] == ["--session"]:
+        rows = session_rows(argv[1:])
+        print(f"{sum(r[1] for r in rows) / 1e6:.2f} M units ({len(rows)} replies)")
         return
     if argv[:1] == ["--since"]:
         start = parse(argv[1])

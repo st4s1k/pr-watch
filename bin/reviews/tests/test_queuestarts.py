@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
-from reviews import api, ready, startstep  # noqa: E402
+from reviews import api, ready, startstep, usagehold  # noqa: E402
 from kit import Kit  # noqa: E402
 from reviews.tests.test_sessionfiles import Top  # noqa: E402
 from shortpasses import api as shortpasses, shortpass  # noqa: E402
@@ -100,6 +100,26 @@ class QueueAndStarts(unittest.TestCase):
         start.assert_not_called()
         self.assertEqual(top.called("plan_holds"), [(self.config, NOW)])
         self.assertEqual(top.called("settle_reopened"), [], "no tmux: no window's turn")
+
+    def test_a_pass_a_usage_limit_holds_stays_in_line_says_why_and_lets_the_next_start(self):
+        held = {"limit": "week budget", "until": "2026-10-15T20:00:00Z"}
+        first = {"repo": "api", "pr": 7, "why": "auto"}
+        top = self.top(pass_kind="full", usage_held=lambda config, kind, now: held, private_kind=None,
+                       private_review=None, pr_key=lambda name, number: f"{name}#{number}", queue_of="prs", at_once=2, not_started=[],
+                       start_round=lambda *given: mock.Mock(end=lambda: []))
+        with mock.patch.object(startstep.startpick, "take_next", side_effect=[(API, first), None]) as take, \
+                mock.patch.object(startstep.folders, "checkout") as checkout:
+            startstep.start_next(top, self.config, {}, NOW)
+        checkout.assert_not_called()
+        self.assertEqual(top.called("usage_held"), [(self.config, "full", NOW)])
+        self.assertEqual(take.call_args_list[1].kwargs["skip"], {"api#7"}, "the next pick leaves it out")
+        self.assertEqual(usagehold.of(self.config, "api#7", NOW), {"usageWait": held})
+        self.assertEqual(usagehold.of(self.config, "api#7", NOW.replace(day=16)), {}, "its time is over")
+        top.answers["usage_held"] = lambda config, kind, now: None
+        with mock.patch.object(startstep.startpick, "take_next", side_effect=[(API, first), None]), \
+                mock.patch.object(startstep.folders, "checkout", side_effect=RuntimeError("it started")):
+            startstep.start_next(top, self.config, {}, NOW)
+        self.assertEqual(usagehold.of(self.config, "api#7", NOW), {}, "no limit holds it now: the note goes")
 
     def test_a_stopped_pass_takes_its_lock_off_through_the_top(self):
         record = {"repo": "api", "pr": 7, "name": "pr-watch-api-7", "session": "s-7"}

@@ -26,6 +26,7 @@ shipped is in `CHANGELOG.md`.
   checks" is the rule word for word, about 490 strings against about 24 collisions, and GitHub's own "checks" stay
   one click away. A second debate on the button: words 11, ↻ and words 9, ↻ 4, ▶ 0.
 - **Automatic review has no default limits.** No daily limit and no size limit unless the user sets one in Settings.
+  The Usage tab's limits (below) start only with the read: no read, no limit.
   Why: the maintainer (2026-10-03): "no limit on reviews, that's what manual is here for I guess, I don't want to
   grapple now with UX of making limits default, and what values and maybe even off by default, too much for now".
 - **Everything from the dashboard.** A feature that sends the user to a terminal, another app or a hand-opened Claude
@@ -354,7 +355,8 @@ shipped is in `CHANGELOG.md`.
 - **What you press runs now; the working hours only pace what runs on its own.** Review now, Check now, Approve,
   Power on, Stop, Close and Update are never held or put off by the working hours; the hours pace
   only automatic work (passes from events, notifications, the slow after-hours check). A limit that does apply to a
-  press says so at once on the card, with its reason; never a silent "starts at 08:00".
+  press says so at once on the card, with its reason; never a silent "starts at 08:00". Review now and Build it wait
+  for the Usage tab's limits too (below), and say which limit holds them and until when.
   Why: the maintainer: "so I'm a hostage of working hours", then "do you see the problem with working hours having
   the last say?" (Review now queued a pass "at 08:00" for a PR already approved at its head).
 - **Review now is always there and runs a full review, on others' PRs and on yours.** Every PR card (each repo's
@@ -3614,8 +3616,29 @@ shipped is in `CHANGELOG.md`.
   the plan's last reset over the units one % costs on this Mac, learned from every reading of 10 % or more
   (`usage/perpoint.json`); with the read off the tab shows PR Watch's passes and units of the last 7 days only. The
   switch's help is one sentence, so its consent line is never behind More. The page grows about 3.7 KB (the component, the
-  tour's stop): `dashboard_bytes` raised. Part 2 (the limits, the room rule, Review now waiting) is queued; "Automatic
-  review has no default limits" and "What you press runs now" stay as they are until it ships.
+  tour's stop): `dashboard_bytes` raised.
+- **PR Watch's own passes start only within the limits of Settings › Usage (2026-10-21).** The maintainer, 2026-10-13: "I
+  want my fellow users to be able to control how much they want to spend on PR Watch of their usage", "how about
+  configuring % of the session and % of the week separately?" then "yes", "yes, a user might want to continue the work
+  manually in their own session", and "disable that fit check when resume is on". The grid "PR Watch may use" (5-hour
+  window and week: No limit, 5, 10, 20, 30, 50 %) and "Stop PR Watch when I'm at" (window and week: Off, 70, 80, 90 %), in
+  `config.json` `usage.window`, `week`, `stop_window`, `stop_week` (the page saves them as text; `bin/planusage/limits.py`
+  settings() reads numbers), greyed until the read is on. Turning the read on with no limit set picks week 20 %, no 5 h cap,
+  both stops 90 % (the page fills them; `save.done` does it for any other writer). The week's share is a line from 0 at twice
+  the calendar's pace into one day's head start with a rounded corner (`limits.budget_at()`, the 2026-10-20 curve of the dev
+  board's gate); the window's is a plain cap; the stops count the whole plan (your sessions, the web, the phone) and hold
+  also in the week's last 12 hours, the shares do not. A pass of any kind (reviews, private reviews, short passes,
+  Auto-fix, ticket sessions, the review answering your session; never your own sessions) starts only if its use so far,
+  what the running passes still cost (their kind's average less their units so far) and one average pass of its kind
+  (the last 7 days; a kind with no pass takes the average of all) stay under the limit (`bin/planusage/hold.py`, the host's
+  `pass.start` point; the first that holds wins: week stop, 5 h stop, week budget, 5 h window). The resume row under the
+  budget ("resume 18 % · gap [switch] 1 %", `usage.resume`, `usage.gap`; the default gap is what the line climbs in about 8
+  hours) picks the mode: on, passes stop at the line and go on once PR Watch's use is under the line less the gap, no pass
+  cost counted (`usage/held.json`); off, the room check alone. Before the units a % costs are learned, or with the read
+  failed, nothing is held. A held PR stays in line (`background/usageheld.json`), its card says "Waits: week budget ·
+  Tue 23:30"; Build it and a ticket's start say the same and wait; Auto-fix retries at the next check. One notification a
+  day says PR Watch waits (`usage/told.json`); `usage/waits.json` keeps what holds each kind for the tab's head, and
+  `usage/series.json` PR Watch's week use every 15 minutes for its chart.
 - **The check's interval is the only timer for remote state.** Every check reads GitHub and Jira fresh from its own
   round's data; a read or a retry that failed goes again at the next check (`bin/core/checkround.py`: something kept
   before the last check started is due), never on a timer of its own. Reads are batched into GraphQL: your PRs'

@@ -62,6 +62,22 @@ def logged(config):
     return found
 
 
+def kind_key(kind):
+    """The kind a pass counts under: its own when Settings lists it, else OTHER (Auto-fix's, one with no kind)."""
+    return kind if kind in dict(reviews.SESSION_KINDS) else OTHER
+
+
+def open_passes(config):
+    """[(record, log path)] of the passes that run now (sessions.json, no end yet) that have a log here."""
+    found = []
+    for record in files.read_json(os.path.join(config["state_dir"], "background", "sessions.json")).values():
+        path = health.transcript(record["session"]) if isinstance(record, dict) and record.get("session") \
+            and not record.get("passEndedAt") and record.get("startedAt") else None
+        if path:
+            found.append((record, path))
+    return found
+
+
 def used(passes, since):
     """[(row, units)] of `passes` (logged()) whose log has replies since `since` (a stamp)."""
     floor, found = times.moment(since).timestamp(), []
@@ -76,6 +92,11 @@ def used(passes, since):
     return found
 
 
+def units_of(path, since):
+    """The units of the log at `path` from `since` (a stamp) on."""
+    return sessionfile.units_since([path], since)
+
+
 def total(passes, since):
     """The units of all PR Watch's passes since `since`."""
     return sum(units for _, units in used(passes, since))
@@ -87,7 +108,7 @@ def by_kind(passes, since):
     kinds = dict(reviews.SESSION_KINDS)
     rows = {}
     for row, units in used(passes, since):
-        kind = row.get("kind") if row.get("kind") in kinds else OTHER
+        kind = kind_key(row.get("kind"))
         found = rows.setdefault(kind, {"kind": kind, "label": kinds.get(kind, OTHER_LABEL), "passes": 0, "models": [],
                                        "units": 0})
         word = reviews.model_word({"model": row.get("model"), "effort": row.get("effort")}).split(" · ")[0]

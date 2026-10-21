@@ -9,6 +9,7 @@ from __future__ import annotations
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import buildwait, failures, flow, read, situation, start, starts, storywork  # noqa: E402
 
@@ -31,6 +32,8 @@ def build(host: Host, state_dir: str, acts: start.Acts, working: bool) -> None:
             continue
         if not working:
             buildwait.wait(host, state_dir, story, said, working)
+            continue
+        if host.held(config, usagewait.BUILDING, host.clock()):   # a Usage tab limit: the next turn tries again, no failure
             continue
         status, answer = start.build(host, state_dir, acts, key, TOLD, by=BY)
         if status == 200:

@@ -23,7 +23,7 @@ from queuetop import (  # noqa: E402,F401  (QueueTop's parts: the queue's, the s
     switch_reason, mine_off, reviewed_at, private_kind, private_prompt, private_tools, private_flags, owed_lines,
     review_tools, review_flags, spec_sites, pass_kind, job_of, job_finished, kept_place, stop_over, try_again,
     make_folder, record_found, preparing_at, prepared, tidy_clone, every_pr, start_round, not_started, started_again,
-    pr_key, go_on_next, paused, pause_turn, pause_ends, pause_after, plan_holds, plan_turn, take_off_lock, queue_of,
+    pr_key, go_on_next, paused, pause_turn, pause_ends, pause_after, plan_holds, plan_turn, usage_held, take_off_lock, queue_of,
     told_refusals, settle_reopened, keep_timer)
 
 SOURCE, DONE_FILE, QUIET_FILE = refusals.SOURCE, prwatch.DONE_FILE, prwatch.QUIET_FILE

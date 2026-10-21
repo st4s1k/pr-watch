@@ -21,7 +21,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 sys.path.insert(0, TESTS)
-from core import boot, checkround, clock, files, ownmodes, tmux, tools  # noqa: E402
+from core import boot, checkround, clock, files, ownmodes, tmux, tools, usagewait  # noqa: E402
 from tickets import starts  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -304,6 +304,15 @@ class DevStart(Setup):
         with open(selfreview.record_path(self.config, "api", 199), "w") as out:
             json.dump(review, out)
         self.assertEqual((self.due(), self.started), ([], []), "nothing left open")
+
+    def test_a_limit_of_the_usage_tab_holds_the_start_and_it_goes_on_at_the_next_check_once_lifted(self):
+        self.found = [session("main", "/work/api-main")]
+        held = {"limit": "week budget", "until": "2026-10-07T20:00:00Z"}
+        with mock.patch.object(devstart.prwatch.HOST, "held", return_value=held) as asked:
+            self.assertEqual((self.due(), self.started), ([], []))
+        asked.assert_called_once_with(self.config, usagewait.AUTOFIX, T0)
+        self.assertEqual(files.read_json(devstart.path(self.config)), {}, "nothing claimed: the next check asks again")
+        self.assertEqual(self.due(), ["api #199: Auto-fix starts ABC-120's session (nobody was on it)"])
 
     def test_a_start_is_claimed_once_per_ticket(self):
         self.save(200, "feature/ABC-120-docs")                       # the story's own branch: the same ticket

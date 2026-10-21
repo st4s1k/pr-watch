@@ -20,7 +20,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import files, jira, tmux  # noqa: E402
+from core import clock, files, jira, tmux  # noqa: E402
 from guard import api as guard  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
@@ -286,6 +286,22 @@ class Run(unittest.TestCase):
         self.assertIn("Your user's Plan switch on My tickets started it by itself.", text)
         self.assertNotIn("pressed Start", text)
         self.assertIn(ticketstart.PLAN_NOW, text, "it plans, then waits for Build it")
+
+    def test_a_limit_of_the_usage_tab_holds_the_start_and_its_row_says_when_to_press_start_again(self):
+        hands = FakeHands()
+        held = {"limit": "week budget", "until": "2026-10-09T21:30:00Z"}
+        with mock.patch.object(ticketstart.prwatch.HOST, "held", return_value=held) as asked:
+            answer = ticketstart.run(self.config, "ABC-1", T0, hands)
+        self.assertEqual(answer, (False, f"Waits: week budget · {clock.when(held['until'], T0)}"))
+        asked.assert_called_once_with(self.config, reviews.PLANNING, T0)
+        self.assertEqual((self.kept()["state"], self.kept()["error"], hands.launched),
+                         ("failed", answer[1], []))
+        self.hold(dict(HELD, build="2026-10-09T09:00:00Z"))   # from Build it on: the building row's kind
+        held = {"limit": "5 h window", "until": "2026-10-09T12:10:00Z"}
+        with mock.patch.object(ticketstart.prwatch.HOST, "held", return_value=held) as asked:
+            self.assertEqual(ticketstart.run(self.config, "ABC-1", T0, hands),
+                             (False, f"Waits: 5 h window · {clock.when(held['until'], T0)}"))
+        asked.assert_called_once_with(self.config, reviews.BUILDING, T0)
 
     def test_a_start_that_cannot_be_made_is_kept_with_why(self):
         hands = FakeHands(fail="ready", why="the pr-implement skill is not installed")

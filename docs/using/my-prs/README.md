@@ -18,6 +18,21 @@ is greyed and cannot be turned while **Fix** is off; **Merge** does not depend o
 focus it) for what it does on and off, and its default. In a window under 300 px the flow stacks, one step per
 row, its name after its switch; every phone keeps the row.
 
+## Grouped by ticket
+
+Under the flow, your PRs are grouped by ticket. A group has a title line, *"[ABC-12] Void a market"*, the ticket's
+Jira link (*"ABC-12 ↗"*) and, at the right, how many PRs it holds. Under the line comes its state sentence: the first
+card's state word, then **Yours to answer.** (amber) when a card needs you, else **Nothing for you.** The cards are the
+ones below, in their order, so the group that needs you is first. A PR counts under the first ticket key its branch
+or title names.
+
+- A story groups its subtasks' PRs under its one title line. Each subtask is a muted line, *"ABC-13 ↗ · Settle its
+  bets"*, with its PRs' cards under it.
+- A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's sentence and
+  whose move it is, and *"No PR yet"* at the right. One that waits for you comes first; one that works comes after the
+  groups that need you.
+- PRs that name no ticket are the last group, **No ticket**. With no ticket in sight the cards stay one list.
+
 ## A card
 
 - Each PR is a row, as on the other tabs: a muted **›** and its title, then the repo, number and size under it; a

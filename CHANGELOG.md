@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My PRs groups your PRs by ticket
+- **Added** My PRs now groups your PRs by ticket. A group has a title line, the ticket's Jira link and how many PRs it holds, then who must act. A story shows its subtasks' PRs under one line. PRs with no ticket come last, under "No ticket".
+- **Added** A ticket PR Watch works on has its group from Start on, before any PR exists. One that waits for you comes first. The new address `GET /api/tickets/groups` gives the groups.
+- **Changed** The tour has a stop, "Grouped by ticket.", and the My PRs docs page describes the groups.
+
 ## v1.224.4 · 2026-10-21
 
 ### Fixed a session's status comment marking your PRs out of date

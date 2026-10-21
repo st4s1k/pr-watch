@@ -38,6 +38,7 @@ from automerge import api as automerge  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from handed import api as handedchanges  # noqa: E402
 import solveconflict  # noqa: E402
+import ticketfacts  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
 from waits import api as waits  # noqa: E402
@@ -78,6 +79,12 @@ def title_switches(config):
     """My PRs' flow, as the page reads it: Auto review, Enable Auto-fix, Enable Auto-push and Merge."""
     return {"autoFix": {"on": myprs.auto_fix_enabled(config)}, "autoPush": {"on": fixpush.enabled(config)},
             "mineReview": {"on": minereview.on(config)}, "autoMerge": {"on": automerge.on(config)}}
+
+
+def ticket_of(pr):
+    """The ticket a PR names: the first key of its branch, else of its title (bin/ticketfacts.py); None for none. My PRs
+    groups its cards by it."""
+    return next(iter(ticketfacts.named("branch", pr.get("branch")) + ticketfacts.named("title", pr.get("title"))), None)
 
 
 def cards(config, repos, sessions, past):
@@ -153,7 +160,7 @@ def cards(config, repos, sessions, past):
                               settle=pushfixes.top(debates, push, open_on_card(facts, handed_now, conflict)), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),
-                              activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait,
+                              activeAt=recency.last(pr), fromReviewers=reviewers, wait=wait, ticket=ticket_of(pr),
                               handed=handed_now,
                               solve=solve,
                               live=live))

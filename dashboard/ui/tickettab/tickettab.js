@@ -11,9 +11,13 @@
 // the tab reads its answer again (refused: the switch turns back). Each read of the tickets reads a ticket's session's
 // asks for a ticket too (GET /api/newticket/needed); their buttons post to /api/newticket/needed/<open|dismiss>. The page's renderPrs calls place() on every
 // draw.
+// My PRs groups its PRs by ticket with the same part (ui/ticketgroups/): mineCards() draws the cards plain until the
+// groups are read (GET /api/tickets/groups?keys=…: the tickets the PRs name, and each story whose session runs), then
+// fetches the part when there is a group to show, and draws again; the read again at most every minute, and after a press.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let code = null, answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
+  let tickets = null, groupsAt = 0, groupsFor = "", reading = false;   // My PRs' groups: the read, when, for which keys
 
   const load = () => code || (code = api.get("/api/later", {name: "mytickets"}).then(({css, js}) => {
     if (!js) throw new Error("no part");
@@ -46,6 +50,7 @@ const ticketTab = (() => {
     const version = ((answer || {}).versions || {})[key] || "0.0";
     const got = await api.post(`/api/tickets/${which}`, Object.assign({key, version}, more));
     if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
+    groupsAt = 0;
     return got;
   }
 
@@ -81,7 +86,25 @@ const ticketTab = (() => {
     return true;
   }
 
-  const stale = () => { askedAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again
+  function readGroups(keys) {                           // the groups of those tickets, kept; drawn again when they changed
+    const asked = keys.join(",");
+    if (reading || (asked === groupsFor && Date.now() - groupsAt < AGAIN)) return;
+    reading = true; groupsFor = asked; groupsAt = Date.now();
+    api.get("/api/tickets/groups", {keys: asked}).then(got => {
+      const next = got && got.tickets;
+      if (!next || JSON.stringify(next) === JSON.stringify(tickets)) return;
+      tickets = next;
+      return (Object.keys(next).length ? load() : Promise.resolve()).then(renderPrs);
+    }).catch(() => { groupsAt = 0; }).finally(() => { reading = false; });
+  }
 
-  return {KEY, HASH, place, stale};
+  function mineCards(shown, card) {                     // My PRs' cards, grouped by ticket once there is a group to show
+    readGroups([...new Set(shown.map(x => x.pr.ticket).filter(Boolean))]);
+    return typeof ticketGroups !== "undefined" && tickets && Object.keys(tickets).length ? ticketGroups.html(shown, tickets, card)
+      : shown.map(card).join("");
+  }
+
+  const stale = () => { askedAt = 0; groupsAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again
+
+  return {KEY, HASH, place, stale, mineCards};
 })();

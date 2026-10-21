@@ -1092,6 +1092,83 @@ class Pages(unittest.TestCase):
                          ["2", "2 need you"], "one finding and one behind main: both count, in the badge too")
         self.assertEqual(page.errors(), [])
 
+    def groups_page(self, prs, tickets):
+        """My PRs drawn from `prs` (each {number, ticket, findings}: a PR of yours that names that ticket, with that many
+        open findings) and the groups the server would give for them (`tickets`), a read of GET /api/tickets/groups
+        held to those; the group the page draws, once the part is in."""
+        page = self.page(self.url + "#my-prs", ready="!!document.querySelector('.minecard')")
+        page.js("""((tickets, specs) => { const plain = api.get; api.get = (path, q) => path === '/api/tickets/groups'
+            ? Promise.resolve({ok: true, login: true, tickets}) : plain(path, q);
+          const one = state.myPrs[0], at = '2026-09-25T10:00:00Z';
+          state.myPrs = specs.map(spec => Object.assign({}, one, {number: spec.number, ticket: spec.ticket, title: 'Change ' + spec.number,
+            current: true, queued: null, background: null, behindMain: null, head: 'a' + spec.number,
+            review: {head: 'a' + spec.number, reviewedAt: at, summary: '', fixed: [], findings: Array.from({length: spec.findings || 0}, (_, i) =>
+              ({id: 'f' + i, file: 'src/a.py', line: 3, problem: 'The retry never stops.', fix: '', mark: '', since: 'earlier', link: one.url}))}}));
+          renderPrs(); })(%s, %s); 0""" % (json.dumps(tickets), json.dumps(prs)))
+        return page
+
+    @staticmethod
+    def ticket(key, title, **more):
+        return dict({"key": key, "story": key, "title": title, "url": f"https://acme.example/browse/{key}", "now": None,
+                     "card": None, "running": False}, **more)
+
+    def test_my_prs_groups_two_prs_of_one_ticket(self):
+        """Two PRs that name one ticket show under one title line: "[API-9] Void a market", its Jira link, its count and
+        its state sentence with whose move it is; a ticket with a PR that needs you comes first. The maintainer,
+        2026-10-16: "My PRs should be grouped by ticket"."""
+        page = self.groups_page([{"number": 11, "ticket": "API-9"}, {"number": 12, "ticket": "API-9"},
+                                 {"number": 13, "ticket": "API-4", "findings": 1}],
+                                {"API-9": self.ticket("API-9", "Void a market"), "API-4": self.ticket("API-4", "Close the check")})
+        page.wait("document.querySelectorAll('.tgroup').length === 2")
+        self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => g.dataset.ticket)"), ["API-4", "API-9"],
+                         "what needs you first")
+        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 .minecard').length"), 2)
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tgtitle > *')].map(e => e.textContent)"),
+                         ["[API-9] Void a market", "API-9 ↗", "2 PRs"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tglink')].map(a => [a.getAttribute('href'), a.target])"),
+                         [["https://acme.example/browse/API-9", "_blank"]])
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgsay').textContent.trim()"), "Nothing found Nothing for you.")
+        self.assertIn("Yours to answer.", page.js("document.querySelector('#ticket-API-4 .tgsay').textContent"))
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_story_groups_subtasks_prs(self):
+        """The PRs of a story's subtasks group under the story's one title line, each subtask a muted line with its
+        own PRs under it."""
+        page = self.groups_page([{"number": 21, "ticket": "API-8"}, {"number": 22, "ticket": "API-9"}],
+                                {"API-5": self.ticket("API-5", "Void a market"),
+                                 "API-8": self.ticket("API-8", "Settle its bets", story="API-5"),
+                                 "API-9": self.ticket("API-9", "Tell its users", story="API-5")})
+        page.wait("document.querySelectorAll('.tgroup').length === 1")
+        self.assertEqual(page.js("document.querySelector('.tgroup').dataset.ticket"), "API-5")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-5 > *')].map(e => e.classList.contains('tgsub') ? "
+                                 "e.textContent.trim() : e.classList.contains('minecard') ? 'card' + e.dataset.key.split('#')[1] : e.className)"),
+                         ["tghead", "API-8 ↗ · Settle its bets", "card21", "API-9 ↗ · Tell its users", "card22"])
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_pr_without_ticket_under_no_ticket(self):
+        """A PR that names no ticket is in the last group, "No ticket"."""
+        page = self.groups_page([{"number": 31, "ticket": None}, {"number": 32, "ticket": "API-9"}],
+                                {"API-9": self.ticket("API-9", "Void a market")})
+        page.wait("document.querySelectorAll('.tgroup').length === 2")
+        self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => g.id)"), ["ticket-API-9", "ticket-none"])
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-none .tgtitle > *')].map(e => e.textContent)"), ["No ticket", "1 PR"])
+        self.assertEqual(page.js("document.querySelectorAll('#ticket-none .minecard').length"), 1)
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_started_ticket_without_pr_has_group(self):
+        """A ticket whose PR Watch session runs has its group before any PR: its card's sentence and whose move it is,
+        "No PR yet"; one that waits for you comes before the groups that need you."""
+        card = {"say": "It asks you one question before it builds.", "owner": "Yours to answer.", "tone": "you", "steps": []}
+        page = self.groups_page([{"number": 41, "ticket": "API-9", "findings": 1}],
+                                {"API-9": self.ticket("API-9", "Void a market"),
+                                 "API-6": self.ticket("API-6", "Close the check", running=True, card=card)})
+        page.wait("document.querySelectorAll('.tgroup').length === 2")
+        self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => g.dataset.ticket)"), ["API-6", "API-9"])
+        self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgsay').textContent.trim()"),
+                         "It asks you one question before it builds. Yours to answer.")
+        self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgcount').textContent"), "No PR yet")
+        self.assertEqual(page.errors(), [])
+
     def test_my_prs_a_colour_and_a_word_per_state_what_needs_you_first_every_card_folds(self):
         """Each card of yours has one colour (its edge, a small word on its first line): amber findings, red behind main
         or conflicts, blue reviewing, grey queued or not reviewed, green clean. What needs you comes first and opens;

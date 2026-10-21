@@ -4187,6 +4187,26 @@ class Components(ReadOnly):
         self.assertEqual(page.js("document.querySelector('#needbox .tkpanel .cht').getAttribute('aria-label')"), "New ticket · about API-213")
 
 
+    def test_the_ticket_groups_show_their_four_states_in_the_gallery(self):
+        """My PRs grouped by ticket (ui/ticketgroups/): a ticket's PRs under one title line with its Jira link and count; a
+        story's subtasks each a muted line with its PRs; a session without a PR with its card's words and "No PR yet",
+        the one that waits for you first; PRs that name no ticket last under "No ticket"."""
+        page = self.page("/gallery?only=ticketgroups", "document.querySelectorAll('.gstate').length > 0")
+        state = lambda name, what: page.js(f"(f => {what})(document.querySelector('.gstate[data-state={json.dumps(name)}]'))")
+        self.assertEqual(state("a ticket with two PRs", "[...f.querySelectorAll('.tgtitle > *')].map(e => e.textContent)"),
+                         ["[API-7] Void a market", "API-7 ↗", "2 PRs"])
+        self.assertEqual(state("a ticket with two PRs", "f.querySelector('.tgsay').textContent.trim()"), "2 findings Yours to answer.")
+        self.assertEqual(state("a story and its subtasks", "[...f.querySelectorAll('.tgsub')].map(e => e.textContent.trim())"),
+                         ["API-8 ↗ · Settle its bets", "API-9 ↗ · Tell its users"])
+        self.assertEqual(state("a session without a PR", "[...f.querySelectorAll('.tgroup')].map(g => g.dataset.ticket)"), ["API-6", "API-7"])
+        self.assertEqual(state("a session without a PR", "f.querySelector('.tgroup .tgcount').textContent"), "No PR yet")
+        self.assertEqual(state("a session without a PR", "getComputedStyle(f.querySelector('.tgown.you')).color"),
+                         page.js("(e => { const x = document.createElement('i'); x.style.color = 'color-mix(in srgb, var(--amber) 62%, var(--text))';"
+                                 " document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })()"))
+        self.assertEqual(state("no ticket", "[...f.querySelectorAll('.tgroup')].map(g => g.id)"), ["ticket-API-7", "ticket-none"])
+        self.assertEqual(state("no ticket", "f.querySelector('#ticket-none .tgsay')"), None, "no sentence: it has no ticket")
+
+
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
 class ReposSwitch(unittest.TestCase):
     """The Repos list's switch as Components draws it, in a sandbox of its own: its press saves the repo's Automatic

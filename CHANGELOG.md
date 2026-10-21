@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Auto-fix can start on a PR whose branch the story's session still held
+
+- **Changed** Auto-fix no longer fails on "branch already used by worktree" for a story that builds by itself.
+  Before it makes the PR's worktree, it steps a clean session worktree off the branch (`git switch --detach`) and says
+  so in `actions.log`.
+- **Changed** `pr-implement` now tells the session to step off its branch once its PR is open.
+- **Fixed** A branch held by your own checkout or by a worktree with uncommitted changes is left alone. The card now
+  says who must step off it, instead of git's raw message.
+
 ## v1.232.0 · 2026-10-22
 
 ### A My PRs card shows its fix session at work

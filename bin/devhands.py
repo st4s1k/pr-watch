@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from core import dockerenv, launchsettings, ownmodes, sessionenv, tmux, tools  # noqa: E402
+import branchholder  # noqa: E402
 import buildcommands  # noqa: E402
 from core.git import clone_folder, credentials  # noqa: E402
 import firstprompt  # noqa: E402
@@ -186,7 +187,8 @@ class Hands:
 
     def worktree(self, config, repo, number, branch):
         """Its folder, on the PR's branch tracking origin's. One an earlier start left is taken up, moved to origin's
-        branch when that goes fast-forward: what it has staged stays."""
+        branch when that goes fast-forward: what it has staged stays. A clean worktree of a session that still has the
+        branch is stepped off it first (bin/branchholder.py)."""
         import background
         clone = self.clone(config, repo)
         if git(clone, "rev-parse", "--verify", "--quiet", f"refs/remotes/origin/{branch}").returncode != 0:
@@ -196,6 +198,9 @@ class Hands:
             git(where, "merge", "--ff-only", "--quiet", f"origin/{branch}", env=env)   # diverged: as it is
         else:
             git(clone, "worktree", "prune")
+            held = branchholder.free(git, config, clone, branch, number, where)
+            if held:
+                raise Refused(held)
             made = git(clone, "worktree", "add", "--quiet", "--track", "-B", branch, where, f"origin/{branch}",
                        env=env)
             if made.returncode != 0:

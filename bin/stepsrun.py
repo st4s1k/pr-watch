@@ -5,7 +5,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import background, cardread  # noqa: E402,E401
+import background, cardread, reporead  # noqa: E402,E401
 from netpause import api as netpause  # noqa: E402
 import prwatch  # noqa: E402
 from checksteps import api as checksteps  # noqa: E402
@@ -31,12 +31,13 @@ def stamp():
     return prwatch.clock().strftime(prwatch.STAMP)
 
 
-def save_cards(config, state, cards, errors):
-    """GitHub is read, every repo (cards: this check's; errors: {repo name: what failed}): that step ends with a line per
-    repo. The cards are written whole. That step ends, and each PR says what changed since the last check's cards."""
+def save_cards(config, state, cards, errors, calls, spans):
+    """GitHub is read, every repo (cards: this check's; errors: {repo name: what failed}; calls and spans: each repo's
+    gh calls and (start, end), reporead.run's): that step ends with a line per repo and each repo's time. The cards
+    are written whole. That step ends, and each PR says what changed since the last check's cards."""
     def read_done():
-        summary, lines = checksteps.read_words(cards, errors)
-        checksteps.advance(state, "cards", stamp(), summary, lines)
+        summary, lines, repos = checksteps.read_words(cards, errors, calls, spans)
+        checksteps.advance(state, "cards", stamp(), summary, lines, extra={"repos": repos, "atOnce": reporead.REPOS_AT_ONCE})
 
     def cards_done():
         after = cardread.load(config)["repos"]

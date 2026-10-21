@@ -37,13 +37,16 @@ step 2 of 4**.
 
 ![The status's panel open under the header: the check's four steps, with what each did](header-check-steps.png)
 
-- A row per step, in the order the check runs them: **Read GitHub** (each repo, its PRs and seconds), **Write the
-  cards**, **Act on each PR** (one line per switch: Auto-rebase, Reviews, Auto-merge, Auto-push, with what it did or
+- A row per step, in the order the check runs them: **Read GitHub** (4 repos at once, a bar per repo),
+  **Write the cards**, **Act on each PR** (one line per switch: Auto-rebase, Reviews, Auto-merge, Auto-push, with what it did or
   what it waits for) and **Read Jira** (your tickets, or **not set up**). ✓ done, ● running, ○ waiting; its seconds
   on the right.
-- Amber is what needs a look: a switch that waits, a repo whose read failed.
-- **each PR** opens one line per PR: what changed since the last check (**pushed 399ed57**, **unit failed**,
-  **approved**, **conflict with its base**, **new reply from james**), or **no change**. Every PR is listed.
+- Amber is what needs a look: a switch that waits, a repo whose read failed or ran far over the others.
+- **Read GitHub** has a row per repo with a bar where its read ran, on one time scale, and its seconds on the right.
+  The bar is split into its calls when it made more than one or tried one again; amber is the slow one. Click a row
+  to open it: its calls, each with its seconds (**retried twice** in amber), then every PR of the repo with what
+  changed since the last check (**pushed 399ed57**, **unit failed**, **approved**, **conflict with its base**, **new
+  reply from james**), or **no change**. A shut row still shows its PRs that changed.
 - After a check the panel stays as **Last check**, with the next check's time and **Check now**. Esc or a click
   outside closes it.
 

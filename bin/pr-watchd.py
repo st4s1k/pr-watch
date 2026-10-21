@@ -105,7 +105,7 @@ import prwatch  # noqa: E402
 if __name__ == "__main__" and os.environ.get("PR_WATCH_TICK") == "1" and not prwatch.tick_due():
     sys.exit()                                         # nothing due: it ends here, every 10 s, loading nothing more
 
-import background, cardread, codeswap, eventnews, mineevent, pausedstart  # noqa: E402,E401
+import background, cardread, codeswap, eventnews, mineevent, pausedstart, reporead  # noqa: E402,E401
 from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
 from netpause import api as netpause  # noqa: E402
@@ -127,7 +127,8 @@ LOGINS = {}                                            # host -> (login or None,
 HEALTH = {"repos": {}, "logins": {}, "previous": {}, "failing": {}, "was_failing": {}}   # -> health.json
 RAN_OK = set()                                         # "<repo> <step>" that ran and worked this cycle
 REMIND_SECONDS = 30 * 60                               # a failure that goes on is logged again at most this often
-REPO_SECONDS = float(os.environ.get("PR_WATCH_REPO_TIMEOUT") or 15 * 60)   # one repo's read at most: a stuck one fails
+CALLS = {}                                             # repo name -> every gh call of its read this check, timed
+SPANS = {}                                             # repo name -> (when its read began, when it ended)
 
 
 def now():
@@ -150,23 +151,14 @@ def notify(text, url=None, group=None, subtitle=None, card=None):
     prwatch.notify(CONFIG, text, url=url, group=group, subtitle=subtitle, card=card)
 
 
-def watch(repo, reported):
-    """Reports each new line of `watch-prs.py check <repo>` once. Returns its current lines and what it read (looked)."""
-    prwatch.reach(repo["host"])                        # out of reach earlier in this check: at once, no wait
-    began = cardread.stamp()
-    run = prwatch.outside([sys.executable, os.path.join(HERE, "watch-prs.py"), "check", repo["name"]],
-                          timeout=REPO_SECONDS, env=dict(os.environ, PR_WATCH_COUNT="1", PR_WATCH_GIVE_UP="1"))
-    if run.returncode == 124:                          # stuck: this repo fails, the next ones are still checked
-        raise RuntimeError(f"reading {repo['name']} took over {round(REPO_SECONDS / 60)} min: stopped, "
-                           "tried again at the next check")
-    if run.returncode != 0:                            # the last line of its traceback says what gh answered
-        text = cardread.look_failure(run.stderr)
-        prwatch.give_up(repo["host"], text)            # its own calls gave up on the host: the other repos' too
-        raise RuntimeError(text)
-    current, listed = [], None
-    for line in run.stdout.splitlines():
+def watch(repo, reported, found):
+    """Reports each new line of the repo's look (`watch-prs.py check <repo>`, read by reporead.run: found) once. Returns
+    its current lines."""
+    if found["lookError"]:                             # stuck, or a call failed: the repo fails, the others go on
+        raise found["lookError"]
+    current = reporead.lines_of(found["stdout"], [])
+    for line in found["stdout"].splitlines():
         if line.startswith("# listed "):                # a full PR list: older open PRs may be missing from it
-            listed = {int(number) for number in line.split()[2:]}
             FULL_LIST.add(repo["name"])
         elif line.startswith("# open "):
             HEALTH["repos"][repo["name"]]["prs"] = int(line.split()[-1])
@@ -186,11 +178,6 @@ def watch(repo, reported):
             CONFLICTS.setdefault(repo["name"], (repo, []))[1].append(
                 {"number": int(number), "head": head, "lines": int(size), "base": base, "author": author,
                  "draft": draft == ["draft"]})
-        elif line.startswith("# unreachable "):          # a PR's read gave up on the host: the other repos give up
-            host, error = line.split(" ", 3)[2:]
-            prwatch.give_up(host, error)
-        elif line.strip() and not line.startswith(cardread.REVIEWS_LINE):   # a PR's reviews: for the cards' read
-            current.append(line)
     # the desktop app's "your turn" count: these, less the ones a review pass claimed (/api/summary)
     HEALTH["repos"][repo["name"]]["waiting"] = [int(line.split()[1]) for line in current if line.startswith("PR ")]
     first_time = repo["name"] not in reported
@@ -228,11 +215,7 @@ def watch(repo, reported):
         notify(f"{repo['name']}: {len(fresh)} open PR{'s' if len(fresh) > 1 else ''} to review",
                url=f"https://{repo['host']}/{repo['repo']}/pulls", group=repo["name"],
                subtitle=f"review: {prwatch.FIRST_LOOK}")
-    if listed is not None:                             # a PR a full list left out keeps its lines: not news again
-        left_out = [line for line in reported.get(repo["name"], [])   # once it is back in the list
-                    if line.startswith("PR ") and int(line.split()[1]) not in listed and line not in current]
-        current += left_out
-    return current, cardread.looked(began, run.stdout.splitlines())
+    return reporead.lines_of(found["stdout"], reported.get(repo["name"], []))   # a PR a full list left out keeps its line
 
 
 def look_up_login(host, timeout=20):
@@ -540,15 +523,19 @@ def check_prs():
                                                        # the update step after it too (its failure joins the host's record)
     probe_hosts()
     write_health(started, running=True)
-    for repo in CONFIG["repos"]:                       # one failing repo must not stop the others
+    before = cardread.load(CONFIG)["repos"]
+    read = lambda repo: reporead.run(repo, reported.get(repo["name"], []), before, STATE, dry_run)   # on a thread each
+    reads = reporead.each(CONFIG["repos"], read)       # side by side, answered in the repos' order: the rest is here
+    for repo, found in reads:                          # one failing repo must not stop the others
         if netpause.on(STATE):                         # no network: the other repos wait for the pause's end
             break
         HEALTH["repos"][repo["name"]] = {"ok": True, "prs": None, "waiting": None, "error": None, "step": None,
                                          "failures": 0}
+        CALLS[repo["name"]], SPANS[repo["name"]] = found["calls"], (found["start"], found["end"])
         try:
-            reported[repo["name"]], looked = watch(repo, reported)
+            reported[repo["name"]] = watch(repo, reported, found)
             RAN_OK.add(f"{repo['name']} watch")
-            read_cards(repo, reported[repo["name"]], looked)
+            read_cards(repo, found)
             QUEUED.extend([] if dry_run else startsoon.after_look(CONFIG, repo, reported[repo["name"]], WAITS))
             if not dry_run:                            # at once: a check that ends early (codeswap) announced them
                 prwatch.write_json(reported_file, reported)
@@ -567,9 +554,11 @@ def check_prs():
         except Exception as failure:
             failed(repo, "login", failure)
         write_health(started, running=True)
+    reads.close()                                      # a pause stopped it: the repos not started never start
     if not dry_run:                                    # whole, once every repo was read: the page draws them
         unread = dict.fromkeys((repo["name"] for repo in CONFIG["repos"]), "paused: no network")   # after a pause
-        stepsrun.save_cards(CONFIG, STATE, CARDS, dict(unread, **{name: entry.get("error") for name, entry in HEALTH["repos"].items()}))
+        stepsrun.save_cards(CONFIG, STATE, CARDS, dict(unread, **{name: entry.get("error") for name, entry in HEALTH["repos"].items()}),
+                            CALLS, SPANS)
     if not dry_run and not off_meanwhile() and not netpause.on(STATE):
         tidy_once()
         prwatch.sweep_temp(STATE)                      # what a read stopped mid-write left
@@ -581,15 +570,14 @@ def check_prs():
     write_health(started)
 
 
-def read_cards(repo, lines, looked):
-    """Step 1's cards (bin/cardread.py), right after the repo's look, with what it read: the page draws this check's."""
-    if not dry_run:
-        try:
-            before = cardread.load(CONFIG)["repos"].get(repo["name"])
-            CARDS[repo["name"]] = cardread.read_one(repo, cardread.reasons(lines), before, STATE, looked)
-            RAN_OK.add(f"{repo['name']} cards")
-        except Exception as failure:                   # the repo's last good cards stay, greyed "as of"
-            failed(repo, "cards", failure)
+def read_cards(repo, found):
+    """Step 1's cards (bin/cardread.py), read right after the repo's look (reporead.run) with what it read: the page draws
+    this check's."""
+    if found["cardsError"]:                            # the repo's last good cards stay, greyed "as of"
+        failed(repo, "cards", found["cardsError"])
+    elif found["cards"]:
+        CARDS[repo["name"]] = found["cards"]
+        RAN_OK.add(f"{repo['name']} cards")
 
 
 def run_background(current):

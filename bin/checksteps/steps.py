@@ -70,15 +70,16 @@ def begin(state_dir: str, at: str) -> None:
 
 
 def advance(state_dir: str, key: Optional[str], at: str, summary: str = "", lines: Iterable[Dict[str, Any]] = (),
-            state: str = "done", prs: Optional[List[Round]] = None) -> None:
+            state: str = "done", prs: Optional[List[Round]] = None, extra: Optional[Round] = None) -> None:
     """The running step ends (`state`, with its seconds, `summary` and `lines`) and `key`, if any, starts. prs: each
-    PR's line of what changed, kept for the whole check."""
+    PR's line of what changed, kept for the whole check. extra: more to keep on the step (the read's repos)."""
     def move(data: Round) -> None:
         if not data.get("steps") or data.get("endedAt"):
             return
         step = running(data)
         if step:
-            step.update(state=state, seconds=seconds(step["startedAt"], at), summary=summary, lines=list(lines))
+            step.update(state=state, seconds=seconds(step["startedAt"], at), summary=summary, lines=list(lines),
+                        **(extra or {}))
         if prs is not None:
             data["prs"] = prs
         if key:

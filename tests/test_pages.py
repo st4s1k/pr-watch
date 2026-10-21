@@ -2416,16 +2416,27 @@ class Pages(unittest.TestCase):
     def test_the_chips_caret_opens_the_checks_steps(self):
         """The header's status opens the check's four steps (ui/checksteps/, the maintainer, 2026-10-20: "lgtm" to the
         mockup check-round): while a check runs the chip says "step 2 of 4"; its panel has a row per step (✓ done, ●
-        running, ○ waiting) with its lines, an amber line for what needs a look, "› each PR" with every PR's line, and
-        closes with Esc."""
+        running, ○ waiting) with its lines, an amber line for what needs a look, and closes with Esc. Read GitHub has a row
+        per repo on one time scale (the maintainer, 2026-10-20: "yes" to the full-panel picture): a click opens one to its
+        calls (when it made more than one or retried) and its PRs, a repo with one call opens to its PRs only, the bars
+        of a split row and of its call rows share left and width, and a changed PR shows under a shut row."""
         page = self.page()
         at = "(s => new Date(Date.now() - s * 1000).toISOString())"
         steps = json.dumps({"startedAt": "2026-10-20T14:58:02Z", "endedAt": None, "prs": [
             {"repo": "api", "number": 12, "said": [{"text": "pushed abc1234", "amber": False}]},
             {"repo": "api", "number": 13, "said": [{"text": "test failed", "amber": True}]},
+            {"repo": "api", "number": 14, "said": [{"text": "no change", "amber": False}]},
             {"repo": "web", "number": 8, "said": [{"text": "no change", "amber": False}]}], "steps": [
-            {"key": "github", "name": "Read GitHub", "state": "done", "seconds": 15, "summary": "2 repos, 9 PRs", "lines": [
-                {"text": "api: 6 PRs · 4 s", "amber": False}, {"text": "web: failed: HTTP 502", "amber": True}]},
+            {"key": "github", "name": "Read GitHub", "state": "done", "seconds": 8, "summary": "2 repos, 9 PRs", "atOnce": 4,
+             "startedAt": "2026-10-20T14:58:02Z", "lines": [{"text": "api: 6 PRs · 4 s", "amber": False}], "repos": [
+                {"name": "api", "start": "2026-10-20T14:58:03.000+00:00", "end": "2026-10-20T14:58:09.000+00:00", "error": None,
+                 "slow": True, "calls": [
+                    {"name": "GraphQL", "start": "2026-10-20T14:58:03.000+00:00", "end": "2026-10-20T14:58:04.500+00:00", "tries": 1, "slow": False},
+                    {"name": "main branch CI", "start": "2026-10-20T14:58:05.000+00:00", "end": "2026-10-20T14:58:08.000+00:00", "tries": 3, "slow": True},
+                    {"name": "authors' names", "start": "2026-10-20T14:58:08.500+00:00", "end": "2026-10-20T14:58:09.000+00:00", "tries": 1, "slow": False}]},
+                {"name": "web", "start": "2026-10-20T14:58:03.000+00:00", "end": "2026-10-20T14:58:05.500+00:00", "error": None,
+                 "slow": False, "calls": [
+                    {"name": "GraphQL", "start": "2026-10-20T14:58:03.000+00:00", "end": "2026-10-20T14:58:05.500+00:00", "tries": 1, "slow": False}]}]},
             {"key": "cards", "name": "Write the cards", "state": "running", "seconds": 0, "summary": "", "lines": []},
             {"key": "act", "name": "Act on each PR", "state": "waiting", "seconds": 0, "summary": "", "lines": []},
             {"key": "jira", "name": "Read Jira", "state": "waiting", "seconds": 0, "summary": "", "lines": []}],
@@ -2441,13 +2452,31 @@ class Pages(unittest.TestCase):
         self.assertEqual(rows, [["✓", "Read GitHub"], ["●", "Write the cards"], ["○", "Act on each PR"], ["○", "Read Jira"]])
         self.assertEqual(page.js("$('chip').getAttribute('aria-expanded')"), "true")
         self.assertIn("This check", page.js("document.querySelector('#checkSteps .cs-head').textContent"))
-        amber = page.js("[...document.querySelectorAll('#checkSteps .cs-line.warn')].map(e => e.textContent)")
-        self.assertEqual(amber, ["web: failed: HTTP 502"], "what needs a look is amber")
-        self.assertEqual(page.js("document.querySelectorAll('#checkSteps .cs-pr').length"), 0, "each PR is folded")
-        page.click("#checkSteps .cs-fold")
-        self.assertEqual(page.js("[...document.querySelectorAll('#checkSteps .cs-pr')].map(e => e.textContent)"),
-                         ["api #12 · pushed abc1234", "api #13 · test failed", "web #8 · no change"], "every PR, none cut")
-        self.assertEqual(page.js("document.querySelectorAll('#checkSteps .cs-pr.warn').length"), 1)
+        text = lambda selector: page.js(f"[...document.querySelectorAll('#checkSteps {selector}')].map(e => e.textContent)")
+        self.assertEqual(text(".cs-rw .cs-tn"), ["api", "web"], "a row per repo")
+        self.assertIn("4 at once", page.js("document.querySelector('#checkSteps .cs-what').textContent"))
+        self.assertEqual((text(".cs-blk"), text(".cs-axis em")), ([], ["0 s", "3 s", "6 s", "9 s"]), "every repo shut; a scale")
+        self.assertEqual(text(".cs-rw > .cs-tc"), ["#12 · pushed abc1234", "#13 · test failed"], "a changed PR shows under its shut row")
+        self.assertEqual(page.js("document.querySelectorAll('#checkSteps .cs-gw .cs-bar.slow').length"), 1, "the retried call is amber")
+        page.click("#checkSteps [data-repo=api] .cs-gw")
+        self.assertEqual(page.js("document.querySelector('#checkSteps [data-repo=api] .cs-gw').getAttribute('aria-expanded')"), "true")
+        self.assertEqual(text("[data-repo=api] .cs-call .cs-cn"), ["GraphQL", "main branch CIretried twice", "authors' names"])
+        self.assertEqual(text("[data-repo=api] .cs-pr"), ["#12 · pushed abc1234", "#13 · test failed", "#14 · no change"],
+                         "every PR of the repo, none cut")
+        self.assertEqual(text("[data-repo=api] .cs-pr.warn"), ["#12 · pushed abc1234", "#13 · test failed"], "the changed ones amber")
+        self.assertEqual(text("[data-repo=api] > .cs-tc"), [], "its changed PR is in its block now")
+        place = "(s => [...document.querySelectorAll(s)].map(e => e.style.left + ' ' + e.style.width))"
+        self.assertEqual(page.js(place + "('#checkSteps [data-repo=api] > .cs-gw .cs-bar')"),
+                         page.js(place + "('#checkSteps [data-repo=api] .cs-call .cs-bar')"), "a call's bar is under its part of the row's")
+        page.click("#checkSteps [data-repo=web] .cs-gw")
+        self.assertEqual((text("[data-repo=web] .cs-call"), text("[data-repo=web] .cs-pr")), ([], ["#8 · no change"]),
+                         "one call: its PRs only")
+        page.click("#checkSteps [data-repo=api] .cs-gw")
+        self.assertEqual(text("[data-repo=api] .cs-blk"), [], "a click shuts it again")
+        page.js("state.watcher.steps.steps[0].repos[1].error = 'HTTP 502'; renderChip()")
+        self.assertEqual(text("[data-repo=web] > .cs-tc.warn"), ["failed: HTTP 502"], "a repo that failed says why under its row")
+        page.js("delete state.watcher.steps.steps[0].repos; renderChip()")
+        self.assertEqual((text(".cs-rw"), text(".cs-what .cs-line")[:1]), ([], ["api: 6 PRs · 4 s"]), "a check saved before: its lines")
         page.key("Escape", 27)
         self.assertTrue(page.js("$('checkSteps').hidden"), "Esc closes it")
         self.assertEqual(page.js("$('chip').getAttribute('aria-expanded')"), "false")

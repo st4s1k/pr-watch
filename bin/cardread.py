@@ -28,7 +28,7 @@ import minecommits  # noqa: E402
 import prwatch  # noqa: E402
 import storystatus  # noqa: E402
 import storywake  # noqa: E402
-from core import checkstate, clock, reviewdecision  # noqa: E402
+from core import checkstate, clock, github, reviewdecision  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: the six steps the lock names)
 
 FILE = "dashboard-cards.json"
@@ -45,7 +45,7 @@ PR_CHECKS = """    pr{n}: pullRequest(number: {n}) {{ commits(last: 1) {{ totalC
 """                                                     # one PR's part of CHECKS, under the alias pr<number>, with
                                                         # its commits' count (bin/minecommits.py)
 CHECKS_AT_ONCE = 10                                    # PRs per CHECKS query, not one each; GitHub stops one at ~10 s
-REVIEWS_LINE = "# reviews "                            # a look's line with a PR's reviews (bin/watch-prs.py)
+REVIEWS_LINE, CHECKS_LINE = "# reviews ", "# checks "  # a look's lines with a PR's reviews, and its checks' part
 STEP_NAMES = "|".join(name for name, _ in passes.REVIEW_STEPS)
 MINUTES = r" · (?:\d+ min|under 1 min)"                 # how long the pass has run, on the lock's line of words
 SKIPS = rf"(?: · (?:{STEP_NAMES}) skipped: .*)?"        # "· Ticket skipped: no ticket", each step it skips
@@ -119,8 +119,8 @@ def reviews_of(repo, number, timeout=120):
 def checks_of(repo, numbers):
     """{number: its part of the answer} for some PRs of a repo: the checks on its head as GitHub lists them under the
     PR (contexts(): check runs and commit statuses, each with whether GitHub requires it for that PR's merge) and its
-    commits' count (minecommits.count()). One GraphQL query for all of them (CHECKS_AT_ONCE at most), not one per PR,
-    which GitHub counts against its limit one by one. The first 100 checks of a PR only: no PR has more."""
+    commits' count (minecommits.count()). One GraphQL query for all of them (CHECKS_AT_ONCE at most), not one per PR;
+    the first 100 checks of a PR only: no PR has more."""
     owner, name = repo["repo"].split("/")
     query = CHECKS % "".join(PR_CHECKS.format(n=number) for number in numbers)
     found = gh(repo["host"], "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"name={name}")
@@ -247,31 +247,32 @@ def reasons(lines):
 
 
 def looked(began, lines):
-    """(when the look began, {PR number: its reviews} it read) from a look's lines with PR_WATCH_COUNT=1 ("# reviews
-    12 [...]"): the cards' read of the same check takes them instead of asking GitHub again, and counts as read from
-    the look's start."""
-    found = {}
+    """(when the look began, {PR number: its reviews}, {PR number: its part of checks_of}) it read, from its lines with
+    PR_WATCH_COUNT=1 ("# reviews 12 [...]", "# checks 12 {...}"): the cards' read of the same check takes them instead of
+    asking GitHub again, and counts as read from the look's start."""
+    found = ({}, {})
     for line in lines:
-        if line.startswith(REVIEWS_LINE):
-            number, reviews = line[len(REVIEWS_LINE):].split(" ", 1)
-            found[int(number)] = json.loads(reviews)
-    return began, found
+        for prefix, into in zip((REVIEWS_LINE, CHECKS_LINE), found):
+            if line.startswith(prefix):
+                number, data = line[len(prefix):].split(" ", 1)
+                into[int(number)] = json.loads(data)
+    return (began, *found)
 
 
 def read_repo(repo, pool, why, before, state_dir, by_look=None):
-    """One repo's cards; its GitHub calls go to the shared pool, side by side, so a read takes about its longest
-    chain of calls: the PR list while the default branch is read, then each PR's reviews and checks while main's head
-    and its own CI are (mainred's main_ci; a pool task never waits for another). why: the look's reasons
-    (reasons()); by_look: when the look began and the reviews it read (looked()), not asked again; before: the
-    repo's cards as the last check wrote them (a lock's text seen to change). readFrom: when the read began, the
-    look's start when it takes the look's reviews (a pass of this Mac that ended since wins over these cards)."""
+    """One repo's cards; its GitHub calls go to the shared pool, side by side, so a read takes about its longest chain of
+    calls (a pool task never waits for another). why: the look's reasons (reasons()); by_look: when the look began, the
+    reviews and checks it read (looked()), not asked again, the read counting from the look's start (readFrom: a pass of
+    this Mac that ended since wins over these cards); before: the repo's cards as the last check wrote them."""
     host = repo["host"]
-    read_from, reviewed = by_look or (stamp(), {})
+    read_from, reviewed, looked_parts = by_look or (stamp(), {}, {})
     listing = pool.submit(prwatch.open_prs, host, repo["repo"], LIST_FIELDS, repo["name"], None, gh)
     branch = gh(host, "api", f"repos/{repo['repo']}", "--jq", "{b: .default_branch}")["b"]
     head = pool.submit(gh, host, "api", f"repos/{repo['repo']}/branches/{branch}", "--jq", "{sha: .commit.sha}")
     main_ci = pool.submit(mainred.main_ci, repo, branch, (before or {}).get("mainCi"), stamp(), gh)
     listed = sorted(listing.result()[0], key=lambda p: p["number"])
+    heads = {pr["number"]: pr["headRefOid"] for pr in listed}   # checks the look read of an older head: read again
+    looked_parts = {n: part for n, part in looked_parts.items() if part.get("headRefOid") == heads.get(n)}
     others = [pr for pr in listed if pr["author"]["login"] != repo["me"]]
     mine = [{"number": pr["number"], "title": pr["title"], "url": pr["url"], "head": pr["headRefOid"],
              "lines": pr["additions"] + pr["deletions"], "draft": pr["isDraft"], "base": pr["baseRefName"],
@@ -286,8 +287,8 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              for pr in others if pr["number"] not in reviewed}
     last = minechecks.kept((before or {}).get("mine"))  # your PRs' checks: read again only when they moved
     counted = minecommits.kept((before or {}).get("mine"))   # and their commits, only at a head not counted yet
-    numbers = [pr["number"] for pr in others] + list(dict.fromkeys(minechecks.wanted(mine, last)
-                                                                   + minecommits.wanted(mine, counted)))
+    numbers = [number for number in [pr["number"] for pr in others] + list(dict.fromkeys(
+        minechecks.wanted(mine, last) + minecommits.wanted(mine, counted))) if number not in looked_parts]
     checks = [pool.submit(checks_of, repo, numbers[at:at + CHECKS_AT_ONCE])
               for at in range(0, len(numbers), CHECKS_AT_ONCE)]
     names = {login: pool.submit(authors.name, state_dir, host, author)
@@ -300,7 +301,7 @@ def read_repo(repo, pool, why, before, state_dir, by_look=None):
              for pr in mine if myprs.compare_wanted(pr)}
     authors.remember(state_dir, repo["name"], others)
     locks = {pr.get("number"): pr.get("lock") for pr in (before or {}).get("prs") or []}
-    parts = {number: node for part in checks for number, node in part.result().items()}
+    parts = {**looked_parts, **{number: node for part in checks for number, node in part.result().items()}}
     ci = {number: ci_of(contexts(node)) for number, node in parts.items()}
     prs = []
 
@@ -345,10 +346,9 @@ def kept(old, repo, text, now):
     return dict(empty(repo), asOf=None, **facts)
 
 
-def read_one(repo, why, before, state_dir, by_look=None):
-    """One repo's cards (read_repo), its calls side by side: the check reads them right after its look at the repo,
-    before a later repo's look may give up on the host."""
-    with ThreadPoolExecutor(max_workers=12) as pool:
+def read_one(repo, why, before, state_dir, by_look=None, calls=None):
+    """One repo's cards (read_repo), its calls side by side, right after its look; calls: where each is logged."""
+    with ThreadPoolExecutor(max_workers=12, initializer=github.record_into, initargs=(calls,)) as pool:
         return read_repo(repo, pool, why, before, state_dir, by_look)
 
 

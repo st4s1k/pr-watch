@@ -1,5 +1,6 @@
 /* The check's steps panel (ui/checksteps/checksteps.js): look of mockups/check-round (extra.css: .pop, .row, .sub,
-   .fold, .foot), flat on one surface, tokens only. The popover (#checkSteps) is fixed under the header's status;
+   .fold, .foot), flat on one surface, tokens only; Read GitHub's rows (readrows.js) the look of mockups/checksteps-full
+   (extra.css: .tbs, .gw, .gt, .gb, .gl, .rw, .blk), the same sizes. The popover (#checkSteps) is fixed under the header's status;
    the panel inside it (.cs) is what the gallery shows. Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {
   #checkSteps { position: fixed; z-index: 30; overflow: auto; box-sizing: border-box; border-radius: var(--r-surface);
@@ -22,11 +23,50 @@
   .cs-mark.failed { color: var(--amber); }
   .cs-name { font-weight: 600; }
   .cs-t { color: var(--muted); font-variant-numeric: tabular-nums; }
-  .cs-line, .cs-pr { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .cs-what { min-width: 0; }
+  .cs-line { margin-top: 3px; color: var(--muted); font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+  .cs-note { color: var(--muted); font-size: 13px; }
   .cs .warn { color: var(--amber); }
-  .cs-fold { display: flex; align-items: center; width: auto; margin: 4px 0 0 -4px; padding: 0 4px; border: 0; background: none;
-    color: var(--blue); font-size: 13px; font-weight: 400; }
   .cs-foot { padding: 10px 16px; color: var(--muted); font-size: 13px; }
   .cs-now { display: inline; width: auto; padding: 0; border: 0; background: none; color: var(--blue); font: inherit; }
-  .cs-now:hover, .cs-fold:hover { text-decoration: underline; }
+  .cs-now:hover { text-decoration: underline; }
+
+  /* Read GitHub: the repos on one time scale. One grid overlay behind every row (.cs-grid), every text line on its own
+     surface so a line never crosses it, and none inside an opened block (.cs-blk has a surface of its own). */
+  .cs-gantt { position: relative; margin-top: 8px; }
+  .cs-grid { position: absolute; left: 118px; right: 60px; top: 22px; bottom: 0; z-index: 0; pointer-events: none; }
+  .cs-grid u { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -.5px; background: var(--line); opacity: .7; }
+  .cs-gantt > .cs-axis, .cs-gantt > .cs-rw { position: relative; z-index: 1; }
+  .cs-gw { display: flex; align-items: center; gap: 8px; width: 100%; height: 24px; margin: 0; padding: 0; border: 0;
+    background: none; color: inherit; font: inherit; text-align: left; }
+  .cs-gantt > .cs-axis, .cs-gantt > .cs-rw { padding-right: 8px; }   /* the times end 8 px inside: an opened block reaches past them */
+  .cs-rw { border-radius: 6px; }
+  .cs-rw:hover { --tint: color-mix(in srgb, var(--text) 5%, transparent); background: var(--tint); box-shadow: -8px 0 0 var(--tint); }
+  .cs-rw > .cs-gw { height: 26px; }
+  .cs-tn { display: flex; align-items: center; gap: 4px; flex: none; width: 110px; overflow: hidden; white-space: nowrap;
+    text-overflow: ellipsis; color: var(--text); font-size: 13px; }
+  .cs-ts { flex: none; width: 44px; text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+  .cs-track { position: relative; flex: 1; height: 100%; }
+  .cs-slot { position: absolute; left: 0; right: 0; top: 50%; height: 7px; margin-top: -3.5px; border-radius: 4px;
+    background: var(--hair); opacity: .8; }
+  .cs-bar { position: absolute; top: 50%; height: 7px; min-width: 4px; margin-top: -3.5px; border-radius: 4px;
+    background: var(--blue); opacity: .85; }
+  .cs-bar.slow { background: var(--amber); }
+  .cs-bar.thin { height: 3px; margin-top: -1.5px; border-radius: 2px; }
+  .cs-axis { height: 16px; }
+  .cs-axis em { position: absolute; top: 0; transform: translateX(-50%); font-style: normal; white-space: nowrap; font-size: 11px;
+    color: var(--muted); }
+  .cs-axis em:last-child { transform: none; }   /* the last ends at the row's end: it stays inside */
+  .cs-tc { width: fit-content; margin: 2px 0 0 114px; padding: 0 4px; background: var(--panel); font-size: 13px; color: var(--muted); }
+  .cs-blk { --surface: var(--well); margin: 2px -8px 8px 10px; padding: 8px 8px 8px 12px;
+    border-radius: 4px; background: var(--surface); }
+  .cs-blk .cs-call { height: auto; min-height: 30px; padding: 3px 0; }
+  .cs-blk .cs-tn { width: 88px; }
+  .cs-blk .cs-cn { display: block; font-size: 11.5px; line-height: 1.25; color: var(--muted); }
+  .cs-cd { display: block; font-size: 10.5px; }
+  .cs-blk .cs-ts { font-size: 12px; }
+  .cs-pr { width: fit-content; margin: 2px 0 0 -4px; padding: 0 4px; background: var(--surface, var(--panel)); font-size: 12.5px;
+    color: var(--muted); }
+  .cs-pr.first { margin-top: 8px; }
+  .cs-tc.warn, .cs-pr.warn, .cs-ts.warn { color: var(--amber); }
 }

@@ -11,9 +11,11 @@ import random
 import re
 import subprocess
 import sys
+import threading
 import time
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import callnames, clock  # noqa: E402
 from core.log import one_line  # noqa: E402
 
 GH_COMMAND = re.compile(r"^gh [^:]*: ")                # what gh() puts in front of a failure: "gh pr list: "
@@ -133,6 +135,19 @@ OUT_OF_REACH = {} if os.environ.get("PR_WATCH_GIVE_UP") == "1" else None
 # The kept answers of plain REST reads, plugged in by the top (prwatch: core/ghreads.py): (host, args) -> a read with
 # .args (the call to make) and .answer(result) (a 304 turned into the kept answer), or None: the call goes as it is.
 KEPT = None
+# Every call's name, start, end and tries ({name, start, end, tries}), appended to the list the calling thread named
+# (record_into: a repo's read in the watcher) or else to CALLS, the process's own (a look, `watch-prs.py check`).
+RECORD = threading.local()
+CALLS = None
+
+
+def record_into(calls):
+    """The calls this thread makes from now on are logged in `calls` (a list; None: in CALLS, if that is set)."""
+    RECORD.calls = calls
+
+
+def stamp():
+    return clock.clock().isoformat(timespec="milliseconds")
 
 
 def transient(text):
@@ -186,12 +201,25 @@ def gh_run(host, args, payload=None, timeout=120):
     timeout counts for all the tries; one that runs out is a network failure too. In a check of the watcher, a host
     out of reach is given up on (OUT_OF_REACH). Raises RuntimeError with gh's error when the last try fails. A plain
     REST read is asked with the ETag of its last answer (KEPT): unchanged, a 304, it gives the kept answer."""
+    start, tries = stamp(), [0]
+    try:
+        return attempts(host, args, payload, timeout, tries)
+    finally:
+        calls = getattr(RECORD, "calls", None)
+        calls = CALLS if calls is None else calls
+        if calls is not None and tries[0]:               # one refused at once (OUT_OF_REACH) made no call
+            calls.append({"name": callnames.of(args), "start": start, "end": stamp(), "tries": tries[0]})
+
+
+def attempts(host, args, payload, timeout, tries):
+    """gh_run's tries: counts each one in tries[0]."""
     reach(host)
     deadline, waits = time.monotonic() + timeout, backoff()
     if time.monotonic() - UNREACHED.get(host, -UNREACHED_FOR) < UNREACHED_FOR:
         waits = []                                     # just out of reach after all its tries: once, then the error
     write, read = is_write(args), KEPT(host, args) if KEPT else None
     while True:
+        tries[0] += 1
         try:
             result = started(host, read.args if read else args, payload, max(1.0, deadline - time.monotonic()))
         except subprocess.TimeoutExpired:              # no answer in time: nothing is left for another try

@@ -37,7 +37,8 @@ auth login --web; auth refresh; run rerun (recorded); api (GET, and -X/-f/--inpu
 html_url; comments paged by per_page and page; one review by its id, with its node_id, and its comments) with --jq for the simple forms
 the code uses; api graphql: the reviewThreads query (paged by first and after), the reviews(last: N) query (node id,
 databaseId, state, isMinimized, body, author; with comments(last: N), the issue comments too), the heads'
-statusCheckRollup contexts of several PRs at once (each pr<n>: pullRequest(number: <n>): checks, below), the teammates'
+statusCheckRollup contexts of several PRs at once (each pr<n>: pullRequest(number: <n>): checks, below; with
+reviews(last:) and comments(last:) in the same query: a repo's per-PR reads, batch()), the teammates'
 comments of several PRs at once (each alias: its reviews, comments and first page of threads), and any mutation
 recorded as a write, minimizeComment (the review's or comment's "minimized") and resolveReviewThread (the thread's
 isResolved) also applied; pr list (--state, --head); pr view; pr merge (merge(): a PR's "merge_refused" refuses it);
@@ -51,8 +52,9 @@ Sandbox.push_to pushes to it).
 Anything else fails loudly and is logged as "unhandled".
 FAKE_GH_SLOW=<seconds>: each call moves the tests' clock (the file PR_WATCH_NOW names) on by that much: a check that
 takes long, on the injectable clock. FAKE_GH_GATE=<file>: each call waits while that file is there (30 s at most): a
-check held halfway until the test lets it go on. hosts.json "<host>": {"hang": <seconds>}: each call to that host
-waits that long (for real), then fails as a network that cannot reach it does ("dial tcp …: i/o timeout"): the VPN off.
+check held halfway until the test lets it go on (FAKE_GH_GATE_ON=<words>: only the calls with those words).
+hosts.json "<host>": {"hang": <seconds>}: each call to that host waits that long (for real), then fails as a network
+that cannot reach it does ("dial tcp …: i/o timeout"): the VPN off.
 FAKE_GH_PEEK=<file>: each call's line in calls.log has that file's contents as they are then ("peek"): what the
 caller had written so far.
 fixtures/flaky.json: [{"match": "<words of the call>", "times": N, "error": "<stderr>"}]: the next N calls whose
@@ -394,6 +396,8 @@ def graphql(fields, expr):
     query = fields.get("query", "")
     first = re.search(r"reviewThreads\(first:\s*(\d+)", query)
     last = re.search(r"reviews\(last:\s*(\d+)", query)
+    if last and "statusCheckRollup" in query and ALIAS.search(query):
+        return batch(fields, expr, int(last.group(1)))
     if "statusCheckRollup" in query:
         return checks(fields, expr)
     if "search(query:" in query:
@@ -452,6 +456,30 @@ def yours(fields, expr, first, last):
         found[alias] = {"reviews": {"nodes": review_nodes(data, number, last)},
                         "comments": {"nodes": comment_nodes(data, number)},
                         "reviewThreads": threads_page(data, number, 0, first)}
+    return emit({"data": {"repository": found}}, expr)
+
+
+def batch(fields, expr, last):
+    """A repo's per-PR reads at once (bin/prbatch.py), each PR under its alias: its head's checks (head_checks), its head,
+    its last reviews (databaseId, state, body, submittedAt, author, commit.oid) and its conversation (author, createdAt);
+    pageInfo says when more than `last` reviews or comments are there. A review or comment "bot": true is an app's:
+    its author __typename is Bot. A PR that is not there fails the whole query."""
+    full = f"{fields.get('owner')}/{fields.get('name')}"
+    data = repo(full)
+    if data.get("graphql_error"):
+        die(data["graphql_error"])
+    who = lambda item: {"__typename": "Bot" if item.get("bot") else "User", "login": item["user"]["login"]}
+    found = {}
+    for alias, number in ALIAS.findall(fields.get("query", "")):
+        reviews, talk = data.get("reviews", {}).get(number, []), data.get("issue_comments", {}).get(number, [])
+        found[alias] = dict(head_checks(data, full, int(number)), **{
+            "headRefOid": pr_object(data, full, int(number)).get("headRefOid"),
+            "reviews": {"pageInfo": {"hasPreviousPage": len(reviews) > last},
+                        "nodes": [{"databaseId": r["id"], "state": r["state"], "body": r.get("body", ""),
+                                   "submittedAt": r.get("submitted_at"), "author": who(r),
+                                   "commit": {"oid": r.get("commit_id")}} for r in reviews[-last:]]},
+            "comments": {"pageInfo": {"hasPreviousPage": len(talk) > 100},
+                         "nodes": [{"author": who(c), "createdAt": c.get("created_at")} for c in talk[-100:]]}})
     return emit({"data": {"repository": found}}, expr)
 
 
@@ -769,8 +797,11 @@ def slow():
 
 
 def gate():
-    """FAKE_GH_GATE: waits while the test holds the gate (its file is there)."""
+    """FAKE_GH_GATE: waits while the test holds the gate (its file is there); FAKE_GH_GATE_ON=<words>: only a call whose
+    arguments contain them."""
     held, end = os.environ.get("FAKE_GH_GATE"), time.time() + 30
+    if os.environ.get("FAKE_GH_GATE_ON", " ".join(ARGS)) not in " ".join(ARGS):
+        return
     while held and os.path.exists(held) and time.time() < end:
         time.sleep(0.05)
 

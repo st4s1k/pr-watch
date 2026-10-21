@@ -32,6 +32,7 @@ os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is 
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import recency  # noqa: E402
+import resolvedby  # noqa: E402
 from refs.refs import ago  # noqa: E402
 import repocards  # noqa: E402
 import server  # noqa: E402
@@ -1166,7 +1167,7 @@ class GitHubRead(unittest.TestCase):
         wins over these cards (readFrom)."""
         finding = {"id": 9, "user": {"login": "me"}, "state": "CHANGES_REQUESTED", "submitted_at": "2026-01-01T09:00:00Z",
                    "body": "Rename this."}
-        data, calls, _ = self.read(by_look=("2026-01-01T10:00:00Z", {1: [finding]}))
+        data, calls, _ = self.read(by_look=("2026-01-01T10:00:00Z", {1: [finding]}, {}))
         self.assertEqual([args[1] for args in calls if "/reviews" in args[1]], ["repos/acme/r0/pulls/2/reviews?per_page=100"])
         self.assertEqual([p["changesBy"] for p in data["prs"]], [["me"], []], "PR 1's reviews: the look's")
         self.assertEqual(data["readFrom"], "2026-01-01T10:00:00Z")
@@ -1174,7 +1175,21 @@ class GitHubRead(unittest.TestCase):
     def test_the_looks_reviews_come_in_its_lines(self):
         reviews = [{"id": 9, "body": "Two notes.\nOne more."}]
         lines = ["PR 12 (40 lines): pushed abc -> def", "# open 3", f"# reviews 12 {json.dumps(reviews)}", "# reviews 7 []"]
-        self.assertEqual(cardread.looked("2026-01-01T10:00:00Z", lines), ("2026-01-01T10:00:00Z", {12: reviews, 7: []}))
+        self.assertEqual(cardread.looked("2026-01-01T10:00:00Z", lines), ("2026-01-01T10:00:00Z", {12: reviews, 7: []}, {}))
+        part = {"commits": {"totalCount": 2, "nodes": []}}
+        self.assertEqual(cardread.looked("t", lines + [f"# checks 12 {json.dumps(part)}", "# call {}"])[2], {12: part},
+                         "the look's checks too")
+
+    def test_the_checks_the_look_read_are_not_read_again(self):
+        """Read GitHub is slow: the look's one query holds each PR's checks; the cards ask for none of those PRs."""
+        parts = {number: {"commits": {"totalCount": 1, "nodes": []}, "headRefOid": "a" * 40} for number in (1, 2)}
+        data, calls, _ = self.read(by_look=("2026-01-01T10:00:00Z", {1: [], 2: []}, parts))
+        self.assertEqual([args[1] for args in calls if args[:2] == ("api", "graphql")], [], "no query for their checks")
+        self.assertEqual([p["ci"]["state"] for p in data["prs"]], ["none", "none"])
+        parts[2]["headRefOid"] = "9" * 40                # PR 2 was pushed since the look: its checks are read again
+        _, calls, _ = self.read(by_look=("2026-01-01T10:00:00Z", {1: [], 2: []}, parts))
+        [query] = [args[3] for args in calls if args[:2] == ("api", "graphql")]
+        self.assertEqual((" pr2:" in query, " pr1:" in query), (True, False))
 
     def test_the_looks_lines_give_each_pr_its_reason(self):
         self.assertEqual(cardread.reasons(["PR 12 (40 lines): pushed abc -> def", "# open 3", "",
@@ -1214,7 +1229,9 @@ class ResolvedThreads(unittest.TestCase):
                         {"id": "T2", "path": "src/db.py", "resolved": True, "by": "octo"},
                         {"id": "T3", "path": "src/ui.py", "resolved": False, "by": None},
                         {"id": "T4", "path": "src/old.py", "resolved": True, "by": "mia"}]
-        self.watch.my_threads = lambda repo, number: self.asked.append(number) or self.threads
+        patch = mock.patch.object(resolvedby, "my_threads", lambda repo, number: self.asked.append(number) or self.threads)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def resolved(self, known, reviews=()):
         seen = dict({"at": self.mark, "head": "7" * 40}, **({"threads": known} if known is not None else {}))

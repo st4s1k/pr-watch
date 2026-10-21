@@ -1,7 +1,7 @@
-"""A PR's states as the ticket state machine draws them inside the step "pr" (states.STEP): a Table that is drawn and
-not yet kept or checked. Its items (findings, comments, handed changes, failing checks, conflicts) move behind the door
-in a later step of the ticket state machine; until then this list, from dev/specs/ticket-state-machine.html, is what
-the docs page shows (statepage.py)."""
+"""A PR's states as the ticket state machine draws them inside the step "pr" (states.STEP): a Table kept log-only at
+each check, with each entry's last moves (prkeep.py). Its items (findings, comments, handed changes, failing checks,
+conflicts) move behind the door in a later step of the ticket state machine; until then this list, from
+dev/specs/ticket-state-machine.html, is what the docs page shows (statepage.py)."""
 from __future__ import annotations
 
 import sys
@@ -11,6 +11,10 @@ from core.statemachine import Row, Table  # noqa: E402
 
 OPEN = ("In review", "Fixing", "Waits for GitHub", "Pushing", "Staged", "Your call")   # a conflict, falling behind
                                                        # main or a failed check can come from any of these
+
+
+SIDE = ("Held", "Behind main", "Conflicts with main", "Check failing", "Your call", "Reworking", "Chat",
+        "Merge refused")                               # the states a PR is in on the side: never on the way to Merged
 
 
 def _back(frm: str, words: str) -> list:

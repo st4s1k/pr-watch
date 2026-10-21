@@ -3,7 +3,9 @@ state with a version under its file's lock and logs one line per move, and moves
 Step 1 of the ticket state machine is log-only (LOG_ONLY): a move the table has no row for, or one made on a stale
 version, is logged "would refuse" and kept anyway. Step 2 enforces the words of the session (move(enforce=True) and
 flag()): a refused one is logged "refused" and kept nowhere. The kept file is {table name: {key: {"state", "version",
-"at"}}} ("state" is missing after a forget, or a flag said with no state); the log is LOG in the state folder, one
+"at", "moves", and the fields a move was given as `extra`}}} ("state" is missing after a forget, or a flag said with no
+state); "moves" is the entry's last MOVES moves, [{"from" (None: the first, or the first after a forget), "to", "by",
+"at", "why"}]; the log is LOG in the state folder, one
 line per move: "<table> <key>: <from|none> → <to> by <by> v<n>[ · why the move would be refused][ · why it was made]",
 a flag's "<table> <key>: <word> in <state|none> by <by> v<n>". The diagram of a table is core/statedraw.py's."""
 from __future__ import annotations
@@ -17,6 +19,7 @@ from core import clock, files, log  # noqa: E402
 
 LOG = "state-machine.log"                              # in the state folder: one line per move
 LOG_ONLY = True                                        # step 1: a move with no row is logged, never refused
+MOVES = 20                                             # the moves kept in each entry
 CHECK = "check"                                        # the sender of a fact read at a check: any row takes it
 
 
@@ -50,11 +53,12 @@ def allowed(table: Table, frm: Optional[str], to: str, by: str) -> Optional[Row]
 
 
 def move(state_dir: str, path: str, table: Table, key: str, to: str, by: str, version: Optional[int] = None,
-         why: str = "", enforce: bool = False) -> dict:
+         why: str = "", enforce: bool = False, at: Optional[str] = None, extra: Optional[dict] = None) -> dict:
     """`key` moved to state `to` by `by`, under the lock of `path`, and one line logged. `version`: the one the sender
     read; a different one than kept is stale. The same state again changes nothing and logs nothing. Log-only (LOG_ONLY,
     unless `enforce`): a move that would be refused is logged so and kept anyway; enforced, it is logged "refused" and
-    not kept. {"from", "to", "version" (the kept one), "refused"}."""
+    not kept. `at`: the stamp of the fact when it has its own (else now); `extra`: fields kept in the entry. The entry
+    keeps its other fields and its last MOVES moves. {"from", "to", "version" (the kept one), "refused"}."""
     keep = LOG_ONLY and not enforce
     with files.locked(path):
         data = files.read_json(path)
@@ -70,7 +74,10 @@ def move(state_dir: str, path: str, table: Table, key: str, to: str, by: str, ve
         stored = keep or not problems
         now = was + 1 if stored else was
         if stored:
-            entry = {"state": to, "version": now, "at": clock.now()}
+            stamp = at or clock.now()
+            step = {"from": frm, "to": to, "by": by, "at": stamp, "why": why}
+            entry = {**kept, **(extra or {}), "state": to, "version": now, "at": stamp,
+                     "moves": [*(kept.get("moves") or []), step][-MOVES:]}
             files.write_json(path, {**data, table.name: {**(data.get(table.name) or {}), key: entry}})
     line = f"{table.name} {key}: {frm or 'none'} → {to} by {by} v{now}"
     said = ("would refuse " if problems and stored else "refused " if problems else "") + line
@@ -135,6 +142,22 @@ def moves(table: Table) -> list:
             if frm != row.to:
                 found.setdefault((frm, row.to), row.words)
     return [(frm, to, words) for (frm, to), words in found.items()]
+
+
+def way(table: Table, frm: Optional[str], to: str, avoid: tuple = ()) -> list:
+    """The states after `frm` up to and including `to` on the shortest way through the table's moves (a tie goes to
+    the first row), none of `avoid` on it; [] when `frm` is `to` or None, or no way leads there."""
+    if frm is None or frm == to:
+        return []
+    after = moves(table)
+    reached: dict = {frm: []}
+    queue = [frm]
+    for state in queue:
+        for start, end, _ in after:
+            if start == state and end not in reached and (end == to or end not in avoid):
+                reached[end] = [*reached[state], end]
+                queue.append(end)
+    return reached.get(to, [])
 
 
 def label(table: Table, state: str) -> str:

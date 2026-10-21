@@ -9,6 +9,7 @@ from merged import cards as shown, marks, read, routes  # noqa: E402
 
 FOLDER, REMOVE, BRANCH, CLEAR, BRANCHES, LOCAL = (read.FOLDER, routes.REMOVE, routes.BRANCH, routes.CLEAR,
                                                 routes.BRANCHES, routes.LOCAL)
+merged_prs = read.read                                 # (state_dir) -> {"<repo>#<number>": a merged PR as last read}
 cards = shown.cards                                    # (host, config, open repos) -> {"prs", "mine", "keep"}
 
 

@@ -14,7 +14,6 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, jira  # noqa: E402
 from myprs import api, ticketchange  # noqa: E402
-from tickets import left  # noqa: E402
 from kit import Kit  # noqa: E402
 
 SITE, AT = "https://jira.example.com", "2026-10-19T10:00:00Z"
@@ -52,7 +51,7 @@ def comment(one, heading=None, by=ME, updated="2026-10-18T09:00:00.000+0000"):
 
 
 def kit(*issues, **jira_kw):
-    return Kit(jira=fakes.Jira({ticketchange.SEARCH: search(*issues), left.ME: {"accountId": ME}}, **jira_kw))
+    return Kit(jira=fakes.Jira({ticketchange.SEARCH: search(*issues), ticketchange.ME: {"accountId": ME}}, **jira_kw))
 
 
 class Print(unittest.TestCase):
@@ -115,7 +114,7 @@ class Print(unittest.TestCase):
                 raise jira.Failed(400, "HTTP 400")
             return known(body)
 
-        here = Kit(jira=fakes.Jira({ticketchange.SEARCH: refuses_a_gone_key, left.ME: {"accountId": ME}}))
+        here = Kit(jira=fakes.Jira({ticketchange.SEARCH: refuses_a_gone_key, ticketchange.ME: {"accountId": ME}}))
         self.addCleanup(here.close)
         self.assertEqual(sorted(api.ticket_prints(here, SITE, ["API-4700", "API-4816"])), ["API-4816"])
         self.assertEqual(len(searches(here)), 3, "both at once, then each alone")

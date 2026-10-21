@@ -66,6 +66,31 @@ class Door(unittest.TestCase):
                         self.lines()[-1])
         self.assertEqual(self.move("build", "session", enforce=True)["version"], 2, "a move with a row is kept")
 
+    def test_each_entry_keeps_its_last_20_moves(self):
+        for turn in range(21):
+            self.move("build" if turn % 2 == 0 else "test", "session", why=f"turn {turn}")
+        moves = files.read_json(self.path)["job"]["ABC-1"]["moves"]
+        self.assertEqual(len(moves), statemachine.MOVES)
+        self.assertEqual(moves[0]["why"], "turn 1", "the oldest, turn 0, is dropped")
+        self.assertEqual(set(moves[-1]), {"from", "to", "by", "at", "why"})
+        self.assertEqual((moves[-1]["from"], moves[-1]["to"], moves[-1]["by"], moves[-1]["why"]),
+                         ("test", "build", "session", "turn 20"))
+
+    def test_a_first_move_is_from_none(self):
+        self.move("read", "check")
+        self.assertIsNone(files.read_json(self.path)["job"]["ABC-1"]["moves"][0]["from"])
+
+    def test_a_move_takes_its_own_time(self):
+        self.move("read", "check", at="2026-10-01T10:00:00Z")
+        kept = files.read_json(self.path)["job"]["ABC-1"]
+        self.assertEqual((kept["at"], kept["moves"][0]["at"]), ("2026-10-01T10:00:00Z",) * 2)
+
+    def test_a_move_keeps_the_entrys_other_fields(self):
+        self.move("read", "check", extra={"ticket": "ABC-9"})
+        self.move("build", "session")
+        kept = files.read_json(self.path)["job"]["ABC-1"]
+        self.assertEqual((kept["ticket"], kept["state"], len(kept["moves"])), ("ABC-9", "build", 2))
+
     def test_a_flag_in_its_states_keeps_the_state_and_counts_one_version(self):
         self.move("read", "check")
         said = statemachine.flag(self.dir, self.path, TABLE, "ABC-1", "ask", "session")
@@ -120,6 +145,19 @@ class Reading(unittest.TestCase):
         self.assertEqual(statemachine.moves(table), [(None, "b", "go"), ("a", "b", "go")])
         self.assertEqual(statemachine.states(table), ["a", "b", "c"])
         self.assertEqual(statemachine.label(table, "a"), "A")
+
+    def test_way_is_the_shortest_by_row_order(self):
+        table = Table("t", [Row(("a",), "b"), Row(("a",), "c"), Row(("b",), "d"), Row(("c",), "d"), Row(("d",), "e")])
+        self.assertEqual(statemachine.way(table, "a", "e"), ["b", "d", "e"], "a tie goes to the first row")
+        self.assertEqual(statemachine.way(table, "a", "a"), [])
+        self.assertEqual(statemachine.way(table, None, "e"), [])
+        self.assertEqual(statemachine.way(table, "e", "a"), [])
+
+    def test_way_goes_round_the_states_to_avoid(self):
+        table = Table("t", [Row(("a",), "side"), Row(("side",), "d"), Row(("a",), "b"), Row(("b",), "c"), Row(("c",), "d")])
+        self.assertEqual(statemachine.way(table, "a", "d"), ["side", "d"])
+        self.assertEqual(statemachine.way(table, "a", "d", avoid=("side",)), ["b", "c", "d"])
+        self.assertEqual(statemachine.way(table, "a", "side", avoid=("side",)), ["side"], "the goal is never avoided")
 
     def test_forget_drops_the_state_and_keeps_the_version(self):
         folder = tempfile.TemporaryDirectory()

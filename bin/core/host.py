@@ -24,6 +24,9 @@ POINTS = {                                             # each hook point: when i
     "report.filed": "a session filed `pr-watch-ctl.sh report` (bin/errors/ctl.py): hook(config, record, text, "
                     "background), record as errors.log keeps it, text the words reported, background the "
                     "PR_WATCH_BACKGROUND (tmux name) of the window it ran in, \"\" for none; gives nothing",
+    "pass.start": "a pass of PR Watch's own about to start (reviews, private reviews, short passes, Auto-fix, ticket "
+                  "sessions, answering your session): hook(config, kind, now) -> None, or {\"limit\", \"until\"} when "
+                  "a limit holds it",
     "errors.held": "a failure about to be reported, before the errors point: hook(*args, **fields), with "
                    "prwatch.report's arguments -> True keeps it out (a failure the network pause stands for)",
 }
@@ -74,6 +77,11 @@ class Host:
     def settings(self):
         """Every feature's block of config.json with its defaults: {key: defaults}."""
         return self.merged("settings")
+
+    def held(self, config, kind, now):
+        """The first answer of the pass.start hooks: {"limit", "until"} when a limit holds a pass of this `kind`, else
+        None."""
+        return next((found for found in self.fire("pass.start", config, kind, now) if found), None)
 
     def report(self, *args, **fields):
         """A failure, to the errors point (prwatch.report's arguments): the record written, or None when nothing

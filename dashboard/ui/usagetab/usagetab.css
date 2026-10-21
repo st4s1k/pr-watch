@@ -6,10 +6,24 @@
   .usetab .ufig .big.off { font-size: 14px; }   /* the read off: two plain lines */
   .usetab .ufig .big.warn { color: var(--amber); }
   .usetab .ufig .small { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .usetab .ufig .small.warn { color: var(--amber); }
   .usetab .linkbtn { color: var(--blue); text-decoration: none; }
   .usetab .ukinds { width: 100%; border-collapse: collapse; font-size: 12.8px; margin: 4px 0 2px; }
   .usetab .ukinds td { padding: 5px 0; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
   .usetab .ukinds td.m { color: var(--muted); }
   .usetab .ukinds td.r { text-align: right; font-variant-numeric: tabular-nums; width: 52px; white-space: nowrap; }
   .usetab-frame { padding: var(--space-s) var(--space-m); box-sizing: border-box; width: 100%; max-width: 552px; }   /* the gallery's frame */
+  /* the limits (mockups/usage-tab, extra.css): the grid, the resume row under it, its help; greyed while the read is off */
+  .field.ulimits { display: block; margin: 6px 0 4px; }
+  .ulimits.ugrey { opacity: .45; }
+  .ugrid { display: grid; grid-template-columns: 1fr 150px 150px; gap: 8px 14px; align-items: center; margin: 4px 0 6px; }
+  .ugrid .h { color: var(--muted); font-size: 12.5px; font-weight: 600; }
+  .ugrid .n { font-weight: 600; color: var(--title); font-size: 13.5px; }
+  .field .ugrid .ddbox { width: 100%; min-width: 0; }   /* over Settings' 160px */
+  .uresume { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin: 2px 0 8px; }
+  .uresume b { color: var(--title); font-variant-numeric: tabular-nums; }
+  .uresume .ugap { width: 64px; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; }
+  .uresume .ugap.ugrey { opacity: .45; }
+  .uhelp { color: var(--muted); font-size: 12.5px; line-height: 1.45; margin-bottom: 10px; }
+  @media (max-width: 390px) { .ugrid { grid-template-columns: 1fr 1fr 1fr; gap: 8px 8px; } }   /* two rows of two, narrow */
 }

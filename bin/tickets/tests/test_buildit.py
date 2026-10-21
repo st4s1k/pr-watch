@@ -45,6 +45,16 @@ class BuildIt(Setup):
                          ("building", "sonnet", "high", "2026-10-06T10:00:00Z"), "its row says what it runs on now")
         self.assertEqual(kit.lines, ["ABC-8: Build it on My tickets: its session was told"])
 
+    def test_a_limit_of_the_usage_tab_holds_build_it_and_nothing_is_kept(self):
+        kit = self.kit([row("ABC-8")])
+        self.started(kit)
+        kit.on("pass.start", lambda config, kind, now: {"limit": "5 h window", "until": "2026-10-06T12:10:00Z"}
+               if kind == "building" else None)
+        status, answer = start.build(kit, self.state, self.acts, "ABC-8")
+        self.assertEqual((status, answer["ok"], answer["message"].startswith("Waits: 5 h window · ")), (409, False, True))
+        kept = starts.kept(self.state)["ABC-8"]
+        self.assertEqual(("build" in kept, self.acts.messages), (False, []), "Build it again once the limit lifts")
+
     def test_a_window_that_cannot_start_again_gives_build_it_back(self):
         kit = self.kit([row("ABC-8")])
         self.started(kit, kind="planning", model="opus", effort="high")

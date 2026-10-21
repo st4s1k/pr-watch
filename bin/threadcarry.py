@@ -24,6 +24,7 @@ for all its PRs in the repo (bin/ticketsession.py); the review's answer to a rep
 
     threadcarry.py run <repo> <pr>
 """
+import functools
 import hashlib
 import os
 import subprocess
@@ -91,6 +92,7 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
         return []
     said = []
     sessions = health.once(found)                         # Claude Code's list, once a turn, only if needed; None: none
+    waits = functools.lru_cache(None)(lambda: prwatch.HOST.held(config, reviews.ANSWERING, now))   # asked at most once
 
     def takes(repo_name, number):                         # a message for your side would go now
         there = ticket_sessions(config, repo_name, number, sessions(), look)   # first: a stop may follow a new id
@@ -115,7 +117,8 @@ def due(config, now, start=None, found=None, look=None, start_dev=None):
             to_review = (thread.due(entry, thread.REVIEW)[0]   # or what a window owed when it ended
                          or reviewowes.unheard(config, repo_name, number, entry, now)) \
                 and not threadreview.busy(config, repo_name, number)
-            to_you = [] if held(tell) else thread.due(entry, thread.YOU)[0]
+            to_review = to_review and not waits()          # the review answering your session waits for a Usage tab limit;
+            to_you = [] if held(tell) else thread.due(entry, thread.YOU)[0]   # what goes to your own session does not
             owed = bool(to_review or to_you or tell.get("owed") or tell.get("findings"))
             told = (tell.get("told") or {}).get("session")
             if not owed and (not auto or told in {one["session"] for one in sessions() or []}
@@ -311,7 +314,8 @@ def review_side(config, repo_name, number, now, type_into=None):
     state_dir = config["state_dir"]
     entry = thread.of(state_dir, repo_name, number)
     (messages, end), owed = thread.due(entry, thread.REVIEW), reviewowes.unheard(config, repo_name, number, entry, now)
-    if not (messages or owed) or threadreview.busy(config, repo_name, number):
+    if not (messages or owed) or threadreview.busy(config, repo_name, number) \
+            or prwatch.HOST.held(config, reviews.ANSWERING, now):   # a Usage tab limit: given once it lifts
         return []
     said, why = threadreview.give(config, repo_name, number, owed + messages, now, type_into)
     if owed:

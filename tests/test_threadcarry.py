@@ -512,6 +512,22 @@ class Carry(unittest.TestCase):
                          "still to give")
         self.assertEqual(self.due(T0 + timedelta(minutes=1)), [("api", 199)], "a run of its own takes it")
 
+    def test_the_review_answering_your_session_waits_for_a_limit_of_the_usage_tab_and_your_own_session_never(self):
+        self.run_once()                                   # told the findings first
+        self.say(thread.YOU, ["f1"], "why?", who="API-12")               # a question for the review ...
+        self.say(thread.REVIEW, ["f2"], "read it: f2 fixed")             # ... and an answer for your session
+        held = {"limit": "5 h window", "until": "2026-10-06T12:10:00Z"}
+        typed = []
+        with self.window(), mock.patch.object(threadcarry.prwatch.HOST, "held", return_value=held) as asked:
+            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+            self.assertEqual(typed, [], "the review is not given your question while a limit holds it")
+            self.assertIn("read it: f2 fixed", self.sent[-1][1], "what the review said still goes to your session")
+            self.assertEqual(self.due(T0 + timedelta(minutes=2)), [], "no run of its own for the review")
+        asked.assert_called_with(self.config, reviews.ANSWERING, T0 + timedelta(minutes=2))
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=3), type_into=lambda *args: typed.append(args) or paneinput.SENT)
+        self.assertEqual(len(typed), 1, "lifted: it is given")
+
     def test_a_finding_whose_send_timed_out_is_sent_again_and_only_when_its_log_lacks_it(self):
         timed_out = ("failed", "timed out sending to /tmp/cc-socks/55021.sock (API-12)")
         answers = [timed_out, ("sent", "")]

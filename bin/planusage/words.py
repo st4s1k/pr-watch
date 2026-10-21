@@ -71,3 +71,30 @@ def failed(failure, now):
     """"Can't read your plan since 14:20: HTTP 401"."""
     return f"Can't read your plan since {at(failure['since'], now)}: {failure['why']}"
 
+
+def waits_told(held, now):
+    """The notification when a limit holds PR Watch: "PR Watch waits for its week budget until about Tue 23:30"."""
+    return f"PR Watch waits for its {held['limit']} until about {at(held['until'], now)}"
+
+
+def waits(held, now):
+    """The tab's line while a limit holds PR Watch: "Waits: week budget · goes on about Tue 23:30"."""
+    return f"Waits: {held['limit']} · goes on about {at(held['until'], now)}"
+
+
+def limits_head(parts):
+    """PR Watch's use against its limits, from (text, ...) parts: "PR Watch: week 6 % of its 20 % · ahead (by now 4 %)
+    · window 8 % of its 30 %"; "" for none."""
+    return "PR Watch: " + " · ".join(parts) if parts else ""
+
+
+def week_part(use, budget, line):
+    """"week 6 % of its 20 % · ahead (by now 4 %)": PR Watch's use of the week, its budget, and whether the use is
+    above the budget line or under it; `line` is the line's % now."""
+    return (f"week {percent(use)} % of its {percent(budget)} % · {'ahead' if use > line else 'under'} "
+            f"(by now {percent(line)} %)")
+
+
+def window_part(use, cap):
+    """"window 8 % of its 30 %"."""
+    return f"window {percent(use)} % of its {percent(cap)} %"

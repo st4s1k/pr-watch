@@ -737,6 +737,17 @@ def window_holds(records, entry):
     return held is not None and shortpass.kind(held) != shortpass.kind(entry)
 
 
+def may_start(config, entry, repo, key, *, hours, quiet, plan, folder, usage, in_pass, failed, claims):
+    """True when the queued `entry` may start at the next free turn: asked for, or automatic inside the working hours
+    (hours); not waiting for its author (quiet), Claude's plan limit (plan) or a Usage tab limit (usage); its repo
+    watched with Auto review on; its own folder free (folder), its PR not running (in_pass) or failing to start
+    (failed), nor claimed by hand (claims)."""
+    return bool((entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and not plan and not usage
+                and repo and not autotakes.off(config, repo, entry) and not folder and key not in in_pass
+                and entry["repo"] not in failed and key not in failed
+                and (entry["repo"], entry.get("pr")) not in claims)
+
+
 def listing(config):
     """{"active", "asks" (a Review now runs: Only when you ask), "why", "failing": {why, since, pr} while none can start
     (not logged in, tmux; setupFixes: True when the setup fixes it: startfail.none_starts()) else None, "held": {"web#77": {why, since}}, each PR whose own start fails, "sessions": {"web#77": {name, phase "reviewing"|"open", queuedAt (when its PR went in line), startedAt, endedAt (its pass's end, or None), endsAt, closesAt (None while it owes: owes True, sessionend.pass_closing()),
@@ -751,7 +762,8 @@ def listing(config):
     only then), windowOpen (a short pass's entry only: another pass's window has its PR's name, the pass starts after
     it closes), folderBusy ("web#77": the pass that works in its repo's own folder, repos[].folder, which takes one
     at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then),
-    planUntil (Claude's plan limit holds every start until its reset, bin/planlimit.py: only then)}},
+    planUntil (Claude's plan limit holds every start until its reset, bin/planlimit.py: only then), usageWait ({limit,
+    until}: a limit of Settings' Usage tab holds it, bin/reviews/usagehold.py: only then)}},
     "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
     same per queue), "atOnce": {"prs": 2, "mine": 1} (how many of each run side by side)}: the files as the last
     turn (a cycle, the time keeper) left them; never an entry for the head a running pass reads, or one reviewed
@@ -796,10 +808,9 @@ def listing(config):
                                                  **({"retried": True} if entry.get("retried") else {})}
             continue
         folder = folders.get(repo.get("folder")) if repo.get("folder") else None   # the pass in your folder
-        ready = (entry.get("why") == "auto" and hours or entry.get("asked")) and not quiet and not plan \
-            and bool(repo) and not autotakes.off(config, repo, entry) and not folder and key not in in_pass \
-            and entry["repo"] not in failed and key not in failed \
-            and (entry["repo"], entry.get("pr")) not in claims   # may start at the next free turn
+        usage = reviews.usage_wait(config, key, prwatch.clock())   # a limit of the Usage tab holds it: usageWait
+        ready = may_start(config, entry, repo, key, hours=hours, quiet=quiet, plan=plan, folder=folder, usage=usage,
+                          in_pass=in_pass, failed=failed, claims=claims)
         if ready:
             places[queue_of(entry)] += 1
         late = ready and prwatch.overdue(config, entry, prwatch.clock())   # goes first: waited max_wait or longer
@@ -812,7 +823,7 @@ def listing(config):
             **({"quietUntil": stamp(quiet), "unanswered": entry["wait"].get("unanswered"),
                 "open": entry["wait"].get("open")} if quiet else {}),
             **({"pushes": True} if quiet and entry["wait"].get("pushes") else {}), **({"planUntil": plan} if plan else {}),
-            **({"folderBusy": folder} if folder and not quiet else {}), **preparing.of(config, key))
+            **usage, **({"folderBusy": folder} if folder and not quiet else {}), **preparing.of(config, key))
     on, why = active(config)
     failing = startfail.none_starts(failed) if on else None
     holds = {key: found for key, found in failed.items() if startfail.one_pr(key)} if on else {}   # its own start

@@ -4,8 +4,6 @@ Seconds: no keychain, no network (the kit's fake plan), the logs in a temporary 
 import json
 import os
 import sys
-import tempfile
-import time
 import unittest
 from unittest import mock
 
@@ -15,56 +13,28 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import planread  # noqa: E402
 from errors import api as errors  # noqa: E402
-from planusage import api, share, words  # noqa: E402
+from planusage import api, series, share, words  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-from kit import Kit  # noqa: E402
-
-GOOD = {"week": 37.0, "week_reset": "2026-10-08T08:00:00+00:00", "window": 52.0,
-        "window_reset": "2026-10-06T13:00:00+00:00"}
-ON = {"usage": {"read": True}}
+from planusage.tests.scene import GOOD, ON, Scene  # noqa: E402
 
 
-class Plugin(unittest.TestCase):
-
-    def setUp(self):
-        self.claude = tempfile.TemporaryDirectory()
-        self.addCleanup(self.claude.cleanup)
-        for patch in (mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.claude.name, "TZ": "UTC"}),):
-            patch.start()
-            self.addCleanup(patch.stop)
-        time.tzset()
-        self.addCleanup(time.tzset)
-
-    def kit(self, config=ON, plan=(GOOD,)):
-        kit = Kit(config=config, plan=list(plan)).plug(errors, api)
-        self.addCleanup(kit.close)
-        return kit
+class Plugin(Scene):
 
     def get(self, kit):
         status, answer = kit.routes()["GET", "/api/usage"]({}, kit.state_dir)
         self.assertEqual(status, 200)
         return answer
 
-    def log(self, name, *replies):
-        """A Claude Code log of these replies, each (time, output tokens, model)."""
-        folder = os.path.join(self.claude.name, "projects", "-some-folder")
-        os.makedirs(folder, exist_ok=True)
-        with open(os.path.join(folder, f"{name}.jsonl"), "w") as out:
-            for number, (stamp, tokens, model) in enumerate(replies):
-                out.write(json.dumps({"type": "assistant", "requestId": f"r{number}", "timestamp": stamp,
-                                      "message": {"id": f"m{number}", "model": model, "content": [],
-                                                  "usage": {"output_tokens": tokens}}}) + "\n")
-
-    def pass_of(self, kit, session, kind="full", model="opus"):
-        reviews.session_started(kit.config(), {"tmux": f"pr-{session}", "session": session, "repo": "web", "pr": 1,
-                                               "kind": kind, "model": model, "effort": "high"}, kit.clock(), "review")
-
     def test_it_hooks_routes_and_settings(self):
         kit = self.kit()
         self.assertEqual({point: len(hooks) for point, hooks in kit.hooks.items() if point in ("routes", "settings")},
                          {"routes": 2, "settings": 2}, "errors' and its own")
         self.assertEqual(sorted(path for _, path in kit.routes() if "usage" in path), ["/api/usage"])
-        self.assertEqual(kit.settings()["usage"], {"read": False})
+        self.assertEqual(kit.settings()["usage"], api.DEFAULTS)
+        self.assertEqual(kit.settings()["usage"]["read"], False)
+        self.assertEqual({point: len(kit.hooked(point)) for point in ("pass.start", "save.done")},
+                         {"pass.start": 1, "save.done": 1})
+        self.assertIn(series.keep, kit.hooked("check"))
 
     def test_read_off_never_calls_the_keychain(self):
         kit = self.kit(config={})

@@ -60,7 +60,7 @@ import takeover  # noqa: E402
 import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
 import tiekey  # noqa: E402
-from core import checkround, files, tmux  # noqa: E402
+from core import checkround, files, tmux, usagewait  # noqa: E402
 from settle import api as settle  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -195,6 +195,8 @@ def starts(config, now, found, look, start):
             claimwait.clear(config, ticket["key"])
         if need and need["wait"] and not claimwait.ready(config, ticket["key"], now):   # one may claim it first
             continue
+        if need and prwatch.HOST.held(config, usagewait.AUTOFIX, now):   # a limit of the Usage tab: nothing is claimed,
+            continue                                      # the next check asks again
         if need and ticket["key"] not in holds:          # your work not on GitHub: once per ticket a turn
             holds[ticket["key"]] = fixhold.first(config, takeover.prs_of(config, ticket["key"]))
         held = need and holds[ticket["key"]]

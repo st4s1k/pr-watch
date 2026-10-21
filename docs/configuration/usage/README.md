@@ -30,3 +30,30 @@ numbers and when they were read are kept on this Mac (`usage/plan.json`, `usage/
 the state folder). Off on a new install: PR Watch asks first, in the setup's Options and here.
 
 Key `usage.read`, default `false`.
+
+### PR Watch may use, and Stop PR Watch when I'm at
+
+A grid of four lists, a 5-hour window and a week each, greyed until the read is on. "PR Watch may use" is PR Watch's own
+share: No limit, 5, 10, 20, 30 or 50 % of the window or of the week. The week's share is spread over the week with one
+day's head start, so on Monday it is a little, and it reaches the whole share before the reset. The window's is a plain
+cap. "Stop PR Watch when I'm at" counts everything: your sessions, the web and the phone. Off, 70, 80 or 90 %. Turning the
+read on with no limit set picks a week share of 20 % and both stops at 90 %.
+
+A pass of PR Watch's own starts only if it fits under each limit: its use so far, plus what the passes that run now still
+cost, plus one average pass of its kind (the last 7 days). The stops hold in the week's last 12 hours; the shares do not.
+Your own sessions are never held, and nothing is held before PR Watch has learned what a % costs here.
+
+Keys `usage.window`, `usage.week`, `usage.stop_window`, `usage.stop_week`, default none.
+
+### The resume row
+
+Under the lists: "resume 18 % · gap [switch] 1 %". The switch picks the way the week's share holds. Off: a pass starts if one
+more of its kind fits under the budget line. On: passes stop at the budget line and go on only once PR Watch's use is under
+the resume line, the gap below the budget line, with no pass cost counted. The default gap is what the line climbs in about
+8 hours. Keys `usage.resume`, default `false`, and `usage.gap`, default the budget's.
+
+### A held pass
+
+A queued review a limit holds stays in line. Its card says which limit and until when ("Waits: week budget · Tue 23:30"),
+and Review now and Build it wait for it too. Auto-fix starts at the next check once the limit lifts. PR Watch notifies once
+a day that it waits. The tab's head says it too.

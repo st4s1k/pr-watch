@@ -276,6 +276,10 @@ def plan_holds(config, now):
     return planlimit.holds(config, now)
 
 
+def usage_held(config, kind, now):
+    return prwatch.HOST.held(config, kind, now)
+
+
 def plan_turn(config, sessions, name, record, now):
     import planlimit
     return planlimit.turn(config, sessions, name, record, now)

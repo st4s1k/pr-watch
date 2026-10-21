@@ -37,7 +37,7 @@ import uuid
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-from core import paneinput, tmux  # noqa: E402
+from core import paneinput, tmux, usagewait  # noqa: E402
 from guard import api as guard  # noqa: E402
 import devhands  # noqa: E402
 import fixsession  # noqa: E402
@@ -157,6 +157,9 @@ def run(config, story, now=None, hands=None):
     if held.get("state") != "starting":
         return False, "not claimed"
     try:
+        waits = prwatch.HOST.held(config, reviews.BUILDING if held.get("build") else reviews.PLANNING, now)
+        if waits:                                         # a limit of the Usage tab: the row says which and when
+            raise devhands.Refused(usagewait.says(waits, now))
         record = begin(config, story, held, now, hands)
     except Exception as failure:
         refused = isinstance(failure, devhands.Refused)

@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Settings › Usage limits what PR Watch uses of your plan
+- **Added** With the read on, Settings › Usage has "PR Watch may use" and "Stop PR Watch when I'm at": a 5-hour window and a
+  week each. Turning the read on picks a week share of 20 % and both stops at 90 %.
+- **Added** A pass of PR Watch's own starts only if it fits under each limit. That covers reviews, private reviews, Auto-fix,
+  ticket sessions and the review answering your session. Your own sessions are never held.
+- **Added** A resume row picks how the week's share holds. On: passes stop at the budget line and go on under the
+  resume line. Off: a pass starts only if it fits.
+- **Changed** A queued review, a ticket's start and Build it that a limit holds wait, and say which limit and until when.
+  PR Watch notifies once a day that it waits.
+
 ## v1.216.1 · 2026-10-21
 
 ### Fixed a pass on a stacked PR approving it

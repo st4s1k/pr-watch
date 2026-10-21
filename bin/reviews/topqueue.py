@@ -270,6 +270,10 @@ class QueueTop(Protocol):
         """True while Claude's plan limit holds every start until its reset."""
         ...
 
+    def usage_held(self, config: Dict[str, Any], kind: str, now: datetime) -> Optional[Dict[str, str]]:
+        """{"limit", "until"} while a limit of Settings' Usage tab holds a pass of this kind, else None."""
+        ...
+
     def plan_turn(self, config: Dict[str, Any], sessions: Dict[str, Any], name: str, record: Dict[str, Any],
                   now: datetime) -> Optional[List[Said]]:
         """A pass Claude Code answered with the plan's limit: ended as a stop (None: not that)."""

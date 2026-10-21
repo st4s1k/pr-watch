@@ -18,7 +18,7 @@ from core import tools  # noqa: E402
 from core.files import locked, write_json  # noqa: E402
 from netpause import api as netpause  # noqa: E402
 from reviews import (folders, history, jobfiles, launch, passend, queue, ready, readsnow, records, rogue,  # noqa: E402
-                     startpick, startsoon, turn)
+                     startpick, startsoon, turn, usagehold)
 from reviews.top import Said, Top  # noqa: E402
 from settings import api as settings  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -108,6 +108,9 @@ def start_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int
         if picked is None:
             break
         repo, entry = picked
+        if usagehold.check(top, config, repo, entry, now):   # a limit of the Usage tab holds this pass: it stays in
+            held.add(top.pr_key(repo["name"], entry["pr"]))  # line, the next one may start
+            continue
         if shortpasses.kind(entry):                       # a short pass works in pr-watch's own clone, never your
             repo = dict(repo, folder="")                  # folder
         tag = f"{repo['name']} PR {entry['pr']}"

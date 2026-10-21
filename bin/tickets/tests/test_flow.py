@@ -156,6 +156,18 @@ class Build(Planned):
         self.assertEqual(starts.kept(self.state)["ABC-8"]["build"], "2026-10-06T10:00:00Z", "the next check builds")
         self.assertEqual(kit.reported[-1][0], "recovered")
 
+    def test_a_limit_of_the_usage_tab_holds_the_build_with_no_error_and_it_goes_on_once_lifted(self):
+        kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
+        kit.settings_now["tickets"] = {"auto_build": True}
+        self.started(kit)
+        held = [{"limit": "week budget", "until": "2026-10-06T20:00:00Z"}]
+        kit.on("pass.start", lambda config, kind, now: held[0] if kind == "building" else None)
+        self.build(kit)
+        self.assertEqual((self.acts.messages, kit.reported), ([], []), "told nothing, and no error either")
+        held[0] = None
+        self.build(kit)
+        self.assertEqual(len(self.acts.messages), 1, "the next check builds")
+
 
 class Waits(Planned):
     """With Build by itself on, a ready plan it takes has no Build it and says it waits; 10 min inside the hours make

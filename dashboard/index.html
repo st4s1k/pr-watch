@@ -2639,6 +2639,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
       <div class="help">${helpHtml("Only matter for Claude in auto mode (it acts without asking you): they let it install pr-watch or change its switches for you. The dashboard and the reviews do not need them. Add them for me puts them in permissions.allow in ~/.claude/settings.json, after a backup of it.")}</div>
       <div class="rules" id="permRules">${cfgPermissions.map(esc).join(",\n")}</div>
       <div class="repo-actions"><button id="addRules">Add them for me</button><button class="linkbtn" id="copyRules">Copy rules</button><span id="rulesResult" aria-live="polite"></span></div></div>`,
+    usage: usageTab.limits({value: key => inForce(cfg, key)}),   // ui/usagetab/
     github: settingsGithub.field(helpHtml),   // ui/settingsgithub/
     phone: `<div class="field swf" id="phoneField"><label class="name" for="phoneOn">Open on your phone</label>
       <div><label class="switch small"><input type="checkbox" id="phoneOn" ${cfg.phone_access ? "checked" : ""}><span class="track"></span></label></div>

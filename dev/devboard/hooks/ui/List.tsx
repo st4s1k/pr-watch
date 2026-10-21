@@ -26,6 +26,7 @@ export type ListOf<T> = ListProps & PickProps & {
   list: ListKey; title: string; items: T[]; empty: string; row: (item: T, at: number, k: number) => RenderElement | RenderElement[]
   words?: (range: string) => string[]; fill?: number
   status?: Seg[]                        // its title line's words while it is folded: what it holds, the next item
+  buttons?: CardButton[]                // its own, before its ▲ ▼ (the tools' Done: Mark all as seen)
   hit?: (shown: T[]) => RenderElement   // a hit layer of its own over the rows shown (a queue's: QueueList.tsx), else the card's
 }
 
@@ -33,7 +34,7 @@ export type ListOf<T> = ListProps & PickProps & {
 const scrollButtons = (list: ListKey, onScroll: ListProps['onScroll']): CardButton[] =>
   [{ key: LISTS[list].up, label: '▲', onPress: () => onScroll(-1), openOnly: true }, { key: LISTS[list].down, label: '▼', onPress: () => onScroll(1), openOnly: true }]
 
-export function List<T>({ list, title, items, empty, row, words = () => [], status, fill, hit, width, top, selected, onScroll, pick, onPick }: ListOf<T>) {
+export function List<T>({ list, title, items, empty, row, words = () => [], status, buttons = [], fill, hit, width, top, selected, onScroll, pick, onPick }: ListOf<T>) {
   const iw = inside(width)
   const rows = rowsFor(pick, items.length, fill)
   const { from, shown, scrolls, range } = page(items, top, rows)
@@ -42,7 +43,7 @@ export function List<T>({ list, title, items, empty, row, words = () => [], stat
   const about = options.find((t) => textWidth(t) <= iw) ?? options.at(-1)     // the first that fits, open: under the title
   return (
     <ListCard key={list} width={width} selected={selected} title={title} status={status} dropdown={select}
-      buttons={scrolls ? scrollButtons(list, onScroll) : []} layer={hit && shown.length ? hit(shown) : undefined}
+      buttons={[...buttons, ...(scrolls ? scrollButtons(list, onScroll) : [])]} layer={hit && shown.length ? hit(shown) : undefined}
       about={about ? <Line key={list + '-about'} width={iw} segs={[{ t: about, d: true }]} /> : undefined}>
       {shown.length ? shown.flatMap((x, k) => row(x, from + k, k)) : <Line key={list + '-empty'} width={iw} segs={[{ t: empty, d: true }]} />}
     </ListCard>

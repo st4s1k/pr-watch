@@ -183,5 +183,5 @@ export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Pro
   const q = toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
   return { queue: { ...q, next: await specsFound(io, q.next) }, flight: await flightOf(io, record, await heldSince(io, f)), waiting: titles(parked),
     questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record),
-    done: await toolsDone(io, str(record?.stage) === 'live' ? plain(str(record?.item)) : '') }
+    ...(await toolsDone(io, f, str(record?.stage) === 'live' ? plain(str(record?.item)) : '')) }
 }

@@ -28,6 +28,7 @@ import { registerSwitches } from './switches.ts'
 import { registerMotion } from './motion.ts'
 import { registerTerminal } from './terminal.ts'
 import { boardRead, progressText } from './boardread.ts'
+import { hm, isoSeconds } from './reader/clock.ts'
 import { memo, type Io } from './reader/io.ts'
 import { suiteLog } from './reader/suitelog.ts'
 import { registerSuitePane } from './suitepane.tsx'
@@ -218,6 +219,21 @@ async function dismiss($: EngineInterface, key: string) {
   $.ui.invalidate('ui.render')
 }
 
+// Mark all as seen on the tools' Done: the time it was pressed kept for the reader (reader/toolsdone.ts), and the list
+// empty at once, "Nothing new since 11:42." (a read under way is older: changedByPress drops it)
+async function doneSeen($: EngineInterface) {
+  const now = new Date(await $.clock.now())
+  const t = board.data?.tools
+  if (board.data && t) board.data = { ...board.data, tools: { ...t, last: t.last ?? t.done?.[0], done: [], seen: hm(now) } }
+  changedByPress()
+  $.ui.invalidate('ui.render')
+  try {
+    await $.fs.write(board.tools + paths.doneSeen, isoSeconds(now) + '\n')
+  } catch (err) {
+    $.ui.toast('Could not keep the time for Mark all as seen: ' + message(err))
+  }
+}
+
 // A dropdown's pick, shown at once (listsio.ts keeps it); like any button it lets a selected list go
 function picked($: EngineInterface, pick: () => void) {
   letGo()
@@ -238,6 +254,10 @@ function actions($: EngineInterface): BoardActions {
       $.ui.invalidate('ui.render')
     },
     dismiss: (key) => dismiss($, key),
+    doneSeen: () => {
+      letGo()
+      return doneSeen($)
+    },
     clearError: (id) => {
       letGo()
       return clearErrors($, id)

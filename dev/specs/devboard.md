@@ -267,16 +267,22 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     flight: it shows under Done. Nothing in flight, why the tools runner builds nothing, in one line ("Tools runner
     paused by the usage gate · room about 06:59", "Tools runner stopped at 02:10: no worktree"), "Nothing builds now."
     while it runs (2026-10-20). No Watch of its own: the tools runner's sessions are on the Sessions card ("tools build · pid …").
-    What went live today (2026-10-12; the maintainer: "I don't see what was delivered by the dev tool runner", then
+    What went live (2026-10-12; the maintainer: "I don't see what was delivered by the dev tool runner", then
     "yes" to a "Last done" line and a Done view of today's items): their In flight card ends with "Last done <title> ·
-    15:30", like the build lane's "Last release", with an item in flight or not (a long title is cut, never the time);
-    under their Queue, their **Done**, "DONE  3 today": today's items newest first, a line each, its time, its title
-    and its commit, with Queue's dropdown, 4 at first ("1–4 of 6" while it holds more, ▲ ▼, the keys once a click
-    selects it); the fold's head counts them, green, before the parked and waiting ones ("3 done today · 6 waiting").
-    Read from the tools' main's own "work.md: <title> done (<sha>)" commits since midnight, at each commit's time (when it merged,
-    and so went live: the board reloads by itself), so an item merged by hand counts too (`hooks/reader/toolsdone.ts`);
-    an item in flight that waits for the runners' restart to go live is left out till then. Nothing done today: no
-    line, no count, and Done says "Nothing done today."
+    15:30", the newest today, like the build lane's "Last release", with an item in flight or not (a long title is cut,
+    never the time); under their Queue, their **Done**, "DONE  5 new" with [Mark all as seen] (2026-10-21; the
+    maintainer: "can we have this not time erased, but a button [Mark all as seen]"): every item gone live since the
+    button was last pressed, not just today's, newest first, a line each, its time (an earlier day's with its day,
+    "yesterday 23:50", as Released says it), its title and its commit, with Queue's dropdown, 4 at first ("1–4 of 6"
+    while it holds more, ▲ ▼, the keys once a click selects it); folded, "5 new · newest: <title> · 15:30"; the fold's
+    head counts them, green, after the waiting and parked ones ("6 waiting · 3 done"). The button, as on
+    Notifications, shows while Done is open and holds any; pressed, the list empties at once and says "Nothing new
+    since 11:42." (folded: "nothing new since 11:42"), the time kept in `state/.tools-done-seen` for every session;
+    Last done stays. Never pressed: from midnight today, so nothing floods in, and an empty Done says "Nothing done
+    today." Read from the tools' main's own "work.md: <title> done (<sha>)" commits since the earlier of the press and
+    midnight, at each commit's time (when it merged, and so went live: the board reloads by itself), so an item merged
+    by hand counts too (`hooks/reader/toolsdone.ts`); an item in flight that waits for the runners' restart to go live
+    is left out till then.
 
 Watch (2026-10-07; the maintainer: "I don't like the expanded layout look, usage occupies so much empty space", then
 "ok" to the mockup): a card of its own, its runner's session (what it runs on, its minutes and cost) and its last
@@ -290,8 +296,8 @@ job, Usage, Released, Waiting, Stuck, Errors, Notifications, Sessions, the log a
 a title line (the banners have none). A dim ▾ (open) or ▸ (folded) before the title says it folds (the maintainer,
 2026-10-13: "add an arrow before the cards title indicating that it's hidable"); the title line keeps its words, "▸
 QUEUE  3 waiting". No Show or Hide button is left. A button on a title line keeps its own click and never folds:
-Pause, Watch, Log, a list's dropdown; ▲ ▼, Clear done and Mark all as seen show only
-while their card is open, and a folded list is not selected. Watch and Log open their own card and close it again,
+Pause, Watch, Log, a list's dropdown; ▲ ▼, Clear done and Mark all as seen (Notifications, the
+tools' Done) show only while their card is open, and a folded list is not selected. Watch and Log open their own card and close it again,
 their label kept; each opens its card unfolded. Which cards are folded is kept in the board's own store
 (`hooks/foldsio.ts`), for every session and past a reload, each click writing its own card only; at first Errors, Notifications, Sessions and the Dev tools
 are folded, the rest open. The click's row: a card's hit layer says the row it was clicked on; with the pane

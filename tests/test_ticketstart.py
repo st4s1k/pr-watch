@@ -458,14 +458,14 @@ class Run(unittest.TestCase):
     def test_register_gives_the_watcher_s_check_the_tickets_turn(self):
         host = mock.Mock()
         ticketstart.register(host)
-        (point, hook), (then, nudge) = (call.args for call in host.on.call_args_list)
-        self.assertEqual((point, then), ("check", "check"))
+        (point, hook), (then, nudge), (last, _grants) = (call.args for call in host.on.call_args_list)
+        self.assertEqual((point, then, last), ("check", "check", "check"))
         with mock.patch.object(ticketstart.tickets, "follow") as follow:
             hook(self.config, self.config["state_dir"], T0)
         self.assertEqual(follow.call_args.args, (host, self.config["state_dir"], ticketstart.ticketfacts.on,
                                                  ticketstart.ACTS, ticketstart.ticketflow.FACTS))
         with mock.patch.object(ticketstart.ticketgoon, "turn") as turn:
-            nudge(self.config, self.config["state_dir"], T0)
+            nudge(self.config, self.config["state_dir"], T0.strftime(clock.STAMP))
         self.assertEqual(turn.call_args.args, (self.config, T0), "then an idle Opus session is told to go on")
 
     def test_an_opus_session_s_first_prompt_ends_with_anthropic_s_standing_paragraph(self):

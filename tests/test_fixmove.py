@@ -114,6 +114,33 @@ class Move(unittest.TestCase):
         self.assertEqual(self.head(), self.new)
         self.assertEqual(len(self.said()), 1)
 
+    def twin(self, message="the change", files=None):
+        """Moves the worktree's one commit to a twin of `old`: another sha, the same files and message (a later date)."""
+        for name, text in (files or {}).items():
+            write(self.where, name, text)
+            git(self.where, "add", name)
+        git(self.where, "commit", "--quiet", "--amend", "-m", message,
+            "--date", "2026-10-20T08:44:00")
+        return self.head()
+
+    def test_a_worktree_on_a_twin_of_the_old_head_moves_to_the_new_head_without_a_warning(self):
+        twin = self.twin()
+        self.assertNotEqual(twin, self.old)
+        self.move()
+        self.assertEqual(self.head(), self.new)
+        self.assertEqual(prwatch.read_errors(self.config["state_dir"]), [])
+        [text] = self.said()
+        self.assertIn("is on it", text)
+        self.assertNotIn("left as it is", text)
+
+    def test_a_worktree_whose_commit_differs_from_the_old_head_in_message_or_files_is_still_left(self):
+        for message, files in (("another message", None), ("the change", {"f.txt": "feature, changed\n"})):
+            with self.subTest(message=message, files=files):
+                git(self.where, "reset", "--quiet", "--hard", self.old)
+                own = self.twin(message, files)
+                self.move()
+                self.assertEqual(self.head(), own)
+
     def test_a_conflicting_change_leaves_the_worktree_on_the_new_head_with_the_files_named_and_the_stash_kept(self):
         write(self.where, "m.txt", "c\n")                              # main changed this line too
         self.move()

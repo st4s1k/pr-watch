@@ -9407,6 +9407,55 @@ class Pages(unittest.TestCase):
             " state.background = Object.assign({}, state.background, {active: true, running: ['api#209']});"
             " state.autoReview = Object.assign({}, state.autoReview, {maxPerDay: 10, today: 4}); })()")
 
+    FOLD = ("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
+            " state.repos.forEach(r => r.prs.forEach(p => { delete p.queued; delete p.background; delete p.checksQueued; delete p.conflictQueued; }));"
+            " delete state.myPrs[0].queued; state.background.running = []; %s; renderLine(); })()")
+    FOLD_ROWS = ("[...document.querySelectorAll('#lineList .item')].filter(r => r.querySelector('.what')).map(r => [r.querySelector('.pos').textContent,"
+                 " r.querySelector('.what').textContent.split(' · ')[0], [...r.querySelectorAll('.lnext')].map(e => e.textContent)])")
+
+    def test_a_job_waiting_behind_a_pr_is_a_next_line_under_its_row(self):
+        """The maintainer, 2026-10-21, option B (Folded): "auth #262" showed twice, the review and its failing-checks
+        investigation. One row per PR; the job behind it is a grey "Next:" line; the numbers count PRs."""
+        page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
+        page.js("load = () => Promise.resolve(); 0")
+        # a running review and a queued failing-checks pass on it
+        page.js(self.FOLD % ("pr('api', 209).background = {phase: 'reviewing', startedAt: new Date().toISOString()};"
+                             " pr('api', 209).checksQueued = {why: 'auto', at: 'x', windowOpen: true};"
+                             " state.background.running = ['api#209']"))
+        self.assertEqual(page.js(self.FOLD_ROWS), [["", "api #209", ["Next: failing checks investigation, after this pass"]]])
+        # a waiting review plus a queued conflict pass: one numbered row; the next PR is 2, not 3
+        page.js(self.FOLD % ("pr('api', 215).queued = {why: 'auto', at: 'x', place: 1};"
+                             " pr('api', 215).conflictQueued = {why: 'auto', at: 'x'};"
+                             " pr('web', 81).queued = {why: 'auto', at: 'x', place: 2}"))
+        self.assertEqual(page.js(self.FOLD_ROWS), [["1", "api #215", ["Next: conflict suggestions, after this pass"]], ["2", "web #81", []]])
+        # two jobs behind one running row: both lines; a pass on a PR with no other row keeps its own row, numbered
+        page.js(self.FOLD % ("pr('api', 209).background = {phase: 'reviewing', startedAt: new Date().toISOString()};"
+                             " pr('api', 209).checksQueued = {why: 'auto', at: 'x'}; pr('api', 209).conflictQueued = {why: 'auto', at: 'x'};"
+                             " pr('web', 81).checksQueued = {why: 'auto', at: 'x'}; state.background.running = ['api#209']"))
+        self.assertEqual(page.js(self.FOLD_ROWS), [["", "api #209", ["Next: conflict suggestions, after this pass",
+                                                                      "Next: failing checks investigation, after this pass"]], ["1", "web #81", []]])
+        # the grey line: the theme's muted text colour, no move buttons of its own
+        page.js(self.FOLD % ("pr('api', 209).background = {phase: 'reviewing', startedAt: new Date().toISOString()};"
+                             " pr('api', 209).checksQueued = {why: 'auto', at: 'x'}; state.background.running = ['api#209']"))
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('#lineList .lnext')).color"),
+                         page.js("getComputedStyle(document.querySelector('#lineList .lines')).color"),
+                         "the muted text colour")
+        self.assertEqual(page.js("document.querySelectorAll('#lineList .lnext .lmove, #lineList .lnext button').length"), 0)
+        self.assertEqual(page.errors(), [])
+
+    def test_the_panels_queued_tile_has_one_row_per_pr_and_names_the_next_job_in_its_tooltip(self):
+        page = self.panel()
+        page.js(self.FOLD % ("pr('api', 215).queued = {why: 'auto', at: 'x', place: 1};"
+                             " pr('api', 215).conflictQueued = {why: 'auto', at: 'x'};"
+                             " pr('api', 209).background = {phase: 'reviewing', startedAt: new Date().toISOString()};"
+                             " pr('api', 209).checksQueued = {why: 'auto', at: 'x'}; state.background.running = ['api#209']"))
+        self.assertEqual(page.js("panelLists().queued.list.map(e => e.pr.number)"), [215], "one row for api #215")
+        self.assertEqual(page.js("panelLists().queued.cap"), "Queued · 1")
+        titles = lambda tile: page.js(f"panelPick = '{tile}'; renderPanel(); [...document.querySelectorAll('.plist .pr')].map(r => r.title)")
+        self.assertEqual(titles("queued"), ["api #215: Fix a typo in the README\nNext: conflict suggestions, after this pass"])
+        self.assertIn("api #209: Retry upload on timeout\nNext: failing checks investigation, after this pass", titles("reviewing"))
+        self.assertEqual(page.errors(), [])
+
     def test_the_review_line_shows_the_pass_running_then_the_prs_in_the_order_they_start(self):
         """The maintainer: "I want to have a watch queue visible somewhere, cause I assume it is sequential not in
         parallel". A Review line panel above Repos: the pass running now first (its step, since when), then the PRs
@@ -9431,15 +9480,18 @@ class Pages(unittest.TestCase):
         self.assertRegex(found[3][2], r"^waits for its author until " + NEAR + r"$")
         self.assertEqual(page.js("document.querySelectorAll('#lineList .now svg').length"), 1, "the running one: a spinner")
         # the numbers are the server's places, as on the cards (one not on the page leaves its gap); a pass that runs
-        # with no card yet still shows, unlinked; a PR running and in line again shows twice
+        # with no card yet still shows, unlinked; a PR running and in line again is one row with a Next line
         page.js("(() => { const pr = (r, n) => state.repos.find(x => x.name === r).prs.find(p => p.number === n);"
                 " pr('web', 81).queued.place = 2; pr('api', 215).queued.place = 3; state.myPrs[0].queued.place = 2;"
                 " pr('api', 209).queued = {why: 'auto', at: 'x'}; state.background.running = ['api#209', 'web#99']; renderLine(); })()")
         found = page.js(rows)
         self.assertEqual([[row[0], row[1].split(" · ")[0]] for row in found],
                          [["", "api #209"], ["", "web #99"], ["2", "web #81"], ["3", "api #215"], ["4", "web #80"],
-                          ["5", "api #209"], ["2", "api #199"]])
-        self.assertEqual([found[1][2], found[5][2]], ["Reviewing now · starting", "again after the pass that runs now"])
+                          ["2", "api #199"]], "api #209 is one row: no second row, no gap in the numbers")
+        self.assertEqual(found[1][2], "Reviewing now · starting")
+        self.assertEqual(page.js("[...document.querySelectorAll('#lineList .item')].filter(r => r.querySelector('.what')"
+                                 ".textContent.startsWith('api #209')).map(r => [...r.querySelectorAll('.lnext')].map(e => e.textContent))"),
+                         [["Next: review again, after this pass"]])
         self.assertEqual(page.js("[...document.querySelectorAll('#lineList .item.now')].map(r => r.tagName)"), ["A", "DIV"])
         # a private review writes no steps: "starting" only until its self-start (begun), then "Reviewing now"
         mine = ("(() => { delete state.myPrs[0].queued; state.myPrs[0].background = {phase: 'reviewing', startedAt:"

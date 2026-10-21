@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### One row per PR in the Review queue
+
+- **Changed** A PR now has one row in the Review queue. A job that waits behind it shows as a grey line under its
+  row, such as "Next: failing checks investigation, after this pass". Before, the same PR showed twice.
+- **Changed** The queue numbers count PRs, with no gap where a job was folded. The menu-bar panel's Queued list
+  also has one row per PR and names the job behind it in the row's tooltip.
+
 ## v1.228.4 · 2026-10-21
 
 ### My tickets keeps the switches

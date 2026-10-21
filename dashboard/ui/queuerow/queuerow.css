@@ -4,11 +4,12 @@
 @layer components {
   .pausemark { width: 10px; height: 12px; flex: none; fill: currentColor; vertical-align: -1px; }
   .card .pausemark, .pn .pausemark { margin-right: .35em; }   /* before its words: as the inline spinner */
-  .rline .paused .pos, .rline .paused .lwhy { color: var(--amber); }
+  .rline .paused .pos, .rline .paused .lwhy:not(.lnext) { color: var(--amber); }
   .rline .item .pos { width: 18px; align-self: center; display: flex; align-items: center; justify-content: center; }
   /* a row with no handle (running, paused): its mark where a queued row's is, past the handle's 10 px, its -6 px
      margin and the row's 10 px gap (.grip and .item in index.html) */
   .rline .item:not(:has(> .grip)) > .pos { margin-left: 14px; }
+  .rline .lnext { color: var(--muted); }   /* a job behind this PR's row: grey, even under a blue or amber running row */
   .rline .lpause { flex: none; margin-left: auto; display: flex; gap: 8px; align-self: center; }
   .rline .lpause .linkbtn { padding: 0 2px; font-size: 12px; }
 }

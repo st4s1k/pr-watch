@@ -30,7 +30,7 @@ UI_JS = ("ui/api.js", "ui/store.js", "ui/parts.js", "ui/caret/caret.js", "ui/fol
          "ui/floatmenu/floatmenu.js", "ui/checksteps/checksteps.js", "ui/dropdown/dropdown.js", "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",
          "ui/rulerepo/rulerepo.js", "ui/textwidth/textwidth.js", "ui/wordpick/wordpick.js", "ui/rules/rules.js", "ui/rulebuiltin/rulebuiltin.js",
          "ui/ruledrag/ruledrag.js", "ui/rulegrid/rulegrid.js", "ui/rulegroups/rulegroups.js", "ui/criteria/criteria.js", "ui/findings/findings.js", "ui/teamcomments/teamcomments.js",
-         "ui/queuestart/queuestart.js", "ui/queuerow/queuerow.js",
+         "ui/queuestart/queuestart.js", "ui/queuefold/queuefold.js", "ui/queuerow/queuerow.js",
          "ui/sessionline/sessionline.js", "ui/cardbar/cardbar.js", "ui/approve/approve.js",
          "ui/cardsteps/cardsteps.js", "ui/didpanel/didpanel.js", "ui/stageline/stageline.js", "ui/prrow/prrow.js", "ui/reviewrail/reviewrail.js", "ui/reviewrail/stepsweep.js", "ui/minerow/minerow.js", "ui/minesay/minesay.js", "ui/mineready/mineready.js", "ui/minemove/minemove.js", "ui/minestrip/minestrip.js", "ui/waitmark/waitmark.js", "ui/mineitems/mineitems.js", "ui/mineowners/mineowners.js", "ui/handedwhat/handedwhat.js", "ui/mineopen/mineopen.js", "ui/mineparts/mineparts.js",
          "ui/recency/recency.js", "ui/needsyou/needsyou.js",

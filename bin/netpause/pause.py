@@ -43,6 +43,12 @@ def current(state_dir):
     return said(read(state_dir))
 
 
+def tried_at(state_dir):
+    """When the last health check while paused ran (a stamp), None while not paused or before the first."""
+    found = read(state_dir)
+    return found.get("triedAt") if found.get("since") else None
+
+
 def said(found):
     return {"since": found["since"], "waitingFor": list(found.get("waitingFor") or [])} if found.get("since") else None
 

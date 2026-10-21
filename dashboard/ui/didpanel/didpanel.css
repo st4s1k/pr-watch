@@ -8,6 +8,10 @@
   .didtop h2:focus { outline: none; }                  /* the focus lands here on open: no ring, as a sheet's title */
   .didsub { color: var(--muted); font-size: 13px; margin-top: 4px; }
   .didsub b { color: var(--text); font-weight: 600; }
+  #didRun, #didRunPhone { --dd-size: 13px; margin-left: 2px; max-width: 100%; }   /* the runs' pick in the sub line */
+  #didRun.amber { color: var(--amber); }               /* the picked run found something */
+  #didRunPhone { display: none; font: inherit; font-size: 13px; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 7px; padding: 3px 6px; }
   .didtop .linkbtn { margin-left: auto; padding: 4px 0 0; font-size: 13.5px; }
   .didsum { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 10px 22px 12px; border-top: 1px solid var(--hair); font-size: 13px; color: var(--muted); }
   .didsum b { color: var(--text); }
@@ -38,7 +42,9 @@
   .didrow .didk { text-align: right; color: var(--faint); font-size: 12.5px; }
   .didrow.bk .didw, .didrow.bk .didy { color: var(--faint); }
   .didnone { padding: 5px 18px; font-size: 13px; color: var(--muted); }
-  @media (max-width: 600px) {                          /* a phone: the steps above the rows */
+  @media (max-width: 600px) {                          /* a phone: the steps above the rows, a native select for the runs */
+    #didRun { display: none; }
+    #didRunPhone { display: block; margin-top: 6px; }
     .didpanes { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
     .didsteps { border-right: 0; border-bottom: 1px solid var(--hair); max-height: 40vh; }
   }

@@ -3,8 +3,8 @@
 // 2026-10-09: "this way we have more control and don't rely on macos"). The list is as wide as its widest choice, at
 // most the window; it scrolls past about 10 rows; a screen reader reads it as a listbox. Its control keeps the focus:
 // ui/dropdown/dropopen.js opens the list under it, places it and takes the keys. A picker's choices live in its
-// data-choices, so markup drawn as text carries them ([{value, label, line?, word?, title?, off?}]: line the words after
-// its name in the open list, title its hover words, off a row that cannot be picked); a typed field's come from a named list (list()), the same for every field that
+// data-choices, so markup drawn as text carries them ([{value, label, line?, word?, title?, off?, tone?}]: line the words after
+// its name in the open list, title its hover words, off a row that cannot be picked, tone a colour class: amber); a typed field's come from a named list (list()), the same for every field that
 // names it. esc: common.js ----------
 const dropdown = (() => {
   const {html, render} = htmPreact;
@@ -72,7 +72,7 @@ const dropdown = (() => {
   // typed field or a menu); said: what was typed, for "No match"; onPick(choice), onHover(index). A press never takes
   // the focus
   function DropList({id, label, shown, at, now, said, onPick, onHover}) {
-    const look = (c, i) => [i === at ? "at" : "", c === now ? "now" : "", c.off ? "off" : ""].filter(Boolean).join(" ") || undefined;
+    const look = (c, i) => [i === at ? "at" : "", c === now ? "now" : "", c.off ? "off" : "", c.tone || ""].filter(Boolean).join(" ") || undefined;
     return html`<div class="dd" id=${id} role="listbox" aria-label=${label} onMouseDown=${e => e.preventDefault()}>
       ${shown.length ? shown.map((c, i) => html`<div role="option" id=${`${id}-${i}`} key=${i} class=${look(c, i)} title=${c.title}
           aria-selected=${i === at ? "true" : "false"} aria-disabled=${c.off ? "true" : undefined} onClick=${() => onPick(c)}

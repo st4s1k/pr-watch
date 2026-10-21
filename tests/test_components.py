@@ -2468,6 +2468,155 @@ class Components(ReadOnly):
         self.assertEqual(placed, [True, True], "the steps above the rows, nothing wider than the phone")
         self.assertEqual(page.errors(), [])
 
+    STEP_NAMES = ("Lock", "Ticket", "Code", "Find", "Comments", "Verdict")
+
+    def run_record(self, minute, findings):
+        """A saved run (bin/reviews/runs.py) ending at 11:<minute>, and what its list entry says of it."""
+        at = f"2026-10-21T11:{minute:02d}:00Z"
+        outcome = f"{findings} finding{'s' if findings != 1 else ''}" if findings else "nothing new"
+        run = {"kind": "full", "head": f"abc{minute:04d}", "startedAt": f"2026-10-21T11:{minute - 6:02d}:00Z", "endedAt": at,
+               "outcome": outcome, "tone": "amber" if findings else "green", "findings": findings, "found": [], "criteria": [],
+               "title": "all 6 steps done",
+               "steps": [dict(name=name, what="does it", state="done", actions=minute if name == "Code" else 1, why=None)
+                         for name in self.STEP_NAMES],
+               "did": [["Code", f"read `file{minute}.py`", "", minute, "read"]]}
+        return at, run, {key: run[key] for key in ("head", "outcome", "tone", "findings", "kind")} | {"at": at}
+
+    def runs_page(self, minutes, running=None, **window):
+        """The dashboard with api.get answering /api/runs from `minutes` ([(minute, findings)], any order) and the panel
+        opened as the newest run's card opens it (or on `running`, a running pass's info), waited for its dropdown."""
+        page = self.dashboard(**window)
+        made = [self.run_record(minute, findings) for minute, findings in minutes]
+        newest = max(made, key=lambda one: one[0])[1]
+        page.js(f"window.RUNS = {json.dumps({at: run for at, run, _ in made})};"
+                f" window.LIST = {json.dumps(sorted((entry for _, _, entry in made), key=lambda e: e['at'], reverse=True))};"
+                " window.real = api.get; api.get = async (path, params) => path !== '/api/runs' ? real(path, params)"
+                " : params.at ? {run: RUNS[params.at]} : {runs: LIST}; 0")
+        info = running or {"key": "api#7", "running": False, "result": {"tone": newest["tone"], "words": newest["outcome"]},
+                           "done": {key: newest[key] for key in ("steps", "did", "title", "startedAt", "endedAt", "head")}}
+        page.js(f"didPanel.open({json.dumps(info)}); 0")
+        page.wait("!!$('didRun')")
+        return page
+
+    def test_the_runs_dropdown_opens_on_the_newest_run_with_findings(self):
+        """Item: "'What the review did' picks any earlier run from a dropdown in its header; it opens on the newest run
+        with findings". Findings, nothing new, findings: the third; findings then two clean runs: the first; none with
+        findings: the newest. The maintainer: "the latest is usually boring"."""
+        for minutes, wanted in (([(10, 2), (20, 0), (30, 1)], 30), ([(10, 2), (20, 0), (30, 0)], 10), ([(10, 0), (20, 0)], 20)):
+            with self.subTest(minutes=minutes):
+                page = self.runs_page(minutes, width=1100, height=700)
+                page.wait(f"$('didRun').value === '2026-10-21T11:{wanted:02d}:00Z' && $('didRows').textContent.includes('file{wanted}.py')")
+                self.assertEqual(page.js("[JSON.parse($('didRun').dataset.choices).length, $('didRun').classList.contains('amber')]"),
+                                 [len(minutes), dict(minutes)[wanted] > 0], "one entry per run; the box amber with findings")
+                self.assertEqual(page.errors(), [])
+
+    def test_picking_a_run_swaps_summary_steps_rows_and_findings(self):
+        """Item: "pick a run: the whole window (summary, steps, actions, findings) shows that run; ↑ ↓ still pick a
+        step; the card's ✓ line is unchanged". A box in the header: time, head, outcome, amber with findings."""
+        page = self.runs_page([(10, 2), (20, 0), (30, 1)], width=1100, height=700)
+        page.js("window.card = document.createElement('div'); card.innerHTML = cardSteps.finished('api#7', {title: 'all 6 steps done',"
+                " startedAt: '2026-10-21T11:24:00Z', endedAt: '2026-10-21T11:30:00Z', head: 'abc0030', did: [],"
+                f" steps: {json.dumps(self.run_record(30, 1)[1]['steps'])}}}); document.body.append(card); 0")
+        line = page.js("card.querySelector('.csline').textContent")
+        look = ("[$('didSum').textContent, $('didSteps').querySelectorAll('.didstep').length, $('didRows').textContent,"
+                " $('didRun').textContent, $('didRun').classList.contains('amber')]")
+        page.wait("$('didRows').textContent.includes('file30.py')")
+        self.assertEqual(page.js("JSON.parse($('didRun').dataset.choices).map(c => [c.label, c.tone || null])"),
+                         [[f"{page.js('when(' + json.dumps(f'2026-10-21T11:{m:02d}:00Z') + ')')} · abc00{m} · {words}", tone]
+                          for m, words, tone in ((30, "1 finding", "amber"), (20, "nothing new", None), (10, "2 findings", "amber"))])
+        before = page.js(look)
+        self.assertIn("1 finding", before[0])
+        page.click("#didRun")
+        page.click(".dd [role=option]:nth-child(2)")
+        page.wait("$('didRows').textContent.includes('file20.py')")
+        after = page.js(look)
+        self.assertNotEqual(after[0], before[0], "the summary is the picked run's")
+        self.assertEqual((after[1], after[4]), (6, False), "its six steps; the box not amber for a clean run")
+        self.assertIn("nothing new", after[0])
+        self.assertTrue(after[3].endswith("nothing new"))
+        self.assertEqual(page.js("[$('didRunPhone').value, document.querySelectorAll('#didSteps .didstep.on b')[0].textContent]"),
+                         ["2026-10-21T11:20:00Z", "Code"], "the phone's select follows; it opens on the first step with rows")
+        page.key("ArrowDown", 40)
+        self.assertEqual(page.js("document.querySelector('#didSteps .didstep.on b').textContent"), "Find", "↓ still picks a step")
+        page.js("$('didRunPhone').value = '2026-10-21T11:10:00Z'; $('didRunPhone').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        page.wait("$('didRows').textContent.includes('file10.py')")
+        self.assertEqual(page.js("[$('didRun').value, $('didRun').classList.contains('amber'), $('didSum').textContent.includes('2 findings')]"),
+                         ["2026-10-21T11:10:00Z", True, True], "the select moves the box too")
+        self.assertEqual(page.js("card.querySelector('.csline').textContent"), line, "the card's ✓ line is the latest run's still")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_running_review_lists_now_running_first(self):
+        """Item: "a running review: the dropdown's first entry is 'now · running', picked when opened from a running
+        card". A refresh while an earlier run is picked does not redraw."""
+        steps = [dict(name=name, what="does it", state="done" if i < 2 else "working" if i == 2 else "waiting", actions=1 if i < 3 else None,
+                      why=None) for i, name in enumerate(self.STEP_NAMES)]
+        live = {"key": "api#7", "running": True, "done": {"steps": steps, "did": [["Code", "read `live.py`", "", 1, "read"]]}, "result": None}
+        page = self.runs_page([(10, 0), (20, 2)], running=live, width=1100, height=700)
+        self.assertEqual(page.js("[$('didRun').value, JSON.parse($('didRun').dataset.choices).map(c => c.label)[0],"
+                                 " $('didTitle').textContent, $('didRows').textContent.includes('live.py')]"),
+                         ["now", "now · running", "What the review is doing", True], "opens on the running pass")
+        page.js("$('didRunPhone').value = '2026-10-21T11:20:00Z'; $('didRunPhone').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        page.wait("$('didRows').textContent.includes('file20.py')")
+        self.assertEqual(page.js("$('didTitle').textContent"), "What the review did")
+        grown = json.loads(json.dumps(live)); grown["done"]["did"].append(["Code", "read `newer.py`", "", 1, "read"])
+        page.js(f"didPanel.refresh({json.dumps(grown)}); 0")
+        self.assertEqual(page.js("[$('didRows').textContent.includes('newer.py'), $('didRows').textContent.includes('file20.py')]"),
+                         [False, True], "an earlier run is picked: the stream does not redraw it")
+        page.js("$('didRunPhone').value = 'now'; $('didRunPhone').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        page.wait("$('didRows').textContent.includes('newer.py')")
+        self.assertEqual(page.js("[$('didRun').value, $('didTitle').textContent]"), ["now", "What the review is doing"],
+                         "back on now: the newest rows the stream brought")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_pass_that_ends_while_watched_stays_shown_and_a_late_answer_never_wins(self):
+        """A running pass ends in the open panel: the window keeps it (not the older run with findings) and "now ·
+        running" leaves the list. A slow answer for a run picked before "now" does not draw over it."""
+        steps = [dict(name=name, what="does it", state="working" if i == 2 else "done" if i < 2 else "waiting", actions=1, why=None)
+                 for i, name in enumerate(self.STEP_NAMES)]
+        live = {"key": "api#7", "running": True, "done": {"steps": steps, "did": [["Code", "read `live.py`", "", 1, "read"]]}, "result": None}
+        page = self.runs_page([(10, 2)], running=live, width=1100, height=700)
+        at, run, entry = self.run_record(40, 0)
+        page.js(f"window.RUNS[{json.dumps(at)}] = {json.dumps(run)}; LIST.unshift({json.dumps(entry)}); 0")
+        ended = {"key": "api#7", "running": False, "result": {"tone": "green", "words": "nothing new"},
+                 "done": {key: run[key] for key in ("steps", "did", "title", "startedAt", "endedAt", "head")}}
+        page.js(f"didPanel.refresh({json.dumps(ended)}); 0")
+        page.wait(f"$('didRun').value === {json.dumps(at)}")
+        self.assertEqual(page.js("[JSON.parse($('didRun').dataset.choices).map(c => c.value).includes('now'), $('didTitle').textContent,"
+                                 " $('didRows').textContent.includes('file40.py')]"), [False, "What the review did", True])
+        page.js(f"didPanel.close(); didPanel.open({json.dumps(live)}); 0")
+        page.wait("$('didRun').value === 'now'")
+        slow = page
+        slow.js("window.gate = null; const was = api.get; api.get = (path, params) => path === '/api/runs' && params.at"
+                " ? new Promise(ok => { window.gate = () => ok({run: RUNS[params.at]}); }) : was(path, params); 0")
+        slow.js("$('didRunPhone').value = '2026-10-21T11:10:00Z'; $('didRunPhone').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        slow.js("$('didRunPhone').value = 'now'; $('didRunPhone').dispatchEvent(new Event('change', {bubbles: true})); 0")
+        slow.js("gate(); 0")
+        self.assertEqual(slow.js("new Promise(ok => setTimeout(() => ok([$('didRun').value, $('didTitle').textContent]), 300))"),
+                         ["now", "What the review is doing"], "the late answer for the earlier pick is dropped")
+        self.assertEqual(page.errors(), [])
+
+    def test_at_390px_the_runs_pick_is_a_native_select(self):
+        """Item: "on a phone a native select": at 390 px #didRunPhone is shown, #didRun hidden, no sideways scroll."""
+        page = self.runs_page([(10, 2), (20, 0)], width=390, height=844)
+        self.assertEqual(page.js("[getComputedStyle($('didRunPhone')).display !== 'none', getComputedStyle($('didRun')).display,"
+                                 " document.documentElement.scrollWidth <= innerWidth, $('didRunPhone').options.length,"
+                                 " $('didRunPhone').value]"),
+                         [True, "none", True, 2, "2026-10-21T11:10:00Z"])
+        wide = self.runs_page([(10, 2), (20, 0)], width=1100, height=700)
+        self.assertEqual(wide.js("[getComputedStyle($('didRunPhone')).display, getComputedStyle($('didRun')).display !== 'none']"),
+                         ["none", True], "on a wide window the dropdown, not the select")
+        self.assertEqual(page.errors() + wide.errors(), [])
+
+    def test_the_tours_demo_of_the_panel_has_a_running_pass_and_three_runs_and_reads_nothing(self):
+        """Item: the tour's stop "Earlier runs." (#didRun): the demo opens with a fixed pass and three fixed runs, no server read."""
+        page = self.dashboard(width=1100, height=700)
+        page.js("window.reads = []; window.real = api.get; api.get = (path, params) => (reads.push(path), real(path, params)); didPanel.sample(); 0")
+        self.assertEqual(page.js("[didPanel.shown(), JSON.parse($('didRun').dataset.choices).map(c => c.label.split(' · ').pop()),"
+                                 " $('didRun').value, reads.filter(path => path === '/api/runs').length]"),
+                         [True, ["running", "2 findings", "nothing new", "1 finding"], "now", 0])
+        page.js("didPanel.close(); 0")
+        self.assertEqual(page.errors(), [])
+
     def test_a_reviews_five_stages_are_built_from_the_status(self):
         """Item: "Each PR card shows its review's stages on one line: Next check, Queue, Get code, Review, Result"
         (ui/stageline/). The maintainer: "at what stage am I now? a line with points stages would be nice in the PR

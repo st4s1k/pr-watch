@@ -15,7 +15,7 @@ import typing
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
                      jobwait, keepgoing, launch, lockbody, lockqa, memory, messages, models, passcard, passend, passloop,
-                     passmark, queue, queueorder, readsnow, ready, records, rogue, sessionend, startpick, startsoon,
+                     passmark, queue, queueorder, readsnow, ready, records, rogue, runs, sessionend, startpick, startsoon,
                      startstep, steps, stepsfile, switchoff, turn, usagehold, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
@@ -56,6 +56,8 @@ utc_time = lockbody.utc_time                           # a time every reader of 
 workflow_tables = workflows.workflow_tables
 # what the reviewing card shows of a pass this Mac runs, never from GitHub: while it runs, and once it ended
 pass_progress, pass_reviewed = passcard.progress, passcard.reviewed
+# every run of a PR kept on its own (runs.py): saved at a pass's end, GET /api/runs, gone with the PR's other records
+save_run, run_routes, forget_runs = runs.save_end, runs.ROUTES, runs.forget_gone
 # a PR's mark: what is news since it, what a pass's end records
 others_since, keep_silent, since_line = passmark.others_since, passmark.keep_silent, passmark.since_line
 no_mark_refused, carried_findings, found_marks = passmark.no_mark_refused, passmark.carried, passmark.found

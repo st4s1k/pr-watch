@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A recheck after the base PR merged sees the PR's own patches unchanged
+
+- **Fixed** A recheck of a PR stacked on another PR no longer asks for a full review when only the base's commit
+  changed. After that base merged into main, `git range-diff` listed its commit as dropped. A commit the new base
+  already holds is now left out of the comparison.
+
 ## v1.217.0 · 2026-10-21
 
 ### Settings › Usage draws PR Watch's week

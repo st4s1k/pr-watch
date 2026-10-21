@@ -10,7 +10,8 @@ subtask), started when any of its rows of yours began; its subtasks open under i
 elsewhere. The counts count your tickets. In a group: tickets that ask you first, then running, then with a PR, then
 the rest in Jira's rank (ORDER; a story by the first of its rows). Each row: key, title (its hover:
 the parent and the type), status and its tone, points, priority, and what happens now: PR Watch's own session on it
-(own.py: "Plan ready · 4 criteria" and Build it, "Waits for ABC-11's PR"; its card, card.py), else who is on it
+(own.py: "Plan ready · 4 criteria", with Build it on a row that is not running yet, "Waits for ABC-11's PR"; a running
+session's row has "onPrs" and no button; its card, card.py), else who is on it
 (who.py, in WORDS: "PR #194 · on My PRs", a link to its card; "Your session is on it"; "You claimed it"; "Branch
 ABC-123-void on origin"), else Start on a To Do ticket. A subtask's row has no Start or Resume: its story's row has
 them (storystart.py). A row that is someone else's (a story of your subtasks, or its other subtasks) is grey and
@@ -112,15 +113,17 @@ def priority(name: str) -> dict:
 
 
 def drawn(row: dict, said: dict | None, act: dict | None, shown: dict | None, menu: list | None,
-          jira: dict | None = None) -> dict:
-    """A row as the tab draws it: its facts' words, what happens now (said), its button, card and ⋯ menu, and what
-    its Jira moves say ("jira": move.said()'s {"text", "ask"}, None for none)."""
+          jira: dict | None = None, on_prs: str | None = None) -> dict:
+    """A row as the tab draws it: its facts' words, what happens now (said), its button, card and ⋯ menu, what
+    its Jira moves say ("jira": move.said()'s {"text", "ask"}, None for none), and, while PR Watch's session runs,
+    "onPrs", the link to its card on My PRs (own.handed())."""
     parent = row.get("parent")
     hover = " · ".join(part for part in (f"{parent['key']}: {parent['title']}" if parent else "", row.get("type"))
                        if part)
     return {"key": row["key"], "title": row["title"], "url": row["url"], "hover": hover, "status": row["status"],
             "tone": tone(row), "points": points(row.get("points")), **priority(row.get("priority") or ""),
-            "now": said, "button": act, "card": shown, "menu": menu or [], "jira": jira}
+            "now": said, "button": act, "card": shown, "menu": menu or [], "jira": jira,
+            **({"onPrs": on_prs} if on_prs else {})}
 
 
 def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, menu: list | None = None,
@@ -130,8 +133,9 @@ def line(row: dict, on: tuple | None, now: datetime, mine: dict | None = None, m
     its ⋯ menu's items (mysession.menus()); heads: act_of()'s; jira: the row's Jira moves (drawn())."""
     own_words = None if search.done(row) else dict(mine or {}) or None
     shown = own_words.pop("card", None) if own_words else None
+    on_prs = own_words.pop("onPrs", None) if own_words else None
     act = act_of(row, own_words, bool(on), heads or {})
-    return drawn(row, own_words or now_line(on, now), act, shown, menu, jira)
+    return drawn(row, own_words or now_line(on, now), act, shown, menu, jira, on_prs)
 
 
 def theirs(row: dict, mine: dict | None = None, menu: list | None = None, heads: dict | None = None,

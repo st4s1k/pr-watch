@@ -669,6 +669,9 @@ function parseHash() {                                  // #api, #api/209 (a car
   if (!h || ["settings", "errors", "activity", "logs", "sessions", "update", "whatsnew", "uninstall"].includes(h)
       || h.startsWith("settings/") || h.startsWith("logs/") || tourHash("#" + h)) return null;
   if (h === "my-prs" || "#" + h === ticketTab.HASH) return {name: h === "my-prs" ? MINE_TAB : ticketTab.KEY, pr: null, terminal: false};
+  if (h.startsWith("my-prs/ticket/")) {                 // #my-prs/ticket/ABC-12: that ticket's group on My PRs (My tickets' "On My PRs ›")
+    return {name: MINE_TAB, ticket: h.split("/")[2], pr: null, mine: true, terminal: false, made: readNo};
+  }
   if (h.startsWith("my-prs/")) {                        // #my-prs/api/199: your own PR's card (the review line's links)
     const [, repo, pr] = h.split("/");
     return {name: MINE_TAB, repo, pr: Number(pr) || null, mine: true, terminal: false, made: readNo};
@@ -678,7 +681,7 @@ function parseHash() {                                  // #api, #api/209 (a car
 }
 (() => {
   const want = parseHash();
-  if (want) { tab = want.name; cardWanted = want.pr ? want : null; return; }
+  if (want) { tab = want.name; cardWanted = want.pr || want.ticket ? want : null; return; }
   try { tab = localStorage.getItem("prwatch.tab") || "all"; } catch (e) { tab = "all"; }
 })();
 if (PANEL) tab = "all";
@@ -702,7 +705,7 @@ window.addEventListener("hashchange", () => {         // the desktop app's menu 
   if (location.hash === "#uninstall") { openUninstall(); return; }
   if (tourHash(location.hash)) { tourPlace.fromHash(); return; }
   const want = parseHash();
-  tab = want ? want.name : "all"; recentPage = 1; cardWanted = want && want.pr ? want : null; render(); if (cardWanted) readSoon();
+  tab = want ? want.name : "all"; recentPage = 1; cardWanted = want && (want.pr || want.ticket) ? want : null; render(); if (cardWanted) readSoon();
 });
 
 function fileNames(text) {                              // "…resolved your comment on src/a/b/request.ts": the file's name
@@ -1219,7 +1222,7 @@ function mineOpen(pr, s) {                              // what needs you is ope
   return mineFold[key] ? mineFold[key].open : reviewMineSaid[key] ? true : !!s.needs || needsYouUi.count(pr) > 0;   // a refused Review now opens it
 }
 function renderMine() {
-  const prs = state.myPrs || [], want = cardWanted && cardWanted.mine ? `${cardWanted.repo}#${cardWanted.pr}` : "";
+  const prs = state.myPrs || [], want = cardWanted && cardWanted.mine && cardWanted.pr ? `${cardWanted.repo}#${cardWanted.pr}` : "";
   const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => needsYouUi.order(a.pr, b.pr) || a.s.rank - b.s.rank || recency.newer(a.pr, b.pr));   // your calls first, newest first within
   if (want) { const hit = shown.find(x => `${x.pr.repo}#${x.pr.number}` === want);   // #my-prs/api/199 opens that card
     if (hit) mineFold[want] = {kind: foldKind(hit.s, hit.pr), open: true}; }

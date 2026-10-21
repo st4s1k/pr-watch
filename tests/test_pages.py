@@ -503,6 +503,32 @@ class Pages(unittest.TestCase):
                          ["Moved to Pending", 0])
         self.assertEqual(page.errors(), [])
 
+    def test_my_tickets_in_progress_row_says_on_my_prs_and_its_card_has_no_answer_box(self):
+        """Item "My PRs groups PRs by ticket…", part 4: a ticket whose session runs has no button and "On My PRs ›" (a
+        link to its group) in its row; a click on the row opens a short card: Fully automatic, the Jira comments and
+        Open in Jira, with no question box, steps, Stop or plan (those are on its My PRs card)."""
+        page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
+        page.js("myTickets.draw(document.querySelector('.tickets-frame'), {answer: {login: true,"
+                " note: '', stale: false, refused: false, count: 1, points: true, flow: {}, groups: [{"
+                " id: 'open', title: '', note: '', fold: false, rows: [{key: 'API-9', title: 'T', url: '#', status: 'In Progress',"
+                " tone: 'prog', points: '1 pt', priority: '↓ Low', ptone: '', hover: '', button: null, menu: [],"
+                " now: {kind: 'asks', tone: 'you', text: 'Asks you: which states count as void?', title: 'Which?'},"
+                " onPrs: '#my-prs/ticket/API-9', card: ticketCard.samples.asks}]}]}, local: true,"
+                " readComments: async () => ({ok: true, rows: []})}); 0")
+        row = ".tickets-frame .tkrow[data-key='API-9']"
+        self.assertEqual(page.js(f"document.querySelector(\"{row} .tkonprs\").getAttribute('href')"), "#my-prs/ticket/API-9")
+        self.assertEqual(page.js(f"document.querySelector(\"{row} .tkonprs\").textContent"), "On My PRs ›")
+        self.assertEqual(page.js(f"document.querySelectorAll(\"{row} .tstate button\").length"), 0, "no Build it, no Resume")
+        page.click(f"{row} .otitle")
+        page.wait("!!document.querySelector(\".tkcard[data-key='API-9']\")")
+        card = ".tkcard[data-key='API-9']"
+        self.assertEqual(page.js(f"document.querySelectorAll(\"{card} .answerbox, {card} textarea, {card} .danger, {card} .tsteps, {card} .tqs\").length"), 0)
+        self.assertEqual(page.js(f"[...document.querySelectorAll(\"{card} .tpart b\")].map(e => e.textContent)"),
+                         ["Its PRs", "Jira comments"])
+        self.assertEqual(page.js(f"document.querySelectorAll(\"{card} input[aria-label='Fully automatic']\").length"), 1)
+        self.assertEqual(page.js(f"[...document.querySelectorAll(\"{card} .tbtns button\")].map(e => e.textContent)"), ["Open in Jira"])
+        self.assertEqual(page.errors(), [])
+
     def test_a_ticket_s_menu_opens_your_session_and_its_terminal(self):
         """Item "Your instructions: …", part 2: on the Mac a row's ⋯ menu has Start in my session; its press posts
         "mine" for the row, then opens the terminal on your session; Open terminal opens it again. Escape closes the
@@ -1201,6 +1227,23 @@ class Pages(unittest.TestCase):
         page.click("#ticket-API-9 [data-tgstop]")
         page.wait("posted.length === 1")
         self.assertEqual(page.js("posted"), [["/api/tickets/stop", {"key": "API-9", "version": "3.2"}]])
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_ticket_link_opens_my_prs_at_that_group(self):
+        """My tickets' "On My PRs ›" is #my-prs/ticket/<KEY>: the page shows My PRs and lights that ticket's group."""
+        card = {"say": "It builds.", "owner": "Its move.", "tone": "run", "word": "PR Watch works", "steps": [],
+                "repo": {"name": "api", "why": "", "needs": ""}, "prs": {"full": False, "line": ""}, "criteria": [],
+                "empty": "", "dialog": None, "term": True, "stop": True}
+        page = self.groups_page([{"number": 11, "ticket": "API-4"}],
+                                {"API-4": self.ticket("API-4", "Close the check"),
+                                 "API-9": self.ticket("API-9", "Void a market", running=True, card=card, version="3.2")})
+        page.wait("!!document.querySelector('#ticket-API-9.tgcard')")
+        page.js("location.hash = '#all'; 0")
+        page.wait("tab !== ':mine'")
+        page.js("location.hash = '#my-prs/ticket/API-9'; 0")
+        page.wait("tab === ':mine' && !!document.querySelector('#ticket-API-9.lit')")
+        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-4.lit').length"), 0)
+        self.assertEqual(page.js("document.querySelectorAll('.cardgone').length"), 0, "never the 'no longer open' line")
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_ticket_card_refused_stop_says_why_and_the_card_stays(self):

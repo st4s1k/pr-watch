@@ -11,7 +11,9 @@
 // status; Jira comments: what your account posted for the story and its subtasks (ui/jiracomments/), closed;
 // then the buttons: Stop while it runs, and in its place (first, the same width) the row's Resume once it ended; the
 // row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac, while its session
-// runs), Open in Jira.
+// runs), Open in Jira. A ticket whose session runs (r.onPrs, the link to its card on My PRs) has only a short card
+// here: "Its work goes on in My PRs. On My PRs ›", Its PRs (Fully automatic), Jira comments and Open in Jira; the rest
+// of this card is the My PRs card's (ui/groupcard/).
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Look: specs/mytickets-design.png, its first ticket opened (mockups/mytickets2, extra.css .tcard and its parts).
 const ticketCard = (() => {
@@ -54,6 +56,12 @@ const ticketCard = (() => {
     disabled=${busy} onClick=${() => onAct(r.button.act)}>${r.button.label}</button>`;
 
   function TicketCard({c, r, busy, local, onAct, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
+    if (r.onPrs) return html`<div class="tkcard" data-key=${r.key}>
+      <p class="tsay">Its work goes on in My PRs. <a class="tkonprs" href=${r.onPrs}>On My PRs ›</a></p>
+      ${c.prs && itsPrs(c.prs, busy, onAct)}
+      <${jiraComments.JiraComments} k=${r.key} stamp=${stamp} read=${readComments}/>
+      <div class="tbtns"><button class="small" onClick=${() => window.open(r.url, "_blank", "noopener")}>Open in Jira</button></div>
+    </div>`;
     const qs = c.questions || [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key);
     return html`<div class="tkcard" data-key=${r.key}>
       <p class="tsay">${c.say} <span class=${"towner " + c.tone}>${c.owner}</span></p>

@@ -13,7 +13,7 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import files  # noqa: E402
+from core import files, paneinput  # noqa: E402
 import ticketgoon  # noqa: E402
 from tickets import starts, work  # noqa: E402
 
@@ -98,6 +98,19 @@ class Turn(unittest.TestCase):
         self.step("test")
         self.turn()
         self.assertIn("open items: the tests, then the PR.", self.typed[0][1])
+
+    def test_the_check_point_gives_its_time_as_text(self):
+        hooks = {}
+        ticketgoon.register(mock.Mock(on=lambda point, hook: hooks.update({point: hook})))
+        row = {"session": "s1", "pid": 1, "busy": False, "waiting": "", "since": stamp(self.idle_since), "updated": 1,
+               "started": 1}
+        with mock.patch.object(ticketgoon.health, "sessions", return_value=[row]), \
+                mock.patch.object(paneinput, "type_into", self.type_into), \
+                mock.patch.object(ticketgoon.prwatch, "report") as report:
+            hooks["check"](self.config, self.config["state_dir"], stamp(T0))
+        self.assertEqual(len(self.typed), 1)
+        report.assert_not_called()
+        self.assertEqual(self.kept()["nudged"], 1)
 
 
 if __name__ == "__main__":

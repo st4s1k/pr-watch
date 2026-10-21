@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story built by its one session now finishes when its last subtask merges
+
+- **Fixed** A story whose one session builds all its subtasks now gets `step <STORY> done` accepted once every
+  subtask's PR has merged. Before, its key stayed in "pr" and the command was refused.
+- **Fixed** The story's Jira move (Ready to Test) now follows that merge, and its session is told to finish the
+  delivery.
+
 ## v1.227.2 · 2026-10-21
 
 ### self-end names the ids of the findings it recorded

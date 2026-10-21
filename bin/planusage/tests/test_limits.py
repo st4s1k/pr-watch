@@ -254,3 +254,7 @@ class Held(Scene):
         kit.clock.move(days=2)                         # the reading's week has reset: a new one begins
         kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
         self.assertEqual([point[0] for point in files.read_json(path)["points"]], ["2026-10-08T10:15:00Z"])
+
+
+if __name__ == "__main__":
+    unittest.main()

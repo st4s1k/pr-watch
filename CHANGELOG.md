@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### `prw libfile` finds a package or a file in a package cache
+
+- **Added** A review or fix session can now search a package cache, not only read a path it already knows.
+  `prw libfile <cache or folder> --find <name>` lists the package folders whose name holds `<name>`, in any case.
+  `prw libfile <cache, folder or jar> --grep <text> [--include <glob>]` lists the files that hold `<text>`.
+- **Added** Jars are searched by entry name and by text. A search shows at most 100 names and reads at most 3000 files,
+  and says so when it stops. It stays inside the same caches: a `..` or a link out of them is refused.
+
 ## v1.225.3 · 2026-10-21
 
 ### A fix session can change its own PR's title

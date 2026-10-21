@@ -54,6 +54,25 @@ impl Caches {
         }
     }
 
+    /// Ok when `real` is a cache's root, a folder in one, or a file in one (a jar, in a jar cache): what a search
+    /// may start from. Else exit 2 naming the caches.
+    pub fn check_search(&self, real: &Path, shown: &str) -> Result<(), Failure> {
+        let inside = ROWS.iter().any(|row| {
+            self.root(row).is_some_and(|root| real.starts_with(&root))
+                && (real.is_dir() || !row.jars_only || real.extension().is_some_and(|ext| ext == "jar"))
+        });
+        if inside {
+            Ok(())
+        } else {
+            Err(fail(2, format!("{shown} is not in a package cache: only {}", self.said())))
+        }
+    }
+
+    /// True when the real path `real` is in a cache whose plain files may be read (not a jars-only one).
+    pub fn reads_plain(&self, real: &Path) -> bool {
+        ROWS.iter().any(|row| !row.jars_only && self.root(row).is_some_and(|root| real.starts_with(&root)))
+    }
+
     /// A row's root, as a real path (None: the folder is not there, there is no checkout, or the checkout's root is
     /// a link: a pull request can commit one, `node_modules -> ..`, to lead a read out of the checkout).
     fn root(&self, row: &Row) -> Option<PathBuf> {

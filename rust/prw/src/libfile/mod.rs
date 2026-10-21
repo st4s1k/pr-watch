@@ -8,11 +8,15 @@
 //!     libfile <jar|folder> <folder>/   what is under that folder
 //!     libfile <jar|folder> <entry>     that entry's text
 //!
+//!     libfile <cache|folder|jar> --find <name>    the folders (jar: entries) whose name holds <name>, any case
+//!     libfile <cache|folder|jar> --grep <text> [--include <glob>]   the files (jar: entries) that hold <text>
+//!
 //! Exit 1: no such entry or folder, or the entry is not text; 2: no such path, a path not in a cache, or an
 //! archive that cannot be read.
 mod archive;
 mod caches;
 mod folder;
+mod search;
 
 use std::env;
 use std::fs;
@@ -60,12 +64,17 @@ pub fn run(args: &[String]) -> ExitCode {
 fn read(args: &[String]) -> Reply {
     let (shown, entry) = match args {
         [path] => (path, ""),
+        [path, flag, ..] if flag.starts_with("--") => {
+            let query = search::parse(&args[1..])?;
+            let (home, caches) = here()?;
+            let real = resolve(path, &home)?;
+            return search::run(&caches, &real, path, &query);
+        }
         [path, entry] => (path, entry.as_str()),
         _ => return Err(fail(2, "usage: prw libfile <path> [<entry>]".into())),
     };
-    let home = env::var("HOME").map_err(|_| fail(2, "HOME is not set".into()))?;
-    let caches = Caches::here(&home);
-    let real = fs::canonicalize(expand(shown, &home)).map_err(|_| fail(2, format!("no such file: {shown}")))?;
+    let (home, caches) = here()?;
+    let real = resolve(shown, &home)?;
     caches.check(&real, shown)?;
     if real.is_dir() {
         folder::read(&caches, &real, shown, entry)
@@ -76,6 +85,16 @@ fn read(args: &[String]) -> Reply {
     } else {
         Err(fail(2, format!("{shown} is not a jar or a folder: it has no entry {entry}")))
     }
+}
+
+fn here() -> Result<(String, Caches), Failure> {
+    let home = env::var("HOME").map_err(|_| fail(2, "HOME is not set".into()))?;
+    let caches = Caches::here(&home);
+    Ok((home, caches))
+}
+
+fn resolve(shown: &str, home: &str) -> Result<PathBuf, Failure> {
+    fs::canonicalize(expand(shown, home)).map_err(|_| fail(2, format!("no such file: {shown}")))
 }
 
 /// `path` with a leading `~/` as the home folder.

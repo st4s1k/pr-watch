@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session's worktree on a twin of the old head follows the rebase
+
+- **Fixed** A fix session's worktree no longer stays behind after PR Watch rebases its PR when its commit is a
+  twin of the old head. A twin has the same files and message and another sha, for example after a message was
+  amended and undone. It now moves to the new head, with no warning in Errors.
+- **Fixed** A worktree whose commit differs from the old head in files or message is still left as it is and
+  told.
+
 ## v1.228.0 · 2026-10-21
 
 ### A ticket in progress is a card on My PRs

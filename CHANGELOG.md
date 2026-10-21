@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An opened item wraps inside its card, and a handed conflict lists its files as names
+
+- **Fixed** On a My PRs card, an opened item's text now wraps inside the card. A long path no longer runs over the Recent panel.
+- **Changed** A conflict Solve handed to a session shows "conflicts in 20 files" with the file names in a fold, the full path on hover. The command to run is on its own line, with short shas.
+
 ## v1.220.0 · 2026-10-21
 
 ### write-ticket ships with PR Watch: Claude writes a Jira ticket in one plain layout; a write-ticket of your own stays and is used

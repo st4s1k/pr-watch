@@ -33,7 +33,7 @@ const mineGroups = (() => {
   };
 
   const why = text => /^https?:\/\//.test(text) ? `<a href="${esc(text)}" target="_blank" rel="noopener">${esc(text)}</a>` : esc(text);
-  const handed = (h, v) => `<div>${esc(h.what)}</div><div class="meta">handed by ${esc(h.by)}, ${esc(v.when(h.at))}${
+  const handed = (h, v) => `${handedWhatUi.html(h.what)}<div class="meta">handed by ${esc(h.by)}, ${esc(v.when(h.at))}${
     h.why ? ` · ${why(h.why)}` : ""}${h.done ? ` · done ${esc(v.when(h.done.at))}: ${esc(h.done.did)}${
     h.done.pushed ? ` · pushed ${esc(h.done.pushed.slice(0, 7))}` : ""}` : ""}</div>`;
 
@@ -153,14 +153,19 @@ const mineGroups = (() => {
     handed: [{id: "h1", what: "Drop the lock's timer: the lock waits with no timeout", why: "https://chat.example/p1", by: "API-10-api",
       at: ago(5), done: null}, {id: "h2", what: "Name the lock's key after the order", why: "", by: "API-10-api", at: ago(40),
       done: {did: "renamed it", at: ago(30), pushed: "4a1b2c3d"}}]};
+  const longPath = `application/src/main/java/com/example/retention/${"nested/".repeat(18)}RetentionJob.java`;   // 200 characters, no space
+  const files = Array.from({length: 20}, (_, n) => n ? `src/main/java/com/example/part${n}/Part${n}Job.java` : longPath);
+  const solving = Object.assign({}, handing, {number: 109, handed: [{id: "h7", by: "Solve", why: "Solve on its My PRs card", at: ago(5), done: null,
+    what: `PR 109 conflicts with main after #107, #108 merged: rebase on main, fix the conflicts, run the tests, push with a lease. It conflicts in ${
+      files.join(", ")}. Run exactly: git rebase --onto ddc1e2e0f5a1b2c3d4e5f60718293a4b5c6d7e8f bf90760a1b2c3d4e5f60718293a4b5c6d7e8f9a0`}]});
   function draw(el, pr) {                               // in an opened card's Open and Settled parts
-    const parts = [["open", open], ["settled", settled]].map(([kind, body]) => [kind, body(pr, {view, bodies: {}})]).filter(([, body]) => body);
+    const parts = [["open", open], ["settled", settled]].map(([kind, body]) => [kind, body(pr, {view, bodies: {change: BODIES.change}})]).filter(([, body]) => body);
     el.innerHTML = `<div class="band mine"><div class="card minecard open"><div class="mparts">${parts.map(([kind, body]) =>
       `<div class="mpart wide" data-part="${kind}"><div class="mpbody">${body}</div></div>`).join("")}</div></div></div>`;
     bind(el); mount(el, [pr], view, () => ({kind: "findings"}));
   }
   return Object.assign(part("mineopen", {draw, frame: "panel mineopen-frame", states: {
     "one owner, stuck": one, "three owners": three, "a review running": running, "clean and approved": clean, "conflicts": conflict,
-    "a handed change": handing,
+    "a handed change": handing, "a handed conflict": solving,
   }}), {open, settled, bind, mount});
 })();

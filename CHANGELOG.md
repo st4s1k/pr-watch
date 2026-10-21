@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session's push note no longer answers a teammate's comment
+
+- **Fixed** A teammate's comment that a fix session fixed now stays open after the push note, so the drafted reply goes up. The `pr-fix` skill's step 5 starts the note with `<!-- pr-watch:push-note -->`, PR Watch's own mark, so the note answers nobody. Before, a note that named nobody was read as the answer to the comment before it.
+
 ## v1.223.0 · 2026-10-21
 
 ### A failing-check pass may grep the log it saved

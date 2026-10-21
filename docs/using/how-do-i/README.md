@@ -41,7 +41,7 @@ Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 - **Check your own PR against its ticket**: open **My PRs**. Its first private review checks each acceptance
   criterion of the ticket. [More](../my-prs/README.md#the-private-review)
 - **Have PR Watch build a ticket of yours**: press **Start** on a ticket in **My tickets**, then **Build it** once
-  its plan is ready. [More](../README.md#what-you-see-first)
+  its plan is ready, in the ticket's chat on **My PRs**. [More](../README.md#what-you-see-first)
 - **Get the findings into your session**: turn on **Fix** under the **My PRs** title, then the card's **Auto-fix**.
   [More](../my-prs/README.md#findings-reach-your-session-by-themselves-pr-by-pr)
 - **Ask the review about its findings**: your session runs `pr-watch-ctl.sh reply <repo> <pr> <id> "<text>"`, and

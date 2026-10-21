@@ -1,5 +1,6 @@
 """What a ticket's row says while PR Watch's own session is on it (starts.py's record, the session's steps and plan from
-work.py), and the one button the row then has. Its words, in the order the session goes: "Starting its session";
+work.py), and the one button the row then has (a session that runs hands the row over to My PRs, handed(): no button, a
+link). Its words, in the order the session goes: "Starting its session";
 "Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your
 answer for your approval); "Waits for you · 2" while it asks under its subtasks' keys too (a story built as itself:
 storywork.py), and "Waits for you" while Claude Code's own question dialog is open in its window (dialog.py); "Plan
@@ -28,6 +29,7 @@ BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr":
 START, BUILD = "start", "build"                        # the row's acts: POST /api/tickets/start, /api/tickets/build
 TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run", "waits": ""}   # amber yours, blue running
 STOPPED = "Its branch, worktree and plan stay: Resume goes on from its plan"   # the hover of one you stopped
+ON_PRS = " \u00b7 on My PRs"                             # a PR's words once it is ready, a link to its card
 FULL = " \u00b7 fully automatic"                         # the row's words after Start's Fully automatic
 PROMPT = "A prompt waits for your approval: Open terminal on its card · its window: "   # the hover of a prompt
 
@@ -51,7 +53,7 @@ def running(record: dict, said: dict, pr: dict | None) -> dict:
 def opened(record: dict, said: dict, pr: dict) -> dict:
     """Its PR, a link to its card on My PRs."""
     shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft", True) else \
-        f"PR #{pr['number']} · on My PRs"
+        f"PR #{pr['number']}{ON_PRS}"
     untested = " · tests not run here" if (said.get("plan") or {}).get("untested") else ""
     return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
 
@@ -140,19 +142,29 @@ def waiting(record: dict) -> dict:
             for key in record.get("waiting") or []}
 
 
+def handed(found: dict, story: str) -> dict:
+    """The row of a ticket whose session runs: no button and no second link, and "onPrs", the link to its card on My
+    PRs (the question, the plan with Build it, the steps and Stop are there, not here)."""
+    shown = {key: value for key, value in found.items() if key != "button"}
+    if found["kind"] == "pr":
+        shown["text"] = shown["text"].replace(ON_PRS, "")
+    return dict(shown, onPrs=f"#my-prs/ticket/{story}")
+
+
 def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
           dialog: Callable[[dict], dict | None] = lambda record: None,
           builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None,
           live: Callable[[str, dict], dict | None] = lambda state_dir, record: None,
           wait: Callable[[dict], str | None] = lambda pr: None) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
-    it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
-    while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs;
-    dialog(record): Claude
-    Code's own question dialog open in its window (start.Acts' dialog), asked only of a session that runs;
-    builds(record): Build by itself takes its plan (buildwait.taken()), so a ready one says it waits, as of `now`;
-    live(state_dir, record): the {text, title} line of a session that runs, under the row (start.Acts' live;
-    bin/sessionlive.py); wait(pr): what an open PR of a story waits for (prstand.py). A story built as itself says its subtasks' steps and questions too (storywork.said())."""
+    it while it holds its story (starts.holds()); a session that runs hands over to My PRs (handed()); found:
+    who.facts() (your PR of the key); prompted(record): True while a prompt in its session's window waits for you
+    (start.Acts' prompted), asked only of a session that runs; dialog(record): Claude Code's own question dialog open
+    in its window (start.Acts' dialog), asked only of a session that runs; builds(record): Build by itself takes its
+    plan (buildwait.taken()), so a ready one says it waits, as of `now`; live(state_dir, record): the {text, title}
+    line of a session that runs, under the row (start.Acts' live; bin/sessionlive.py); wait(pr): what an open PR of a
+    story waits for (prstand.py). A story built as itself says its subtasks' steps and questions too
+    (storywork.said())."""
     shown = {}
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict) or not record.get("key"):
@@ -168,11 +180,12 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         if starts.holds(record, its_own):
             shown.update(waiting(record))
         words = drafts.shown(state_dir, card.card(record, said, pr))   # a draft a question names: its fold
-        stand = prstand.line(state_dir, story, record.get("subtasks") or [], found, wait) \
+        stand = prstand.line(state_dir, story, list(record.get("subtasks") or []), found, wait) \
             if record["key"] == story and said.get("step") == "pr" else None
-        shown[record["key"]] = dict(line(record, said, pr, stand), card=words,
-                                    **({"live": found_live} if record.get("state") == "started"
-                                       and (found_live := live(state_dir, record)) else {}))
+        mine = dict(line(record, said, pr, stand), card=words,
+                    **({"live": found_live} if record.get("state") == "started"
+                       and (found_live := live(state_dir, record)) else {}))
+        shown[record["key"]] = handed(mine, story) if record.get("state") == "started" else mine
     return shown
 
 

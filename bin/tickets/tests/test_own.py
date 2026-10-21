@@ -91,8 +91,35 @@ class Words(unittest.TestCase):
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11")})
         work.step(state, "ABC-11", "pr", NOW)
         self.assertEqual(own.lines(state, {"ABC-11": {"pr": dict(PR, draft=False, checks="none")}})["ABC-11"]["text"],
-                         "PR #201 · on My PRs", "nothing waits for it: no Ready")
+                         "PR #201", "nothing waits for it: no Ready; its On My PRs link is the row's own")
         self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "Building · opening the PR")
+
+    def test_a_running_session_s_row_points_to_my_prs_and_has_no_button(self):
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-8": STARTED, "ABC-2": dict(STARTED, key="ABC-2", state="ended"),
+                                              "ABC-1": dict(STARTED, key="ABC-11")})
+        work.step(state, "ABC-8", "planned", NOW)
+        work.step(state, "ABC-11", "pr", NOW)
+        got = own.lines(state, {"ABC-11": {"pr": dict(PR, draft=False)}})
+        self.assertNotIn("button", got["ABC-8"], "Build it is on its My PRs card")
+        self.assertEqual(got["ABC-8"]["onPrs"], "#my-prs/ticket/ABC-8")
+        self.assertIn("card", got["ABC-8"], "My PRs' card reads it from these rows")
+        self.assertEqual(got["ABC-2"]["button"]["label"], "Resume", "an ended session keeps Resume")
+        self.assertNotIn("onPrs", got["ABC-2"])
+        self.assertEqual((got["ABC-11"]["text"], got["ABC-11"]["onPrs"]), ("PR #201", "#my-prs/ticket/ABC-1"),
+                         "a subtask's row points to its story's group; the link says no second 'on My PRs'")
+
+    def test_the_drawn_row_of_a_running_session_has_the_link_and_no_button(self):
+        """The row the tab draws (view.line()) carries "onPrs" at its top, not inside "now", and keeps its card."""
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-8": STARTED})
+        work.step(state, "ABC-8", "planned", NOW)
+        drawn = view.line(row("ABC-8"), None, NOW, own.lines(state, {})["ABC-8"])
+        self.assertEqual((drawn["onPrs"], drawn["button"], "onPrs" in drawn["now"]), ("#my-prs/ticket/ABC-8", None, False))
+        self.assertIn("steps", drawn["card"], "a click on the row still opens its card")
+        self.assertNotIn("onPrs", view.line(row("ABC-9"), None, NOW), "a row with no session of PR Watch's: no link")
 
     def test_one_criterion_and_no_plan(self):
         self.assertEqual(said(STARTED, "planned", plan={"criteria": PLAN["criteria"][:1]})["text"], "Plan ready · 1 criterion")

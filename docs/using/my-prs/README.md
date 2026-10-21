@@ -48,7 +48,7 @@ A ticket whose PR Watch session runs is a card, not a plain group.
   own window, **In its window** shows the question; answer it there.
 - At the bottom: **Open terminal** (on the Mac), **Open in Jira**, and **Stop**. **Stop** ends the session and keeps
   its branch, worktree and plan; **Resume** is on My tickets.
-- My tickets still has the switches, the Jira comments and the rest.
+- My tickets keeps the switches and the Jira comments; its row says **On My PRs ›**.
 
 ### A ticket's chat
 

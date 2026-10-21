@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets keeps the switches
+- **Changed** A ticket whose PR Watch session runs now says **On My PRs ›** on My tickets, a link to its card there.
+  Its question, plan, steps and **Stop** are only on My PRs, and **Build it** is in its chat.
+- **Changed** Its short card on My tickets keeps **Fully automatic**, **Jira comments** and **Open in Jira**.
+
 ## v1.228.3 · 2026-10-21
 
 ### Start-pass names both tickets when the branch and the title differ

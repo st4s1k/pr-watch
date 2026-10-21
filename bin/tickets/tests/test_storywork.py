@@ -116,12 +116,13 @@ class StoryRow(Setup):
         self.held()
         work.step(self.state, "ABC-12", "planned", T0 + timedelta(hours=4))
         shown = self.shown()
-        self.assertEqual((shown["now"]["text"], shown["button"]["label"]), ("Plan ready · 0 criteria", "Build it"))
+        self.assertEqual((shown["now"]["text"], shown["button"]), ("Plan ready · 0 criteria", None),
+                         "Build it is on its My PRs card")
         self.assertEqual(start.build(self.kit_, self.state, self.acts, "ABC-1"), (200, {"ok": True}))
         self.assertEqual(self.acts.messages, [("s1", start.BUILD_IT.format(key="ABC-12"))])
         work.step(self.state, "ABC-12", "pr", T0 + timedelta(hours=6))
         work.step(self.state, "ABC-13", "planned", T0 + timedelta(hours=27))   # the next subtask's plan, later
-        self.assertEqual(self.shown()["button"]["label"], "Build it", "a Build it said before is for the plan before")
+        self.assertEqual(self.shown()["now"]["text"], "Plan ready · 0 criteria", "a Build it said before is for the plan before")
         self.kit_.clock.move(hours=30)
         self.assertEqual(start.build(self.kit_, self.state, self.acts, "ABC-1"), (200, {"ok": True}))
         self.assertEqual(self.acts.messages[-1], ("s1", start.BUILD_IT.format(key="ABC-13")))

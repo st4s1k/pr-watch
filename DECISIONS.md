@@ -3773,4 +3773,6 @@ shipped is in `CHANGELOG.md`.
   want to be able to chat with the ticket card". Built in four parts: the groups, the ticket's chat, the card, My
   tickets' switches. Then part 2 (2026-10-21): the ticket's chat borrows its PR
   Watch session (`Spec.borrow`), never starts or closes it; an answer typed there goes as the card's answer. `dashboard_bytes` rose by the tour's
-  new stop and one line in My tickets' tab code; the chat's own code loads with My tickets.
+  new stop and one line in My tickets' tab code; the chat's own code loads with My tickets. Part 4 (2026-10-21): a running ticket's My tickets row keeps its words, has no button and says
+  **On My PRs ›** (`#my-prs/ticket/<KEY>`, which lights its group); its short card keeps Fully automatic, the Jira
+  comments and Open in Jira. Resume and Start stay on My tickets.

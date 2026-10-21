@@ -11,6 +11,7 @@ import urllib.request
 from base64 import b64encode
 
 FILE = os.path.join(os.path.expanduser("~"), ".config", "jira", "credentials")
+OWN = os.path.join(os.path.dirname(FILE), "own-comments")   # "<KEY> <id>" per line: comments PR Watch's sessions posted
 TIMEOUT = 20                                           # s for one answer
 
 

@@ -4,7 +4,9 @@ Jira: its answers from a table, no network. Seconds."""
 import os
 import re
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -12,6 +14,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import fakes, jira  # noqa: E402
 from myprs import api, ticketchange  # noqa: E402
+from tickets import left  # noqa: E402
 from kit import Kit  # noqa: E402
 
 SITE, AT = "https://jira.example.com", "2026-10-19T10:00:00Z"
@@ -22,7 +25,8 @@ def issue(key, text="Retries three times", comments=(), parent=None, total=None)
     return {"key": key, "fields": {
         "summary": f"{key} summary", "description": {"type": "doc", "content": [{"type": "text", "text": text}]},
         "comment": {"total": len(comments) if total is None else total,
-                    "comments": [{"id": one, "updated": "2026-10-18T09:00:00.000+0000"} for one in comments]},
+                    "comments": [{"id": one, "updated": "2026-10-18T09:00:00.000+0000"} if isinstance(one, str) else one
+                                 for one in comments]},
         "issuetype": {"subtask": parent is not None}, **({"parent": {"key": parent}} if parent else {})}}
 
 
@@ -32,8 +36,23 @@ def search(*issues):
     return lambda body: {"issues": [found[key] for key in re.findall(r"[A-Z]+-\d+", body["jql"]) if key in found]}
 
 
+ME = "acc-me"
+
+
+def searches(one):
+    """The search calls a kit's Jira got (not its question who you are)."""
+    return [call for call in one.jira.calls if call[1] == ticketchange.SEARCH]
+
+
+def comment(one, heading=None, by=ME, updated="2026-10-18T09:00:00.000+0000"):
+    """A comment of the search's answer: its id, last edit, author and body (a heading first, when given)."""
+    block = ([{"type": "heading", "attrs": {"level": 4}, "content": [{"type": "text", "text": heading}]}]
+             if heading else []) + [{"type": "paragraph", "content": [{"type": "text", "text": "Waiting for review"}]}]
+    return {"id": one, "updated": updated, "author": {"accountId": by}, "body": {"type": "doc", "content": block}}
+
+
 def kit(*issues, **jira_kw):
-    return Kit(jira=fakes.Jira({ticketchange.SEARCH: search(*issues)}, **jira_kw))
+    return Kit(jira=fakes.Jira({ticketchange.SEARCH: search(*issues), left.ME: {"accountId": ME}}, **jira_kw))
 
 
 class Print(unittest.TestCase):
@@ -55,7 +74,7 @@ class Print(unittest.TestCase):
         self.assertEqual(now_commented["text"], first["text"], "a comment alone")
         self.assertNotEqual(now_commented["comments"], first["comments"])
         self.assertEqual(now_commented["count"], 2)
-        self.assertEqual(before.jira.calls[0][2]["fields"], ticketchange.FIELDS, "one search, only these fields")
+        self.assertEqual(searches(before)[0][2]["fields"], ticketchange.FIELDS, "one search, only these fields")
 
     def test_a_snapshot_reads_the_subtask_and_its_story(self):
         here = kit(issue("API-4816", parent="API-4800"), issue("API-4800", comments=["7"]))
@@ -65,7 +84,7 @@ class Print(unittest.TestCase):
         self.assertEqual(sorted(read["keys"]), ["API-4800", "API-4816"])
         self.assertEqual(read["keys"]["API-4816"]["parent"], "API-4800")
         self.assertEqual(read["keys"]["API-4800"]["count"], 1)
-        self.assertEqual(len(here.jira.calls), 2, "the subtask, then its story")
+        self.assertEqual(len(searches(here)), 2, "the subtask, then its story")
 
     def test_changes_say_which_ticket_and_how(self):
         story, task = issue("API-4800", comments=["7"]), issue("API-4816", parent="API-4800", comments=["1"])
@@ -96,10 +115,10 @@ class Print(unittest.TestCase):
                 raise jira.Failed(400, "HTTP 400")
             return known(body)
 
-        here = Kit(jira=fakes.Jira({ticketchange.SEARCH: refuses_a_gone_key}))
+        here = Kit(jira=fakes.Jira({ticketchange.SEARCH: refuses_a_gone_key, left.ME: {"accountId": ME}}))
         self.addCleanup(here.close)
         self.assertEqual(sorted(api.ticket_prints(here, SITE, ["API-4700", "API-4816"])), ["API-4816"])
-        self.assertEqual(len(here.jira.calls), 3, "both at once, then each alone")
+        self.assertEqual(len(searches(here)), 3, "both at once, then each alone")
 
     def test_no_login_or_jira_down_gives_no_snapshot(self):
         out = kit(issue("API-4816"), signed=None)
@@ -112,6 +131,60 @@ class Print(unittest.TestCase):
         self.assertIsNone(api.ticket_snapshot(down, "", "API-4816", AT), "no site")
         with self.assertRaises(jira.Failed):
             api.ticket_prints(down, SITE, ["API-4816"])
+
+
+class OwnComments(unittest.TestCase):
+    """PR Watch's own sessions' comments are no change of the ticket (the story's status comment, the ids they record)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.file = os.path.join(folder.name, "own-comments")
+        patch = mock.patch.object(jira, "OWN", self.file)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def print_of(self, *comments, total=None):
+        here = kit(issue("API-4800", comments=list(comments), total=total))
+        self.addCleanup(here.close)
+        return api.ticket_prints(here, SITE, ["API-4800"])["API-4800"]
+
+    def test_the_status_comment_of_your_account_is_no_change(self):
+        mine = comment("1", heading="Status")
+        was = self.print_of(mine)
+        edited = self.print_of(comment("1", heading="Status", updated="2026-10-21T08:22:00.000+0000"))
+        self.assertEqual(edited, {**was, "parent": None})
+        self.assertEqual(was["count"], 0)
+        self.assertEqual(self.print_of(), was, "the same as a ticket with no comment")
+
+    def test_a_new_status_comment_is_no_change_either(self):
+        self.assertEqual(self.print_of(comment("1", heading="Status"), comment("2", heading="Status")),
+                         self.print_of())
+
+    def test_a_comment_of_your_account_without_the_heading_still_counts(self):
+        self.assertEqual(self.print_of(comment("1"))["count"], 1)
+        self.assertNotEqual(self.print_of(comment("1")), self.print_of())
+
+    def test_a_status_comment_of_a_teammate_still_counts(self):
+        self.assertEqual(self.print_of(comment("1", heading="Status", by="acc-other"))["count"], 1)
+
+    def test_a_recorded_id_is_no_change(self):
+        with open(self.file, "w") as out:
+            out.write("API-4800 5\n")
+        edited = comment("5", updated="2026-10-21T08:22:00.000+0000")
+        self.assertEqual(self.print_of(edited), self.print_of())
+        self.assertEqual(self.print_of(comment("6"))["count"], 1, "an id nobody recorded counts")
+
+    def test_the_count_subtracts_only_the_own_comments_it_listed(self):
+        """Jira's total counts comments the search does not list: 3 in all, one listed and own, makes 2."""
+        self.assertEqual(self.print_of(comment("1", heading="Status"), total=3)["count"], 2)
+
+    def test_a_new_teammate_comment_after_a_status_edit_marks_the_ticket(self):
+        read = {"at": AT, "keys": {"API-4800": self.print_of(comment("1", heading="Status"))}}
+        both = kit(issue("API-4800", comments=[comment("1", heading="Status", updated="2026-10-21T08:22:00.000+0000"),
+                                               comment("2", by="acc-other")]))
+        self.addCleanup(both.close)
+        self.assertEqual(api.ticket_changes(read, api.ticket_prints(both, SITE, ["API-4800"])), "API-4800 new comment")
 
 
 if __name__ == "__main__":

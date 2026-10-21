@@ -6,6 +6,8 @@ usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--repl
 Supported: `#### heading`, paragraphs (lines inside one keep their line breaks), `- ` bullets, `1. ` numbered
 items, | tables | with a |---| line under the header, ```lang fenced code blocks, **bold**, `inline code`,
 [text](url) and bare URLs. The token is read from ~/.config/jira/credentials, never from the command line.
+Each comment posted or edited is recorded as "<KEY> <id>" in ~/.config/jira/own-comments: PR Watch's own comments are no
+change of the ticket for the private review (bin/myprs/ticketchange.py).
 --reply-to <comment id> posts a threaded reply: `parentId` = the thread's first comment (the target's own parentId when
 the target is itself a reply).
 """
@@ -134,6 +136,13 @@ def thread_root(site, key, comment_id, headers):
     return int(target.get('parentId') or target['id'])
 
 
+def record(key, comment_id):
+    """Keep the id of a comment this script wrote, where PR Watch reads it."""
+    path = pathlib.Path.home().joinpath('.config/jira/own-comments')
+    with path.open('a') as out:
+        out.write(f'{key} {comment_id}\n')
+
+
 def main():
     usage = 'usage: jira-comment.py <site> <ISSUE-KEY> <file> [--update <comment id>] [--reply-to <comment id>] [--dry-run]'
     if len(sys.argv) < 4:
@@ -161,6 +170,7 @@ def main():
                                           'Accept': 'application/json'})
     with urllib.request.urlopen(req) as res:
         out = json.load(res)
+        record(key, out.get('id'))
         thread = f' in thread {out["parentId"]}' if out.get('parentId') else ''
         print(res.status, out.get('id'), f'{site}/browse/{key}?focusedCommentId={out.get("id")}{thread}')
 

@@ -116,7 +116,7 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files")
     print(f"repo: {repo['repo']} ({repo['name']}) on {repo['host']} · me: {repo['me']}")
     passfolder.say(config, repo, number, session, pr["headRefOid"])   # its files: the PR's, or not
-    print(ticketkey.ticket_line(ticket))
+    print(ticketkey.ticket_line(ticket, other=ticketkey.other_in_pr(config, pr, ticket)))
     for line in tickets.rules_lines(config["state_dir"], ticket and ticket[0], repo["name"]):   # its session's rules
         print(line)
     boss = ticketsession.above(config, repo["name"], number, dict(

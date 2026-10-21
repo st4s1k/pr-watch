@@ -680,7 +680,7 @@ def start_pass(config, repo, number, session, whole=False):
           f"-{pr.get('deletions')} in {pr.get('changedFiles')} files · draft: {'yes' if pr.get('isDraft') else 'no'}")
     print(f"repo: {full} ({repo['name']}) on {host} · me: {repo['me']}")
     passfolder.say(config, repo, number, session, head)   # its files: the PR's, or not
-    print(ticketkey.ticket_line(ticket, steps=True))
+    print(ticketkey.ticket_line(ticket, steps=True, other=ticketkey.other_in_pr(config, pr, ticket)))
     held = load(prwatch.review_state_file(config, repo)).get(str(number)) or {}
     line = fullreview.LINE if whole else passes.since_line(held, head)   # else the head reviewed: what came since
     if not line and (held.get("held") or held.get("clean")) and held.get("head") and held["head"] != head:

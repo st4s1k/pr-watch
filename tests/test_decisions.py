@@ -765,6 +765,24 @@ class TicketKey(unittest.TestCase):
         self.assertEqual(ticketkey.ticket_line(("ABC-9", "branch")), "ticket: ABC-9 (named in the branch)")
         self.assertEqual((ticketkey.skips(("ABC-9", "branch")), list(ticketkey.skips(None))), ({}, ["Ticket"]))
 
+    def test_a_branch_and_a_title_naming_different_tickets_are_both_named(self):
+        """Seen on team-repo PR 131: the branch named API-8001, the title API-8002; the line named only the first."""
+        import ticketkey
+        config = {"jira_team": "API-Owls"}
+        pr = {"headRefName": "feature/API-8001-x", "title": "API-8002 add a test", "body": None}
+        ticket = ticketkey.in_pr(config, pr)
+        self.assertEqual(ticket, ("API-8001", "branch"), "the key kept for the card stays the branch's")
+        other = ticketkey.other_in_pr(config, pr, ticket)
+        self.assertEqual(other, ("API-8002", "title"))
+        self.assertEqual(ticketkey.ticket_line(ticket, other=other),
+                         "ticket: API-8001 (named in the branch); the title names API-8002: read both and say in the "
+                         "review which one the change serves")
+        same = dict(pr, title="API-8001 add a test")
+        self.assertIsNone(ticketkey.other_in_pr(config, same, ticket))
+        self.assertIsNone(ticketkey.other_in_pr(config, dict(pr, title="add a test"), ticket))
+        self.assertIsNone(ticketkey.other_in_pr(config, pr, None))
+        self.assertEqual(ticketkey.ticket_line(ticket, other=None), "ticket: API-8001 (named in the branch)")
+
     def test_the_sessions_prompts_say_what_to_do_without_a_ticket(self):
         import background
         import selfreview

@@ -163,8 +163,8 @@ def with_status(settings, path):
 
 
 def auth(where, repo):
-    """git's environment for a folder of PR Watch's clone (core/git.py)."""
-    return credentials(where, repo)
+    """git's environment for a folder of PR Watch's clone (core/git.py); none for a session in no repo (a chat's)."""
+    return credentials(where, repo) if repo else {}
 
 
 class Hands:

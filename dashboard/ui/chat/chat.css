@@ -1,0 +1,107 @@
+/* The chat (ui/chat/): a thread, a slot, the reply box. Values from mockups/chat-part2 (extra.css .cc, .cc-h, .cc-list,
+   .cc-m, .cc-b, .cc-n, .cc-card, .cc-chg, .cc-new, .cc-ask, .cc-typing, .cc-in, .menu, .tx), their colours as the theme's
+   own tokens: the mockup's amber, green, blue and red are --amber, --green, --blue and --red; a wash is the text
+   colour mixed in. Flat, no glow (look-direction). The primary button is the page's. */
+@layer components {
+  .chat-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame: the whole thread, no scroll */
+  .chat-frame .cht { max-height: none; }
+  .cht { --wash: color-mix(in srgb, var(--text) 4%, transparent); --edge: color-mix(in srgb, var(--text) 7%, transparent);
+    display: flex; flex-direction: column; position: relative; max-height: min(82vh, 820px); border-radius: 18px;
+    background: var(--panel); border: 1px solid var(--edge); overflow: hidden; color: var(--text); font-size: 14.5px; }
+  .cht .g { flex: 1; }
+  .cht button.cht-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--blue); white-space: nowrap; overflow-wrap: normal; }
+  .cht button.cht-link.muted { color: var(--muted); }
+  .cht button.cht-link.stop { color: var(--red); margin-left: 8px; }
+  .cht button.cht-link:hover { text-decoration: underline; }
+  .cht-av { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; }
+  .cht-av.ses { background: var(--primary-bg); color: var(--on-primary); }
+  .cht-av.you { background: var(--well); color: var(--muted); font-size: 10px; }
+  .cht-head { display: flex; align-items: center; gap: 12px; padding: 14px 20px; border-bottom: 1px solid var(--edge); background: var(--wash); }
+  .cht-head b { font-family: var(--font-title); font-size: 15.5px; color: var(--title); }
+  .cht-list { flex: 1; min-height: 120px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 18px 20px 10px; }
+  .cht-note { color: var(--red); }
+  .cht-sys { align-self: center; text-align: center; color: var(--muted); font-size: 12.5px; }
+  .cht-m { display: flex; gap: 12px; }
+  .cht-b, .cht-text { overflow-wrap: anywhere; }
+  .cht-b { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; line-height: 1.55; }
+  .cht-n { display: flex; align-items: baseline; gap: 8px; }
+  .cht-n b { color: var(--title); font-size: 14px; }
+  .cht-m.me .cht-n b { color: var(--muted); }
+  .cht-n time, .cht-chg time { color: var(--muted); font-size: 12px; }
+  .cht-n em { font-style: normal; color: var(--amber); font-size: 12.5px; font-weight: 650; margin-left: 4px; }
+  .cht-text p, .cht-text ul, .cht-text ol, .cht-text blockquote { margin: 0; }
+  .cht-text > * + * { margin-top: 6px; }
+  .cht-text ul, .cht-text ol { padding-left: 20px; }
+  .cht-text code { font-size: 13px; padding: 1px 6px; border-radius: 6px; background: var(--wash); color: var(--title); }
+  .cht-text a { color: var(--blue); }
+  .cht-text blockquote { padding: 2px 0 2px 10px; border-left: 2px solid var(--line); color: var(--muted); font-size: 13.5px; }
+  .cht-text.folded { max-height: calc(12 * 1.55em); overflow: hidden; }
+  .cht-under { display: flex; align-items: baseline; gap: 10px; color: var(--muted); font-size: 12.5px; }
+  .cht-src a { color: var(--blue); }
+  .cht-ask { border-left: 3px solid var(--amber); padding: 2px 0 2px 12px; }
+  .cht-ask .cht-text p:first-child { color: var(--title); font-weight: 600; }
+  .cht-ask .cht-text p + p { color: var(--muted); font-size: 13.5px; }
+  .cht-card { border-radius: 14px; background: var(--wash); border: 1px solid var(--edge); padding: 12px 16px 14px;
+    display: flex; flex-direction: column; gap: 6px; max-width: 600px; }
+  .cht-k { font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .cht-t { color: var(--title); font-weight: 600; }
+  .cht-acts { display: flex; align-items: center; gap: 10px; margin-top: 6px; flex-wrap: wrap; }
+  .cht-chg { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-left: 42px; font-size: 13.5px; color: var(--muted); }
+  .cht-chg time { margin-left: auto; }
+  .cht-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); align-self: center; }
+  .cht-chg s { color: var(--muted); }
+  .cht-chg ins { text-decoration: none; color: var(--green); font-weight: 650; }
+  .cht-done { color: var(--muted); }
+  .cht-typing { display: flex; gap: 4px; padding: 10px 12px; border-radius: 12px; background: var(--wash); width: max-content; }
+  .cht-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+  .cht-typing span:nth-child(2) { opacity: .7; }
+  .cht-typing span:nth-child(3) { opacity: .4; }
+  .cht-wl { color: var(--muted); font-size: 12.5px; }
+  .cht-new { display: flex; align-items: center; gap: 10px; color: var(--blue); font-size: 11.5px; font-weight: 700; letter-spacing: .4px; margin: -4px 0; }
+  .cht-new::before, .cht-new::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--blue) 30%, transparent); }
+  .cht button.cht-newbtn { position: absolute; right: 24px; bottom: 150px; border-radius: 999px; padding: 4px 12px; }
+  .cht-files { display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--muted); }
+  .cht-fi { color: var(--muted); width: 14px; flex: none; }
+  /* the box */
+  .cht-in { margin: 8px 16px 16px; border-radius: 16px; background: var(--well); border: 1px solid var(--edge); padding: 10px 12px 10px 14px;
+    display: flex; flex-direction: column; gap: 8px; }
+  .cht-in:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .cht-in > textarea { display: block; box-sizing: border-box; width: 100%; min-height: 44px; max-height: 263px; overflow-y: auto;
+    resize: none; margin: 0; padding: 4px 0 0; border: 0; background: transparent; outline: none; font: inherit;
+    font-size: 14.5px; line-height: 1.5; color: var(--title); white-space: pre-wrap; }
+  .cht-rows { display: flex; flex-direction: column; gap: 2px; }
+  .cht-row { display: flex; align-items: baseline; gap: 10px; font-size: 13px; padding: 4px 0; border-bottom: 1px solid var(--hair); }
+  .cht-fn { color: var(--title); font-weight: 600; }
+  .cht-fm { color: var(--muted); flex: 1; }
+  .cht-shown { margin: 0; max-height: 200px; overflow: auto; padding: 8px 10px; border-radius: 8px; background: var(--wash);
+    font: 12.5px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; }
+  .cht-bar { display: flex; align-items: center; gap: 14px; }
+  .cht-attachw { position: relative; }
+  .cht button.cht-attach { padding: 0; border: 0; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+  .cht button.cht-attach.on { color: var(--blue); }
+  .cht-hint { color: var(--muted); font-size: 12px; }
+  .cht-why { margin: 0; color: var(--red); font-size: 12.5px; font-weight: 600; }
+  .cht-menu { position: absolute; left: 0; bottom: 34px; width: 330px; max-width: 80vw; padding: 6px; border-radius: 12px; z-index: 3;
+    background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; }
+  .cht-menu button { display: flex; gap: 12px; align-items: flex-start; padding: 8px 10px; border: 0; border-radius: 8px; background: none;
+    font: inherit; text-align: left; color: var(--muted); font-size: 12.5px; }
+  .cht-menu button:hover, .cht-menu button:focus-visible { background: var(--wash); }
+  .cht-menu b { display: block; color: var(--title); font-size: 13.5px; }
+  .cht-add { display: flex; flex-direction: column; gap: 10px; padding: 4px 0 8px; border-bottom: 1px solid var(--hair); }
+  .cht-addh { display: flex; justify-content: space-between; }
+  .cht-addh b { color: var(--title); font-family: var(--font-title); font-size: 15px; }
+  .cht-addr { display: flex; align-items: center; gap: 12px; font-size: 13.5px; color: var(--muted); }
+  .cht-addr input { flex: 1; max-width: 320px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--title); font: inherit; }
+  .cht-add textarea { height: 110px; resize: vertical; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--wash); color: var(--text); font: 12.5px/1.6 ui-monospace, Menlo, monospace; }
+  .cht-addf { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--muted); }
+  @media (hover: none) and (pointer: coarse) { .cht-hint { display: none; } }   /* a phone: no ⌘Return to tell of */
+  @media (max-width: 430px) {                           /* a phone: one column, the box at the bottom */
+    .cht { border-radius: 14px; }
+    .cht-head { padding: 12px 14px; }
+    .cht-list { padding: 14px 14px 6px; gap: 14px; }
+    .cht-in { margin: 6px 10px 10px; }
+    .cht-chg { margin-left: 0; }
+    .cht-hint { display: none; }
+  }
+}

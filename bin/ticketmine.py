@@ -43,8 +43,12 @@ def open_session(config, key, repo_name, name, prompt):
     """Your session on ticket `key` in your folder of `repo_name`, named `name`, `prompt` its first prompt:
     {"session", "name", "tmux", "where"}. Raises Refused with why: no folder, no Claude Code or tmux, one opened there
     that still runs."""
-    import background                                     # here: its import is heavy, and the tab needs none of it
     tickets.checked(key)
+    return launch(config, folder_to_open(config, repo_name), window_name(key), name, prompt)
+
+
+def folder_to_open(config, repo_name):
+    """Your folder of the repo, where a session of yours opens. Raises Refused with why: none, or one that is gone."""
     where = folder_of(config, repo_name)
     if not where or not os.path.isdir(where):
         repo = devhands.watched(config, repo_name)
@@ -52,7 +56,15 @@ def open_session(config, key, repo_name, name, prompt):
             raise devhands.Refused(FOLDER_GONE.format(repo=repo_name, folder=repo["folder"]))
         guess = os.path.join("~", "Workspace", repo["repo"].split("/")[-1])
         raise devhands.Refused(NO_FOLDER.format(repo=repo_name, guess=guess))
-    claude, window = tools.find("claude"), window_name(key)
+    return where
+
+
+def launch(config, where, window, name, prompt):
+    """Your own Claude session `name` in the folder `where`, in the tmux window `window`, `prompt` its first prompt:
+    {"session", "name", "tmux", "where"}. Raises Refused with why: no Claude Code or tmux, one opened there that still
+    runs, tmux refusing, or one that ended at once."""
+    import background                                     # here: its import is heavy, and the tab needs none of it
+    claude = tools.find("claude")
     if not claude or not tools.find("tmux"):
         raise devhands.Refused("Claude Code or tmux is not installed")
     if tmux.alive(window):

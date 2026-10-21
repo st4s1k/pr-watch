@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A held review offers your own session
+- **Added** A review a Usage limit holds has Copy as prompt and Open in my session. Copy as prompt gives the line that starts
+  the review in a session of yours. Open in my session opens one on the PR in your folder, started with that line.
+- **Changed** Review now says which limit holds the review and when it starts, for example "waits for its week budget and
+  starts about Tue 23:30". The card, the Review queue and My PRs say the same.
+
 ### Settings › Usage limits what PR Watch uses of your plan
 - **Added** With the read on, Settings › Usage has "PR Watch may use" and "Stop PR Watch when I'm at": a 5-hour window and a
   week each. Turning the read on picks a week share of 20 % and both stops at 90 %.

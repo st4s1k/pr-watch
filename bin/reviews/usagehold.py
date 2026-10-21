@@ -15,6 +15,7 @@ from reviews import records  # noqa: E402
 from reviews.top import Top  # noqa: E402
 
 FILE = "usageheld.json"
+PROMPT = "Use the pr-review skill on {repo} PR {number}"   # what a session of yours is told to run for a held pass
 
 
 def check(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[str, Any],
@@ -39,6 +40,10 @@ def keep(config: Dict[str, Any], key: str, found: Optional[Dict[str, str]]) -> N
 
 def of(config: Dict[str, Any], key: str, now: datetime) -> Dict[str, Any]:
     """{"usageWait": {"limit", "until"}} while a limit holds the PR `key` and its time is not over, else {}: a queue
-    entry's part (background.listing())."""
+    entry's part (background.listing()); "prompt" is the line a session of yours runs for it (Copy as prompt, Open in
+    my session)."""
     found = records.load(records.home(config, FILE), {}).get(key)
-    return {"usageWait": found} if found and found["until"] > now.strftime(clock.STAMP) else {}
+    if not found or found["until"] <= now.strftime(clock.STAMP):
+        return {}
+    repo, _, number = key.partition("#")
+    return {"usageWait": dict(found, prompt=PROMPT.format(repo=repo, number=number))}

@@ -16,7 +16,8 @@ export type InboxWorld = {
                                                     // "not queued: " or "not dropped: " for a file not applied; its
                                                     // errors in queue.log
   sortList(): string[]                              // runner/groom.py sort on the runner's list: each move, "7 → 3
-                                                    // <title>", each item numbered, "numbered (it was a bullet): …"
+                                                    // <title>", each item numbered, "numbered (it was a bullet): …",
+                                                    // each item given its Queued line, "stamped from git: …"
   commitQueue(message: string): string              // WORK.md committed there: its sha, '' when it could not
   takeInbox(files: string[]): void                  // those inbox files moved to done/: their change is on main
   say(line: string): void                           // a queue.log line
@@ -50,8 +51,9 @@ export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Tak
   for (const l of lines.filter((l) => REFUSED.test(l))) w.say(`  ${l}`)   // never silent
   const took = lines.filter((l) => !REFUSED.test(l)).map((l) => l.split('\t'))
   const groomed = w.sortList()
-  const moved = groomed.filter((m) => m.includes(' → ')).length
+  const moved = groomed.filter((m) => /^\d+ → /.test(m)).length   // "7 → 3 <title>": a title's own → is no move
   const numbered = groomed.filter((m) => m.startsWith('numbered ')).length   // "numbered (it was a bullet): <title>"
+  const stamped = groomed.filter((m) => m.startsWith('stamped ')).length     // "stamped from git: <title>"
   const turns = groomed.filter((m) => m.startsWith('turn ')).map((m) => m.slice(5))   // "turn S": the lists' next turns
   for (const m of groomed) {
     if (m.startsWith('turn ')) continue            // said below with the count of moves
@@ -60,7 +62,8 @@ export function applyInbox(w: InboxWorld, commit: string, file = 'WORK.md'): Tak
   if (moved && turns.length) w.say(`  groomed: turn ${turns.join('/')}, ${moved} moved`)
   const parts = [...(took.length ? [`queued ${took.map(([what]) => what).join('; ')}`] : []),
     ...(moved ? [`groomed: ${moved} moved by the queue rule`] : []),
-    ...(numbered ? [`numbered: ${numbered} written as a bullet`] : [])]
+    ...(numbered ? [`numbered: ${numbered} written as a bullet`] : []),
+    ...(stamped ? [`Queued stamps from git: ${stamped}`] : [])]
   const made = parts.length ? w.commitQueue(`${file}: ${parts.join('; ')}`) : ''
   if (!made && parts.length) return sayOnce(w, '', none)
   lastSaid.delete(w)

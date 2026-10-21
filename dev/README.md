@@ -558,7 +558,10 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   over size, S S S M M L, from the list's turn in `state/queue-turns.json` (a size with no item passes its turn on;
   within a size bug > behaviour > feature > docs > polish, then the oldest, move-outs last), and an item whose
   `Queued:` line (`inbox-apply.py` writes it) is over 3 days old goes right after the pinned ones ("  waited 3 days:
-  <title> goes next", said once). A runner that starts an item moves its list's turn on (`groom.py turn`). At every apply (each pass of each runner's loop) the runner puts its
+  <title> goes next", said once). An item of PR Watch's WORK.md with no `Queued:` line gets one at the sort, the
+  time its title first came into the file in git (`runner/gitstamp.py`; the maintainer, 2026-10-21: "Items already
+  queued get their stamp once, from git"; "  groomed: stamped from git: <title>", the commit's "Queued stamps from
+  git: N"). A runner that starts an item moves its list's turn on (`groom.py turn`). At every apply (each pass of each runner's loop) the runner puts its
   list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
   rule"), each move a queue.log line ("  groomed: 7 → 3 <title>", then "  groomed: turn M, 4 moved"); an item written as a bullet ("- **title** …") is
   numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md

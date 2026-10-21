@@ -1129,11 +1129,11 @@ function queuedHtml(pr) {                               // Review now's answer, 
   const place = (q.front ? "you sent it to the front · " : "") + (q.place > 1 ? `${ordinal(q.place)} · ` : "");
   const ahead = (q.place || 1) <= free ? [] : q.place > 1 ? allPrs().filter(p => p.queued && !p.queued.private && p.queued.place === q.place - 1)
     .map(p => `${p.repo} #${p.number}`) : running;      // the one it starts after: the PR before it in line, or the pass
-  const text = q.planUntil ? `Review queued · ${queueRow.planWait(q)}` : q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
+  const text = queueRow.limited(q) ? `Review queued · ${queueRow.planWait(q)}` : q.folderBusy ? `Review queued · starts after ${q.folderBusy.replace("#", " #")}: one review at a time in ${pr.repo}'s own folder`
     : stuck ? `Review queued · can't start yet: ${stuck}`
     : ahead.length ? `Review queued · ${place}starts ${manual ? "at the first Check now " : ""}after ${ahead.join(", ")}${atOnceNote(queue)}`
     : q.place > free ? `Review queued · ${place}starts after the one before it${atOnceNote(queue)}` : "";
-  return `<div class="bgline queued"><span class="meta">${text ? esc(text) : ICON.spinner + "Review starting…"}</span></div>`;
+  return `<div class="bgline queued"><span class="meta">${text ? esc(text) : ICON.spinner + "Review starting…"}</span>${heldPass.buttons(q, pr)}</div>`;
 }
 const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 function quietText(until, unanswered, open) {         // "waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest"
@@ -1201,13 +1201,13 @@ function mineReviewState(pr) {                          // {kind, word, colour, 
     when: `${n} · ${when(r.reviewedAt)}`};
 }
 function hoursStart() { return ((state.autoReview || {}).hours || {}).from || "the start of the hours"; }
-const stageProps = (pr, queue, q = pr.queued) => ({page: {when, span}, queueWords: q && (q.quietUntil && !q.pushes && !q.planUntil ? quietText(q.quietUntil, q.unanswered, q.open) : queueLineText(q, queue).replace(/^Queued · /, ""))});   // ui/stageline/
+const stageProps = (pr, queue, q = pr.queued) => ({page: {when, span}, queueWords: q && (q.quietUntil && !q.pushes && !queueRow.limited(q) ? quietText(q.quietUntil, q.unanswered, q.open) : queueLineText(q, queue).replace(/^Queued · /, ""))});   // ui/stageline/
 function queueLineText(q, queue = "mine") {              // "Queued · 2nd": where a PR waits, in its card's words
-  const pushing = q.pushes && q.quietUntil && !q.planUntil;   // the plan's limit holds every start: it says so
+  const pushing = q.pushes && q.quietUntil && !queueRow.limited(q);   // a limit holds every start: it says so
   if (pushing && (q.why === "hours" || (state.watcher || {}).afterHours)) return `Queued · starts at ${hoursStart()}`;
   if (pushing) return mineQuietText(q.quietUntil);
   const free = queueStart.free(state, queue);
-  return (q.planUntil ? `Queued · ${queueRow.planWait(q)}` : q.why === "hours" ? `Queued · starts at ${hoursStart()}`
+  return (queueRow.limited(q) ? `Queued · ${queueRow.planWait(q)}` : q.why === "hours" ? `Queued · starts at ${hoursStart()}`
     : q.folderBusy ? `Queued · after ${q.folderBusy.replace("#", " #")} (one at a time in its own folder)`
     : q.place > Math.max(free, 1) ? `Queued · ${ordinal(q.place)}${atOnceNote(queue)}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
 }
@@ -1986,7 +1986,7 @@ async function setEvery(seconds, after) {              // a preset: rewrites and
 }
 
 function bindButtons(root) {                            // a card's or a panel row's buttons, by their data-<name>
-  const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt,
+  const run = {bg: endSession, term: openTerminal, revnow: reviewNow, revmine: reviewMine, approve: approvePr, copy: copyPrompt, heldcopy: heldPass.copy, heldmine: heldPass.mine,
     export: b => sessionSheet.exportSession(b.dataset.export, b.dataset.session), ...rebaseUi.buttons, ...ciUi.buttons, ...mergedUi.buttons, ...mergedList.buttons};
   for (const name in run) root.querySelectorAll(`[data-${name}]`).forEach(b => b.onclick = () => run[name](b));
   cardSteps.bind(root, didPanel.open, didPanel.refresh); ciUi.bind(root);   // the folds of a card's steps and checks stay as you left them; What it did

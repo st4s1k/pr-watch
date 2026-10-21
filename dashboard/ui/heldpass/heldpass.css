@@ -1,0 +1,6 @@
+/* a held pass's two buttons (ui/heldpass/heldpass.js), beside its "Waits: …" words */
+@layer components {
+  .heldact { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; margin: 2px 0 0 12px; }
+  .item .heldact { margin-left: 0; }
+  .heldact .linkbtn { font-size: 12.5px; }
+}

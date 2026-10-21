@@ -2,7 +2,8 @@
 // A running row has Pause; a paused one (bin/pausepass.py) "paused at 19:12 · goes on next, in its own session", with
 // Resume and Stop; a queued one the drag handle and Move up / down. A card and the panel's row of a paused review say
 // the same (Go first: Resume). The words follow the card's. planWait(): a queued pass's words while Claude's plan limit
-// holds every start (bin/planlimit.py), the card's too: "waits: your plan's limit · goes on about 03:00".
+// holds every start (bin/planlimit.py), the card's too: "waits: your plan's limit · goes on about 03:00"; or a Usage tab
+// limit holds it (bin/reviews/usagehold.py): "Waits: week budget · Tue 23:30". planWait() says either; limited(q) says whether one does.
 const queueRow = (() => {
   const PAUSE = '<svg class="pausemark" viewBox="0 0 10 12" aria-hidden="true"><rect width="3.5" height="12" rx="1"/>'
     + '<rect x="6.5" width="3.5" height="12" rx="1"/></svg>';   // two bars, a clear gap: a little smaller than the spinner
@@ -12,6 +13,9 @@ const queueRow = (() => {
     : `paused at ${when(b.paused)} · goes on ${b.resume ? "first" : "next"}, in its own session`;
   const cardWord = b => b.pausing ? "Pausing after its step" : `Paused · goes on ${b.resume ? "first" : "next"}`;
   const planWait = q => q && q.planUntil ? `waits: your plan's limit · goes on about ${when(q.planUntil)}` : "";
+  const usageWait = q => q && q.usageWait ? `Waits: ${q.usageWait.limit} · ${when(q.usageWait.until)}` : "";   // a Usage tab limit
+  const holdWait = q => planWait(q) || usageWait(q);   // either holds every start of it: the card says which and when
+  const limited = q => !!(q && (q.planUntil || q.usageWait));
   function why(pr, running, again) {                    // in the words the card uses
     const parts = [];
     if (running && held(pr.background)) parts.push(pausedWhy(pr.background));
@@ -26,7 +30,7 @@ const queueRow = (() => {
       if (again) parts.push("again after the pass that runs now");
       if (q.windowOpen) parts.push("waits for the review's window to close");
       if (q.folderBusy) parts.push(`after ${q.folderBusy.replace("#", " #")}: one at a time in its own folder`);
-      if (q.planUntil) parts.push(planWait(q));
+      if (limited(q)) parts.push(holdWait(q));
       else if (q.quietUntil) parts.push(q.pushes ? `waits until you stop pushing, until ${when(q.quietUntil)}` : `waits for its author until ${when(q.quietUntil)}`);
       else if (!q.place && !q.asked && (q.why === "hours" || !hoursOn())) parts.push(`starts at ${hoursStart()}`);
       if (!q.placed && (q.front || q.asked)) parts.push(q.front ? "you sent it to the front" : "Review now");   // placed: your order since
@@ -55,7 +59,7 @@ const queueRow = (() => {
       + (move ? GRIP : "")
       + `<span class="pos">${running ? b.paused ? PAUSE : ICON.spinner : n}</span><div><div class="what">${esc(pr.repo)} #${pr.number}`
       + (pr.lines != null ? `<span class="lines"> · ${pr.lines} lines</span>` : "")
-      + `</div><div class="when lwhy">${esc(why(pr, running, again))}</div></div>`
+      + `</div><div class="when lwhy">${esc(why(pr, running, again))}</div>${running || pr.stub ? "" : heldPass.buttons(pr.queued, pr)}</div>`
       + (move ? `<span class="lmove">${moveButtons(k, ends[group] || [])}</span>` : "")
       + (own ? `<span class="lpause">${own}</span>` : "") + `</${pr.stub ? "div" : "a"}>`;
   }
@@ -64,5 +68,5 @@ const queueRow = (() => {
   const cardGo = pr => (pr.background || {}).paused ? resume(pr, "linkbtn revnow", "Go first") : "";   // a paused card's
   const mineState = (b, n) => ({kind: "reviewing", word: `${PAUSE}${cardWord(b)}`, colour: "amber", rank: 2, needs: false,
     when: `${n} · ${pausedWhy(b)}`});              // a My PRs card of a paused private review
-  return {held, acts, row, panelMark, cardGo, cardWord, mineState, planWait};
+  return {held, acts, row, panelMark, cardGo, cardWord, mineState, planWait: holdWait, limited};
 })();

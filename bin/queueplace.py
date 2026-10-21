@@ -26,6 +26,9 @@ def next_start(config, key, short, first):
     if mine.get("planUntil"):                             # Claude's plan limit (bin/planlimit.py): none starts
         return f"{short} is queued: it waits for your Claude plan's limit and starts about " \
                f"{prwatch.when(mine['planUntil'])}, after its reset", False
+    if mine.get("usageWait"):                             # a limit of the Usage tab (bin/reviews/usagehold.py)
+        return f"{short} is queued: it waits for its {mine['usageWait']['limit']} and starts about " \
+               f"{prwatch.when(mine['usageWait']['until'])}", False
     if mine.get("folderBusy"):                            # your folder takes one pass at a time
         return (f"{short} is queued: it starts at {first} after {mine['folderBusy'].replace('#', ' #')}, which works "
                 f"in {key.split('#')[0]}'s own folder"), False

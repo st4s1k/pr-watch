@@ -28,6 +28,8 @@
   .tk-auto { display: flex; flex-direction: column; gap: 6px; }   /* Its PRs: the switch, then its line (mockups/ticket-start-dialog) */
   .tac div { padding: 1px 0; }
   .tbtns { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .tslot { display: flex; min-width: 84px; } .tslot:empty { display: none; }   /* Stop and Resume: one slot, the wider label's width */
+  .tslot button { flex: 1; }
   .tbtns .rowact { display: none; }                     /* the row's Build it: here only where the row hides it */
   @container (max-width: 760px) {
     .tbtns .rowact { display: inline-block; }

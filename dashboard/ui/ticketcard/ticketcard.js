@@ -9,8 +9,9 @@
 // amber or blue; Its PRs: the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto"), its
 // line under it; Repo: the repo and why, and what else it needs; Acceptance: each criterion of its plan with its
 // status; Jira comments: what your account posted for the story and its subtasks (ui/jiracomments/), closed;
-// then the buttons: the row's Build it (on a phone, where the row has no room for it), Open terminal (on the
-// Mac, while its session runs), Open in Jira, and Stop while it runs.
+// then the buttons: Stop while it runs, and in its place (first, the same width) the row's Resume once it ended; the
+// row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac, while its session
+// runs), Open in Jira.
 // A part of My tickets' plugin: ui/tickettab/ fetches it with ui/mytickets/ (dashboard/pages.py's LATER).
 // Look: specs/mytickets-design.png, its first ticket opened (mockups/mytickets2, extra.css .tcard and its parts).
 const ticketCard = (() => {
@@ -47,6 +48,11 @@ const ticketCard = (() => {
   // onAct(act, more): a press ("stop", "auto" with {on}, or the row's own); onTerm(button): Open terminal; sent(q): your answer {text, why} to
   // question q on its way (no why) or refused, or null; onAnswer(q, text): Send; onChoose(dialog, n): a choice;
   // stamp: changes when the tab's read does (its Jira comments read again); readComments: theirs, the server's by default
+  // Stop, then the row's own counterpart (Resume) in its place: one slot, first, so nothing before it comes or goes
+  const slot = (c, r, busy, onAct) => c.stop ? html`<button class="small danger" disabled=${busy}
+    onClick=${() => onAct("stop")}>Stop</button>` : r.button && !r.button.primary && html`<button class="small"
+    disabled=${busy} onClick=${() => onAct(r.button.act)}>${r.button.label}</button>`;
+
   function TicketCard({c, r, busy, local, onAct, onTerm, sent, onAnswer, onChoose, stamp, readComments}) {
     const qs = c.questions || [], keyed = qs.length > 1 || qs.some(q => q.key !== r.key);
     return html`<div class="tkcard" data-key=${r.key}>
@@ -61,12 +67,12 @@ const ticketCard = (() => {
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
       <${jiraComments.JiraComments} k=${r.key} stamp=${stamp} read=${readComments}/>
       <div class="tbtns">
+        <span class="tslot">${slot(c, r, busy, onAct)}</span>
         ${r.button && r.button.primary && html`<button class="small primary rowact" disabled=${busy}
           onClick=${() => onAct(r.button.act)}>${r.button.label}</button>`}
         ${local && c.term && html`<button class="small" data-term=${r.key} data-ticket=${r.key}
           data-title=${`${r.key}: PR Watch's session on it`} onClick=${event => onTerm(event.currentTarget)}>Open terminal</button>`}
         <button class="small" onClick=${() => window.open(r.url, "_blank", "noopener")}>Open in Jira</button>
-        ${c.stop && html`<button class="small danger" disabled=${busy} onClick=${() => onAct("stop")}>Stop</button>`}
       </div>
     </div>`;
   }

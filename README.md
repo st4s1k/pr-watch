@@ -5,7 +5,7 @@ them.**
 
 ![PR Watch's main page in the Spring Night theme: your turn first, then a review running, then the author's turn](docs/using/dashboard-all.png)
 
-PR Watch checks your GitHub repos every minute in the background, even with no window open. It puts your turn first.
+PR Watch checks your GitHub repos, a minute between checks, in the background, even with no window open. It puts your turn first.
 With Claude Code, it also reviews PRs, fixes yours and works on your Jira tickets.
 
 ## What it does

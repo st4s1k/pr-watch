@@ -1,11 +1,11 @@
 // ---------- Settings' sidebar: under each section's name, what it holds now (the phone's list of sections too) ----------
-// One line per section, from the form as edited: "every 1 min · 08:00–19:00", "1 session at once". The page calls of(id, cfg, page) as you type (index.html: markNav); page: {value(key): the value in force
+// One line per section, from the form as edited: "1 min between checks · 08:00–19:00", "1 session at once". The page calls of(id, cfg, page) as you type (index.html: markNav); page: {value(key): the value in force
 // (left out or empty: its default), timeText, rules: setup.RULES as sent, phone: the Phone switch is on}.
 const settingsSummary = (() => {
   const n = (count, one) => `${count} ${one}${count === 1 ? "" : "s"}`;
 
   function of(id, cfg, {value, timeText, rules, phone}) {
-    const every = (key, off) => { const v = Number(value(key)); return v === 0 ? off : "every " + timeText(v); };
+    const every = (key, off, words = v => "every " + v) => { const v = Number(value(key)); return v === 0 ? off : words(timeText(v)); };
     const from = value("working_hours.from"), to = value("working_hours.to");
     const hours = !value("working_hours.on") ? "working hours off" : from === to ? "all day" : `${from}–${to}`;
     const level = ((rules.review_level || {}).choices || []).find(([v]) => v === value("review_level"));
@@ -13,7 +13,7 @@ const settingsSummary = (() => {
     return {
       general: value("title") || "title, theme",
       github: [value("me"), value("github_host")].filter(Boolean).join(" · ") || "host, login",
-      checking: [every("check_interval", "manual"), hours].join(" · "),
+      checking: [every("check_interval", "manual", v => v + " between checks"), hours].join(" · "),
       automation: `${automationSettings.FIELDS.filter(([key]) => value(key)).length} of ${automationSettings.FIELDS.length} on`,
       reviews: [(level || ["", "Default"])[1], `${value("auto_review.at_once.prs")} + ${value("auto_review.at_once.mine")} workers`].join(" · "),
       mine: `Merge: ${(method || ["", "Squash"])[1]}`,

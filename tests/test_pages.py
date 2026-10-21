@@ -2232,13 +2232,30 @@ class Pages(unittest.TestCase):
         self.assertTrue(page.js(is_open), "its own head: still open")
         self.assertEqual(page.errors(), [])
 
+    def test_the_interval_says_the_time_between_checks_never_every(self):
+        """PR Watch waits from the end of a check (a fixed delay), so the picker says "1m between checks", not "every 1m"
+        (a fixed rate); the panel's line is short: "1m between"; the menu's heading is "Time between checks"."""
+        page = self.page()
+        self.assertEqual(page.js("[60, 30, 7200, 0, 120, 5400].map(s => gapText(s))"),
+                         ["1m between checks", "30s between checks", "2h between checks", "manual", "2m between checks", "90m between checks"])
+        page.js("state.watcher.interval = 1800; renderPresets(); 0")
+        self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').title, $('everyBtn').getAttribute('aria-label'),"
+                                 " $('everyMenu').textContent]").pop().count("Time between checks"), 1, "the menu's heading")
+        for text in page.js("[$('everyBtn').textContent, $('everyBtn').title, $('everyBtn').getAttribute('aria-label')]"):
+            self.assertNotRegex(text, r"(?i)\bevery\b")
+        panel = self.panel()
+        panel.js("state.watcher.interval = 1800; renderPresets(); 0")
+        self.assertEqual(panel.js("$('everyBtn').textContent"), "30m between")
+        self.assertIn("30m between checks", panel.js("$('everyBtn').title"))
+        self.assertEqual(page.errors() + panel.errors(), [])
+
     def test_the_chips_pill_sets_the_interval_and_needs_no_reload(self):
         """The interval is one picker in the control bar, after Check now ("every 1m"), not six buttons: its menu
         (manual, 1m … 1h; no icons, nothing ticked) picks one. The watcher reads check_interval at each start (every
         10 s), so a pick only saves it. A value from Settings that is not a preset shows as it is."""
         page = self.page()
         self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').closest('#controls') !== null, $('everyBtn').closest('#chip'), $('presets')]"),
-                         ["every 1m", True, None, None], "in the control bar; no row of presets on the page")
+                         ["1m between checks", True, None, None], "in the control bar; no row of presets on the page")
         self.assertEqual(page.js("[...document.querySelectorAll('#everyMenu [role=menuitem]')].map(b => b.textContent)"),
                          ["manual", "1m", "5m", "15m", "30m", "1h"])
         self.assertEqual(page.js("[document.querySelectorAll('#everyMenu svg, #everyMenu [aria-checked]').length,"
@@ -2246,13 +2263,13 @@ class Pages(unittest.TestCase):
         said = "(w => { const was = w.interval; w.interval = %d; renderPresets(); const t = $('everyBtn').textContent;" \
                " w.interval = was; renderPresets(); return t; })(state.watcher)"
         self.assertEqual([page.js(said % s) for s in (60, 300, 0, 120, 3600, 5400)],
-                         ["every 1m", "every 5m", "manual", "every 2m", "every 1h", "every 90m"])
+                         ["1m between checks", "5m between checks", "manual", "2m between checks", "1h between checks", "90m between checks"])
         before = len(self.box.launchctl())
         self.pick(page, 900)
-        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "every 15m"], "at once")
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "15m between checks"], "at once")
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          "checking every 15 min")
-        self.assertEqual(page.js("$('everyBtn').textContent"), "every 15m", "the answer keeps it")
+        self.assertEqual(page.js("$('everyBtn').textContent"), "15m between checks", "the answer keeps it")
         self.assertEqual([call for call in self.box.launchctl()[before:] if call[0] in ("bootout", "bootstrap")], [])
         self.assertEqual(self.plist()["StartInterval"], 10)
         with open(self.box.config) as saved:
@@ -2304,7 +2321,7 @@ class Pages(unittest.TestCase):
         page.key("ArrowDown", 40)
         page.key("Enter", 13)                              # 5 min
         page.wait("document.getElementById('toastText').textContent === 'checking every 5 min'")
-        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "every 5m"])
+        self.assertEqual(page.js("[$('everyMenu').hidden, $('everyBtn').textContent]"), [True, "5m between checks"])
         for width in (390, 320):
             page.call("Emulation.setDeviceMetricsOverride", {"width": width, "height": 900, "deviceScaleFactor": 1, "mobile": False})
             page.js(f"new Promise(done => {{ const wait = () => innerWidth === {width}"
@@ -2357,19 +2374,19 @@ class Pages(unittest.TestCase):
         page.js("window.plain = fetch; fetch = (url, how) => new Promise(go => setTimeout(go, 1000)).then(() => plain(url, how))"
                 ".then(answer => { setTimeout(() => window.landed = true, 200); return answer; }); load(); fetch = plain; 0")
         self.pick(page, 60)                                # out of Manual, while a status asked before it is on its way
-        self.assertEqual(page.js(seen), ["every 1m", "checking now"])
+        self.assertEqual(page.js(seen), ["1m between checks", "checking now"])
         page.wait("window.landed")
-        self.assertEqual(page.js(seen), ["every 1m", "checking now"], "the older status (Manual) is dropped")
+        self.assertEqual(page.js(seen), ["1m between checks", "checking now"], "the older status (Manual) is dropped")
         page.wait("document.getElementById('toastText').textContent === 'checking every 1 min, checking now'")
         self.assertTrue(page.js("state.watcher.asked"))
         self.assertTrue(os.path.exists(flag), "a check asked for at once")
         self.pick(page, 900)
-        self.assertEqual(page.js("$('everyBtn').textContent"), "every 15m")
+        self.assertEqual(page.js("$('everyBtn').textContent"), "15m between checks")
         page.wait("document.getElementById('toastText').textContent === 'checking every 15 min'")
         page.js("post = async () => ({ok: false, message: 'refused'}); 0")   # no state in the answer: back to the server's
         self.pick(page, 0)
         page.wait("document.getElementById('toastText').textContent === 'refused'")
-        page.wait("document.getElementById('everyBtn').textContent === 'every 15m'")
+        page.wait("document.getElementById('everyBtn').textContent === '15m between checks'")
         self.assertEqual(page.errors(), [])
 
     def test_a_read_that_lands_after_a_newer_one_is_dropped(self):
@@ -2391,7 +2408,7 @@ class Pages(unittest.TestCase):
                 " Object.assign(state.watcher, {interval: 0, pauseNote: {interval: 60, at: new Date().toISOString()}}); render(); 0")
         self.assertEqual(page.js("[$('pauseNote').classList.contains('show'), $('pauseNoteText').textContent, $('pauseNoteBack').textContent,"
                                  " $('pauseNoteBack').hidden]"),
-                         [True, "Pause is now Manual: press Check now, or pick every 1m to check by itself again.", "Check every 1m", False])
+                         [True, "Pause is now Manual: press Check now, or pick 1m between checks to check by itself again.", "Back to 1m between checks", False])
         page.click("#pauseNoteBack")
         page.wait("asked.length === 2")
         self.assertEqual(sorted(page.js("asked.map(a => a.action)")), ["interval", "pause-note-seen"])
@@ -2643,7 +2660,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([said[0][:5], *said[1:]], ["OK · ", "next " + local, "ring"],
                          "outside the working hours: the time of the next slow check, not a countdown in seconds")
         self.assertIn("Next check: " + local, page.js("$('chip').title"))
-        self.assertIn("a check every 1 h, no notifications", page.js("$('chip').title"))
+        self.assertIn("1 h between checks, no notifications", page.js("$('chip').title"))
         said = chip(ok, night % 0)
         self.assertEqual([said[0][:5], *said[1:]], ["OK · ", "next " + local, "ring"], "Manual after hours: the start of the hours")
         self.assertIn("manual, only Check now checks until they start", page.js("$('chip').title"))
@@ -3393,7 +3410,7 @@ class Pages(unittest.TestCase):
                          [True, True, ["runBtn", "everyPick"]],
                          "the header: Check now, the picker; the hours are in the picker's menu")
         self.assertEqual(page.js("[$('everyBtn').textContent, $('everyBtn').classList.contains('night'), !!$('everyBtn').querySelector('svg.moon')]"),
-                         ["every 1h", True, False], "outside the hours: the after-hours interval, plain, in a night tint")
+                         ["1h between checks", True, False], "outside the hours: the after-hours interval, plain, in a night tint")
         self.assertIn("After hours until tomorrow 08:00", page.js("$('everyBtn').title"))
         page.click("#everyBtn")
         page.wait("!document.getElementById('everyMenu').hidden")
@@ -3423,7 +3440,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(toast(), ("Working hours: 08:00–22:00 (active now)", False))
         self.assertEqual(saved(), {"on": True, "from": "08:00", "to": "22:00"})
         self.assertEqual(page.js(shown), ["08:00", "22:00", ""])
-        self.assertEqual(page.js("[$('everyBtn').textContent, $('everyMenu').hidden]"), ["every 1m", False],
+        self.assertEqual(page.js("[$('everyBtn').textContent, $('everyMenu').hidden]"), ["1m between checks", False],
                          "inside the hours the picker says the interval; the menu stays open")
         type_in("pmFrom", "25:00", "Tab")
         self.assertEqual(toast(), ("Not saved: 25:00 is not a time of day, 24 h (HH:MM, e.g. 08:00)", True))
@@ -3499,8 +3516,8 @@ class Pages(unittest.TestCase):
             return config["working_hours"], config.get("after_hours_interval"), config["check_interval"]
 
         pill = "[$('everyBtn').textContent, $('everyBtn').classList.contains('night'), !!$('everyBtn').querySelector('svg.moon')]"
-        self.assertEqual(page.js(pill), ["every 1h", True, False])
-        self.assertIn("Working hours 08:00–19:00: every 1 min · after hours: every 1 h", page.js("$('everyBtn').title"))
+        self.assertEqual(page.js(pill), ["1h between checks", True, False])
+        self.assertIn("Working hours 08:00–19:00: 1 min between checks · after hours: 1 h between checks", page.js("$('everyBtn').title"))
         for theme in THEMES:
             page.js(f"applyTheme('{theme}')")
             colour, under = page.js("[getComputedStyle($('everyBtn')).color, getComputedStyle($('everyBtn')).backgroundColor]")
@@ -3519,7 +3536,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.wait("document.querySelector('#toast.show') && document.getElementById('toastText').textContent"),
                          "after hours: checking every 1 min")
         self.assertEqual(saved(), ({"from": "08:00", "to": "19:00"}, 60, 60), "check_interval untouched")
-        self.assertEqual(page.js(pill), ["every 1m", True, False])
+        self.assertEqual(page.js(pill), ["1m between checks", True, False])
         page.js("document.getElementById('toast').className = 'toast'")
         page.click("#everyBtn")
         page.wait("!document.getElementById('everyMenu').hidden")
@@ -3530,9 +3547,9 @@ class Pages(unittest.TestCase):
                          "Working hours: off, always working")
         self.assertEqual(saved(), ({"on": False, "from": "08:00", "to": "19:00"}, 60, 60), "the times are kept")
         page.wait("!state.watcher.afterHours")
-        self.assertEqual(page.js(pill), ["every 1m", False, False])
+        self.assertEqual(page.js(pill), ["1m between checks", False, False])
         self.assertEqual(page.js("[[...document.querySelectorAll('#everyMenu .pm-head')].map(e => e.textContent), document.querySelectorAll('#everyMenu [role=menuitem]').length]"),
-                         [["Check every"], 6], "one row")
+                         [["Time between checks"], 6], "one row")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": False})
         page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
         page.js("closeEveryMenu(false); openEveryMenu(true); 0")   # opened on the phone: it is placed as it opens
@@ -3737,7 +3754,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(setup.js("[document.getElementById('title').placeholder, document.querySelector('#interval .tpick').textContent]"),
                          ["PR watch", "1 min"])
         setup.js("step = 4; render()")
-        self.assertIn("checks PRs every 1 min", setup.js("document.querySelector('.summary').textContent"))
+        self.assertIn("checks PRs, 1 min between checks", setup.js("document.querySelector('.summary').textContent"))
         self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_time_fields_take_presets_or_minutes_and_hours(self):
@@ -3781,7 +3798,7 @@ class Pages(unittest.TestCase):
             page.click("#cfgSave")
             self.saved_and_closed(page)
             self.assertEqual(saved(), (check, update))
-            page.wait(f"$('everyBtn').textContent === everyText({check})")   # the picker follows
+            page.wait(f"$('everyBtn').textContent === gapText({check})")   # the picker follows
             page.click("#gearBtn")
             page.wait(f"{opened} && cfgLoaded.update_check_interval === {update}")
             self.assertEqual(page.js(f"[{shown}('f_check_interval')[0], {shown}('f_update_check_interval')[0]]"),
@@ -4182,7 +4199,7 @@ class Pages(unittest.TestCase):
         sideways = "document.documentElement.scrollWidth <= innerWidth && (m => m.scrollWidth <= m.clientWidth)(document.getElementById('cfgMain'))"
         self.assertEqual(page.js(parts)[:2], [True, False], "first the list")
         listed = page.js(sums)
-        self.assertRegex(listed["checking"], r"^every \S+ \S+ · ")
+        self.assertRegex(listed["checking"], r"^\S+ \S+ between checks · ")
         self.assertRegex(listed["repos"], r"^\d+ repos? · \d+ rules? · \d+ groups?$")
         self.assertEqual(listed["phone"], "off")
         page.click('#cfgNav [data-sec="checking"]')
@@ -4194,7 +4211,7 @@ class Pages(unittest.TestCase):
         page.click("#cfgBack")
         self.assertEqual(page.js(parts)[:2], [True, False])
         self.assertEqual([page.js(sums)["checking"].split(" · ")[0], page.js("!document.querySelector('#cfgNav [data-sec=checking] .dot').hidden"),
-                          page.js("document.getElementById('cfgSave').hidden")], ["every 5 min", True, False], "the change stays pending")
+                          page.js("document.getElementById('cfgSave').hidden")], ["5 min between checks", True, False], "the change stays pending")
         page.click('#cfgNav [data-sec="repos"]')
         self.assertTrue(page.js(sideways), "Repos & rules")
         page.key("Escape", 27)                            # Escape in a section: back to the list, Settings stays
@@ -5733,7 +5750,7 @@ class Pages(unittest.TestCase):
                   " ['me', 'ready', 'reviewing', 'author', 'done', 'skipped'].forEach((turn, i) => r.prs.push(Object.assign({}, p, {number: 9000 + i, turn}))); }"
                   " state.background = Object.assign({}, state.background, {running: ['api#214']});")   # and a review in line
 
-    MAIN_STOPS = ["The title.", "The status.", "Check steps.", "Check now.", "How often it checks.", "Update.", "What's new.", "Support.",
+    MAIN_STOPS = ["The title.", "The status.", "Check steps.", "Check now.", "Time between checks.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
                   "My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
                   "Author's turn.", "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
@@ -9910,7 +9927,7 @@ class Pages(unittest.TestCase):
         page.js("panelShown(false); 0")
         return page
 
-    MENU_BAR_STOPS = ["Power.", "How often it checks.", "Check now.", "The state.", "Check steps.", "Your turn.", "Reviewing.", "Queued.", "My PRs.",
+    MENU_BAR_STOPS = ["Power.", "Time between checks.", "Check now.", "The state.", "Check steps.", "Your turn.", "Reviewing.", "Queued.", "My PRs.",
                       "Switches.", "The menu."]           # Update.: with a new release only; Quit.: in the app's panel only
     TOUR_ROWS = "[...document.querySelectorAll('#tourChapters [role=menuitem]')].map(b => b.textContent)"
 
@@ -10268,7 +10285,7 @@ class Pages(unittest.TestCase):
                 " && (e.getBoundingClientRect().right > o.right - 11 || e.getBoundingClientRect().left < o.left + 11)).map(e => e.className || e.tagName); })($('everyMenu'))")
         line = "manual 1m 5m 15m 30m 1h duration"
         for hours, want, lit in (
-                ("{on: false, from: '08:00', to: '19:00'}", ["Working hours?", "off: the same at any hour", "pm-sep", "Check every", line], ["manual"]),
+                ("{on: false, from: '08:00', to: '19:00'}", ["Working hours?", "off: the same at any hour", "pm-sep", "Time between checks", line], ["manual"]),
                 ("{on: true, from: '08:00', to: '19:00', window: '08:00–19:00', active: true, afterEvery: 3600}",
                  ["Working hours?–", "pm-sep", "During hours", line, "After hours", line], ["manual", "1h"])):
             with self.subTest(hours=hours):
@@ -10291,7 +10308,7 @@ class Pages(unittest.TestCase):
         page.click('#everyMenu [data-every="60"]')
         page.wait("asked.length === 1")
         self.assertEqual(page.js("[asked.pop(), $('everyBtn').textContent, state.watcher.asked]"),
-                         [{"action": "interval", "seconds": 60, "panel": True}, "every 1m", True], "out of Manual: a check at once")
+                         [{"action": "interval", "seconds": 60, "panel": True}, "1m between", True], "out of Manual: a check at once")
         dashboard = self.page()
         dashboard.click("#everyBtn")
         dashboard.wait("!$('everyMenu').hidden")

@@ -64,7 +64,7 @@ const pickMenu = (() => {
   function PickMenu({hours, split, every, after, rules, onHours, onDuration}) {
     return html`<div class="pm">${hoursRow(hours, onHours)}<div class="pm-sep"></div>
       ${split ? [list("pmDuring", "During hours", every, false, rules.check, onDuration), list("pmAfter", "After hours", after, true, rules.after, onDuration)]
-        : list("pmEvery", "Check every", every, false, rules.check, onDuration)}</div>`;
+        : list("pmEvery", "Time between checks", every, false, rules.check, onDuration)}</div>`;
   }
 
   const slice = (hours, split, every, after, rules) => ({hours: {on: hours.on !== false, from: hours.from || "", to: hours.to || ""},

@@ -25,7 +25,7 @@ const duration = (() => {
       onInput=${e => setTyped(Object.assign({}, text, {[part]: e.target.value.trim()}))}
       onKeyDown=${e => { if (e.key === "Enter") { e.preventDefault(); save(); } else if (e.key === "Escape") setTyped(null); }}/><u aria-hidden="true">${unit}</u>`;
     return html`<span class=${"dur" + (value && !typed ? " lit" : "") + (problem ? " bad" : "")}
-        title=${value ? `In force: every ${timeText(value)}` : "Another interval: hours and minutes, Enter saves it"}>${field("h", "h", "hours")}${field("m", "m", "minutes")}</span>
+        title=${value ? `In force: ${timeText(value)} between checks` : "Another interval: hours and minutes, Enter saves it"}>${field("h", "h", "hours")}${field("m", "m", "minutes")}</span>
       ${problem && html`<div class="dur-err" role="alert">${problem}</div>`}`;
   }
 

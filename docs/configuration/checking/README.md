@@ -3,7 +3,7 @@
 How often pr-watch looks at GitHub, when it works for you, and when it tells you. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
-Open it with ⚙, or the link `#settings/checking`. The picker in the header ("every 1m") sets the
+Open it with ⚙, or the link `#settings/checking`. The picker in the header ("1m between checks") sets the
 interval and the working hours too.
 
 ![Settings, Checking](settings-checking.png)
@@ -20,7 +20,7 @@ type a number in min or h. Rule: at least 30 seconds, or Manual.
 
 ### Working hours
 
-Turn it on when you do not need checks every minute at night. Inside the hours: checks every interval,
+Turn it on when you do not need checks a minute apart at night. Inside the hours: checks with the time between checks above,
 notifications and automatic review. Outside: a slower check (below), no notifications but critical ones, and
 reviews wait for the morning. Off: always working. Whatever you press (Review now, Check now, Approve) runs at
 any hour.
@@ -40,7 +40,7 @@ When it ends. A window across midnight works (22:00 to 06:00); the same time twi
 
 Key `working_hours.to`, default `19:00`. Rule: a time of day, 24 h (HH:MM, e.g. 08:00).
 
-### Outside the hours, check every
+### Outside the hours, time between checks
 
 How often it still checks outside the hours, quietly: PRs that came in are queued for the morning, only a critical
 error notifies. **Manual**: no check by itself outside the hours, only Check now. The first check of the working

@@ -82,7 +82,7 @@ cfg() { "$PY" "$REPO_DIR/bin/prwatch.py" get "$1"; }
 TITLE=$(cfg title); LABEL=$(cfg label); STATE=$(cfg state_dir); INTERVAL=$(cfg check_interval); ME=$(cfg me)
 [ -n "$ME" ] || fail "set \"me\" in $PR_WATCH_CONFIG to your GitHub login"
 setup_py examples || fail "fix the example values first"
-if [ "$INTERVAL" = 0 ]; then EVERY="manual: checks only when you press Check now"; else EVERY="every ${INTERVAL}s"; fi
+if [ "$INTERVAL" = 0 ]; then EVERY="manual: checks only when you press Check now"; else EVERY="${INTERVAL}s between checks"; fi
 say "config: $PR_WATCH_CONFIG ($TITLE, label $LABEL, $EVERY)"
 
 # --jira and --rules work on their own: they do not install anything
@@ -97,7 +97,7 @@ WAS=; [ $DRY = 1 ] || WAS=$("$PY" "$REPO_DIR/bin/prwatch.py" pause-to-manual)
 if [ -n "$WAS" ]; then
   INTERVAL=0
   if [ $((WAS % 3600)) = 0 ]; then BACK="$((WAS / 3600))h"; else BACK="$((WAS / 60))m"; fi
-  say "Pause is now Manual: press Check now, or pick every $BACK to check by itself again"
+  say "Pause is now Manual: press Check now, or pick $BACK between checks to check by itself again"
 fi
 
 # 3. GitHub: logged in on every host, as "me", and every repo readable (before the watcher is loaded)

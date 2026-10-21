@@ -89,10 +89,10 @@ const HAND_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" st
   + '<path d="M6.5 7.5V3.8a1 1 0 0 0-2 0v6.7M8.5 7.5V2.8a1 1 0 0 0-2 0M10.5 7.5V3.8a1 1 0 0 0-2 0"/>'
   + '<path d="M10.5 8V5.8a1 1 0 0 1 2 0V10a4.5 4.5 0 0 1-4.5 4.5H7.6c-1.3 0-2.2-.5-3-1.3L2.4 11a1 1 0 0 1 1.4-1.4l.7.7"/></svg>';
 const TIME_PRESETS = {                                  // [seconds, name in the dropdown, tooltip]
-  check: [[0, "Manual", "Manual: checks only when you press Check now"], [60, "1 min", "Every minute"], [300, "5 min", "Every 5 minutes"],
-          [900, "15 min", "Every 15 minutes"], [1800, "30 min", "Every 30 minutes"], [3600, "1 h", "Every hour"]],
-  after: [[0, "Manual", "Manual: after hours only Check now checks"], [60, "1 min", "Every minute"], [300, "5 min", "Every 5 minutes"],
-          [900, "15 min", "Every 15 minutes"], [1800, "30 min", "Every 30 minutes"], [3600, "1 h", "Every hour"]],
+  check: [[0, "Manual", "Manual: checks only when you press Check now"], [60, "1 min", "1 min between checks"], [300, "5 min", "5 min between checks"],
+          [900, "15 min", "15 min between checks"], [1800, "30 min", "30 min between checks"], [3600, "1 h", "1 h between checks"]],
+  after: [[0, "Manual", "Manual: after hours only Check now checks"], [60, "1 min", "1 min between checks"], [300, "5 min", "5 min between checks"],
+          [900, "15 min", "15 min between checks"], [1800, "30 min", "30 min between checks"], [3600, "1 h", "1 h between checks"]],
   wait: [[0, "Off", "Off: always smallest first"], [300, "5 min", "After 5 minutes"], [900, "15 min", "After 15 minutes"],
          [1800, "30 min", "After 30 minutes"], [3600, "1 h", "After an hour"]],
   update: [[0, "Off", "Off: no look by itself; Check for updates still works"], [300, "5 min", "Every 5 minutes"], [1800, "30 min", "Every 30 minutes"],

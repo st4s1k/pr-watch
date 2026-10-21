@@ -549,7 +549,7 @@ function stepOptions() {
   $("maxLines").oninput = e => a.maxLines = e.target.value;
   $("maxPerDay").oninput = e => a.maxPerDay = e.target.value;
   const hoursHint = () => $("hoursHint").textContent = a.hoursOn
-    ? `Your working hours, local time, 24 h. Outside: a slow check (every hour by default; ⚙ Settings changes it), no notifications, reviews wait for the morning.`
+    ? `Your working hours, local time, 24 h. Outside: a slow check (1 h between checks by default; ⚙ Settings changes it), no notifications, reviews wait for the morning.`
     : "Off: always working, at any hour. On: checks slow down and reviews wait outside the hours you set.";
   hoursHint();
   $("hoursOn").onchange = e => { a.hoursOn = e.target.checked; $("hoursPair").hidden = !a.hoursOn; hoursHint(); };
@@ -640,7 +640,7 @@ function stepInstall(job) {
   const summary = `<ul class="summary">
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2)</span>`}</span></li>
-    <li><b>Options</b><span>${esc([a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : a.interval === "?" ? "checks PRs every: not a number (step 3)" : `checks PRs every ${timeText(Number(a.interval) || S.defaults.check_interval)}`].filter(Boolean).join(" · "))}</span></li>
+    <li><b>Options</b><span>${esc([a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : a.interval === "?" ? "checks PRs, time between checks: not a number (step 3)" : `checks PRs, ${timeText(Number(a.interval) || S.defaults.check_interval)} between checks`].filter(Boolean).join(" · "))}</span></li>
     <li><b>Extras</b><span>${esc([a.skills ? "review skills" : "", a.sessionList ? "waiting PRs when you start Claude" : "",
       a.jiraOn && a.jira.site ? "Jira" : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher${S.app ? "" : ", builds the Desktop app"}${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>

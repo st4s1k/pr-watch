@@ -57,7 +57,7 @@ When something fails, the actions log gets it once, a "still failing" line at mo
 
 ![The picker's menu: the working hours and how often it checks](header-check-menu.png)
 
-The **every 1m** in the header, right after Check now. Use it to check more or less often, or only when you ask.
+The **1m between checks** in the header, right after Check now. Use it to check more or less often, or only when you ask.
 Outside the working hours it says the slower interval in force, in a night tint.
 
 - **manual**: the one way to stop the checks for a while. No PR check by itself, not even at login; only **Check
@@ -65,7 +65,7 @@ Outside the working hours it says the slower interval in force, in a night tint.
   interval: a check starts at once. A pause from an older version is Manual after the update: a strip says so
   once, with a button back to its interval.
 - **1m** to **1h**, or any other interval in the **– h –– m** field after them (Enter saves it; under the minimum,
-  its rule shows in red). The one in force is lit; one set in ⚙ Settings shows in the field ("every 2h").
+  its rule shows in red). The one in force is lit; one set in ⚙ Settings shows in the field ("2h between checks").
 - The next check counts from the end of the last one, with no reload. It saves `check_interval`, like Settings.
 
 **Working hours**, at the top of the same menu: check slower outside them, and keep reviews for the morning.
@@ -73,7 +73,7 @@ Outside the working hours it says the slower interval in force, in a night tint.
 - Its switch, and with it on the times on the same row (on a narrow phone, under the words): click the hour or the
   minutes, type digits or press ↑ ↓. Enter or leaving the field saves; a wrong time is refused.
 - On: two rows, **During hours** and **After hours**, each with its own interval.
-- Off: **off: the same at any hour** under it, and one **Check every** row.
+- Off: **off: the same at any hour** under it, and one **Time between checks** row.
 - Outside the hours: notifications wait (a critical error still notifies), reviews wait for the morning. What you
   press runs at any hour.
 

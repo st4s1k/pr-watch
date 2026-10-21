@@ -39,10 +39,14 @@ reviews of yours). Each has its own workers: one worker is one review running.
 - Then the queued PRs in the order they start, numbered, each with why it is there or what it waits for ("Review
   now", "New PR by Lena Kim", "waits for its author until 15:40", "starts at 08:00", "private").
 - A push to the code a running review already reads is not shown again; it runs only if that review ends by itself
-  with nothing recorded (a Stop takes it off too). A newer push shows ("again after the pass that runs now").
-- A short pass has its own row after the reviews of its queue: "conflict with main: suggestions" or "failing
-  checks: an investigation" while it waits, "Suggesting how to resolve its conflicts" or "Investigating its failing
-  checks" while it runs. It keeps its place: it cannot be dragged, and Go first does not move it.
+  with nothing recorded (a Stop takes it off too). A newer push shows as a grey "Next: review again, after this pass" line under the PR's row.
+- A PR has one row. A job that waits behind it is a grey line under its row: "Next: failing checks investigation,
+  after this pass", "Next: conflict suggestions, after this pass" or "Next: review again, after this pass". The numbers
+  count PRs. A short pass on a PR with no other row has its own row after the reviews of its queue: "conflict with
+  main: suggestions" or "failing checks: an investigation" while it waits, "Suggesting how to resolve its conflicts"
+  or "Investigating its failing checks" while it runs. A job under a row keeps its turn and has no buttons of its
+  own: it cannot be dragged, and Go first does not move it. The menu-bar panel does the same: one row per PR, the
+  job behind it named in the row's tooltip.
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".

@@ -112,7 +112,7 @@ svg.spin { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; margin-
 .empty { text-align: center; padding: 40px 10px; background: var(--panel); border-radius: 14px; box-shadow: var(--shadow); color: var(--muted); }
 .rline .pos { flex: none; color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; }   /* its column: ui/queuerow/ */
 .rline .lines { color: var(--muted); font-size: 12px; font-weight: 400; }
-.rline .now .pos, .rline .now .lwhy { color: var(--blue); }
+.rline .now .pos, .rline .now .lwhy:not(.lnext) { color: var(--blue); }
 .rline .now .pos svg { width: 13px; height: 13px; margin-right: 0; }
 .lgroup:has(.tourex) .lnone { display: none; }           /* the tour's example stands in for it */
 .rline .lfoot { padding: 6px 14px 4px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
@@ -1341,11 +1341,11 @@ function lineEntries() {                               // [{pr, running, n}] in 
     : prs.filter(p => p.queued).map(p => [rank(p), p]).sort(([a], [b]) => cmp(a, b)).map(([, p]) => p);
   const n = {};                                         // the server's place in its queue, as on the cards; the rest after
   waiting.forEach(p => { n[queueGroup(p)] = Math.max(n[queueGroup(p)] || 0, p.queued.place || 0); });
-  const fixes = prs.flatMap(p => Object.values(SHORT_PASSES).filter(s => p[s.card]).map(s => Object.assign({}, p, {queued: p[s.card], shortRow: true})));   // after the reviews of their queue
+  const fixes = prs.flatMap(p => Object.entries(SHORT_PASSES).filter(([, s]) => p[s.card]).map(([kind, s]) => Object.assign({}, p, {queued: p[s.card], shortRow: true, shortKind: kind})));   // after the reviews of their queue
   const all = ["theirs", "mine"].flatMap(g => waiting.filter(p => queueGroup(p) === g).concat(fixes.filter(p => queueGroup(p) === g)));
-  return running.map(pr => ({pr, running: true}))     // (in your order, one that cannot start yet: "–" in its place)
-    .concat(all.map(pr => ({pr, running: false, again: runs(pr), n: pr.shortRow ? ++n[queueGroup(pr)] || 1
-      : pr.queued.place || (ordered ? "–" : ++n[queueGroup(pr)])})));
+  return queueFold.fold(running.map(pr => ({pr, running: true})).concat(all.map(pr => ({pr, running: false}))))   // a PR once: its later jobs are its "Next:" lines
+    .map(e => e.running ? e : Object.assign(e, {n: e.pr.shortRow ? ++n[queueGroup(e.pr)] || 1   // (in your order, one that cannot start yet: "–" in its place)
+      : e.pr.queued.place || (ordered ? "–" : ++n[queueGroup(e.pr)])}));
 }
 const SHORT_PASSES = {conflict: {card: "conflictQueued", running: "Suggesting how to resolve its conflicts", queued: "conflict with main: suggestions"}, checks: {card: "checksQueued", running: "Investigating its failing checks", queued: "failing checks: an investigation"}};   // bin/shortpass.py's kinds: a card's key, the line's words
 const lineHash = pr => pr.mine ? `my-prs/${encodeURIComponent(pr.repo)}/${pr.number}` : `${encodeURIComponent(pr.repo)}/${pr.number}`;
@@ -2307,7 +2307,7 @@ function panelAt(hash) { return "/" + Q + (hash ? "#" + hash : ""); }   // the d
 const GITHUB_LINK = pr => pr.url ? `<a href="${esc(pr.url)}" target="_blank" rel="noopener" title="Open it on GitHub">GitHub ↗</a>` : "";
 function panelPr(pr, right, acts, group) {              // one line: repo, title, #N (or its state); on hover its actions
   const wide = (acts.match(/<button/g) || []).length > 1 || / · comments only/.test(acts);   // group: a queued row's
-  return `<div class="pr${wide ? " wide" : ""}" ${pr.url ? `data-url="${esc(pr.url)}" tabindex="0"` : ""} title="${esc(pr.repo)} #${pr.number}: ${esc(pr.title || "")}"`
+  return `<div class="pr${wide ? " wide" : ""}" ${pr.url ? `data-url="${esc(pr.url)}" tabindex="0"` : ""} title="${esc(pr.repo)} #${pr.number}: ${esc(pr.title || "")}${esc((pr.foldNext || []).map(t => "\n" + t).join(""))}"`
     + (group ? ` data-qkey="${esc(pr.repo)}#${pr.number}" data-qgroup="${group}">${GRIP}` : ">")
     + `<span class="tag">${esc(pr.repo)}</span><span class="ptitle">${esc(pr.title || "#" + pr.number)}</span>`
     + `<span class="pn${right.colour ? " " + right.colour : ""}">${right.html}</span>`
@@ -2317,7 +2317,7 @@ function panelLists() {                                 // the four tiles' lists
   const prs = allPrs(), bg = state.background || {}, key = p => `${p.repo}#${p.number}`;
   const me = prs.filter(p => p.turn === "me").sort((a, b) => a.lines - b.lines || a.number - b.number)   // smallest first
     .concat(prs.filter(p => p.turn === "ready"));       // ready for your approval: yours to approve
-  const line = lineEntries(), running = line.filter(e => e.running).map(e => e.pr);
+  const line = lineEntries(), running = line.filter(e => e.running).map(e => queueFold.named(e));
   const reviewing = running.concat(prs.filter(p => p.turn === "reviewing" && !running.some(r => key(r) === key(p))));
   const queued = line.filter(e => !e.running), ends = queueEnds();
   const mine = (state.myPrs || []).map(pr => ({pr, s: mineState(pr)})).sort((a, b) => a.s.rank - b.s.rank);
@@ -2333,11 +2333,12 @@ function panelLists() {                                 // the four tiles' lists
     return panelPr(pr, queueRow.panelMark(b, step), here ? (b.paused ? ""   // paused: its Resume and Stop; else Stop, Pause
       : `<button class="stop" data-bg="${esc(key(pr))}" data-bg-act="review-stop"${pr.mine ? " data-mine" : ""} title="End this review now: its session closes">Stop</button>`) + queueRow.acts(pr, "") : "");
   };
-  const queuedRow = ({pr, n}) => {
+  const queuedRow = entry => {
+    const {pr, n} = entry;
     const place = queueStart.soon(state, pr.queued) ? "starting" : typeof n !== "number" ? "waits" : n === 1 ? "next" : ordinal(n);
     const go = (b => b.includes(">Go first<") ? b : "")(pr.mine ? mineButton(pr) : reviewNowHtml(pr, false, "Review now"));   // the card's
     const k = `${pr.repo}#${pr.number}`, group = queueGroup(pr);
-    return panelPr(pr, {html: esc(place)}, (pr.stub ? "" : moveButtons(k, ends[group] || [])) + go, pr.stub ? "" : group);
+    return panelPr(queueFold.named(entry), {html: esc(place)}, (pr.stub ? "" : moveButtons(k, ends[group] || [])) + go, pr.stub ? "" : group);
   };
   const mineRow = ({pr, s}) => {
     const r = pr.review, open = pr.current && anyOpen(r);

@@ -470,8 +470,8 @@ someone, grey to come or skipped. It is one line of inline math, which GitHub En
   **What the review checked** · "7 questions, 16 files, its limits". The session writes it with `review-plan.py`.
   Inside: **Checked on purpose** (each question with its source, ✅ or ❌ and one line of what decided it; a ❌ links
   its comment), **Searched broadly** (the files and lines it read for anything else, and what that found), **Not
-  checked** (what it left out, one line each) and **How this review works** (the seven steps in a line each; step 3 names the reference repos
-  it fetched, each at its commit, or why one was not fetched). A pass
+  checked** (what it left out, one line each) and **How this review works** (the six steps in a line each; step 2, Ticket, names the reference repos
+  it read, each at its commit, or why one was not fetched). A pass
   that wrote no questions shows no fold. The list of its actions is not on the PR: the card keeps it.
 - The release folds away (GitHub's Hide → Outdated) your older finished locks on that PR, so only the latest pass's
   stays shown, and a stopped pass's lock, while `gh` posts as `me`.

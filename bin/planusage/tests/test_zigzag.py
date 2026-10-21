@@ -51,6 +51,13 @@ class Path(unittest.TestCase):
         self.assertIsNone(found["out"])
         self.assertEqual(found["path"][-1][0], 100.0)
 
+    def test_with_no_go_on_line_of_its_own_it_rides_the_pause_line_without_turns(self):
+        found = zigzag.zigzag((50, 5), 1.0, lambda x: 10 + x / 10, lambda x: 10 + x / 10, 20, 92.8, False, rides=True)
+        self.assertEqual([kind for kind, _ in found["turns"]], ["pause"], "one meeting, then along the line")
+        self.assertLess(len(found["path"]), 400)
+        ridden = [point for point in found["path"] if point[0] > found["meets"] + 1 and point[0] < 90]
+        self.assertTrue(all(abs(y - (10 + x / 10)) < 0.01 for x, y in ridden))
+
     def test_it_starts_flat_while_the_passes_wait_now(self):
         found = self.run_it((50, 15.5), held=True, pause=lambda x: 15.5, go_on=lambda x: 14 + x / 50)
         self.assertEqual(found["path"][1][1], 15.5)

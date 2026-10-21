@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files, log  # noqa: E402
-from reviews.steps import plural  # noqa: E402
+from reviews.steps import REVIEW_STEPS, plural  # noqa: E402
 
 SUFFIX = ".plan.json"
 Plan = Dict[str, Any]
@@ -18,18 +18,14 @@ USAGE = ("usage: review-plan.py ask <status-file> <source> <question>\n"
          "       review-plan.py answer <status-file> <n> yes|no <answer> [<comment link>]\n"
          "       review-plan.py searched <status-file> <files> <lines> <found> [<earlier comments, one line>]\n"
          "       review-plan.py limit <status-file> <what was not checked>")
-HOW_BEFORE = """<details><summary>How this review works</summary>
-
-1. **Lock** · holds the merge while the review runs.
-2. **Ticket** · reads the story and its acceptance criteria, and writes the questions this change must answer."""
-HOW_AFTER = """4. **Code** · reads every changed file at the PR head, and adds the questions the change itself raises.
-5. **Find** · answers each question from the code, searches the rest for anything else, and tries to disprove every problem before saying it.
-6. **Comments** · posts one comment per problem, on its line, with a fix.
-7. **Verdict** · approves or asks for changes, says what it did not check, and takes the lock off.
-
-</details>"""
-SOURCES_USE = ("and reads their decision records, contracts and library code wherever the change touches them; "
-               "sibling services for house style.")
+HOW = {"Lock": "holds the merge while the review runs.",
+       "Ticket": "reads the story and its acceptance criteria, and writes the questions this change must answer.",
+       "Code": "reads every changed file at the PR head, and adds the questions the change itself raises.",
+       "Find": "answers each question from the code, searches the rest for anything else, and tries to disprove every "
+               "problem before saying it.",
+       "Comments": "posts one comment per problem, on its line, with a fix.",
+       "Verdict": "approves or asks for changes, says what it did not check, and takes the lock off."}   # by step name
+SOURCES_USE = "decision records, contracts and library code wherever the change touches them; sibling services for house style."
 
 
 def source_words(repo: Dict[str, Any]) -> str:
@@ -41,16 +37,18 @@ def source_words(repo: Dict[str, Any]) -> str:
     return f"{name} at {sha}" if sha else f"{name}: not fetched"
 
 
-def sources_step(repos: Optional[Sequence[Dict[str, Any]]]) -> str:
-    """Step 3 of "How this review works": the reference repos with the commits read, the sibling services."""
+def sources_words(repos: Optional[Sequence[Dict[str, Any]]]) -> str:
+    """The Ticket step's last sentence: the reference repos with the commits read, the sibling services."""
     if not repos:
-        return "3. **Sources** \u00b7 no reference repos set; reads sibling services for house style."
-    return (f"3. **Sources** \u00b7 fetches the reference repos at their latest main ({', '.join(map(source_words, repos))}) "
-            + SOURCES_USE)
+        return "No reference repos set; reads sibling services for house style."
+    return f"Reads the reference repos at their latest main ({', '.join(map(source_words, repos))}): {SOURCES_USE}"
 
 
 def how(repos: Optional[Sequence[Dict[str, Any]]]) -> str:
-    return "\n".join([HOW_BEFORE, sources_step(repos), HOW_AFTER])
+    """The fold "How this review works": one numbered line per step of REVIEW_STEPS, the reference repos in Ticket's."""
+    lines = [f"{number}. **{name}** \u00b7 {HOW[name]}" + (f" {sources_words(repos)}" if name == "Ticket" else "")
+             for number, (name, _) in enumerate(REVIEW_STEPS, start=1)]
+    return "\n".join(["<details><summary>How this review works</summary>\n", *lines, "\n</details>"])
 
 
 def plain(text: Any) -> str:

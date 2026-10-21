@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review's fold lists six steps, not seven
+- **Fixed** The "How this review works" fold on a lock now lists the review's six steps, as the stepper does. Before, it
+  showed a seventh step, "Sources".
+- **Fixed** The reference repos, each at its commit, are now the last sentence of step 2, Ticket. With none set, it says
+  "No reference repos set; reads sibling services for house style."
+
 ## v1.220.3 · 2026-10-21
 
 ### A second rebase hand builds from the branch after the first hand

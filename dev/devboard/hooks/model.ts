@@ -215,7 +215,8 @@ export type ErrorCounts = { handled_today: number; in_progress: number; done: nu
 // with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
 // min"; held at Merge or Live, "00:14"), `branch` what it is built on, `by` who builds it (runner: the tools runner;
 // hand); `built`: set while it is paused, the minutes built so far
-export type ToolsFlight = Flight & { built?: number; stage: string; since: string; note: string; branch: string; by?: string; link?: string }
+// `failed`: its check failed and a fix session is on it (what failed, when "23:05", minutes since)
+export type ToolsFlight = Flight & { built?: number; failed?: { what: string; time: string; min: number }; stage: string; since: string; note: string; branch: string; by?: string; link?: string }
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running;
 // `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
 export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null }

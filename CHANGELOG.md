@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Settings › Usage draws PR Watch's week
+- **Added** With a week budget set, Settings › Usage draws PR Watch's use of the week, as Week or Day. It shows the budget
+  line, the go-on line, the use so far, and the pace PR Watch usually uses.
+- **Added** The chart says where PR Watch runs out at that pace, and when it would pause and go on. It also says where the
+  budget line catches up, if PR Watch uses nothing more.
+
 ### A held review offers your own session
 - **Added** A review a Usage limit holds has Copy as prompt and Open in my session. Copy as prompt gives the line that starts
   the review in a session of yours. Open in my session opens one on the PR in your folder, started with that line.

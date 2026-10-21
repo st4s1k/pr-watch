@@ -259,7 +259,7 @@ the same rule (runner/groom.py).
    Confirmed: "need a chat window … ask the implementations stuff and get answers without opening the session" (2026-10-16).
    Needs first: New ticket's part 0, the chat part. Pinned: right after "New ticket: a chat on My tickets drafts a Jira ticket"
    Confirmed: the mockups above, "lgtm for now" (2026-10-20).
-9. **Docs sweep: reviews, how it works, troubleshooting, configuration, My PRs, cards, how do I, tour and using pages.** *(M · docs)*
+8. **Docs sweep: reviews, how it works, troubleshooting, configuration, My PRs, cards, how do I, tour and using pages.** *(M · docs)*
    The docs sweeps of 2026-10-15, 10-17 and 10-20 found nine pages that no longer match the app. One build changes them all; each bullet below is one page, with its own drifts and pictures. Change only what drifted; the page's other words stay.
    - docs/reviews/README.md (2026-10-15 sweep):
    - It still says pr-implement's once Start ships; it is Start shipped; the guard holds both sessions since v1.145.0.
@@ -300,52 +300,52 @@ the same rule (runner/groom.py).
    The maintainer, 2026-10-20: "yes" to grouping the docs items into one build.
    Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
 
-10. **Move-out: reviews into a plugin, part 2: the sessions.** *(L · feature)* What wave 1 left at the top
-    (2026-10-10; part 1 is `bin/reviews/`, ARCHITECTURE.md "Wave 1 of the move-outs"). First the tmux and claude
-    calls go to core, with a stand-in for tests. Then into `bin/reviews/`: background.py's queue, starts, turn,
-    reopen, save_sessions and timer, review-status.py's loop, readsnow.py, startsoon.py, sessionend.py and rogue.py.
-    With them, the parts the other wave 1 items left for this reason: jobfiles.py and jobwait.py (the running jobs,
-    from the updates' item), claudedefaults.py, and prwatch.save_config into `bin/settings/` through a "save done"
-    hook point that reviews hooks (from the settings' item). skillsync.py moves with the skill files it shares with
-    Install. Same rules as wave 1: no visible change, its own tests on the kit, and the item says how long they take.
-    Confirmed: "yes to all" (2026-10-06), the four items wave 1 built; the rest of their text.
-    The map: it moves the files ARCHITECTURE.md's "Where each file goes" gives it, and takes their rows out. Core imports only core: what `messenger.py`, `paneinput.py` and `sessionenv.py` read of the top or a plugin comes
-    in as an argument.
-    Built in 5 parts, one per build. Part 1, Claude in core: the tmux and claude calls (`core/tmux.py`, `core/tools.py`,
-    the stand-in `fakes.Tmux`), messenger.py, paneinput.py and sessionenv.py. Part 2, Save and Claude Code's defaults:
-    prwatch.save_config into `bin/settings/` through Save's hook points that reviews hooks; claudedefaults.py into
-    `bin/reviews/`. Part 3, the sessions' files: jobfiles.py, jobwait.py, firstprompt.py, readsnow.py, startsoon.py,
-    sessionend.py and rogue.py into `bin/reviews/`; what they read of background.py comes in as a Top until part 4.
-    Part 4, the queue and the starts: background.py's queue, starts and turn. Part 5, the rest: background.py's Stop
-    and Close, Review now, reopen, save_sessions, the timer, the listing and its command line, review-status.py's loop,
-    and shortpass.py's old names.
-    skillfiles.py and skillsync.py go with "skills, the rest": skillsync needs skillclash.py, skilltaken.py and
-    channelsgone.py, which move there.
-    Part 1 built 2026-10-15: Claude in core (the tmux and claude calls with their stand-in, the messenger, the window's
-    input, a session's environment, and `reviews.send`). Its tests, every module, in four groups at `TEST_JOBS=4`: 25 min
-    before, 28 min after.
-    Part 2 built 2026-10-15: Save and Claude Code's defaults (`settings/save.py`, the points `save.compare` and
-    `save.done`, `reviews.register`, `reviews/claudedefaults.py`). Its tests, every module, in four groups at
-    `TEST_JOBS=4`: 24 min before, 30 min after.
-    Part 3 built 2026-10-15: the sessions' files (`bin/reviews/`: `jobfiles.py`, `jobwait.py`, `firstprompt.py`,
-    `readsnow.py`, `startsoon.py`, `sessionend.py`, `rogue.py`), what they need of the top as a `Top` (`top.py`, the
-    app's `bin/reviewstop.py`), their old names bound to it. Its tests, the 18 modules that cover the moved files, at
-    `TEST_JOBS=4`: 4 + 17 min before, 15 + 11 min after (a load average near 150 during the first).
-    Part 4 built 2026-10-15: the queue and the starts (`bin/reviews/`: `queue.py`, `queueorder.py`, `startstep.py`,
-    `startpick.py`, `launch.py`, `folders.py`, `passend.py`, `turn.py`, `ready.py`), what they need of the top as the
-    Top's `QueueTop` (`topqueue.py`; the app's `bin/queuetop.py`), their old names in background.py bound to it. Its
-    tests, the 45 modules that cover background.py and the plugin's own, in four groups at `TEST_JOBS=4`: 17 min
-    before, 17 min after.
-    Pinned: right after "Docs sweep: reviews, how it works, troubleshooting, configuration, My PRs, cards, how do I, tour and using pages."
-    Moved 2026-10-20 by the groom from right after the Usage tab: a refactor goes after the unpinned visible items and the docs sweep (after the auto-flow work and the small visible items: the move-outs wait, the maintainer 2026-10-20).
-    Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
+9. **Move-out: reviews into a plugin, part 2: the sessions.** *(L · feature)* What wave 1 left at the top
+   (2026-10-10; part 1 is `bin/reviews/`, ARCHITECTURE.md "Wave 1 of the move-outs"). First the tmux and claude
+   calls go to core, with a stand-in for tests. Then into `bin/reviews/`: background.py's queue, starts, turn,
+   reopen, save_sessions and timer, review-status.py's loop, readsnow.py, startsoon.py, sessionend.py and rogue.py.
+   With them, the parts the other wave 1 items left for this reason: jobfiles.py and jobwait.py (the running jobs,
+   from the updates' item), claudedefaults.py, and prwatch.save_config into `bin/settings/` through a "save done"
+   hook point that reviews hooks (from the settings' item). skillsync.py moves with the skill files it shares with
+   Install. Same rules as wave 1: no visible change, its own tests on the kit, and the item says how long they take.
+   Confirmed: "yes to all" (2026-10-06), the four items wave 1 built; the rest of their text.
+   The map: it moves the files ARCHITECTURE.md's "Where each file goes" gives it, and takes their rows out. Core imports only core: what `messenger.py`, `paneinput.py` and `sessionenv.py` read of the top or a plugin comes
+   in as an argument.
+   Built in 5 parts, one per build. Part 1, Claude in core: the tmux and claude calls (`core/tmux.py`, `core/tools.py`,
+   the stand-in `fakes.Tmux`), messenger.py, paneinput.py and sessionenv.py. Part 2, Save and Claude Code's defaults:
+   prwatch.save_config into `bin/settings/` through Save's hook points that reviews hooks; claudedefaults.py into
+   `bin/reviews/`. Part 3, the sessions' files: jobfiles.py, jobwait.py, firstprompt.py, readsnow.py, startsoon.py,
+   sessionend.py and rogue.py into `bin/reviews/`; what they read of background.py comes in as a Top until part 4.
+   Part 4, the queue and the starts: background.py's queue, starts and turn. Part 5, the rest: background.py's Stop
+   and Close, Review now, reopen, save_sessions, the timer, the listing and its command line, review-status.py's loop,
+   and shortpass.py's old names.
+   skillfiles.py and skillsync.py go with "skills, the rest": skillsync needs skillclash.py, skilltaken.py and
+   channelsgone.py, which move there.
+   Part 1 built 2026-10-15: Claude in core (the tmux and claude calls with their stand-in, the messenger, the window's
+   input, a session's environment, and `reviews.send`). Its tests, every module, in four groups at `TEST_JOBS=4`: 25 min
+   before, 28 min after.
+   Part 2 built 2026-10-15: Save and Claude Code's defaults (`settings/save.py`, the points `save.compare` and
+   `save.done`, `reviews.register`, `reviews/claudedefaults.py`). Its tests, every module, in four groups at
+   `TEST_JOBS=4`: 24 min before, 30 min after.
+   Part 3 built 2026-10-15: the sessions' files (`bin/reviews/`: `jobfiles.py`, `jobwait.py`, `firstprompt.py`,
+   `readsnow.py`, `startsoon.py`, `sessionend.py`, `rogue.py`), what they need of the top as a `Top` (`top.py`, the
+   app's `bin/reviewstop.py`), their old names bound to it. Its tests, the 18 modules that cover the moved files, at
+   `TEST_JOBS=4`: 4 + 17 min before, 15 + 11 min after (a load average near 150 during the first).
+   Part 4 built 2026-10-15: the queue and the starts (`bin/reviews/`: `queue.py`, `queueorder.py`, `startstep.py`,
+   `startpick.py`, `launch.py`, `folders.py`, `passend.py`, `turn.py`, `ready.py`), what they need of the top as the
+   Top's `QueueTop` (`topqueue.py`; the app's `bin/queuetop.py`), their old names in background.py bound to it. Its
+   tests, the 45 modules that cover background.py and the plugin's own, in four groups at `TEST_JOBS=4`: 17 min
+   before, 17 min after.
+   Pinned: right after "Docs sweep: reviews, how it works, troubleshooting, configuration, My PRs, cards, how do I, tour and using pages."
+   Moved 2026-10-20 by the groom from right after the Usage tab: a refactor goes after the unpinned visible items and the docs sweep (after the auto-flow work and the small visible items: the move-outs wait, the maintainer 2026-10-20).
+   Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
 
-11. **Move-out: reviews, the rest: the queue, a pass's end and the presses.** *(XL · feature)* No visible change. Into `bin/reviews/`, after part 2 moved the sessions. Built in 2 parts, one per build. Part 1, the queue and its presses: autohandled.py, autotakes.py, busyfront.py, fullreview.py, preparing.py, queueplace.py, reviewqueues.py, reviewsave.py, startfail.py, pausepass.py, passstop.py, planlimit.py, limitsaid.py, stoppedlock.py, and dashboard/'s reviewpress.py and workerask.py. Part 2, a pass's end: passapproval.py, passverdict.py, triagenote.py, commentfooter.py, locksleft.py, reviewmarks.py, reviewthreads.py, newerreview.py, passfolder.py, passnotes.py, sessionjob.py, clonetidy.py and dashboard/approvepress.py. The presses' routes go through `routes`.
+10. **Move-out: reviews, the rest: the queue, a pass's end and the presses.** *(XL · feature)* No visible change. Into `bin/reviews/`, after part 2 moved the sessions. Built in 2 parts, one per build. Part 1, the queue and its presses: autohandled.py, autotakes.py, busyfront.py, fullreview.py, preparing.py, queueplace.py, reviewqueues.py, reviewsave.py, startfail.py, pausepass.py, passstop.py, planlimit.py, limitsaid.py, stoppedlock.py, and dashboard/'s reviewpress.py and workerask.py. Part 2, a pass's end: passapproval.py, passverdict.py, triagenote.py, commentfooter.py, locksleft.py, reviewmarks.py, reviewthreads.py, newerreview.py, passfolder.py, passnotes.py, sessionjob.py, clonetidy.py and dashboard/approvepress.py. The presses' routes go through `routes`.
     Same rules as wave 1: its api typed, its README, its own tests on the test kit; the builder runs every test module that covers the moved code, before and after, and says how long they took. What a file needs of the top, or of a plugin not moved yet, comes in through the host, an argument or a hook point: never an import that goes up or round in a circle (tests/test_layers.py). Each moved file's row leaves ARCHITECTURE.md's "Where each file goes"; a thin old name kept for callers keeps its row. Spec: ARCHITECTURE.md, "Where each file goes"; dev/specs/plugin-architecture.md.
     The maintainer, 2026-10-13: "how about we finish with the plugin architecture, the moveouts, and then features will continue to be shipped as plugins", then "yes" to the map first and its move-outs at the top of the queue.
     Pinned: right after "Move-out: reviews into a plugin, part 2: the sessions."
     Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
-12. **Move-out wave A: network pause, the guard, skills, settings, and Activity, Logs and Sessions.** *(L · feature)*
+11. **Move-out wave A: network pause, the guard, skills, settings, and Activity, Logs and Sessions.** *(L · feature)*
     No visible change. One build for 5 small move-outs of what the earlier waves left, each part its own commit, in this order. Titles they replace: "Move-out: the network pause, the rest: the passes it cut off and the paused start."; "Move-out: the guard, the rest: what a session may run."; "Move-out: skills, the rest: clashes, edits taken in and their talk."; "Move-out: settings, the rest: Undo, the interval and Settings' read."; "Move-out: Activity, Logs and Sessions: the sheets of what PR Watch did.".
     - the network pause, the rest: the passes it cut off and the paused start: No visible change. Into `bin/netpause/`: `netpasses.py` (a pass the drop cut off) and `pausedstart.py` (the watcher's start while paused). A pass's pause and its window come through the reviews' api.
     - the guard, the rest: what a session may run: No visible change. Into `bin/guard/`, beside the PreToolUse hook, the allowed lists and what is on them: `reviewtools.py` (a review session's), `fixtools.py` (PR Watch's own fixer's), `gitreads.py`, `ghbrowser.py`, `buildcommands.py` and `refusals.py` (the steps Claude Code refused, in Errors). `bin/sessionguard.py` stays: running sessions name its path.
@@ -359,18 +359,18 @@ the same rule (runner/groom.py).
     Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
     Pinned: right after "Move-out: reviews, the rest: the queue, a pass's end and the presses."
 
-13. **Move-out: wave 2, My PRs (parts 2 to 4) and cards, built in parallel.** *(L · feature)* Replaces "Move-out: my PRs into a plugin." (part 1 built 2026-10-09) and "Move-out: cards into a plugin." (their texts: `git show 16641e97:WORK.md`, Queue items 7 and 9; spec dev/specs/plugin-architecture.md). How, as wave 1: from origin/main in ../pr-watch-work/dev, three agents in one message, in the foreground (run_in_background false), each with isolation "worktree": My PRs part 2 (the private review's record), My PRs part 3 (its passes), and cards (the host's card point among it). When all three are back, merge them one by one, each its own commit, resolving what they share (the host's hook points, callers' imports, ARCHITECTURE.md, the README and docs lists, the architecture test's counts). Then one agent builds My PRs part 4 (the My PRs card) on the card point cards gave. Then one reviewer per move-out, in the foreground, all in one message; fix; READY with the last commit. One that fails or conflicts past repair is left out, said in your note, and goes back in the queue as its own item.
+12. **Move-out: wave 2, My PRs (parts 2 to 4) and cards, built in parallel.** *(L · feature)* Replaces "Move-out: my PRs into a plugin." (part 1 built 2026-10-09) and "Move-out: cards into a plugin." (their texts: `git show 16641e97:WORK.md`, Queue items 7 and 9; spec dev/specs/plugin-architecture.md). How, as wave 1: from origin/main in ../pr-watch-work/dev, three agents in one message, in the foreground (run_in_background false), each with isolation "worktree": My PRs part 2 (the private review's record), My PRs part 3 (its passes), and cards (the host's card point among it). When all three are back, merge them one by one, each its own commit, resolving what they share (the host's hook points, callers' imports, ARCHITECTURE.md, the README and docs lists, the architecture test's counts). Then one agent builds My PRs part 4 (the My PRs card) on the card point cards gave. Then one reviewer per move-out, in the foreground, all in one message; fix; READY with the last commit. One that fails or conflicts past repair is left out, said in your note, and goes back in the queue as its own item.
     Confirmed: the maintainer, 2026-10-10: "can't move outs be one queue item with agents working in parallel? within a main runner that resolves conflicts? those are different files", then "yes" to turning the remaining move-outs into wave items.
     The map: it moves the files ARCHITECTURE.md's "Where each file goes" gives it, and takes their rows out.
     Pinned: right after "Move-out wave A: network pause, the guard, skills, settings, and Activity, Logs and Sessions."
     Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
 
-14. **Move-out: wave 3, the watcher, then the server's routes, then the pages.** *(L · feature)* Replaces "Move-out: the watcher into a plugin.", "Move-out: the server's routes into a plugin." and "Move-out: the dashboard's pages into a plugin." (their texts: `git show 16641e97:WORK.md`, Queue items 13, 14 and 15; spec dev/specs/plugin-architecture.md). These are the host itself, so not in parallel: built in 3 parts, one per build, in this order, each part its own READY; the item keeps its title and says under it which parts are built. A part's reviewer runs in the foreground (run_in_background false).
+13. **Move-out: wave 3, the watcher, then the server's routes, then the pages.** *(L · feature)* Replaces "Move-out: the watcher into a plugin.", "Move-out: the server's routes into a plugin." and "Move-out: the dashboard's pages into a plugin." (their texts: `git show 16641e97:WORK.md`, Queue items 13, 14 and 15; spec dev/specs/plugin-architecture.md). These are the host itself, so not in parallel: built in 3 parts, one per build, in this order, each part its own READY; the item keeps its title and says under it which parts are built. A part's reviewer runs in the foreground (run_in_background false).
     Confirmed: the maintainer, 2026-10-10: "can't move outs be one queue item with agents working in parallel? ...", then "yes" to turning the remaining move-outs into wave items (wave 3: one after another, they are the host).
     Pinned: right after "Move-out: wave 2, My PRs (parts 2 to 4) and cards, built in parallel."
     The map: it moves the files ARCHITECTURE.md's "Where each file goes" gives it, and takes their rows out.
     Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
-15. **Plugins can offer hook points of their own and name the plugins they need.** *(M · feature)* No visible change.
+14. **Plugins can offer hook points of their own and name the plugins they need.** *(M · feature)* No visible change.
     The maintainer, 2026-10-15: "should we have plugins within plugins? given that some of them like review consist of
     multiple parts, coming back to that lego analogy, composable features", then "yes" to the spec: compose them, keep
     the folders flat. Spec: dev/specs/plugin-architecture.md, "Add-ons: plugins on top of a plugin". A plugin's api.py
@@ -382,7 +382,7 @@ the same rule (runner/groom.py).
     need off, it is not registered; a third level fails; rebase.done still fires from bin/rebase/.
     Pinned: after "Move-out: reviews into a plugin, part 2"
     Confirmed: "yes" (2026-10-15, to queuing the plugin items with the usage dropdown)
-16. **Reviews split into a base and add-ons: reviewlock and reviewcard on top, sessions on its own.** *(L · feature)* No visible change.
+15. **Reviews split into a base and add-ons: reviewlock and reviewcard on top, sessions on its own.** *(L · feature)* No visible change.
     The maintainer, 2026-10-15: "composable features", "yes" to the spec (dev/specs/plugin-architecture.md, "Add-ons:
     plugins on top of a plugin", Reviews, the first split). `bin/reviews/` keeps the pass, its steps, loop, mark,
     records, switch-offs and queue, and offers `reviews.step` and `reviews.end`. `bin/reviewlock/` (NEEDS reviews):
@@ -393,13 +393,13 @@ the same rule (runner/groom.py).
     Tests move with their modules and run alone on the kit (an add-on fires reviews' points with fixtures).
     Pinned: after "Plugins can offer hook points of their own" (itself after "Move-out: reviews, the rest" in the queue)
     Confirmed: "yes" (2026-10-15, to queuing the plugin items with the usage dropdown)
-17. **Move-out: the threads, the rest: the carry, the reply and the review's answer.** *(L · feature)* No visible change. Into `bin/thread/`. Built in 2 parts, one per build. Part 1, the carry and the reply: threadcarry.py, threadsays.py, threadsender.py, threadhint.py, threadreply.py (the ctl's reply runs it from there) and fixplace.py. Part 2, the review's answer and the card: threadreview.py, threadread.py, reviewowes.py, and dashboard/'s minethread.py, threadcard.py and replytext.py, with their routes through `routes`.
+16. **Move-out: the threads, the rest: the carry, the reply and the review's answer.** *(L · feature)* No visible change. Into `bin/thread/`. Built in 2 parts, one per build. Part 1, the carry and the reply: threadcarry.py, threadsays.py, threadsender.py, threadhint.py, threadreply.py (the ctl's reply runs it from there) and fixplace.py. Part 2, the review's answer and the card: threadreview.py, threadread.py, reviewowes.py, and dashboard/'s minethread.py, threadcard.py and replytext.py, with their routes through `routes`.
     Same rules as wave 1: its api typed, its README, its own tests on the test kit; the builder runs every test module that covers the moved code, before and after, and says how long they took. What a file needs of the top, or of a plugin not moved yet, comes in through the host, an argument or a hook point: never an import that goes up or round in a circle (tests/test_layers.py). Each moved file's row leaves ARCHITECTURE.md's "Where each file goes"; a thin old name kept for callers keeps its row. Spec: ARCHITECTURE.md, "Where each file goes"; dev/specs/plugin-architecture.md.
     The maintainer, 2026-10-13: "how about we finish with the plugin architecture, the moveouts, and then features will continue to be shipped as plugins", then "yes" to the map first and its move-outs at the top of the queue.
     Pinned: right after "Move-out: the dev session: your ticket's Claude session and PR Watch's own."
     Why: the maintainer, 2026-10-20, "can you group docs in queue? and move-outs?", then "yes to both" (fewer builds; move-outs touch the same files as the auto-flow bug fixes landing now).
 
-18. **Move-out wave B: My PRs, cards, Merge, settle, team comments and failing checks.** *(L · feature)*
+17. **Move-out wave B: My PRs, cards, Merge, settle, team comments and failing checks.** *(L · feature)*
     No visible change. One build for 6 small move-outs of what the earlier waves left, each part its own commit, in this order. Titles they replace: "Move-out: My PRs, the rest: findings' words, owners, marks and the watcher's steps."; "Move-out: cards, the rest: My PRs' checks and commits, a card's last activity."; "Move-out: Merge, the rest: what Merge needs of a PR."; "Move-out: settle, the rest: the verdict on your session's answer."; "Move-out: team comments, the rest: your session's word and the carry."; "Move-out: failing checks, the rest: the pass, its reads and its telling.".
     - My PRs, the rest: findings' words, owners, marks and the watcher's steps: No visible change. Into `bin/myprs/`, after wave 2 moved the private review: `findingwords.py`, `owners.py`, `needsyou.py`, `selfmark.py`, `selfnews.py`, `interdiff.py`, `minereview.py`, `mineevent.py` and `minesteps.py` (the watcher's step 5: hooked on `check`, or called through the api until the watcher's wave makes it a hook).
     - cards, the rest: My PRs' checks and commits, a card's last activity: No visible change. Into `bin/cards/`, which wave 2 makes: `minechecks.py` and `minecommits.py` (the cards' read uses both) and `dashboard/recency.py` (a card's last activity).

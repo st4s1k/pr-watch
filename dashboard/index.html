@@ -1417,7 +1417,7 @@ function renderLine() {
   keepFocus(saved);
   $("lineList").querySelectorAll("[data-line]").forEach(row => row.onclick = e => {
     e.preventDefault();
-    if (e.target.closest(".grip, .lmove, .lpause")) return;   // the drag handle, Move up / down, Pause: not its card
+    if (e.target.closest(".grip, .lmove, .lpause, .heldact")) return;   // the drag handle, Move up / down, Pause, a held pass's buttons: not its card
     const pr = entries[Number(row.dataset.line)].pr;   // its card: on this tab when it shows there, else on its own
     const target = pr.mine ? MINE_TAB : tab === "all" || tab === pr.repo ? tab : pr.repo;
     cardWanted = {name: target, repo: pr.repo, pr: pr.number, mine: !!pr.mine};

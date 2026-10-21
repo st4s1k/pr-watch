@@ -116,6 +116,9 @@ class QueueAndStarts(unittest.TestCase):
         self.assertEqual(usagehold.of(self.config, "api#7", NOW),
                          {"usageWait": dict(held, prompt="Use the pr-review skill on api PR 7")})
         self.assertEqual(usagehold.of(self.config, "api#7", NOW.replace(day=16)), {}, "its time is over")
+        usagehold.keep(self.config, "api#9", dict(held, private=True))
+        self.assertEqual(usagehold.of(self.config, "api#9", NOW)["usageWait"]["prompt"],
+                         "Use the pr-review skill in private mode on my own PR api PR 9", "your own PR: a private review")
         top.answers["usage_held"] = lambda config, kind, now: None
         with mock.patch.object(startstep.startpick, "take_next", side_effect=[(API, first), None]), \
                 mock.patch.object(startstep.folders, "checkout", side_effect=RuntimeError("it started")):

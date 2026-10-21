@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A fix session can change its own PR's title
+
+- **Fixed** A fix session can now change its PR's title. The short pass raises findings about the title, but the fix
+  session could only edit the description, so it could not fix them. It may now run `gh pr edit <n> --title "<title>"`.
+  The base option stays refused.
+
 ## v1.225.2 · 2026-10-21
 
 ### A stacked PR in conflict after the PR below merged is PR Watch's

@@ -1,8 +1,10 @@
 """The pause's file, <state_dir>/paused.json: while paused {"since", "triedAt" (the last health check), "sinceAwake"
-(the Mac's awake clock at its start), "waitingFor" (["GitHub"], ["Claude"] or both), "groups" (the records it stands
+(the Mac's awake clock at its start), "sleptAt" (the Mac's slept seconds at its start, clock.slept: its age leaves the
+sleep out), "sleptSeen" (the same at the last health check: a wake is seen when it grew), "wokeAt" (the stamp of the
+check that saw a wake), "woke" (a pause under SHORT_BEFORE_SLEEP old at that wake), "waitingFor" (["GitHub"], ["Claude"] or both), "groups" (the records it stands
 for: one per place it cannot reach), "held" (those records' fields, kept until the pause is SHOWN_AFTER old)};
 between two pauses "pausedAwake", the awake seconds of the pauses so far (a review's time limit leaves them out),
-"endedAt", when the last one ended, and "lastSince", when it began."""
+"endedAt", when the last one ended, "lastSince", when it began, and "lastAge", its awake age."""
 import json
 import os
 import sys
@@ -12,6 +14,10 @@ from core import clock, files  # noqa: E402
 
 FILE = "paused.json"
 EVERY = float(os.environ.get("PR_WATCH_PAUSE_SECONDS") or 30)   # the health check while paused: it costs a gh call
+AFTER_WAKE, AFTER_WAKE_FOR = 5, 120                    # seconds: the health check every 5 s for 2 min after a wake (the network
+                                                       # and the VPN come back a little later than the Mac)
+SHORT_BEFORE_SLEEP = 30                                # seconds: a pause this young at a wake is a sleep's, not an outage
+SLEPT_NOTICED = 1                                      # seconds the Mac slept that count as a sleep, not clock jitter
 SHOWN_AFTER = 60                                       # seconds: a shorter drop shows nothing (the maintainer, 2026-10-15)
 
 
@@ -41,9 +47,20 @@ def said(found):
     return {"since": found["since"], "waitingFor": list(found.get("waitingFor") or [])} if found.get("since") else None
 
 
+def slept_since(found, key="sleptAt"):
+    """The seconds the Mac slept since `key` (a "slept" reading kept in `found`), 0 for none or for jitter."""
+    if key not in found:
+        return 0.0
+    grew = clock.slept() - float(found[key])
+    return grew if grew >= SLEPT_NOTICED else 0.0
+
+
 def age(found, now):
-    """The seconds since the pause in `found` began, None when there is none."""
-    return clock.since(found.get("since"), now) if found.get("since") else None
+    """The awake seconds since the pause in `found` began, None when there is none: a Mac asleep does not age it."""
+    if not found.get("since"):
+        return None
+    wall = clock.since(found["since"], now)
+    return None if wall is None else max(0.0, wall - slept_since(found))
 
 
 def shown(state_dir, now):
@@ -62,7 +79,8 @@ def unseen(state_dir, now, checked_at):
     ended_at, began = found.get("endedAt"), found.get("lastSince")
     if not ended_at or not began or (checked_at or "") > ended_at:
         return False
-    return (clock.since(began, clock.parse_stamp(ended_at)) or 0) < SHOWN_AFTER
+    last = found.get("lastAge")
+    return (clock.since(began, clock.parse_stamp(ended_at)) or 0 if last is None else last) < SHOWN_AFTER
 
 
 def change(state_dir, edit):
@@ -81,7 +99,9 @@ def begin(state_dir, what, group, at):
     def edit(found):
         began = not found.get("since")
         if began:
-            found.update(since=at, triedAt=at, sinceAwake=clock.awake(), waitingFor=[], groups=[])
+            slept = clock.slept()
+            found.update(since=at, triedAt=at, sinceAwake=clock.awake(), sleptAt=slept, sleptSeen=slept, waitingFor=[],
+                         groups=[])
         first = group not in found["groups"]
         changed = began or first or what not in found["waitingFor"]
         found["waitingFor"] += [] if what in found["waitingFor"] else [what]
@@ -116,14 +136,26 @@ def take_held(state_dir, now):
 
 
 def due(state_dir, now):
-    """True while paused when the last health check is EVERY seconds old: the next one is due."""
+    """True while paused when the last health check is old enough: the next one is due. EVERY seconds, but at once
+    after the Mac woke, then every AFTER_WAKE s for AFTER_WAKE_FOR s (the VPN comes back a little after the Mac)."""
     found = read(state_dir)
     if not found.get("since"):
         return False
+    if slept_since(found, "sleptSeen"):
+        return True
+    every = EVERY
+    if (clock.since(found.get("wokeAt"), now) or AFTER_WAKE_FOR) < AFTER_WAKE_FOR:
+        every = min(EVERY, AFTER_WAKE)
     try:
-        return (now - clock.parse_stamp(found.get("triedAt") or found["since"])).total_seconds() >= EVERY
+        return (now - clock.parse_stamp(found.get("triedAt") or found["since"])).total_seconds() >= every
     except ValueError:
         return True
+
+
+def woke(found, now):
+    """True when the Mac slept since the last health check and the pause was SHORT_BEFORE_SLEEP old or less."""
+    return bool(slept_since(found, "sleptSeen")) and (age(found, now) or 0) < SHORT_BEFORE_SLEEP + 1 \
+        or bool(found.get("woke"))
 
 
 def tried(state_dir, at, failing):
@@ -132,22 +164,26 @@ def tried(state_dir, at, failing):
         if not found.get("since"):
             return False
         found.update(triedAt=at, waitingFor=list(failing))
+        if slept_since(found, "sleptSeen"):
+            found.update(wokeAt=at, woke=woke(found, clock.parse_stamp(at)))
+        found["sleptSeen"] = clock.slept()
         return True
     change(state_dir, edit)
 
 
 def end(state_dir, at):
     """Ends the pause at `at` (a stamp); its awake seconds join pausedAwake, and the records it still held go. Returns
-    what it was ({since, waitingFor, groups}), None when there was none."""
+    what it was ({since, waitingFor, groups, woke}), None when there was none."""
     said = {}
 
     def edit(found):
         if not found.get("since"):
             return False
         said["was"] = {key: found.get(key) for key in ("since", "waitingFor", "groups")}
-        total = paused_awake_of(found)
+        said["was"]["woke"] = woke(found, clock.parse_stamp(at))
+        total, awake_age = paused_awake_of(found), age(found, clock.parse_stamp(at))
         found.clear()
-        found.update(pausedAwake=total, endedAt=at, lastSince=said["was"]["since"])
+        found.update(pausedAwake=total, endedAt=at, lastSince=said["was"]["since"], lastAge=awake_age)
         return True
     change(state_dir, edit)
     return said.get("was")

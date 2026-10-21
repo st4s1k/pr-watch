@@ -255,7 +255,7 @@ class Hands:
             tmux.kill(window)
         ownmodes.keep(config["state_dir"], session, rules)
         done = tmux.run("new-session", "-d", "-s", window, "-c", where, "-e",
-                               f"PATH={background.pane_path(claude)}", "-e", sessionenv.NO_BYTECODE,
+                               f"PATH={background.pane_path(claude, config['state_dir'])}", "-e", sessionenv.NO_BYTECODE,
                                *dockerenv.pairs(config["state_dir"]),
                                *[part for key, value in env.items() for part in ("-e", f"{key}={value}")],
                                *command, *who, *flags,

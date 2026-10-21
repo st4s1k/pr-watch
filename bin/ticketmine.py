@@ -72,7 +72,7 @@ def launch(config, where, window, name, prompt):
     if tmux.server_of(window):                      # a window kept after its session ended
         tmux.kill(window)
     session = str(uuid.uuid4())
-    done = tmux.run("new-session", "-d", "-s", window, "-c", where, "-e", f"PATH={background.pane_path(claude)}",
+    done = tmux.run("new-session", "-d", "-s", window, "-c", where, "-e", f"PATH={background.pane_path(claude, config['state_dir'])}",
                            *dockerenv.pairs(config["state_dir"]),
                            *firstprompt.command(config, session, claude, prompt), "--session-id", session,
                            "--name", name,

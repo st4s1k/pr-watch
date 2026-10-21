@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a fix session in the middle of a rebase being warned and given the wrong base
+- **Fixed** Nothing changes for you except fewer wrong warnings. While a fix session ran a handed rebase, each check
+  said its worktree was "on no branch". It also set the PR's old head as the base its push must sit on. A merge or
+  rebase not finished is now left alone: no word, no base.
+- **Fixed** A worktree left as it is, for example on another branch, is still told once for each push. The guard no
+  longer takes the pushed head as its base then.
+
 ## v1.219.0 · 2026-10-21
 
 ### A background pass reads its own saved tool output

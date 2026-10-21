@@ -250,6 +250,34 @@ class Move(unittest.TestCase):
         self.assertEqual(len(self.said()), 1)
         self.assertIn("left as it is: it has commits not on GitHub", self.said()[0])
 
+    def grants_with_session(self):
+        grants = devhands.grants_path(self.config, "s1")
+        os.makedirs(os.path.dirname(grants))
+        with open(grants, "w") as out:
+            json.dump({}, out)
+        devstart.change(self.config, "API-12", {"pr": "api#199", "ticket": "API-12", "state": "started",
+                                                "session": "s1"})
+        return grants
+
+    def test_a_worktree_in_the_middle_of_a_rebase_is_left_alone_with_no_word_and_no_base(self):
+        grants = self.grants_with_session()
+        git(self.where, "checkout", "--quiet", "--detach")
+        os.makedirs(os.path.join(self.where, git(self.where, "rev-parse", "--git-path", "rebase-merge")))
+        pushed = self.push_over_old()
+        self.catch_up(pushed)
+        self.assertEqual(self.said(), [])
+        with open(grants) as source:
+            self.assertEqual(json.load(source).get(guard.BASES, {}), {})
+
+    def test_a_worktree_on_another_branch_is_told_for_a_push_but_gets_no_base(self):
+        grants = self.grants_with_session()
+        git(self.where, "checkout", "--quiet", "-b", "other")
+        pushed = self.push_over_old()
+        self.catch_up(pushed)
+        self.assertIn("it is on other, not on feature/retry", self.said()[0])
+        with open(grants) as source:
+            self.assertEqual(json.load(source).get(guard.BASES, {}), {})
+
     def test_a_push_from_the_worktree_itself_is_the_sessions_own_so_no_base_and_no_message(self):
         grants = devhands.grants_path(self.config, "s1")
         os.makedirs(os.path.dirname(grants))

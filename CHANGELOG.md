@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### self-end names the ids of the findings it recorded
+
+- **Changed** The private review's last step now lists the ids of the findings it recorded, for example
+  `recorded 2 findings (f1, f2) for api PR 5`. Before, it gave only the count.
+- **Fixed** The review no longer guesses an id (`f1` when it was `f2`), so `threadreply`, `settlefinding` and
+  `selfmark` no longer fail once on it.
+
 ## v1.227.1 · 2026-10-21
 
 ### The review's local read leaves out a reply it was not handed yet

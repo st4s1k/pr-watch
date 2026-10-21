@@ -92,6 +92,7 @@ class Base(unittest.TestCase):
                            {"head": self.head, "summary": "one line", "findings": FINDINGS, "fixed": []})
         code, message = selfreview.end(self.config, self.repo, 199)
         self.assertEqual(code, 0, message)
+        self.said = message
 
     def write(self, path, text):
         with open(os.path.join(self.clone, path), "w") as out:
@@ -124,6 +125,10 @@ class Base(unittest.TestCase):
 
 
 class ReadsTheLocalWork(Base):
+    def test_self_end_names_the_ids_of_the_findings_it_recorded(self):
+        ids = ", ".join(item["id"] for item in self.record()["findings"])
+        self.assertIn(f"recorded {len(self.record()['findings'])} findings ({ids}) for", self.said)
+
 
     def test_fixed_locally_is_read_read_only_in_your_folder_and_then_marked(self):
         ok, said = selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "the loop has a bound")

@@ -380,7 +380,9 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
     prwatch.log_action(config["state_dir"], f"{repo['name']} PR {number}: {what} at {record['head'][:7]}: "
                        f"{len(record['findings'])} finding{'' if len(record['findings']) == 1 else 's'}"
                        + (f" ({new} new, {fixed} fixed)" if record["previousHead"] else ""))
-    return 0, (f"recorded {len(record['findings'])} findings for {repo['name']} PR {number} at {record['head'][:7]}"
+    ids = ", ".join(item["id"] for item in record["findings"])
+    return 0, (f"recorded {len(record['findings'])} findings{f' ({ids})' if ids else ''} for {repo['name']} PR {number} "
+               f"at {record['head'][:7]}"
                + (f": {new} new, {fixed} fixed since {record['previousHead'][:7]}" if record["previousHead"] else ""))
 
 

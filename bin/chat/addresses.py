@@ -7,7 +7,8 @@
     POST /api/chat/stop         {"id"}: its session ends, the chat stays
     POST /api/chat/close        {"id"}: the chat ends, the thread kept
     POST /api/chat/undo         {"id", "n"}: Undo on message n
-A spec no use gave is 400, a chat that is not there 404."""
+A spec no use gave is 400, a chat that is not there 404. A borrowed chat (its spec's Borrow) is never stopped or closed
+from here: 409."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -21,7 +22,7 @@ def public(chat):
     spec = specs.spec_of(chat["spec"])
     return {"id": chat["id"], "spec": spec.name, "state": chat["state"], "hold": chat.get("hold") or "",
             "view": spec.view, "buttons": {kind: list(labels) for kind, labels in spec.buttons.items()},
-            "tools": list(specs.tools_of(spec)), "at": chat["at"], "last": chat["last"]}
+            "tools": list(specs.tools_of(spec)), "borrowed": bool(spec.borrow), "at": chat["at"], "last": chat["last"]}
 
 
 def asked(query, name, default=""):
@@ -45,6 +46,8 @@ def table(host, acts):
         except ValueError:
             since = 0
         config = host.config()
+        if specs.spec_of(chat["spec"]).borrow:               # its session may have come back since the last look
+            chat = session.refresh(config, chat, host.clock())
         running = chat["state"] == "started" and chat.get("session")
         return 200, {"ok": True, "chat": public(chat), "messages": thread.read(state_dir, chat["id"], since),
                      "live": acts.live(state_dir, chat) if running else None,
@@ -75,6 +78,8 @@ def table(host, acts):
         chat, missing = chat_of(request, state_dir)
         if missing:
             return missing
+        if specs.spec_of(chat["spec"]).borrow:
+            return 409, {"ok": False, "message": "Stop the ticket on its card."}
         if chat.get("session") and chat["state"] == "started":
             session.stop(host.config(), chat, acts, host.clock())
         return 200, {"ok": True, "chat": public(thread.get(state_dir, chat["id"]))}
@@ -83,6 +88,8 @@ def table(host, acts):
         chat, missing = chat_of(request, state_dir)
         if missing:
             return missing
+        if specs.spec_of(chat["spec"]).borrow:
+            return 409, {"ok": False, "message": "A ticket's chat stays while the ticket does."}
         if chat["state"] != thread.ENDED:
             session.end(host.config(), chat, acts, host.clock(), "closed by you")
         return 200, {"ok": True, "chat": public(thread.get(state_dir, chat["id"]))}

@@ -13,7 +13,8 @@
 // draw.
 // My PRs groups its PRs by ticket with the same part (ui/ticketgroups/): mineCards() draws the cards plain until the
 // groups are read (GET /api/tickets/groups?keys=…: the tickets the PRs name, and each story whose session runs), then
-// fetches the part when there is a group to show, and draws again; the read again at most every minute, and after a press.
+// fetches the part when there is a group to show, and draws again; the read again at most every minute, and after a press. Each group
+// has the placeholder of its chat (ui/ticketchat/): mineCards() has them filled once the page set the html.
 const ticketTab = (() => {
   const KEY = ":tickets", HASH = "#my-tickets", AGAIN = 60e3, SETTINGS = "#settings/jira";
   let code = null, answer = null, needed = [], failed = false, askedAt = 0, asking = false, again = false, box = null, actedAt = 0;
@@ -100,8 +101,9 @@ const ticketTab = (() => {
 
   function mineCards(shown, card) {                     // My PRs' cards, grouped by ticket once there is a group to show
     readGroups([...new Set(shown.map(x => x.pr.ticket).filter(Boolean))]);
-    return typeof ticketGroups !== "undefined" && tickets && Object.keys(tickets).length ? ticketGroups.html(shown, tickets, card)
-      : shown.map(card).join("");
+    if (typeof ticketGroups === "undefined" || !tickets || !Object.keys(tickets).length) return shown.map(card).join("");
+    if (typeof ticketChat !== "undefined") { ticketChat.hold(); queueMicrotask(() => ticketChat.mount(document)); }   // the page sets this html next
+    return ticketGroups.html(shown, tickets, card);
   }
 
   const stale = () => { askedAt = 0; groupsAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again

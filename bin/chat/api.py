@@ -8,10 +8,11 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import addresses, ctl, session, spec, thread  # noqa: E402
 
-Spec, add_spec, spec_of, tools_of, SPECS = spec.Spec, spec.add_spec, spec.spec_of, spec.tools_of, spec.SPECS
+Spec, Borrow, add_spec, spec_of, tools_of, SPECS = (spec.Spec, spec.Borrow, spec.add_spec, spec.spec_of, spec.tools_of,
+                                                  spec.SPECS)
 ctl_words_of, BASE_TOOLS, CTL_WORD = spec.ctl_words_of, spec.BASE_TOOLS, spec.CTL_WORD
-Refused, IDLE, NO_ANSWER = session.Refused, session.IDLE, session.NO_ANSWER
-chats, get, read = thread.chats, thread.get, thread.read
+Refused, IDLE, NO_ANSWER, refresh = session.Refused, session.IDLE, session.NO_ANSWER, session.refresh
+chats, get, read, last_n, attach = thread.chats, thread.get, thread.read, thread.last_n, thread.attach
 run_ctl, owns = ctl.main, ctl.owns                                     # pr-watch-ctl.sh chat, on the host (bin/chatctl.py)
 
 

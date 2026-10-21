@@ -113,7 +113,8 @@ class QueueAndStarts(unittest.TestCase):
         checkout.assert_not_called()
         self.assertEqual(top.called("usage_held"), [(self.config, "full", NOW)])
         self.assertEqual(take.call_args_list[1].kwargs["skip"], {"api#7"}, "the next pick leaves it out")
-        self.assertEqual(usagehold.of(self.config, "api#7", NOW), {"usageWait": held})
+        self.assertEqual(usagehold.of(self.config, "api#7", NOW),
+                         {"usageWait": dict(held, prompt="Use the pr-review skill on api PR 7")})
         self.assertEqual(usagehold.of(self.config, "api#7", NOW.replace(day=16)), {}, "its time is over")
         top.answers["usage_held"] = lambda config, kind, now: None
         with mock.patch.object(startstep.startpick, "take_next", side_effect=[(API, first), None]), \

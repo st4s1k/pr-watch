@@ -164,7 +164,7 @@ class Turn(unittest.TestCase):
                 mock.patch.object(prwatch, "live_claims", return_value={}), \
                 mock.patch.object(prwatch, "clock", return_value=at(5)):
             card = background.listing(self.config)["queue"]["api#215"]
-        self.assertEqual(card["usageWait"], held)
+        self.assertEqual(card["usageWait"], dict(held, prompt="Use the pr-review skill on api PR 215"))
         self.assertNotIn("place", card, "none starts while a limit of the Usage tab holds it")
 
     def test_two_passes_that_meet_it_give_one_errors_line(self):
@@ -238,6 +238,15 @@ class Turn(unittest.TestCase):
             message, start = queueplace.next_start(self.config, "api#215", "api #215", "the next check")
         self.assertEqual((message, start), (f"api #215 is queued: it waits for your Claude plan's limit and starts "
                                             f"about {prwatch.when(NINE_PM)}, after its reset", False))
+
+    def test_review_now_while_a_usage_tab_limit_holds_it_says_which_and_when(self):
+        listed = {"queue": {"api#215": {"why": "auto", "asked": True, "usageWait": {"limit": "week budget",
+                                                                                     "until": NINE_PM}}},
+                  "atOnce": {"prs": 1, "mine": 1}, "runs": {"prs": [], "mine": []}}
+        with mock.patch.object(background, "listing", return_value=listed):
+            message, start = queueplace.next_start(self.config, "api#215", "api #215", "the next check")
+        self.assertEqual((message, start), (f"api #215 is queued: it waits for its week budget and starts about "
+                                            f"{prwatch.when(NINE_PM)}", False))
 
 
 class ResetAt(unittest.TestCase):

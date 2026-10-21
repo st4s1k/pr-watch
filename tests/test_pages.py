@@ -10236,6 +10236,39 @@ class Pages(unittest.TestCase):
                          "My PRs' sentence")
         self.assertEqual(page.errors(), [])
 
+    def test_review_now_waits_for_the_usage_limit_with_copy_as_prompt(self):
+        """bin/reviews/usagehold.py: a pass a Usage tab limit holds says which limit and until when, on its card's
+        stage line, Review now's answer, its Review queue row and its My PRs sentence; the card and the row offer Copy
+        as prompt (the review's skill line) and Open in my session (POST /api/usage/mine)."""
+        page = self.page()
+        page.js("window.heldAt = new Date(Date.now() + 3 * 3600000).toISOString(); 0")
+        words = page.js("`Waits: week budget · ${when(heldAt)}`")
+        text = "(html => document.createRange().createContextualFragment(html).textContent)"
+        line = "Use the pr-review skill on web PR 81"
+        got = page.js("(() => { const q = {why: 'auto', usageWait: {limit: 'week budget', until: heldAt, prompt: " + json.dumps(line) + "}},"
+                      " pr = {repo: 'web', number: 81, queued: q, lines: 12};"
+                      " return [queueRow.planWait(q), queueLineText(q), stageProps(pr, 'prs').queueWords,"
+                      f" {text}(queuedHtml(pr)), {text}(queueRow.row({{pr, running: false, n: 1}}, 0)),"
+                      " mineSay.sentence({repo: 'api', number: 199, mine: true, queued: q}, {kind: 'queued', when: '#199'}),"
+                      " queuedHtml(pr), queueRow.row({pr, running: false, n: 1}, 0)]; })()")
+        self.assertEqual(got[:4], [words, f"Queued · {words}", words, f"Review queued · {words}Copy as promptOpen in my session"])
+        self.assertIn(words, got[4], "the Review queue's row")
+        self.assertIn("Copy as prompt", got[4])
+        self.assertEqual(got[5], page.js("`Its private review waits for its week budget, and goes on about ${when(heldAt)}.`"))
+        for html in got[6:]:
+            self.assertIn('data-heldmine="web#81"', html)
+            self.assertIn(f'data-heldcopy="{line}"', html)
+        page.js("window.copied = []; window.posted = []; copyText = (text, what) => copied.push([text, what]);"
+                " api.post = (path, body) => { posted.push([path, body]); return Promise.resolve({ok: true, message: 'Your session on web #81 is open'}); }; 0")
+        page.js("(() => { const box = document.createElement('div'); box.id = 'heldBox'; box.innerHTML = queuedHtml({repo: 'web', number: 81,"
+                " queued: {why: 'auto', usageWait: {limit: 'week budget', until: heldAt, prompt: " + json.dumps(line) + "}}});"
+                " document.body.append(box); bindButtons(box); 0; })()")
+        page.click("#heldBox [data-heldcopy]")
+        page.click("#heldBox [data-heldmine]")
+        self.assertEqual(page.js("copied"), [[line, "the prompt"]])
+        self.assertEqual(page.js("posted"), [["/api/usage/mine", {"key": "web#81"}]])
+        self.assertEqual(page.errors(), [])
+
     # "line" for a PR waiting for a review; a line of text ("the line under it", "the line on GitHub") stays
     OLD_WORD = re.compile(r"\bin line\b|\breview line\b|\bthe line\b(?! (under|on GitHub|on the setup|on top|goes at))", re.I)
 

@@ -11,18 +11,22 @@ clone at ~/Workspace/pr-watch, a fake bin/release.sh, a fake claude; never the l
 
     /usr/bin/python3 -m unittest discover -s dev/devboard/tests -p 'test_*.py'
 """
+import datetime
 import os
 import subprocess
 import unittest
 
 from test_toolsrunner import Home, after_charter, git, write
 
-WORK = """# Work
+QUEUED = f"   Queued: {datetime.datetime.now():%Y-%m-%d %H:%M}"   # stamped, so the sort asks git for none
+WORK = f"""# Work
 
 ## Queue (in order)
 
 1. **First item.** *(S · feature)* Build it.
+{QUEUED}
 2. **Second item.** *(S · feature)* Then this.
+{QUEUED}
 
 ## Waiting for the maintainer
 

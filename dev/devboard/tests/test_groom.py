@@ -200,6 +200,37 @@ class Sort(unittest.TestCase):
             self.assertIn("numbered (it was a bullet): D.", said)
             self.assertIn("1. **No end *(S · bug)* x\n2. **D.**", open(path).read())
 
+    def test_items_with_no_queued_line_get_it_from_git_once_one_not_committed_gets_none(self):
+        def commit(d, text, when):
+            open(os.path.join(d, "WORK.md"), "w").write(text)
+            env = dict(os.environ, GIT_COMMITTER_DATE=when, GIT_AUTHOR_DATE=when, GIT_CONFIG_GLOBAL=os.devnull)
+            for args in (["add", "WORK.md"], ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"]):
+                subprocess.run(["git", "-C", d, *args], check=True, env=env, capture_output=True)
+        local = lambda iso: f"{datetime.datetime.fromisoformat(iso.replace('Z', '+00:00')).astimezone():%Y-%m-%d %H:%M}"
+        head = "## Queue (in order)\n\n"
+        old = "1. **An old one.** *(M · feature)* Text.\n   More.\n"
+        wraps = "2. **A title that runs\n   on.** *(M · feature)* Text.\n"
+        kept = "3. **Stamped already.** *(M · feature)* Text.\n   Queued: 2026-10-20 10:00\n"
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(["git", "init", "-q", d], check=True)
+            commit(d, head + old + "\n## Done\n", "2026-10-01T09:30:00+00:00")
+            later = head + old.replace("More.", "More words.") + wraps + kept + "\n## Done\n"
+            commit(d, later, "2026-10-05T12:00:00+00:00")
+            path = os.path.join(d, "WORK.md")
+            text = open(path).read().replace("\n## Done", "4. **Not committed.** *(M · feature)* Text.\n\n## Done")
+            open(path, "w").write(text)
+            said = G.sort(path, ["queue"])
+            self.assertEqual(said[:2], ["stamped from git: An old one.", "stamped from git: A title that runs on."])
+            text = open(path).read()
+            self.assertIn(f"1. **An old one.** *(M · feature)* Text.\n   More words.\n   Queued: "
+                          f"{local('2026-10-01T09:30:00+00:00')}\n", text)
+            self.assertIn(f"   on.** *(M · feature)* Text.\n   Queued: {local('2026-10-05T12:00:00+00:00')}\n", text)
+            self.assertIn("**Stamped already.** *(M · feature)* Text.\n   Queued: 2026-10-20 10:00\n", text)
+            self.assertNotIn("**Not committed.** *(M · feature)* Text.\n   Queued", text)
+            self.assertEqual(text.count("Queued:"), 3)
+            self.assertFalse([s for s in G.sort(path, ["queue"]) if s.startswith("stamped")])   # once
+            self.assertEqual(open(path).read().count("Queued:"), 3)
+
     def test_a_bug_whose_long_title_puts_its_tag_on_the_second_line_goes_to_the_bugs(self):
         text = "**A bug with a title so long that it wraps onto the next line of its item.**\n*(S · bug)* Text.\n"
         self.assertEqual(queuefile.lane_of(text), "bugs")

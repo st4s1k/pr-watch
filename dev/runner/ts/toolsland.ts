@@ -86,6 +86,11 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
 // Whether the check passed, or why not; <clash>: a clash with main, which no fix session mends
 export type Verified = { ok: true } | { ok: false; why: string; clash: boolean }
 
+// The board's word for what failed, from the check's why ("devboard/check.sh failed (tests types)"): "tests, type check"
+const FAILED_WORDS: Record<string, string> = { types: 'type check' }
+export const failedWhat = (why: string) =>
+  (/\(([^)]*)\)\s*$/.exec(why)?.[1] ?? '').split(/\s+/).filter(Boolean).map((c) => FAILED_WORDS[c] ?? c).join(', ') || 'check'
+
 // The one fix session's task, word for word as the bash said it
 export const fixPrompt = (t: string, wt: string, item: string, branch: string, why: string, log: string) =>
   `You are the tools runner's fix session (runner/tools-runner.sh); nobody is watching. The item "${item}" of the ` +
@@ -275,13 +280,13 @@ export async function land(w: LandWorld, item: string, branch: string) {
     const retry = fixes >= 1                        // the first fix did not make it pass
     if (retry) w.cleanTree()
     fixes = 1
-    w.flight(['check', '--note', `${retry ? 'one more fix session, on Opus' : 'a fix session'}: ${v.why}`])
+    w.flight(['check', '--note', `${retry ? 'one more fix session, on Opus' : 'a fix session'}: ${v.why}`, '--failed', failedWhat(v.why)])
     const task = fixPrompt(w.t, w.wt, item, branch, v.why, log)
     let end = await w.session(task, 'fix', { retry })
     last = retry || /opus/i.test(end.model)
     if (!last && !end.limited && !end.offline && !end.result.startsWith('READY')) {
       w.say('  the fix session did not finish: one more, on Opus, high')
-      w.flight(['check', '--note', `one more fix session, on Opus: ${v.why}`])
+      w.flight(['check', '--note', `one more fix session, on Opus: ${v.why}`, '--failed', failedWhat(v.why)])
       w.cleanTree()
       end = await w.session(task, 'fix', { retry: true })
       last = true

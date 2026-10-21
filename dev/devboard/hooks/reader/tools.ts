@@ -103,6 +103,16 @@ export function stages(now: Date, record: Record_, pausedAt: Date | null = null)
   })
 }
 
+// The failed check a fix session is on (record.failed, which the runner writes with the fix session's start), in the
+// stage Check only; none otherwise. The maintainer, 2026-10-21: "its check failed at 23:05 and a fix session has worked
+// on it for over an hour, but the card only says checking since 22:49"
+function failedCheck(now: Date, record: Record_, pausedAt: Date | null) {
+  const failed = asRecord(record.failed)
+  const at = iso(failed.at)
+  if (str(record.stage) !== 'check' || !at) return {}
+  return { failed: { what: str(failed.what) || 'check', time: hm(at), min: minutes(pausedAt || now, failed.at) ?? 0 } }
+}
+
 // The item in flight in the shape of the runners' (In flight's), with its stage, branch and note; none once it is done
 // (live after the runners' restart: it shows under Done, toolsdone.ts; the maintainer, 2026-10-20, on one done at 00:43
 // still in flight at 03:39, "live since 00:43 · 176 min"); held at Merge or Live, since when with no running counter
@@ -112,6 +122,7 @@ export function toolsFlight(now: Date, record: Record_ | null, pausedAt: Date | 
   const began = iso(record.since)
   const stage = stages(now, record, pausedAt).find((x) => x.state === 'running')
   return { item: plain(str(record.item)), size: str(record.size), kind: str(record.kind), commit: '', stages: stages(now, record, pausedAt), next: null,
+    ...failedCheck(now, record, pausedAt),
     ...(pausedAt && stage ? { built: Number(stage.value) || 0 } : {}),
     stage: str(record.stage) || 'build', since: !began ? '' : hm(began) + (!stage ? ''         // held (Merge, Live): no counter
       : ' · ' + builtMinutes(now, record, str(record.stage) || 'build', record.since, undefined, pausedAt) + ' min'),

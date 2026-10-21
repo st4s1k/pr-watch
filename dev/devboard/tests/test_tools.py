@@ -81,6 +81,20 @@ class Writer(unittest.TestCase):
             run("check", "--note", "the runner's own check")
             self.assertEqual(json.load(open(path))["link"], "")                   # the next stage: no cloud session
 
+    def test_a_failed_check_is_kept_only_by_the_call_that_names_it(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "tools-flight.json")
+            run = lambda *a: subprocess.run([sys.executable, os.path.join(TOOLS, "runner", "tools-flight.py"), *a, "--to", path],
+                                            capture_output=True, text=True)
+            run("check", "--item", "Fails once")
+            self.assertNotIn("failed", json.load(open(path)))
+            run("check", "--note", "a fix session", "--failed", "tests")
+            failed = json.load(open(path))["failed"]
+            self.assertEqual(failed["what"], "tests")
+            self.assertRegex(failed["at"], r"^\d{4}-\d\d-\d\dT")
+            run("check", "--note", "the runner's own check")
+            self.assertNotIn("failed", json.load(open(path)))                     # the fix passed: back to checking
+
 
 if __name__ == "__main__":
     unittest.main()

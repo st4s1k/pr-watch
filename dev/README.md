@@ -154,7 +154,8 @@ Layout:
   after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
-  after their restart; the board reloads by itself), the last two held while they wait (an item done is in flight no more),
+  after their restart; the board reloads by itself), the last two held while they wait (an item done is in flight no more;
+  while a fix session works on a failed check the status line says "Check failed 23:05 (tests) · a fix session fixes it · 1 h 12 m", counted from the failure),
   with nothing in flight why the tools runner builds nothing ("Tools runner paused by the usage gate · room about 06:59"),
   and "Last done <title> · 15:30"; then
   work.md's queue, that item first, with the same dropdown, 4 at first; never a branch; then their Done, today's items

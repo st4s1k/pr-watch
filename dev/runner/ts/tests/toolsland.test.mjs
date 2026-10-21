@@ -85,7 +85,7 @@ test('a failed check gets one fix session in the worktree, told why; passing the
   await land(w, ITEM, BRANCH)
   assert.ok(w.said.includes('  check failed: (tests types)'))
   assert.deepEqual(w.tasks, [fixPrompt(T, WT, ITEM, BRANCH, 'devboard/check.sh failed (tests types)', LOG)])
-  assert.ok(w.flights.includes('check --note a fix session: devboard/check.sh failed (tests types)'))
+  assert.ok(w.flights.includes('check --note a fix session: devboard/check.sh failed (tests types) --failed tests, type check'))
   assert.ok(landed(w))
 })
 

@@ -180,3 +180,18 @@ test('the clone does not hold it yet, or the runner wrote its own note: the note
   expect((await live('waits: the clone has commits of its own not on GitHub', 1)).note).toContain('commits of its own')
   expect((await live("waits for the runners' restart", 0)).note).toBe("waits for the runners' restart")
 })
+
+// The status line while a fix session works on a failed check: since the failure, not the first check
+const checking = (failed?: { what: string; at: string }): Record<string, unknown> => ({ item: 'It', stage: 'check', since: ago(88), at: { check: ago(88) }, ...(failed ? { failed } : {}) })
+const statusOf = (record: Record<string, unknown>) => TOOLS_LANE.read({ tools: { flight: toolsFlight(NOW, record), queue: { next: [], count: 0 } } } as unknown as BoardData)!.status!.map((s) => s.t).join('')
+
+test('a failed check with a fix session on it says when it failed and for how long', () => {
+  expect(toolsFlight(NOW, checking({ what: 'tests', at: ago(72) }))?.failed).toEqual({ what: 'tests', time: '10:48', min: 72 })
+  expect(statusOf(checking({ what: 'tests', at: ago(72) }))).toBe('Check failed 10:48 (tests) · a fix session fixes it · 1 h 12 m')
+  expect(statusOf(checking({ what: 'type check', at: ago(9) }))).toBe('Check failed 11:51 (type check) · a fix session fixes it · 9 min')
+})
+
+test('no failure: the old "checking since" line; a failure outside Check is not shown', () => {
+  expect(statusOf(checking())).toBe('checking since 10:32 · 88 min')
+  expect(toolsFlight(NOW, { ...checking({ what: 'tests', at: ago(5) }), stage: 'merge' })!.failed).toBeUndefined()
+})

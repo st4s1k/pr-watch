@@ -4,7 +4,7 @@
 // its Pause, its Watch and its queue. components/Lane.tsx draws any definition the same way ("the stages can be
 // configurable for that common in flight component, template design pattern or something like that"): a new lane is a
 // new entry here, no new component. Pure, no $.
-import type { BoardData, Flight, Tone } from './model.ts'
+import type { BoardData, Flight, Tone, ToolsFlight } from './model.ts'
 import { pageLink, releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
@@ -109,6 +109,19 @@ function lastDone(d: BoardData): Said[] {
   return last ? [{ key: 'last', segs: [{ t: 'Last done ', d: true }, { t: last.title, b: true }], end: [{ t: ' · ' + last.time, d: true }] }] : []
 }
 
+// "1 h 12 m" for 72, "9 min" under the hour
+const spent = (min: number) => (min >= 60 ? Math.floor(min / 60) + ' h ' + (min % 60) + ' m' : min + ' min')
+
+// The status line's start: the stage and since when; a failed check with a fix session on it says so, from the
+// failure on ("Check failed 23:05 (tests) · a fix session fixes it · 1 h 12 m")
+function toolsStatus(f: ToolsFlight): TextSeg[] {
+  if (f.failed) {
+    return [{ t: 'Check failed ' + f.failed.time + ' (' + f.failed.what + ')', c: 'warning', b: true },
+      { t: ' · a fix session fixes it · ' + spent(f.failed.min), c: 'inactive' }]
+  }
+  return [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : [])]
+}
+
 // The tools': work.md's item (never the branch it is built on), who builds it, its stage since when; built in a cloud
 // session, that session's page on ⌘Click (runner/ts/cloud.ts); nothing in flight, why their runner builds nothing
 // (runnerwait.ts)
@@ -119,7 +132,7 @@ function readTools(d: BoardData): LaneState {
   return { flight: f, word: 'work.md, built ' + (f.by === 'hand' ? 'by hand' : 'by the tools runner'), foot,
     halted: f.built != null,
     status: f.built != null ? [{ t: 'paused · ' + f.built + ' min built', c: 'warning' as const, b: true }]   // the clock stops
-      : [{ t: STAGE_WORDS[f.stage] || f.stage, b: true }, ...(f.since ? [{ t: ' since ' + f.since, c: 'inactive' as const }] : []),
+      : [...toolsStatus(f),
       ...(pageLink(f.link) ? [{ t: '   ' }, { t: 'cloud session', c: 'permission' as const, href: pageLink(f.link) }] : [])] }
 }
 

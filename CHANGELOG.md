@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Start-pass names both tickets when the branch and the title differ
+
+- **Changed** When a PR's branch and title name different tickets, the start line now names both, for example
+  `ticket: API-3011 (named in the branch); the title names API-3013: read both and say in the review which one the
+  change serves`. Before, it named only the branch's and the review could read the wrong ticket. The ticket kept for
+  the card and the record is unchanged.
+
 ## v1.228.2 · 2026-10-21
 
 ### A reference repo short pass names only the read files that changed

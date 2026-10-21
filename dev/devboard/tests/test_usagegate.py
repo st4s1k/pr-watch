@@ -315,7 +315,10 @@ class Gate(UsageCase):
         at = dict((x, y) for x, y in got["builds"][:-1])
         self.assertEqual([at[round(35 / 168 * 100, 2)], at[round(36 / 168 * 100, 2)]], [0, 8])   # the build, 2 days ago
         self.assertEqual(at[round(60 / 168 * 100, 2)], 16)               # its subagent, the doctor, the tools build
-        self.assertEqual([got["builds"][-1], got["prwatch"], got["points"][-1]], [[50.0, 16.0], 8.0, [50.0, 40.0]])
+        self.assertEqual([got["builds"][-1], got["prwatch"][-1], got["points"][-1]], [[50.0, 16.0], [50.0, 8.0], [50.0, 40.0]])
+        self.assertEqual(len(got["prwatch"]), len(got["points"]))        # at the same x
+        at = dict((x, y) for x, y in got["prwatch"][:-1])
+        self.assertEqual([at[round(35 / 168 * 100, 2)], at[round(60 / 168 * 100, 2)]], [0, 8])   # flat after its one reply
         said = self.run_usage().stdout.splitlines()[-1]
         self.assertTrue(said.startswith("builds 16.0 % of the week since "), said)
         self.assertTrue(said.endswith("(the runners' own sessions) · PR Watch 8.0 %"), said)

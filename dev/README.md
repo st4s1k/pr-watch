@@ -66,7 +66,7 @@ Layout:
   this file): it hands its arguments to `devboard/progress.mjs`, the board's own read run by node. The readers that
   were here (progress.py and its parts, testsjob, boardstate, suitelog, defaultmodel) moved into the board on
   2026-10-07: `devboard/hooks/reader/` (below).
-- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget), `curve.py` (the builds' and the pause curves), `pieces.py` (auto (daily)'s line in pieces) and its data, `usage-*.json` (not in git).
+- `usage/`: `usage.py` (the usage hook, the get-usage skill, the dev board), `builds.py` and `budget.py` (the builds' own use and budget; `--series` gives the week, the builds' and PR Watch's use as courses, your sessions are the rest), `curve.py` (the builds' and the pause curves), `pieces.py` (auto (daily)'s line in pieces) and its data, `usage-*.json` (not in git).
 - `hooks/`: `session-size-reminder.py`, a hook of the dev session.
 - `queue.log`'s cost on each session line is that session's own: its transcript and its agents' (`usage.py --session`,
   by its session id), the same as `usage/buildcost.py` and the dev board show; `usage.py --since` stays for all use.

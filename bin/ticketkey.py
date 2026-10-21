@@ -55,14 +55,28 @@ def in_pr(config, pr):
     return find(pr.get("headRefName"), pr.get("title"), pr.get("body"), config.get("jira_team"))
 
 
+def other_in_pr(config, pr, ticket):
+    """(key, where) when the PR's branch and title name different tickets: the other one of the two than the ticket
+    in_pr() kept; None when they agree, when only one names a key, or when the key came from the description."""
+    if not ticket or ticket[1] not in ("branch", "title"):
+        return None
+    team = config.get("jira_team")
+    found = (find(None, pr.get("title"), None, team) if ticket[1] == "branch"
+             else find(pr.get("headRefName"), None, None, team))
+    return found if found and found[0] != ticket[0] else None
+
+
 def skips(ticket):
     """The steps the pass skips for it (bin/reviews/steps.py begin()): with no ticket, Ticket."""
     return {} if ticket else {"Ticket": {"short": NO_TICKET, "why": NO_TICKET_WHY}}
 
 
-def ticket_line(ticket, steps=False):
-    """What self-start (and start-pass, with `steps`) prints of it, for the session."""
+def ticket_line(ticket, steps=False, other=None):
+    """What self-start (and start-pass, with `steps`) prints of it, for the session; `other`, from other_in_pr(), is
+    the different ticket the PR's title (or branch) names."""
     if ticket:
-        return f"ticket: {ticket[0]} (named in the {ticket[1]})"
+        line = f"ticket: {ticket[0]} (named in the {ticket[1]})"
+        return line if not other else (f"{line}; the {other[1]} names {other[0]}: read both and say in the review "
+                                       "which one the change serves")
     return (f"ticket: none, {NO_TICKET_WHY}: there is no ticket to read; review the PR against its description"
             + (" (its Ticket step is skipped: the status file never names it)" if steps else ""))

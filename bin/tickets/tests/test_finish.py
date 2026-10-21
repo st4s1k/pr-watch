@@ -4,6 +4,7 @@ the switch Finish in Jira ends it all, `step <KEY> done` drops it, and two hours
 kit, with fake acts; seconds."""
 import json
 import os
+import shutil
 import sys
 import unittest
 
@@ -169,6 +170,20 @@ class Finish(unittest.TestCase):
         self.check()
         reports = [one[1][2] for one in self.kit.reported if one[0] == "report"]
         self.assertEqual((self.acts.messages, reports), ([], []), "no late word for a merge before the switch")
+
+    def test_a_subtask_with_no_steps_of_its_own_is_owed_and_done_is_accepted_after_its_merge(self):
+        """Seen on API-4814: the story's session said its steps under the story's key; the subtask's PR merged, and
+        `step <SUBTASK> done` was refused for want of a first step."""
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "In Review", "indeterminate", subtask=True)]
+        self.setup([MERGED], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11"]), rows=rows, story="ABC-1")
+        shutil.rmtree(work.folder(self.state, "ABC-11"))
+        work.step(self.state, "ABC-1", "pr", self.kit.clock().replace(hour=8))
+        self.check()
+        self.assertEqual(finish.kept(self.state)["ABC-11"]["story"], "ABC-1")
+        self.assertTrue(self.owed(), "owed with no step of its own")
+        self.assertEqual([one[0] for one in self.acts.messages], ["s-1"])
+        said = api.step(self.state, "ABC-11", work.DONE, self.kit.clock())
+        self.assertEqual(said["step"], work.DONE)
 
     def test_done_drops_the_entry(self):
         self.setup([MERGED])

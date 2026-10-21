@@ -3,6 +3,7 @@
 // it answers comes from its fields, which a test changes before the call. Everything goes well unless a test says
 // otherwise.
 import { NO_RESET } from '../limitwait.ts'
+import { asked } from './mackit.mjs'
 
 export const T = '/c/pr-watch/dev'
 export const WT = '/c/pr-watch-work/tools'
@@ -60,6 +61,8 @@ export function toolsKit() {
     stopped: () => '',
     paused: () => false,
     red: () => null,
+    macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
+    macWaits: () => asked(w.macs),
     say: (line) => w.said.push(line),
     sleep: (s) => {
       w.slept += s

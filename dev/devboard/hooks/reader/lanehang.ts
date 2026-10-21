@@ -23,12 +23,14 @@ export type Look = {
   steps: Steps                                      // each of its sessions' newest step, by its label (<answer>.live)
   report?: Date | null                              // a running suite's report file, written to at (the tee of tests/run.sh)
   asleep: Note[]                                    // the Mac's sleep, noted at each look, the newest now (sleep.ts)
+  yields?: boolean                                  // a ticket session waits for the Mac: the runners hold, never stuck
 }
 
 // What is seen of every lane at one look: queue.log and each lane's lines (watchlanes.ts), the processes, whether the
-// sessions are held, the ship lock's pid and what holds it, the Mac's sleep
+// sessions are held, the ship lock's pid and what holds it, the Mac's sleep, whether the runners yield to a ticket
+// session that waits for the Mac
 export type Seen = { log: string[]; own: Record<string, string[]>; table: Proc[]; held: boolean; now: Date; pid: string
-  lock: string; asleep: Note[] }
+  lock: string; asleep: Note[]; yields?: boolean }
 
 // What is seen of one lane: its lines, its processes (<treeOf>: a lane's tmux session's and all under them), its
 // sessions' newest steps (<stepsOf>: a session's <answer>.live), and whether the other runner holds the ship lock (its
@@ -41,7 +43,7 @@ export function lookOf(l: Lane, s: Seen, treeOf: (o: Lane) => Set<string>, steps
   const steps = stepsBy(sessions, s.now)            // a session that works is no hang, though its lane is quiet
   const report = reportOf(s.table, tree, mtimeOf)
   return { lines: s.own[l.key] ?? [], log: s.log, now: s.now, table: s.table, tree, held: s.held, lock: s.lock, steps, report,
-    theirLock: !!s.pid && !tree.has(s.pid) && LANES.some(theirs), asleep: s.asleep }
+    theirLock: !!s.pid && !tree.has(s.pid) && LANES.some(theirs), asleep: s.asleep, yields: s.yields }
 }
 
 // The report file tests/run.sh tees a suite into (its tee is in the lane's tree, the path in its command): when it was
@@ -129,7 +131,7 @@ function running(lane: Lane, k: Look): Stuck[] {
 export const lifeOf = (s: Stuck, k: Look) => newest(lastAt(k.lines), s.step, s.stage === 'suite' ? k.report : null)
 
 // The lane's stage or session stuck now, null when none is: a session whose steps go on is not, nor one that only
-// waited for the Mac to wake
+// waited for the Mac to wake, nor a lane that holds for a ticket session's wait for the Mac
 export const stuckIn = (lane: Lane, k: Look): Stuck | null =>
-  running(lane, k).find((r) => stuck(k.now, r.since, lifeOf(r, k), r.usual, k.asleep)) ?? null
+  k.yields ? null : running(lane, k).find((r) => stuck(k.now, r.since, lifeOf(r, k), r.usual, k.asleep)) ?? null
 

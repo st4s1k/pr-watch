@@ -2,6 +2,7 @@
 // push, park): each step it took, in order, in w.steps; each queue.log line in w.said; what it answers from its fields,
 // which a test changes before the call. Everything goes well unless a test says otherwise.
 import { NO_RESET } from '../limitwait.ts'
+import { asked } from './mackit.mjs'
 
 export const FIX = '/w/pr-watch-work/fix'
 export const DEV = '/w/pr-watch-work/dev'
@@ -32,6 +33,8 @@ export function shipKit() {
     parked: true,                                    // the park's commit pushed
     at: {},                                          // the sha checked out in each folder
     noTree: false,                                   // the fix folder cannot be checked out
+    macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
+    macWaits: () => asked(w.macs),
     say: (line) => w.said.push(line),
     sleep: (s) => w.slept.push(s),
     session: async (task, label, opts = {}) => {

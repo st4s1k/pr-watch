@@ -6,7 +6,7 @@ import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
 import { inFlow, natural, type Node } from '../hooks/layout.ts'
 import { SHIPPING, STOPPED_BY_YOU, WITH_SHARES } from './fixtures.ts'
-import { board, blocks, find, findAll, fits, keyOf, labels, must, opened, said, stubs, TOOLS } from './kit.tsx'
+import { board, blocks, find, findAll, fits, keyOf, labels, must, opened, runs, said, stubs, TOOLS } from './kit.tsx'
 
 // The NOW card's lines under its title, as drawn, their trailing blanks left out
 const nowLines = (tree: Node) => inFlow(must(tree, 'now')).slice(1).map((l) => said(l).trimEnd())
@@ -124,4 +124,21 @@ test('a SETTINGS dropdown still opens over the board and saves its pick', async 
   await clock.advance(5000)
   const saved = calls.writes.filter(([p]) => p === TOOLS + '/state/sessions.json.tmp').at(-1)?.[1] || 'null'
   expect(JSON.parse(saved)?.['']?.build?.model).toBe('opus')
+})
+
+// The maintainer, 2026-10-21: "ticket flow never waits on the dev pipeline; the dev runners yield": a runner that holds for
+// a ticket session says so in its state, amber; one paused by you still says that
+test('NOW: a runner that holds for a ticket session says "holds: ABC-101 waits for the Mac"; paused by you wins; down wins', () => {
+  const WAIT = 'ABC-101 waits for the Mac'
+  const holding: BoardData = { ...WITH_SHARES, lane_pauses: {}, runner: { ...WITH_SHARES.runner, holds: WAIT },
+    bugs: { ...WITH_SHARES.bugs!, runner: { ...WITH_SHARES.bugs!.runner!, holds: WAIT } },
+    tools: { ...WITH_SHARES.tools!, runner: { ...WITH_SHARES.tools!.runner!, holds: WAIT } } }
+  expect(nowLines(board(holding, 140)).slice(0, 3).map((l) => l.replace(/\s+≈.*$/, ''))).toEqual([
+    '● runner        holds: ' + WAIT, '● bug runner    holds: ' + WAIT, '● tools runner  holds: ' + WAIT])
+  expect(runs(must(board(holding, 140), 'now-runner'))[0]?.[1]).toBe('warning')
+  const mine = { ...holding, lane_pauses: { bugs: '21:04' } }
+  expect(nowLines(board(mine, 140))[1]).toMatch(/^● bug runner {4}paused by you/)
+  const down = { ...holding, runner: { ...holding.runner, running: false } }
+  expect(nowLines(board(down, 140))[0]).toMatch(/^● runner {8}stopped/)
+  for (const cols of [60, 80, 140]) fits(board(holding, cols), cols)
 })

@@ -14,7 +14,9 @@ import { LEFT_BEFORE } from '../keep.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { planNote } from '../plan.ts'
+import { POLL } from '../macwait.ts'
 import { LOOK } from '../waits.ts'
+import { asked, WAITS } from './mackit.mjs'
 
 const STOP = '/s/STOP'
 const DEV = '/w/pr-watch-work/dev'
@@ -41,6 +43,8 @@ function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = 
     stopped: () => '',
     paused: () => false,
     red: () => null,
+    macs: [],                                        // the ticket sessions that wait for the Mac at each look (mackit.mjs)
+    macWaits: () => asked(w.macs),
     say: (line) => w.said.push(line),
     sleep: (s) => {
       w.slept += s
@@ -601,4 +605,15 @@ test('the groom after an add: a pass that applies one bug names it; one that onl
   const removed = world({ lane: 'bugs', items: ['Bug.', ''], sessions: [ready('b1')], inbox: ['dropped Old\tremove-old.txt'] })
   await buildLoop(removed, '')
   assert.ok(removed.steps.every((s) => !s.startsWith('groom') || s === 'groom Bugs'))
+})
+
+test('a ticket session waits for the Mac: no item starts until it ends, said once; none waits: it starts at once', async () => {
+  const w = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
+  w.macs = [[WAITS], [WAITS], []]
+  assert.equal(await buildLoop(w, ''), 'done')
+  assert.deepEqual(w.said.slice(0, 3), ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits', 'start: First.'])
+  const free = world({ items: ['First.', ''], sessions: [ready('sha1', 'First.')] })
+  assert.equal(await buildLoop(free, ''), 'done')
+  assert.deepEqual(free.said, ['start: First.', 'the queue is empty: done'])
+  assert.equal(w.slept - free.slept, 2 * POLL)       // the two looks of the hold, nothing else
 })

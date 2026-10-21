@@ -6,7 +6,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Bugs, Usage } from '../hooks/model.ts'
 import { bugRunner, planned } from '../hooks/reader/building.ts'
-import { lanes, notApplied, paused, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
+import { holds, lanes, notApplied, paused, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
 import { read } from '../hooks/reader/progress.ts'
@@ -277,4 +277,15 @@ test('Needs your answer says what the daily groom asks you, the question first a
     { list: 'bugs', title: 'Old bug', why: 'fixed in 37281a8' }] }
   expect(said({ queue: { next: [], count: 0, parked: [], flaky: [], groom } }, 'Needs your answer'))
     .toBe('Needs your answer\n  1. Drop item "Maybe shipped"? v1.89.0 has it?\n  2. Drop bug "Old bug"? Fixed in 37281a8.')
+})
+
+test('a runner holds for a ticket session until "goes on" or an item starts: its words, with no time', () => {
+  const log = ['2026-10-21 13:17   holds: ABC-101 waits for the Mac since 13:17', '2026-10-21 13:18   released v1.9.0']
+  expect(holds(log)).toBe('ABC-101 waits for the Mac')
+  expect(holds([...log, '2026-10-21 13:20   holds: ABC-101, ABC-202 wait for the Mac since 13:05'])).toBe('ABC-101, ABC-202 wait for the Mac')
+  expect(holds([...log, '2026-10-21 13:30   goes on: no ticket waits'])).toBe('')
+  expect(holds([...log, '2026-10-21 13:30 start: An item'])).toBe('')
+  expect(holds([])).toBe('')
+  const mixed = ['2026-10-21 13:17 [tools] ' + '  holds: ABC-101 waits for the Mac since 13:17', '2026-10-21 13:17   holds: ABC-202 waits for the Mac']
+  expect(holds(tagged(mixed, TOOLS))).toBe('ABC-101 waits for the Mac')      // each runner reads its own lines
 })

@@ -8,7 +8,9 @@ import { test } from './test.ts'
 import type { Building } from '../hooks/model.ts'
 import { flight, type FlightInput } from '../hooks/reader/flight.ts'
 import { gaveUp, hoursMinutes, unstuck, usually } from '../hooks/reader/hang.ts'
+import { lookOf, stuckIn } from '../hooks/reader/lanehang.ts'
 import { shipping } from '../hooks/reader/shipping.ts'
+import { LANES } from '../hooks/reader/watchlanes.ts'
 import { at, fakeIo } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)
@@ -97,4 +99,14 @@ test("the watchdog's unstuck line, for an hour; times in hours and minutes", () 
   expect(unstuck(log, 'the bug runner', new Date(2026, 9, 7, 12, 40))).toBe('')
   expect([hoursMinutes(232), hoursMinutes(240), hoursMinutes(9.6), usually(0.4), usually(4)])
     .toEqual(['3 h 52 min', '4 h', '9 min', 'usually under 1 min', 'usually 4 min'])
+})
+
+test('a lane past its time is stuck, unless the runners hold for a ticket session that waits for the Mac', () => {
+  const health = LANES.find((l) => l.key === 'health')!
+  const check = { pid: '700', ppid: '1', secs: 3600, command: 'python3 runner/health.py' }   // runs for an hour
+  const seen = { log: [], own: {}, table: [check], held: false, now: NOW, pid: '', lock: '', asleep: [] }
+  const look = (yields?: boolean) => lookOf(health, { ...seen, yields }, () => new Set(['700']), () => '')
+  expect(stuckIn(health, look())?.stage).toBe('health check')
+  expect(stuckIn(health, look(false))?.stage).toBe('health check')
+  expect(stuckIn(health, look(true))).toBeNull()
 })

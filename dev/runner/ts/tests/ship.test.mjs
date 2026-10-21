@@ -7,8 +7,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { docsFailing, fixPrompt, notParsing, ship } from '../ship.ts'
+import { POLL } from '../macwait.ts'
+import { WAITS } from './mackit.mjs'
 import { shipKit } from './shipkit.mjs'
 
+const held = (line) => /holds|goes on/.test(line)   // the hold's lines among a ship's
 const BUILT = 'built00aaa'
 const FIXED = 'fixed00bbb'
 
@@ -182,4 +185,26 @@ test('a fix cut off by the network gets no Opus retry (as the usage limit does n
   w.sessions = [{ offline: true, model: 'sonnet' }]
   assert.equal(await ship(w, BUILT), 'parked')
   assert.deepEqual(w.opts, [{ retry: false }])
+})
+
+test('a ticket session waits for the Mac: no check starts until it ends, a fix\'s re-check too', async () => {
+  const w = world()
+  w.macs = [[WAITS], [WAITS], []]
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.deepEqual(w.slept, [POLL, POLL])
+  assert.deepEqual(w.said.filter(held), ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits'])
+  assert.equal(w.steps[0], 'parse python a.py')
+  const fix = world({ 'a.py': 'BROKEN\n' })
+  fix.sessions = [{ result: `READY ${FIXED} fix` }]
+  fix.macs = [[], [WAITS], []]                         // the first check goes, the fix's re-check waits
+  assert.equal(await ship(fix, BUILT), 'shipped')
+  assert.deepEqual(fix.slept, [POLL])
+  assert.deepEqual(fix.steps.slice(0, 4), ['parse python a.py', `fix tree ${BUILT}`, 'session fix', 'parse python a.py'])
+  assert.deepEqual(fix.said.filter(held), ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits'])
+})
+
+test('no ticket session waits: the ship goes on at once, nothing said, nothing slept', async () => {
+  const w = world()
+  assert.equal(await ship(w, BUILT), 'shipped')
+  assert.deepEqual([w.said.filter(held), w.slept], [[], []])
 })

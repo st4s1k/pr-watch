@@ -73,6 +73,7 @@ export function watchWorld(given) {
     table: () => psLines(out(PS[0], PS.slice(1))),
     panes: (name) => out('tmux', ['list-panes', '-t', name, '-F', '#{pane_pid}']).split(/\s+/).filter(Boolean),
     held: () => waits.paused() || !!waits.red(),
+    macWaits: waits.macWaits,                       // the ticket sessions that wait for the Mac (macworld.mjs)
     steps: (answer) => readText(answer + '.live'),
     mtime,
     asleep: clocksSlept,

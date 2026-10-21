@@ -1,14 +1,16 @@
 // A release of main's head as the next version (it was run-queue.sh's release_cut): minor when CHANGELOG.md's
 // Unreleased section has an **Added**, else patch; nothing when it has no Unreleased section (a test-only fix: it
 // ships with the next release). bin/release.sh cuts it in ../pr-watch-work/release. A cut that fails because main moved
-// under it (a push from outside the ship lock, 2026-10-09) is cut again at main's new head. Pure: the runner's world
-// comes in as a ReleaseWorld, the real one in shipworld.mjs.
+// under it (a push from outside the ship lock, 2026-10-09) is cut again at main's new head. A ticket session that
+// waits for the Mac holds the cut (macwait.ts). Pure: the runner's world comes in as a ReleaseWorld, the real one in
+// shipworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
+import { holdWhile, type MacWaitWorld } from './macwait.ts'
 import { short } from './names.ts'
 
 export const RECUTS = 3                             // a cut that main moved under is cut again at most 3 times
 
-export type ReleaseWorld = {
+export type ReleaseWorld = MacWaitWorld & {
   fetch(): void                                     // git fetch origin in ../pr-watch, its SSH noise left out
   mainHead(): string                                // origin/main's sha
   newestTag(): string                               // the newest vX.Y.Z tag, '' when none
@@ -32,6 +34,8 @@ export function nextVersion(last: string, changelog: string): string {
 
 // main's head released as the next version; said in queue.log either way (a release that fails stops nothing)
 export function releaseCut(w: ReleaseWorld) {
+  holdWhile(w)                                      // a ticket session waits for the Mac: no cut starts (it runs under
+                                                    // the ship lock: the other runner's ship holds too)
   w.fetch()
   let head = w.mainHead()
   for (let again = 0; ; again++) {

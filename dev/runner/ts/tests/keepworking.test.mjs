@@ -29,7 +29,7 @@ function world(said, claudes) {
   const w = { charter: '', lane: '', pauses: '', held: '', guard: '{}', now: () => new Date(0),
     settings: () => settingsOf(said), answerFile: (l) => `/t/${l}.txt`, started: () => {},
     write: (p, t) => files.set(p, t), read: (p) => files.get(p) ?? '', usage: () => '$0', say: () => {},
-    sleep: () => {}, stopped: () => '', paused: () => false, came: () => false, red: () => null,
+    sleep: () => {}, stopped: () => '', paused: () => false, came: () => false, red: () => null, macWaits: () => [],
     claude: async (answer, label, args) => { claudes.push({ label, prompt: args[1] }); files.set(answer, 'READY a b\n') } }
   return w
 }

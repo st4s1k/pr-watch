@@ -1,8 +1,10 @@
 // The waits before a Claude session starts, and between two looks (they were runner/common.sh's ready and nap): not
 // while the maintainer paused the runners (state/PAUSED, the dev board's Pause), not while Stop now ends everything
 // (state/STOPPED, stop.ts; a step that holds a lock goes on: it finishes first), not while the health check is
-// red (runner/health.py; tmux pr-watch-health). Pure: the runner's world comes in as a WaitsWorld, the real one in
-// waitsworld.mjs.
+// red (runner/health.py; tmux pr-watch-health), not while a ticket session waits for the Mac (macwait.ts). Pure: the
+// runner's world comes in as a WaitsWorld, the real one in waitsworld.mjs.
+
+import { holds, POLL, type Hold, type MacWait } from './macwait.ts'
 
 export const LOOK = 30                              // seconds between two looks while a session may not start
 export const NAP = 120                              // seconds between two looks of a loop that runs until Stop
@@ -19,6 +21,7 @@ export type WaitsWorld = {
   paused(): boolean                                 // state/PAUSED
   came(file: string): boolean                       // that file is there ('': never)
   red(): string | null                              // the health check: null when green, else its "red: <why>"
+  macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac; null: no such word
   say(line: string): void                           // a queue.log line
   sleep(seconds: number): void
 }
@@ -38,15 +41,22 @@ export function whyNot(w: WaitsWorld, held: string) {
 }
 
 // Returns once a Claude session may start: true; false when <file> came first (a loop's STOP). Each new reason to wait
-// is said once, and "resumed" once it ends. <waitOnly>: the file ends a wait only, never a start that has none (a
-// session of an item that goes on when its runner's STOP came)
+// is said once, and "resumed" once it ends. A ticket session that waits for the Mac holds every start, looked at every
+// 10 s (macwait.ts), so this one change holds each item and each Claude session. <waitOnly>: the file ends a wait only,
+// never a start that has none (a session of an item that goes on when its runner's STOP came)
 export function ready(w: WaitsWorld, file: string, held: string, waitOnly = false): boolean {
   let said = ''
+  const h: Hold = { said: '' }
   for (;;) {
-    if (w.came(file) && (said || !waitOnly)) return false
+    if (w.came(file) && (said || h.said || !waitOnly)) return false
     const why = whyNot(w, held)
     if (!why) {
       if (said) w.say('resumed: nothing paused, the health check is green')
+      said = ''
+      if (holds(w, h)) {
+        w.sleep(POLL)
+        continue
+      }
       return true
     }
     if (why !== said) w.say(why)
@@ -55,7 +65,8 @@ export function ready(w: WaitsWorld, file: string, held: string, waitOnly = fals
   }
 }
 
-// Sleeps <seconds>, 30 s at a time; <file> ends it early (a loop's STOP, or state/STOPPED)
+// Sleeps <seconds>, 30 s at a time (a shorter nap, as long as it is); <file> ends it early (a loop's STOP, or
+// state/STOPPED)
 export function nap(w: Pick<WaitsWorld, 'came' | 'sleep'>, seconds: number, file: string) {
-  for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(file); n--) w.sleep(LOOK)
+  for (let n = Math.ceil(seconds / LOOK); n > 0 && !w.came(file); n--) w.sleep(Math.min(LOOK, seconds))
 }

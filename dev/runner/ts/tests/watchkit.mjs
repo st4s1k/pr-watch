@@ -4,6 +4,7 @@
 import { hm, ymdhm } from '../../../devboard/hooks/reader/clock.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { controlWorld } from './controlkit.mjs'
+import { asked } from './mackit.mjs'
 
 export const NOW = 1_800_000_000                    // seconds since 1970: the watchdog's clock
 const LINE_AT = (secondsAgo) => ymdhm(new Date((NOW - secondsAgo) * 1000))
@@ -20,9 +21,10 @@ export const proc = (pid, ppid, minutes, command) => ({ pid, ppid, secs: minutes
 // <results>: the doctors' ends, one a session ({ result, limited, limitWait }, or a function of the world); <stopAt>:
 // Stop at that look; <panes>: each tmux session's pane pids; <steps>: each session's <answer>.live text, by its answer
 // file; <tests>: false: the tests job is gone; <asleep>: the seconds the Mac's clocks slept since it started;
-// <claude>: the newest Claude transcript write, seconds (null: not read); <dark>: the Mac is in dark wake
+// <claude>: the newest Claude transcript write, seconds (null: not read); <dark>: the Mac is in dark wake; <macs>: the
+// ticket sessions that wait for the Mac at each look (mackit.mjs)
 export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], panes = {}, held = false, steps = {}, mtimes = {}, asleep = 0,
-  claude = null, dark = false, tests = true, alive = [], ...opts } = {}) {
+  claude = null, dark = false, tests = true, alive = [], macs = [], ...opts } = {}) {
   const w = controlWorld({ ...opts, alive: tests ? [...new Set([...alive, 'pr-watch-tests'])] : alive })   // tests: false: the tests job is gone
   return Object.assign(w, {
     logLines: lines, procs, results, codeNow: 'v1', looks: 0, tasks: [], prompts: [], napped: [], restarts: 0,
@@ -45,6 +47,7 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     table: () => w.procs,
     panes: (name) => panes[name] ?? [],
     held: () => held,
+    macWaits: () => asked(macs),
     steps: (answer) => steps[answer] ?? '',
     mtime: (path) => mtimes[path] ?? null,
     asleep: () => asleep,

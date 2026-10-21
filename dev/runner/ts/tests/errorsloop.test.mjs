@@ -19,6 +19,7 @@ function world({ batches = [TWO], result = 'READY triage', paused = false, red =
     stopped: () => stopped,
     paused: () => paused,
     red: () => red,
+    macWaits: () => [],
     take: () => (w.calls.push('take'), batches.shift() ?? '[]'),
     untake: (ids) => w.calls.push(['untake', ...ids].join(' ')),
     settle: (ids) => (w.calls.push(['settle', ...ids].join(' ')), '1 bug queued, 1 network'),

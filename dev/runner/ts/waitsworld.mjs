@@ -1,11 +1,13 @@
 // The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED, state/PAUSED and the runner's own
 // state/PAUSED-<lane> (f.pauses), the health check (runner/health.py), the clock, a loop's STOP file, the usage gate
-// and its idle mark. Its folders: world.mjs's folders(). The lock's world: lockworld.mjs.
+// and its idle mark, the ticket sessions that wait for the Mac (macworld.mjs). Its folders: world.mjs's folders(). The
+// lock's world: lockworld.mjs.
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { roomAt } from '../../devboard/hooks/reader/lanes.ts'
 import { pauseFile } from '../../devboard/hooks/reader/watchlanes.ts'
 import { askGate } from './gateask.mjs'
+import { macWaits } from './macworld.mjs'
 import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { pauseHere } from './pauseat.ts'
@@ -33,6 +35,7 @@ export function waitsWorld(f) {
       const ran = python(join(f.t, 'runner', 'health.py'), '--cached', '90')
       return ran.ok ? null : ran.out
     },
+    macWaits,                                       // the ticket sessions that wait for the Mac (macworld.mjs)
     say: sayer(f),
     sleep,
   }

@@ -107,8 +107,9 @@ def end(host, state_dir, at=None):
     since = (clock.parse_stamp(was["since"]) - DROP_BEFORE).strftime(clock.STAMP)
     errors_api.recovered_if(host, state_dir, lambda record: record.get("severity") != "critical"
                             and (record.get("lastSeen") or "") >= since and offline(record.get("message") or ""), at=at)
-    host.log(state_dir, f"went on: {names(was.get('waitingFor'))} answered again (paused since "
-                        f"{clock.when(was['since'], host.clock())})")
+    answered = f"{names(was.get('waitingFor'))} answered again"
+    host.log(state_dir, f"went on after the Mac woke: {answered}" if was.get("woke")
+             else f"went on: {answered} (paused since {clock.when(was['since'], host.clock())})")
     return was
 
 

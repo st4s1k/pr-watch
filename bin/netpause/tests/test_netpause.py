@@ -224,6 +224,41 @@ class NetPause(unittest.TestCase):
         self.assertFalse(api.due(kit.state_dir, now + timedelta(seconds=45)))
         self.assertTrue(api.due(kit.state_dir, now + timedelta(seconds=60)))
 
+    def test_a_pause_begun_just_before_the_mac_slept_is_young_when_it_wakes(self):
+        """Seen 2026-10-21: a drop 20 s before a 40 min sleep showed on wake as an outage, and ended a minute late."""
+        kit = self.kit()
+        slept = clock.parse_stamp(AT) + timedelta(minutes=40)
+        stamp = slept.strftime(clock.STAMP)
+        with clocks(AT, 1000):
+            self.offline(kit)
+        with clocks(stamp, 1003):                      # 40 min on the wall, 3 s awake
+            self.assertIsNone(api.shown(kit.state_dir, slept), "3 s old awake: nothing shows")
+            self.assertTrue(api.due(kit.state_dir, slept), "the check after a wake runs at once")
+            api.tried(kit, kit.state_dir, ["GitHub"], at=stamp)
+            self.assertFalse(api.due(kit.state_dir, slept + timedelta(seconds=4)))
+            for seconds in (5, 10, 60, 115):
+                self.assertTrue(api.due(kit.state_dir, slept + timedelta(seconds=seconds)), f"every 5 s: {seconds}")
+        with clocks((slept + timedelta(seconds=30)).strftime(clock.STAMP), 1033):
+            api.tried(kit, kit.state_dir, ["GitHub"], at=(slept + timedelta(seconds=30)).strftime(clock.STAMP))
+            self.assertIsNone(api.shown(kit.state_dir, slept + timedelta(seconds=30)), "33 s awake")
+        with clocks((slept + timedelta(seconds=125)).strftime(clock.STAMP), 1128):
+            late = slept + timedelta(seconds=125)
+            api.tried(kit, kit.state_dir, ["GitHub"], at=late.strftime(clock.STAMP))
+            self.assertFalse(api.due(kit.state_dir, late + timedelta(seconds=10)), "after 2 min: every 30 s again")
+            self.assertTrue(api.due(kit.state_dir, late + timedelta(seconds=30)))
+            self.assertIsNotNone(api.shown(kit.state_dir, late), "a minute awake, still failing: shown as before")
+
+    def test_green_after_a_short_pause_and_a_sleep_goes_on_without_the_wall_clock(self):
+        kit = self.kit()
+        slept = clock.parse_stamp(AT) + timedelta(minutes=40)
+        stamp = slept.strftime(clock.STAMP)
+        with clocks(AT, 1000):
+            self.offline(kit)
+        with clocks(stamp, 1003):
+            self.assertIsNotNone(api.tried(kit, kit.state_dir, [], at=stamp))
+        self.assertEqual(self.records(kit), [], "no record")
+        self.assertEqual(kit.lines[-1], "went on after the Mac woke: GitHub answered again")
+
     def test_a_review_counts_only_awake_unpaused_time(self):
         """The maintainer: "what if mac goes to sleep". The lid closed 2 h mid-pass, then 5 awake min paused."""
         kit = self.kit()

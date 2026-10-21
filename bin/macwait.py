@@ -1,0 +1,133 @@
+#!/usr/bin/python3
+"""A session that waits for the Mac (bin/buildwait.py) leaves a mark while it waits, so PR Watch's own test runs and the
+tools that start work hold for it: <state_dir>/macwait/<pid>.json {"pid", "since" (a stamp), "folder", "key" (the
+ticket key the folder names, or null)}. A mark whose process is gone counts as none.
+
+    macwait.py list [--json]     one line per live mark: "API-4817 waits for the Mac since 13:17 (pid 75681)"
+    macwait.py hold              returns once no mark is live, or after 20 min; says once who it waits for (tests/run.sh)
+
+Why: the maintainer, 2026-10-21: a ticket session waited 60 min on the dev pipeline's own test run, and nothing told
+that run to hold ("ticket work never waits on the dev pipeline").
+"""
+import contextlib
+import json
+import os
+import signal
+import sys
+import time
+
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ticketkey  # noqa: E402
+from core import clock, files  # noqa: E402
+
+FOLDER = "macwait"                                     # in the state folder
+POLL, LIMIT = 10, 1200                                 # s: how often a run looks, how long it holds at most
+
+
+def alive(pid):
+    try:
+        os.kill(int(pid), 0)
+        return True
+    except PermissionError:
+        return True
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def path(state_dir, pid):
+    return os.path.join(state_dir, FOLDER, f"{pid}.json")
+
+
+def key_of(folder):
+    """The ticket key a folder's path names (the last one), or None."""
+    found = ticketkey.KEY.findall(folder or "")
+    return found[-1] if found else None
+
+
+def leave(state_dir, pid, folder):
+    """Keeps the mark of process `pid`, waiting in `folder`."""
+    files.write_json(path(state_dir, pid), {"pid": pid, "since": clock.now(), "folder": folder, "key": key_of(folder)})
+
+
+def remove(state_dir, pid):
+    try:
+        os.remove(path(state_dir, pid))
+    except OSError:
+        pass
+
+
+@contextlib.contextmanager
+def waiting(state_dir, pid, folder):
+    """The mark is there inside the block and gone after it: done, given up, an error or SIGTERM (which ends the
+    process as an exit, so this block's cleanup runs)."""
+    def stop(number, frame):
+        raise SystemExit(128 + number)
+    before = signal.signal(signal.SIGTERM, stop)
+    leave(state_dir, pid, folder)
+    try:
+        yield
+    finally:
+        remove(state_dir, pid)
+        signal.signal(signal.SIGTERM, before)
+
+
+def live(state_dir):
+    """The marks of processes that still run, oldest first; a dead one's file is left alone."""
+    folder = os.path.join(state_dir, FOLDER)
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return []
+    marks = [files.read_json(os.path.join(folder, name)) for name in names if name.endswith(".json")]
+    return sorted((mark for mark in marks if alive(mark.get("pid"))), key=lambda mark: mark.get("since") or "")
+
+
+def line(mark):
+    at = clock.parse_stamp(mark["since"]).astimezone().strftime("%H:%M") if mark.get("since") else "?"
+    return f"{who(mark)} waits for the Mac since {at} (pid {mark.get('pid')})"
+
+
+def who(mark):
+    return mark.get("key") or os.path.basename((mark.get("folder") or "").rstrip("/")) or "a session"
+
+
+def hold(state_dir, say=print, sleep=time.sleep, now=lambda: time.clock_gettime(time.CLOCK_MONOTONIC)):
+    """Returns once no mark is live, or after LIMIT s (the run then goes on); says once who it waits for. True when no
+    mark was left."""
+    start, said = now(), False
+    while True:
+        marks = live(state_dir)
+        if not marks:
+            return True
+        if not said:
+            say(f"waiting: a ticket session waits for the Mac ({', '.join(who(mark) for mark in marks)})")
+            said = True
+        if now() - start >= LIMIT:
+            return False
+        sleep(POLL)
+
+
+def main(argv):
+    if not argv or argv[0] not in ("list", "hold") or set(argv[1:]) - {"--json"}:
+        print(__doc__)
+        return 2
+    import prwatch
+    try:
+        state_dir = prwatch.load()["state_dir"]
+    except (OSError, KeyError, SystemExit):            # no config here: nothing waits
+        return 0 if argv[0] == "hold" else 2
+    if argv[0] == "hold":
+        hold(state_dir)
+        return 0
+    marks = live(state_dir)
+    if "--json" in argv:
+        print(json.dumps(marks))
+    else:
+        for mark in marks:
+            print(line(mark))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

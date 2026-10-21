@@ -2,16 +2,24 @@
 waits for one with bin/buildwait.py, which never counts itself or its caller. Errors / the maintainer, 2026-10-19: the
 lock's heartbeat saw only Maven, and a session's own `while pgrep -f plexus.classworlds` loop matched its own shell and
 waited 40 min for no build. No sandbox: the ps listing is given."""
+import json
 import os
+import shutil
+import signal
+import subprocess
 import sys
+import tempfile
+import time
 import unittest
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
-sys.path.insert(0, os.path.join(REPO, "bin"))
+BIN = os.path.join(REPO, "bin")
+sys.path.insert(0, BIN)
 import buildprocs  # noqa: E402
 import buildwait  # noqa: E402
+import macwait  # noqa: E402
 
 ME = os.getpid()
 GRADLE = "/usr/bin/java -Xmx64m -cp gradle-launcher-8.5.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.5"
@@ -104,6 +112,128 @@ class Load(unittest.TestCase):
 
     def test_a_load_at_the_limit_or_below_does_not_wait(self):
         self.assertEqual(self.wait([16.0]), ((True, "no build running"), 0))
+
+
+class Sleep(unittest.TestCase):
+    def test_the_limit_counts_the_time_the_mac_slept(self):
+        """2026-10-21: time.monotonic stood still for 43 min of sleep, and a 60 min wait counted 19."""
+        asleep = time.clock_gettime(time.CLOCK_MONOTONIC) - time.monotonic()
+        self.assertGreaterEqual(asleep, 0)
+        wall = [0.0]
+
+        def sleep(seconds):
+            wall[0] += seconds + (2400 if wall[0] == 10 else 0)       # the Mac sleeps 40 min in the second poll
+        with mock.patch.object(buildwait, "listing", return_value=listing((4711, 1, GRADLE))), \
+                mock.patch.object(buildwait.time, "clock_gettime", side_effect=lambda which: wall[0]):
+            (ok, said) = buildwait.wait(limit=1200, poll=10, sleep=sleep, me=ME, load=lambda: 0.5, cores=8)
+        self.assertFalse(ok)
+        self.assertLess(wall[0], 2500)
+        self.assertTrue(said.startswith("a build still runs after 1200 s"), said)
+
+
+class Marks(unittest.TestCase):
+    def setUp(self):
+        self.state = tempfile.mkdtemp(prefix="pr-watch-macwait-")
+        self.addCleanup(shutil.rmtree, self.state, True)
+        self.folder = "/w/tickets/API-4817/fix"
+
+    def test_the_mark_is_there_while_it_waits_and_gone_after_the_block(self):
+        with macwait.waiting(self.state, os.getpid(), self.folder):
+            marks = macwait.live(self.state)
+            self.assertEqual([(m["pid"], m["folder"], m["key"]) for m in marks], [(os.getpid(), self.folder, "API-4817")])
+            self.assertTrue(marks[0]["since"])
+        self.assertEqual(macwait.live(self.state), [])
+        self.assertFalse(os.path.exists(macwait.path(self.state, os.getpid())))
+
+    def test_the_mark_is_gone_after_an_error_in_the_block(self):
+        with self.assertRaises(RuntimeError):
+            with macwait.waiting(self.state, os.getpid(), self.folder):
+                raise RuntimeError
+        self.assertEqual(macwait.live(self.state), [])
+
+    def test_a_folder_that_names_no_ticket_has_no_key(self):
+        macwait.leave(self.state, os.getpid(), "/w/pr-watch")
+        self.assertIsNone(macwait.live(self.state)[0]["key"])
+
+    def test_a_dead_pids_mark_is_not_listed(self):
+        dead = subprocess.Popen(["/usr/bin/true"])
+        dead.wait()
+        macwait.leave(self.state, dead.pid, self.folder)
+        self.assertEqual(macwait.live(self.state), [])
+
+    def test_a_term_signal_removes_the_mark(self):
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import macwait; "
+                "ctx = macwait.waiting(sys.argv[2], __import__('os').getpid(), sys.argv[3]); ctx.__enter__(); "
+                "print('up', flush=True); time.sleep(60)")
+        child = subprocess.Popen([sys.executable, "-c", code, os.path.join(REPO, "bin"), self.state, self.folder],
+                                 stdout=subprocess.PIPE, text=True)
+        self.addCleanup(child.kill)
+        self.assertEqual(child.stdout.readline().strip(), "up")
+        self.assertEqual([m["pid"] for m in macwait.live(self.state)], [child.pid])
+        child.send_signal(signal.SIGTERM)
+        child.wait(timeout=10)
+        self.assertEqual(macwait.live(self.state), [])
+
+    def test_a_line_names_the_ticket_the_time_and_the_pid(self):
+        text = macwait.line({"pid": 75681, "since": "2026-10-21T13:17:24Z", "folder": self.folder, "key": "API-4817"})
+        self.assertRegex(text, r"^API-4817 waits for the Mac since \d\d:\d\d \(pid 75681\)$")
+
+
+class Hold(unittest.TestCase):
+    def setUp(self):
+        self.state = tempfile.mkdtemp(prefix="pr-watch-macwait-")
+        self.addCleanup(shutil.rmtree, self.state, True)
+        macwait.leave(self.state, os.getpid(), "/w/tickets/API-4817/fix")
+
+    def hold(self, free_after=None):
+        clock, said = {"now": 0}, []
+
+        def sleep(seconds):
+            clock["now"] += seconds
+            if free_after is not None and clock["now"] >= free_after:
+                macwait.remove(self.state, os.getpid())
+        done = macwait.hold(self.state, say=said.append, sleep=sleep, now=lambda: clock["now"])
+        return done, said, clock["now"]
+
+    def test_a_run_holds_while_a_mark_is_live_and_starts_when_it_goes(self):
+        done, said, spent = self.hold(free_after=50)
+        self.assertEqual((done, spent), (True, 50))
+        self.assertEqual(said, ["waiting: a ticket session waits for the Mac (API-4817)"])
+
+    def test_a_run_holds_at_most_twenty_minutes(self):
+        done, said, spent = self.hold()
+        self.assertEqual((done, spent, len(said)), (False, 1200, 1))
+
+    def test_no_mark_means_no_wait_and_no_word(self):
+        macwait.remove(self.state, os.getpid())
+        self.assertEqual(self.hold(), (True, [], 0))
+
+
+class Ctl(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="pr-watch-macwait-home-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.state = os.path.join(self.home, "state")
+        os.makedirs(self.state)
+        config = os.path.join(self.home, "config.json")
+        with open(config, "w") as out:
+            json.dump({"state_dir": self.state, "repos": []}, out)
+        self.env = dict(os.environ, HOME=self.home, PR_WATCH_CONFIG=config, PYTHONDONTWRITEBYTECODE="1")
+
+    def ctl(self, *args):
+        return subprocess.run([os.path.join(BIN, "pr-watch-ctl.sh"), *args], env=self.env, capture_output=True, text=True, timeout=60)
+
+    def test_mac_waits_prints_one_line_per_live_mark_and_nothing_when_none(self):
+        self.assertEqual(self.ctl("mac-waits").stdout, "")
+        macwait.leave(self.state, os.getpid(), "/w/tickets/API-4817/fix")
+        said = self.ctl("mac-waits").stdout.splitlines()
+        self.assertEqual(len(said), 1)
+        self.assertRegex(said[0], rf"^API-4817 waits for the Mac since \d\d:\d\d \(pid {os.getpid()}\)$")
+        self.assertEqual([m["key"] for m in json.loads(self.ctl("mac-waits", "--json").stdout)], ["API-4817"])
+
+    def test_the_test_runner_holds_for_the_sandboxs_marks_not_the_real_ones(self):
+        run = open(os.path.join(REPO, "tests", "run.sh")).read()
+        self.assertLess(run.index("macwait.py hold"), run.index('echo "== safety"'))
 
 
 class Heartbeat(unittest.TestCase):

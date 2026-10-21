@@ -2,7 +2,8 @@
     GET /api/usage   {"ok", "read" (the switch), "lines" (what to say, the first one the lead: PR Watch's share, then the
                      plan's head), "kinds" (a row per kind of session: label, facts, share), "failed" (why the plan
                      cannot be read, else None), "spend", "limits" (the settings as limitsview.of() has them), "head"
-                     (PR Watch's use against its limits), "waits" (what holds it now, else "")}"""
+                     (PR Watch's use against its limits), "waits" (what holds it now, else ""), "chart" (the week's and the day's
+                     lines, chart.build(), else None)}"""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
@@ -17,7 +18,7 @@ def answer(host, state_dir):
     found = reading.current(host, state_dir, now, passes)
     usage = limits.settings(config.get("usage") or {})
     base = {"ok": True, "read": found is not None, "lines": [], "kinds": [], "failed": None, "spend": words.SPEND,
-            "limits": limitsview.of(usage), "head": "", "waits": ""}
+            "limits": limitsview.of(usage), "head": "", "waits": "", "chart": None}
     if found is None:
         return dict(base, lines=words.off_lines(share.by_kind(passes, times.stamp(now - share.LENGTHS["week"]))))
     if "failed" in found:
@@ -30,7 +31,8 @@ def answer(host, state_dir):
     rows = share.by_kind(passes, times.stamp(starts["week"]))
     return dict(base, limits=limitsview.of(usage, limitsview.line_now(usage, found, now)),
                 lines=[line for line in lines if line], kinds=[words.kind_row(row, per_point["week"]) for row in rows],
-                head=limitsview.head(usage, found, passes, per_point, now), waits=limitsview.waits(state_dir, now))
+                head=limitsview.head(usage, found, passes, per_point, now), waits=limitsview.waits(state_dir, now),
+                chart=limitsview.drawn(config, usage, found, passes, per_point, shares["week"], now))
 
 
 def table(host):

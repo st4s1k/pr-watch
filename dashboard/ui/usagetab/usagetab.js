@@ -4,7 +4,7 @@
 // kind of session (passes, model, share) and the way to the model per review. With the read off it shows only what
 // PR Watch used this week on this Mac, in two lines. limits(): the grid "PR Watch may use" / "Stop PR Watch when I'm
 // at" and the resume row, drawn with the form from the config and greyed while the read is off. esc: common.js,
-// dropdown: ui/dropdown/.
+// dropdown: ui/dropdown/; the chart under the head is ui/usagechart/.
 const usageTab = (() => {
   const FIELDS = [
     ["usage.read", "Read my plan's usage from Anthropic", "checkbox", "With your Claude Code login on this Mac, the numbers /usage shows; read only, nothing sent anywhere else, only the numbers kept here.", "usage"],
@@ -68,10 +68,10 @@ const usageTab = (() => {
     if (limits.resumeAt != null) section.querySelector("#uresumeAt").textContent = `${limits.resumeAt} %`;
   }
 
-  function html({read, lines, kinds, failed, spend, head, waits}) {
+  function html({read, lines, kinds, failed, spend, head, waits, chart}) {
     const said = failed ? `<div class="big warn">${esc(failed)}</div>` : "", lead = read ? "big" : "big off";
     return `<div class="ufig">${said}${(lines || []).map((line, at) => `<div class="${at || failed ? "small" : lead}">${esc(line)}</div>`).join("")}`
-      + (head ? `<div class="small">${esc(head)}</div>` : "") + (waits ? `<div class="small warn">${esc(waits)}</div>` : "") + `</div>`
+      + (head ? `<div class="small">${esc(head)}</div>` : "") + (waits ? `<div class="small warn">${esc(waits)}</div>` : "") + `</div>` + (chart ? '<div class="uchartwrap"></div>' : "")
       + ((kinds || []).length ? `<div class="ufig"><table class="ukinds">${kinds.map(row => `<tr><td>${esc(row.label)}</td>`
         + `<td class="m">${esc(row.facts)}</td><td class="r">${esc(row.share)}</td></tr>`).join("")}</table>`
         + `<div class="small">${esc(spend)} · <a class="linkbtn" href="#settings/auto_review.models.full.model">Model per review ›</a></div></div>` : "");
@@ -95,7 +95,10 @@ const usageTab = (() => {
     section.querySelector(".secsub").after(box);
     wire(section);
     const answer = await api.get("/api/usage");
-    if (box.isConnected && answer.ok) { spec.draw(box, answer); fill(section, answer); }
+    if (box.isConnected && answer.ok) {
+      spec.draw(box, answer); fill(section, answer);
+      if (answer.chart) usageChart.wire(box.querySelector(".uchartwrap"), answer.chart);   // ui/usagechart/
+    }
   }
   return {FIELDS, limits, mount};
 })();

@@ -40,6 +40,19 @@ def average(rows, kind):
     return sum(row["units"] for row in chosen) / passes if passes else 0.0
 
 
+def average_all(rows):
+    """Units of one average pass of any kind in the last 7 days (share.by_kind rows); 0 when none ran."""
+    passes = sum(row["passes"] for row in rows)
+    return sum(row["units"] for row in rows) / passes if passes else 0.0
+
+
+def owed_units(config, rows):
+    """What the passes that run now are still expected to cost, in units: each one's kind's average less its units so
+    far, never under 0."""
+    return sum(max(0.0, average(rows, record.get("kind")) - share.units_of(path, record["startedAt"]))
+               for record, path in share.open_passes(config))
+
+
 def periods(host, config, state_dir, now, kind):
     """{"week": Period, "window": Period} for the periods whose units a % costs are learned; None while the read is
     off or has no reading."""
@@ -48,9 +61,7 @@ def periods(host, config, state_dir, now, kind):
     if found is None or "failed" in found:
         return None
     rows = share.by_kind(passes, times.stamp(now - share.LENGTHS["week"]))
-    running = [(average(rows, record.get("kind")) - share.units_of(path, record["startedAt"])) for record, path
-               in share.open_passes(config)]
-    owed, one = sum(max(0.0, left) for left in running), average(rows, kind)
+    owed, one = owed_units(config, rows), average(rows, kind)
     learned, found_periods = share.learned(state_dir), {}
     for name in share.LENGTHS:
         per_point, start = learned[name], share.period_start(found, name)

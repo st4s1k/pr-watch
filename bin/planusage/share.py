@@ -92,6 +92,14 @@ def used(passes, since):
     return found
 
 
+def average_minutes(passes, since):
+    """How long a pass of PR Watch's took in the last 7 days, in minutes: the mean of its ended ones since `since` (a
+    stamp); None with none."""
+    spans = [(times.moment(row["endedAt"]) - times.moment(row["startedAt"])).total_seconds() / 60
+             for row, _ in passes if row.get("endedAt") and row.get("startedAt") and row["endedAt"] >= since]
+    return sum(spans) / len(spans) if spans else None
+
+
 def units_of(path, since):
     """The units of the log at `path` from `since` (a stamp) on."""
     return sessionfile.units_since([path], since)

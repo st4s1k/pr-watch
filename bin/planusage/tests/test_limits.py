@@ -181,6 +181,17 @@ class Held(Scene):
         kit = self.scene(passes=[("a", "full", 4.9, 0)], config={"week": "5", "window": ""})
         self.assertEqual(self.held(kit)["limit"], "week budget")
 
+    def test_the_tab_gives_the_chart_once_there_are_two_points_and_a_budget(self):
+        kit = self.scene(passes=[("a", "full", 2.0, 0)], config={"week": 20})
+        asked = lambda: kit.routes()["GET", "/api/usage"]({}, kit.state_dir)[1]["chart"]  # noqa: E731
+        self.assertIsNone(asked(), "no point yet")
+        for _ in range(3):
+            kit.fire("check", kit.config(), kit.state_dir, kit.clock.stamp())
+            kit.clock.move(minutes=15)
+        drawn = asked()
+        self.assertEqual((drawn["week"]["name"], drawn["day"]["name"]), ("Week", "Day"))
+        self.assertEqual(drawn["week"]["now"][1], 2.0)
+
     def test_a_gap_not_set_is_the_default_of_the_budget(self):
         kit = self.scene(config={"week": 20})
         shown = kit.routes()["GET", "/api/usage"]({}, kit.state_dir)[1]["limits"]

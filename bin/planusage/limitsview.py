@@ -5,7 +5,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
-from planusage import hold, limits, share, times, words  # noqa: E402
+from planusage import chart, hold, limits, series, share, times, words  # noqa: E402
 
 KEYS = ("week", "window", "stop_week", "stop_window", "resume", "gap")
 SHARES = (5, 10, 20, 30, 50)                           # what PR Watch may use of the week or the window, in %
@@ -50,3 +50,16 @@ def waits(state_dir, now):
     held = [one for one in files.read_json(os.path.join(state_dir, hold.WAITS)).values()
             if times.moment(one["until"]) > now]
     return words.waits(min(held, key=lambda one: one["until"]), now) if held else ""
+
+
+def drawn(config, usage, found, passes, per_point, use, now):
+    """The chart's numbers (chart.build()): the week and the day, None while there is no week budget, no reading of the
+    week's use or no pace yet."""
+    if usage.get("week") is None or not per_point["week"] or use is None:
+        return None
+    last7 = times.stamp(now - share.LENGTHS["week"])
+    rows = share.by_kind(passes, last7)
+    state_dir = config["state_dir"]
+    return chart.build(usage, found, series.read(state_dir), now, use, hold.average_all(rows) / per_point["week"],
+                       share.average_minutes(passes, last7), hold.owed_units(config, rows) / per_point["week"],
+                       bool(files.read_json(os.path.join(state_dir, hold.HELD)).get("week")))

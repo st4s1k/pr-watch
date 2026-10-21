@@ -10236,6 +10236,38 @@ class Pages(unittest.TestCase):
                          "My PRs' sentence")
         self.assertEqual(page.errors(), [])
 
+    def test_usage_chart_draws_week_and_day(self):
+        """Settings › Usage's chart (ui/usagechart/, numbers from bin/planusage/chart.py): the week with its budget line,
+        the use so far with its dot, the zig-zag, a ring where passes pause and the red line with its time where the week
+        runs out; the dropdown's Day shows the hours and its words; two times that would touch go on two rows."""
+        from planusage import chart, times
+        now = datetime(2026, 10, 6, 10, 0, tzinfo=timezone.utc)
+        series = [(times.stamp(now - timedelta(minutes=15 * n)), 2.0 * (4 - n / 4)) for n in range(16, 0, -1)]
+        drawn = chart.build({"week": 20, "resume": False, "gap": None}, {"week_reset": "2026-10-08T08:00:00+00:00"}, series,
+                            now, 8.0, 0.2, 12.0, 0.0, False)
+        page = self.page()
+        page.js(f"window.fixture = {json.dumps(drawn)}; (box => {{ box.id = 'chartBox'; document.body.append(box);"
+                " usageChart.wire(box, fixture); })(document.createElement('div')); 0")
+        count = lambda selector: page.js(f"document.querySelectorAll({json.dumps('#chartBox ' + selector)}).length")  # noqa: E731
+        self.assertEqual(count("svg.uchart"), 1)
+        self.assertEqual(page.js("document.querySelector('#chartBox .ddbox').textContent"), "Week")
+        self.assertEqual(count('polyline[stroke="var(--amber)"]'), 1, "the budget line")
+        self.assertEqual(count("circle[fill='var(--green)']"), 1, "the dot of now")
+        self.assertEqual(count("circle[fill='none']") > 0, True, "a ring where passes pause")
+        self.assertIn("budget", page.js("document.querySelector('#chartBox svg').textContent"))
+        self.assertRegex(page.js("document.querySelector('#chartBox .small.out').textContent"), r"^runs out · .* at its usual pace, 2 % an hour")
+        self.assertEqual(count('line[stroke="var(--red)"]'), 1, "the red line where the week runs out")
+        page.js("(box => { box.value = 'day'; box.dispatchEvent(new Event('input', {bubbles: true})); })(document.querySelector('#chartBox .ddbox'))")
+        self.assertEqual(page.js("[...document.querySelectorAll('#chartBox svg text')].map(t => t.textContent).filter(t => /^\\d\\d$/.test(t))"),
+                         ["00", "03", "06", "09", "12", "15", "18", "21"], "the Day's hours")
+        self.assertIn("next pass", page.js("document.getElementById('chartBox').textContent"))
+        rows = page.js("(() => { const view = {name: 'Week', ymin: 0, ymax: 20, yticks: [0, 20], xticks: [], budget: [], used: [], resume: null,"
+                       " zig: null, now: null, rings: [], out: {x: 50, time: 'Fri 12:50'}, catch: {x: 52, y: 5, time: 'Fri 13:10'}, texts: []};"
+                       " const box = document.createElement('div'); box.innerHTML = usageChart.html({week: view, day: view});"
+                       " return [...box.querySelectorAll('svg text')].filter(t => /^Fri/.test(t.textContent)).map(t => t.getAttribute('y')); })()")
+        self.assertEqual(len(set(rows)), 2, "two times that touch: the later one a row up")
+        self.assertEqual(page.errors(), [])
+
     def test_review_now_waits_for_the_usage_limit_with_copy_as_prompt(self):
         """bin/reviews/usagehold.py: a pass a Usage tab limit holds says which limit and until when, on its card's
         stage line, Review now's answer, its Review queue row and its My PRs sentence; the card and the row offer Copy

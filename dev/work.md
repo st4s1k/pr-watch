@@ -10,22 +10,10 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **queue.log's "M units since" counts every Claude session on the Mac, not the session it is printed for.** *(S · bug)*
-   The maintainer, 2026-10-21 (research note dev/notes/api-credits.md). Seen: "build session: READY 33651cf… · 8.41 M units since 2026-10-20T21:31:39Z (584 replies)" while that build's own transcripts (usage/buildcost.py) say 2.82 M; "READY 2ce0bcc… · 1.64 M" against 0.36 M. That is 3 to 4.6 times too high. Cause: `usage.py --since` sums every log under the Claude projects folder from that time on, with no end and no session filter, so the other runners' sessions running at the same time are in it.
-   What you'll see: queue.log's cost per session is that session's own, by its session id, and it matches what usage/buildcost.py and the dev board show for the same build.
-   Expected:
-   - The per-session cost counts only that session's own replies: its transcript and its agents' logs (<sid>.jsonl and <sid>/**/*.jsonl in the clone's Claude project folder), in usage.py's units, from the session id the runner already has (the .sid file). Not by time.
-   - Every reader of the figure is named in the fix: runner/ts/session.ts (w.usage(since) and the queue.log line), the world's usage call (runner/ts/world.mjs), usage/usage.py `--since` (keep it for "all use since", say so in its help), usage/buildcost.py and the dev board's readers (reader/cost.ts, reader/buildcosts.ts, reader/owncost.ts) already read own transcripts: check and say so in the commit; the usage gate's per-build budget reads buildcosts.ts, not this line, so it is already right.
-   - Update the comments that call the old figure wrong (buildcosts.ts, owncost.ts, buildcost.py) so they point at the new one; dev/notes/api-credits.md's remark that queue.log is 4 times too high is dropped once fixed.
-   Tests: runner/ts/tests/: two sessions overlapping in time, each with its own replies in its own log; each one's printed cost is its own sum, not the two together; a session with agent logs counts them; a session with no log prints 0, not the Mac's total.
-   Docs and tour: dev/README.md (what queue.log's cost means); no tour stop (the dev tools, not the app).
-   Files: runner/ts/session.ts, runner/ts/world.mjs, usage/usage.py, usage/buildcost.py, devboard/hooks/reader/buildcosts.ts, devboard/hooks/reader/owncost.ts, runner/ts/tests/.
-   Queued: 2026-10-21 12:26
-
-2. **The items already in PR Watch's WORK.md (Queue, Bugs) get their "Queued:" line once, from git, so the 3-day jump counts them too.** *(S · behaviour)*
+1. **The items already in PR Watch's WORK.md (Queue, Bugs) get their "Queued:" line once, from git, so the 3-day jump counts them too.** *(S · behaviour)*
    The maintainer, 2026-10-21 (the turns item, "Items already queued get their stamp once, from git"): inbox-apply.py stamps only new items, so those already in WORK.md have none and never jump. Step: for each item without a "Queued:" line, `git log --reverse -S"<title without its final .>" --format=%cI -- WORK.md`, the first line as local "YYYY-MM-DD HH:MM", added as the item's last line ("   Queued: …"); not found: no stamp. Idempotent; run from a worktree at fresh main, as one commit "WORK.md: Queued stamps from git, once" that a clash with the feature runner's queue commits drops and redoes; the script deleted after.
    Queued: 2026-10-21 12:42
-3. **usage.py's series gives PR Watch's use and your sessions' as a course over the week, like the builds', so the board can say each one's use today and on any day.** *(S · feature)*
+2. **usage.py's series gives PR Watch's use and your sessions' as a course over the week, like the builds', so the board can say each one's use today and on any day.** *(S · feature)*
    The maintainer, 2026-10-21: "I want to know the build, my sessions, and pr watch and their rate of usage a day, and this week", then "record them". Today `usage/usage.py` series() gives "builds" as a course every 15 minutes, but "prwatch" only as one number for the week (builds.share), so today's split between your sessions and PR Watch, and a past day's, cannot be read. builds.parts(rows, ROOT, ids) already splits the rows into the runners' and PR Watch's.
    Expected: series() gives "prwatch" as a course at the same x as "points" and "builds" (course(theirs, share, begin, now)), and the week total stays readable as its last point; your sessions are the week less builds less PR Watch at each point. Nothing new on disk: it is read from the same rows and cached in usage-cache.json as now. devboard/hooks/reader/usage.ts and model.ts (WeekSeries) read the course, and every reader of the old number (components/Budget.tsx shareParts) takes the last point.
    Tests: a made-up week with PR Watch rows on Mon and Tue gives a course that is flat on Wed and whose last point equals the old total; the board's reader takes both the course and an older number.
@@ -35,28 +23,28 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-21: "record them".
    Queued: 2026-10-21 00:51
 
-4. **NOW's Pause and Session sit right after each runner's %, last on the row, not at the card's right edge.** *(S · polish)*
+3. **NOW's Pause and Session sit right after each runner's %, last on the row, not at the card's right edge.** *(S · polish)*
    The maintainer, 2026-10-20, on the Runners card's NOW (devboard/hooks/components/Runners.tsx, its Now): "pause and session would be nice to align to the left", then "I meant aligned to the left, but next to the percent, let those buttons be last elements of that row". Mockup R: dev/mockups/settings-sep/settings-sep2.png.
    Expected: each runner row reads "● name   status   N %  [ Pause ] [ Session ]", the buttons two spaces after the % column, the same column on every row; the gap that pushed them to the right edge goes. "others" and the watchdog line keep no buttons. The title line's [ Pause ] [ Stop ] stay at the top right.
    Tests: a runner row's [ Pause ] starts two columns after its "%"; every runner row's buttons start in the same column; clicks still pause and open the session.
    Confirmed: the maintainer, 2026-10-20: "yes on the runners pause/session".
    Queued: 2026-10-21 00:51
 
-5. **The board's SETTINGS card draws each runner in its own thin box, each value with its name, workflows and cloud as rows under a dotted line.** *(S · polish)*
+4. **The board's SETTINGS card draws each runner in its own thin box, each value with its name, workflows and cloud as rows under a dotted line.** *(S · polish)*
    The maintainer, 2026-10-20, on the SETTINGS card (devboard/hooks/components/SessionSettings.tsx, one table since aa903a2): "I don't like this layout, no clear separations"; on mockups A/B/C "I like B too, visually, but it can be better, columns are unclear"; on B1/B2/B3 "caps doesn't look good and it isn't centered in the cell, what if we put workflows and cloud in the same column and same color as plan and build"; then "E3". Mockup E3: dev/mockups/settings-sep/settings-sep3.png.
    Expected, per runner: a thin box (the board's inner-box colour) with the runner's name bold in its colour on the top border, then " · builds · fixes · …" in grey. Inside, no column heads: "plan" and "build" in yellow in a label column wide enough for "workflows", then grey "model" before the model ▾ and grey "effort" before the effort ▾ (its words as today, "by size: S medium, else high ▾"), the effort lined up on both lines. Then a dotted rule (┄, faint) across the box, then "workflows" and "cloud", each its own line, yellow in the same label column, its switch (○ off grey, ● on green) where the model stands. One empty line between boxes. No capital headings left in the card but its title. Within 80 columns (memory sidebar-narrow); the under-79 stacked fallback keeps its rule.
    Tests: each runner has its own box with its name on the top border; no MODEL/EFFORT/WORKFLOWS/CLOUD heads; plan and build lines carry "model" and "effort" with the effort in one column; workflows and cloud are yellow labeled rows after a ┄ line, and a press still flips them; the widest line fits 80 columns.
    Confirmed: the maintainer, 2026-10-20: "E3".
    Queued: 2026-10-21 00:51
 
-6. **Every cut line on the dev board shows its whole text on hover, as a queue item does; Notifications cut too.** *(M · behaviour)*
+5. **Every cut line on the dev board shows its whole text on hover, as a queue item does; Notifications cut too.** *(M · behaviour)*
    The maintainer, 2026-10-20, with five screenshots: "hovering here doesn't show full text" on the Queue's building row, In flight's title (both lanes), Released's lines and Errors' lines with their "→ bug queued:" lines; then "I think notifications should use the same hover behavior instead of showing full text always". Today only a queue's item rows do it (devboard/hooks/queuehit.tsx, { hoverAt: <title> }, view.hovers; the maintainer, 2026-10-19: "I want to see the full text on hover for an item in the queue").
    Expected: one shared hover, not a copy per card: any line the board cuts with … is drawn whole under the pointer, one row per line it takes, kept while the pointer is on any of them, as the queue's item rows do today. That covers the Queue's building row, In flight's title, Released's lines, Errors' lines and their bug lines, and Notifications, which now cut each line to one row like the others and show the whole text on hover. Lines that fit stay as they are.
    Tests: each of those cards draws a cut line whole while the pointer is on it and cut again when it leaves; Notifications draws a long line cut with …; a queue item still works as before. Files stay ≤300 lines (memory clean-code-owner).
    Confirmed: the maintainer's words above.
    Queued: 2026-10-21 00:51
 
-7. **A day on the week chart lights up on hover, and a click opens the Day view on that day, with its hours split by who; ‹ › walk the days.** *(M · feature)*
+6. **A day on the week chart lights up on hover, and a click opens the Day view on that day, with its hours split by who; ‹ › walk the days.** *(M · feature)*
    The maintainer, 2026-10-21: "I want to be able to hover on a day of the week, and zoom in on day view for that day", then "opening the day view, the existing one, zoom in on the chart, not show usage, but I also like the usage so...". Today the Day view (Week ▾ › Day, components/DayChart.tsx, dayview.ts) shows only the day that holds now.
    What you'll see (mockup dev/mockups/usage-modes/usage-modes.png, panels 6, 7 and 11): hovering a day's column on the week chart lights it and shows a box: "Tue 20 Oct 18.6 % · 3.8 % over the 14.8 % allowed", builds, your sessions and PR Watch that day, "click: zoom in on Tue". A click switches the dropdown to Day on that day: the same day chart (all, builds, the calendar, the builds' own line; the zig-zag only on today), "‹ Mon  Tue 20 Oct, 07:00 to 07:00  Wed ›  back to the week", the day chart counts that day's own use from 0 at 07:00 (not a slice of the week), so the day fills the chart, its area under all use in the week chart's three bands (bottom to top builds, PR Watch, your sessions, the same colours), with the line the week allowed that day ("allowed 14.8 %") and the builds' line ("builds' line 10 %") over them on a surface ring, each named at its end; under the chart a band of that day's hours stacked in the same colours and order; a legend line "▌ builds 4.4 %  ▌ PR Watch 7.2 %  ▌ your sessions 7.0 %  that day", and that day's table: that day and an hour at most per row, then "the week allowed 14.8 % that day" and the builds against their line.
    Rules: days run from the reset's hour (07:00) as the table's "today"; a day after now is not offered; Day picked from the dropdown still opens today. The Day view's scale is that day's use from 0 at 07:00 for every day, today included (the zig-zag and the room ring draw on the same scale).
@@ -67,7 +55,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-21, the two quotes above. Then, to frames 9-11 (the bands, the Day view from 0 at 07:00): "all looks good".
    Queued: 2026-10-21 00:51
 
-8. **"Builds may use" has five choices, not eight: no limit, keep for me, even to the reset, a day at most, follow the week.** *(M · feature)*
+7. **"Builds may use" has five choices, not eight: no limit, keep for me, even to the reset, a day at most, follow the week.** *(M · feature)*
    The maintainer, 2026-10-21: "need to rethink and redesign all those infos in different usage dropdown choices", then "merge into five" (picture 8 of the mockup). Today's eight overlap: three builds' lines (budget, rate, auto) and three kept shares (work days, fixed share, auto (daily)).
    What you'll see (mockup dev/mockups/usage-modes/usage-modes.png, panels 1-5 and 8): the dropdown's five rows, each with what it does this week in its verdict's words. no limit (was the whole week). keep for me (was work days, fixed share, auto (daily)): "8 % ▲▼ kept for you per work day left (Thu, Fri: 16 %)" and "[off] use my learned work day instead: 12.2 %"; builds stop where all use reaches 100 % less that. even to the reset (was budget and auto): "40 % ▲▼ of the week for builds, spread to the reset", auto's curve under "› curve shape" (5 % a day at first, corner, free from Fri 17:00). a day at most (was rate): "10 % ▲▼ a day for builds, unused does not carry over". follow the week (was up to the calendar): its two boxes, its curve under "› curve shape".
    Rules: gate.json maps once from the old mode (whole: no limit; workdays, share, auto-daily: keep for me, auto-daily with learned on; budget, auto: even to the reset, auto keeping its curve numbers; rate: a day at most; calendar: follow the week); every number is kept. usage/usage.py, budget.py, curve.py and the board's gatemode.ts, gate.ts, budget.ts give the same answer for the five (one shared fixture, as the curves have). The fixed share and auto (daily)'s even spread go: per work day and even to the reset cover them.
@@ -78,7 +66,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-21: "merge into five choices (picture 12)".
    Queued: 2026-10-21 00:51
 
-9. **The Usage card shows who used what in one table, today (since 07:00), a day and this week, with what the week allows a day, and each choice ends in one verdict line.** *(L · feature)*
+8. **The Usage card shows who used what in one table, today (since 07:00), a day and this week, with what the week allows a day, and each choice ends in one verdict line.** *(L · feature)*
    The maintainer, 2026-10-21, on the Usage card: "it's just confusing, I want to know the build, my sessions, and pr watch and their rate of usage a day, and this week". Today "your sessions 9 % · PR Watch 10 % · together 11 % a day" mixes week totals with a rate per day, shows only in the builds' own line choices, and each choice words its state differently ("their line now", "their share by now", "builds' line … now").
    What you'll see (mockup dev/mockups/usage-modes/usage-modes.png, panels 1-6, 9 and 10): under the week chart, in every choice, a table: rows builds, your sessions, PR Watch, all; columns "today (since 07:00)", "a day" (the average since the reset, counting at least one whole day) and "this week". Under it "left 60.0 % for 4.5 days: the week allows 13.3 % a day" (what is left over the days left), the red "runs out about … at this week's 16.0 % a day" line when it does, and "only builds ever wait; your sessions and PR Watch never do", said once. Then "┇ Builds may use [choice ▾]", the choice's verdict first, "builds go · 2.6 of 5.0 % today (since 07:00) · 10 % by Thu 07:00" (green) or "builds wait until about Thu 02:10 · …" (red), in the same "X of Y %" words in every choice, then its boxes; the curve's non-% boxes fold under "› curve shape"; "no limit from Sun 19:00, the week's last 12 h" is its own grey line, only where that rule holds. The folded card's title line adds "· builds go" or "· builds wait". The week chart's area under all use is three stacked bands, bottom to top builds, PR Watch, your sessions, in the dataviz skill's first three colours (builds a deeper blue, PR Watch aqua, your sessions orange; the light themes' steps of the same hues), a thin surface gap between bands; the calendar, the builds' line and the runs-out projection sit over them on a surface ring. Hovering the chart shows a crosshair, dims the other bands and a box with that moment's % for each ("Tue 15:00 · ▌ PR Watch 8.9 %", then builds, your sessions and all); a legend line under the chart names the three with this week's %: "▌ builds 9.5 %  ▌ PR Watch 16.0 %  ▌ your sessions 14.5 %  this week". The table's row marks use the same colours.
    Rules: "today" starts at the reset's hour (07:00 here), the same day the rate already uses, labelled "today (since 07:00)" everywhere; after a refill the "this week" and "a day" columns count from the refill and the head says so; with an estimated read the all row carries ≈ and your sessions take the rounding, so the rows add up to all.
@@ -89,16 +77,16 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
    Confirmed: the maintainer, 2026-10-21: "today" since 07:00, "the week allows" = what is left over the days left. Then, to frames 9-10 (the bands, the dataviz colours): "all looks good".
    Queued: 2026-10-21 00:51
 
-10. **Move-out: the dev board's register.tsx split by concern, each file at most 300 lines.** *(S · feature)* No visible change.
-    The maintainer, 2026-10-21: register.tsx is 375 lines; the rule is files ≤300 lines (memory clean-code-owner).
-    Into their own modules, register.tsx keeping session.start, the two commands and the registerX wiring: (1) the read loop: ioOf, read, refresh and its one-at-a-time state, the two timers; (2) the toasts: the told/kept atoms, tell, dismiss; (3) the presses: endSession, openSession and sessionScript, clearErrors, openSuiteLog, doneSeen, picked, actions(); (4) the pane's ui.render hook and its drawing context.
-    The engine's validate follows `$` only within one file: each moved function that spells `$` sits in the file of the hook that calls it, or becomes that module's own hook (ui.press, as sessionsio.ts and switches.ts do). hooks.json still loads register.tsx alone.
-    Test: devboard/check.sh passes; the devboard tests (places.test.ts, sessionname.test.ts and the rest) pass unchanged; the board, /progress and the toasts behave as before.
-    Files: devboard/hooks/register.tsx and the new modules beside it, devboard/.claude-plugin/plugin.json's version (patch).
-    Queued: 2026-10-21 12:26
+9. **Move-out: the dev board's register.tsx split by concern, each file at most 300 lines.** *(S · feature)* No visible change.
+   The maintainer, 2026-10-21: register.tsx is 375 lines; the rule is files ≤300 lines (memory clean-code-owner).
+   Into their own modules, register.tsx keeping session.start, the two commands and the registerX wiring: (1) the read loop: ioOf, read, refresh and its one-at-a-time state, the two timers; (2) the toasts: the told/kept atoms, tell, dismiss; (3) the presses: endSession, openSession and sessionScript, clearErrors, openSuiteLog, doneSeen, picked, actions(); (4) the pane's ui.render hook and its drawing context.
+   The engine's validate follows `$` only within one file: each moved function that spells `$` sits in the file of the hook that calls it, or becomes that module's own hook (ui.press, as sessionsio.ts and switches.ts do). hooks.json still loads register.tsx alone.
+   Test: devboard/check.sh passes; the devboard tests (places.test.ts, sessionname.test.ts and the rest) pass unchanged; the board, /progress and the toasts behave as before.
+   Files: devboard/hooks/register.tsx and the new modules beside it, devboard/.claude-plugin/plugin.json's version (patch).
+   Queued: 2026-10-21 12:26
 
 
-11. **The queue is a folder of item files, one file per item in dev/queue/<lane>/: adding one never clashes with a runner, and the inbox and the queue lists go.** *(XL · behaviour)*
+10. **The queue is a folder of item files, one file per item in dev/queue/<lane>/: adding one never clashes with a runner, and the inbox and the queue lists go.** *(XL · behaviour)*
     The maintainer, 2026-10-21: "where do you store queue items and one more thing the point of the queue is meaningless if you have an inbox, the point of the queue is to add items to it", then "queue as a folder, ok". Today the app's Queue and Bugs are lists in WORK.md (repo root), the tools' queue is dev/work.md's list; new items wait as files in dev/inbox/, inbox/bugs/, inbox/tools/ (untracked) and a runner applies them at its next pass, pushed to main alone, because a WORK.md push during a runner's release makes it re-cut and stop (memory batch-queue-pushes, 2026-10-21). An agent has to know that dance; an item waits hours unseen.
     Built in 3 parts (XL): 1. the board and /progress read the folder (the lists while it is empty); 2. the switch: the folder, queue-add, the migration, the runners pick and move files; 3. the old code and the lists removed, the docs and rules.
     What you'll see: (1) adding an item is one file in dev/queue/<lane>/, there at once, on the board at its place; (2) no Inbox row and no "come in" rows anywhere; (3) WORK.md and dev/work.md keep Resume here, In progress, Waiting for the maintainer, Later, Rules and Done, with no Queue or Bugs list.
@@ -134,7 +122,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
     Confirmed: the maintainer, 2026-10-21: "queue as a folder, ok".
     Queued: 2026-10-21 00:51
 
-12. **A tests runner works the failing tests from its own queue, in parallel with the feature, bug and tools runners.** *(L · feature)*
+11. **A tests runner works the failing tests from its own queue, in parallel with the feature, bug and tools runners.** *(L · feature)*
     The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate runner to run in parallel, and not pile up". Today the tests job queues each failing test as an S · bug item in WORK.md's Bugs (47 of them on 2026-10-21) and the bug runner builds them among real bugs. Mockup, the agreed look: dev/mockups/tests-lane/tests-lane.png (yes, 2026-10-21).
     Builds after "The tests job queues what fails when its run ends, even when a newer release is out" (pinned first): that item fixes when failures are queued (at the run's end, deduped by test name, a passing test leaves the queue); this one changes where they go. Do not redo its dedupe; point its queueBugs call at the tests queue.
     What you'll see: (1) a Tests lane on the dev board with its own In flight and Queue, beside Features, Bugs and Tools; (2) the tests job's failures land there, no longer in Bugs; (3) the Tests runner has the same buttons as the others (pause, model/effort, session, release).
@@ -151,7 +139,7 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
     Pinned: after "The tests job queues what fails when its run ends, even when a newer release is out".
     Confirmed: the maintainer, 2026-10-21: yes to the mockup and to a separate tests runner.
     Queued: 2026-10-21 12:26
-13. **The dev board groups its cards under one heading per lane: Features, Bugs, Tests, Tools; the top group, with Sessions and Released in it, has no heading.** *(M · behaviour)*
+12. **The dev board groups its cards under one heading per lane: Features, Bugs, Tests, Tools; the top group, with Sessions and Released in it, has no heading.** *(M · behaviour)*
     The maintainer, 2026-10-21: "group sections in cards by build, bug, test". Mockup, the agreed look: dev/mockups/tests-lane/tests-lane.png (yes, 2026-10-21; middle and right panels).
     What you'll see: (1) the top group first, with no heading line: Runners, Stuck, Usage, Waiting on the side, Sessions, Released; then four headings, Features, Bugs, Tests, Tools, each a line with the lane's state and count; no "Shared" and no "Log" heading anywhere; (2) under Features, Bugs, Tests and Tools their In flight and Queue, nothing else mixed in; (3) the Tests heading also says "Last run vX · N failing · M queued", where the Tests job card was.
     Expected:
@@ -1308,3 +1296,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   *(S · bug)* 30a697f: A rebase session's finished rebase is now checked against the main it was given, not the main of
   now. If main moved while it ran, the push replays it over the new main (up to 3 times) and pushes, instead of stopping
   the lane with 'rebase by hand'. Live at the runners' restart.
+- **queue.log's "M units since" counts every Claude session on the Mac, not the session it is printed for.** *(S · bug)*
+  367a23b: queue.log's cost on each session line is now that session's own: its transcript and its agents' logs, found
+  by the session id the runner already has (usage.py --session), not by time, so runners working at the same time no
+  longer add into each other's figure. A session with no id prints 0. usage.py --since stays for all use. The dev
+  board's readers and buildcost.py already read own transcripts, so they match this figure. Live at the runners'
+  restart; the board reloads by itself.

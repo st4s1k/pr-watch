@@ -32,7 +32,7 @@
   .flowstep .switch { flex-direction: column; gap: 9px; }   /* its size and glow: common.css's .switch */
   .flowstep .switch input { top: 0; left: calc(50% - 14px); }   /* over the track, centred above its name */
   .flowstep.locked .track { opacity: .45; }
-  .flowstep.locked input:checked + .track { box-shadow: var(--track-ring); }   /* on but locked: no glow */
+  .flowstep.locked input:checked + .track { box-shadow: var(--track-still); }   /* on but locked: no glow */
   .flowstep.locked input { cursor: not-allowed; }
   .mineflow .flowstep .swhelp { display: inline; width: auto; height: auto; margin: 0; border-radius: 0; background: none;
     font-size: 13.5px; font-weight: 600; line-height: 1.4; color: var(--title); white-space: nowrap; cursor: help; }
@@ -40,8 +40,7 @@
   .mineflow .flowstep .swhelp:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
   .flowlink { position: absolute; top: 7px; left: calc(50% + 24px); right: calc(-50% + 24px); height: 2px;
     background: repeating-linear-gradient(90deg, var(--line) 0 5px, transparent 5px 9px); }
-  .flowlink.on { background: linear-gradient(90deg, color-mix(in srgb, var(--green) 70%, var(--panel)), var(--green));
-    box-shadow: 0 0 8px color-mix(in srgb, var(--green) 50%, transparent); }
+  .flowlink.on { background: var(--flow-on); box-shadow: var(--flow-glow); }
   .mineflow.tkflow { grid-template-columns: 1fr 1fr 2fr; }
   .flowtail { align-self: start; padding-top: 2px; color: var(--muted); font-size: 12.5px; }
   .mineflow-frame { padding: var(--space-s) var(--space-m); }

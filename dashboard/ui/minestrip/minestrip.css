@@ -29,7 +29,7 @@
   .mstage.you :is(.mfact, .mword) { color: var(--amber); }
   .mstage.wait > b { color: var(--muted); font-weight: 600; }
   .mstage.active .mdot::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 55%, transparent), 0 0 6px color-mix(in srgb, var(--blue) 35%, transparent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 55%, transparent), 0 0 calc(6px * var(--blur)) color-mix(in srgb, var(--blue) 35%, transparent);
     animation: mbreathe 1.6s cubic-bezier(.2, .6, .3, 1) infinite; }
   @keyframes mbreathe { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
   .mstage.active + .mstage::before { background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--blue) 60%, var(--muted)) 0 5px, transparent 5px 9px);

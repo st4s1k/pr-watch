@@ -3814,3 +3814,12 @@ shipped is in `CHANGELOG.md`.
   nothing moves, the clocks still tick. The "on it" clocks tick from the page's one 1 s loop (`ownerUi.tick()`),
   never by a redraw. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "I don't see anything moving, is it
   doing anything?".
+- **The light themes set their own shades; the dark ones keep the mixes.** Light, GitHub Light, Ocean Breeze and
+  Spring give each surface (bands, My PRs, Merged, side sections) a 1 px inset edge in the theme's `--edge`, flat, no
+  shadow; the opened card's well takes it too (`--well-edge`). The switch is on solid green with a white knob, off an
+  outlined track with a grey knob (`--knob-off`). No glows: the lit flow line is solid green, the running step a crisp
+  ring (2 px panel, then a blue ring), a running dot a ring without blur, Reviewing now a 3 px blue top edge instead of
+  the wash, the step's sweep the theme's blue. Titles are darker than the text, faint and muted grey reach 4.5:1 on
+  the surface and the opened card, controls 3:1. The dark themes render as before: their tokens are the shared
+  defaults. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "how light themes suck for some reason, maybe
+  because we started with dark theme and made them light".

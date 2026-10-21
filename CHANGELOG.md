@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.229.0 · 2026-10-22
 
 ### Earlier review runs in What the review did
 - **Added** The header of **What the review did** is now a dropdown of every run of the PR, with its time, head and outcome.

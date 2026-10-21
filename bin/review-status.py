@@ -201,10 +201,10 @@ if final:
     steps, began = reviews.final_steps(status, transcript)
     record = reviews.pass_record(status)
     comments = record.get("comments")
-    body = reviews.final_body(status, moment, steps, began, record.get("head"),
-                              comments if isinstance(comments, int) else None, reference_sources())
+    comments = comments if isinstance(comments, int) else None
+    body = reviews.final_body(status, moment, steps, began, record.get("head"), comments, reference_sources())
     if not dry_run:                                     # the card's finished steps, also with no lock to update
-        reviews.save_starts(status, transcript, began, finished=reviews.finished_steps(status, steps, began))
+        reviews.save_starts(status, transcript, began, finished=reviews.finished_steps(status, steps, began, comments))
     if dry_run:
         print(body)
     elif no_lock:

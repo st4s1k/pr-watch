@@ -190,19 +190,17 @@ class Finished(Case):
                                                                     ("check", "read the CI checks", "")], 6: []})
         moment = datetime(2026, 10, 6, 8, 57, tzinfo=timezone.utc)
         body = api.final_body(self.status, moment, steps, began, "4600d2e" + "0" * 33, 1)
-        self.assertTrue(body.startswith("**Reviewed** 4600d2e · 1 comment · 2 steps skipped · finished 08:57 UTC"),
+        self.assertTrue(body.startswith("**Reviewed** 4600d2e · 1 comment · finished 08:57 UTC"),
                         body)
-        self.assertIn("\\color{#8c959f}{\\textsf{Find}} & \\color{#8c959f}{\\textsf{Comments}}", body,
-                      "never entered: grey in the stepper")
+        self.assertNotIn("#8c959f", body, "Find and Comments were done on the way to the verdict: no grey")
         self.assertNotIn("What the review did", body, "the actions stay on the card")
         self.assertNotIn("<details>", body, "no questions: no fold")
-        self.assertTrue(api.final_body(self.status, moment, {}, began).startswith("**Reviewed** · 2 steps skipped · "
-                                                                                   "finished 08:57 UTC"))
+        self.assertTrue(api.final_body(self.status, moment, {}, began).startswith("**Reviewed** · finished 08:57 UTC"))
         self.assertNotIn("<details>", api.final_body(self.status, moment, {}, began), "no actions: no fold")
         card = api.finished_steps(self.status, steps, began)
         self.assertEqual((card["title"], [step["state"] for step in card["steps"]]),
-                         ("4 steps done, 2 skipped", ["done", "done", "done", "skipped", "skipped", "done"]),
-                         "Ticket ran before the loop began: done; Find and Comments were never entered")
+                         ("all 6 steps done", ["done"] * 6),
+                         "Find and Comments were never entered, but the verdict was: done")
         self.assertEqual([row[:4] for row in card["did"]], [["Lock", "pr-watch bookkeeping: claim", BOOK_WHY, 1],
                                                             ["Code", "read the diff", "to see what changed", 1],
                                                             ["Code", "read the CI checks", "", 1]])

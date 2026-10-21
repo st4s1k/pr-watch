@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.226.1 · 2026-10-21
 
 ### A subtask built under its story's key can say done after its merge
 - **Changed** `step <SUBTASK> done` is now accepted after the subtask's PR merged, even when the story's session

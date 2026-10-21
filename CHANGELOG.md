@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a session's status comment marking your PRs out of date
+
+- **Fixed** Editing the story's status comment no longer queues a new private review recheck of your PRs. The ticket check
+  counted every Jira comment, so a session's own note read as a change and started a recheck that found nothing.
+- **Changed** The check now leaves out the story's `Status` comment of your account and each comment `jira-comment.py`
+  posts or edits, which it records in `~/.config/jira/own-comments`. A teammate's comment, your other comments and a
+  description edit still mark the review.
+
 ## v1.224.3 · 2026-10-21
 
 ### Replies on findings a recheck already closed no longer ask the review to mark or settle them

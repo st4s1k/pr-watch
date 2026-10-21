@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A reusable chat part, the base of New ticket
+
+- **Added** Nothing changes for you yet: no button opens a chat. PR Watch has one chat part that later uses
+  drive with a spec in code. Each chat has its own Claude session. It ends when you close the chat or after
+  30 idle minutes. The thread is kept, so a restart or your phone shows it as it was.
+- **Added** The session shows messages only through a fixed list of tools. Every chat has `say`, `ask`, `changed`
+  and `working`, then the kinds a use adds. `pr-watch-ctl.sh chat` refuses any other kind.
+- **Added** The box takes Return for a new line and ⌘Return to send. `+ Attach` adds a file, or a text kept out
+  of the message. A paste over 500 characters becomes a text row. A Usage tab limit holds the session, and the
+  thread says which limit and when.
+
 ## v1.217.3 · 2026-10-21
 
 ### The lock's dismissal is checked and tried again after a timeout

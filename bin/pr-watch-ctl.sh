@@ -92,6 +92,10 @@
 #                   claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket, for the ticket board or any tool
 #                                        (bin/ticketclaim.py): PR Watch starts nothing on it, and its own session on
 #                                        it stops before its next step; unclaim-ticket lets it go
+#                   chat <id> <kind> "<text>" [--file <path>] [--old <a> --new <b> --undo <token>] [--source <label>=<link>]...
+#                                        a chat's session shows a message in its thread (bin/chat/ctl.py): only the
+#                                        kinds of that chat's spec (say, ask, changed, working and its own), any other
+#                                        refused; only the sessions PR Watch starts for a chat run it
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -273,6 +277,7 @@ case "$1" in
   open)        "$PY" -B "$HERE/openlist.py" "$@" ;;
   step|ask|unask|repo) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
+  chat)        shift; "$PY" -B "$HERE/chatctl.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -301,5 +306,6 @@ case "$1" in
                echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\" | unask <KEY> \"<why>\"   PR Watch's own session on a ticket"
                echo "       $me repo <KEY> <repo>   that session moves to the watched repo you named"
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"
+               echo "       $me chat <id> <kind> \"<text>\" [options]   a chat's session shows a message (its chat only)"
                exit 2 ;;
 esac

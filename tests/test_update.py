@@ -146,6 +146,16 @@ class ReviewLoops(unittest.TestCase):
         self.assertEqual([line.split()[-3] for line in loops], ["7", "3"])
         self.assertEqual(jobfiles.review_loops(listing.replace("review-status.py acme", "watch-prs.py acme")), [])
 
+    def test_only_loops_of_this_install_count(self):
+        from reviews import jobfiles
+        mine, jobs = "/Users/me/pr-watch/bin", "/state/jobs"
+        listing = "\n".join([
+            f"/usr/bin/python3 {mine}/review-status.py acme/api 3 9002 /tmp/s",
+            f"/usr/bin/python3 {jobs}/s1/pr-watch/bin/review-status.py acme/api 4 9003 /tmp/s",
+            f"/usr/bin/python3 /var/folders/x/pr-watch-sandbox-1/state/jobs/u/test/bin/review-status.py acme/api 5 9 /tmp/s",
+        ])
+        self.assertEqual([line.split()[-3] for line in jobfiles.review_loops(listing, roots=[mine, jobs])], ["3", "4"])
+
     def test_a_pattern_matches_the_start_of_a_command(self):
         from reviews import jobfiles
         listing = "/bin/sleep 97531\n/bin/zsh -c sleep 97531\n/usr/bin/sleep 1"

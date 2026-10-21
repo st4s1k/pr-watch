@@ -244,6 +244,9 @@ def settle_start(state_dir: str, story: str, was: dict, value: dict | None) -> b
     return starts.settle(state_dir, story, was, value)
 
 
+story_of = read.story_of                               # (state_dir, key) -> the story of a subtask in the kept read, else None
+
+
 def session_of(state_dir: str, key: str) -> dict | None:
     """The start of PR Watch's session on ticket `key`, its story's for a subtask, or None when none works on it."""
     return starts.of(state_dir, key, read.story_of(state_dir, key))[1]

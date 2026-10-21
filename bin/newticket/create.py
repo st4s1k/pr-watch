@@ -11,7 +11,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from chat import api as chat  # noqa: E402
 from core import files, jira  # noqa: E402
-from newticket import adf, draft, jiraplan  # noqa: E402
+from newticket import adf, draft, jiraplan, needed  # noqa: E402
 
 SOURCE = "New ticket"                                  # the Errors panel's source
 NOT_THERE = (404, {"ok": False, "message": "That draft is not there any more."})
@@ -64,10 +64,10 @@ def _links(host, site: str, key: str, given: List[Dict[str, str]]) -> List[str]:
 
 
 def _finish(host, config, acts, chat_id: str, line: str, link: str) -> None:
-    host_chat = chat.get(config["state_dir"], chat_id)
+    record = chat.get(config["state_dir"], chat_id)
     chat.post(host, chat_id, "status", line, who="app", link=link)
     draft.drop(config["state_dir"], chat_id)
-    if host_chat and host_chat["state"] != "ended":
+    if record and record["state"] != "ended":
         chat.close(host, config, chat_id, acts)
 
 
@@ -79,15 +79,16 @@ def _seen(found: Mapping[str, Any], version: Optional[int]) -> Optional[Tuple[in
 
 
 def create(host, config: Mapping[str, Any], acts, chat_id: str, anyway: bool = False,
-           version: Optional[int] = None) -> Tuple[int, Dict[str, Any]]:
+           version: Optional[int] = None, after=None) -> Tuple[int, Dict[str, Any]]:
     """Create the ticket of the chat's draft, one press at a time (a second press finds the draft gone). 409 with its
     words when it must not go yet: the draft changed since your preview (`version`), a ticket that looks the same (until
-    `anyway`), a field Jira requires that nothing fills, a Jira that refuses or fails."""
+    `anyway`), a field Jira requires that nothing fills, a Jira that refuses or fails. after(config, ask): called once with the
+    ask of a ticket's session that this ticket answers."""
     with files.locked(draft.path(config["state_dir"], chat_id) + ".press"):
-        return _create(host, config, acts, chat_id, anyway, version)
+        return _create(host, config, acts, chat_id, anyway, version, after)
 
 
-def _create(host, config, acts, chat_id, anyway, version):
+def _create(host, config, acts, chat_id, anyway, version, after):
     state_dir = config["state_dir"]
     found = draft.load(state_dir, chat_id)
     if not found or found["mode"] != "create":
@@ -116,9 +117,12 @@ def _create(host, config, acts, chat_id, anyway, version):
     except jira.Failed as why:
         return _failed(host, config, why, "the new ticket", "")
     draft.remember(state_dir, key)
+    asked = needed.created(state_dir, chat_id, key)
     link = f"{site}/browse/{key}"
     undone = _links(host, site, key, given["links"])
     _finish(host, config, acts, chat_id, f"{key} created · {link}" + (f" · not linked: {'; '.join(undone)}" if undone else ""), link)
+    if asked and after:
+        after(config, asked)
     return _answer(200, f"{key} created.", key=key, link=link, notLinked=undone)
 
 

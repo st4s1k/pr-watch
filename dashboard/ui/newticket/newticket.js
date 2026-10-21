@@ -11,8 +11,8 @@ const newTicket = (() => {
   const Button = ({on, onClick}) => html`<button class="small primary tknew" aria-pressed=${on ? "true" : "false"} onClick=${onClick}>New ticket</button>`;
 
   // The panel under My tickets' title: the chat, and the preview in its slot once "Create in Jira…" is pressed.
-  // onClose: the sheet's ×; id: a chat open already; chatProps (the chat's) and preview (the preview's) for a test or the gallery
-  function Panel({id: given, onClose = () => {}, chatProps = {}, preview = {}}) {
+  // onClose: the sheet's ×; id: a chat open already; about: the key of the ticket whose session asked for it (the title says so); chatProps (the chat's) and preview (the preview's) for a test or the gallery
+  function Panel({id: given, about = "", onClose = () => {}, chatProps = {}, preview = {}}) {
     const [id, setId] = useState(given || (chatProps.data && chatProps.data.chat.id)), [asked, setAsked] = useState(!!preview.first);
     useEffect(() => {
       if (id) return;
@@ -20,7 +20,7 @@ const newTicket = (() => {
     }, []);
     const slot = id && asked ? html`<${draftPreview.Preview} chat=${id} ...${preview}/>` : null;
     return html`<div class="tkpanel"><button class="tkx" aria-label="Close New ticket" onClick=${onClose}>×</button>
-      ${id ? html`<${chatPart.Chat} id=${id} title="New ticket" name="PR Watch" letter="P" slot=${slot}
+      ${id ? html`<${chatPart.Chat} id=${id} title=${about ? `New ticket · about ${about}` : "New ticket"} name="PR Watch" letter="P" slot=${slot}
         onCard=${(m, label) => label === CREATE && setAsked(true)} ...${chatProps}/>` : html`<p class="tkwait">Opening the chat…</p>`}</div>`;
   }
 

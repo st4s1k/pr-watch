@@ -109,7 +109,7 @@ import background, cardread, codeswap, eventnews, mineevent, pausedstart  # noqa
 from core import checkround, pagelink, runlocks  # noqa: E402
 from health import api as health  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-import chatstart, claudeupdate, ownerclash, selfrefs, startsoon, stepsrun, ticketstart, updatestep  # noqa: E402,E401
+import chatstart, claudeupdate, neededtell, ownerclash, selfrefs, startsoon, stepsrun, ticketstart, updatestep  # noqa: E402,E401
 
 dry_run = os.environ.get("DRY_RUN") == "1"
 CONFIG = {}
@@ -653,7 +653,8 @@ def check_for_update():
 
 if __name__ == "__main__":
     # each hooks its turn after a check: My tickets' next subtask, the chats' idle sweep, an old Claude Code's restart,
-    # your PRs' reference-repo reads compared with main, an error when two parts disagree on who owns a PR's step
-    for plugin in (ticketstart, chatstart, claudeupdate, selfrefs, ownerclash):
+    # your PRs' reference-repo reads compared with main, an error when two parts disagree on who owns a PR's step, the key of
+    # a ticket made for a ticket's session's ask, told to it
+    for plugin in (ticketstart, chatstart, claudeupdate, selfrefs, ownerclash, neededtell):
         plugin.register(prwatch.HOST)
     codeswap.run(main, lambda line: print(line) if dry_run else prwatch.log_action(STATE, line))

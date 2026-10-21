@@ -115,6 +115,12 @@ class FixedList(unittest.TestCase):
         self.assertIn("Agent", self.allowed, "a CI run or a teammate waited for in a background agent: a message "
                                              "lands at once")
 
+    def test_pr_fix_names_a_command_that_waits_for_the_checks_and_the_list_lets_it_through(self):
+        with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md"), encoding="utf-8") as source:
+            skill = source.read()
+        self.assertIn("gh pr checks $PR --watch", skill)
+        self.assertTrue(runs("gh pr checks 199 --watch", self.allowed, self.denied))
+
     def test_anything_else_is_refused(self):
         for command in ("git push origin HEAD:main", f"git push --force origin HEAD:{BRANCH}", "git push -f",
                         "git commit -m 'a second commit'", "git reset --hard origin/main", "git rebase origin/main",

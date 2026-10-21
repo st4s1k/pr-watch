@@ -861,7 +861,8 @@ shipped is in `CHANGELOG.md`.
   implementing session neither. That session builds only: plan, code, tests, draft PR, your answers; it hears one
   line each time a fix session of its story starts and pushes, and hands each PR's rebase, test run and push to that
   PR's fix session with `change` (pr-implement's "Who you work with"). The fix session's first prompt names the story's
-  session it answers to. The PR's merge or close ends its fix session. A long wait (a CI
+  session it answers to. Once its PR is open, the implementing session steps off the branch so the fix session can take it;
+  Auto-fix steps a clean PR Watch worktree off it itself (bin/branchholder.py), and never your checkout or a dirty one. The PR's merge or close ends its fix session. A long wait (a CI
   run, a teammate, a rebase check) goes to a background agent (pr-fix, pr-implement; Agent is on the fix session's
   list), so a message lands at once. PR Watch's messengers are named "PR Watch · to <the key of the session told>".
   With Build by itself off, or outside the automatic flow, nothing changes: the ticket's session gets them, and

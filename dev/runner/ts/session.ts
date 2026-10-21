@@ -36,7 +36,7 @@ export type SessionWorld = WaitsWorld & {
   read(path: string): string                        // '' when none
   claude(answer: string, label: string, args: string[]): Promise<void>   // claude <args> in its folder, until it ends;
   // its stream through runner/live.py (the tmux pane, live.log, <answer> and its .sid), its pid in <answer>.pid
-  usage(since: string): string                      // what it cost: usage/usage.py --since <since>
+  usage(sids: string[]): string                     // what they cost, these sessions alone: usage/usage.py --session
 }
 
 // How a session ended: its result line ('' when none), its answer file, whether the account's usage limit or the
@@ -154,9 +154,6 @@ export function settingsOf(said: string): Settings {
   return { model: model === 'default' ? '' : model, effort: effort === 'default' ? '' : effort, flows: flows.join(' ') }
 }
 
-// The time the session started, as usage.py --since takes it: 2026-10-07T12:30:00Z
-export const sinceOf = (at: Date) => at.toISOString().replace(/\.\d+Z$/, 'Z')
-
 // The session's end in the part's end file (node cli.mjs session): its answer file, its result line, then the words
 // limited and offline when they hold
 export const endLines = (end: SessionEnd) => [end.answer, end.result,
@@ -165,7 +162,6 @@ export const endLines = (end: SessionEnd) => [end.answer, end.result,
 // One session of <task> named <label> (plan, build, fix, rebase, doctor, triage, groom), until it answers or stops for
 // good
 export async function session(w: SessionWorld, task: string, label: string, opts: SessionOpts = {}): Promise<SessionEnd> {
-  const since = sinceOf(w.now())
   const stage = opts.retry ? 'retry' : stageOf(label)
   const s = opts.retry ? RETRY : w.settings(stage, opts.size ?? '')
   const ran = `${s.model || 'default'} · ${s.effort || 'default'} · workflows ${s.flows || 'off'}`
@@ -176,6 +172,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     ...(label === 'build' || label === 'fix' ? [modelNote(s)] : [])]
     .filter(Boolean).join('\n\n')
   let sid = ''
+  const sids: string[] = []                         // every session id of this one (a cut one goes on as another)
   let answer = ''
   let result = ''
   for (let cuts = 0; ; cuts++) {
@@ -188,17 +185,19 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live.py saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
     await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label)))
+    const sidText = w.read(answer + '.sid')
+    const own = sidText.split('\n')[0] ?? ''
+    if (own && !sids.includes(own)) sids.push(own)
     result = resultOf(w.read(answer))
     if (result) break
     const on = goesOn(w, answer)
-    const sids = w.read(answer + '.sid')
-    if (!on || cuts >= MOST_CUTS || !sids) break
-    sid = sids.split('\n')[0] ?? ''
+    if (!on || cuts >= MOST_CUTS || !sidText) break
+    sid = own
     w.say(`  ${label} session ${on.said}: it goes on in the same session when it is green`)
     prompt = on.prompt
     if (on.wait) w.sleep(on.wait)                   // the API dropped with the network up: not at once
   }
-  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(since)} · ${stage === label ? ran : how}`)
+  w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(sids)} · ${stage === label ? ran : how}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err),
     limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),

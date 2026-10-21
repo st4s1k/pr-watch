@@ -352,6 +352,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfticket.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selftools.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/sessiondoing.py` | `bin/devsession/` | the dev session |
 | `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/sessiongrants.py` | `bin/devsession/` | the dev session |
 | `bin/sessionguard.py` | the host | none: it stays |

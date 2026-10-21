@@ -26,27 +26,26 @@ import nowlines  # noqa: E402
 from core import clock  # noqa: E402
 from health import api as health  # noqa: E402
 from reviews import keepgoing  # noqa: E402
+import sessiondoing  # noqa: E402
 import shortpass  # noqa: E402
 
-LOGS: Dict[str, tuple] = {}                            # {log path: ((mtime_ns, size), (runs, when the turn began))}
+LOGS: Dict[str, tuple] = {}                            # {log path: ((mtime_ns, size), (runs, when the turn began, the open call))}
 ENDING = re.compile(r"<tool-use-id>(\S+?)</tool-use-id>.*?<status>(\w+)</status>")
 BACKGROUND = re.compile(r"in background with ID: (\w+)")   # a started run's result names the id TaskStop takes
 STOPS = ("TaskStop", "KillShell")                      # the tools that end a run with no notification
-MARKS = ('"type":"user"', '"run_in_background"', *STOPS)   # the lines of the log read_log() parses
+MARKS = ('"type":"user"', '"tool_use"', '"run_in_background"', *STOPS)   # the lines of the log read_log() parses
 WHAT, COMMAND = 60, 200                                # the longest a run's name and command are shown
 SEP = " \u00b7 "
 
 
 def started_runs(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The background runs an assistant entry of the log starts: {id, what, command, at}."""
-    message = entry.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
+    """The background runs an assistant entry of the log starts: {id, tool, what, command, at}."""
     found = []
-    for block in content if entry.get("type") == "assistant" and isinstance(content, list) else []:
-        given = block.get("input") if isinstance(block, dict) and block.get("type") == "tool_use" else None
+    for block in blocks_of(entry) if entry.get("type") == "assistant" else []:
+        given = block.get("input") if block.get("type") == "tool_use" else None
         if isinstance(given, dict) and given.get("run_in_background"):
             command = str(given.get("command") or given.get("prompt") or "")
-            found.append({"id": block.get("id"), "what": str(given.get("description") or command)[:WHAT],
+            found.append({"id": block.get("id"), "tool": block.get("name"), "what": str(given.get("description") or command)[:WHAT],
                           "command": command[:COMMAND], "at": entry.get("timestamp")})
     return found
 
@@ -57,10 +56,19 @@ def blocks_of(entry: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [block for block in content if isinstance(block, dict)] if isinstance(content, list) else []
 
 
+def open_call(block: Dict[str, Any], at: Any) -> Dict[str, Any]:
+    """{tool, command, file, at} of a foreground tool_use block."""
+    given = block.get("input") if isinstance(block.get("input"), dict) else {}
+    return {"tool": block.get("name"), "command": str(given.get("command") or ""), "at": at,
+            "file": str(given.get("file_path") or given.get("notebook_path") or given.get("path") or "")}
+
+
 def read_log(transcript: str) -> tuple:
-    """([the runs of the log not ended, oldest first], when its latest message in came); ([], None) when it cannot be
+    """([the runs of the log not ended, oldest first], when its latest message in came, the open foreground call
+    {tool, command, file, at}: the newest tool_use with no result yet that has words (bin/sessiondoing.py), or None); ([], None, None) when it cannot be
     read. A run ends with its notification, or with TaskStop (by the id its start result gave)."""
     going: Dict[Any, Dict[str, Any]] = {}
+    calls: Dict[Any, Dict[str, Any]] = {}              # {tool_use id: its call}, until its tool_result comes
     ids: Dict[str, Any] = {}                           # {the id TaskStop takes: the run's tool_use id}
     began = None
     try:
@@ -81,16 +89,20 @@ def read_log(transcript: str) -> tuple:
                 for one in started_runs(entry):
                     going[one["id"]] = one
                 for block in blocks_of(entry):
-                    if block.get("type") == "tool_result" and block.get("tool_use_id") in going:
-                        found = BACKGROUND.search(json.dumps(block.get("content")))
-                        if found:
-                            ids[found.group(1)] = block["tool_use_id"]
+                    if block.get("type") == "tool_result":
+                        calls.pop(block.get("tool_use_id"), None)
+                        if block.get("tool_use_id") in going:
+                            found = BACKGROUND.search(json.dumps(block.get("content")))
+                            if found:
+                                ids[found.group(1)] = block["tool_use_id"]
                     elif block.get("type") == "tool_use" and block.get("name") in STOPS:
                         stopped = (block.get("input") or {}).get("task_id") or (block.get("input") or {}).get("shell_id")
                         going.pop(ids.get(stopped), None)
+                    elif block.get("type") == "tool_use" and block.get("id") not in going:
+                        calls[block.get("id")] = open_call(block, entry.get("timestamp"))
     except OSError:
-        return [], None
-    return list(going.values()), began
+        return [], None, None
+    return list(going.values()), began, next((one for one in reversed(calls.values()) if sessiondoing.words_of(one)), None)
 
 
 def read(transcript: Optional[str]) -> tuple:
@@ -98,7 +110,7 @@ def read(transcript: Optional[str]) -> tuple:
     try:
         status = os.stat(transcript or "")
     except OSError:
-        return [], None
+        return [], None, None
     sign = (status.st_mtime_ns, status.st_size)
     if transcript not in LOGS or LOGS[transcript][0] != sign:
         LOGS[transcript] = (sign, read_log(transcript))
@@ -106,10 +118,18 @@ def read(transcript: Optional[str]) -> tuple:
 
 
 def runs(transcript: Optional[str], started_ms: int) -> List[Dict[str, Any]]:
-    """[{what, command, since}] of the background runs the session's log shows going, those started after its process
+    """[{tool, what, command, since}] of the background runs the session's log shows going, those started after its process
     (`started_ms`: a restart ends the runs of the process before)."""
-    return [{"what": one["what"], "command": one["command"], "since": one["at"]} for one in read(transcript)[0]
+    return [{"tool": one["tool"], "what": one["what"], "command": one["command"], "since": one["at"]}
+            for one in read(transcript)[0]
             if (at := nowhook.stamp(one["at"])) and at.timestamp() * 1000 >= started_ms]
+
+
+def call(transcript: Optional[str], started_ms: int) -> Optional[Dict[str, Any]]:
+    """The open foreground tool call of the session's log, None when it began before its process (as runs())."""
+    open_one = read(transcript)[2]
+    at = nowhook.stamp(open_one["at"]) if open_one else None
+    return open_one if at and at.timestamp() * 1000 >= started_ms else None
 
 
 def role(name: Optional[str]) -> str:
@@ -134,9 +154,11 @@ def state_of(row: Dict[str, Any]) -> str:
 
 
 def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any]], going: List[Dict[str, Any]],
-          now: datetime) -> Dict[str, str]:
-    """{text, title, name, doing, waits, on} of one session: its role, working or idle (or a prompt waiting in its window), what its line
-    says it waits for or does and since when, and its runs. row: health.newest(); kept: kept_line(); going: runs()."""
+          now: datetime, call: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """{text, title, name, doing, waits, on, busy, now, nowSince} of one session: its role, working or idle (or a
+    prompt waiting in its window), what its line says it waits for or does and since when, and its runs; busy: working
+    or a run going; now, nowSince: what its open call or newest run does (bin/sessiondoing.py) and since when, only
+    while busy. row: health.newest(); kept: kept_line(); going: runs(); call: call()."""
     stamp = (kept or {}).get("at")
     parts = [role(name), state_of(row)]
     if kept:
@@ -150,19 +172,22 @@ def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any
              + (f"; waits for {kept['waits']} ({kept.get('on')})" if kept.get("waits") else "")
              if kept else "It set no line; this is what PR Watch reads"]
     title += [f"{one['what']}{SEP}{span}: {one['command']}" for one, span in zip(going, spans)]
+    busy = state_of(row) == "working" or bool(going)
+    said, since = (sessiondoing.newest(call, going) if busy else None) or ("", "")
     return {"text": SEP.join(part for part in parts if part), "title": "\n".join(title), "name": role(name),
             "doing": str((kept or {}).get("doing") or ""), "waits": str((kept or {}).get("waits") or ""),
-            "on": str((kept or {}).get("on") or "")}
+            "on": str((kept or {}).get("on") or ""), "busy": busy, "now": said, "nowSince": since}
 
 
 def of(state_dir: str, session: Optional[str], name: Optional[str], found: Any,
-       now: datetime) -> Optional[Dict[str, str]]:
+       now: datetime) -> Optional[Dict[str, Any]]:
     """{text, title} of the PR Watch session with this id, None for one of your own or one not running."""
     row = health.newest(session, found)
     if not row or not row.get("pr_watch"):
         return None
     log = health.transcript(str(session))
-    return words(row, name, kept_line(state_dir, session, read(log)[1]), runs(log, row["started"]), now)
+    return words(row, name, kept_line(state_dir, session, read(log)[1]), runs(log, row["started"]), now,
+                 call(log, row["started"]))
 
 
 def card(config: Dict[str, Any], repo: str, number: int, running: Optional[Dict[str, Any]],

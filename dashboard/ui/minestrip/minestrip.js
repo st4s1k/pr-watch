@@ -11,7 +11,10 @@
 // fact(pr, …)]. Built from what the status already has: the review (pr.review, pr.background, pr.queued), the open
 // items (ui/findings/, ui/teamcomments/) and who has them (their owners, ui/owner/, and the session told, as the
 // sentence says it), your calls (ui/needsyou/), the staged fixes (pr.fixPush), the checks (pr.ci), the approval, the
-// branch and Merge's line (pr.merge, bin/automerge/). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
+// branch and Merge's line (pr.merge, bin/automerge/). A step whose session works is "active" (its dot breathes, the line
+// to the next drifts, a muted line under it says what the session does: pr.live, bin/sessiondoing.py); a step that waits
+// on a person (Merge: a teammate's approval, changes asked) is "waiting", a still hollow dot. life() says which, for the
+// Map link (the maintainer, 2026-10-21: "I don't see anything moving, is it doing anything?"). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
 const mineStrip = (() => {
   const SAID = {done: "done", stuck: "stuck", run: "running", you: "yours", wait: "ahead"};   // a state in one word: a screen reader's, a phone's fact
   const first = (rows, ...args) => (row => [row[1], row[2](...args)])(rows.find(([holds]) => holds(...args)));
@@ -43,7 +46,7 @@ const mineStrip = (() => {
     if (!left && !team) return ["done", all.length ? `${settled} settled` : "nothing to fix"];
     const owners = Object.entries((pr.thread || {}).owners || {}).filter(([id]) => !ownerUi.isCheck(id)).map(([, o]) => o);
     const [state, fact] = first(FIX, pr, owners, v);
-    return [state, `${settled} of ${all.length + team} · ${fact}`];
+    return [state, `${settled} of ${all.length + team} · ${fact}`, {since: (kind(owners, "on it") || {}).since}];   // its clock ticks (ui/owner/)
   }
 
   const PUSH = [                                        // the fixes made here and not pushed yet
@@ -55,13 +58,13 @@ const mineStrip = (() => {
 
   const ci = pr => (pr.ci || {}).state;
   const WAITS = [                                       // [holds(pr), its words, yours]: what Merge waits for, in order
-    [pr => pr.behindMain && pr.behindMain.conflicts, "the conflict", true],
-    [pr => ci(pr) === "red", "the check", true],
-    [pr => ci(pr) === "running", "checks", false],
-    [pr => pr.draft, "a draft", true],
-    [pr => pr.reviewDecision === "CHANGES_REQUESTED", "changes asked", false],
-    [pr => !["APPROVED", "CHANGES_REQUESTED"].includes(pr.reviewDecision), "an approval", false],
-  ];
+    [pr => pr.behindMain && pr.behindMain.conflicts, "the conflict", true, false],
+    [pr => ci(pr) === "red", "the check", true, false],
+    [pr => ci(pr) === "running", "checks", false, false],
+    [pr => pr.draft, "a draft", true, false],
+    [pr => pr.reviewDecision === "CHANGES_REQUESTED", "changes asked", false, true],
+    [pr => !["APPROVED", "CHANGES_REQUESTED"].includes(pr.reviewDecision), "an approval", false, true],
+  ];                                                    // [holds(pr), its words, yours, a person's]: the last: a teammate's move
   const MERGE = {ready: ["run", "merges next"], held: ["you", "held"], refused: ["you", "refused"],   // Merge on, nothing
     blocked: ["you", "blocked"], base: ["you", "another base"], merged: ["done", "merged"]};   // else waits: its line's kind (ui/mergeline/)
   function merge(pr, now) {                             // now: every stage before it is done
@@ -69,21 +72,36 @@ const mineStrip = (() => {
     if (open && open.length) return [!now ? "wait" : pr.ready.ready ? "run" : "you", open[0].short];
     const waits = WAITS.filter(([holds]) => holds(pr)), fact = waits.map(w => w[1]).join(", ");
     if (!now) return ["wait", fact || "approved"];
-    if (waits.length) return [waits.some(w => w[2]) ? "you" : "run", fact];
+    if (waits.length) return [waits.some(w => w[2]) ? "you" : "run", fact, {person: waits.every(w => w[3])}];
     if (!pr.merge) return ["you", "yours to merge"];
     return MERGE[pr.merge.kind] || ["run", pr.merge.text.replace(/^waits(: | for )/, "")];
   }
 
-  function stages(pr, view = ownerUi.view()) {          // [{name, state, fact}], Review to Merge
+  const lineOf = (pr, st) => (pr.live || []).find(one => !!one.fix === (st.name === "Fix")) || {};   // the session's line: the fix session's, or the review's
+  function life(pr, st) {                               // "active": its session works; "waiting": a person's move; else ""
+    if (st.state === "run" && lineOf(pr, st).busy) return "active";
+    return st.name === "Merge" && st.state === "run" && st.person ? "waiting" : "";
+  }
+  function doing(pr, st) {                              // [what its session does now, since], an active step's: its call, else its own line
+    const line = life(pr, st) === "active" ? lineOf(pr, st) : {};
+    return line.now ? [line.now, line.nowSince] : [line.doing || "", ""];
+  }
+
+  function stages(pr, view = ownerUi.view()) {          // [{name, state, fact, since, person, life}], Review to Merge
     const reviewed = first(REVIEW, pr, view), done = s => s[0] === "done";
     const fixed = done(reviewed) ? fix(pr, view) : ["wait", "after the review"];
     const pushed = done(fixed) ? first(PUSH, pr) : ["wait", "after the fixes"];
     return [["Review", reviewed], ["Fix", fixed], ["Push", pushed], ["Merge", merge(pr, done(pushed))]]
-      .map(([name, [state, fact]]) => ({name, state, fact}));
+      .map(([name, [state, fact, more]]) => Object.assign({name, state, fact}, more)).map(st => Object.assign(st, {life: life(pr, st)}));
   }
-  const html = (pr, view) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st =>
-    `<div class="mstage ${st.state}" role="listitem" aria-label="${esc(`${st.name}: ${SAID[st.state]}, ${st.fact}`)}"><span class="mdot" aria-hidden="true"></span><b>${
-      st.name}</b><span class="mfact">${esc(st.fact)}</span><span class="mword" aria-hidden="true">${SAID[st.state]}</span></div>`).join("")}</div>`;
+  function stage(pr, st, view) {
+    const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "";
+    const said = `${st.name}: ${SAID[st.state]}, ${st.fact}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
+    return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><b>${
+      st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword" aria-hidden="true">${
+      SAID[st.state]}</span></div>`;
+  }
+  const html = (pr, view) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st => stage(pr, st, view)).join("")}</div>`;
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
@@ -98,6 +116,11 @@ const mineStrip = (() => {
     "a review running": pr({review: null, current: false, background: {phase: "reviewing", startedAt: ago(4)}}),
     "clean and approved": pr({review: found(2, ["fixed", "not relevant"]), reviewDecision: "APPROVED", merge: {kind: "ready", text: "merges when green"}}),
     "conflicts": pr({review: found(0), behindMain: {branch: "main", conflicts: true}}),
+    "a fix session at work": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
+      live: [{fix: true, busy: true, now: "running tests", nowSince: ago(2)}]}),
+    "waits for an approval": pr({review: found(0), head: "4a1b2c3d9e"}),
+    "a fix session idle": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
+      live: [{fix: true, busy: false, now: "", nowSince: ""}]}),
     "fixes staged, Auto-push on": pr({review: found(2, ["fixed locally", "not relevant"]), autoFix: {on: true}, fixPush: {on: true}}),
-  }}), {stages, html});
+  }}), {stages, html, life});
 })();

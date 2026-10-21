@@ -3709,6 +3709,114 @@ class Components(ReadOnly):
         self.assertEqual(got, [[True, True, True], "pushed 4a1b2c3", ["green", "dashed", "dashed"]])
         self.assertEqual(page.errors(), [])
 
+    ACTIVE = """window.at = new Date(Date.now() - 3600000).toISOString();
+        (window.draw = (more, view) => { const box = document.querySelector('.gstate .mstrip').parentElement;
+          window.view = view || {when: () => '17:23', seconds: x => (Date.now() - Date.parse(x)) / 1000,
+            span: s => Math.round(s / 60) + ' min', local: true};
+          const found = {reviewedAt: at, findings: [{id: 'f1', mark: 'done'}, {id: 'f2', mark: ''}]};
+          box.innerHTML = mineStrip.html(Object.assign({repo: 'api', number: 195, current: true, review: found, calls: [],
+            ci: {state: 'green'}, thread: null, reviewDecision: null}, more), window.view);
+          return window.d = box.querySelector('.mstrip'); }); 0"""
+    ON_IT = ("thread: {owners: {f2: {kind: 'on it', since: new Date(Date.now() - 120000).toISOString()}}}, "
+             "live: [{fix: true, busy: %s, now: 'running tests', nowSince: new Date(Date.now() - 120000).toISOString()}]")
+
+    def test_a_busy_fix_session_s_step_breathes_and_its_line_drifts(self):
+        """Item: "A My PRs card shows its fix session at work" (mockups/active-step, B). The step whose session works
+        gets the class active: its dot breathes (a ring out every 1.6 s) and the line to the next step drifts; under its
+        fact one line says what the session does. The test browser's reduced motion stops every animation: the rules
+        are read from the style sheets."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.ACTIVE)
+        page.js("draw({" + self.ON_IT % "true" + "}); 0")
+        self.assertEqual(page.js("[...d.children].map(s => s.className)"),
+                         ["mstage done", "mstage run active", "mstage wait", "mstage wait"])
+        self.assertEqual(page.js("d.querySelector('.mdoing').textContent"), "running tests \u00b7 2 min")
+        self.assertIn("running tests \u00b7 2 min", page.js("d.children[1].getAttribute('aria-label')"))
+        rules = page.js("""(() => {
+          const flat = list => [...list].flatMap(r => r.cssRules ? [r, ...flat(r.cssRules)] : [r]);
+          const all = [...document.styleSheets].flatMap(s => { try { return flat(s.cssRules); } catch (e) { return []; } });
+          const of = text => (all.find(r => r.selectorText === text) || {style: {}}).style;
+          const ring = of('.mstage.active .mdot::after'), drift = of('.mstage.active + .mstage::before');
+          return [[ring.animationName, ring.animationDuration, ring.animationIterationCount],
+                  [drift.animationName, drift.animationDuration, drift.animationIterationCount, drift.animationTimingFunction],
+                  all.some(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === 'mbreathe'),
+                  all.some(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === 'mdrift')]; })()""")
+        self.assertEqual(rules, [["mbreathe", "1.6s", "infinite"], ["mdrift", "1.1s", "infinite", "linear"], True, True])
+        self.assertEqual(page.errors(), [])
+
+    def test_a_step_that_waits_on_a_person_is_a_still_hollow_dot(self):
+        """Item: "A My PRs card shows its fix session at work". A teammate's approval (or changes asked) is a still
+        hollow dot in blue, its fact in the text colour: no active class, no ring, no drift."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.ACTIVE)
+        page.js("draw({review: {reviewedAt: at, findings: []}, head: '4a1b2c3d9e'}); 0")
+        self.assertEqual(page.js("[...d.children].map(s => s.className)"),
+                         ["mstage done", "mstage done", "mstage done", "mstage run waiting"])
+        panel = page.js("""(() => { const probe = document.body.appendChild(document.createElement('i'));
+          probe.style.background = 'var(--panel)'; const c = getComputedStyle(probe).backgroundColor; probe.remove(); return c; })()""")
+        self.assertEqual(page.js("getComputedStyle(d.children[3].querySelector('.mdot')).backgroundColor"), panel)
+        self.assertIn("inset", page.js("getComputedStyle(d.children[3].querySelector('.mdot')).boxShadow"))
+        page.js("draw({review: {reviewedAt: at, findings: []}, reviewDecision: 'CHANGES_REQUESTED'}); 0")
+        self.assertEqual(page.js("d.children[3].className"), "mstage run waiting", "changes asked waits on a person too")
+        page.js("draw({review: {reviewedAt: at, findings: []}, ci: {state: 'running'}}); 0")
+        self.assertEqual(page.js("d.children[3].className"), "mstage run", "running checks are no person")
+        self.assertEqual(page.errors(), [])
+
+    def test_an_idle_session_s_step_is_still(self):
+        """Item: "A My PRs card shows its fix session at work". A session that is idle (Claude Code says so, no run
+        going) leaves its step still and the line under it as it was: no active class, no words of what it does."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.ACTIVE)
+        page.js("draw({" + self.ON_IT % "false" + "}); 0")
+        self.assertEqual(page.js("d.children[1].className"), "mstage run")
+        self.assertEqual(page.js("d.querySelectorAll('.mdoing').length"), 0)
+        page.js("draw({" + self.ON_IT % "true" + ", review: {reviewedAt: at, findings: [{id: 'f2', mark: ''}]}}); 0")
+        self.assertEqual(page.js("d.children[1].className"), "mstage run active")
+        page.js("draw({live: [{fix: true, busy: true, doing: 'tests are red', now: '', nowSince: ''}], " + self.ON_IT.split("live")[0] + "}); 0")
+        self.assertEqual(page.js("d.querySelector('.mdoing').textContent"), "tests are red", "no call: the session's own line")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_on_it_clock_ticks_without_a_redraw(self):
+        """Item: "A My PRs card shows its fix session at work". "on it 6 s" on the step's fact, on the sub-line and on
+        the Open part's rows goes up each second: one function of the page's 1 s loop writes the text of each
+        [data-tick] and never draws the card again."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.ACTIVE)
+        page.js("draw({" + self.ON_IT % "true" + "}, {when: () => '17:23', seconds: () => 6, span: s => s + ' s', local: true}); 0")
+        got = page.js("""(() => { const fix = d.children[1], node = fix.querySelector('.mfact'), before = fix.innerHTML.replace(/\\d+ s/g, '#');
+          const first = [...d.querySelectorAll('[data-tick]')].map(e => e.textContent);
+          ownerUi.tick(d, {seconds: () => 7, span: s => s + ' s'});
+          return [first, [...d.querySelectorAll('[data-tick]')].map(e => e.textContent), node === fix.querySelector('.mfact'),
+                  fix.innerHTML.replace(/\\d+ s/g, '#') === before, fix.querySelector('.mfact').textContent]; })()""")
+        self.assertEqual(got, [["6 s", "6 s"], ["7 s", "7 s"], True, True, "1 of 2 \u00b7 on it 7 s"])
+        line = page.js("""(() => { const d = document.createElement('div'); document.body.append(d);
+          const v = {when: () => '15:12', seconds: () => 6, span: s => s + ' s', local: true};
+          d.innerHTML = ownerUi.html({repo: 'a', number: 1, thread: {owners: {f1: {kind: 'on it', who: 'API-12', since: new Date().toISOString()}}}}, 'f1', v);
+          const node = d.firstChild; ownerUi.tick(d, {seconds: () => 8, span: s => s + ' s'});
+          return [node === d.firstChild, d.textContent]; })()""")
+        self.assertEqual(line, [True, "API-12 is on it \u00b7 8 s"])
+        self.assertEqual(page.js("ownerUi.ticking('API-12 \u00b7 on it 3 min \u00b7 told 13:16', 'S')"),
+                         "API-12 \u00b7 on it <span data-tick=\"S\">3 min</span> \u00b7 told 13:16",
+                         "the Open part's group head and rows wrap their time the same way")
+        with open(os.path.join(REPO, "dashboard", "index.html"), encoding="utf-8") as source:
+            self.assertIn("ownerUi.tick();", source.read(), "the page's 1 s loop ticks them")
+        self.assertEqual(page.errors(), [])
+
+    def test_under_reduced_motion_the_active_dot_is_still_and_its_clock_ticks(self):
+        """Item: "A My PRs card shows its fix session at work". The test browser asks for reduced motion: the active
+        step's ring and the line's drift have no animation (common.css stops ::before and ::after too), the ring is
+        hidden, and the clock still ticks."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.ACTIVE)
+        page.js("draw({" + self.ON_IT % "true" + "}); 0")
+        self.assertEqual(page.js("matchMedia('(prefers-reduced-motion: reduce)').matches"), True)
+        self.assertEqual(page.js("d.getAnimations({subtree: true}).length"), 0, "nothing moves, ::before and ::after included")
+        self.assertEqual(page.js("[getComputedStyle(d.children[1].querySelector('.mdot'), '::after').opacity,"
+                                 " getComputedStyle(d.children[2], '::before').animationName]"), ["0", "none"])
+        page.js("ownerUi.tick(d, {seconds: () => 300, span: s => s + ' s'}); 0")
+        self.assertEqual(page.js("d.querySelector('.mdoing').textContent"), "running tests \u00b7 300 s")
+        self.assertEqual(page.errors(), [])
+
     def test_settled_is_closed_with_its_counts_and_opens_to_three_headings(self):
         """Item: "A My PRs card opens in four calm parts". Every finding, comment and change that is settled is in one
         closed fold, "Settled · 1 finding, 2 comments, 1 change"; opened, a heading per kind and a row each: a green

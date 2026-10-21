@@ -167,7 +167,7 @@ class Plan(unittest.TestCase):
         found = plan.read(example)
         self.assertTrue(all(found[name] for name in ("repo", "why", "needs", "untested", "notByCi")), found)
         self.assertEqual([(one["status"], bool(one["test"])) for one in found["criteria"]],
-                         [("planned", True), ("test written", True)], "the shape the skill gives is the one read")
+                         [("planned", True), ("test written", True), ("done", True)], "the shape the skill gives is the one read")
 
     def test_a_plan_read_from_the_folder(self):
         state = tempfile.mkdtemp(prefix="pr-watch-ticketwork-")

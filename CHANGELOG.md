@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A subtask built under its story's key can say done after its merge
+- **Changed** `step <SUBTASK> done` is now accepted after the subtask's PR merged, even when the story's session
+  said all its steps under the story's key.
+- **Fixed** A merged subtask with no step of its own was never followed, so `done` was refused with "has no step yet".
+  PR Watch now follows its PR while the story's step is `pr`, and tells the session when it merges.
+
 ## v1.226.0 · 2026-10-21
 
 ### `prw libfile` finds a package or a file in a package cache

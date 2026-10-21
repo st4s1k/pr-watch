@@ -39,7 +39,8 @@ def kept(state_dir: str) -> dict:
 
 def owe(state_dir: str) -> None:
     """Each ticket of a story's session that is at step "pr" gets an entry, once; it stays after the story moves on.
-    A story built as itself owes through its "subtasks", not through its own key."""
+    A story built as itself owes through its "subtasks", not through its own key; a subtask with no step of its own
+    (its session said them under the story's key) owes while the story's own step is "pr"."""
     found = {}
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict):
@@ -48,6 +49,8 @@ def owe(state_dir: str) -> None:
         subtasks = record.get("subtasks") or []
         for ticket in subtasks if subtasks and key == story else [key]:
             said = work.record(state_dir, ticket) if ticket else {}
+            if ticket and ticket != story and not said.get("step"):
+                said = work.record(state_dir, story)   # its steps ran under the story's key: the story's PR step is its
             if starts.drafted(said):
                 found[ticket] = {"story": story, "repo": record.get("repo"), "since": said.get("stepAt") or ""}
     with files.locked(path(state_dir)):

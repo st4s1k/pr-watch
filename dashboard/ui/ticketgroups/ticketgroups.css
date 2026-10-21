@@ -1,0 +1,26 @@
+/* My PRs grouped by ticket (ui/ticketgroups/ticketgroups.js): a title line per ticket on the band's one surface, flat, its
+   PRs' cards under it; no coloured edge, no pill. Values from mockups/ticket-card4 (the title line, the state sentence
+   and its owner). The state words lean toward the text as the cards' own (ui/minerow/): the theme's colours fell under
+   4.5:1 in the light themes. Not in the page: the tab's part fetches it (ui/tickettab/). Flat selectors: the app's lowest
+   macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .tgroup { position: relative; margin-top: 6px; }
+  .tgroup:first-of-type { margin-top: 0; }
+  .tgroup + .tgroup::before { content: ""; position: absolute; top: -3px; left: var(--pad); right: var(--pad); height: 1px; background: var(--hair); }
+  .tghead { padding: 12px var(--pad) 4px; }
+  .tgtitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 15px; color: var(--title); }
+  .tgtitle b { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+  .tglink { font-size: 13px; color: var(--blue); text-decoration: none; white-space: nowrap; }
+  .tglink:hover { text-decoration: underline; }
+  .tgcount { margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap; }
+  .tgsay { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  .tgsay .state.green { color: color-mix(in srgb, var(--green) 62%, var(--text)); }
+  .tgown { color: var(--muted); }
+  .tgown.you { color: color-mix(in srgb, var(--amber) 62%, var(--text)); font-weight: 600; }
+  .tgown.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); font-weight: 600; }
+  .tgsub { padding: 8px var(--pad) 0; font-size: 13px; color: var(--muted); }
+  .tgsub .tglink { margin-right: 2px; }
+  .tghead:last-child { padding-bottom: 12px; }         /* a ticket with no PR yet: nothing under its line */
+  .ticketgroups-frame { padding: var(--space-s) 0; }   /* the gallery's frame */
+  .band.mine > .tgroup > :is(.tghead, .tgsub) + .minecard::before { content: none; }   /* a title line is over the first card: no hairline */
+}

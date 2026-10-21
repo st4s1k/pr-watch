@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: My PRs groups PRs by ticket, and a ticket in progress is a card there: its PRs, its chat, its plan and steps. My tickets keeps the switches.
+Next: My PRs groups PRs by ticket, and a ticket in progress is a card there, part 2: a ticket's chat
 Next bug: none queued
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -205,6 +205,8 @@ the same rule (runner/groom.py).
    Confirmed: "need a chat window … ask the implementations stuff and get answers without opening the session" (2026-10-16).
    Needs first: New ticket's part 0, the chat part. Pinned: right after "New ticket: a chat on My tickets drafts a Jira ticket"
    Confirmed: the mockups above, "lgtm for now" (2026-10-20).
+   Built in 4 parts, one per build (the plan's four commits): 1 the groups, 2 a ticket's chat, 3 the ticket card, 4 My tickets keeps the switches.
+   Part 1 built 2026-10-21: My PRs groups its PRs by ticket (`GET /api/tickets/groups`, `bin/tickets/groups.py`, `ui/ticketgroups/`), a started ticket with no PR has its group, "No ticket" last; the tour's "Grouped by ticket." stop and the My PRs docs page. The docs picture (my-prs-tickets.png) and the side-by-side picture come with part 3, the card.
 2. **One row per PR in the Review queue: a job waiting behind it is a grey "Next:" line under its row.** *(S · behaviour)*
    Seen 2026-10-21: the PR reviews lane showed "auth #262" twice, the review running now and under it its failing-checks investigation ("failing checks: an investigation · again after the pass that runs now · waits for the review's window to close"). It reads as a duplicate.
    Expected (the maintainer approved option B, "Folded"): a PR has one row. A job waiting behind that PR's running or waiting job is not its own row; it is one grey line under the PR's row, in the job's kind in plain words: "Next: failing checks investigation, after this pass", "Next: conflict suggestions, after this pass", "Next: review again, after this pass" (a newer push). Works for every kind and for a waiting row with a second job behind it. The queue numbers count PRs: 1, 2, 3, no gap where a folded job was; a card that shows its place uses the same number. A folded job keeps its turn: it runs right after its PR's job, as now; it has no move buttons of its own. Every theme: the line uses the theme's muted text token, no new colour. The menu-bar panel's Queued tile follows the same rule: one row per PR, the folded job named in that row's tooltip.

@@ -64,6 +64,19 @@ class Routes(unittest.TestCase):
         self.assertEqual(len(self.jira.calls), 4, "the tab opened again within 5 min: the kept read")
         self.assertEqual(self.asked, [kit.state_dir] * 3)
 
+    def test_groups_answer_one_group_per_key_from_the_kept_read_and_the_started_stories(self):
+        """GET groups?keys=: each key asked, a story whose session runs too; a key the read does not have keeps its key
+        and its Jira link; never a call to Jira."""
+        kit = self.kit()
+        state = kit.state_dir
+        self.table["POST", api.READ]({}, state)
+        files.write_json(starts.path(state), {"API-1": {"key": "API-1", "repo": "api", "state": "started"}})
+        status, got = self.table["GET", api.GROUPS]({"keys": ["API-7,API-8"]}, state)
+        self.assertEqual((status, got["ok"], got["login"]), (200, True, True))
+        self.assertEqual(sorted(got["tickets"]), ["API-1", "API-7", "API-8"])
+        self.assertEqual((got["tickets"]["API-1"]["title"], got["tickets"]["API-1"]["running"]), ("Fix it", True))
+        self.assertEqual(got["tickets"]["API-7"]["url"], "https://acme.atlassian.net/browse/API-7")
+
     def test_flipping_fully_automatic_flips_the_tickets_open_prs(self):
         kit = self.kit()
         state = kit.state_dir

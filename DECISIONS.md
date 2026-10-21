@@ -3757,3 +3757,18 @@ shipped is in `CHANGELOG.md`.
   asking session in one line. The maintainer, 2026-10-17: "the session should never handle ticket opening, ticket
   opening is for the ticket opening functionality in a separate session"; 2026-10-21: "all we need to do is to create
   a ticket and assign it to me, from there in my tickets we can start its implementation".
+- **My PRs groups PRs by ticket; a ticket in progress is a card there; My tickets keeps the switches (2026-10-16).** My PRs
+  shows one group per ticket, in the cards' order (what needs you first): a title line, "[ABC-12] Void a market", the Jira
+  link "ABC-12 ↗", the count of its PRs at the right, then its state sentence and whose move it is. A story groups its
+  subtasks' PRs, each subtask a muted line; PRs that name no ticket are the last group, "No ticket". A ticket whose PR
+  Watch session runs has its group from Start on, before any PR ("No PR yet"). The server gives the groups
+  (`GET /api/tickets/groups?keys=…`, `bin/tickets/groups.py`): the tab's kept read, never a Jira call of its own; a
+  PR's ticket is the first key of its branch, else its title (`ticket` on the card, `dashboard/mine.py`). The part
+  (`ui/ticketgroups/`) sits in My tickets' lazy bundle and is fetched when there is a group to show, so the page's
+  always-loaded code grew only by the loader (`dashboard_bytes` raised). The maintainer, 2026-10-16: "My PRs should be
+  grouped by ticket, and if a ticket is in progress, the controls that we have now in My Tickets should be in My PRs
+  page, at the ticket level, leave the toggles in my tickets, but all the stuff that comes after automatic flow is
+  enabled should be done in one page, instead of jumping around from my PRs (to enable auto fix) and my tickets"; "don't
+  ask me, just queue it, make it good and user friendly UX/UI-wise"; 2026-10-20: "picking from two choices is risky, I
+  want to be able to chat with the ticket card". Built in four parts: the groups, the ticket's chat, the card, My
+  tickets' switches.

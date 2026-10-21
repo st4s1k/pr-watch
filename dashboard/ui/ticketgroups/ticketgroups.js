@@ -1,0 +1,93 @@
+// ---------- My PRs grouped by ticket: a title line per ticket, its PRs' cards under it ----------
+// The maintainer, 2026-10-16: "My PRs should be grouped by ticket" (mockups/ticket-card4). One group per ticket, in the
+// order of its first card (what needs you first, as the cards' own order): "[ABC-1] Void a market   ABC-1 ↗", the count of
+// its PRs at the right, then its state sentence and whose move it is. A group without a PR session says the first
+// card's state word and "Yours to answer." (amber) when a card needs you, else "Nothing for you." (muted); a ticket
+// whose PR Watch session runs says its card's own sentence and owner (bin/tickets/card.py), and has its group before
+// any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
+// subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
+// are the last group, "No ticket". The cards are the page's own (mineCard), passed in as `card`; `tickets` is
+// bin/tickets/groups.py's {key: {key, story, title, url, card, running}} (GET /api/tickets/groups), read by
+// ui/tickettab/. Each group is a block with the id "ticket-<KEY>" ("#my-prs/ticket/<KEY>" lights it: ui/cardfocus/).
+// The page's esc.
+const ticketGroups = (() => {
+  const TONES = {you: "you", run: "run"};               // card.py's whose move: amber yours, blue its
+  const prs = count => count ? `${count} ${count === 1 ? "PR" : "PRs"}` : "No PR yet";
+  const link = (url, key) => `<a class="tglink" href="${esc(url)}" target="_blank" rel="noopener">${esc(key)} ↗</a>`;
+
+  // {key, story, xs: [{pr, s}], subs: Map(subtask key → its xs)} per story, in the order of the first card; "" last
+  function gather(shown, tickets) {
+    const found = new Map(), none = {key: "", story: "", xs: [], subs: new Map()};
+    for (const x of shown) {
+      const ticket = x.pr.ticket, story = ticket ? (tickets[ticket] || {}).story || ticket : "";
+      const one = story ? found.get(story) || found.set(story, {key: story, story, xs: [], subs: new Map()}).get(story) : none;
+      one.xs.push(x);
+      if (story && ticket !== story) one.subs.set(ticket, [...(one.subs.get(ticket) || []), x]);
+    }
+    return {found, none};
+  }
+
+  // the sessions without a PR: those that wait for you go first, the others after the groups that need you
+  function placed(found, tickets) {
+    const alone = Object.values(tickets).filter(t => t.running && !found.has(t.story)).map(t =>
+      ({key: t.story, story: t.story, xs: [], subs: new Map()}));
+    const tone = g => ((tickets[g.key] || {}).card || {}).tone, order = [...found.values()];
+    const lead = order.findIndex(g => !g.xs[0].s.needs), at = lead < 0 ? order.length : lead;
+    return [...alone.filter(g => tone(g) === "you"), ...order.slice(0, at), ...alone.filter(g => tone(g) !== "you"), ...order.slice(at)];
+  }
+
+  // the state sentence and its owner: the session's own card, else the first card's state word
+  function sentence(g, info) {
+    const c = info.running && info.card;
+    if (c) return `<p class="tgsay">${esc(c.say)} <span class="tgown ${TONES[c.tone] || ""}">${esc(c.owner)}</span></p>`;
+    if (!g.xs.length) return "";
+    const first = g.xs[0].s, needs = g.xs.some(x => x.s.needs);
+    return `<p class="tgsay"><span class="state ${first.colour}">${first.word}</span> ` + (needs
+      ? '<span class="tgown you">Yours to answer.</span>' : '<span class="tgown">Nothing for you.</span>') + "</p>";
+  }
+
+  const sub = (key, xs, tickets, card) => `<div class="tgsub">${link((tickets[key] || {}).url || "#", key)}${
+    (tickets[key] || {}).title ? ` · ${esc(tickets[key].title)}` : ""}</div>` + xs.map(card).join("");
+
+  function body(g, tickets, card) {
+    if (!g.xs.length) return "";                        // its count says "No PR yet"
+    const subbed = new Set([...g.subs.values()].flat()), own = g.xs.filter(x => !subbed.has(x));
+    return own.map(card).join("") + [...g.subs].map(([key, xs]) => sub(key, xs, tickets, card)).join("");
+  }
+
+  function group(g, tickets, card) {
+    const info = tickets[g.key] || {key: g.key, title: "", url: "#"};
+    const title = info.title ? `<b>[${esc(g.key)}] ${esc(info.title)}</b>` : `<b>${esc(g.key)}</b>`;
+    return `<section class="tgroup" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}"><div class="tghead"><div class="tgtitle">${
+      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length)}</span></div>${sentence(g, info)}</div>${
+      body(g, tickets, card)}</section>`;
+  }
+
+  const noTicket = (g, card) => `<section class="tgroup" id="ticket-none" data-ticket=""><div class="tghead"><div class="tgtitle"><b>No ticket</b><span class="tgcount">${
+    prs(g.xs.length)}</span></div></div>${g.xs.map(card).join("")}</section>`;
+
+  // shown: the page's [{pr, s}] in its order; tickets: GET /api/tickets/groups' "tickets"; card(x): one PR's card (HTML)
+  function html(shown, tickets, card) {
+    const {found, none} = gather(shown, tickets);
+    return placed(found, tickets).map(g => group(g, tickets, card)).join("") + (none.xs.length ? noTicket(none, card) : "");
+  }
+
+  const ex = (number, ticket, s = {}) => ({pr: {repo: "api", number, ticket, title: `Change ${number}`},
+    s: Object.assign({word: "Nothing found", colour: "green", needs: false, rank: 5}, s)});
+  const fakeCard = x => `<div class="card minecard" data-key="api#${x.pr.number}"><div class="top"><span class="gname">#${x.pr.number} · ${esc(x.pr.title)}</span></div></div>`;
+  const info = (key, title, more = {}) => Object.assign({key, story: key, title, url: `https://acme.example/browse/${key}`, card: null, running: false}, more);
+  const card = (say, owner, tone) => ({say, owner, tone, steps: []});
+  const ASKS = card("It asks you one question before it builds.", "Yours to answer.", "you");
+  const STATES = {
+    "a ticket with two PRs": {shown: [ex(11, "API-7", {word: "2 findings", colour: "amber", needs: true}), ex(12, "API-7")],
+      tickets: {"API-7": info("API-7", "Void a market")}},
+    "a story and its subtasks": {shown: [ex(21, "API-8"), ex(22, "API-9")],
+      tickets: {"API-8": info("API-8", "Settle its bets", {story: "API-5"}), "API-9": info("API-9", "Tell its users", {story: "API-5"}),
+        "API-5": info("API-5", "Void a market")}},
+    "a session without a PR": {shown: [ex(31, "API-7", {word: "2 findings", colour: "amber", needs: true})],
+      tickets: {"API-7": info("API-7", "Void a market"), "API-6": info("API-6", "Close the payment check", {running: true, card: ASKS})}},
+    "no ticket": {shown: [ex(41, "API-7"), ex(42, "")], tickets: {"API-7": info("API-7", "Void a market")}},
+  };
+  const draw = (el, {shown, tickets}) => { el.innerHTML = html(shown, tickets, fakeCard); };
+  return Object.assign(part("ticketgroups", {draw, frame: "band mine ticketgroups-frame", states: STATES}), {html});
+})();

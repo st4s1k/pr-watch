@@ -174,10 +174,14 @@ def sent(config, repo_name, number, review):
     a folder (`reply … --folder`, or the folder a reply that says fixed ran in: bin/fixplace.py), or the "fixed locally
     c<id>" message of a comment it said fixed (`comment … fixed`, the same way: bin/teamcarry.py), since the review came
     to its head (its "reviewedAt", or a carry's "at" since: a fix pushed is in that head); [] for none. A folder named
-    twice is read once, by its newest reply. A word on a failing check goes to no review: never this."""
+    twice is read once, by its newest reply. A word on a failing check goes to no review: never this. Only what the
+    review was handed (before the thread's "given" for it, or one that went to it) is read: a reply still waiting is
+    left for the next read."""
     since = max(str(review.get("reviewedAt") or ""), str((review.get("carried") or {}).get("at") or ""))
-    words = [message for message in thread.of(config["state_dir"], repo_name, number).get("log") or []
-             if message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
+    entry = thread.of(config["state_dir"], repo_name, number)
+    handed = (entry.get("given") or {}).get(thread.REVIEW, 0)
+    words = [message for index, message in enumerate(entry.get("log") or [])
+             if (index < handed or message.get("went")) and message.get("kind") == thread.REPLY and message.get("from") == thread.YOU
              and message.get("to") == thread.REVIEW and str(message.get("at") or "") >= since]
     replies = [message for message in words if str(message.get("diff") or "").strip() or message.get("folder")]
     if replies and replies[-1] is not words[-1] and replies[-1].get("diff") and not replies[-1].get("folder"):

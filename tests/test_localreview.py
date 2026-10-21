@@ -51,8 +51,19 @@ def git(folder, *args):
 
 
 class Base(unittest.TestCase):
+    handed_at_once = True                                # a reply to the review reaches it as it is said
 
     def setUp(self):
+        say = thread.say
+
+        def say_and_hand_over(state_dir, repo_name, number, sender, to, *rest, **named):
+            said = say(state_dir, repo_name, number, sender, to, *rest, **named)
+            if self.handed_at_once and to == thread.REVIEW:
+                thread.given(state_dir, repo_name, number, thread.REVIEW, len(thread.of(state_dir, repo_name, number)["log"]))
+            return said
+        handing = mock.patch.object(thread, "say", say_and_hand_over)
+        handing.start()
+        self.addCleanup(handing.stop)
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         rebased = mock.patch.object(selfcarry, "carried", return_value=False)   # it asks GitHub: tests/test_rebase.py
@@ -405,6 +416,32 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertEqual(code, 0, text)
         self.assertIn("+for _ in range(3): retry()", text)
         self.assertNotIn("+import contextlib", text)
+
+    def test_a_reply_the_review_was_not_given_yet_is_not_read(self):
+        """Seen 2026-10-21: the read showed the fix of a reply still waiting to reach the review."""
+        self.handed_at_once = False
+        state = self.config["state_dir"]
+        diffs = []
+        for name, text in (("retry", RETRY.replace("retry line 42\n", "for _ in range(3): retry()\n")),
+                           ("db", DB.replace("db line 3\n", "db line 3\nimport contextlib\nimport db\n"))):
+            with open(os.path.join(self.copy, "src", name + ".py"), "w") as out:
+                out.write(text)
+            git(self.copy, "add", "src")
+            diffs.append(git(self.copy, "diff", "--staged") + "\n")
+            git(self.copy, "reset", "-q")
+            git(self.copy, "checkout", "--", "src")
+        thread.say(state, "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Fixed f1", REVIEWED + timedelta(minutes=1),
+                   who="API-12", diff=diffs[0])
+        thread.given(state, "api", 199, thread.REVIEW, 1)
+        thread.say(state, "api", 199, thread.YOU, thread.REVIEW, ["f2"], "Fixed f2", REVIEWED + timedelta(minutes=2),
+                   who="API-12", diff=diffs[1])
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn("+for _ in range(3): retry()", text)
+        self.assertNotIn("+import contextlib", text)
+        thread.given(state, "api", 199, thread.REVIEW, 2)
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertIn("+import contextlib", text)
 
     def test_a_later_word_reads_the_sessions_worktree_not_the_older_diff(self):
         thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Description fixed",

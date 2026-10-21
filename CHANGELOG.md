@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review's local read leaves out a reply it was not handed yet
+
+- **Fixed** The review's `localreview.py read` no longer shows the fix of a reply that has not reached the review yet.
+  It reads only replies the review was handed, so it never reads a fix for a finding it has not been told about. A
+  waiting reply is read on the next read, once it is handed over.
+
 ## v1.227.0 · 2026-10-21
 
 ### A ticket's chat on My PRs

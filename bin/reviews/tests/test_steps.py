@@ -28,7 +28,7 @@ class CardSteps(unittest.TestCase):
         self.assertEqual([step["state"] for step in steps.card_steps(None, {}, {})], ["waiting"] * 6)
 
     def test_the_finished_steps_fold_to_one_line(self):
-        done = steps.finished_card({1: 2, 3: 5, 4: 1, 6: 2}, {3: 2, 4: 7, 6: 8}, SKIPS)
+        done = steps.finished_card({1: 2, 3: 5, 4: 1, 6: 2}, {3: 2, 4: 7, 6: 8}, SKIPS, comments=0)
         self.assertEqual(done["title"], "4 steps done, 2 skipped")
         self.assertEqual([(step["state"], step["why"], step["actions"]) for step in done["steps"]], [
             ("done", None, 2), ("skipped", NO_TICKET, None), ("done", None, 5), ("done", None, 1),
@@ -38,6 +38,15 @@ class CardSteps(unittest.TestCase):
         self.assertEqual(steps.final_skips({3: 5}, {3: 2}, SKIPS), {2: "no ticket", 4: "not entered",
                                                                  5: "nothing posted", 6: "not entered"},
                          "the finished steps keep their few words")
+
+    def test_a_step_with_a_later_one_entered_is_done_and_comments_skip_only_when_none_was_posted(self):
+        began = {2: 0, 4: 3, 6: 9}                     # a status that jumped 2, 4, 6
+        self.assertEqual(steps.final_skips({}, began, {}, comments=2), {},
+                         "Code and Comments were done inside Ticket and Find: nothing skipped")
+        self.assertEqual(steps.final_skips({}, began, {}, comments=0), {5: "nothing posted"})
+        self.assertEqual(steps.final_skips({}, began, {2: {"short": "no ticket", "why": NO_TICKET}}, comments=2),
+                         {2: "no ticket"}, "the pass's own skip still shows")
+        self.assertEqual(steps.finished_card({}, began, {}, comments=2)["title"], "all 6 steps done")
 
 
 GREEN, BLUE, AMBER, GREY = "#2da44e", "#0969da", "#bf8700", "#8c959f"

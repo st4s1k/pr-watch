@@ -45,7 +45,7 @@ const mineGroups = (() => {
     const state = i.word || (i.clock || {}).text || i.where;
     return `<div class="moitem${i.word ? " settled" : ""}" data-moitem="${esc(id)}"><div class="morow"><span class="momk ${i.word ? "ok" : i.mark}" aria-hidden="true"></span>`
       + `<span class="motext">${title}${i.severity ? `<span class="mosev">${esc(i.severity)}</span>` : ""}${i.fresh ? '<span class="monew">new</span>' : ""}</span>`
-      + `<span class="mostate${i.clock ? ` ${i.clock.tone}` : ""}">${esc(state)}</span>`
+      + `<span class="mostate${i.clock ? ` ${i.clock.tone}` : ""}">${ownerUi.ticking(esc(state), (i.clock || {}).since)}</span>`
       + `<button type="button" class="moopen" aria-expanded="${open}" aria-label="${esc(`${i.ref} ${i.title}`)}">${caretUi.html(open)}</button></div>`
       + `<div class="mobody"${open ? "" : " hidden"}>${body ? body(pr, i, v) : ""}</div></div>`;
   }
@@ -53,7 +53,7 @@ const mineGroups = (() => {
     summary}</summary>${inner}</details>`;   // summary: HTML
   const TERM = `<button type="button" class="linkbtn mogterm" title="Its window here: watch it work and answer its questions; Close leaves it running">Open terminal</button>`;
   function group(pr, g, bodies, v) {                    // its name and state, Open terminal for a session PR Watch started, the others on the ticket, its rows
-    const key = keyOf(pr), facts = g.facts.length ? ` <span class="mogfacts">· ${esc(g.facts.join(" · "))}</span>` : "",
+    const key = keyOf(pr), facts = g.facts.length ? ` <span class="mogfacts">· ${ownerUi.ticking(esc(g.facts.join(" · ")), g.since)}</span>` : "",
       term = g.told && v.local && ownerUi.started((pr.thread || {}).tell) ? ` ${TERM.replace("<button ", `<button data-open-term="${esc(key)}" `)}` : "";
     return `<div class="mogroup ${g.tone}" data-group="${esc(g.key)}"><div class="mogh"><b class="mmwho ${g.tone}"${g.told
       ? ` data-open-pick="${esc(key)}"` : ""}>${esc(g.who)}</b>${facts}${term}</div>${g.also ? fold(`also ${key}`, esc(g.also.summary),

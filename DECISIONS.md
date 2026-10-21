@@ -3797,3 +3797,13 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-20: "can it be parallel calls to save time?" then "yes, queue it": the check read 9 repos
   one after another in 81 s with about 110 calls; "why not make each repo a potential spoiler instead of adding a new
   spoiler under it", "show inline and the open spoiler view, to analyze each segment" and "yes" to the full-panel picture.
+
+- **A step whose session works breathes; one that waits on a person is still (2026-10-22).** On a My PRs card's step
+  bar (`ui/minestrip/`) the step whose session is busy is "active": its dot breathes, the line after it drifts, and
+  one muted line under its fact says what the session does ("running tests · 2 min"). Busy is Claude Code saying
+  working, or a run of its log going (`bin/sessionlive.py`). The words are read by code from the session's open tool
+  call and runs (`bin/sessiondoing.py`, a table, no tool named), never asked of the model. A step that waits on a
+  teammate (an approval, changes asked) is a still hollow blue dot; yours stays the filled amber dot. Reduced motion:
+  nothing moves, the clocks still tick. The "on it" clocks tick from the page's one 1 s loop (`ownerUi.tick()`),
+  never by a redraw. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "I don't see anything moving, is it
+  doing anything?".

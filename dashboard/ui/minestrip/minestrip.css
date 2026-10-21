@@ -3,7 +3,10 @@
    middle), the name and one fact centred under the dot. The accepted values: mockups/mycard-rival,
    extra.css: .rv-strip, .rv-stage, .rv-dot, .rv-fact (specs/mycard-owners-accepted.png); amber for a stage that is
    yours, as the halo of the mockup's red and blue; on a phone a fact is its state's one word. Flat selectors: the
-   app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+   app's lowest macOS (13.0) has no CSS nesting before Safari 16.5. A step whose session works is active (mockups/
+   active-step, B: a ring breathes out of its dot, the line after it drifts, a muted line says what it does); one that
+   waits on a person is waiting (a still hollow dot, its fact in the text colour). common.css stops every animation
+   under reduced motion; the ring is hidden then, not left standing. */
 @layer components {
   .mstrip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; margin-bottom: 6px; padding: 12px 0 10px;
     border-radius: 10px; background: color-mix(in srgb, var(--text) 3%, transparent); }
@@ -25,11 +28,23 @@
   .mstage.you .mdot { background: var(--amber); box-shadow: 0 0 0 4px color-mix(in srgb, var(--amber) 22%, transparent); }
   .mstage.you :is(.mfact, .mword) { color: var(--amber); }
   .mstage.wait > b { color: var(--muted); font-weight: 600; }
+  .mstage.active .mdot::after { content: ""; position: absolute; inset: 0; border-radius: 50%;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 55%, transparent), 0 0 6px color-mix(in srgb, var(--blue) 35%, transparent);
+    animation: mbreathe 1.6s cubic-bezier(.2, .6, .3, 1) infinite; }
+  @keyframes mbreathe { 0% { transform: scale(1); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+  .mstage.active + .mstage::before { background-image: repeating-linear-gradient(90deg, color-mix(in srgb, var(--blue) 60%, var(--muted)) 0 5px, transparent 5px 9px);
+    background-size: 9px 2px; animation: mdrift 1.1s linear infinite; }
+  @keyframes mdrift { from { background-position: 0 0; } to { background-position: 9px 0; } }
+  .mstage.waiting .mdot { background: var(--panel); box-shadow: inset 0 0 0 2px var(--blue); }
+  .mstage.waiting :is(.mfact, .mword) { color: var(--text); }
+  .mdoing { font-size: 11.5px; color: color-mix(in srgb, var(--blue) 65%, var(--muted)); max-width: 100%; padding: 0 6px; }
+  @media (prefers-reduced-motion: reduce) { .mstage.active .mdot::after { opacity: 0; } }
   .minestrip-frame { padding: var(--space-s) var(--space-m); }
 
   .mword { display: none; }
   @media (max-width: 560px) {                           /* a phone: the four columns stay, each fact one word (specs/mycard-owners.md, part 3) */
     .mfact { display: none; }
+    .mdoing { font-size: 11px; }
     .mword { display: block; }
   }
 }

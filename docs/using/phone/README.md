@@ -10,7 +10,8 @@ Turn it on in ⚙ Settings → [Phone](../../configuration/phone/README.md), **O
 - On, the dashboard also listens on the Mac's Wi-Fi address and shows it (`http://192.168.1.20:<port>/?t=…`) with
   **Copy** and a QR code to scan. Off stops it.
 - The page fits the phone: one column, the cards, then the queue, Repos and Recent. The queue's **Move up** / **Move
-  down** always show.
+  down** always show. On a card's step bar the muted line of what a session does (*"running tests · 2 min"*) shows
+  under its step too.
 - Plain http on your Wi-Fi: fine at home, not on public Wi-Fi.
 - It remembers the network it was turned on in. On another network it stops by itself; back home it starts again.
   With no network, or the port used by another app, Settings says so in one line.

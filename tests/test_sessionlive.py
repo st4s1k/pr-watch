@@ -29,6 +29,16 @@ def run_entry(tool_id, at, command, description=None):
                       **({"description": description} if description else {}))}]}}
 
 
+def fg_entry(tool_id, at, tool, given):
+    return {"type": "assistant", "timestamp": at, "message": {"content": [{
+        "type": "tool_use", "id": tool_id, "name": tool, "input": given}]}}
+
+
+def answered(tool_id):
+    return {"type": "user", "timestamp": "2026-10-19T13:47:00.000Z", "message": {"content": [{
+        "type": "tool_result", "tool_use_id": tool_id, "content": "ok"}]}}
+
+
 def ended(tool_id, status="completed"):
     return {"type": "queue-operation", "operation": "enqueue", "content": (
         f"<task-notification>\n<task-id>b1</task-id>\n<tool-use-id>{tool_id}</tool-use-id>\n"
@@ -138,6 +148,73 @@ class Live(unittest.TestCase):
         with open(self.log, "a") as out:
             out.write(json.dumps(ended("t1"), separators=(",", ":")) + "\n")
         self.assertEqual(self.runs(), [])
+
+    def doing(self, *entries, busy=True):
+        """words() of a session whose log holds `entries`."""
+        self.write(*entries)
+        call = sessionlive.call(self.log, STARTED)
+        return sessionlive.words(row(busy=busy), "ABC-1 \u00b7 Fixing #107", None, self.runs(), NOW, call)
+
+    def test_an_open_buildwait_call_says_it_waits_for_a_build_slot(self):
+        found = self.doing(fg_entry("c1", "2026-10-19T13:46:00.100Z", "Bash", {"command": "bin/buildwait.py --wait"}))
+        self.assertEqual((found["now"], found["nowSince"]), ("waits for a build slot", "2026-10-19T13:46:00.100Z"))
+        self.assertTrue(found["busy"])
+
+    def test_a_test_command_says_running_tests(self):
+        for command in ("mvn test", "npm test", "cd a && ./mvnw verify", "tests/run.sh test_x | tail -5"):
+            found = self.doing(fg_entry("c1", AT, "Bash", {"command": command}))
+            self.assertEqual(found["now"], "running tests", command)
+
+    def test_git_push_says_pushing_and_git_rebase_rebasing(self):
+        self.assertEqual(self.doing(fg_entry("c1", AT, "Bash", {"command": "git push --force-with-lease"}))["now"], "pushing")
+        self.assertEqual(self.doing(fg_entry("c1", AT, "Bash", {"command": "git -C ../w rebase origin/main"}))["now"],
+                         "rebasing")
+
+    def test_an_edit_names_its_file_and_a_read_says_reading_the_code(self):
+        edit = fg_entry("c1", AT, "Edit", {"file_path": "a/b/PaymentAdapter.java", "old_string": "x"})
+        self.assertEqual(self.doing(edit)["now"], "editing PaymentAdapter.java")
+        self.assertEqual(self.doing(fg_entry("c1", AT, "Grep", {"pattern": "x"}))["now"], "reading the code")
+        self.assertEqual(self.doing(fg_entry("c1", AT, "Bash", {"command": "ls"}))["now"], "", "no row matches")
+
+    def test_a_call_answered_by_its_result_says_nothing(self):
+        found = self.doing(fg_entry("c1", AT, "Edit", {"file_path": "a.txt"}), answered("c1"))
+        self.assertIsNone(sessionlive.read_log(self.log)[2])
+        self.assertEqual((found["now"], found["nowSince"]), ("", ""))
+
+    def test_an_idle_session_says_nothing_and_is_not_busy(self):
+        found = self.doing(fg_entry("c1", AT, "Edit", {"file_path": "a.txt"}), busy=False)
+        self.assertEqual((found["now"], found["busy"]), ("", False))
+
+    def test_the_newest_of_the_call_and_the_runs_speaks(self):
+        found = self.doing(run_entry("t1", "2026-10-19T13:40:00.100Z", "mvn test"),
+                           fg_entry("c1", "2026-10-19T13:46:00.100Z", "Read", {"file_path": "a.txt"}), busy=False)
+        self.assertEqual((found["now"], found["busy"]), ("reading the code", True), "a run going is busy")
+        older = self.doing(fg_entry("c1", "2026-10-19T13:30:00.100Z", "Read", {"file_path": "a.txt"}),
+                           run_entry("t1", "2026-10-19T13:40:00.100Z", "mvn test"))
+        self.assertEqual((older["now"], older["nowSince"]), ("running tests", "2026-10-19T13:40:00.100Z"))
+
+    def test_only_a_command_at_the_start_of_a_part_says_pushing(self):
+        said = lambda command: self.doing(fg_entry("c1", AT, "Bash", {"command": command}))["now"]  # noqa: E731
+        self.assertEqual(said('grep -rn "git push" docs'), "")
+        self.assertEqual(said('echo "later: git push"'), "")
+        self.assertEqual(said("git -c a=b push"), "pushing")
+        self.assertEqual(said("cd a\ngit push"), "pushing")
+        self.assertEqual(said("JAVA_HOME=/x mvn test"), "running tests")
+
+    def test_a_background_agent_with_a_command_in_its_prompt_says_nothing(self):
+        agent = run_entry("t1", "2026-10-19T13:40:00.100Z", "Fix the test, then git push the branch")
+        agent["message"]["content"][0]["name"] = "Agent"
+        self.assertEqual(self.doing(agent)["now"], "")
+
+    def test_an_open_call_without_words_does_not_hide_an_older_one_with_words(self):
+        message = fg_entry("c1", AT, "Bash", {"command": "mvn test"})
+        message["message"]["content"].append({"type": "tool_use", "id": "c2", "name": "Agent", "input": {"prompt": "x"}})
+        self.assertEqual(self.doing(message)["now"], "running tests")
+
+    def test_a_call_before_the_process_start_is_over(self):
+        self.write(fg_entry("c1", "2026-10-19T11:00:00.100Z", "Read", {"file_path": "a.txt"}))
+        self.assertIsNone(sessionlive.call(self.log, STARTED))
+        self.assertIsNone(sessionlive.call(None, STARTED))
 
     def test_the_role_is_the_part_after_the_ticket(self):
         self.assertEqual(sessionlive.role("ABC-1 · Fixing #107"), "Fixing #107")

@@ -53,11 +53,12 @@ const mineOwners = (() => {
     const words = lead ? KINDS[lead.kind].head(lead, v) : g.told ? toldWords(t, v) : "";
     const tone = lead ? KINDS[lead.kind].tone : g.tone || (tellingUi.untold(t) ? "amber" : "blue");
     const facts = [words, ...g.told ? tellingUi.facts(t, v, /\btold\b/.test(words)) : []].filter(Boolean);
-    return {tone, facts, also: g.told ? tellingUi.also(t) : null, clock: lead ? KINDS[lead.kind].clock(lead, v) : ""};
+    return {tone, facts, also: g.told ? tellingUi.also(t) : null, clock: lead ? KINDS[lead.kind].clock(lead, v) : "",
+      since: lead && lead.kind === "on it" ? lead.since : null};
   }
   function clocked(i, lead, v) {                        // a row's own clock when it differs from its group's
     const kind = i.owner && KINDS[i.owner.kind], text = kind ? kind.clock(i.owner, v) : "";
-    return text && text !== lead ? {text, tone: kind.tone} : null;
+    return text && text !== lead ? {text, tone: kind.tone, since: i.owner.kind === "on it" ? i.owner.since : null} : null;
   }
 
   function groups(pr, view = ownerUi.view()) {         // [{key, who, tone, told, facts, also, items: [item + {owner, clock}]}]

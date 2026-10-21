@@ -2234,13 +2234,13 @@ if (location.hash === "#errors") openErrors();
 
 whileShown(() => {                                    // keep the ages and the countdown moving between refreshes
   if (!state || asleep()) return;
-  renderChip();
-  renderCover();
+  renderChip(); renderCover();
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));
   document.querySelectorAll(".ptime .age[data-age]").forEach(el => {   // a row's time; a review's: since its last step, never old
     const s = secondsSince(el.dataset.age); el.textContent = s === null ? "" : span(s); if (!el.classList.contains("lock")) el.classList.toggle("old", s > limits().ageOld);
   });
   document.querySelectorAll(".pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
+  ownerUi.tick();                                     // the "on it" clocks of a My PRs card: their text only, no redraw
   document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet, el.dataset.unanswered, el.dataset.open));
   document.querySelectorAll("[data-minequiet]").forEach(el => {
     const text = mineQuietText(el.dataset.minequiet);

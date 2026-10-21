@@ -12,9 +12,20 @@
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
 // the Mac: {when, seconds, span, local}, the page's own (when, secondsSince, span, LOCAL_PAGE) unless given; the
 // page's esc, act and openTerminal. view() is that view, for the card's other parts (ui/minemove/, ui/minestrip/).
+// The clock ("on it 3 min") is wrapped by ticking() in a span that holds its start; tick() writes each span's time again,
+// called by the page's 1 s loop, so no card is drawn again for it (the maintainer, 2026-10-21: "is it doing anything?").
 const ownerUi = (() => {
   const PAGE = () => ({when, seconds: secondsSince, span, local: LOCAL_PAGE});   // read when drawn: the gallery has none
   const minutes = (v, at) => Math.max(0, Math.round(v.seconds(at) / 60));
+  const ONIT = /\bon it( ·)? (\d+ (?:s|min|h|d|w))\b/;   // the words of an owner's clock, in a line
+  const clock = (since, text) => `<span data-tick="${esc(since)}">${text}</span>`;
+  const ticking = (escaped, since) => since ? escaped.replace(ONIT, (all, dot, time) => all.replace(time, clock(since, time))) : escaped;
+  function tick(root = document, v = PAGE()) {          // each clock's time, from its start; the text only, and only when it differs
+    root.querySelectorAll("[data-tick]").forEach(el => {
+      const text = v.span(v.seconds(el.dataset.tick));
+      if (el.textContent !== text) el.textContent = text;
+    });
+  }
   const nudged = (v, o) => o.nudged ? ` · nudged at ${v.when(o.nudged)}` : "";
   const WORDS = {                                       // each owner kind: its words and its tone
     "sent": (o, v) => [`Sent to ${o.who} at ${v.when(o.at)}`, ""],
@@ -65,7 +76,7 @@ const ownerUi = (() => {
     if (!words) return "";
     const asks = v.local && o.acts, where = asks && WHERE[o.acts] ? WHERE[o.acts](pr) : "";
     const moves = asks && ACTS[o.acts] ? ACTS[o.acts](pr, o) : "";
-    return `<div class="ownerline${tone ? " " + tone : ""}">${esc(where ? `${words} · ${where}` : words)}</div>${
+    return `<div class="ownerline${tone ? " " + tone : ""}">${ticking(esc(where ? `${words} · ${where}` : words), o.since)}</div>${
       moves ? `<div class="owneracts">${moves}</div>` : ""}`;
   }
   const html = (pr, id, view) => {                      // under a finding (its id) or a check ("check:<name>")
@@ -127,5 +138,5 @@ const ownerUi = (() => {
       name: null, others: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, over, candidates, stuckIds, stuckWord, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, isCheck, bind, over, ticking, clock, tick, candidates, stuckIds, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

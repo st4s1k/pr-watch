@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card shows its fix session at work
+
+- **Added** A step whose session works now moves: its dot breathes and the line to the next step drifts. A muted line
+  under the step says what the session does, such as "running tests · 2 min", "pushing" or "rebasing". An idle
+  session leaves its step still.
+- **Added** A step that waits on a teammate, an approval or asked changes, is a still hollow blue dot.
+- **Changed** The "on it" times on a card tick each second without drawing the card again. With reduced motion on,
+  nothing moves and the times still tick.
+- **Changed** The tour's stop "Where it stands." says "Green is done; a breathing dot is at work, a still one
+  waits." Its example card has a busy fix session.
+
 ## v1.231.0 · 2026-10-22
 
 ### Jib's Docker login lookups in sessions stay off Docker Desktop

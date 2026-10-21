@@ -215,7 +215,7 @@ dl.coffee-details dt { color: var(--muted); font-weight: 600; }
 dl.coffee-details dd { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 dl.coffee-details .value { font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; user-select: all; }
 dl.coffee-details button { padding: 4px 12px; }
-@media (prefers-reduced-motion: reduce) { *, *::after { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 /* team presets: the chooser (Settings' dialog) and the changes Apply makes */
 .teams { display: flex; flex-direction: column; margin: 2px 0 6px; }
 .team { display: flex; align-items: center; gap: 12px; padding: 10px 0; }

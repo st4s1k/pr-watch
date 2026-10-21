@@ -21,7 +21,7 @@ from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-from reviews import calls, firstprompt, hookrewrites, jobfiles, keepgoing, models, records  # noqa: E402
+from reviews import calls, firstprompt, hookrewrites, jobfiles, keepgoing, models, projectfolder, records  # noqa: E402
 from reviews.ready import minutes, stamp  # noqa: E402
 from reviews.top import Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -114,6 +114,7 @@ def start(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
         else top.review_tools(config, own, here, spelled)
     never = shortpasses.launch_flags(pass_kind, spelled) if pass_kind \
         else top.private_flags(config, repo["name"], spelled) if private else top.review_flags(config)
+    never = projectfolder.flags(where) + never     # its saved tool output: the pass greps it (a read)
     done = tmux.run(
         "new-session", "-d", "-s", name, "-c", where,
         *session_env(top, name, claude, repo["host"], config["state_dir"]),

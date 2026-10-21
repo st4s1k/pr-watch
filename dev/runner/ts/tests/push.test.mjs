@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pushAndRelease, pushOnly, pushQueueChange, pushWait, releaseAgain } from '../push.ts'
-import { SHIP, shipKit } from './shipkit.mjs'
+import { FIX, SHIP, shipKit } from './shipkit.mjs'
 
 test('main did not move: pushed, its sha the last shipped, then released, all under the ship lock', async () => {
   const w = shipKit()
@@ -125,4 +125,23 @@ test('a queue change that does not replay: none pushed, the lock let go', async 
   assert.equal(await pushQueueChange(w, 'queue', 'item'), '')
   assert.ok(!w.steps.some((s) => s.startsWith('push')))
   assert.equal(w.steps.at(-1), 'let go')
+})
+
+test('main moves while the rebase session runs: its result is replayed over the new main, then pushed', async () => {
+  const w = shipKit()
+  w.moved = true
+  w.rebases = [false, true]                                           // the first clashes, the replay over the new main goes
+  w.sessions = [{ result: "READY item' rebase" }]
+  let main = 'main0'
+  w.resolve = () => main
+  w.isAncestor = (a, b) => (b === 'item' ? false : a === main && b === "item'" ? main === 'main0' : b === "item''")
+  const session = w.session
+  w.session = async (...args) => {
+    main = 'main1'                                                    // the other runner pushed meanwhile
+    return session(...args)
+  }
+  assert.equal(await pushOnly(w, 'item'), true)
+  assert.deepEqual(w.steps.filter((s) => s.startsWith('rebase') || s.startsWith('push')), [
+    `rebase ${SHIP} item onto origin/main from `, `rebase ${FIX} item onto origin/main from fork`,
+    `rebase ${SHIP} item' onto origin/main from `, "push item''"])
 })

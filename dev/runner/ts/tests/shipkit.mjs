@@ -52,6 +52,7 @@ export function shipKit() {
     fetch: () => step('fetch'),
     isAncestor: (a, b) => !w.moved || b.endsWith("'") || b === 'settled',   // a rebased sha ends in '
     mergeBase: () => 'fork',
+    resolve: (ref) => ref,
     head: (dir) => w.at[dir] ?? '',
     checkout: (dir, sha) => {
       step(`checkout ${dir} ${sha}`)

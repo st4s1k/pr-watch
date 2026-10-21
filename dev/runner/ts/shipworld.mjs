@@ -60,6 +60,7 @@ export function shipWorld(f, end = '') {
     fetch: () => quietGit(f.repo, 'fetch', '-q', 'origin'),
     isAncestor: (a, b) => ok(f.repo, 'merge-base', '--is-ancestor', a, b),
     mergeBase: (a, b) => out(f.repo, 'merge-base', a, b),
+    resolve: (ref) => out(f.repo, 'rev-parse', ref),
     head: (dir) => out(dir, 'rev-parse', 'HEAD'),
     checkout: (dir, sha) => ok(dir, 'checkout', '-q', '--detach', sha),
     fixTree: (sha) => {

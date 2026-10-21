@@ -19,8 +19,8 @@ NOT_A_PAUSE = ("update check",)                        # places whose failure al
                                                        # need not be a repo's (bin/updates/)
 DROP_BEFORE = timedelta(minutes=10)                    # a failure this long before the pause began is the drop's too
 # read, no host needed
-on, current, due, ended, shown, SHOWN_AFTER = (pause.on, pause.current, pause.due, pause.ended, pause.shown,
-                                               pause.SHOWN_AFTER)
+on, current, due, ended, shown, tried_at, SHOWN_AFTER = (pause.on, pause.current, pause.due, pause.ended, pause.shown,
+                                                        pause.tried_at, pause.SHOWN_AFTER)
 offline, cut_off, text, chip, names, HINT = (words.offline, words.cut_off, words.text, words.chip, words.names,
                                              words.HINT)
 

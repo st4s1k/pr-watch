@@ -741,7 +741,8 @@ const allPrs = () => (state && state.repos || []).flatMap(r => (r.prs || []).map
 const limits = () => (state && state.limits) || {lockSlow: 300, lockStuck: 600, ageOld: 10800};
 
 // ---------- header: one health chip (dot, countdown ring and last check in one) ----------
-const pageFacts = () => ({now: Date.now(), down: serverDown, downSince, lastOk, inApp: !!appHandler(), when, ago});
+let coverPressedAt = 0;                                // when Retry was pressed: the cover says Checking… until an answer
+const pageFacts = () => ({now: Date.now(), down: serverDown, downSince, lastOk, pressedAt: coverPressedAt, inApp: !!appHandler(), when, ago});
 function readFailed() { return !!state && cover.readFailed(state); }   // the check could read no repo's cards
 function dataStale() { return serverDown || readFailed(); }   // the cards are the check's: old only when it failed
 
@@ -765,7 +766,7 @@ function renderCover() {
   $("coverRetry").hidden = !f.retry;
   $("coverLog").hidden = !f.log;
 }
-$("coverRetry").onclick = () => checkNow();            // the watcher checks again now: the cards come with it
+$("coverRetry").onclick = () => { coverPressedAt = Date.now(); renderCover(); checkNow(); };            // the watcher checks again now: the cards come with it
 $("coverLog").onclick = () => { const h = appHandler(); if (h) h.postMessage("dashboard-log"); };
 
 function updatesGoOn() {                               // Manual stops the PR checks, never updates

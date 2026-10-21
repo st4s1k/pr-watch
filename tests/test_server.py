@@ -990,6 +990,19 @@ class Changes(unittest.TestCase):
         found["since"] = (datetime.now(timezone.utc) - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
         self.box.put_state("paused.json", found)
 
+    def test_the_page_learns_the_paused_starts_red_answer_to_retry(self):
+        """Item: Retry on the "Can't reach GitHub" cover showed nothing. The paused start's health check writes its
+        time (paused.json triedAt); the status gives it with the cards' failure, where the cover reads it."""
+        cycle = ["/usr/bin/python3", os.path.join(os.path.dirname(TESTS), "bin", "pr-watchd.py")]
+        self.box.repo("acme/api", lambda r: r.update(error="error connecting to api.github.com"))
+        self.box.repo("acme/web", lambda r: r.update(error="error connecting to api.github.com"))
+        self.box.run(cycle)
+        self.backdate_the_pause()
+        found = json.loads(self.box.state_file("paused.json"))
+        found["triedAt"] = "2026-10-21T14:19:00Z"
+        self.box.put_state("paused.json", found)
+        self.assertEqual(self.api.status()["github"]["triedAt"], "2026-10-21T14:19:00Z")
+
     def test_repo_down_keeps_its_last_good_cards(self):
         """The check that cannot read a repo keeps its last good cards and says why; the next one that can, brings
         them back and closes the record."""

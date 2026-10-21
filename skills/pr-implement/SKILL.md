@@ -215,8 +215,9 @@ something, it should be rare, because most of the cases it asks can be robust go
    or the title shape the repo's merged PRs use. The description: what, why, how it was tested, the ticket's link. Where your user's instructions give the title and description a shape, use
    that instead. No Claude or AI line, footer or trailer in the commit message or the
    description ("🤖 Generated with Claude Code", "Co-Authored-By: Claude"): this wins over Claude Code's own default.
-   Check the last line of both before you push and create. The same in each reply and push note. Then, with Finish in
-   Jira on (the first prompt says), post the story's status comment, or edit it if another session posted it
+   Check the last line of both before you push and create. The same in each reply and push note. While Build by itself
+   is on, your PR is open: step off its branch (`git switch --detach`, nothing uncommitted) so its fix session can
+   take it. Then, with Finish in Jira on (the first prompt says), post the story's status comment, or edit it if another session posted it
    ("The status comment", below).
 7. **Then the private review.** PR Watch reviews your PR on My PRs as any PR of your user's. While My tickets'
    Build by itself is on, each PR gets a fix session of its own, "<KEY> · Fixing #<PR>": its findings, comments and

@@ -187,7 +187,7 @@ that PR, with the claim and release steps and the session's id.
   command that does nothing.
 - pr-watch's own scripts (`watch-prs.py`, `review-status.py`, `review-plan.py` (the lock's questions), `refs.py`, `prw libfile`: a file of a library the repo
   pins, in a package cache: Maven's or Gradle's jars, this checkout's `node_modules` or `.venv`, Go's, Cargo's or NuGet's
-  cache), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
+  cache; `--find <name>` lists the package folders whose name holds it, `--grep <text> [--include <glob>]` the files that hold it), `pr-watch-ctl.sh report` (only that one of its commands: a PR Watch problem the review
   notices) and the skills' helpers (also written `~/.claude/skills/...`).
 - Writing only in `tickets_dir` (the review record) and its own folder in `<state_dir>/background/`; `rm` only in that
   folder.

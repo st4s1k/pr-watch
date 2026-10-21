@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.220.0 · 2026-10-21
 
 ### write-ticket ships with PR Watch: Claude writes a Jira ticket in one plain layout; a write-ticket of your own stays and is used
 

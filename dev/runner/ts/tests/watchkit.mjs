@@ -52,5 +52,13 @@ export function watchWorld({ lines = [], results = [], stopAt = 0, procs = [], p
     dark: () => dark,
     code: () => w.codeNow,
     again: () => w.restarts++,
+    states: () => null,
+    appLog: () => '',
+    appState: () => '/app',
+    told: [],
+    tell: (name, text) => {
+      w.told.push({ name, text })
+      return { status: 'sent', why: '' }
+    },
   })
 }

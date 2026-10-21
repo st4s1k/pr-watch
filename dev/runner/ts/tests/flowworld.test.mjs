@@ -1,0 +1,74 @@
+// The flow watch's real world (runner/ts/flowworld.mjs) on a temp folder: the sessions' records in a made-up
+// ~/.claude/sessions, a made-up claude first on PATH (what it was given, what it printed), a made-up states command.
+// Never the live sessions or the app. Run by node's own test runner:
+//   node --no-warnings --test runner/ts/tests/flowworld.test.mjs
+import assert from 'node:assert/strict'
+import { chmodSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { flowWorld, tellSession } from '../flowworld.mjs'
+import { tempDir } from './tempdir.mjs'
+
+const script = (path, body) => {
+  writeFileSync(path, `#!/bin/bash\n${body}\n`)
+  chmodSync(path, 0o755)
+}
+const record = (dir, file, row) => writeFileSync(join(dir, file), JSON.stringify(row))
+
+// A sessions folder with the live dev session (this test's own pid) and a claude that prints <says>
+function setup(it, says) {
+  const home = tempDir(it, 'flowworld')
+  const dir = join(home, 'sessions')
+  const bin = join(home, 'bin')
+  mkdirSync(dir)
+  mkdirSync(bin)
+  script(join(bin, 'claude'), `printf '%s\\n' "$@" > "${home}/args"\npwd > "${home}/cwd"\n${says}`)
+  const path = process.env.PATH
+  process.env.PATH = `${bin}:${path}`
+  it.after(() => {
+    process.env.PATH = path
+  })
+  return { home, dir, folder: home }
+}
+
+test('a live session by that name gets the message through one claude run, in the folder given', (it) => {
+  const { home, dir, folder } = setup(it, 'echo SENT')
+  record(dir, '1.json', { pid: process.pid, name: 'pr-watch-dev', messagingSocketPath: '/tmp/cc-socks/1.sock', updatedAt: 1 })
+  assert.deepEqual(tellSession('pr-watch-dev', 'Flow: a\nFlow: b', folder, dir), { status: 'sent', why: '' })
+  const args = readFileSync(join(home, 'args'), 'utf8')
+  assert.match(args, /uds:\/tmp\/cc-socks\/1\.sock/)
+  assert.match(args, /Flow: a\nFlow: b/)
+  assert.match(args, /--model\nhaiku\n--tools\nSendMessage,ToolSearch\n/)
+  assert.equal(readFileSync(join(home, 'cwd'), 'utf8').trim(), realpathSync(folder))
+})
+
+test('the newest live session by that name; a gone one, another name, or none is not reached', (it) => {
+  const { home, dir, folder } = setup(it, 'echo SENT')
+  assert.equal(tellSession('pr-watch-dev', 'x', folder, dir).status, 'unreached')
+  record(dir, '1.json', { pid: 999999999, name: 'pr-watch-dev', messagingSocketPath: '/tmp/gone.sock', updatedAt: 9 })
+  record(dir, '2.json', { pid: process.pid, name: 'other', messagingSocketPath: '/tmp/other.sock', updatedAt: 9 })
+  record(dir, '3.json', { pid: process.pid, name: 'pr-watch-dev', messagingSocketPath: '/tmp/old.sock', updatedAt: 1 })
+  record(dir, '4.json', { pid: process.pid, name: 'pr-watch-dev', messagingSocketPath: '/tmp/new.sock', updatedAt: 2 })
+  writeFileSync(join(dir, '5.json'), 'not json')
+  assert.equal(tellSession('pr-watch-dev', 'x', folder, dir).status, 'sent')
+  assert.match(readFileSync(join(home, 'args'), 'utf8'), /uds:\/tmp\/new\.sock/)
+  assert.deepEqual(tellSession('pr-watch-dev', 'x', folder, join(home, 'none')),
+    { status: 'unreached', why: 'no live session named pr-watch-dev' })
+})
+
+test('HELD counts as sent; FAILED and an empty run are failed, with why', (it) => {
+  const { home, dir, folder } = setup(it, 'echo "HELD waits for an approval"')
+  record(dir, '1.json', { pid: process.pid, name: 'pr-watch-dev', messagingSocketPath: '/tmp/1.sock', updatedAt: 1 })
+  assert.equal(tellSession('pr-watch-dev', 'x', folder, dir).status, 'sent')
+  script(join(home, 'bin', 'claude'), 'echo "**FAILED** no such socket"')
+  assert.deepEqual(tellSession('pr-watch-dev', 'x', folder, dir), { status: 'failed', why: 'no such socket' })
+  script(join(home, 'bin', 'claude'), 'echo "error: not logged in" >&2; exit 1')
+  assert.deepEqual(tellSession('pr-watch-dev', 'x', folder, dir), { status: 'failed', why: 'error: not logged in' })
+})
+
+test('the states command: its output; none, or one that fails to run, is null', (it) => {
+  const { home } = setup(it, '')
+  script(join(home, 'ctl'), 'echo "$@"')
+  assert.equal(flowWorld({ s: home }, join(home, 'ctl')).states(), 'states --json\n')
+  assert.equal(flowWorld({ s: home }, join(home, 'missing')).states(), null)
+})

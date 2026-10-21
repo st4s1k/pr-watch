@@ -83,6 +83,46 @@ queue.log says each step as "watchdog: <lane> <what went wrong>: <what the docto
     watchdog: the runner release v1.80.0 failed: bin/release.sh's tag step fixed; cut again
     watchdog: the tools runner stopped with no word of its own (last: start: x): started it again
 
+## The flow look
+
+The watchdog also watches PR Watch's flow, not its runners (the maintainer, 2026-10-21: "a monitoring of some sort, to
+catch bugs in flow in time"). `runner/ts/flowlook.ts` runs after each look, at most once per 10 min (`state/flow.json`
+keeps the time). The signals are pure (`runner/ts/flow.ts`); no AI runs except the one short send.
+
+The contract with the app (the app item "Every ticket and PR move is one line in state-machine.log, and each state has
+a time limit and an expected next step in its table" must print it): `pr-watch-ctl.sh states --json` prints
+
+    {"log": "<full path of state-machine.log>",
+     "tables": [{"name": ..., "rows": [{"from": [null|state...], "to": ..., "by": [...]}],
+                 "owners": {state: [words, kind]}, "labels": {state: words},
+                 "limits": {state: minutes}, "expects": {state: [[table, state, minutes], ...]}}]}
+
+A log line is "<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · <why>]"; the why names other
+keys in full as logged ("· shop#109 merged", "· ABC-101"). Output that is no JSON with a `tables` list means no tables
+(the command prints its usage today): the log is then `state-machine.log` in PR Watch's state folder.
+
+Three signals, from the log and the tables only, no rule per case:
+
+- Refused: a move marked "would refuse" or "refused" in the last 24 h, its key not moved on since.
+  "Flow: shop#111/f2 settled → asked by session (finding)".
+- Late: a key's last move (a refused one did not happen) put it in a state past that state's limit.
+  "Flow: shop#110 Conflicts with main 5 min (limit 3), owner you".
+- Missed: a move's state expects a later move in some table and it did not come in its minutes: no move of that key, of
+  a key the first move names, or naming the first move's key. "Flow: ABC-101 pr Merged 09:03, no step finishing after
+  10 min".
+
+All three look back 24 h; a missed one also closes when its key moves on. The Mac's sleep never counts as time in a
+state (`reader/sleep.ts`, as the stuck rule). A look whose states command failed keeps the last look's late and missed
+signals as they were (not told again); a table field of the wrong kind is left out, never a stop of the watchdog (a look
+that throws is one queue.log line, "watchdog: flow look failed (<why>)").
+
+`state/flow.json`: `{at, day, signals: [{id, key, kind, table, state, since, first, said, line}]}`. A signal closes when
+its key moves on, and is dropped. One message to `pr-watch-dev` (by its name, as `devboard/hooks/sessionname.ts` keeps
+it) per look with something new, one line a new signal, once: said stays set. A session that is not there, or a send
+that fails, leaves them unsaid for the next look and writes "watchdog: flow: pr-watch-dev not reached (<why>)" to
+queue.log. A message held for an approval counts as said. Without tables the first line of the day says "Flow: time
+limits from PR Watch's next release". The dev session triages (README.md, the flow watch).
+
 ## Live at once
 
 The watchdog has no item to finish: when a file of its code changes (runner/ts/, the board's readers) it says so and

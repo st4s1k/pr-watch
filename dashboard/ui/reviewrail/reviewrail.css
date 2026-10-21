@@ -4,7 +4,7 @@
    paused review lights amber, a stuck one red, and neither breathes. Reduce motion: nothing breathes (common.css).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  #prs > .band.reviewing { padding-bottom: 1px; background: radial-gradient(640px 260px at 72% -60px,
+  #prs > .band.reviewing { padding-bottom: 6px; background: radial-gradient(640px 260px at 72% -60px,
     color-mix(in srgb, var(--blue) 17%, transparent), transparent 72%), var(--panel); }
   .lockbox .bigstep, .minerail .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: 22px; font-weight: 650;
     letter-spacing: -.02em; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }

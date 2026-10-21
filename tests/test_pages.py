@@ -1133,7 +1133,7 @@ class Pages(unittest.TestCase):
                          "no button on a card's title line")
         self.assertEqual(page.js("setMine(), ['mine-api-1', 'mine-api-6'].map(id => (s => [s.marginLeft, s.marginBottom, s.paddingBottom,"
                                  " s.borderLeftWidth, s.borderTopLeftRadius, s.boxShadow === 'none'])(getComputedStyle(document.getElementById(id))))"),
-                         [["10px", "10px", "14px", "0px", "10px", False], ["0px", "0px", "0px", "0px", "0px", True]],
+                         [["10px", "10px", "14px", "0px", "10px", False], ["0px", "5px", "0px", "0px", "0px", True]],
                          "an opened card on its own surface, 10 px in from the band, round, a faint edge (mockups/cardparts:"
                          " .k-well), its buttons 14 px over its edge as at its sides; closed rows on the band's surface: no"
                          " box, no coloured edge")
@@ -1163,7 +1163,12 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"{under}(false)"), ["mine-api-6", 10],
                          "the last card opened: the band keeps its 10 px under it (the margin ran out through the band's"
                          " bottom, the maintainer 2026-10-09: \"that missing padding at the bottom bothers me\")")
-        self.assertEqual(page.js(f"{under}(true)"), ["mine-api-6", 0], "folded: the row ends the band, as before")
+        self.assertEqual(page.js(f"{under}(true)"), ["mine-api-6", 5],
+                         "folded: 5 px under the row, so its hover wash (1 px in) keeps the 6 px gap it has at its sides")
+        gap = page.js("(band => { const w = document.querySelector('#mine-api-6 > .top > .caret').getBoundingClientRect(),"
+                      " b = band.getBoundingClientRect(); return [Math.round(w.left - b.left), Math.round(b.bottom - w.bottom)]; })"
+                      "(document.querySelector('.band.mine'))")
+        self.assertLessEqual(abs(gap[0] - gap[1]), 1, f"the last row's wash: its gap under it equals its gap at the side {gap}")
         page.js("mineFold['api#6'].open = true; 0")
         self.assertFalse(page.js(f"{click}('#mine-api-1 .caret')"), "the row's button folds an open one")
         self.assertEqual(page.js("setMine(), document.querySelector('#mine-api-1 .caret').getAttribute('aria-expanded')"), "false")

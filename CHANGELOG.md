@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the gap under the last row's hover wash in My PRs
+
+- **Fixed** The last folded row of My PRs now keeps a gap under its hover wash, 6 px as at its sides. Before, the
+  wash ended 1 px from the bottom of the band.
+- **Fixed** Reviewing now keeps the same 6 px under its last row when it is lit.
+
 ## v1.224.1 · 2026-10-21
 
 ### A finished lock no longer greys steps the session did

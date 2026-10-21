@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { failedModules, JOBS, rerunOf, suite } from '../suite.ts'
+import { WAITS } from './mackit.mjs'
 
 const SHA = 'abc1234def5678'
 const LOG = '/s/suite-abc1234.log'
@@ -44,71 +45,71 @@ function world({ runs = [], slept = [0, 0], minutes = 12 } = {}) {
   return w
 }
 
-test('a suite that passes says its last line and its minutes', () => {
+test('a suite that passes says its last line and its minutes', async () => {
   const w = world()
-  assert.deepEqual(suite(w, SHA), { end: 'passed', log: LOG, failed: [] })
+  assert.deepEqual(await suite(w, SHA), { end: 'passed', log: LOG, failed: [] })
   assert.deepEqual(w.ran, [`run 4 ${LOG}`])
   assert.deepEqual(w.said, ['  suite abc1234: ALL CHECKS PASSED (Ran 900 tests) · 12 min'])
 })
 
-test("a changed run names its own tests, under its own label; the full suite's estimate is not its", () => {
+test("a changed run names its own tests, under its own label; the full suite's estimate is not its", async () => {
   const w = world()
   const plan = { kind: 'changed', tests: ['errors.tests.test_plugin', 'test_architecture'], said: '' }
-  assert.equal(suite(w, SHA, plan).end, 'passed')
+  assert.equal((await suite(w, SHA, plan)).end, 'passed')
   assert.deepEqual(w.ran, [`run 4 ${LOG} errors.tests.test_plugin test_architecture`])
   assert.deepEqual(w.said, ['  changed tests abc1234: ALL CHECKS PASSED (Ran 900 tests) · 12 min'])
   const failed = world({ runs: [FAILED] })
-  suite(failed, SHA, plan)
+  await suite(failed, SHA, plan)
   assert.equal(failed.said[0], '  changed tests abc1234 (12 min): failed test_x - rerunning 1, 4 at a time · Ran 900 tests')
 })
 
-test('a changed run no test covers: passed, nothing run', () => {
+test('a changed run no test covers: passed, nothing run', async () => {
   const w = world()
-  assert.deepEqual(suite(w, SHA, { kind: 'changed', tests: [], said: '' }), { end: 'passed', log: LOG, failed: [] })
+  assert.deepEqual(await suite(w, SHA, { kind: 'changed', tests: [], said: '' }), { end: 'passed', log: LOG, failed: [] })
   assert.deepEqual([w.ran, w.said], [[], ['  changed tests abc1234: no test covers the changed files']])
 })
 
-test('a changed run the Mac slept through says its own label', () => {
+test('a changed run the Mac slept through says its own label', async () => {
   const w = world({ runs: [FAILED], slept: [100, 161] })
-  assert.equal(suite(w, SHA, { kind: 'changed', tests: ['test_x'], said: '' }).end, 'slept')
+  assert.equal((await suite(w, SHA, { kind: 'changed', tests: ['test_x'], said: '' })).end, 'slept')
   assert.deepEqual(w.said, ['  changed tests abc1234: the Mac slept during the run: it does not count, run again'])
 })
 
-test("the night's run is the full suite: no names", () => {
+test("the night's run is the full suite: no names", async () => {
   const w = world()
-  suite(w, SHA, { kind: 'nightly', tests: [], said: '' })
+  await suite(w, SHA, { kind: 'nightly', tests: [], said: '' })
   assert.deepEqual(w.ran, [`run 4 ${LOG}`])
 })
 
-test('a run the Mac slept through more than a minute does not count; a minute does', () => {
+test('a run the Mac slept through more than a minute does not count; a minute does', async () => {
   const w = world({ runs: [FAILED], slept: [100, 161] })
-  assert.deepEqual(suite(w, SHA), { end: 'slept', log: LOG, failed: [] })
+  assert.deepEqual(await suite(w, SHA), { end: 'slept', log: LOG, failed: [] })
   assert.deepEqual(w.said, ['  suite abc1234: the Mac slept during the run: it does not count, run again'])
   const minute = world({ runs: [FAILED], slept: [100, 160] })
-  assert.equal(suite(minute, SHA).end, 'passed')                 // its rerun passed
+  assert.equal((await suite(minute, SHA)).end, 'passed')                 // its rerun passed
 })
 
-test('a rerun the Mac slept through more than a minute does not count either: no flake, no failure, run again', () => {
+test('a rerun the Mac slept through more than a minute does not count either: no flake, no failure, run again', async () => {
   const again = ['== tests', ...failure('ERROR', 'test_a', 'test_x.A', 'OSError: timed out'), 'Ran 1 test in 1s',
     'SOME CHECKS FAILED (Ran 1 test)']
   const w = world({ runs: [FAILED, again], slept: [100, 100, 161] })
-  assert.deepEqual(suite(w, SHA), { end: 'slept', log: LOG, failed: [] })
+  assert.deepEqual(await suite(w, SHA), { end: 'slept', log: LOG, failed: [] })
   assert.equal(w.said.at(-1), '  suite abc1234: the Mac slept during the rerun: it does not count, run again')
   assert.deepEqual(w.added, [])
   const minute = world({ runs: [FAILED, again], slept: [100, 100, 160] })
-  assert.equal(suite(minute, SHA).end, 'failed')
+  assert.equal((await suite(minute, SHA)).end, 'failed')
 })
 
-test('a failed check and no failed module: its last line, the log, the check to queue', () => {
+test('a failed check and no failed module: its last line, the log, the check to queue', async () => {
   const log = ['== syntax', 'FAIL a file does not parse', 'SOME CHECKS FAILED (Ran 900 tests)']
   const w = world({ runs: [log] })
-  assert.deepEqual(suite(w, SHA), { end: 'failed', log: LOG, failed: ['FAIL check.syntax: a file does not parse'] })
+  assert.deepEqual(await suite(w, SHA), { end: 'failed', log: LOG, failed: ['FAIL check.syntax: a file does not parse'] })
   assert.deepEqual(w.said, [`  suite abc1234: SOME CHECKS FAILED (Ran 900 tests) (see ${LOG})`])
 })
 
-test('the failed tests rerun by name, 4 at a time; passed then, they are flakes', () => {
+test('the failed tests rerun by name, 4 at a time; passed then, they are flakes', async () => {
   const w = world({ runs: [FAILED, PASSED] })
-  assert.deepEqual(suite(w, SHA), { end: 'passed', log: LOG, failed: [] })
+  assert.deepEqual(await suite(w, SHA), { end: 'passed', log: LOG, failed: [] })
   assert.equal(JOBS, 4)
   assert.deepEqual(w.ran, [`run 4 ${LOG}`, `run 4 ${LOG}.rerun test_x.A.test_a`])
   assert.deepEqual(w.said, ['  suite abc1234 (12 min): failed test_x - rerunning 1, 4 at a time · Ran 900 tests',
@@ -117,7 +118,7 @@ test('the failed tests rerun by name, 4 at a time; passed then, they are flakes'
   assert.equal(w.added[0].title, 'test_a passes every time.')
 })
 
-test('the rerun takes the modules when a setUpClass broke or a module has no named test', () => {
+test('the rerun takes the modules when a setUpClass broke or a module has no named test', async () => {
   assert.deepEqual(rerunOf(['test_x'], ['test_x.A.test_a', 'test_x.B.test_b']), ['test_x.A.test_a', 'test_x.B.test_b'])
   assert.deepEqual(rerunOf(['test_x', 'test_y'], ['test_x.A.test_a', 'test_y.C.setUpClass']), ['test_x', 'test_y'])
   assert.deepEqual(rerunOf(['test_x', 'test_y'], ['test_x.A.test_a']), ['test_x', 'test_y'])   // test_y hung
@@ -127,21 +128,30 @@ test('the rerun takes the modules when a setUpClass broke or a module has no nam
     ['test_x', 'test_y'])
 })
 
-test("a rerun that ran no test: the full run's failures stand, with what went wrong", () => {
+test("a rerun that ran no test: the full run's failures stand, with what went wrong", async () => {
   const w = world({ runs: [FAILED, ['== tests', 'ImportError: could not import ' + 'x'.repeat(100), 'SOME CHECKS FAILED']] })
-  assert.deepEqual(suite(w, SHA), { end: 'failed', log: LOG, failed: ['FAIL test_x.A.test_a: AssertionError: 1 != 2'] })
+  assert.deepEqual(await suite(w, SHA), { end: 'failed', log: LOG, failed: ['FAIL test_x.A.test_a: AssertionError: 1 != 2'] })
   assert.equal(w.said.at(-1), `  the rerun ran no test (ImportError: could not import ${'x'.repeat(50)}): the full run's` +
     ' failures stand')
   const silent = world({ runs: [FAILED, ['Ran 0 tests in 0s', 'SOME CHECKS FAILED']] })
-  suite(silent, SHA)
+  await suite(silent, SHA)
   assert.equal(silent.said.at(-1), "  the rerun ran no test (): the full run's failures stand")
 })
 
-test('a rerun that failed too names its own failures, and its log stands', () => {
+test('a rerun that failed too names its own failures, and its log stands', async () => {
   const again = ['== tests', ...failure('ERROR', 'test_a', 'test_x.A', 'OSError: no port'), 'Ran 1 test in 1s',
     'SOME CHECKS FAILED (Ran 1 test)']
   const w = world({ runs: [FAILED, again] })
-  assert.deepEqual(suite(w, SHA), { end: 'failed', log: LOG + '.rerun', failed: ['ERROR test_x.A.test_a: OSError: no port'] })
+  assert.deepEqual(await suite(w, SHA), { end: 'failed', log: LOG + '.rerun', failed: ['ERROR test_x.A.test_a: OSError: no port'] })
   assert.deepEqual(w.said.slice(2), [`  rerun failed too (see ${LOG}.rerun)`, '    ERROR test_x.A.test_a: OSError: no port'])
   assert.deepEqual(w.added, [])
+})
+
+test('a run a ticket session stopped: yielded, no flake and no bug item; its rerun stopped too', async () => {
+  const run = world({ runs: [{ yielded: [WAITS] }] })
+  assert.deepEqual(await suite(run, SHA), { end: 'yielded', log: LOG, failed: [], yielded: [WAITS] })
+  assert.deepEqual([run.said, run.added, run.flakyText], [[], [], ''])
+  const rerun = world({ runs: [FAILED, { yielded: [WAITS] }] })
+  assert.deepEqual(await suite(rerun, SHA), { end: 'yielded', log: LOG, failed: [], yielded: [WAITS] })
+  assert.deepEqual([rerun.added, rerun.flakyText], [[], ''])
 })

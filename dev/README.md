@@ -461,6 +461,14 @@ build session (the build line, also fixes, rebases, docs sweeps) follows it, tes
 `ship.ts`'s and `toolsland.ts`'s fix that leaves its check failing too) gets one more session on Opus, high, in a clean
 folder, then today's path (stop, park); none when it ran on Opus already. The review subagent of an M, L or XL item runs
 on Opus, high. The tools runner's In flight row says "planning", then "building" in its note.
+The runners yield to ticket work (2026-10-21, the maintainer: "ticket flow never waits on the dev pipeline"): PR Watch's
+`pr-watch-ctl.sh mac-waits --json` lists the ticket sessions that wait for the Mac (`runner/ts/macwait.ts`, read in
+`macworld.mjs`; polled every 10 s). While one is listed no runner starts an item, a Claude session, a check or a release
+(`waits.ts`'s `ready`, `ship.ts`, `release.ts`, the tools runner's check), and the tests job starts no run; a step under way
+finishes. queue.log says once "holds: API-4817 waits for the Mac since 13:17", then "goes on: no ticket waits"; the board's
+runner rows say "holds: ..." and the watchdog counts no hold as stuck. The tests job's running suite is stopped (its process
+group gets TERM, KILL after 10 s; the same TERM when the job itself ends), ends as "yielded" (no bug items, no tested tag) and runs again once no one waits; a
+builder's module run is left alone (tests/run.sh holds by itself). A PR Watch without the word counts as no wait, said once.
 A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does

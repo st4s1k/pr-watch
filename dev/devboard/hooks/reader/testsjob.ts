@@ -8,7 +8,8 @@
 // vX: passed", or per failing test "  tests vX: <test>: place N of M: ..." (queued as an S · bug item) or "  tests vX:
 // <test> already queued", or "tests vX: failed; vY is out already: ..." (vY's run queues them). "tests vX: no checkout,
 // trying again: ..." comes with no run of its own: it ends one left open (a job killed mid-suite), since none runs
-// then; so does "tests: paused by you: ..." (its own Pause ends the suite). The builds' own lines interleave with them;
+// then; so does "tests: paused by you: ..." (its own Pause ends the suite) and "tests vX: yielded: ..." (a ticket session
+// waits for the Mac: the suite stopped, the release runs again after). The builds' own lines interleave with them;
 // parse() names the job's, so the items' history reads apart. Only the full suite's lines give the time a full suite
 // takes and its tests.
 import type { TestsJob } from '../model.ts'
@@ -21,6 +22,7 @@ const PASSED = /^tests (v\S+): passed/
 const FAILED = /^tests (v\S+): failed/            // a newer release queues its failures
 const NO_CHECKOUT = /^tests (v\S+): no checkout/
 const PAUSED = /^tests: paused by you/            // its own Pause: the suite running now ends
+const YIELDED = /^tests (v\S+): yielded/          // a ticket session's wait for the Mac stopped the suite: it runs again
 const OWN = /^tests( v\S+)?: /                    // the job's other lines (a stale index.lock removed, Resume, Stop)
 const BUG = /^  tests (v\S+): (.*)/
 const SUITE = /^  (suite|quick checks|changed tests) (\w{7})/
@@ -60,7 +62,7 @@ export function parse(log: string[]): { runs: JobRun[]; job: Set<number> } {
       if (run && run.tag === m[1]) Object.assign(run, { state: 'failed', end: run.end ?? stamp(l), open: false })
       return
     }
-    if (NO_CHECKOUT.test(text) || PAUSED.test(text)) {
+    if (NO_CHECKOUT.test(text) || PAUSED.test(text) || YIELDED.test(text)) {
       job.add(i)
       if (run?.open) Object.assign(run, { state: run.state === 'running' ? 'idle' : run.state, end: run.end ?? stamp(l),
         open: false })

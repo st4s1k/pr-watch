@@ -85,6 +85,7 @@ export type Runner = {
   restarting?: boolean
   unstuck?: string                                 // "unstuck at 02:31 (Check ran 4 h)", for an hour after the watchdog
   waits?: LockWait | null                          // it waits for the ship lock now
+  holds?: string                                   // it holds for a ticket session's wait for the Mac: "API-4817 waits for the Mac"
 }
 
 // The bug runner's state: building, shipping, running, waiting, paused, stopping, stopped, off
@@ -219,7 +220,8 @@ export type ErrorCounts = { handled_today: number; in_progress: number; done: nu
 export type ToolsFlight = Flight & { built?: number; failed?: { what: string; time: string; min: number }; stage: string; since: string; note: string; branch: string; by?: string; link?: string }
 // The tools runner (tmux pr-watch-tools-runner): building, waiting, paused, stopping, restarting, stopped, off, running;
 // `paused`: the usage gate's pause, as the runner's (reader/lanes.ts)
-export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null }
+export type ToolsRunner = { running: boolean; state: string; last?: string; stopped?: Stopped | null; item?: string; paused?: GatePause | null
+  holds?: string }                                  // as the runner's
 // An item that went live: its title, when ("15:30", "yesterday 15:30") and its commit
 export type ToolsDone = { title: string; time: string; sha: string }
 // `waiting`: the items it parked, under work.md's "Waiting for the maintainer"; `questions`: what each asks; `done`:

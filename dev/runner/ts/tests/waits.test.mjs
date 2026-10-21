@@ -14,9 +14,11 @@ import { errorsWorld } from '../errorsworld.mjs'
 import { hold } from '../hold.ts'
 import { sessionWorld } from '../sessionworld.mjs'
 import { testsWorld } from '../testsworld.mjs'
+import { POLL } from '../macwait.ts'
 import { nap, ready, stopsNow } from '../waits.ts'
 import { passWorld } from '../waitsworld.mjs'
 import { folders } from '../world.mjs'
+import { WAITS } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
 
 // A made-up world that changes as it sleeps: <looks>, one a sleep, each what is true at that look ({ paused, stopped,
@@ -29,6 +31,7 @@ function world(...looks) {
     paused: () => w.at().paused ?? false,
     came: (file) => file !== '' && (w.at().came ?? false),
     red: () => w.at().red ?? null,
+    macWaits: () => w.at().macs ?? [],
     say: (line) => w.said.push(line),
     sleep: (s) => w.slept.push(s),
   }
@@ -205,4 +208,24 @@ test('a paused runner with its STOP ends within one look; one without waits on',
   const w = world({ paused: true }, { paused: true }, { paused: true, came: true })
   assert.equal(ready(w, '/s/STOP-bugs', ''), false)
   assert.deepEqual(w.slept, [30, 30])
+})
+
+test('a ticket session waits for the Mac: held every 10 s, said once, "goes on" once, then ready', () => {
+  const w = world({ macs: [WAITS] }, { macs: [WAITS] }, {})
+  assert.equal(ready(w, '', ''), true)
+  assert.deepEqual(w.said, ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits'])
+  assert.deepEqual(w.slept, [POLL, POLL])
+})
+
+test('a loop\'s STOP ends a hold, even for a session that has no wait of its own (waitOnly)', () => {
+  const w = world({ macs: [WAITS] }, { macs: [WAITS], came: true })
+  assert.equal(ready(w, '/s/STOP', '', true), false)
+  assert.deepEqual(w.said, ['  holds: ABC-101 waits for the Mac since 13:17'])
+})
+
+test('a pause is said first; the hold comes after it, resumed said once', () => {
+  const w = world({ paused: true, macs: [WAITS] }, { macs: [WAITS] }, {})
+  assert.equal(ready(w, '', ''), true)
+  assert.deepEqual(w.said, ['paused by you: no Claude session starts until Resume',
+    'resumed: nothing paused, the health check is green', '  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits'])
 })

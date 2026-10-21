@@ -2,12 +2,13 @@
 // ../pr-watch-work/test (checked out first: checkout.ts), at 4 jobs: the full suite (the night's run) or the tests of
 // its changed files (testpick.ts); the failed tests rerun by name, 4 at a time too (their module when a setUpClass broke
 // or a part hung; the maintainer, 2026-10-13: "yes" to rerunning 4 at a time); a run or a rerun the Mac slept through
-// does not count, dark wake too (the watchdog notes it: darkwake.ts). Each step a queue.log line, as the board's reader
-// reads them (devboard/hooks/reader/testsjob.ts): the full suite's "  suite <sha7>", the changed files' "  changed tests
-// <sha7>", so the board's estimate comes from full suites only. Pure: the runner's world (tests/run.sh, the clocks,
+// does not count, dark wake too (the watchdog notes it: darkwake.ts); a run a ticket session's wait for the Mac stopped
+// does not count either (macwait.ts). Each step a queue.log line, as the board's reader reads them
+// (devboard/hooks/reader/testsjob.ts): the full suite's "  suite <sha7>", the changed files' "  changed tests <sha7>", so the board's estimate comes from full suites only. Pure: the runner's world (tests/run.sh, the clocks,
 // queue.log) comes in as a SuiteWorld, the real one from testsworld.mjs.
 import { failedLines } from '../../devboard/hooks/reader/failedtests.ts'
 import { failedOf, namesATest, queueFlakes, type World } from './bugitems.ts'
+import type { MacWait } from './macwait.ts'
 import type { Plan } from './testpick.ts'
 
 const MOST_SLEEP = 60                               // seconds of sleep a run may hold and still count
@@ -15,14 +16,16 @@ export const JOBS = 4                               // a run's jobs at once, and
 
 export type SuiteWorld = World & {
   suiteLog(sha: string): string                     // where its log goes: sessions/suite-<sha7>.log
-  run(tests: string[], jobs: number, log: string): string[]   // tests/run.sh <tests> at TEST_JOBS=<jobs> into <log>
+  run(tests: string[], jobs: number, log: string): Promise<string[] | { yielded: MacWait[] }>   // tests/run.sh <tests>
+                                                    // at TEST_JOBS=<jobs> into <log>; { yielded }: a ticket session's
+                                                    // wait for the Mac stopped it
   seconds(): number                                 // the clock, in seconds
   slept(): number                                   // seconds this Mac has slept since boot, dark wake too
 }
 
 // How a suite ended. failed: the lines failedLines reads in the log that stands (the rerun's, or the full run's when
 // the rerun ran nothing); log: that log
-export type SuiteEnd = { end: 'passed' | 'failed' | 'slept'; log: string; failed: string[] }
+export type SuiteEnd = { end: 'passed' | 'failed' | 'slept' | 'yielded'; log: string; failed: string[]; yielded?: MacWait[] }
 
 const passed = (lines: string[]) => lines.some((l) => l.startsWith('ALL CHECKS PASSED'))
 const last = (lines: string[]) => lines.at(-1) ?? ''
@@ -54,7 +57,7 @@ export const named = (w: SuiteWorld, failed: string[]) => failed.forEach((line) 
 
 // suite <sha>: one run of <sha>, checked out already: the full suite, or with a changed plan the tests it names (none:
 // passed, nothing run); the failed tests rerun once, 4 at a time; each test that passes then is a flake (queueFlakes)
-export function suite(w: SuiteWorld, sha: string, plan?: Plan): SuiteEnd {
+export async function suite(w: SuiteWorld, sha: string, plan?: Plan): Promise<SuiteEnd> {
   const short = sha.slice(0, 7)
   const log = w.suiteLog(sha)
   const label = plan?.kind === 'changed' ? 'changed tests' : 'suite'
@@ -64,7 +67,8 @@ export function suite(w: SuiteWorld, sha: string, plan?: Plan): SuiteEnd {
   }
   const t0 = w.seconds()                            // the run's time goes into queue.log (DECISIONS "The suite has a
   const z0 = w.slept()                              // budget": 10 min at 4 jobs)
-  const full = w.run(plan?.kind === 'changed' ? plan.tests : [], JOBS, log)
+  const full = await w.run(plan?.kind === 'changed' ? plan.tests : [], JOBS, log)
+  if (!Array.isArray(full)) return { end: 'yielded', log, failed: [], yielded: full.yielded }
   const minutes = () => Math.floor((w.seconds() - t0) / 60)
   if (passed(full)) {
     w.say(`  ${label} ${short}: ${last(full)} · ${minutes()} min`)
@@ -83,7 +87,8 @@ export function suite(w: SuiteWorld, sha: string, plan?: Plan): SuiteEnd {
   w.say(`  ${label} ${short} (${minutes()} min): failed ${modules.join(' ')} - rerunning ${rerun.length}, ${JOBS} at a time` +
     (ran ? ` · ${ran}` : ''))
   named(w, failed)
-  const again = w.run(rerun, JOBS, log + '.rerun')
+  const again = await w.run(rerun, JOBS, log + '.rerun')
+  if (!Array.isArray(again)) return { end: 'yielded', log, failed: [], yielded: again.yielded }
   if (passed(again)) {
     w.say('  rerun passed: flakes under load')
     queueFlakes(w, sha, failed)

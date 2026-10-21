@@ -8,7 +8,7 @@
 import type { QueueItem, Stage, Stopped, Tools, ToolsFlight, ToolsRunner } from '../model.ts'
 import { hm, iso } from './clock.ts'
 import { asRecord, exists, out, readJson, str, type Io } from './io.ts'
-import { paused, stopped, tagged, TOOLS } from './lanes.ts'
+import { holds, paused, stopped, tagged, TOOLS } from './lanes.ts'
 import type { Files } from './paths.ts'
 import { pauseFile } from './watchlanes.ts'
 import { procs, type Proc } from './procs.ts'
@@ -155,7 +155,7 @@ async function runner(io: Io, f: Files, lines: string[], table: Proc[], record: 
   else if (record && by === 'runner' && ['build', 'check', 'merge'].includes(str(record.stage))) state = 'building'
   else state = (await exists(io, f.at('.tools-idle'))) ? 'waiting' : 'running'
   return { running: alive, state, last: last.slice(11), stopped: stop, item: state === 'building' ? plain(str(record?.item)) : '',
-    paused: gate }
+    paused: gate, holds: holds(lines) }
 }
 
 // When the tools build was paused: the top line's Pause or its own (state/PAUSED, PAUSED-tools), the earlier; null when not

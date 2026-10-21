@@ -9,9 +9,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
+import { POLL } from '../macwait.ts'
 import { planNote } from '../plan.ts'
 import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, groomTools, planPrompt, slugOf, toolsLoop, unreadSaid }
   from '../toolsloop.ts'
+import { WAITS } from './mackit.mjs'
 import { toolsKit, WT } from './toolskit.mjs'
 
 const ITEM = 'First item.'
@@ -244,4 +246,32 @@ test('the loop grooms after the inbox, with the titles added once pushed', async
   w.sessions = [{ result: 'PARKED x' }]
   await toolsLoop(w)
   assert.deepEqual(w.grooms[0], ['Small.'])
+})
+
+test('a ticket session waits for the Mac: no item starts and no check lands until it ends, said once', async () => {
+  const w = toolsKit()
+  w.items = [ITEM]
+  w.sessions = [{ result: 'READY abc First item.' }]
+  w.macs = [[WAITS], [WAITS], [], [WAITS], []]         // before the build, then before the check
+  const sleep = w.sleep
+  w.sleep = (s) => {
+    w.steps.push(`sleep ${s}`)
+    sleep(s)
+  }
+  assert.equal(await toolsLoop(w), 'stopped')
+  const at = (step) => w.steps.indexOf(step)
+  assert.ok(at('sleep 10') < at('session build') && at('session build') < w.steps.lastIndexOf('sleep 10'))
+  assert.ok(w.steps.lastIndexOf('sleep 10') < at('check'))
+  assert.equal(w.steps.filter((s) => s === 'sleep 10').length, 3)
+  assert.deepEqual(w.said.filter((l) => /holds|goes on/.test(l)),
+    ['  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits', '  holds: ABC-101 waits for the Mac since 13:17', '  goes on: no ticket waits'])
+  assert.equal(w.slept >= 3 * POLL, true)
+})
+
+test('no ticket session waits: the tools runner goes on, nothing said about it', async () => {
+  const w = toolsKit()
+  w.items = [ITEM]
+  w.sessions = [{ result: 'READY abc First item.' }]
+  assert.equal(await toolsLoop(w), 'stopped')
+  assert.deepEqual(w.said.filter((l) => /holds|goes on/.test(l)), [])
 })

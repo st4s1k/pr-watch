@@ -25,7 +25,12 @@ const GAP = '  '                  // between two columns
 // Paused by you: by the RUNNERS card's Pause (state/PAUSED) or its In flight card's (state/PAUSED-<lane>). The
 // maintainer, 2026-10-10, on the row saying "running" while two runners were paused: "maybe here should be displayed as
 // paused"
-const byYou = (d: BoardData, lane: PauseLane, s: RowState, down: boolean): RowState => (!down && heldByYou(d, lane) ? BY_YOU : s)
+// A runner that holds for a ticket session's wait for the Mac (the maintainer, 2026-10-21: "the dev runners yield"):
+// "holds: API-4817 waits for the Mac"
+const holding = (holds: string | undefined, s: RowState, down: boolean): RowState =>
+  (!down && holds ? { word: 'holds: ' + holds, tone: 'warning' } : s)
+const byYou = (d: BoardData, lane: PauseLane, s: RowState, down: boolean, holds?: string): RowState =>
+  (!down && heldByYou(d, lane) ? BY_YOU : holding(holds, s, down))
 
 // The runner (main): stopped, restarts, paused by the gate, stopping or running
 function runner(d: BoardData): RowState {
@@ -34,7 +39,7 @@ function runner(d: BoardData): RowState {
     : r.restarting ? { word: 'restarts after this item', tone: 'inactive' }
     : r.paused ? { word: 'paused', tone: 'warning' }
     : r.stopping ? { word: 'stopping', tone: 'warning' } : { word: 'running' }
-  return byYou(d, 'queue', s, !r.running)
+  return byYou(d, 'queue', s, !r.running, r.holds)
 }
 
 // A runner's own use of the week, in % (weekshare.ts): "" until it is read
@@ -49,8 +54,8 @@ export function runnerRows(d: BoardData): RunnerRow[] {
   const tr = d.tools?.runner
   const others = share(d, 'others')
   return [row('runner', 'runner', 'queue', runner(d), share(d, 'runner')),
-    ...(b ? [row('bugs', 'bug runner', 'bugs', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state)), share(d, 'bugs'))] : []),
-    ...(tr ? [row('tools', 'tools runner', 'tools', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state)), share(d, 'tools'))] : []),
+    ...(b ? [row('bugs', 'bug runner', 'bugs', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state), b.holds), share(d, 'bugs'))] : []),
+    ...(tr ? [row('tools', 'tools runner', 'tools', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state), tr.holds), share(d, 'tools'))] : []),
     ...(others ? [{ key: 'others', name: 'others', word: '', share: others }] : [])]
 }
 

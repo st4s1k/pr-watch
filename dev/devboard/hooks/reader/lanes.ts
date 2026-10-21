@@ -124,6 +124,13 @@ export function paused(log: string[]): GatePause | null {
   return { until: roomAt(note), next_look: at ? lookAt(last, at) : '' }
 }
 
+// What a runner holds for now, "API-4817 waits for the Mac": its newest "  holds: ..." line (runner/ts/macwait.ts), '' when
+// "goes on" or a start came after it, or it says none
+export function holds(log: string[]): string {
+  const last = log.findLast((l) => /^.{17}  (holds|goes on): /.test(l) || /^.{17}start/.test(l))
+  return last?.slice(17).startsWith('  holds: ') ? last.slice(17 + '  holds: '.length).replace(/ since \d\d:\d\d$/, '') : ''
+}
+
 // The time a gate note names ("11:31", "Thu 14:20"), '' when it names none; the runners read it too (runner/ts/pass.ts)
 export const roomAt = (note: string) => /(?:Room about|On pace again about|No pause from) ((?:\w+ )?\d\d:\d\d)/.exec(note)?.[1] ?? ''
 

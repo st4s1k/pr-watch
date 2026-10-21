@@ -1,0 +1,7 @@
+/* A handed change's files and command (ui/handedwhat/handedwhat.js): names in a fold, the command on its own line;
+   long words break inside the card, never past it. */
+@layer components {
+  .mohfiles { margin: 2px 0; }
+  .mohfiles ul { margin: 2px 0 0; padding-left: 18px; font-size: 12.5px; color: var(--muted); }
+  .mohrun { display: block; margin: 4px 0; font-size: 12.5px; overflow-wrap: anywhere; white-space: pre-wrap; }
+}

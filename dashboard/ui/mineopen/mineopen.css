@@ -43,7 +43,7 @@
   .moopen { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; padding: 0;
     border: 0; background: none; color: var(--blue); }
   .moitem.settled .motext { color: var(--text); font-weight: 400; }
-  .mobody { margin: 2px 0 10px 20px; min-width: 0; }   /* the whole item, under its row */
+  .mobody { margin: 2px 0 10px 20px; min-width: 0; overflow-wrap: anywhere; }   /* the whole item, under its row */
 
   .mofold > summary { width: fit-content; color: var(--blue); font-weight: 600; font-size: 13px; }
   .mosettled > summary .mocount { color: var(--muted); font-weight: 400; }   /* "Settled" blue, its counts muted */

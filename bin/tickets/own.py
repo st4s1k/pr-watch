@@ -20,7 +20,7 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, plan, situation, starts,  # noqa: E402
+from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, plan, prstand, situation, starts,  # noqa: E402
                      storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
@@ -119,11 +119,14 @@ def words(record: dict, said: dict, pr: dict | None) -> dict:
     return found if "title" in found or "href" in found else dict(found, title=about)
 
 
-def line(record: dict, said: dict, pr: dict | None) -> dict:
+def line(record: dict, said: dict, pr: dict | None, stand: dict | None = None) -> dict:
     """{kind, tone, text, title (a hover) or href (a link), button ({label, act, primary}) or none}: the row's words
     while PR Watch's session holds the ticket. record: starts.py's; said: work.record(); pr: your PR that names the
-    key ({repo, number, draft}) or None."""
+    key ({repo, number, draft}) or None; stand: prstand.line() of a story at step "pr", which replaces "opening the
+    PR" once a PR exists."""
     found = words(record, said, pr)
+    if stand and found["kind"] == "running" and said.get("step") == "pr":
+        found = dict(found, **stand)
     if record.get("full") and record.get("state") in starts.RUNNING:   # Start's dialog: Fully automatic
         found = dict(found, text=found["text"] + FULL)
     return dict(found, tone=TONES[found["kind"]])
@@ -140,7 +143,8 @@ def waiting(record: dict) -> dict:
 def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda record: False,
           dialog: Callable[[dict], dict | None] = lambda record: None,
           builds: Callable[[dict], bool] = lambda record: False, now: datetime | None = None,
-          live: Callable[[str, dict], dict | None] = lambda state_dir, record: None) -> dict:
+          live: Callable[[str, dict], dict | None] = lambda state_dir, record: None,
+          wait: Callable[[dict], str | None] = lambda pr: None) -> dict:
     """{key: line()} of each ticket a start of PR Watch's holds, with its "card" (card.py), and of those that wait for
     it while it holds its story (starts.holds()); found: who.facts() (your PR of the key); prompted(record): True
     while a prompt in its session's window waits for you (start.Acts' prompted), asked only of a session that runs;
@@ -148,7 +152,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
     Code's own question dialog open in its window (start.Acts' dialog), asked only of a session that runs;
     builds(record): Build by itself takes its plan (buildwait.taken()), so a ready one says it waits, as of `now`;
     live(state_dir, record): the {text, title} line of a session that runs, under the row (start.Acts' live;
-    bin/sessionlive.py). A story built as itself says its subtasks' steps and questions too (storywork.said())."""
+    bin/sessionlive.py); wait(pr): what an open PR of a story waits for (prstand.py). A story built as itself says its subtasks' steps and questions too (storywork.said())."""
     shown = {}
     for story, record in starts.kept(state_dir).items():
         if not isinstance(record, dict) or not record.get("key"):
@@ -164,7 +168,9 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         if starts.holds(record, its_own):
             shown.update(waiting(record))
         words = drafts.shown(state_dir, card.card(record, said, pr))   # a draft a question names: its fold
-        shown[record["key"]] = dict(line(record, said, pr), card=words,
+        stand = prstand.line(state_dir, story, record.get("subtasks") or [], found, wait) \
+            if record["key"] == story and said.get("step") == "pr" else None
+        shown[record["key"]] = dict(line(record, said, pr, stand), card=words,
                                     **({"live": found_live} if record.get("state") == "started"
                                        and (found_live := live(state_dir, record)) else {}))
     return shown

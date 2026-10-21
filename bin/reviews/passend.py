@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.files import locked  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
-from reviews import jobwait, passloop, records, startsoon  # noqa: E402
+from reviews import jobwait, passloop, records, runs, startsoon  # noqa: E402
 from reviews.ready import stamp  # noqa: E402
 from reviews.top import Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -39,7 +39,10 @@ def end_pass(top: Top, config: Dict[str, Any], record: Dict[str, Any], why: str)
     skill's own end would), our approval it dropped put back (the top's take_off_lock()). Not the lock when another
     session has claimed the PR since (e.g. one you opened after this one died): that session's lock is the one on it.
     A private review has none of these: its steps stop. Returns a note for the log ("" when all worked and nothing was
-    put back). A short pass holds none either."""
+    put back). A short pass holds none either. A pass that had not ended is saved as a stopped run (runs.py) first,
+    while its status file is still there."""
+    if not record.get("passEndedAt"):
+        runs.save_end(config, record, stopped=True, now=top.clock())
     if shortpasses.kind(record):
         return ""
     if record.get("private"):                             # the loop of its steps only (self-start's)
@@ -77,8 +80,8 @@ def ended(top: Top, config: Dict[str, Any], session: str, now: Optional[datetime
           head: Optional[str] = None) -> None:
     """`watch-prs.py release` calls this: when `session` is a background session, its pass is over, and its window
     stays open for questions. head: the one its claim held (what a reopened session says it reviewed). A private
-    pass's findings go to Activity's numbers (the top's record_found()). Then, also for a pass run by hand, an update
-    that waited for the pass tries now (jobwait.ended())."""
+    pass's findings go to Activity's numbers (the top's record_found()); its run is saved (runs.py). Then, also for a
+    pass run by hand, an update that waited for the pass tries now (jobwait.ended())."""
     path, over = records.home(config, "sessions.json"), None
     with locked(path) if os.path.exists(path + ".lock") else contextlib.nullcontext():   # none: no session started yet
         sessions = records.load(path, {})
@@ -90,6 +93,8 @@ def ended(top: Top, config: Dict[str, Any], session: str, now: Optional[datetime
                 top.save_sessions(config, sessions)
                 startsoon.freed(config, queue=top.queue_of(record))   # its worker takes the next (between checks)
                 break
+    if over:
+        runs.save_end(config, over)
     if over and over.get("private") and not shortpasses.kind(over):
         top.record_found(config, over)
     jobwait.ended(top, config)

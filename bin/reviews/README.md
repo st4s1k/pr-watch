@@ -19,6 +19,8 @@ job per module:
 - `stepper.py`: the stepper the lock opens with under its line of words: one coloured bar and name per step, as math.
 - `workflows.py`: the lock's tables of the workflows attached to a pass.
 - `passcard.py`: what the reviewing card reads of a pass's files, never GitHub.
+- `runs.py`: every run of a PR on its own, `<state_dir>/runs/<repo>/<pr>/<endedAt>.json`, saved once at a pass's end or
+  stop, listed and given to the page (`GET /api/runs`), gone with the PR's other records.
 - `actions.py`: what the review did, in plain words, per step, from the session's own log.
 - `searchcalls.py`: a grep, rg or find run in Bash, read as the Grep or Glob tool call it stands for, for `actions.py`.
 - `passmark.py`: a PR's mark: what is news since the last pass, what a pass's end records.

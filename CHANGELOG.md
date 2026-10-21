@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Earlier review runs in What the review did
+- **Added** The header of **What the review did** is now a dropdown of every run of the PR, with its time, head and outcome.
+  A run that found something is amber. It opens on the newest run with findings, or on **now · running** while a
+  review runs. On a phone it is a plain select.
+- **Added** Picking a run shows its summary, steps and rows. The card's ✓ line stays the latest run. Each run is saved
+  once, when its pass ends or is stopped, as `runs/<repo>/<pr>/<end time>.json` in the state folder.
+- **Changed** A PR keeps up to 200 runs, the oldest without findings dropped first. They go when the PR is closed and off
+  the Merged list. Runs from before this release are not there.
+
 ## v1.228.5 · 2026-10-21
 
 ### One row per PR in the Review queue

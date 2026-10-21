@@ -248,9 +248,12 @@ class Components(unittest.TestCase):
     def test_no_list_of_the_systems_is_left(self):
         """The maintainer, 2026-10-09: "how about we create a plugin or component whatever for the dropdown ... this way we
         have more control and don't rely on macos". Every select and type-ahead list of the dashboard is ours
-        (ui/dropdown/): the page's, the time fields' (ui/timefield/) and the setup page's, which loads the component."""
+        (ui/dropdown/): the page's, the time fields' (ui/timefield/) and the setup page's, which loads the component.
+        One exception, asked for: the runs' pick of "What the review did" is the system's select on a phone (the
+        maintainer, 2026-10-21: "on a phone a native select")."""
         found = {os.path.relpath(path, DASHBOARD) for path in glob.glob(os.path.join(DASHBOARD, "**", "*"), recursive=True)
                  if path.endswith((".js", ".html", ".py")) and os.sep + "vendor" + os.sep not in path
+                 and not path.endswith(os.path.join("ui", "didpanel", "didpanel.js"))
                  and re.search(r"<(select|datalist)\b|\slist=\"", read(os.path.relpath(path, REPO)))}
         self.assertEqual(found, set(), "a choice opens ui/dropdown/'s list, never the system's")
         setup = pages.page("setup.html", {}, "PR Watch")

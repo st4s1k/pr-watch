@@ -149,7 +149,8 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
     summary, criteria, what it did**. Inside: the review's summary, each criterion, what the last push fixed, what
     starts the next review, then **✓ Reviewed in 6 min · 6 steps** with the review's facts after it (*"at 4f1c2a0 ·
     Opus · questions until 14:41"*) and **What it did** at its right, which opens the review's steps and actions in
-    a panel. While a review runs, its steps show here instead.
+    a panel, whose header picks any earlier run of the PR (it opens on the newest with findings; on a phone a plain
+    select). While a review runs, its steps show here instead.
   - On a phone each name is a heading above its part.
 - The buttons: first **Auto-fix** and **Auto-push**, each its words then its switch, then **Review now** (or **Go
   first**, **Stop**) and **Copy all as prompt** as blue links, and **⋯** at the right end, which holds its review

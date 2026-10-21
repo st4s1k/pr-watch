@@ -16,7 +16,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
-             · checksteps · (the rest)
+             · checksteps · chat · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
@@ -163,7 +163,8 @@ source file that maps to no test runs everything. The tests job runs everything.
 (`HOST`, `FEATURES`): core's services and each feature registered. A new feature with hooks goes into `FEATURES`
 there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `tickets`, `settings`, `waits`,
 `updates`, `checksteps`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
-each switch stops). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
+each switch stops). `chat` (a reusable chat that any use drives by a `Spec` in code: `bin/chat/README.md`) is registered by the watcher with what it
+reaches outside (`bin/chatstart.py`: `register(host, acts)`). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
 `guard`, `rebase`, `shortpasses`, `reviewask`, `handed`) is used through its api alone.
 
 Wave 1 of the move-outs (four built side by side, then merged):
@@ -245,6 +246,9 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/busyfront.py` | `bin/reviews/` | reviews, the rest |
 | `bin/cardread.py` | `bin/cards/` | wave 2 (cards) |
 | `bin/channelsgone.py` | `bin/skills/` | skills, the rest |
+| `bin/chatctl.py` | the host | none: it stays (the top of `bin/chat/`'s command) |
+| `bin/chatstart.py` | the host | none: it stays (the top of `bin/chat/`: what its session does outside) |
+| `bin/chatuses.py` | the host | none: it stays (the list of the chat's uses and their specs) |
 | `bin/checkpass.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/checkread.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/checktell.py` | `bin/failingchecks/` | failing checks, the rest |
@@ -405,6 +409,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/waitmark.py` | `bin/waits/` | waits, the rest |
 | `bin/watch-prs.py` | the host | wave 3 (the watcher) |
 | `dashboard/approvepress.py` | `bin/reviews/` | reviews, the rest |
+| `dashboard/chatroutes.py` | the host | none: it stays (wires `bin/chat/`'s addresses) |
 | `dashboard/checkrerun.py` | `bin/failingchecks/` | failing checks, the rest |
 | `dashboard/configundo.py` | `bin/settings/` | settings, the rest |
 | `dashboard/fontfiles.py` | the host | none: it stays |

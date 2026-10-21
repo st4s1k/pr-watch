@@ -3654,6 +3654,7 @@ shipped is in `CHANGELOG.md`.
   - `bin/answerclock.py` NUDGE, STUCK: a session's unanswered question, a reminder and a red mark.
   - `bin/authors.py` NAME_RETRY, NAME_DAYS: a display name: a failed read waits an hour, a good one a week. A
     candidate for the next check: it is only a name on a card, and the plan kept it.
+  - `bin/chat/session.py` IDLE, NO_ANSWER: a chat's session ends after 30 idle minutes; "no answer" shows after 10.
   - `bin/claimwait.py` WAIT, GAP: the wait for a session of yours before PR Watch's own starts.
   - `bin/devend.py` QUICK, WAIT: how a session PR Watch started ends.
   - `bin/devstart.py` STARTING and `bin/tickets/start.py` STARTING: a start whose process died is over.
@@ -3707,3 +3708,18 @@ shipped is in `CHANGELOG.md`.
 
   Why: the maintainer, 2026-10-20: "what does checking... do? is it possible to click it and see a popup of checks, to
   see how it progresses"; "lgtm" to the mockup `check-round`; and "ok" to dropping the fresh-or-reused rows.
+
+- **You talk to a part of the app through its chat; the app gives that chat's session tools to do what you ask there.
+  Every chat is the one chat part, with a spec per use (2026-10-21).** One chat feature (`bin/chat/`,
+  `dashboard/ui/chat/`) does what every chat needs: the thread, its own session started on open and ended on close or
+  after 30 idle minutes, kept under `<state_dir>/chats/<id>/` so a restart or the phone shows the same chat, the usage
+  hold, the box. A use gives only its `Spec` in code (its skill and model row, its context, its tools, its view, its
+  buttons, its first message), never a setting. The session shows messages only through a fixed list of tools: `say`,
+  `ask`, `changed`, `working` in every chat, and the kinds the spec adds; any other kind is refused (`pr-watch-ctl.sh
+  chat`, exit 2), and it may run no other word of the command. Later chats (a PR's card, Settings, Questions for others)
+  are new specs, not new chats. The maintainer, 2026-10-17: "it's basically user communicating with parts of the app
+  and the app should provide tools for the sessions to act upon user's wishes"; and "chat will be a popular feature in
+  our app and it should be a configurable and reusable component … should accept args or something to adjust for a
+  specific usecase in the app, not configurable by me, like a template design pattern". 2026-10-20, of the look in
+  `mockups/chat-part2`: "it all happens in the chat", "a deterministic list of tools the session can use to display
+  the message", then "lgtm for now".

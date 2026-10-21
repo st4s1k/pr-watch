@@ -222,7 +222,7 @@ class Installer(unittest.TestCase):
                 json.dump({"since": "2030-01-01T10:00:00Z", "until": None}, out)
             result = box.run(["./install.sh", "--no-app"], env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("Pause is now Manual: press Check now, or pick every 1m to check by itself again\n",
+            self.assertIn("Pause is now Manual: press Check now, or pick 1m between checks to check by itself again\n",
                           result.stdout)
             self.assertIn("manual checking: no check until you press Check now", result.stdout)
             self.assertNotIn("waiting for the first check", result.stdout)

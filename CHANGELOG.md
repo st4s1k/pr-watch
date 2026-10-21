@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The check interval reads "1m between checks", not "every 1m"
+
+- **Changed** The picker in the header now says `1m between checks` instead of `every 1m`. PR Watch waits from the end
+  of one check, so "every" promised a steady beat it does not keep. The menu-bar panel says `1m between`, and the full
+  words stay in its hover.
+- **Changed** The picker's menu heading reads "Time between checks" instead of "Check every". Settings, the
+  status chip, the pause note, the Mac app's menu, the tour and the docs use the same words.
+- **Changed** The picker in the header is wider (`180px`), so the longer words fit on one line.
+
 ## v1.232.1 · 2026-10-22
 
 ### Auto-fix can start on a PR whose branch the story's session still held

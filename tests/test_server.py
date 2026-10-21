@@ -1112,7 +1112,7 @@ class Health(unittest.TestCase):
         load_plist(box, plist)
         now = datetime.now(timezone.utc)
         checks(box, finished=now - timedelta(minutes=10), started=now - timedelta(seconds=5))
-        self.assertEqual(self.lines()["watcher"], ("red", "last check 10 min ago, but it checks every 1 min"),
+        self.assertEqual(self.lines()["watcher"], ("red", "last check 10 min ago, with 1 min between checks"),
                          "checks start but none ends (a crash at the end of each): counted from the last finished one")
         self.assertTrue(errors(box)["Watcher: not loaded"]["recoveredAt"], "it fails another way now")
         with open(os.path.join(box.state, ".pr-watchd.lock"), "w") as lock:
@@ -1120,8 +1120,8 @@ class Health(unittest.TestCase):
             self.assertEqual(self.lines()["watcher"], ("amber", "checking now, slowly: last check 10 min ago"))
             self.assertTrue(errors(box)["Watcher: no check for 3 intervals"]["recoveredAt"], "no stop")
             checks(box, finished=datetime.now(timezone.utc))
-            self.assertRegex(" ".join(self.lines()["watcher"]), r"^green checking now · last check \d s ago \(every 1 min\)$")
-        self.assertRegex(" ".join(self.lines()["watcher"]), r"^green running · last check \d s ago \(every 1 min\)$")
+            self.assertRegex(" ".join(self.lines()["watcher"]), r"^green checking now · last check \d s ago \(1 min between checks\)$")
+        self.assertRegex(" ".join(self.lines()["watcher"]), r"^green running · last check \d s ago \(1 min between checks\)$")
         self.assertEqual(self.notified("Fixed: Watcher: no check for 3 intervals"), [],
                          "said once it stays fixed 10 min (test_errors)")
 

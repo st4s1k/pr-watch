@@ -21,10 +21,10 @@
 .ring.checking .fg { animation: spin 1s linear infinite; transform-origin: 50% 50%; stroke: var(--blue); }
 .chip .hand { display: none; } .chip.manual .ring { display: none; }   /* Manual: a still hand, nothing counts down */
 .chip.manual .hand { display: flex; } .chip .hand svg { width: 18px; height: 18px; }
-/* the interval picker, in the header after Check now ("every 1m", "manual"): a fixed width, its words centred, a
+/* the interval picker, in the header after Check now ("1m between checks", "manual"): a fixed width, its words centred, a
    drawn chevron pinned at its right edge; its menu (ui/pickmenu) under it. The menu-bar panel has the same one */
 .every { position: relative; flex: none; }
-#everyBtn { position: relative; width: 120px; padding: 7px 28px 7px 14px; border: 0; background: var(--grey-bg); color: var(--text);
+#everyBtn { position: relative; width: 180px; padding: 7px 28px 7px 14px; border: 0; background: var(--grey-bg); color: var(--text);
   font-weight: 650; white-space: nowrap; text-align: center; }
 #everyBtn:hover { background: var(--line); }
 #everyBtn .pchev { position: absolute; right: 11px; top: 50%; width: 12px; height: 12px; transform: translateY(-50%); color: var(--muted); }
@@ -837,7 +837,7 @@ function renderChip() {
   pageShell.status({text, tail: (checking && h.kind === "ok" ? again : "") + checkSteps.tail(w.steps, w), next: (long ? "" : next) || age || old, nextIsTail: (!long && !!next || !!age) && !stops, stops});
   chip.title = (stops ? `Shut down since ${when(w.off.since)} · ${stops}` + (h.detail ? "\n" : "") : "")
     + (h.detail || "") + (h.kind === "offline" && h.since ? "\nSince " + when(h.since) : "") + (checking ? "\n" + running[0].toUpperCase() + running.slice(1) : next && !stops ? `\nNext check: ${next.replace(/^next (?=\d)/, "")}` : "")
-    + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `a check every ${timeText(slow.every)}, no notifications` : "manual, only Check now checks until they start") : "")
+    + (slow ? `\nOutside the working hours (from ${slow.from}): ` + (slow.every ? `${timeText(slow.every)} between checks, no notifications` : "manual, only Check now checks until they start") : "")
     + (manual ? "\nManual: PRs are checked only when you press Check now; the cards are as of the last check" + (updatesGoOn() ? "; " + updatesGoOn() : "") : "");
   ring.setAttribute("class", ringClass); fg.style.strokeDashoffset = offset.toFixed(2);
   if (PANEL) panelChip(h, w, checking, updating);
@@ -894,8 +894,8 @@ function renderHeader() {
     + (today ? ` · ${today}` : "") + (limitsText ? `\nLimits: ${limitsText}` : "");   // what it does: its ? (ui/switchhelp/)
   const note = w.pauseNote;                           // once: a pause from before is Manual now
   if (note && !PANEL) {
-    $("pauseNoteText").textContent = "Pause is now Manual: press Check now, or pick " + everyText(note.interval) + " to check by itself again.";
-    $("pauseNoteBack").textContent = "Check " + everyText(note.interval);
+    $("pauseNoteText").textContent = "Pause is now Manual: press Check now, or pick " + gapText(note.interval) + " to check by itself again.";
+    $("pauseNoteBack").textContent = "Back to " + gapText(note.interval);
     $("pauseNoteBack").hidden = Number(w.interval) !== 0 || !TIME_PRESETS.check.some(([s]) => s === Number(note.interval));   // a preset only
   }
   $("pauseNote").classList.toggle("show", !!note && !PANEL);
@@ -930,11 +930,10 @@ function putHours(hours, switched) {                   // the picker's menu (ui/
   return act("hours", $("everyMenu"), hours, early);   // a refused time: its field puts back the one in force (ui/pickmenu)
 }
 
-function everyText(seconds) {                           // the picker: "manual", "every 1m", "every 2m" (120 s from Settings), "every 1h"
+function gapText(seconds, short) {                      // the picker: "manual", "1m between checks", "2m ..." (120 s from Settings), "1h ..."; short: the panel's "1m between"
   if (!seconds) return "manual";
-  if (seconds < 60) return `every ${seconds}s`;
-  const t = timeShown(seconds);
-  return `every ${t.number}${t.unit === 3600 ? "h" : "m"}`;
+  const t = seconds < 60 ? null : timeShown(seconds), gap = t ? `${t.number}${t.unit === 3600 ? "h" : "m"}` : `${seconds}s`;
+  return `${gap} between${short ? "" : " checks"}`;
 }
 const MOON = '<svg class="moon" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M13.6 10.4A6 6 0 0 1 5.6 2.4a6 6 0 1 0 8 8z"/></svg>';
 const CHEVRON = '<svg class="pchev" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.5 6 7.5 9 4.5"/></svg>';
@@ -943,15 +942,15 @@ function renderPresets() {                             // the picker says the in
   const w = state.watcher, hours = (state.autoReview || {}).hours || {}, every = Number(w.interval);
   const night = !!w.afterHours;                          // outside the working hours: the after-hours interval, in a night tint
   const after = Number(hours.afterEvery ?? 3600), shown = night ? Number(w.afterHours.every) : every, split = hoursSplit(hours);
-  const words = `${night && PANEL ? MOON : ""}${esc(everyText(shown))}${CHEVRON}`;   // the panel's line is 300 px: its moon says after hours
+  const words = `${night && PANEL ? MOON : ""}${esc(gapText(shown, PANEL))}${CHEVRON}`;   // the panel's line is 300 px: its moon says after hours
   if ($("everyBtn").dataset.drawn !== words) { $("everyBtn").innerHTML = words; $("everyBtn").dataset.drawn = words; }
   $("everyBtn").classList.toggle("night", night);
-  const both = split ? `\nWorking hours ${hours.window}: ${every ? "every " + timeText(every) : "manual"} · after hours: ${after ? "every " + timeText(after) : "manual"}` : "";
+  const both = split ? `\nWorking hours ${hours.window}: ${every ? timeText(every) + " between checks" : "manual"} · after hours: ${after ? timeText(after) + " between checks" : "manual"}` : "";
   const until = night && hoursWait() ? ` ${hoursWait()}` : "";
-  $("everyBtn").title = w.off && !PANEL ? OFF_HOVER : (night ? (shown ? `After hours${until}: checks PRs ${everyText(shown)}; click to change` : `After hours${until}: checks only when you press Check now; click to change`)
-    : every ? `Checks PRs ${everyText(every)}; click to change` : "Manual: checks only when you press Check now; click to change") + both
+  $("everyBtn").title = w.off && !PANEL ? OFF_HOVER : (night ? (shown ? `After hours${until}: checks PRs, ${gapText(shown)}; click to change` : `After hours${until}: checks only when you press Check now; click to change`)
+    : every ? `Checks PRs, ${gapText(every)}; click to change` : "Manual: checks only when you press Check now; click to change") + both
     + "\nThe menu sets the working hours too";
-  $("everyBtn").setAttribute("aria-label", (night ? `After hours${until}: ` : "") + (shown ? `Check PRs ${everyText(shown)}` : "Manual checking")
+  $("everyBtn").setAttribute("aria-label", (night ? `After hours${until}: ` : "") + (shown ? `Check PRs, ${gapText(shown)}` : "Manual checking")
     + (split && !night ? `, working hours ${hours.window}` : "") + ", change");
   store.put("pickmenu", pickMenu.slice(hours, split, every, after, w.intervalRules));   // its menu: ui/pickmenu
 }
@@ -2506,9 +2505,9 @@ const FIELDS = [
   ["merged_keep", "Merged PRs stay for", "time", "A PR that merged within this long stays on the page: others' in the Merged list at the end of All, yours in the same list at the end of My PRs. × takes one off the page, a list's Clear all every one of that list (nothing changes on GitHub); Delete branch deletes its branch on GitHub, after it asks. Off: a PR leaves the page the moment it merges. Default 1 day.", "general"],
   ["check_interval", "Check PRs every", "time", "How often the watcher looks at your PRs on GitHub (new events, your turn). It counts from the end of one check, so checks never overlap. Manual: only when you press Check now. The same buttons sit next to the countdown. A new value applies from the next check; only Manual on or off reloads the watcher.", "checking"],
   ["working_hours.on", "Working hours", "checkbox", "On: checks slow down and reviews wait outside these hours. Off: always working, at any hour. The check menu on the status chip does the same.", "checking"],
-  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks every interval above, notifications, automatic review. Local time, 24 h (HH:MM). The check menu on the status chip sets them too.", "checking"],
+  ["working_hours.from", "Working hours from", "text", "When pr-watch works for you: checks (the time between checks above), notifications, automatic review. Local time, 24 h (HH:MM). The check menu on the status chip sets them too.", "checking"],
   ["working_hours.to", "Working hours to", "text", "A window across midnight works (22:00 to 06:00); the same time twice: all day.", "checking"],
-  ["after_hours_interval", "Outside the hours, check every", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The check menu on the status chip sets it too.", "checking"],
+  ["after_hours_interval", "Outside the hours, time between checks", "time", "Outside: a check at this interval, no notifications; Manual: none by itself, only Check now. PRs that came in wait for their review until the morning; the first check of the hours comes at once. Only a critical error notifies at night. The check menu on the status chip sets it too.", "checking"],
   ["notifications", "Notifications", "checkbox", "A macOS notification for each new PR event, and for an error or critical one: the first time, again while it goes on (below), and once it has worked again for 10 min. A critical error notifies also when this is off, and in Manual; only Shut down stops them all.", "checking"],
   ["errors.still_failing_minutes", "Still failing after (min)", "number", "An error that goes on notifies again after this many minutes, and again each time as long, until you acknowledge it. 0: only the first time and when it works again.", "checking"],
   ["jira_site", "Jira site", "text", "For the review skills, e.g. https://acme.atlassian.net. Email and token live in ~/.config/jira/credentials.", "jira"],
@@ -3029,11 +3028,11 @@ async function presetKept() {                           // an edit not saved: as
   return choice === "discard";
 }
 async function tryClosePresets() { if (await presetKept()) closePresets(); }
-function presetFacts(p) {                               // 3 repos: api, web, jobs · automatic review 09:00–17:00 · checks every 5 min · Jira team X
+function presetFacts(p) {                               // 3 repos: api, web, jobs · automatic review 09:00–17:00 · 5 min between checks · Jira team X
   const host = String(inForce(cfgLoaded || {}, "github_host")).toLowerCase();
   return [`${p.repos.length} repo${p.repos.length === 1 ? "" : "s"}: ${p.repos.map(r => r.name).join(", ")}`,
     p.host && p.host.toLowerCase() !== host ? "on " + p.host : "", p.hours ? `automatic review ${p.hours.from}–${p.hours.to}` : "",
-    p.check_interval == null ? "" : p.check_interval ? "checks every " + span(p.check_interval) : "manual checks",
+    p.check_interval == null ? "" : p.check_interval ? span(p.check_interval) + " between checks" : "manual checks",
     p.jira_team ? "Jira team " + p.jira_team : ""].filter(Boolean).join(" · ");
 }
 function drawPresets() {

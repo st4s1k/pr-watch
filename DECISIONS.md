@@ -3780,3 +3780,18 @@ shipped is in `CHANGELOG.md`.
   new stop and one line in My tickets' tab code; the chat's own code loads with My tickets. Part 4 (2026-10-21): a running ticket's My tickets row keeps its words, has no button and says
   **On My PRs ›** (`#my-prs/ticket/<KEY>`, which lights its group); its short card keeps Fully automatic, the Jira
   comments and Open in Jira. Resume and Start stay on My tickets.
+
+- **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
+  `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one
+  thread, its events, health and cards' file on the main thread in the repos' order. A repo's PRs' reviews,
+  conversation and checks are one GraphQL query for ten PRs (`bin/prbatch.py`), in the shape the REST reads gave; the
+  cards take the look's reviews and checks. Not in it: the review threads (asked where a mark needs them) and each
+  review's inline comments: a connection under each of 100 reviews or threads makes a query cost a hundred times more
+  of the GraphQL limit, which every check spends. A query GitHub refuses (its own rate limit) falls back to the
+  PR-by-PR reads; one that cannot reach the host fails the look, as any network failure. Every gh call is named and
+  timed (`core/callnames.py`, `core/github.py`) into the check's steps; the panel's Read GitHub step draws a row per
+  repo on one time scale, each opening to its calls and PRs, instead of the "each PR" fold (`dashboard_bytes` rose by
+  9.8 KB for it). A repo is slow when it took twice the others' median and 3 s more; a retried call is slow.
+  Why: the maintainer, 2026-10-20: "can it be parallel calls to save time?" then "yes, queue it": the check read 9 repos
+  one after another in 81 s with about 110 calls; "why not make each repo a potential spoiler instead of adding a new
+  spoiler under it", "show inline and the open spoiler view, to analyze each segment" and "yes" to the full-panel picture.

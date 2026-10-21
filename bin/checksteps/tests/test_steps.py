@@ -7,7 +7,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from checksteps import api, steps  # noqa: E402
+from checksteps import api, reads, steps  # noqa: E402
 from core import files  # noqa: E402
 from tickets import read as tickets  # noqa: E402
 from kit import Kit  # noqa: E402
@@ -147,6 +147,59 @@ class Steps(unittest.TestCase):
                       ended="2026-10-06T09:05:01Z")
         last = [one for one in self.read()["last"]["steps"] if one["key"] == "jira"][0]
         self.assertEqual((last["state"], last["summary"]), ("failed", "Jira said 502"))
+
+
+def span(first, last):
+    """A call's or a repo's time, `first` and `last` seconds after 12:00:00."""
+    return {"start": f"2026-10-20T12:00:{first:06.3f}+00:00", "end": f"2026-10-20T12:00:{last:06.3f}+00:00"}
+
+
+class Reads(unittest.TestCase):
+    """The Read GitHub step's repos: each one's span, its calls merged by name, and which are slow."""
+
+    def test_same_name_calls_merge(self):
+        calls = {"api": [dict(name="PR list", tries=1, **span(0, 1)), dict(name="GraphQL", tries=1, **span(1, 3)),
+                         dict(name="PR list", tries=2, **span(2, 5))]}
+        _, _, repos = reads.of({"api": {"prs": []}}, {}, calls, {"api": (span(0, 5)["start"], span(0, 5)["end"])})
+        self.assertEqual([(call["name"], call["start"], call["end"], call["tries"]) for call in repos[0]["calls"]],
+                         [("PR list", span(0, 5)["start"], span(0, 5)["end"], 2),
+                          ("GraphQL", span(1, 3)["start"], span(1, 3)["end"], 1)],
+                         "one per name: the first start, the last end, in the order they began; the second call of a name "
+                         "is no try again, the one tried again once says 2")
+
+    def test_two_calls_of_a_name_are_not_a_retry(self):
+        calls = {"api": [dict(name="PR list", tries=1, **span(0, 1)), dict(name="PR list", tries=1, **span(2, 3))]}
+        _, _, repos = reads.of({"api": {"prs": []}}, {}, calls, {})
+        self.assertEqual([(call["tries"], call["slow"]) for call in repos[0]["calls"]], [(1, False)])
+
+    def test_slow_repo_only_when_far_over(self):
+        def slow(seconds):
+            cards = {name: {"prs": []} for name in seconds}
+            calls = {name: [dict(name="GraphQL", tries=1, **span(0, taken))] for name, taken in seconds.items()}
+            spans = {name: (span(0, taken)["start"], span(0, taken)["end"]) for name, taken in seconds.items()}
+            return {repo["name"]: repo["slow"] for repo in reads.of(cards, {}, calls, spans)[2]}
+        self.assertEqual(slow({"a": 2, "b": 2, "c": 2, "d": 9}), {"a": False, "b": False, "c": False, "d": True})
+        self.assertEqual(slow({"a": 2.5, "b": 2.5, "c": 5}), {"a": False, "b": False, "c": False},
+                         "twice as long but not 3 s more: not slow")
+        self.assertEqual(slow({"a": 1, "b": 3.5}), {"a": False, "b": False}, "3 s more but not twice as long")
+        self.assertEqual(slow({"only": 40}), {"only": False}, "nothing to compare with")
+
+    def test_a_retried_call_is_slow_and_so_is_the_longest_call_of_a_slow_repo(self):
+        calls = {"a": [dict(name="repo", tries=1, **span(0, 1)), dict(name="main branch CI", tries=2, **span(1, 2))],
+                 "b": [dict(name="repo", tries=1, **span(0, 1))], "c": [dict(name="repo", tries=1, **span(0, 1))],
+                 "d": [dict(name="repo", tries=1, **span(0, 1)), dict(name="GraphQL", tries=1, **span(1, 9))]}
+        spans = {name: (span(0, 9 if name == "d" else 2)["start"], span(0, 9 if name == "d" else 2)["end"])
+                 for name in calls}
+        found = {repo["name"]: {call["name"]: call["slow"] for call in repo["calls"]}
+                 for repo in reads.of({name: {"prs": []} for name in calls}, {}, calls, spans)[2]}
+        self.assertEqual(found, {"a": {"repo": False, "main branch CI": True}, "b": {"repo": False},
+                                 "c": {"repo": False}, "d": {"repo": False, "GraphQL": True}})
+
+    def test_a_repo_that_failed_has_its_error_and_the_old_lines_stay(self):
+        summary, lines, repos = reads.of({"web": {"prs": [1], "mine": [], "readFrom": "2026-10-20T12:00:00Z",
+                                                  "fetchedAt": "2026-10-20T12:00:03Z"}}, {"api": "HTTP 502"}, {}, {})
+        self.assertEqual((summary, [line["text"] for line in lines]), ("2 repos, 1 PRs", ["api: failed: HTTP 502", "web: 1 PR · 3 s"]))
+        self.assertEqual([(repo["name"], repo["error"], repo["calls"]) for repo in repos], [("api", "HTTP 502", []), ("web", None, [])])
 
 
 if __name__ == "__main__":

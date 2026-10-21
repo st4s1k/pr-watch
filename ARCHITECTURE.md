@@ -19,7 +19,7 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
              · checksteps · chat · (the rest)
                            |
          ----------------- core -------------------
-   clock · commands · files · runlocks · log · github · ghreads · git · jira · installed · reviewbody · words
+   clock · commands · files · runlocks · log · github · callnames · ghreads · git · jira · installed · reviewbody · words
      · sidebyside · checkstate · reviewdecision · sessionfile · caller · tools · tmux · sessionenv · dockerenv · paneinput
      · messenger · ownmodes · host · fakes
 ```
@@ -42,7 +42,8 @@ import that goes up, into a feature's insides, or round in a circle.
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`); a state file read, a broken one kept aside and said (`read_own`) | the kit's own state folder |
 | `runlocks.py` | what runs now, told by lock files in the state folder: a check (`CHECK`), an update (`UPDATE`); one this process holds (`ours`) | a test's own state folder |
 | `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
-| `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, a host out of reach, what a failure means; who gh posts as (`gh_login`, `login_problem`), a PR's address, a remote's host | `fakes.GitHub` |
+| `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, every call named and timed (`record_into`, `CALLS`), a host out of reach, what a failure means; who gh posts as (`gh_login`, `login_problem`), a PR's address, a remote's host | `fakes.GitHub` |
+| `callnames.py` | what a gh call is called on the check's panel (`of`): "PR list", "main branch CI", "reviews" | none: plain text |
 | `ghreads.py` | GitHub's kept reads: a plain REST read asked with the ETag of its last answer, GitHub's 304 the kept answer (`conditional`); kept in the state folder the top gives (prwatch wires `github.KEPT`) | none: a test gives a state folder of its own, and the sandbox's fake gh answers `-i` and `If-None-Match` |
 | `git.py` | git in PR Watch's own clones and the reference folders: `run` never raises, `must` raises in git's words; gh's login for an https origin; a PR's head fetched; PR Watch's clone of a repo made with git's own tidy-up off (`clone_folder`, `own_clone`, `auto_gc_off`), the tidy-up run when PR Watch says (`tidy`) | none: a test runs git in a folder of its own |
 | `jira.py` | where PR Watch's code reaches Jira (the jira-ticket skill's scripts still reach it themselves): your saved login (`saved`, `login`) and one REST call (`call`); `Refused` (401, 403) and `Failed` say what went wrong | `fakes.Jira` |
@@ -314,6 +315,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/pr-watchd.py` | the host | wave 3 (the watcher) |
 | `bin/preparing.py` | `bin/reviews/` | reviews, the rest |
 | `bin/promptwait.py` | `bin/devsession/` | the dev session |
+| `bin/prbatch.py` | `bin/cards/` | cards, the rest |
 | `bin/prswitches.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/prwatch.py` | the host | every move-out takes its part |
 | `bin/pullnote.py` | `bin/fixpush/` | Auto-push, the rest |
@@ -328,7 +330,9 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/rebasetell.py` | `bin/devsession/` | the dev session |
 | `bin/refs.py` | the host | none: it stays |
 | `bin/refusals.py` | `bin/guard/` | the guard, the rest |
+| `bin/reporead.py` | the host | wave 3 (the watcher) |
 | `bin/reporttell.py` | `bin/devsession/` | the dev session |
+| `bin/resolvedby.py` | `bin/reviews/` | reviews, the rest |
 | `bin/review-status.py` | `bin/reviews/` | reviews into a plugin, part 2 |
 | `bin/reviewmarks.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewowes.py` | `bin/thread/` | the threads, the rest |

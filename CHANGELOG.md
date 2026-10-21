@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Read GitHub reads 4 repos at once, one query per repo
+
+- **Changed** A check reads up to 4 repos at once, where it read them one after another: 9 repos took 81 s. Nothing else
+  changes in the cards or in what the check reports.
+- **Changed** Each repo's reviews, conversation and checks are one GraphQL query for ten PRs, in place of three reads
+  for each PR. A query GitHub refuses falls back to the old PR-by-PR reads. The review threads are still asked only
+  where a mark needs them.
+- **Added** The check panel's **Read GitHub** step has a row per repo with a bar where its read ran, on one time scale.
+  A click opens it: its gh calls with their seconds (**retried twice** in amber), then the repo's PRs and what changed.
+  A repo or a call that ran far over the others is amber. `check-steps.json` keeps each call's name, start, end and tries.
+- **Changed** The **each PR** fold of that step is gone. Each repo holds its own PRs. A PR that changed shows under
+  its shut row.
+
 ## v1.229.0 · 2026-10-22
 
 ### Earlier review runs in What the review did

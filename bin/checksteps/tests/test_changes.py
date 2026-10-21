@@ -57,9 +57,9 @@ class Unread(unittest.TestCase):
         found = changes.of(before, after, [])
         self.assertEqual(said(found, 1), [("not read: HTTP 502", True)])
         self.assertEqual(said(found, 2), [("not read: HTTP 502", True)])
-        self.assertEqual(reads.of({}, {"api": "HTTP 502"}), ("1 repo, 0 PRs", [{"text": "api: failed: HTTP 502", "amber": True}]))
+        self.assertEqual(reads.of({}, {"api": "HTTP 502"})[:2], ("1 repo, 0 PRs", [{"text": "api: failed: HTTP 502", "amber": True}]))
         cards = {"web": {"prs": [{}], "mine": [{}, {}], "readFrom": "2026-10-20T10:00:00Z", "fetchedAt": "2026-10-20T10:00:04Z"}}
-        self.assertEqual(reads.of(cards, {"web": None}), ("1 repo, 3 PRs", [{"text": "web: 3 PRs · 4 s", "amber": False}]))
+        self.assertEqual(reads.of(cards, {"web": None})[:2], ("1 repo, 3 PRs", [{"text": "web: 3 PRs · 4 s", "amber": False}]))
 
 
 if __name__ == "__main__":

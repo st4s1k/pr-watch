@@ -40,17 +40,25 @@ def silent(gh: Callable[..., Any], repo: Mapping[str, Any], number: int, review:
         repo["host"], "api", f"repos/{repo['repo']}/pulls/{number}/reviews/{review['id']}/comments?per_page=1")
 
 
+def asked(gh: Callable[..., Any], repo: Mapping[str, Any], number: int, since: str) -> List[Mapping[str, Any]]:
+    """The PR's comments after `since`, as REST lists them: the conversation and the lines of the code."""
+    return [comment for path in (f"repos/{repo['repo']}/issues/{number}/comments?since={since}&per_page=100",
+                                 f"repos/{repo['repo']}/pulls/{number}/comments?since={since}&per_page=100")
+            for comment in gh(repo["host"], "api", path) or []]
+
+
 def others_since(gh: Callable[..., Any], repo: Mapping[str, Any], number: int, seen: Mapping[str, Any],
-                 reviews: Sequence[Mapping[str, Any]], noted: Noted) -> List[str]:
+                 reviews: Sequence[Mapping[str, Any]], noted: Noted,
+                 comments: Optional[Sequence[Mapping[str, Any]]] = None) -> List[str]:
     """Names of people other than the reviewer who commented, replied or reviewed after the mark `seen`; a silent
     approval does not count. The ones found silent now go into `noted` ({PR number: (the mark's time, [ids])}), for
-    keep_silent() to save; the ones the mark keeps are not asked again."""
+    keep_silent() to save; the ones the mark keeps are not asked again. comments: the PR's conversation as a batch read
+    has it (bin/prbatch.py), given only with all the PR's reviews: then no comment is asked for, and a reply under a
+    line of code is named by its own review, submitted after it."""
     who, since, known, found = set(), seen["at"], set(seen.get("silent") or []), []
-    for path in (f"repos/{repo['repo']}/issues/{number}/comments?since={since}&per_page=100",
-                 f"repos/{repo['repo']}/pulls/{number}/comments?since={since}&per_page=100"):
-        for comment in gh(repo["host"], "api", path) or []:
-            if comment["user"]["login"] != repo["me"] and comment["created_at"] > since:
-                who.add(comment["user"]["login"])
+    for comment in asked(gh, repo, number, since) if comments is None else comments:
+        if comment["user"]["login"] != repo["me"] and comment["created_at"] > since:
+            who.add(comment["user"]["login"])
     for review in reviews:
         if review["user"]["login"] == repo["me"] or (review.get("submitted_at") or "") <= since \
                 or review["id"] in known:

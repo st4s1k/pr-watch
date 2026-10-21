@@ -238,40 +238,32 @@ class Watcher(unittest.TestCase):
             self.assertEqual((state["unreachable"], state["failing"]), ({}, {}))
 
     def test_a_host_lost_during_the_check_is_given_up_on_from_then(self):
-        """The host answers the first call, then stops: the repo step that met it waits once, the other repos' steps
-        fail at once with its error."""
+        """The host answers the first call, then stops: the repos that met it wait once each, the ones not started yet
+        fail at once with its error (4 repos are read at a time: the 5th and 6th start after one of them failed)."""
         with Sandbox() as box:
+            names = ("docs", "infra", "app", "wiki")
+            for name in names:
+                box.readable_repo(f"acme/{name}")
+            box.edit_config(lambda c: c["repos"].extend({"repo": f"acme/{name}", "name": name} for name in names))
             box.run(CYCLE)
             before = len(box.calls())
-            box.flaky({"match": "acme/api", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"})
+            box.flaky({"match": "pr list", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"})
             box.run(CYCLE, env={"PR_WATCH_BACKOFF": "0"})
             calls = [" ".join(call["args"]) for call in box.calls()[before:]]
-            self.assertFalse([call for call in calls if "acme/web" in call], calls)
+            self.assertFalse([call for call in calls if "acme/app" in call or "acme/wiki" in call], calls)
             self.assertEqual(health(box)["repos"]["api"]["kind"], "offline")
-            self.assertTrue(health(box)["paused"], "web waits for the pause's end")
+            self.assertTrue(health(box)["paused"], "the others wait for the pause's end")
             self.assertIn("i/o timeout", health(box)["unreachable"]["github.com"])
 
-    def test_a_host_lost_in_a_read_the_repo_step_survives_is_given_up_on_too(self):
-        """A PR's thread read that cannot reach the host is caught (the other PRs still report), and its step works;
-        watch-prs.py says so ("# unreachable"), and the watcher's other repos give up on the host at once."""
-        def setup(r):
-            r["reviews"]["77"] = [{"id": 7702, "user": {"login": "octo-reviewer"}, "state": "COMMENTED",
-                                   "submitted_at": "2026-01-01T09:00:00Z", "body": "Notes inline."}]
+    def test_a_host_lost_in_the_batch_read_fails_the_look_as_any_network_failure(self):
+        """A repo's one query cannot reach the host: reading its PRs one by one would fail at once too, so the look
+        fails with that error (the watcher then gives up on the host), not with a second one."""
         with Sandbox() as box:
-            box.repo("acme/web", setup)
-            box.edit_config(lambda c: c.update(repos=c["repos"][::-1]))   # web first
             box.flaky({"match": "graphql", "times": 99, "error": "dial tcp 10.0.0.1:443: i/o timeout"})
             child = box.run(WATCH + ["check", "web"], env={"PR_WATCH_COUNT": "1", "PR_WATCH_GIVE_UP": "1"})
-            self.assertEqual(child.returncode, 0, child.stderr)
-            self.assertIn("\n# unreachable github.com gh api graphql: dial tcp 10.0.0.1:443: i/o timeout", child.stdout)
-            before = len(box.calls())
-            box.run(CYCLE)
-            calls = [" ".join(call["args"]) for call in box.calls()[before:]]
-            self.assertFalse([call for call in calls if "acme/api" in call], calls)
-            self.assertEqual({key for key in health(box)["failing"] if key.startswith("web ")}, {"web cards"},
-                             "its look works; its cards wait for the host, read again at the next check")
-            self.assertNotIn("api", health(box)["repos"], "not read: PR Watch paused at web's cards")
-            self.assertTrue(health(box)["paused"])
+            self.assertEqual(child.returncode, 1)
+            self.assertEqual(child.stderr.strip().splitlines()[-1], "RuntimeError: gh api graphql: dial tcp 10.0.0.1:443: i/o timeout")
+            self.assertNotIn("reading PR by PR", child.stderr)
 
     def test_a_check_writes_the_cards_the_page_draws_each_repo_read_right_after_its_look(self):
         """One reader of GitHub (the maintainer: "isn't check reading github pr states?"): the check reads what every
@@ -343,6 +335,75 @@ class Watcher(unittest.TestCase):
             self.assertEqual(sorted(pr["number"] for pr in cards["web"]["prs"]), [77, 80, 81])
             self.assertNotIn("# reviews", box.state_file("events.log"), "the look's reviews are no event")
 
+    def test_nine_repos_are_read_four_at_a_time(self):
+        """Item "Read GitHub is slow": 9 repos read one after another took 81 s. Four are read at once, no more: with
+        every `pr list` held (a look's first call), four looks start and the fifth waits for one of them."""
+        with Sandbox() as box:
+            names = [f"repo{number}" for number in range(7)]
+            for name in names:
+                box.readable_repo(f"acme/{name}")
+            box.edit_config(lambda c: c["repos"].extend({"repo": f"acme/{name}", "name": name} for name in names))
+            gate = os.path.join(box.home, "gate")
+            open(gate, "w").close()
+            check = subprocess.Popen(CYCLE, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                     env=dict(box.env, FAKE_GH_GATE=gate, FAKE_GH_GATE_ON="pr list"))
+            self.addCleanup(check.kill)
+            lists = lambda: [call for call in box.calls() if call["args"][:2] == ["pr", "list"]]
+            self.assertTrue(box.wait_for(lambda: len(lists()) >= 4, timeout=20), "four looks start at once")
+            time.sleep(1.5)
+            self.assertEqual(len(lists()), 4, "and the fifth waits for one of them")
+            os.remove(gate)
+            _, err = check.communicate(timeout=90)
+            self.assertEqual(check.returncode, 0, err)
+            self.assertEqual(len(json.loads(box.state_file("dashboard-cards.json"))["repos"]), 9)
+            self.assertTrue(all(entry["ok"] for entry in health(box)["repos"].values()), health(box))
+
+    def test_a_repo_s_prs_cost_one_graphql_query(self):
+        """Item "Read GitHub is slow": each PR's reviews, conversation, review threads and checks were four reads of
+        its own. One GraphQL query per repo (10 PRs at most) reads them all: no REST read of a PR's reviews or
+        comments, and the cards take the look's checks, so the repo has one query in all."""
+        with Sandbox() as box:
+            box.run(CYCLE)                                # the first check also sweeps once (prwatch.tidy): its reads
+            before = len(box.calls())
+            box.run(CYCLE)
+            calls = [" ".join(call["args"]) for call in box.calls()[before:] if "acme/web" in " ".join(call["args"])]
+            self.assertEqual(len([call for call in calls if call.startswith("api graphql")]), 1, calls)
+            self.assertEqual([call for call in calls if re.search(r"/(pulls|issues)/\d+/(reviews|comments)", call)], [])
+            cards = json.loads(box.state_file("dashboard-cards.json"))["repos"]["web"]
+            self.assertEqual(sorted(pr["number"] for pr in cards["prs"]), [77, 80, 81])
+
+    def test_the_call_log_names_each_call_and_its_time(self):
+        """Item "Read GitHub is slow", (3): each call's name, start, end and tries in the check's steps, so a slow repo
+        shows which call and its retries: a main branch CI read that failed once on the network and went again."""
+        with Sandbox() as box:
+            clock = os.path.join(box.home, "now.txt")
+            set_clock(clock, "2026-10-20T12:00:00Z")
+            box.flaky({"match": "acme/api/commits", "times": 1, "error": "read tcp: connection reset by peer"})
+            box.run(CYCLE, env={"PR_WATCH_NOW": clock, "FAKE_GH_SLOW": "1"})
+            step = json.loads(box.state_file("check-steps.json"))["steps"][0]
+            repos = {one["name"]: one for one in step["repos"]}
+            self.assertEqual((sorted(repos), step["atOnce"]), (["api", "web"], 4))
+            names = {call["name"] for call in repos["web"]["calls"]}
+            self.assertLessEqual({"PR list", "repo", "main branch", "main branch CI", "GraphQL"}, names)
+            ci = {call["name"]: call for call in repos["api"]["calls"]}["main branch CI"]
+            self.assertEqual((ci["tries"], ci["slow"]), (2, True), "retried, so slow")
+            self.assertLessEqual(ci["start"], ci["end"])
+            self.assertFalse({call["name"]: call for call in repos["web"]["calls"]}["main branch CI"]["slow"])
+            self.assertTrue(all(one["start"] <= one["end"] for one in repos.values()))
+
+    def test_cards_are_the_same_as_before(self):
+        """Reading GitHub faster (repos side by side, one query per repo) changes no card: the check's cards of the
+        fixture repos, at a fixed time, equal the file the earlier way of reading wrote (tests/fixtures/cards-golden.json)."""
+        def settled(value):                              # the moments of the read are the run's, the cards are not
+            if isinstance(value, dict):
+                return {key: settled(more) for key, more in value.items() if key not in ("fetchedAt", "readFrom")}
+            return [settled(more) for more in value] if isinstance(value, list) else value
+        with Sandbox(at=datetime(2026, 10, 20, 12, 0, 0, tzinfo=timezone.utc)) as box:
+            box.run(CYCLE, env={"PR_WATCH_NOW": "2026-10-20T12:00:00Z"})
+            cards = settled(json.loads(box.state_file("dashboard-cards.json")))
+        with open(os.path.join(TESTS, "fixtures", "cards-golden.json")) as golden:
+            self.assertEqual(cards, json.load(golden))
+
     def test_health_is_written_as_the_check_goes(self):
         """Each repo's result is in health.json as soon as its steps ran, with "checking" and the hosts given up on so
         far: the dashboard knows a check runs and what it met. The last check's end stays until this one ends."""
@@ -354,10 +415,9 @@ class Watcher(unittest.TestCase):
             [first_web] = [call["peek"] for call in box.calls() if call.get("peek") and "acme/web" in call["args"]][:1]
             self.assertTrue(first_web["checking"])
             self.assertEqual(first_web["finishedAt"], finished, "the last check's end, until this one ends")
-            self.assertEqual((first_web["repos"]["api"]["ok"], first_web["repos"]["api"]["kind"]), (False, "repo"),
-                             "api's result of this check, before web's steps")
             self.assertTrue(first_web["repos"]["web"]["ok"], "web: the last check's, until its steps ran")
             state = health(box)
+            self.assertEqual((state["repos"]["api"]["ok"], state["repos"]["api"]["kind"]), (False, "repo"))
             self.assertFalse(state.get("checking"))
             self.assertGreaterEqual(state["finishedAt"], finished)
 
@@ -636,6 +696,20 @@ class Watcher(unittest.TestCase):
             self.assertTrue(events()[-1].endswith(" web PR 77 (320 lines): new replies or reviews from james"
                                                   " · review: auto"), events())
 
+    def test_a_pr_with_over_100_reviews_is_read_on_its_own_comments_included(self):
+        """The one query holds a PR's last 100 reviews and comments. A PR with more has the reviews GitHub's REST gives (its
+        first 100): then the comments after the mark are asked for as ever, a reply under a line of code (a review of
+        its own, the 101st) is named by them."""
+        old = lambda number: {"id": 9000 + number, "user": {"login": "bo"}, "state": "COMMENTED", "body": "ok",
+                              "submitted_at": "2025-01-01T09:00:00Z"}
+        with Sandbox() as box:
+            box.repo("acme/web", lambda r: r["reviews"].update({"77": [old(n) for n in range(101)]}))
+            before = len(box.calls())
+            box.run(WATCH + ["check", "web", "77"])
+            calls = [" ".join(call["args"]) for call in box.calls()[before:]]
+            self.assertEqual(len([call for call in calls if re.search(r"issues/77/comments\?since|pulls/77/comments\?since", call)]), 2, calls)
+            self.assertEqual(len([call for call in calls if "pulls/77/reviews?" in call]), 1, "its reviews, as before")
+
     def test_a_failing_thread_query_hides_nothing_else(self):
         """Item: GraphQL has its own rate limit. When only it fails, the other PRs still report and the pass is
         still marked; the threads are read again at the next check."""
@@ -657,8 +731,9 @@ class Watcher(unittest.TestCase):
             self.assertIn("web PR 77: review threads not read: gh api graphql: gh: API rate limit exceeded", check.stderr)
             self.assertNotIn("threads", marks(), "no baseline from a failed read")
             alone = box.run(WATCH + ["check", "web", "80"])   # Review now: its PR alone, the others not read
-            self.assertEqual((alone.returncode, alone.stdout, alone.stderr),
-                             (0, "PR 80 (52 lines): pushed 0800000 -> 0808080\n", ""))
+            self.assertEqual((alone.returncode, alone.stdout), (0, "PR 80 (52 lines): pushed 0800000 -> 0808080\n"))
+            self.assertEqual(alone.stderr.count("\n"), 1, "only the query that failed, which the PR is then read alone for")
+            self.assertIn("web: batch read failed, reading PR by PR: gh api graphql: gh: API rate limit exceeded", alone.stderr)
             before = marks()["at"]
             done = box.run(WATCH + ["mark", "web", "77", head])
             self.assertEqual(done.returncode, 0, done.stderr)

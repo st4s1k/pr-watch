@@ -23,10 +23,12 @@ def begin(state_dir: str, at: str) -> None:
 
 
 def advance(state_dir: str, key: Optional[str], at: str, summary: str = "", lines: Iterable[Line] = (),
-            state: str = "done", prs: Optional[List[Dict[str, Any]]] = None) -> None:
+            state: str = "done", prs: Optional[List[Dict[str, Any]]] = None,
+            extra: Optional[Dict[str, Any]] = None) -> None:
     """The running step ends (with its seconds, `summary` and `lines`: {text, amber}) and step `key` (github, cards,
-    act, jira), if any, starts. prs: each PR's line of what changed, [{repo, number, said}]."""
-    steps.advance(state_dir, key, at, summary, lines, state, prs)
+    act, jira), if any, starts. prs: each PR's line of what changed, [{repo, number, said}]. extra: more to keep on
+    the step, e.g. the read's {repos, atOnce}."""
+    steps.advance(state_dir, key, at, summary, lines, state, prs, extra)
 
 
 def changed(before: Dict[str, Any], after: Dict[str, Any], news: Iterable[Any]) -> List[Dict[str, Any]]:
@@ -35,10 +37,12 @@ def changed(before: Dict[str, Any], after: Dict[str, Any], news: Iterable[Any]) 
     return changes.of(before, after, news)
 
 
-def read_words(cards: Dict[str, Any], errors: Dict[str, Any]) -> Tuple[str, List[Dict[str, Any]]]:
-    """What the read of GitHub gave, for advance(): ("4 repos, 23 PRs", a line per repo, amber for one that failed).
-    cards: {repo name: cards read this check}; errors: {repo name: what failed}."""
-    return reads.of(cards, errors)
+def read_words(cards: Dict[str, Any], errors: Dict[str, Any], calls: Optional[Dict[str, Any]] = None,
+               spans: Optional[Dict[str, Any]] = None) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """What the read of GitHub gave, for advance(): ("4 repos, 23 PRs", a line per repo, amber for one that failed, and
+    each repo's time with its calls). cards: {repo name: cards read this check}; errors: {repo name: what failed};
+    calls: {repo name: its gh calls}; spans: {repo name: (start, end) of its read}."""
+    return reads.of(cards, errors, calls, spans)
 
 
 def acted(host: Any, config: Dict[str, Any], state_dir: str, at: str, listing: Dict[str, Any]) -> None:

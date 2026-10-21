@@ -135,8 +135,9 @@ same|fork <text>" for each of the reviewer's own open PRs (each reviewed in priv
 its title or description, hashed to <text>; Auto-rebase:
 bin/rebase/), "# other <pr> <head> <lines> <base> <author> draft|ready" for each open PR of someone else
 (the conflict check: bin/rebase/), "# listed <pr> ..." when the PR list came back full (prwatch.PR_LIST_LIMIT:
-older open PRs may be missing from it), and "# reviews <pr> <JSON>" for each PR whose reviews it read (the cards'
-read of the same check takes them: bin/cardread.py); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
+older open PRs may be missing from it), "# reviews <pr> <JSON>" for each PR whose reviews it read and "# checks <pr>
+<JSON>" for its checks (the cards' read of the same check takes them: bin/cardread.py), and "# call <JSON>" for each gh
+call it made, with its name, start, end and tries (core/github.py); with PR_WATCH_GIVE_UP=1 (the watcher's check), then
 "# unreachable <host> <error>" for a host a call could not reach (core.github.OUT_OF_REACH).
 State: <state_dir>/review/<name>.json: per PR the head and the time of the mark (an older one may hold "main", read
 by nothing), "threads" {open: n, resolved: [ids]}, the reviewer's threads at it, and "silent" (bin/reviews/passmark.py).
@@ -161,6 +162,7 @@ from locksleft import LOCK_LEFT_HINT, LOCK_OFF, PASSES, lock_group  # noqa: E402
 from core.files import locked  # noqa: E402
 import prwatch  # noqa: E402
 import passapproval  # noqa: E402
+import prbatch  # noqa: E402
 import passfolder  # noqa: E402
 import passverdict  # noqa: E402
 import selfreview  # noqa: E402
@@ -170,6 +172,7 @@ import shorttop, shortpasses.api as shortpasses  # noqa: E402,E401  (the short p
 from core import git, reviewbody, sidebyside  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
+from resolvedby import resolved_reason, resolved_since, threads_not_read  # noqa: E402
 from reviewthreads import my_threads, open_comments, thread_marks  # noqa: E402
 import triagenote  # noqa: E402
 
@@ -191,50 +194,6 @@ def save(path, state):
     os.replace(path + ".tmp", path)
 
 
-def resolved_since(repo, number, seen, reviews, baselines):
-    """The reviewer's threads that someone else resolved since the mark. GitHub does not say when a thread
-    was resolved, so this compares with the resolved threads the mark saved. It asks GitHub only where that
-    can matter: the reviewer had open threads at the mark, or wrote a review after it (a new thread). A mark
-    from before marks kept threads gets the threads of now as its baseline (in `baselines`, saved by
-    check_with_count), and nothing is reported for it. When the thread query fails (GraphQL has its own rate
-    limit), this PR's threads wait for the next check and the saved ones stay; the rest still reports."""
-    written = [r for r in reviews if r["user"]["login"] == repo["me"]   # a hold or a lock starts no thread
-               and not prwatch.is_guard_ask(r) and not prwatch.is_lock(r)]
-    known = seen.get("threads")
-    if known is None and not written:
-        baselines[str(number)] = (seen["at"], thread_marks([]))
-        return []
-    wrote_since = any((r.get("submitted_at") or "") > seen["at"] for r in written)
-    if known is not None and not known["open"] and not wrote_since:
-        return []
-    try:
-        threads = my_threads(repo, number)
-    except Exception as failure:
-        threads_not_read(repo, number, failure)
-        return []
-    if known is None:
-        baselines[str(number)] = (seen["at"], thread_marks(threads))
-        return []
-    return [thread for thread in threads if thread["resolved"] and thread["by"] != repo["me"]
-            and thread["id"] not in known["resolved"]]
-
-
-def threads_not_read(repo, number, failure):
-    """On stderr and in errors.log: the threads of one PR could not be read (GraphQL has its own rate limit)."""
-    print(f"{repo['name']} PR {number}: review threads not read: {prwatch.one_line(failure)}", file=sys.stderr)
-    prwatch.report("watcher", "warning", f"{repo['name']} PR {number}: review threads not read: {failure}",
-                   fix_hint="Nothing to do: they are read again at the next check.", link=prwatch.pr_url(repo, number),
-                   repo=repo["name"])
-
-
-def resolved_reason(threads):
-    """"lena resolved your comment on src/app.py", or "lena, mia resolved 3 of your comments"."""
-    who = ", ".join(sorted({thread["by"] for thread in threads}))
-    if len(threads) == 1:
-        return f"{who} resolved your comment on {threads[0]['path']}"
-    return f"{who} resolved {len(threads)} of your comments"
-
-
 def still_open(repo, number):
     """False only when gh says the PR is closed or merged; a read that fails keeps it."""
     try:
@@ -251,8 +210,9 @@ def check(config, repo):
 
 def check_with_count(config, repo, only=None):
     """(lines for one repo, smallest PR first; open PRs not by the reviewer; the reviewer's own; the PRs listed when
-    the list came back full, else None; others' open PRs; {PR number: its reviews} as this look read them, for the
-    cards' read of the same check). only: that PR's line alone, and only its reviews and threads read."""
+    the list came back full, else None; others' open PRs; {PR number: its reviews} and {PR number: its checks} as this
+    look read them, for the cards' read of the same check). The PRs' reviews, conversation and checks are one
+    query (bin/prbatch.py); a PR it does not give is read on its own. only: that PR's line alone."""
     path = prwatch.review_state_file(config, repo)
     state = load(path)
     fields = "number,author,headRefOid,title,body,additions,deletions,isDraft,baseRefName,headRefName,isCrossRepository"
@@ -273,7 +233,16 @@ def check_with_count(config, repo, only=None):
                 del fresh[number]
             if gone:
                 save(path, fresh)
-    baselines, noted, reviewed = {}, {}, {}           # threads (resolved_since), silent reviews (passes), reviews
+    try:
+        batch = prbatch.read(repo, [pr["number"] for pr in prs])
+    except Exception as failure:                      # GitHub refused it: the PRs are read one by one, as ever
+        if prwatch.out_of_reach(failure):             # but a host this Mac cannot reach fails them all: stop here
+            raise
+        batch = {}
+        print(f"{repo['name']}: batch read failed, reading PR by PR: {prwatch.one_line(failure)}", file=sys.stderr)
+    baselines, noted = {}, {}                         # threads (resolved_since), silent reviews (passes)
+    reviewed = {n: found for n, node in batch.items() if (found := prbatch.reviews(node)) is not None}
+    in_batch = set(reviewed)                          # the PRs whose reviews are all there: their comments are too
 
     def reason_of(pr, seen):
         number = str(pr["number"])
@@ -281,9 +250,11 @@ def check_with_count(config, repo, only=None):
             return f"new PR by {pr['author']['login']}: {pr['title']}"
         if pr["headRefOid"] != seen["head"]:
             return f"pushed {seen['head'][:7]} -> {pr['headRefOid'][:7]}"
-        reviews = reviewed[pr["number"]] = cardread.reviews_of(repo, number)
-        who = passes.others_since(prwatch.gh, repo, number, seen, reviews, noted)
-        resolved = [] if who else resolved_since(repo, number, seen, reviews, baselines)
+        if pr["number"] not in reviewed:
+            reviewed[pr["number"]] = cardread.reviews_of(repo, number)
+        comments = prbatch.comments(batch.get(pr["number"])) if pr["number"] in in_batch else None
+        who = passes.others_since(prwatch.gh, repo, number, seen, reviewed[pr["number"]], noted, comments)
+        resolved = [] if who else resolved_since(repo, number, seen, reviewed[pr["number"]], baselines)
         if who:
             return f"new replies or reviews from {', '.join(who)}"
         if resolved:
@@ -325,7 +296,7 @@ def check_with_count(config, repo, only=None):
                pr["author"]["login"], "draft" if pr["isDraft"] else "ready") for pr in prs
               if pr["author"]["login"] != repo["me"]]
     listed = {pr["number"] for pr in prs} if full else None
-    return [line for _, line in sorted(lines)], others, mine, listed, theirs, reviewed
+    return [line for _, line in sorted(lines)], others, mine, listed, theirs, reviewed, prbatch.checks(batch)
 
 
 WAITING = "PRs waiting for a review pass (one at a time, smallest first, in that repo's folder):"
@@ -1113,8 +1084,9 @@ def main():
                 config["repos"] if len(sys.argv) == 2 else []:
             locksleft.retry(config, repo)                 # a lock an end-pass left: one more try
         if len(sys.argv) > 2:
-            lines, count, mine, listed, theirs, reviewed = check_with_count(config, prwatch.find_repo(config, sys.argv[2]),
-                                                                        sys.argv[3] if len(sys.argv) > 3 else None)
+            prwatch.github.CALLS = [] if os.environ.get("PR_WATCH_COUNT") == "1" else None   # each call, timed
+            lines, count, mine, listed, theirs, reviewed, checks = check_with_count(
+                config, prwatch.find_repo(config, sys.argv[2]), sys.argv[3] if len(sys.argv) > 3 else None)
             for line in lines:
                 print(line)
             if os.environ.get("PR_WATCH_COUNT") == "1":
@@ -1128,6 +1100,10 @@ def main():
                     print("# listed " + " ".join(map(str, sorted(listed))))
                 for number, reviews in sorted(reviewed.items()):   # the cards' read of this check reads them no more
                     print(f"# reviews {number} {json.dumps(reviews)}")   # (bin/cardread.py looked())
+                for number, part in sorted(checks.items()):
+                    print(f"# checks {number} {json.dumps(part)}")
+                for call in prwatch.github.CALLS:         # every call's name, start, end and tries (core/github.py)
+                    print(f"# call {json.dumps(call)}")
             for host, error in (prwatch.github.OUT_OF_REACH or {}).items():   # a PR's read that gave up, caught here:
                 print(f"# unreachable {host} {error}")                # the watcher's other repos give up too
         else:

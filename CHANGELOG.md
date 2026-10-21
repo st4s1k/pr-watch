@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a short pause before a sleep showing as a long outage
+
+- **Fixed** A network drop just before the Mac sleeps no longer shows as "Can't reach GitHub" for the whole sleep.
+  The pause now counts only the time the Mac was awake, so a drop of 3 s at sleep is 3 s old on wake.
+- **Fixed** After the Mac wakes, the health check runs at once, then every 5 s for 2 min. The pause lifts when the
+  network and the VPN are back, not up to 30 s later.
+- **Fixed** A pause that began under 30 s before a sleep and ended after the wake logs "went on after the Mac woke"
+  in `actions.log`. It no longer shows a "paused since" time from before the sleep.
+
 ## v1.227.3 · 2026-10-21
 
 ### A story built by its one session now finishes when its last subtask merges

@@ -71,6 +71,23 @@ def create_value(schema, value):
     return None
 
 
+def copy_fields(meta, like):
+    """(the fields to send, 'Name=value' words of those copied, the names left) of a sibling's `like` fields: every
+    field on the create screen `meta` (its list of fields) that the sibling has set, except planning fields."""
+    fields, copied, left = {}, [], []
+    for f in meta:
+        fid, name = f['fieldId'], f['name']
+        if fid in SKIP or name in SKIP_NAMES or like.get(fid) in (None, [], {}, ''):
+            continue
+        value = create_value(f['schema'], like[fid])
+        if value is None:
+            left.append(name)
+        else:
+            fields[fid] = value
+            copied.append(f'{name}={like[fid].get("name") or like[fid].get("value") if isinstance(like[fid], dict) else like[fid]}')
+    return fields, copied, left
+
+
 def main():
     args = sys.argv[1:]
     opt = lambda name: args[args.index(name) + 1] if name in args else None
@@ -95,17 +112,8 @@ def main():
     parent = opt('--parent') or (like.get('parent') or {}).get('key')
     if parent:
         fields['parent'] = {'key': parent}
-    copied, left = [], []
-    for f in meta['fields']:
-        fid, name = f['fieldId'], f['name']
-        if fid in SKIP or name in SKIP_NAMES or like.get(fid) in (None, [], {}, ''):
-            continue
-        value = create_value(f['schema'], like[fid])
-        if value is None:
-            left.append(name)
-        else:
-            fields[fid] = value
-            copied.append(f'{name}={like[fid].get("name") or like[fid].get("value") if isinstance(like[fid], dict) else like[fid]}')
+    copied_fields, copied, left = copy_fields(meta['fields'], like)
+    fields.update(copied_fields)
     print('summary:', summary)
     print('parent:', parent, '| copied from', opt('--like') + ':', ', '.join(copied))
     print('not copied (planning or unknown format):', ', '.join(left + ['assignee', 'sprint']))

@@ -3,7 +3,7 @@ session, the box). The session shows messages only through the tools of its spec
 use's own kinds."""
 import sys
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
@@ -27,6 +27,10 @@ def no_undo(config: Mapping[str, Any], chat: Mapping[str, Any], token: str) -> O
     return None
 
 
+def keep_all(text: str) -> Tuple[str, List[str]]:
+    return text, []
+
+
 @dataclass(frozen=True)
 class Spec:
     """name: what the use is called (the chat's title, its window's name). skill: the skill its session follows.
@@ -34,7 +38,8 @@ class Spec:
     args) -> the text its session starts with. tools: its own message kinds, after BASE_TOOLS. ctl_words: its own
     words of pr-watch-ctl.sh, after "chat". view: the name of the page's slot above the box ("" for none). buttons:
     {kind: [labels]} of its cards. first: its first message to the session. undo(config, chat, token) -> what it
-    undid, or None when it cannot."""
+    undid, or None when it cannot. clean(text) -> (the text its session may read, what it cut: short phrases, [] for
+    nothing); every text of yours goes through it before the thread or the session has it."""
     name: str
     skill: str = ""
     kind: str = "planning"
@@ -45,6 +50,7 @@ class Spec:
     buttons: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
     first: str = ""
     undo: Callable[[Mapping[str, Any], Mapping[str, Any], str], Optional[str]] = no_undo
+    clean: Callable[[str], Tuple[str, List[str]]] = keep_all
 
 
 SPECS: Dict[str, Spec] = {}

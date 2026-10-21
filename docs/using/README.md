@@ -55,6 +55,20 @@ tickets."* The check after each read looks for branches with the tickets' keys. 
 says you are on a ticket, for the ticket board or any tool. PR Watch's own session on it then stops before its next
 step; `unclaim-ticket <KEY>` lets it go.
 
+**New ticket**, the button at the right of My tickets' title (with a Jira login), opens a chat under it, a full-height
+sheet on a phone. Paste or attach anything with **+ Attach**: a thread, Jira comments, notes, a log. Its own session reads
+it, your board, the open PRs and the code they touch, then names a ticket that may be the same, asks what it is unsure
+of, and drafts. It fills the ticket from the newest ticket of the epic, a Task with no assignee and no sprint. Tell it
+what to change in the chat, such as *"make it a story, in the current sprint, assigned to me"*; each answer shows one
+*"Changed: …"* line with **Undo**. The draft shows as a card with **Create in Jira…**; it opens the preview above the box:
+what the ticket is, what is copied, the summary and the body in a fold. **Create it** writes to Jira, and nothing else
+does. A ticket that may be the same asks *"Create anyway?"*, a field Jira needs is asked in the chat, and a Jira that
+refuses keeps the draft and says why. *"Rewrite ABC-12 with this"* shows the summary before and after, and **Update**
+changes that ticket, after it reads it again: one someone changed meanwhile is shown again, never overwritten. A secret
+in a paste is cut and the chat says so. A ticket made here is not started by My tickets' flow: Start is yours.
+
+![New ticket: the chat, and the preview above its box](new-ticket.png)
+
 **Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
 for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first

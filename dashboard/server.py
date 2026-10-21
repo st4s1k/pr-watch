@@ -271,7 +271,7 @@ from phone import api as phone_api  # noqa: E402
 from refs import api as refs_api  # noqa: E402
 sys.path.insert(0, HERE)
 import logread  # noqa: E402
-import chatroutes, mytickets, pages  # noqa: E402,E401
+import chatroutes, mytickets, newticketroutes, pages  # noqa: E402,E401
 import support  # noqa: E402
 import looks  # noqa: E402
 import recency  # noqa: E402
@@ -356,7 +356,7 @@ PHONE = phone_api.register(prwatch.HOST, phone_api.Top(   # Open on your phone: 
     token=lambda: TOKEN, handler=lambda: Handler, config_exists=lambda: config_exists(), read_raw=prwatch.read_raw,
     save_config=prwatch.save_config, dry_run=DRY_RUN))
 refs_api.register(prwatch.HOST, lambda: settings_now())   # the reference repos: Settings' list and Fetch now
-ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES}   # the features' and plugins' own addresses
+ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES, **newticketroutes.ROUTES}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = newcode.Restart(lambda: updates.installing_now(settings_now()), lambda: hand_over())   # on new code
 last_request = time.time()

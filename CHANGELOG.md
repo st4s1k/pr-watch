@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A stacked PR in conflict after the PR below merged is PR Watch's
+
+- **Fixed** With Auto-rebase on, a PR whose base PR merged and that conflicts now shows PR Watch as the owner, not you.
+  Its card says "PR Watch moves it onto main after the PR below merged." and lists the conflict under a PR Watch group.
+- **Fixed** The Checks row now names the branch the conflict is with, for example "Conflicts with feature/API-4816",
+  the same as the card's line. It said "Conflicts with main" whatever the base.
+
 ## v1.225.1 · 2026-10-21
 
 ### A message told to a session keeps the new head in the log

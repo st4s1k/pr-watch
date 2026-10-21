@@ -27,6 +27,8 @@ const mineSay = (() => {
   const open = pr => (pr.current && pr.review ? findingsUi.left(pr) : 0) + teamUi.open(pr).length;
   const red = pr => (pr.ci || {}).state === "red";      // a required check fails (ui/ci/): it names one
 
+  const watchMoves = pr => (((pr.ready || {}).missing || []).find(m => m.kind === "conflict") || {}).owner === "PR Watch";
+
   const STATE = {                                       // each state kind's first words (s: mineState(pr))
     findings: pr => open(pr) ? `${count(open(pr), "open finding")} ${verb(open(pr), "waits", "wait")} for ${who(pr)}.`
       : "Waits for you.",                               // fixed locally, or a change request with no open comment
@@ -37,7 +39,8 @@ const mineSay = (() => {
       : pr.queued.usageWait ? `Its private review waits for its ${pr.queued.usageWait.limit}, and goes on about ${when(pr.queued.usageWait.until)}.`
       : pr.queued.pushes && pr.queued.quietUntil ? "Waits until you stop pushing, then its private review starts."
       : `In line for its private review: ${s.when.replace(/^#\d+( · )?/, "")}.`,
-    behind: pr => pr.behindMain.conflicts ? `In conflict with ${pr.behindMain.branch || "main"}.` : `Behind ${pr.behindMain.branch || "main"}.`,
+    behind: pr => pr.behindMain.conflicts && watchMoves(pr) ? "PR Watch moves it onto main after the PR below merged."
+      : pr.behindMain.conflicts ? `In conflict with ${pr.behindMain.branch || "main"}.` : `Behind ${pr.behindMain.branch || "main"}.`,
     basemoved: () => "The PR it builds on moved.",
     unreviewed: pr => pr.review ? (pr.changedSince ? `Changed since its private review: ${pr.changedSince}.` : "Changed since its private review.") : "No private review yet.",
     clean: pr => red(pr) ? "Nothing open from the review." : pr.reviewDecision === "APPROVED" ? "Approved, nothing open."
@@ -60,5 +63,5 @@ const mineSay = (() => {
     return ["clean", "checks"].includes(s.kind) || !STATE[s.kind] ? "" : STATE[s.kind](pr, s);
   }
 
-  return {sentence, opened, open, short, count};
+  return {sentence, opened, open, short, count, watchMoves};
 })();

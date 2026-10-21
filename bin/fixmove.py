@@ -78,6 +78,12 @@ def drop(run, saved):
         run("stash", "drop", "--quiet", f"stash@{{{listed.index(saved)}}}")
 
 
+def unfinished(where, env=None):
+    """True while a merge or a rebase is not finished in the worktree `where` (its HEAD is then on no branch)."""
+    return any(os.path.exists(os.path.join(where, devhands.git(where, "rev-parse", "--git-path", name, env=env)
+                                           .stdout.strip())) for name in UNFINISHED)
+
+
 def follow(where, branch, old, new, env, why="the rebase to"):
     """Moves the worktree `where` from `old` to `new` (old None: from the commit it sits on, when `new` builds on it).
     (MOVED | UNSTAGED | CONFLICT | LEFT, detail), or ("", "") when there is nothing to do (no worktree, already on
@@ -90,12 +96,11 @@ def follow(where, branch, old, new, env, why="the rebase to"):
 
     def first(done):
         return prwatch.one_line(done.stderr or done.stdout, 160)
+    if unfinished(where, env):
+        return LEFT, "a merge or a rebase is not finished there"
     on = run("symbolic-ref", "--short", "HEAD").stdout.strip()
     if on != branch:
         return LEFT, f"it is on {on or 'no branch'}, not on {branch}"
-    if any(os.path.exists(os.path.join(where, run("rev-parse", "--git-path", name).stdout.strip()))
-           for name in UNFINISHED):
-        return LEFT, "a merge or a rebase is not finished there"
     head = run("rev-parse", "HEAD").stdout.strip()
     if head == new:
         return "", ""
@@ -189,11 +194,14 @@ def catch_up(config, repo, mine, now):
             if made_here(where, new):
                 continue                       # the session's own push: sessions push under your login
             env = identity(where, repo)
+            if unfinished(where, env):
+                continue                       # a handed rebase or a merge is running: its session knows
             outcome, detail = follow(where, branch, None, new, env, "the push to")
             told = files.read_tables(path)
             if not outcome or (outcome == LEFT and (told.get(key) or {}).get("head") == new):
                 continue
-            handgrants.guard_base(config, repo_name, number, branch, new)
+            if outcome != LEFT:
+                handgrants.guard_base(config, repo_name, number, branch, new)
             who = devhands.git(where, "log", "-1", "--format=%an", new).stdout.strip() or "someone"
             fields = dict(where=where, branch=branch, detail=detail, who=who, stash=stash_name(new, "the push to"))
             tell(config, repo_name, number, outcome, PUSHED[outcome].format(pr=int(number), new=new[:7], **fields),

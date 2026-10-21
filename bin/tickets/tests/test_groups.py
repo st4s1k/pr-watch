@@ -50,7 +50,14 @@ class Groups(unittest.TestCase):
         """A key the read does not have (another team's ticket) still groups its PRs, titled by its key alone."""
         found = groups.groups(answer(row("ABC-1", "Void a market")), {}, ["XYZ-9"], SITE)
         self.assertEqual(found["XYZ-9"], {"key": "XYZ-9", "story": "XYZ-9", "title": "", "url": f"{SITE}/browse/XYZ-9",
-                                          "now": None, "card": None, "running": False})
+                                          "now": None, "card": None, "running": False,
+                                          "version": "0.0"})
+
+    def test_group_carries_its_version(self):
+        """Stop on My PRs sends the version of the ticket's states, as My tickets' press does; unknown: 0.0."""
+        tree = dict(answer(row("ABC-1", "Void a market")), versions={"ABC-1": "3.2"})
+        found = groups.groups(tree, {}, ["ABC-1", "XYZ-9"], SITE)
+        self.assertEqual((found["ABC-1"]["version"], found["XYZ-9"]["version"]), ("3.2", "0.0"))
 
 
 if __name__ == "__main__":

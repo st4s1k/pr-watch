@@ -7,8 +7,9 @@ In its window: Claude Code's own question dialog open there, its question and ea
 Read, Plan, Build, Test, PR, done green, the current one amber when it waits for you or blue while it runs. Its PRs:
 the Fully automatic switch Start's dialog set, with what off means (automode.py, autoswitch.py). Repo:
 the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
-what its buttons may do: Open terminal and Stop while its session runs. The page adds Open in Jira, and the row's own
-button (Build it, Resume)."""
+what its buttons may do: Open terminal and Stop while its session runs. Word: the card's one right-hand word on My PRs
+("Waits for you", "PR Watch works"); each step's words under its dot (step_words). The page adds Open in Jira, and
+the row's own button (Build it, Resume)."""
 from __future__ import annotations
 
 import sys
@@ -21,6 +22,8 @@ AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 
       "done": 5}                                       # its step: the card's current one
 YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
 ITS_MOVE = "Its move."
+WORD = {YOURS: "Waits for you", ITS: "PR Watch works"}   # the head's word by tone, on My PRs
+NOW_WORD = {YOURS: "yours", ITS: "working"}              # under the current step
 KEPT = " Its branch, worktree and plan stay."
 HELD = "waits for your approval in its session."         # a message of yours Claude Code holds
 NO_PLAN, NO_CRITERIA = "No plan yet.", "Its plan lists no criterion yet."
@@ -100,6 +103,16 @@ def steps(said: dict, pr: dict | None, tone: str) -> list:
             for place, name in enumerate(STEPS)]
 
 
+def step_words(listed_steps: list, listed: list) -> list:
+    """listed_steps' (steps()) words under each dot: "done" (Plan: "N criteria" when its plan lists some), "yours" or
+    "working" for the current one, "" for one to come."""
+    def words(one: dict) -> str:
+        if one["state"] == "done":
+            return plans.criteria(len(listed)) if one["name"] == "Plan" and listed else "done"
+        return NOW_WORD.get(one["state"], "")
+    return [dict(one, words=words(one)) for one in listed_steps]
+
+
 def question(said: dict) -> dict | None:
     """{"text", "answer": your answer's line or None (then the box, "unsent": your words back in it when they did not
     reach the session)}, or None when it asks nothing."""
@@ -135,7 +148,7 @@ def card(record: dict, said: dict, pr: dict | None) -> dict:
     runs = record.get("state") == "started"              # its session hears an answer, and has a window
     return {**told, "questions": questions(said, record.get("key")) if runs else [],
             "dialog": record.get("dialog") if runs else None,   # dialog.current(): its question, each choice
-            "steps": steps(said, pr, told["tone"]),
+            "word": WORD[told["tone"]], "steps": step_words(steps(said, pr, told["tone"]), listed),
             "untested": f"Tests not run here: {plan['untested']}" if plan.get("untested") else "",
             "repo": repo(record, plan), "prs": {"full": record.get("full") is True, "line": PRS_LINE},
             "criteria": [{"text": one["text"], "status": "" if one["status"] == "planned" else one["status"]}

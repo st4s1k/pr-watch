@@ -4230,6 +4230,14 @@ class Components(ReadOnly):
                                  " document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })()"))
         self.assertEqual(state("no ticket", "[...f.querySelectorAll('.tgroup')].map(g => g.id)"), ["ticket-API-7", "ticket-none"])
         self.assertEqual(state("no ticket", "f.querySelector('#ticket-none .tgsay')"), None, "no sentence: it has no ticket")
+        self.assertEqual(state("a ticket card that asks you", "[f.querySelector('.tgcard .tgword').textContent, f.querySelector('.tgcard .tgcount').textContent, "
+                                "[...f.querySelectorAll('.tgrail li')].map(e => e.textContent), [...f.querySelectorAll('.tgrow > b')].map(e => e.textContent), "
+                                "f.querySelector('.answerbox'), f.querySelectorAll('.tgcard .tgchat ~ button, .tgcard .tchoices button').length]"),
+                         ["Waits for you", "No PR yet", ["Readdone", "Plan2 criteria", "Buildyours", "Test", "PR"], ["Chat", "Plan"], None, 0])
+        self.assertEqual(state("a ticket card with two PRs", "[f.querySelectorAll('.tgprs-in .minecard').length, f.querySelectorAll('.tgrail li.done').length, "
+                                "[...f.querySelectorAll('.tgrow > b')].map(e => e.textContent), f.querySelector('.unfold').textContent.trim(), "
+                                "[...f.querySelectorAll('.tgbot > *')].map(e => e.textContent)]"),
+                         [2, 5, ["PRs", "Chat", "Plan"], "2 criteria, 1 met · Show", ["Open terminal", "Open in Jira", "Stop"]])
 
     def test_the_ticket_chat_shows_its_three_states_in_the_gallery(self):
         """The Ticket chat in a ticket's group (ui/ticketchat/): the closed row with what waits for you in amber; an open chat

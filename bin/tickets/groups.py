@@ -1,7 +1,7 @@
 """The ticket groups of My PRs: one group per ticket the PR cards name, and per story whose PR Watch session runs,
 from the tab's answer (view.py). A group is {"key", "story" (the ticket's story, or itself), "title", "url", "now" (what
 the row says happens now), "card" (card.py's words while a session holds it, else None), "running" (the story's session
-runs)}. A key the read does not have (another team's ticket) keeps a group with its key and its Jira link alone."""
+runs), "version" (the ticket's version of its states, from the answer: Stop sends it back)}. A key the read does not have (another team's ticket) keeps a group with its key and its Jira link alone."""
 from __future__ import annotations
 
 import sys
@@ -20,12 +20,12 @@ def rows_of(answer: dict) -> dict:
     return found
 
 
-def one(key: str, read: dict, site: str, running: bool) -> dict:
+def one(key: str, read: dict, site: str, running: bool, version: str = "0.0") -> dict:
     """The group of ticket `key`: its row's words (read: rows_of()'s), or its key and link alone when it is not there."""
     head, story = read.get(key) or ({}, key)
     return {"key": key, "story": story, "title": head.get("title") or "",
             "url": head.get("url") or f"{site}/browse/{key}", "now": head.get("now"), "card": head.get("card"),
-            "running": running}
+            "running": running, "version": version}
 
 
 def groups(answer: dict, started: dict, keys: list, site: str = "") -> dict:
@@ -33,4 +33,5 @@ def groups(answer: dict, started: dict, keys: list, site: str = "") -> dict:
     `started` (bin/ticketstart.py's started(): the stories whose session runs); `site`: the Jira site, for a ticket not read."""
     read = rows_of(answer)
     stories = [read[key][1] for key in keys if key in read]    # a subtask's story has its group too: its title line
-    return {key: one(key, read, site, key in started) for key in dict.fromkeys([*keys, *stories, *started])}
+    versions = answer.get("versions") or {}
+    return {key: one(key, read, site, key in started, versions.get(key, "0.0")) for key in dict.fromkeys([*keys, *stories, *started])}

@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: My PRs groups PRs by ticket, and a ticket in progress is a card there, part 3: the ticket card
+Next: My PRs groups PRs by ticket, and a ticket in progress is a card there, part 4: My tickets keeps the switches
 Next bug: A fix session's worktree on a twin of the PR's old head follows PR Watch's rebase: same files and message, only the sha differs.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -144,6 +144,7 @@ the same rule (runner/groom.py).
    Built in 4 parts, one per build (the plan's four commits): 1 the groups, 2 a ticket's chat, 3 the ticket card, 4 My tickets keeps the switches.
    Part 1 built 2026-10-21: My PRs groups its PRs by ticket (`GET /api/tickets/groups`, `bin/tickets/groups.py`, `ui/ticketgroups/`), a started ticket with no PR has its group, "No ticket" last; the tour's "Grouped by ticket." stop and the My PRs docs page. The docs picture (my-prs-tickets.png) and the side-by-side picture come with part 3, the card.
    Part 2 built 2026-10-21: a ticket's chat on each group (`bin/ticketchat/`, `ui/ticketchat/`): the chat part's `Spec.borrow` lets it use the ticket's own PR Watch session, never starting or closing it; an answer typed there goes as the card's answer; the session's ask, plan, ticket-needed and PR show in the thread. The docs picture comes with part 3.
+   Part 3 built 2026-10-21: a ticket whose session runs is a card on My PRs (`ui/groupcard/`, the card's `word` and each step's `words` in `bin/tickets/card.py`, the group's `version` for Stop): title line, rail, rows PRs, Chat and Plan, Open terminal, Open in Jira, Stop; its question, plan and Build it are in its chat. The docs picture my-prs-tickets.png and the tour's "Grouped by ticket." words. Not in the card yet (part 4 or later): the age, the ··· menu, the Fully automatic switch and Jira comments, which stay on My tickets.
 2. **One row per PR in the Review queue: a job waiting behind it is a grey "Next:" line under its row.** *(S · behaviour)*
    Seen 2026-10-21: the PR reviews lane showed "auth #262" twice, the review running now and under it its failing-checks investigation ("failing checks: an investigation · again after the pass that runs now · waits for the review's window to close"). It reads as a duplicate.
    Expected (the maintainer approved option B, "Folded"): a PR has one row. A job waiting behind that PR's running or waiting job is not its own row; it is one grey line under the PR's row, in the job's kind in plain words: "Next: failing checks investigation, after this pass", "Next: conflict suggestions, after this pass", "Next: review again, after this pass" (a newer push). Works for every kind and for a waiting row with a second job behind it. The queue numbers count PRs: 1, 2, 3, no gap where a folded job was; a card that shows its place uses the same number. A folded job keeps its turn: it runs right after its PR's job, as now; it has no move buttons of its own. Every theme: the line uses the theme's muted text token, no new colour. The menu-bar panel's Queued tile follows the same rule: one row per PR, the folded job named in that row's tooltip.

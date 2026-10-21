@@ -128,6 +128,18 @@ class Parts(unittest.TestCase):
         self.assertEqual({state for _, state in steps(of(step="pr", pr=PR))}, {"done"}, "its draft PR is open: all done")
         self.assertEqual(steps(of(dict(STARTED, state="ended"), step="build"))[2], ("Build", "you"), "Resume is yours")
 
+    def test_the_card_says_its_word_and_each_step_its_words(self):
+        asking = of(step="plan", question="Voided only?")
+        self.assertEqual(asking["word"], "Waits for you")
+        self.assertEqual([(one["name"], one["words"]) for one in asking["steps"]],
+                         [("Read", "done"), ("Plan", "yours"), ("Build", ""), ("Test", ""), ("PR", "")])
+        building = of(step="build")
+        self.assertEqual(building["word"], "PR Watch works")
+        self.assertEqual([(one["name"], one["words"]) for one in building["steps"]],
+                         [("Read", "done"), ("Plan", "3 criteria"), ("Build", "working"), ("Test", ""), ("PR", "")])
+        none = of(step="build", plan=dict(PLAN, criteria=[]))
+        self.assertEqual(none["steps"][1]["words"], "done", "no criteria: Plan says only done")
+
     def test_the_repo_and_why_the_plans_first_and_what_else_it_needs(self):
         self.assertEqual(of(step="read")["repo"], {"name": "api", "why": "from the parent's PRs", "needs": ""})
         plan = dict(PLAN, repo="web", why="the ticket names the page", needs="a PR in platform: yours")

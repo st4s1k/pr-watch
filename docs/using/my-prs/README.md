@@ -33,9 +33,26 @@ or title names.
   groups that need you.
 - PRs that name no ticket are the last group, **No ticket**. With no ticket in sight the cards stay one list.
 
+### A ticket in progress
+
+A ticket whose PR Watch session runs is a card, not a plain group.
+
+![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows PRs, Chat and Plan](my-prs-tickets.png)
+
+- The title line has the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
+  **Waits for you** (amber) or **PR Watch works** (blue). Under it, the state sentence and whose move it is.
+- A rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. A step done is green with *"done"* under it
+  (**Plan** says how many criteria its plan has); the current one is amber with *"yours"* or blue with *"working"*.
+- The rows: **PRs** has each PR's card, shown only here; **Chat** is the ticket's chat (below); **Plan** lists its
+  criteria with their status, folded behind *"2 criteria, 1 met"* once PRs are under it. When Claude Code asks in its
+  own window, **In its window** shows the question; answer it there.
+- At the bottom: **Open terminal** (on the Mac), **Open in Jira**, and **Stop**. **Stop** ends the session and keeps
+  its branch, worktree and plan; **Resume** is on My tickets.
+- My tickets still has the switches, the Jira comments and the rest.
+
 ### A ticket's chat
 
-A ticket PR Watch's own session works on has a **Chat** row under its title line. Closed, it shows what waits for you
+A ticket PR Watch's own session works on has a **Chat** row: under its title line, or the Chat row of its card. Closed, it shows what waits for you
 first, in amber: the session's question, its plan, or a ticket it says is needed. With none of those it shows the last
 thing said. A ticket with no chat and no session has no row. Press the row to open the chat, press it again to fold it.
 

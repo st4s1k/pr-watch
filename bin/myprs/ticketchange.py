@@ -1,6 +1,7 @@
 """The ticket a private review read, and what changed in Jira since: the review keeps a print of its ticket and the
 ticket's story (record READ: {"at", "keys": {key: print}}), each print a short hash of the text (summary and
-description), one of the comments (how many, and each one's id and last edit) and the count; each check's Jira read
+description), one of the comments (how many, and each one's id and last edit) and the count, PR Watch's own
+comments left out (the story's status comment of your account, and the ids its sessions recorded in core/jira.py's OWN); each check's Jira read
 of your PRs' tickets (bin/selfticket.py) compares it with Jira now, and a change marks the review out of date (record
 KEY: {"say": "ABC-123 edited", "at", "queued"}). The next check queues one recheck (bin/selfnews.py), which reads the
 ticket again first (bin/selfstart.py: REREAD in its start file) and keeps a new print; its end drops the mark.
@@ -14,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 from typing import Any, Dict, List, Optional
 
@@ -26,6 +28,7 @@ KEY = "ticketChanged"                                  # the record's mark: {"sa
 READ = "ticketRead"                                    # the record's print of its ticket: {"at", "keys"}
 REREAD = "ticketReread"                                # a start file's: this pass reads the ticket again for a change
 SEARCH = "/rest/api/3/search/jql"
+ME = "/rest/api/3/myself"
 FIELDS = ["summary", "description", "comment", "parent", "issuetype"]
 CHUNK = 100                                            # keys per search: a JQL of bounded length
 GONE = 400                                             # Jira's answer to a search naming a key gone or not yours to see
@@ -39,20 +42,57 @@ def short_hash(value: Any) -> str:
     return hashlib.sha1(json.dumps(value, sort_keys=True).encode()).hexdigest()[:12]
 
 
-def print_of(fields: Dict[str, Any]) -> Print:
-    """One issue's print from its fields."""
+def own_ids() -> set:
+    """The comment ids PR Watch's sessions recorded as theirs (jira-comment.py appends "<KEY> <id>" per line)."""
+    try:
+        with open(jira.OWN) as lines:
+            return {line.split()[-1] for line in lines if line.strip()}
+    except OSError:
+        return set()
+
+
+def is_status(body: Any) -> bool:
+    """The comment opens with the heading "Status" (Jira's rich text, or a plain text's first line)."""
+    if isinstance(body, str):
+        return body.strip().lower().startswith("status")
+    first = next(iter((body or {}).get("content") or []), {})
+    words = "".join(one.get("text") or "" for one in first.get("content") or [])
+    return first.get("type") == "heading" and words.strip().lower() == "status"
+
+
+def is_own(one: Dict[str, Any], me: Optional[str], recorded: set) -> bool:
+    """A comment PR Watch's sessions wrote: a recorded id, or the story's status comment of your account."""
+    mine = bool(me) and (one.get("author") or {}).get("accountId") == me and is_status(one.get("body"))
+    return mine or str(one.get("id")) in recorded
+
+
+def print_of(fields: Dict[str, Any], me: Optional[str] = None, recorded: Optional[set] = None) -> Print:
+    """One issue's print from its fields; PR Watch's own comments (is_own()) are left out of it."""
     said = fields.get("comment") or {}
-    comments = [(one.get("id"), one.get("updated")) for one in said.get("comments") or []]
-    count = int(said.get("total") or len(comments))
+    listed = said.get("comments") or []
+    comments = [(one.get("id"), one.get("updated")) for one in listed if not is_own(one, me, recorded or set())]
+    count = int(said.get("total") or len(listed)) - (len(listed) - len(comments))
     subtask = (fields.get("issuetype") or {}).get("subtask")
     return {"text": short_hash([fields.get("summary") or "", fields.get("description")]),
             "comments": short_hash([count, comments]), "count": count,
             "parent": (fields.get("parent") or {}).get("key") if subtask else None}
 
 
+def _me(host: Host, site: str) -> Optional[str]:
+    """Your Jira account's id, None when Jira does not say (the status comment then counts, as any other)."""
+    try:
+        return host.jira.call(site, ME).get("accountId")
+    except jira.Failed:
+        return None
+
+
 def prints(host: Host, site: str, keys: List[str]) -> Dict[str, Print]:
     """{key: print} of the issues Jira finds of `keys`, one search per CHUNK keys; a search Jira refuses for a
     key gone or hidden asks key by key, and leaves that key out. Raises core/jira.py's Failed."""
+    return _found(host, site, keys, _me(host, site), own_ids())
+
+
+def _found(host: Host, site: str, keys: List[str], me: Optional[str], recorded: set) -> Dict[str, Print]:
     found: Dict[str, Print] = {}
     for start in range(0, len(keys), CHUNK):
         part = keys[start:start + CHUNK]
@@ -64,10 +104,10 @@ def prints(host: Host, site: str, keys: List[str]) -> Dict[str, Print]:
                 raise
             if len(part) > 1:                             # one key gone or hidden fails the whole search: each alone
                 for key in part:
-                    found.update(prints(host, site, [key]))
+                    found.update(_found(host, site, [key], me, recorded))
             continue                                      # that one key alone: gone, as Jira no longer gives it
         for issue in page.get("issues") or []:
-            found[issue["key"]] = print_of(issue.get("fields") or {})
+            found[issue["key"]] = print_of(issue.get("fields") or {}, me, recorded)
     return found
 
 

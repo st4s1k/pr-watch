@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the tickets' turn after each check
+
+- **Fixed** Nothing changes for you, only a test. `test_register_gives_the_watcher_s_check_the_tickets_turn` failed since v1.180.0 because `ticketstart.register()` now also adds the session grants' turn, and the test expected two. It now reads three, and gives the stamp as text, as the watcher does.
+
 ## v1.232.5 · 2026-10-22
 
 ### The light themes get values of their own

@@ -14,7 +14,10 @@
 // subtask's. A move in Jira (Settings › Tickets › Jira moves): its words under the row, muted ("Moved to Pending"), or
 // the question of one asked first, "Its last subtask merged. Move ABC-9 to Ready to Test in Jira?", Move and Not now.
 // PR Watch's own session on it (bin/tickets/own.py): "Asks you: …" and "Plan ready · 4
-// criteria" amber with Build it, "Planning · …", "Building · …" and "PR #201 · on My PRs" blue; "Stopped
+// criteria" amber, "Planning · …", "Building · …" and "PR #201" blue, each while it runs followed by "On My PRs ›", the
+// link to its card there (#my-prs/ticket/ABC-12): its question, plan with Build it, steps and Stop are on My PRs, so
+// the row has no button and its short card (ui/ticketcard/) only the Fully automatic switch, the Jira comments and
+// Open in Jira; "Stopped
 // before the push: …" amber; Start or Resume on one that could not start or ended; "Waits for ABC-11's PR" dim, a
 // story's other subtask. Else who is on it: "PR #194 · on My PRs", a link to its card; "Your
 // session is on it", "You claimed it", "Branch ABC-123-void on origin", dim words with a hover. Else Start on a To Do
@@ -80,7 +83,8 @@ const myTickets = (() => {
   const menu = (r, t) => t.local && r.menu && r.menu.length > 0 && html`<${ticketMenu.TicketMenu} k=${r.key} items=${r.menu}
     onPick=${act => act === "term" ? t.onTerm(yours(r)) : press(r.key, act, t.onAct, undefined, () => t.onTerm(yours(r)))()}/>`;
   const said = r => (refused[r.key] || {}).until > Date.now() ? now({tone: "you", text: refused[r.key].why})
-    : r.now && now(r.now);
+    : r.now && now(r.onPrs ? {...r.now, href: ""} : r.now);   // a ticket in progress: "On My PRs ›" is its one link there
+  const onPrs = r => r.onPrs && html`<a class="tkonprs" href=${r.onPrs}>On My PRs ›</a>`;
   // Start (not Resume) first asks how far PR Watch goes (ui/startdialog/); the others press at once
   const asksFirst = b => b.act === "start" && b.label === "Start";
   const pressed = (r, t) => !asksFirst(r.button) ? press(r.key, r.button.act, t.onAct) : async () => {
@@ -120,7 +124,7 @@ const myTickets = (() => {
     <span class=${"tst" + (r.tone ? " " + r.tone : "")}>${r.status}</span>
     ${t.points && html`<span class="tm num">${r.points}</span>`}
     <span class=${"tm" + (r.ptone ? " " + r.ptone : "")}>${r.priority}</span>
-    <div class="tstate">${said(r)}${button(r, t)}${menu(r, t)}</div>
+    <div class="tstate">${said(r)}${onPrs(r)}${button(r, t)}${menu(r, t)}</div>
     ${r.now && r.now.live && html`<div class="tklive" title=${r.now.live.title}>${r.now.live.text}</div>`}
     ${jiraLine(r, t.onAct)}
   </div>`;
@@ -200,7 +204,7 @@ const myTickets = (() => {
     line("API-206", "Payments: void a suspended market", "To Do", "todo", "2 pts", "Medium",
       {now: {kind: "running", tone: "run", text: "Planning · writing the plan", title: "In payments"}, card: cards.answered}),
     line("API-193", "Payments: archive a retry with its reason", "In Progress", "prog", "3 pts", "High",
-      {now: building, card: cards.building}),
+      {now: building, card: cards.building, onPrs: "#my-prs/ticket/API-193"}),
     line("API-196", "Export: name the file by date", "In Review", "rev", "1 pt", "Low", {now: opened}),
     line("API-194", "Payments: count the retries that start later", "In Review", "rev", "5 pts", "High", {now: pr}),
     line("API-197", "Export: name the file by its bank", "To Do", "todo", "1 pt", "Low", {now: waits}),
@@ -251,6 +255,7 @@ const myTickets = (() => {
     "a ticket is needed under its story's row": Object.assign(read({}), {needed: [ticketNeeded.sample({key: "API-213", story: "API-212"}).ask,
       ticketNeeded.sample({id: "cd34ef56", key: "API-193", story: "API-193", state: "chat", chat: "c1", line: "New ticket chat started · drafting from API-193's ask"}).ask]}),
     "a card opened: it asks you": read({}, ["API-191"]),
+    "a ticket in progress: On My PRs and its short card": read({}, ["API-193"]),
     "cards opened: plan ready, answered, building, ended": read({}, ["API-192", "API-206", "API-193", "API-207"]),
     "every status and priority colour": read({count: 5, groups: [{id: "open", title: "", note: "", rows: colours,
       fold: false}]}),

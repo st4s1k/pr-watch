@@ -32,7 +32,10 @@ under it, indented, behind the caret before its title: open in an active sprint,
 someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira; a click elsewhere on a
 story's line shows or folds its subtasks; *"PR #194 · on My PRs"* opens that PR's card. A line PR Watch's session holds also has a small line
 under it: working or idle, what the session waits for, and its runs (*"Implementing · idle · waits for Fixing
-#108's test run"*). A click on the line opens its card under it. The card shows the question
+#108's test run"*). While PR Watch's session on a ticket runs, its line says what happens now and
+**On My PRs ›**, which opens the ticket's card on My PRs: the question, the plan with **Build it**, the steps and
+**Stop** are there. A click on the line opens a short card here: **Fully automatic**, **Jira comments** and **Open in
+Jira**. **Start** and **Resume** stay on My tickets. The card on My PRs shows the question
 with an answer box and **Send** (from the phone too). A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends

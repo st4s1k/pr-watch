@@ -229,11 +229,11 @@ class Waits(Planned):
 
     def test_with_the_switch_off_build_it_shows_as_before_and_on_a_ticket_of_any_points_waits(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        build_it = {"label": "Build it", "act": "build", "primary": True}
-        for points, switch, button in ((2, False, build_it), (None, True, None), (8, True, None)):
+        for points, switch, words in ((2, False, "Plan ready"), (None, True, "Builds by itself"), (8, True, "Builds by itself")):
             kit.settings_now["tickets"] = {"auto_build": switch}
             self.started(kit, points)
-            self.assertEqual(self.row_of(kit).get("button"), button, (points, switch))
+            got = self.row_of(kit)
+            self.assertEqual((got["text"].startswith(words), got.get("button")), (True, None), (points, switch))
 
 
 class Follow(Setup):

@@ -87,7 +87,7 @@ view, diff, checks and list, gh run view and list), git's reading commands in th
 not git grep: search with grep or rg in Bash (or the Grep tool where there is one), ticket and records too, find \
 files with find (or Glob), or git show <commit>:<path>), the reference repos only through {refs} (sync first, then \
 grep, show, ls), {libfile} libfile <path> [<entry>] (a file of a library the repo pins, in a package cache; no entry: \
-its list), and reading files.
+its list; --find <name> or --grep <text> [--include <glob>] on a cache or folder finds the package or file), and reading files.
 It runs in don't-ask mode: a Bash call that is not one plain command is refused. So each call is one command with \
 its values written in: no ;, &&, $(...), VAR=value or a backslash before a space (quote that argument).
 Every Bash description is "<what it does> — to <why>", the why being what you want to know, never what you found: \

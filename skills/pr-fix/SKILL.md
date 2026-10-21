@@ -149,7 +149,8 @@ another way, or say in your reply why it waits.
    so, with its permalink. Where the record differs from the ticket, the ticket wins, flagged ("What a rule
    settles").
    They rule on contracts and on what the shared library does; sibling services show the house convention. The
-   version the service pins: read its files with `"$PRW/bin/prw" libfile <path> [<entry>]`. A failed fetch: go on, and
+   version the service pins: read its files with `"$PRW/bin/prw" libfile <path> [<entry>]`; to find the
+   package or file first, `libfile <cache or folder> --find <name>` or `--grep <text> [--include <glob>]`. A failed fetch: go on, and
    the reply names the date read. None set (`"$PRW/bin/prwatch.py" get reference_repos` prints nothing): the reply
    says none were read.
 4. **Where to look.** The changed files, their tests, the callers of what changed. Find the same pattern elsewhere in
@@ -206,7 +207,7 @@ Nothing else is written anywhere.
 | The one commit | the PR's commit, its old head | the fixes folded in, force-pushed with a lease on the old head | `git commit --amend`, `git push --force-with-lease=<branch>:<old head> origin HEAD:<branch>` |
 | Jira | the PR's ticket and its story | nothing. An ask that changes what the ticket asks is "not changed", the reply naming the ticket's line; "your call" only when the ticket does not settle it. A comment your user's answer asks for waits in a file (rule 2) | `~/.claude/skills/jira-ticket/jira-fetch.sh <KEY>`, printed |
 | Reference docs | Settings › Repos & rules › Reference repos | nothing there | `"$PRW/bin/refs.py"` |
-| The library version pinned | its files in a package cache (Maven, Gradle, npm, Python, Go, Cargo) | — | `"$PRW/bin/prw" libfile <path> [<entry>]` |
+| The library version pinned | its files in a package cache (Maven, Gradle, npm, Python, Go, Cargo) | — | `"$PRW/bin/prw" libfile <path> [<entry>]`; to find it: `libfile <cache> --find <name>` or `--grep <text>` |
 | Claim and answers | what PR Watch told you | ack, not mine, or a reply, within 10 min | `$CTL ack $REPO $PR`, `$CTL not-mine $REPO $PR "<why>"`, `$CTL claim $REPO $PR`, `$CTL unclaim $REPO $PR` |
 | The card | — | your replies and words show there; a "your call", a hold or 3 rounds with no agreement become a call for your user | the commands above |
 | A ticket's question on My tickets, answered elsewhere | the question your ticket's session asked | taken back from the card, with why; a step never clears it | `$CTL unask <KEY> "<why>"` |

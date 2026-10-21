@@ -166,6 +166,73 @@ class Reads(Base):
                 self.assertNotIn("panicked", done.stderr)
 
 
+class Searches(Base):
+    """`--find` and `--grep` look for a package or a text inside the caches, so a session need not guess a path."""
+
+    def test_find_lists_a_package_and_its_version_whatever_the_case(self):
+        nuget = os.path.join(self.home, ".nuget", "packages")
+        write(os.path.join(nuget, "acme.platform.context", "2.1.0", "lib", "a.xml"))
+        write(os.path.join(nuget, "acme.platform.context", "2.2.0", "lib", "a.xml"))
+        write(os.path.join(nuget, "serilog", "3.0.0", "lib", "a.xml"))
+        done = self.run_it(nuget, "--find", "Platform.CONTEXT")
+        self.assertEqual((done.returncode, done.stdout.splitlines()),
+                         (0, ["acme.platform.context/2.1.0", "acme.platform.context/2.2.0"]))
+        self.assertEqual(self.run_it("~/.nuget/packages", "--find", "nothing-like-it").returncode, 1)
+
+    def test_grep_lists_the_files_that_hold_the_text_and_include_narrows_them(self):
+        pkg = os.path.join(self.home, ".nuget", "packages", "acme.web", "1.0.0")
+        write(os.path.join(pkg, "lib", "web.xml"), "<member name='UseX'/>\n")
+        write(os.path.join(pkg, "lib", "web.txt"), "UseX\n")
+        write(os.path.join(pkg, "lib", "other.xml"), "nothing\n")
+        root = os.path.join(self.home, ".nuget", "packages")
+        done = self.run_it(root, "--grep", "UseX")
+        self.assertEqual(done.stdout.splitlines(), ["acme.web/1.0.0/lib/web.txt", "acme.web/1.0.0/lib/web.xml"])
+        done = self.run_it(root, "--grep", "UseX", "--include", "*.xml")
+        self.assertEqual((done.returncode, done.stdout.splitlines()), (0, ["acme.web/1.0.0/lib/web.xml"]))
+        self.assertEqual(self.run_it(root, "--grep", "absent").returncode, 1)
+
+    def test_a_jar_is_searched_by_entry_name_and_by_text_and_a_jar_cache_by_its_folders(self):
+        repo = os.path.join(self.home, ".m2", "repository")
+        jar = os.path.join(repo, LIBRARY)
+        make_jar(jar, {IMPORTS: REGISTERED.encode(), CLASS: b"\xca\xfe\xba\xbe"})
+        done = self.run_it(jar, "--find", "autoconfiguration.imports")
+        self.assertEqual(done.stdout.splitlines(), [IMPORTS])
+        done = self.run_it(jar, "--grep", "EventsAutoConfiguration", "--include", "*.imports")
+        self.assertEqual(done.stdout.splitlines(), [IMPORTS])
+        self.assertEqual(self.run_it(repo, "--find", "acme").stdout.splitlines(), ["com/acme"])
+        done = self.run_it(repo, "--grep", "EventsAutoConfiguration")
+        self.assertEqual(done.stdout.splitlines(), [f"{LIBRARY}!{IMPORTS}"])
+
+    def test_the_lines_shown_are_capped(self):
+        pkg = os.path.join(self.home, ".nuget", "packages")
+        for number in range(105):
+            write(os.path.join(pkg, "lib", f"f{number:03}.txt"), "needle\n")
+        done = self.run_it(pkg, "--grep", "needle")
+        self.assertEqual(len(done.stdout.splitlines()), 101)
+        self.assertIn("105 found, the first 100 shown", done.stdout)
+
+    def test_a_search_outside_the_caches_or_led_out_by_a_link_is_refused(self):
+        write(os.path.join(self.home, "Workspace", "secret.txt"), "needle\n")
+        os.makedirs(os.path.join(self.home, ".nuget", "packages"))
+        os.symlink(os.path.join(self.home, "Workspace"), os.path.join(self.home, ".nuget", "packages", "out"))
+        for path in (os.path.join(self.home, "Workspace"), os.path.join(self.home, ".nuget", "packages", "out"),
+                     os.path.join(self.home, ".nuget", "packages", "..", "..", "Workspace")):
+            with self.subTest(path=path):
+                done = self.run_it(path, "--grep", "needle")
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+        done = self.run_it(os.path.join(self.home, ".nuget", "packages"), "--grep", "needle")
+        self.assertEqual(done.returncode, 1, "a link in a cache is not followed")
+
+    def test_a_search_with_no_text_or_a_wrong_flag_says_how_to_call_it(self):
+        pkg = os.path.join(self.home, ".nuget", "packages")
+        os.makedirs(pkg)
+        for flags in (("--grep", ""), ("--find",), ("--other", "x")):
+            with self.subTest(flags=flags):
+                done = self.run_it(pkg, *flags)
+                self.assertEqual((done.returncode, done.stdout), (2, ""))
+                self.assertIn("usage: prw libfile", done.stderr)
+
+
 class Refuses(Base):
     """Nothing outside the caches is read: a link, a `..`, a name that starts like a cache's, another checkout's."""
 

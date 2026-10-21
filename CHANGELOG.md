@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.224.0 · 2026-10-21
 
 ### A ticket's session says a ticket is needed; you open it from My tickets
 - **Added** A ticket's session no longer drafts a ticket. When one is needed it runs `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`

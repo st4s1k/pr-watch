@@ -14,7 +14,7 @@ export function toolsKit() {
   }
   const w = {
     t: T, wt: WT, stop: STOP,
-    steps: [], said: [], grooms: [], flights: [], tasks: [], opts: [], slept: 0,
+    steps: [], said: [], turned: [], grooms: [], flights: [], tasks: [], opts: [], slept: 0,
     plan: 'THE PLAN',                                // what a plan file holds when read
     items: [],                                       // the first item at each look, its title or { title, text } (a
                                                      // title alone: its text too); none left: STOP comes
@@ -102,6 +102,7 @@ export function toolsKit() {
     unreadLine: () => w.unread.shift() ?? '',
     queueTree: (commit) => (step(`queue tree ${commit}`), w.trees),
     applyInbox: () => w.inbox,
+    turn: (item) => w.turned.push(item),
     sortList: () => w.sorted,
     commitQueue: (message) => (step(`commit ${message}`), w.queueCommit),
     takeInbox: (files) => step(`take ${files.join(' ')}`),

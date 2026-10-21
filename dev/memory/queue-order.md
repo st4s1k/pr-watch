@@ -1,6 +1,6 @@
 ---
 name: queue-order
-description: "pr-watch queue order: size ascending, then importance descending (bug > behaviour > feature > docs > polish); each item tagged with both"
+description: "pr-watch queue order: turns over size S S S M M L since 2026-10-21, a 3-day item goes next; each item tagged with size and kind"
 metadata:
   node_type: memory
   type: feedback
@@ -8,7 +8,7 @@ metadata:
   modified: 2026-10-09T08:36:32.413Z
 ---
 
-Order the pr-watch queue (WORK.md) by size ascending (S, M, L, XL), then by importance descending: bug (wrong things done on GitHub or to PRs) > behaviour (what runs by itself) > feature asked for > docs > polish (and what the maintainer called "not important"). Each item carries its size and kind after its bold title, e.g. `*(S · bug)*`. A new item goes in by the same rule. Move-outs (no visible change) go after every visible item (the maintainer, 2026-10-06: "yes reorder the queue, move-outs last", for colleagues to get the polished product fast); queue-add.py ranks them so. Bugs have their own list (the bug runner). The tests job's "<test> fails on vX.Y.Z." bugs go after every other bug, whatever their size (the maintainer, 2026-10-09: "move test bugs to the bottom plz"; groom.py rank(), tools 11cd7c7).
+Since 2026-10-21 (the maintainer: "I want a weighted round robin on the queues, to avoid item starvation", then "yes, build it") each queue (WORK.md Queue and Bugs, the tools' work.md) goes by turns over size, S S S M M L, from the list's turn in state/queue-turns.json; an empty size passes its turn on; an item with a "Queued:" line over 72 hours old goes right after the pinned ones; within a size the importance order below, then the oldest. History, the rule before: order by size ascending (S, M, L, XL), then by importance descending: bug (wrong things done on GitHub or to PRs) > behaviour (what runs by itself) > feature asked for > docs > polish (and what the maintainer called "not important"). Each item carries its size and kind after its bold title, e.g. `*(S · bug)*`. A new item goes in by the same rule. Move-outs (no visible change) go after every visible item (the maintainer, 2026-10-06: "yes reorder the queue, move-outs last", for colleagues to get the polished product fast); queue-add.py ranks them so. Bugs have their own list (the bug runner). The tests job's "<test> fails on vX.Y.Z." bugs go after every other bug, whatever their size (the maintainer, 2026-10-09: "move test bugs to the bottom plz"; groom.py rank(), tools 11cd7c7).
 
 **Why:** 2026-09-30 the maintainer asked "ORDER (queue) BY size, importance", then settled it: "size asc, importance desc".
 

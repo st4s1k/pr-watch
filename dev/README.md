@@ -531,8 +531,8 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
 - Write the spec in `specs/<name>.md` and the item in `inbox/<pos>-<name>.item` (its bold title, `*(size · kind)*`,
   the maintainer's words, `Spec: ...`; lines after the first need no indent). The runner puts it at <pos> in the next
   build's base (a "WORK.md: queued ..." commit, pushed to main alone before that build starts); no stop needed.
-  Position by the rule in DECISIONS (size ascending, then bug > behaviour > feature > docs > polish), counted on the
-  queue as it will be when the runner next looks (the item being built has removed itself by then).
+  Position by the rule in DECISIONS (turns over size, S S S M M L, from the list's turn in `state/queue-turns.json`),
+  counted on the queue as it will be when the runner next looks (the item being built has removed itself by then).
 - An item lands with the personal and company strings of `tests/strings.sh` put out of it (`runner/stringscrub.py`,
   shared with `queue-add.py`): a home path as ~, a team repo as "team-repo"; the commit hook would refuse the whole
   queue change for one.
@@ -543,10 +543,13 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   that is not moves there at once as `<name>.failed` with one plain queue.log line ("  not queued: 18-card-top.item:
   <why>", "  not dropped: ...") and a notification on the dev board. A removal and an item written within 10 minutes of each other go both or neither.
 - Grooming by itself (2026-10-07, the maintainer: "you can even groom the queue"): `runner/groom.py` is the one order
-  of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule (size, then
-  kind, move-outs last), equal ones as they came. At every apply (each pass of each runner's loop) the runner puts its
+  of a list: items whose line says "Pinned: first" on top, another Pinned item where it is, then the rule: turns
+  over size, S S S M M L, from the list's turn in `state/queue-turns.json` (a size with no item passes its turn on;
+  within a size bug > behaviour > feature > docs > polish, then the oldest, move-outs last), and an item whose
+  `Queued:` line (`inbox-apply.py` writes it) is over 3 days old goes right after the pinned ones ("  waited 3 days:
+  <title> goes next", said once). A runner that starts an item moves its list's turn on (`groom.py turn`). At every apply (each pass of each runner's loop) the runner puts its
   list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
-  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>"); an item written as a bullet ("- **title** …") is
+  rule"), each move a queue.log line ("  groomed: 7 → 3 <title>", then "  groomed: turn M, 4 moved"); an item written as a bullet ("- **title** …") is
   numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md
   (with its inbox, `inbox/tools/`, in a worktree at main, pushed alone). `queue-add.py` places a new item by the
   same order. Each time a pass adds an item (the maintainer, 2026-10-19: "groom the queues every time a new item is

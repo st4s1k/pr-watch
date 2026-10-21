@@ -101,6 +101,7 @@ class FixedList(unittest.TestCase):
                         "./mvnw -q test", "mvn -pl api verify", "mvn",
                         "gh pr view 199 --json title,body,headRefOid", "gh pr diff 199", "gh pr checks 199",
                         "gh run view 4711 --log-failed", "gh pr edit 199 --body-file /tmp/body.md",
+                        'gh pr edit 199 --title "Retry the call twice"',
                         "gh pr comment 199 --body-file /tmp/note.md",
                         f"{ctl} ack api 199", f"{ctl} reply api 199 f1 \"Fixed.\" --diff -", f"{refs} sync",
                         f"'{APP}/prw' libfile ~/.m2/repository/acme/lib.jar", f"'{APP}/prwatch.py' get reference_repos",

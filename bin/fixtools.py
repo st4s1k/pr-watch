@@ -31,9 +31,10 @@ CHECK = "~/.claude/skills/writing-std/check.py"        # writing-std's check of 
 # the push on origin, to the session's own branch). Never a rule ending in ":*": Claude Code reads that as the old
 # literal prefix, with no wildcard, and refused the push (Claude Code 2.1.296)
 GIT = ("git add *", "git rm *", "git mv *", "git commit --amend", "git commit --amend *", "git push --force-with-lease=*")
-# gh: the PR and its runs read, its description and the push note from a file; no gh api: PR Watch's own commands
+# gh: the PR and its runs read, its description and the push note from a file, its title inline; no gh api: PR Watch's own commands
 # read and resolve its threads (SCRIPTS)
 GH = ("gh pr view *", "gh pr diff *", "gh pr checks *", "gh run view *", "gh pr edit * --body-file *",
+      "gh pr edit * --title *",
       "gh pr comment * --body-file *")
 GH_NEVER = {"gh pr edit": ("--base", "-B")}           # options of an allowed gh write it may never use: another base
 # PR Watch's command, only the words pr-fix answers with: its answers, replies and words on comments, a claim, the

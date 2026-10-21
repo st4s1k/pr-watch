@@ -13,6 +13,7 @@ import traceback
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prwatch  # noqa: E402
+from core import clock  # noqa: E402
 from health import api as health  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 from tickets import api as tickets  # noqa: E402
@@ -67,5 +68,6 @@ def after_check(config, now):
 
 
 def register(host):
-    """The turn after each check of the watcher."""
-    host.on("check", lambda config, state_dir, at: after_check(dict(config, state_dir=state_dir), at))
+    """The turn after each check of the watcher (the host gives its time as a text stamp)."""
+    host.on("check", lambda config, state_dir, at: after_check(dict(config, state_dir=state_dir),
+                                                                clock.parse_stamp(at)))

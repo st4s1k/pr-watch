@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.217.0 · 2026-10-21
 
 ### Settings › Usage draws PR Watch's week
 - **Added** With a week budget set, Settings › Usage draws PR Watch's use of the week, as Week or Day. It shows the budget

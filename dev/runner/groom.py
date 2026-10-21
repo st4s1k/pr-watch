@@ -9,15 +9,17 @@ want a weighted round robin on the queues, to avoid item starvation"): S S S M M
 saved in state/queue-turns.json; a size with no item passes its turn to the next (S, M, L, S); XL takes L's turn. In a
 size: bug, behaviour, feature, docs, polish, then the oldest Queued first, the move-outs last. An item whose
 "Queued: YYYY-MM-DD HH:MM" line is over 3 days old goes right after the pinned ones, oldest first, whatever its size
-(inbox-apply.py writes that line when an item comes in; a fold of items keeps the oldest part's).
+(inbox-apply.py writes that line when an item comes in; a fold of items keeps the oldest part's; one in PR Watch's
+WORK.md with none gets it from git at the sort: runner/gitstamp.py).
 
   groom.py sort <file> <list>...            sorts those lists of <file> in place: PR Watch's WORK.md (queue, bugs) at
                                             every apply of a runner's inbox, the tools' work.md (queue) too. An item
                                             written as a bullet ("- **title** ...") is numbered first. Prints each
                                             move, "<from> → <to> <title>", and each item numbered, "numbered (it was a
-                                            bullet): <title>"; a line "turn <S|M|L>" (the next turn) for each list that
-                                            moved, and "waited 3 days: <title> goes next" once for each item that
-                                            crossed 3 days
+                                            bullet): <title>"; each WORK.md item given its Queued line from git,
+                                            "stamped from git: <title>"; a line "turn <S|M|L>" (the next turn) for
+                                            each list that moved, and "waited 3 days: <title> goes next" once for
+                                            each item that crossed 3 days
   groom.py turn <file> <queue|bugs> <title> a runner started that item: its list's turn moves on past it (not for
                                             a pinned or 3-day item)
   groom.py begin <queues|tools>             a groom session starts (after an item is added): that scope's part of
@@ -42,6 +44,7 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import gitstamp  # noqa: E402
 import paths  # noqa: E402
 import queuefile  # noqa: E402
 import records  # noqa: E402
@@ -221,6 +224,9 @@ def sort(path, lanes):
         text, loose = queuefile.numbered(text, lane)
         said += [f"numbered (it was a bullet): {t}" for t in loose]
         head, intro, items, tail = queuefile.read(text, lane)
+        if turn_key(path, lane) != "tools":             # PR Watch's WORK.md: an item with no Queued line, its time
+            items, stamps = gitstamp.stamped(path, items)  # from git (the tools' work.md had all theirs)
+            said += [f"stamped from git: {t}" for t in stamps]
         trail = queuefile.closing(items)                # the blank lines that end the list stay at its end
         at = record.get(turn_key(path, lane), 0)
         waited += [(f"{os.path.basename(path)}/{lane}: ", queuefile.readable(items[i]))

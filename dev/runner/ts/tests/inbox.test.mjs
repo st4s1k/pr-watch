@@ -44,6 +44,13 @@ test("groom's turn and 3-day lines are said, not counted as numbered", () => {
   assert.deepEqual(w.commits, ['WORK.md: groomed: 1 moved by the queue rule'])
 })
 
+test('items stamped from git: said, one commit even with nothing else; a title with its own → is no move', () => {
+  const w = inbox({ moved: ['stamped from git: A → B.', 'stamped from git: C.'] })
+  assert.equal(applyInbox(w, 'base').commit, 'q1')
+  assert.deepEqual(w.commits, ['WORK.md: Queued stamps from git: 2'])
+  assert.deepEqual(w.said, ['  groomed: stamped from git: A → B.', '  groomed: stamped from git: C.'])
+})
+
 test('a file not applied is said, and the rest goes on', () => {
   const w = inbox({ out: 'not queued: 18-new.item: its first line starts with a number\nKept.\t02-kept.item\n' })
   assert.deepEqual(applyInbox(w, 'base').files, ['02-kept.item'])

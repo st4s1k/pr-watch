@@ -29,8 +29,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
                      dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, groups, instructions,
-                     jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
-                     search, shadow, skillload, start, starts, states, stop, storystart, subtasks, view, who,
+                     jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prkeep, prs, read, repomove,
+                     reviewers, rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks,
+                     view, who,
                      work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
@@ -64,6 +65,7 @@ MOVE = "My tickets' Jira moves broke"
 FINISH = "My tickets' word to a session whose PR merged broke"
 MERGED = "My tickets' end of a session whose PR merged broke"   # the session of a ticket whose PR merged, there too
 Left = left.Left                                       # before_push() on a ticket that left you: its session stops
+keep_pr_states = prkeep.keep                           # (state_dir, cards, {repo: check time}): My PRs' cards' turn
 Gone = extraprompt.Gone                                # extra() with an instruction's file, skill or text gone
 
 
@@ -156,6 +158,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
                                   (drafts.py)
         GET  /api/tickets/comments {"key"}: the comments your Jira account posted on the story and its subtasks,
                                   newest first, read from Jira (jiracomments.py)
+        GET  /api/map             ?repo=&number=: a PR's kept states, what is done, now and to go (statemap.py)
         GET  /api/tickets/jiramoves  Settings › Tickets' Jira moves: the rows, the project's statuses (jiramoves.py)
         POST /api/tickets/jiramoves/read   the same, the statuses read from Jira again
         POST /api/tickets/jiramove  Move or Not now on {"key", "point", "yes"}: a row's question (move.answer())
@@ -175,6 +178,8 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
             ("GET", COMMENTS): lambda query, state_dir: jiracomments.listed(host, state_dir, _asked(query, "key")),
             ("GET", DRAFT): lambda query, state_dir: drafts.read(state_dir, _asked(query, "key"),
                                                                  _asked(query, "name")),
+            ("GET", statemap.MAP): lambda query, state_dir: statemap.answer(host, state_dir, _asked(query, "repo"),
+                                                                            _asked(query, "number")),
             **jiramoves.routes(host),
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES},
             **{("POST", path): _change(host, path) for path in CHANGES}}
@@ -434,3 +439,4 @@ def register(host: Host) -> None:
     host.on("settings", lambda: {flow.BLOCK: dict(flow.DEFAULTS, jira_moves=jiramoves.DEFAULT)})
     host.on("check", lambda config, state_dir, at: read.at_check(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: branches.fresh(host, config, state_dir))
+    host.on("check", lambda config, state_dir, at: prkeep.merged(state_dir))

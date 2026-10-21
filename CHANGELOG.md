@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing-check pass starts when the review's pass ends
+
+- **Fixed** A failing-check pass no longer waits for the review's 30 minutes of questions. Its PR's idle review window now closes at the next turn. The pass starts in the same turn. A window you have open, one that owes your session an answer, or one your session wrote to stays open.
+- **Changed** The review queue says why a short pass waits: "you have the review's window open", "the review owes your session an answer" or "your session wrote to the review's window". `actions.log` says "window closed: a failing-check pass waits (nothing asked)".
+
 ## v1.232.2 · 2026-10-22
 
 ### The check interval reads "1m between checks", not "every 1m"

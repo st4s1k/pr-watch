@@ -89,6 +89,47 @@ class Owes(sessionend_tests.Finished):
         self.assertEqual(said, [("api PR 215: reopened review session closed (tmux pr-watch-api-215-reopened)", None)])
         self.assertEqual(self.windows, set())
 
+    def reopen_window(self):
+        """api #215's pass window closed, its session reopened (a private review, f1 open); a failing-check pass waits."""
+        self.review("")
+        self.sessions({})
+        self.server.windows.clear()
+        self.server.up(REOPENED)
+        prwatch.write_json(background.home(self.config, "reopened.json"), {REOPENED: {
+            "session": "s-1", "name": NAME, "repo": "api", "pr": 215, "private": True, "tmux": REOPENED,
+            "openedAt": "2026-10-04T10:00:00Z", "lastInput": "2026-10-04T10:00:00Z"}})
+        prwatch.write_json(background.home(self.config, "queue.json"), [
+            {"repo": "api", "pr": 215, "why": "auto", "at": "2026-10-04T10:00:00Z", "checks": {"head": "abc1234"}}])
+
+    def test_a_reopened_idle_window_closes_when_a_short_pass_waits(self):
+        self.reopen_window()
+        with mock.patch.object(threadcarry, "due", return_value=[]):
+            said = background.settle_reopened(self.config, stamp("2026-10-04T10:05:00Z"))
+        self.assertEqual(said, [("api PR 215: reopened review session closed: a failing-check pass waits (nothing "
+                                 "asked) (tmux pr-watch-api-215-reopened)", None)])
+        self.assertEqual(self.windows, set())
+
+    def test_a_reopened_window_with_its_pass_s_end_copied_closes_when_a_short_pass_waits(self):
+        """reopen() copies the old pass's startedAt and passEndedAt: your message that reopened it is not a new one."""
+        self.reopen_window()
+        path = background.home(self.config, "reopened.json")
+        records = background.load(path, {})
+        records[REOPENED].update({"startedAt": "2026-10-04T09:50:00Z", "passEndedAt": "2026-10-04T10:00:00Z"})
+        prwatch.write_json(path, records)
+        thread.say(self.state, "api", 215, thread.YOU, thread.REVIEW, ["f1"], "why?", stamp("2026-10-04T10:00:30Z"))
+        thread.say(self.state, "api", 215, thread.REVIEW, thread.YOU, ["f1"], "because", stamp("2026-10-04T10:00:40Z"))
+        with mock.patch.object(threadcarry, "due", return_value=[]):
+            said = background.settle_reopened(self.config, stamp("2026-10-04T10:05:00Z"))
+        self.assertEqual(len(said), 1)
+        self.assertEqual(self.windows, set())
+
+    def test_a_reopened_window_that_owes_stays_when_a_short_pass_waits(self):
+        self.reopen_window()
+        self.ask("2026-10-04T10:00:00Z")
+        with mock.patch.object(threadcarry, "due", return_value=[]):
+            self.assertEqual(background.settle_reopened(self.config, stamp("2026-10-04T10:05:00Z")), [])
+        self.assertEqual(self.windows, {REOPENED})
+
     def start(self, **entry):
         """api #215's next private pass started as session s-2: the prompt it got."""
         args = launches.new_session(self.config, self.config["repos"][0], dict({"pr": 215, "private": True}, **entry),

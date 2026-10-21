@@ -9459,6 +9459,19 @@ class Pages(unittest.TestCase):
     FOLD_ROWS = ("[...document.querySelectorAll('#lineList .item')].filter(r => r.querySelector('.what')).map(r => [r.querySelector('.pos').textContent,"
                  " r.querySelector('.what').textContent.split(' · ')[0], [...r.querySelectorAll('.lnext')].map(e => e.textContent)])")
 
+    def test_a_failing_check_pass_in_line_says_what_holds_its_window(self):
+        """A short pass waits for its PR's window only while you have it open or it owes your session an answer; an
+        idle window closes for it (bin/reviews/sessionend.py)."""
+        page = self.page(ready="document.querySelectorAll('.card').length > 0 && state.myPrs.length > 0")
+        page.js("load = () => Promise.resolve(); 0")
+        why = lambda held: (page.js(self.FOLD % (  # noqa: E731
+            "pr('web', 81).checksQueued = {why: 'auto', at: 'x', windowOpen: %s}" % held))
+            or page.js("document.querySelector('#lineList .lwhy').textContent"))
+        self.assertIn("waits: you have the review's window open", why("'open'"))
+        self.assertIn("waits: the review owes your session an answer", why("'owes'"))
+        self.assertIn("waits: your session wrote to the review's window", why("'asked'"))
+        self.assertIn("waits for the review's window to close", why("true"))
+
     def test_a_job_waiting_behind_a_pr_is_a_next_line_under_its_row(self):
         """The maintainer, 2026-10-21, option B (Folded): "auth #262" showed twice, the review and its failing-checks
         investigation. One row per PR; the job behind it is a grey "Next:" line; the numbers count PRs."""

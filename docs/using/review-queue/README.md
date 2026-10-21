@@ -46,7 +46,8 @@ reviews of yours). Each has its own workers: one worker is one review running.
   main: suggestions" or "failing checks: an investigation" while it waits, "Suggesting how to resolve its conflicts"
   or "Investigating its failing checks" while it runs. A job under a row keeps its turn and has no buttons of its
   own: it cannot be dragged, and Go first does not move it. The menu-bar panel does the same: one row per PR, the
-  job behind it named in the row's tooltip.
+  job behind it named in the row's tooltip. A short pass waits for an earlier pass's window only while someone has it
+  open or it owes your session an answer; an idle one closes for it.
 - A click on a row goes to its card, on its repo's tab or My PRs when the tab you are on does not show it.
 - With a daily limit set: "4 of 10 passes today" (both queues count). A queue with nothing running or waiting:
   "Nothing queued".

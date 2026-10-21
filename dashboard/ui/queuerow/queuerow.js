@@ -15,6 +15,8 @@ const queueRow = (() => {
   const planWait = q => q && q.planUntil ? `waits: your plan's limit · goes on about ${when(q.planUntil)}` : "";
   const usageWait = q => q && q.usageWait ? `Waits: ${q.usageWait.limit} · ${when(q.usageWait.until)}` : "";   // a Usage tab limit
   const holdWait = q => planWait(q) || usageWait(q);   // either holds every start of it: the card says which and when
+  const WINDOW = {open: "waits: you have the review's window open", owes: "waits: the review owes your session an answer",
+    asked: "waits: your session wrote to the review's window"};
   const limited = q => !!(q && (q.planUntil || q.usageWait));
   function why(pr, running) {                    // in the words the card uses
     const parts = [];
@@ -27,7 +29,7 @@ const queueRow = (() => {
     } else {
       const q = pr.queued;
       const kind = SHORT_PASSES[Object.keys(SHORT_PASSES).find(k => q[k])]; if (kind) parts.push(kind.queued);
-      if (q.windowOpen) parts.push("waits for the review's window to close");
+      if (q.windowOpen) parts.push(WINDOW[q.windowOpen] || "waits for the review's window to close");
       if (q.folderBusy) parts.push(`after ${q.folderBusy.replace("#", " #")}: one at a time in its own folder`);
       if (limited(q)) parts.push(holdWait(q));
       else if (q.quietUntil) parts.push(q.pushes ? `waits until you stop pushing, until ${when(q.quietUntil)}` : `waits for its author until ${when(q.quietUntil)}`);

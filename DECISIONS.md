@@ -449,7 +449,9 @@ shipped is in `CHANGELOG.md`.
   for its answer (bin/thread/), its time open counting from your session's last message to it; one after it ended
   reopens it with its memory (bin/threadreview.py). The card then says "session ended:
   nothing to answer", with Reopen terminal; actions.log names each end of a finished pass's window and why
-  (bin/sessionend.py). Other people's PRs keep their time open: a pass ready for your approval may be asked why.
+  (bin/sessionend.py). Other people's PRs keep their time open: a pass ready for your approval may be asked why. A
+  short pass of its PR in line closes an idle window early (not one someone has open, one that owes your session an
+  answer, or one your session wrote to since its pass ended).
   Why: the maintainer: "I wish to automate what can be automated ... I don't want to maintain two windows, intellij
   and pr watch UI, making sure I don't forget to close a session or whatever".
 - **A review's window never closes while it owes your session an answer; one that closed anyway is reopened.** Owed:
@@ -1431,9 +1433,11 @@ shipped is in `CHANGELOG.md`.
   replaced when the files change and deleted when the conflict is gone; your own PRs: on the card, nothing on GitHub.
   No lock, approval, change request or triage note. Counted toward the daily limit; the size limit reads only the
   conflicting files' diff. `suggest_conflicts`, on by default, global and per repo or author; Not reviewed: nothing.
-  The first look at a repo only notes what conflicts.
+  The first look at a repo only notes what conflicts. It starts when the review's pass ends: an idle question window
+  of its PR is closed for it.
   Why: the maintainer, on a pass that trial-merged a PR and showed both sides: "at least it assesses conflicts", then
-  "how about running it but only if there are conflicts, it may comment suggestions and solutions".
+  "how about running it but only if there are conflicts, it may comment suggestions and solutions"; and (2026-10-21,
+  auth #262): "yes, queue 1".
 - **A failing check gets a short pass that investigates it and suggests a fix; finding it is code.** The cards' read
   already has each PR's failing checks (others' PRs and yours, required or not); one GitHub requires failing at a PR's
   head queues one short session per (head, check), after the full reviews in its queue, decided as an event and
@@ -1450,7 +1454,9 @@ shipped is in `CHANGELOG.md`.
   14:50 · running"; one that fails again then goes to the session.
   No lock, approval or change request. `investigate_checks`, on by default, global
   and per repo or author; Not reviewed: nothing. The short passes are kinds in one table (`bin/shortpasses/`). The
-  card has no Send to channel: the channels are gone.
+  card has no Send to channel: the channels are gone. It starts when the review's pass ends: an idle question window
+  of its PR is closed for it (item "A failing-check pass starts when the review's pass ends"; the maintainer,
+  2026-10-21, auth #262: "yes, queue 1"). A likely cause named in the review never skips or shortens it.
   Why: the maintainer: "if tests fail, comment with an investigation result and fix suggestion"; "can we include the
   failing checks in triage, does it make sense?", then "yes"; "details in a spoiler plz", then "make the title the
   spoiler instead of Details and add a space after the red cross"; an example built to it was accepted ("lgtm").

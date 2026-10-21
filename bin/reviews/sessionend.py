@@ -11,7 +11,9 @@ it has ended reopens it with its memory (bin/threadreview.py). A window that owe
 on a finding open now: bin/reviewowes.py), its pass's or a reopened one, never closes for its time: only once it
 answered, or Claude Code in it ended (then PR Watch reopens it); its card line and Sessions row then say "open until it
 answers your session", never a time (closing()). Other people's PRs and short passes keep
-their time open for questions: a pass ready for your approval may be asked why. Every end of a finished pass's window
+their time open for questions: a pass ready for your approval may be asked why. A short pass of the PR waiting in
+line (a failing-check pass: queue.json) closes an idle window early: not one someone has open, one that owes your
+session an answer or one your session wrote to since its pass ended (held()). Every end of a finished pass's window
 goes into actions.log with its why (close_why(), ended()); one with nothing to answer is kept in
 <state_dir>/background/ended.json until its session is reopened, and its card says "session ended: nothing to
 answer" (past()). The sessions' turn, your private review's record and what a review owes are the top's (top.py).
@@ -36,6 +38,8 @@ from thread import api as thread  # noqa: E402
 Record = Dict[str, Any]
 
 NOTHING = "nothing to answer"
+WAITS = "waits (nothing asked)"                       # the end of a window an idle pass leaves to a short pass in line
+OPEN, OWES, ASKED = "open", "owes", "asked"           # what holds a window from a short pass in line (held())
 KEPT_DAYS = 28                                         # an ended session's note: its PR is long reviewed again by then
 
 
@@ -114,28 +118,88 @@ def pass_closing(top: Top, config: Dict[str, Any], record: Record) -> Dict[str, 
     return closing(top, config, record, open_until(record, replied(config, record)[0]).strftime(clock.STAMP))
 
 
+def waiting_short(config: Dict[str, Any]) -> Dict[str, List[Record]]:
+    """{"api#12": [the queue entries of the short passes waiting for that PR]} (queue.json), read once per turn."""
+    entries = records.load(records.home(config, "queue.json"), [])
+    found: Dict[str, List[Record]] = {}
+    for entry in entries:
+        if isinstance(entry, dict) and shortpasses.kind(entry):
+            found.setdefault(f"{entry.get('repo')}#{entry.get('pr')}", []).append(entry)
+    return found
+
+
+def behind(record: Record, waiting: Dict[str, List[Record]]) -> str:
+    """The noun of the first short pass in line (waiting_short()) for this window's PR that is not the window's own
+    kind ("failing-check pass"), else ""."""
+    for entry in waiting.get(f"{record.get('repo')}#{record.get('pr')}", []):
+        if shortpasses.kind(entry) != shortpasses.kind(record):
+            return str(shortpasses.noun(entry))
+    return ""
+
+
+def window_of(sessions: Dict[str, Any], reopened: Dict[str, Any], entry: Record) -> Optional[Tuple[str, Record]]:
+    """(tmux name, record) of the window of the entry's PR that another kind of pass has (its review's, a short pass
+    of another kind, a reopened one), None when none: a short pass in line starts after that window closes."""
+    for name, group in ((records.session_name(entry["repo"], entry["pr"]), sessions),
+                        (records.reopened_name(entry["repo"], entry["pr"]), reopened)):
+        found = group.get(name)
+        if found is not None and shortpasses.kind(found) != shortpasses.kind(entry):
+            return name, found if isinstance(found, dict) else {}
+    return None
+
+
+def held(top: Top, config: Dict[str, Any], record: Record, name: str, server: Optional[str]) -> str:
+    """What keeps an idle window from closing for a short pass in line: OPEN (someone has it open), OWES (it owes your
+    session an answer, or a question of it waits), ASKED (your session wrote to it since its pass ended), else ""."""
+    if busy(config, record, name, server or tmux.SERVER):
+        return OPEN
+    last, waits = replied(config, record)
+    since = record.get("passEndedAt")
+    if owes(top, config, record) or waits:
+        return OWES
+    return ASKED if since and last and last > clock.parse_stamp(since) else ""
+
+
+def window_wait(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], entry: Record) -> Any:
+    """The queue listing's windowOpen of a short pass's entry: None with no other pass's window on its PR; OPEN or OWES
+    while that window is held (held()); True while it is idle (it closes at the next turn)."""
+    reopened = records.load(records.home(config, "reopened.json"), {})
+    found = window_of(sessions, reopened, entry)
+    if found is None:
+        return None
+    name, record = found
+    return held(top, config, record, name, tmux.server_of(name)) or True
+
+
 def close_why(top: Top, config: Dict[str, Any], record: Record, name: Optional[str], server: Optional[str], up: bool,
-              now: datetime) -> str:
+              now: datetime, waiting: Optional[Dict[str, List[Record]]] = None) -> str:
     """Why a finished pass's window (tmux `name`, on `server`; up: its Claude Code runs) closes in this turn, said in
-    actions.log; "" while it stays open. Its time open for questions counts from its pass's end, or from your session's
-    last message to it (replied()); a question waiting for its answer keeps it from ending for nothing left, and one it
-    owes (owes()) from ending for its time."""
+    actions.log; "" while it stays open: its time open for questions (open_until()), or a short pass waiting for its
+    PR (`waiting`: waiting_short()) when it is idle (held())."""
     if not up:
         return "its Claude Code ended" if server else "its window was closed"
     left = nothing_left(top, config, record)
     last, waits = replied(config, record)
     if left and not waits and not busy(config, record, name, server or tmux.SERVER):   # up: on its own server
         return f"{NOTHING} ({left})"
+    if (noun := behind(record, waiting or {})) and not held(top, config, record, name or "", server):
+        return f"a {noun} {WAITS}"
     if now >= open_until(record, last) and not owes(top, config, record):
         return over(record["stay"])
     return ""
 
 
-def reopened_why(top: Top, config: Dict[str, Any], record: Record, up: bool, stay: int, now: datetime) -> str:
+def reopened_why(top: Top, config: Dict[str, Any], record: Record, up: bool, stay: int, now: datetime,
+                 waiting: Optional[Dict[str, List[Record]]] = None) -> str:
     """Why a reopened session's window (reopened.json's record; up: its Claude Code runs) closes in this turn, "" while
-    it stays: `stay` minutes after its last input, never while it owes your session an answer (owes())."""
+    it stays: `stay` minutes after its last input, never while it owes your session an answer (owes()); an idle one
+    closes at once for a short pass waiting for its PR (`waiting`: waiting_short())."""
     if not up:
         return "its Claude Code ended"
+    if noun := behind(record, waiting or {}):
+        name = records.reopened_name(record["repo"], record["pr"])
+        if not held(top, config, dict(record, passEndedAt=None), name, tmux.server_of(name)):   # copied from its pass
+            return f"a {noun} {WAITS}"
     try:
         last = clock.parse_stamp(record.get("lastInput") or record["openedAt"])
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -157,7 +221,8 @@ def ended(top: Top, config: Dict[str, Any], name: str, record: Record, why: str,
         (f"{tag}: background review closed while a recheck ran (tmux {name}){recheck}", None)]
     if why.startswith(NOTHING):
         keep(top, config, record, now)
-    return said + [(f"{tag}: {what} session ended: {why} (tmux {name})", None)]
+    word = "window closed" if why.endswith(WAITS) else "session ended"
+    return said + [(f"{tag}: {what} {word}: {why} (tmux {name})", None)]
 
 
 def notes_path(config: Dict[str, Any]) -> str:

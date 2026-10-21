@@ -40,9 +40,10 @@ def settle(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], now: date
     fails otherwise (a tmux call that hangs) is reported and kept as it is for the next turn, the others' turns
     done. Changes `sessions`; returns what to log."""
     said: List[Said] = []
+    waiting = sessionend.waiting_short(config)            # the short passes in line: read once for every window
     for name in sorted(sessions):
         try:
-            said += settle_one(top, config, sessions, name, now)
+            said += settle_one(top, config, sessions, name, now, waiting)
         except (KeyError, TypeError, ValueError, AttributeError) as failure:
             if isinstance(sessions[name], dict):
                 folders.drop_copy(config, sessions[name])
@@ -58,8 +59,9 @@ def settle(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], now: date
     return said
 
 
-def settle_one(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], name: str, now: datetime) -> List[Said]:
-    """settle() for one session: what to log."""
+def settle_one(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], name: str, now: datetime,
+               waiting: Optional[Dict[str, List[Dict[str, Any]]]] = None) -> List[Said]:
+    """settle() for one session (waiting: sessionend.waiting_short()): what to log."""
     record = sessions[name]
     tag, short = f"{record['repo']} PR {record['pr']}", f"{record['repo']} #{record['pr']}"
     what, private = queue.noun(record), bool(record.get("private"))
@@ -68,7 +70,7 @@ def settle_one(top: Top, config: Dict[str, Any], sessions: Dict[str, Any], name:
     up = server is not None and how is None
     if record.get("passEndedAt"):
         said: List[Said] = []
-        why = sessionend.close_why(top, config, record, name, server, up, now)   # "": it stays open
+        why = sessionend.close_why(top, config, record, name, server, up, now, waiting)   # "": it stays open
         if not record.get("told"):
             said.append((sessionend.finished(tag, queue.noun(record), name, record, why), None))
             record["told"] = True

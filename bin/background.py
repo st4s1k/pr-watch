@@ -488,6 +488,7 @@ def settle_reopened(config, now):
     if not os.path.exists(path):
         return said
     stay = minutes(config, "stay_open_minutes") or prwatch.AUTO_DEFAULTS["stay_open_minutes"]   # 0: you opened it
+    waiting = sessionend.waiting_short(config)            # a short pass in line closes an idle window
     with locked(path):
         records = load(path, {})
         for name, record in sorted(records.items()):
@@ -500,7 +501,7 @@ def settle_reopened(config, now):
                 del records[name]                         # one whose reopen died halfway
                 prwatch.write_json(path, records)
                 continue
-            if not (why := sessionend.reopened_why(config, record, tmux.alive(name), stay, now)):
+            if not (why := sessionend.reopened_why(config, record, tmux.alive(name), stay, now, waiting)):
                 continue                                  # it stays
             reviews.session_ended(config, dict(record, tmux=name), why, now)
             if tmux.server_of(name):
@@ -508,8 +509,8 @@ def settle_reopened(config, now):
             del records[name]
             prwatch.write_json(path, records)
             drop_copy(config, record, reopened=True)
-            said.append((f"{record.get('repo')} PR {record.get('pr')}: reopened review session closed (tmux {name})",
-                         None))
+            said.append((f"{record.get('repo')} PR {record.get('pr')}: reopened review session closed"
+                         f"{': ' + why if why.endswith(sessionend.WAITS) else ''} (tmux {name})", None))
     return said
 
 
@@ -731,13 +732,6 @@ def progress(config, name):
     return reviews.pass_progress(home(config, name, "status"))
 
 
-def window_holds(records, entry):
-    """True while another pass's window (a review's, open for questions) has the PR's session name: a short pass in line
-    starts after it closes (bin/reviews/startpick.py)."""
-    held = records.get(session_name(entry["repo"], entry["pr"]))
-    return held is not None and shortpass.kind(held) != shortpass.kind(entry)
-
-
 def may_start(config, entry, repo, key, *, hours, quiet, plan, folder, usage, in_pass, failed, claims):
     """True when the queued `entry` may start at the next free turn: asked for, or automatic inside the working hours
     (hours); not waiting for its author (quiet), Claude's plan limit (plan) or a Usage tab limit (usage); its repo
@@ -760,9 +754,10 @@ def listing(config):
     place (1 = next to start in its own queue, PR reviews or My PRs, among the ones that may start now: only for
     those), quietUntil, unanswered, open (while it waits for its author: when it starts at the latest, and the
     reviewer's comments unanswered and open; only then), pushes (a private review that waits until your pushes stop:
-    only then), windowOpen (a short pass's entry only: another pass's window has its PR's name, the pass starts after
-    it closes), folderBusy ("web#77": the pass that works in its repo's own folder, repos[].folder, which takes one
-    at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then),
+    only then), windowOpen (a short pass's entry only: another pass's window has its PR's name; True: idle,
+    it closes at the next turn; "open": someone has it open; "owes": it owes your session an answer; "asked": your
+    session wrote to it; the pass starts after it closes), folderBusy ("web#77": the pass that works in its repo's
+    own folder, repos[].folder, which takes one at a time: only then), preparing ({what, at}: while the start step gets its code, bin/preparing.py: only then),
     planUntil (Claude's plan limit holds every start until its reset, bin/planlimit.py: only then), usageWait ({limit,
     until}: a limit of Settings' Usage tab holds it, bin/reviews/usagehold.py: only then)}},
     "running": ["web#77"] (the passes that run), "runs": {"prs": [...], "mine": [...]} (the
@@ -804,7 +799,7 @@ def listing(config):
         if shortpass.kind(entry):                         # a short pass: apart, never the card's Review now or
             apart[shortpass.kind(entry)][key] = {"why": entry.get("why"), "at": entry.get("at"),   # Go first
                                                  **shortpass.taken(entry),
-                                                 **({"windowOpen": True} if window_holds(records, entry) else {}),
+                                                 **({"windowOpen": w} if (w := sessionend.window_wait(config, records, entry)) else {}),
                                                  **({"private": True} if entry.get("private") else {}),
                                                  **({"retried": True} if entry.get("retried") else {})}
             continue

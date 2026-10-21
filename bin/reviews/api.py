@@ -113,6 +113,9 @@ usage_wait = usagehold.of                              # a queued PR a Usage tab
 # a finished review's window: when it closes, what actions.log says then, what its card says once it has
 closing, pass_closing, close_why, reopened_why = (sessionend.closing, sessionend.pass_closing, sessionend.close_why,
                                                   sessionend.reopened_why)
+# a short pass in line closes an idle window: the passes waiting, the window they wait for, the word it ends with
+waiting_short, window_of, window_wait, WAITS = (sessionend.waiting_short, sessionend.window_of, sessionend.window_wait,
+                                                sessionend.WAITS)
 finished_line, window_ended, forget_ended, past_session, end_when_clean = (
     sessionend.finished, sessionend.ended, sessionend.forget, sessionend.past, sessionend.now)
 # the rogue sessions: looked for at every check and on the Sessions sheet, End it on a red row

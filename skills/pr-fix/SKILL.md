@@ -176,8 +176,9 @@ another way, or say in your reply why it waits.
    report it, never force without the lease.
 4. Keep the description true: its numbered list, its "Unchanged:" lines, and its Tests line naming what ran. Edit it
    with `gh pr edit $PR --body-file <file>`.
-5. Post one push note: `gh pr comment $PR --body-file <file>`. It lists the problems the push fixes, one numbered
-   line each, then what ran. Write it in your user's voice, with no sha of the push itself. A push that only
+5. Post one push note: `gh pr comment $PR --body-file <file>`. Its first line is `<!-- pr-watch:push-note -->`
+   (PR Watch's own mark: without it the note, naming nobody, reads as your answer to the comment before it). It lists
+   the problems the push fixes, one numbered line each, then what ran. Write it in your user's voice, with no sha of the push itself. A push that only
    rebased (`git range-diff origin/<base> <old head> HEAD` marks every commit "=") fixes nothing: its note says
    only "rebase only, same changes", so reviewers know their approval still holds.
 6. Wait for PR Watch's next word: it sees the push and tells you to post the replies (`$CTL post-replies $REPO $PR`).

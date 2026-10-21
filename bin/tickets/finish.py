@@ -38,13 +38,18 @@ def kept(state_dir: str) -> dict:
 
 
 def owe(state_dir: str) -> None:
-    """Each ticket of a story's session that is at step "pr" gets an entry, once; it stays after the story moves on."""
+    """Each ticket of a story's session that is at step "pr" gets an entry, once; it stays after the story moves on.
+    A story built as itself owes through its "subtasks", not through its own key."""
     found = {}
     for story, record in starts.kept(state_dir).items():
-        key = record.get("key") if isinstance(record, dict) else None
-        said = work.record(state_dir, key) if key else {}
-        if starts.drafted(said):
-            found[key] = {"story": story, "repo": record.get("repo"), "since": said.get("stepAt") or ""}
+        if not isinstance(record, dict):
+            continue
+        key = record.get("key")
+        subtasks = record.get("subtasks") or []
+        for ticket in subtasks if subtasks and key == story else [key]:
+            said = work.record(state_dir, ticket) if ticket else {}
+            if starts.drafted(said):
+                found[ticket] = {"story": story, "repo": record.get("repo"), "since": said.get("stepAt") or ""}
     with files.locked(path(state_dir)):
         data = kept(state_dir)
         added = {key: entry for key, entry in found.items() if key not in data}

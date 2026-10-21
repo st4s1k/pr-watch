@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A merged subtask is finished when one session builds the whole story
+
+- **Fixed** A story that one session builds with all its subtasks now gets the word "merged" for each subtask's PR,
+  and Jira moves the subtask. Before, the merge was never seen and the subtasks stayed in Pending.
+
 ## v1.217.1 · 2026-10-21
 
 ### A recheck after the base PR merged sees the PR's own patches unchanged

@@ -123,6 +123,21 @@ class Finish(unittest.TestCase):
         self.check()
         self.assertEqual(starts.kept(self.state)["ABC-1"]["key"], "ABC-12")
 
+    def test_a_story_built_as_itself_owes_each_subtask_at_step_pr(self):
+        """One session builds ABC-1 and its subtasks: a merged subtask PR tells that session, the story owes nothing."""
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "In Review", "indeterminate", subtask=True),
+                row("ABC-12", subtask=True)]
+        self.setup([MERGED], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11", "ABC-12"]), rows=rows,
+                   story="ABC-1")
+        self.check()
+        self.assertEqual(list(finish.kept(self.state)), ["ABC-11"], "the story's own key owes nothing")
+        self.assertEqual(finish.kept(self.state)["ABC-11"]["story"], "ABC-1")
+        self.assertEqual([one[0] for one in self.acts.messages], ["s-1"])
+        self.assertIn("ABC-11's PR #199 merged", self.acts.messages[0][1])
+        self.assertEqual(self.acts.marks, ["merged-ABC-11"])
+        self.check()
+        self.assertEqual(len(self.acts.messages), 1, "told once")
+
     def test_a_session_that_cannot_be_reached_is_one_error_two_hours_after_the_merge(self):
         self.setup([MERGED], dict(HELD, state="ended", byYou=True, error="you pressed Stop"))
         self.check()

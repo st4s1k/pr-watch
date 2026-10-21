@@ -8,6 +8,7 @@ story's session once ("merged-<KEY>"), or starts again, once, the session that e
 tells it); the session's `step <KEY> done` drops the entry. mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
 did not say done within LIMIT of the word (of the merge seen, when it could not be told) is one error in Errors, and
 the entry is over: the session ends as before. So is the entry of a PR closed without a merge.
+A story built as itself gets an entry too once all its subtasks merged (_finish_stories), so its key finishes.
 A merge older than STALE (a PR merged before this was on), or seen while the switch is off, is not finished."""
 from __future__ import annotations
 
@@ -85,6 +86,27 @@ def follow(host: Host, state_dir: str, on, acts: start.Acts, reads: prs.Reads) -
                 _tell(host, state_dir, config, on, acts, key, entry)
             elif entry:                                   # seen with the switch off: Jira moves have it, no session is told
                 _change(state_dir, key, {"over": True})
+    _finish_stories(state_dir)
+
+
+def _finish_stories(state_dir: str) -> None:
+    """A story built as itself whose subtasks' PRs all merged (each merged in finish.json, or done) gets an entry of its
+    own with the last merge, once: its key sat at step "pr" with no PR of its own, so it never finished. The next check
+    tells its session, and `step <STORY> done` is accepted."""
+    data = kept(state_dir)
+    for story, record in starts.kept(state_dir).items():
+        subtasks = record.get("subtasks") or [] if isinstance(record, dict) else []
+        if not subtasks or record.get("key") != story or story in data \
+                or not starts.drafted(work.record(state_dir, story)):
+            continue
+        merged = [data[key]["merged"] for key in subtasks if (data.get(key) or {}).get("merged")]
+        if merged and all((data.get(key) or {}).get("merged") or work.record(state_dir, key).get("step") == work.DONE
+                          for key in subtasks):
+            since = work.record(state_dir, story).get("stepAt") or ""
+            with files.locked(path(state_dir)):
+                files.write_json(path(state_dir), {**kept(state_dir), story: {
+                    "story": story, "repo": record.get("repo"), "since": since,
+                    "merged": max(reversed(merged), key=lambda one: one["at"])}})
 
 
 def _change(state_dir: str, key: str, change: dict | None) -> None:

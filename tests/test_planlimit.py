@@ -16,7 +16,7 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from core import tmux  # noqa: E402
+from core import files, tmux  # noqa: E402
 import background  # noqa: E402
 import limitsaid  # noqa: E402
 import netpasses  # noqa: E402
@@ -151,6 +151,21 @@ class Turn(unittest.TestCase):
             card = background.listing(self.config)["queue"]["api#215"]
         self.assertEqual(card["planUntil"], NINE_PM)
         self.assertNotIn("place", card, "none starts before the reset")
+
+    def test_the_card_reads_a_usage_tab_hold_and_none_starts_before_its_time(self):
+        record = self.record()
+        self.log(record, entry("assistant", SAID, "rate_limit"))
+        background.settle_one(self.config, {record["name"]: record}, record["name"], at(4))
+        self.assertEqual(self.queued()[0]["why"], "auto")
+        held = {"limit": "week budget", "until": "2026-10-06T20:00:00Z"}
+        files.write_json(background.home(self.config, "usageheld.json"), {"api#215": held})
+        with mock.patch.object(background, "active", return_value=(True, None)), \
+                mock.patch.object(planlimit, "until", return_value=None), \
+                mock.patch.object(prwatch, "live_claims", return_value={}), \
+                mock.patch.object(prwatch, "clock", return_value=at(5)):
+            card = background.listing(self.config)["queue"]["api#215"]
+        self.assertEqual(card["usageWait"], held)
+        self.assertNotIn("place", card, "none starts while a limit of the Usage tab holds it")
 
     def test_two_passes_that_meet_it_give_one_errors_line(self):
         first, second = self.record(), self.record("web", 77)

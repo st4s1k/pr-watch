@@ -25,7 +25,7 @@ from datetime import timedelta
 from typing import Callable, Protocol
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import boot, clock, log  # noqa: E402
+from core import boot, clock, log, usagewait  # noqa: E402
 from core.host import Host  # noqa: E402
 from tickets import (automode, branches, clonefiles, pick, read, search, situation, starts, storywork, view, who,  # noqa: E402
                      work)
@@ -244,6 +244,9 @@ def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT
     said = storywork.said(state_dir, story, record)        # a story built as itself: its subtask's plan, too
     if not situation.plan_waits(record, said):
         return 409, no("Its plan is not waiting for Build it")
+    waits = host.held(config, usagewait.BUILDING, host.clock())    # a limit of the Usage tab: Build it waits for it too
+    if waits:
+        return 409, no(usagewait.says(waits, host.clock()))
     built = {"builtFor": said["on"]} if said["on"] != key else {}   # a subtask's plan: its key
     pressed = dict({name: value for name, value in record.items() if name not in ("held", "builtFor")},
                    build=host.clock().strftime(clock.STAMP), **built)   # a hold or a subtask of the plan before go

@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
                      jobwait, keepgoing, launch, lockbody, lockqa, memory, messages, models, passcard, passend, passloop,
                      passmark, queue, queueorder, readsnow, ready, records, rogue, sessionend, startpick, startsoon,
-                     startstep, steps, stepsfile, switchoff, turn, workflows)
+                     startstep, steps, stepsfile, switchoff, turn, usagehold, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
     from core.host import Host
@@ -107,6 +107,7 @@ queue_events, worker_free, after_look, start_due = (startsoon.queue_events, star
                                                     startsoon.due)
 worker_freed, start_stepped, needs_of = startsoon.freed, startsoon.stepped, startsoon.needs_of
 FREED = startsoon.FREED                                # background/: when a worker last came free
+usage_wait = usagehold.of                              # a queued PR a Usage tab limit holds: {"usageWait": {limit, until}}
 # a finished review's window: when it closes, what actions.log says then, what its card says once it has
 closing, pass_closing, close_why, reopened_why = (sessionend.closing, sessionend.pass_closing, sessionend.close_why,
                                                   sessionend.reopened_why)

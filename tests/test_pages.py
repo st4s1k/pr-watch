@@ -3731,7 +3731,7 @@ class Pages(unittest.TestCase):
                           "Jira", "Updates", "Claude Code", "Phone", "Advanced"])
         self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"tickets\"] .sum').textContent"),
                          "1 session at once", "what the section holds (ui/settingssum/)")
-        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"automation\"] .sum').textContent"), "12 of 17 on")
+        self.assertEqual(page.js("document.querySelector('#cfgNav [data-sec=\"automation\"] .sum').textContent"), "11 of 16 on")
         self.assertRegex(page.js("document.querySelector('#cfgNav [data-sec=\"reviews\"] .sum').textContent"), r" · 1 \+ 1 workers$")
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
@@ -3750,7 +3750,7 @@ class Pages(unittest.TestCase):
                         "auto_review.at_once.mine", "auto_review.when_busy", "auto_review.background",
                         "auto_review.session_minutes",
                         "auto_review.stay_open_minutes", "auto_review.models.full.model"],
-            "usage": ["usage.read"],
+            "usage": ["usage.read", "usage.window"],
             "mine": ["auto_merge.method"],
             "tickets": ["instrField", "tickets.jira_moves.start.status", "tickets.testing_statuses", "tickets.at_once",
                         "mySessionField"],
@@ -3765,9 +3765,9 @@ class Pages(unittest.TestCase):
                   "([...document.querySelectorAll('#cfgForm [data-key]')])")
         outside, drawn, distinct, sheet, models = page.js(fields)
         self.assertTrue(models, "Model per review's lists come with the rules")
-        self.assertEqual([outside, drawn, distinct], [0, sheet + models + 8, sheet + models + 8],
-                         "every field once, each in a section: the sheet's, each kind's two lists of Model per review "
-                         "and Jira moves' eight lists")
+        self.assertEqual([outside, drawn, distinct], [0, sheet + models + 8 + 6, sheet + models + 8 + 6],
+                         "every field once, each in a section: the sheet's, each kind's two lists of Model per review, "
+                         "Jira moves' eight lists and the Usage tab's six limits")
         shown = "[...document.querySelectorAll('#cfgForm .cfgsec')].filter(s => s.getClientRects().length).map(s => s.dataset.sec)"
         current = "[...document.querySelectorAll('#cfgNav [aria-current]')].map(b => b.dataset.sec)"
         self.assertEqual([page.js(shown), page.js(current)], [["general"], ["general"]])
@@ -3799,6 +3799,38 @@ class Pages(unittest.TestCase):
         self.assertFalse(page.js(f"{field}.checked"), "off until you turn it on")
         self.assertIn("only the numbers kept here", page.js(f"{field}.closest('.field').querySelector('.help').textContent"))
         self.assertIn("Turn on the read to see your plan", page.js("document.querySelector('#sec_usage .usetab').textContent"))
+        self.assertEqual(page.errors(), [])
+
+    def test_usage_grid_is_greyed_until_the_read_and_two_by_two_at_390(self):
+        """Settings › Usage: PR Watch may use and Stop PR Watch when I'm at, a window and a week each, greyed (kept)
+        while the read is off; turning the read on with no limit set picks week 20 %, both stops 90 %; the resume row
+        keeps a gap with a switch; at 390 px the grid is two rows of two beside their names, with no sideways scroll."""
+        page = self.page()
+        page.click("#gearBtn")
+        page.wait("cfgDrawn && !!document.getElementById('f_title')")
+        page.click('#cfgNav [data-sec="usage"]')
+        page.wait("!!document.querySelector('#sec_usage .usetab .big')")
+        boxes = ("[...document.querySelectorAll('#sec_usage .ugrid .ddbox')].map(el => [el.dataset.key, el.textContent, el.disabled])")
+        names = "[...document.querySelectorAll('#sec_usage .ugrid .n, #sec_usage .ugrid .h')].map(el => el.textContent)"
+        self.assertEqual(page.js(names), ["5-hour window", "Week", "PR Watch may use", "Stop PR Watch when I'm at"])
+        self.assertEqual(page.js(boxes), [["usage.window", "No limit", True], ["usage.week", "No limit", True],
+                                          ["usage.stop_window", "Off", True], ["usage.stop_week", "Off", True]])
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('#sec_usage .ulimits')).opacity"), "0.45")
+        self.assertTrue(page.js("document.getElementById('f_usage_gap').classList.contains('ugrey')"), "the gap waits for its switch")
+        page.click("#f_usage_read + .track")
+        self.assertEqual(page.js(boxes), [["usage.window", "No limit", False], ["usage.week", "20 %", False],
+                                          ["usage.stop_window", "90 %", False], ["usage.stop_week", "90 %", False]])
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('#sec_usage .ulimits')).opacity"), "1")
+        self.assertEqual(page.js("document.getElementById('f_usage_gap').placeholder"), "1", "the budget's default gap, 1 % at 20 %")
+        page.click("#f_usage_resume + .track")
+        self.assertFalse(page.js("document.getElementById('f_usage_gap').classList.contains('ugrey')"))
+        page.click("#f_usage_read + .track")             # off again: greyed, what was picked is kept
+        self.assertEqual(page.js(boxes)[1], ["usage.week", "20 %", True])
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 390, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.js("new Promise(done => { const wait = () => innerWidth === 390 ? requestAnimationFrame(() => requestAnimationFrame(done)) : setTimeout(wait, 10); wait(); })")
+        rows = page.js("[...new Set([...document.querySelectorAll('#sec_usage .ugrid .ddbox')].map(el => Math.round(el.getBoundingClientRect().top)))].length")
+        self.assertEqual(rows, 2, "two rows of two")
+        self.assertTrue(page.js("document.documentElement.scrollWidth <= document.documentElement.clientWidth"), "no sideways scroll")
         self.assertEqual(page.errors(), [])
 
     def test_settings_search_dots_and_a_problem_in_another_section(self):

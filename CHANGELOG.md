@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A second rebase hand builds from the branch after the first hand
+
+- **Fixed** A second "rebase on main" hand on a PR no longer names a commit the first hand's rebase already rewrote.
+  When the fix session holds an unpushed rebase, the new `git rebase --onto` command starts from its branch. It
+  replays only the PR's own commits (team-repo #111, error `3b6524f5903b`).
+
 ## v1.220.2 · 2026-10-21
 
 ### Fixed the local read showing only the newest fix

@@ -7,7 +7,7 @@ import re
 from typing import Callable, List, Optional, Tuple
 
 Git = Callable[..., Tuple[int, str, str]]              # (code, output, error) of one git command: git(where, *args)
-ROW = re.compile(r"^ {0,3}(\d+|-):\s+\S+\s+([=!<>])\s")  # "1:  acb08b9 ! 1:  0e95312 subject": one commit's pair
+ROW = re.compile(r"^ {0,3}(\d+|-):\s+(\S+)\s+([=!<>])\s")  # "1:  acb08b9 ! 1:  0e95312 subject": one commit's pair
 SECTION = re.compile(r"^ ## (.+) ##$")                    # a patch's file inside a pair: " ## app.txt ##"
 PAIRED = "--creation-factor=100"                       # each commit paired with its old self, however much it changed
 
@@ -21,11 +21,14 @@ def compare(git: Git, where: str, old_base: str, old_head: str, new_base: str,
                        f"{new_base}..{new_head}")
     if code:
         return None, []
+    # a commit of the old range that the new base already holds (itself, or merged under another sha) is no change
+    cherry = git(where, "cherry", new_base, old_head, old_base)
+    kept = [line[2:] for line in cherry[1].splitlines() if line.startswith("+ ")] if not cherry[0] else None
     touched = set()
     for base, head in ((old_base, old_head), (new_base, new_head)):
         listed = git(where, "diff", "--name-only", "--no-renames", base, head)
         touched.update(listed[1].splitlines() if not listed[0] else ())
-    return read(out, touched)
+    return read(out, touched, kept)
 
 
 def merges(git: Git, where: str, base: str, head: str) -> Optional[bool]:
@@ -45,15 +48,20 @@ def path(section, touched):
     return next((file for file in sorted(touched, key=len, reverse=True) if name.startswith(file + ": ")), None)
 
 
-def read(out, touched):
+def read(out, touched, kept=None):
     """(same, files): same is True when every commit's patch is unchanged, False when one changed, None when the
-    output has no commit to compare; files are the files of `touched` (the PR's own) whose patches changed, in order."""
+    output has no commit to compare; files are the files of `touched` (the PR's own) whose patches changed, in order.
+    `kept`: shas of the old commits the new base does not hold (None: not known); one only the old side lists (`<`)
+    that is not among them is not a change."""
     rows, files, changed, current = [], [], False, None
     for line in out.splitlines():
         row = ROW.match(line)
         if row:
-            rows.append(row.group(2))
-            changed, current = row.group(2) == "!", None
+            skipped = row.group(3) == "<" and kept is not None and \
+                not any(sha.startswith(row.group(2)) for sha in kept)
+            if not skipped:
+                rows.append(row.group(3))
+            changed, current = row.group(3) == "!", None
             continue
         if not changed or not line.startswith("    "):
             continue

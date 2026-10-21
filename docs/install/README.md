@@ -28,7 +28,7 @@ The app's menus are a Mac app's, so the dashboard works from the keyboard:
 | **PR Watch** | **About PR Watch** (its version), **Check for Updates…**, **Settings…** ⌘,, **Take the Tour**, **Hide** ⌘H, **Quit** ⌘Q (it stops everything; opening the app starts it again). |
 | **Edit** | Undo, Redo, Cut, Copy, Paste, Select All, and **Find…** ⌘F: the search of what is open (Settings' search, the Logs sheet's Events filter). |
 | **View** | **Dashboard** ⌘1, **Logs** ⌘L (the dashboard's Logs sheet), **Errors**. |
-| **PR** | **Check Now** ⌘R, then **Manual** and **Every 1 min** to **Every 1 h**: the interval in use is ticked, as in the header's picker. |
+| **PR** | **Check Now** ⌘R, then **Manual** and **1 min between checks** to **1 h between checks**: the interval in use is ticked, as in the header's picker. |
 | **Window** | Minimize ⌘M, Zoom, **Close** ⌘W (the watcher goes on), Bring All to Front. |
 
 The window keeps its size and place, and comes up painted in your theme (no white flash). A right click shows no web

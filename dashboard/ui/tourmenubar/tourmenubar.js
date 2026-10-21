@@ -40,7 +40,7 @@ const tourMenuBarChapter = (() => {
   return {id: "panel", name: "Menu-bar panel", where: "panel", room, stops: [
     // line 1, left to right; the state under it
     {at: "#powerBtn", title: "Power.", text: "Shuts PR Watch down after it asks. Nothing runs until you power it on."},
-    {at: "#everyBtn", title: "How often it checks.", text: "Pick how often it reads GitHub. Its menu also sets your working hours."},
+    {at: "#everyBtn", title: "Time between checks.", text: "Pick the time between checks. Its menu also sets your working hours."},
     {at: "#runBtn", title: "Check now.", text: "It reads GitHub right away."},
     {at: ["#chip", "#needsYou .needsyou"], title: "The state.", text: "When it last read GitHub, or what stops it. Then what needs your call."},
     {at: "#chip", title: "Check steps.", text: "Click to see each repo's read and what the check did."},

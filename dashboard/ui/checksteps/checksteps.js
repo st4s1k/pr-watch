@@ -30,7 +30,7 @@ const checkSteps = (() => {
     if (live(steps, w)) return last && last.endedAt ? `Last check ${hms(last.startedAt)} – ${hms(last.endedAt)} · ${lapse(last.startedAt, last.endedAt)} s` : "";
     if (!every) return w.afterHours ? `Manual until ${w.afterHours.from}` : "Manual: only Check now checks";
     const next = w.afterHours ? Date.parse(w.afterHours.next) : Date.parse(w.lastEnd) + every * 1000;
-    return next ? `Next check ${hms(next).slice(0, 5)} · every ${timeText(every)}` : "";
+    return next ? `Next check ${hms(next).slice(0, 5)} · ${timeText(every)} between checks` : "";
   }
 
   const Row = ({step, prs, opened, onOpen}) => html`<div class="cs-row" data-step=${step.key}>

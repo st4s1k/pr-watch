@@ -81,7 +81,7 @@ extension AppDelegate {
         pr.items[0].isEnabled = ready
         while pr.items.count > 2 { pr.removeItem(at: 2) }
         for preset in summary?.presets ?? [] {
-            let entry = NSMenuItem(title: preset.seconds == 0 ? "Manual" : "Every \(preset.text)",
+            let entry = NSMenuItem(title: preset.seconds == 0 ? "Manual" : "\(preset.text) between checks",
                                    action: #selector(pickInterval(_:)), keyEquivalent: "")
             entry.target = self
             entry.tag = preset.seconds

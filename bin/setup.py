@@ -569,20 +569,20 @@ def watcher_line(config, now):
             return health_line("watcher", "Watcher", "amber", f"checking now, slowly: {since}",
                                "A slow GitHub makes a check long: it ends by itself. If it stays so: press Shut "
                                "down, then Power on.")
-        return health_line("watcher", "Watcher", "green", f"checking now · {since} (every {span(every)})")
+        return health_line("watcher", "Watcher", "green", f"checking now · {since} ({span(every)} between checks)")
     stops = late and stops_at_start(config)
     if stops:
         return health_line("watcher", "Watcher", "red", f"{since}: each check stops at its start, as {stops}",
                            "Fix config.json: the Config line says how.")
     if late:
-        return health_line("watcher", "Watcher", "red", f"{since}, but it checks every {span(every)}",
+        return health_line("watcher", "Watcher", "red", f"{since}, with {span(every)} between checks",
                            "Press Shut down, then Power on. If no check follows: ⚙ Settings → Re-run setup → "
                            "Install.",
                            ("critical", "Watcher: no check for 3 intervals"))
     if finished is None:
         return health_line("watcher", "Watcher", "amber", "loaded, no check yet", "The first check starts by itself.")
     return health_line("watcher", "Watcher", "green", ("after hours" if slow else "running")
-                       + f" · {since} (every {span(every)})")
+                       + f" · {since} ({span(every)} between checks)")
 
 
 def manual_line(config, now, since):

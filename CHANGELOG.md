@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Replies on findings a recheck already closed no longer ask the review to mark or settle them
+
+- **Fixed** A reply from your session on a finding a recheck had closed now reaches the review with the line
+  "already closed by the pass at <head>". The review answers with the reply only. Before, it was told to mark and
+  settle the finding, and `selfmark.py` and `settlefinding.py` refused: "no finding f1 in its private review".
+  A reply on a finding still open keeps the marks and the settle command.
+
 ## v1.224.2 · 2026-10-21
 
 ### Fixed the gap under the last row's hover wash in My PRs

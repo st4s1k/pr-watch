@@ -988,15 +988,35 @@ def open_finding(reviews, login):
     return last if last and last["state"] == "CHANGES_REQUESTED" and not is_lock(last) else None
 
 
+def dismiss_one(repo, number, review, message):
+    """Dismisses one review. A dismissal that timed out may have landed: the review is read, and one still standing
+    is dismissed once more. Raises RuntimeError when it stays on."""
+    path = f"repos/{repo['repo']}/pulls/{number}/reviews/{review['id']}"
+    for last in (False, True):
+        try:
+            gh(repo["host"], "api", "-X", "PUT", f"{path}/dismissals", "-f", "event=DISMISS", "-f",
+               f"message={message}", timeout=60)
+            return
+        except RuntimeError as failure:
+            if "timed out" not in str(failure):
+                raise
+            try:
+                if (gh(repo["host"], "api", path, timeout=60) or {}).get("state") == "DISMISSED":
+                    return
+            except RuntimeError:
+                pass                                   # no answer to the check either: it counts as not through
+            if last:
+                raise
+
+
 def dismiss_reviews(repo, number, reviews, message, source=None, state_dir=None):
-    """Dismisses these reviews of one PR, and with a `source` folds each one away as well (fold_review: a failure
-    to fold goes to errors.log under that source). Returns the failures to dismiss, ["<id>: <why>"]."""
+    """Dismisses these reviews of one PR (dismiss_one: a timeout is checked and tried once more), and with a
+    `source` folds each one away as well (fold_review: a failure to fold goes to errors.log under that source).
+    Returns the failures to dismiss, ["<id>: <why>"]."""
     failures = []
     for review in reviews:
         try:
-            gh(repo["host"], "api", "-X", "PUT",
-               f"repos/{repo['repo']}/pulls/{number}/reviews/{review['id']}/dismissals",
-               "-f", "event=DISMISS", "-f", f"message={message}", timeout=60)
+            dismiss_one(repo, number, review, message)
         except RuntimeError as failure:
             failures.append(f"{review['id']}: {failure}")
             continue

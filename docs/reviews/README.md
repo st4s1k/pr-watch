@@ -15,6 +15,7 @@ The repo ships the skills an automatic review uses, and the ones PR Watch's own 
 | `pr-review` | Reviews one PR end to end: locks it, reads the ticket and the code, comments each problem with a fix, gives the verdict |
 | `jira-ticket` | Downloads a ticket and its parent into `tickets_dir`, and keeps a `WORK.md` per ticket |
 | `writing-std` | The writing rules for every text people read: messages, PR and Jira comments, PR descriptions, tickets, docs. Its `check.py` lists sentences over 25 words and gives the reading grade. It holds only the rules, and each skill that uses it keeps its own details. Each rule names its source. `references/` keeps copies of the Google, Microsoft, GOV.UK, US plain language and Diátaxis guides, and says where to get STE and ISO 24495 |
+| `write-ticket` | Writes a Jira ticket in one plain layout from what you give it, and creates or edits it through `jira-ticket` on your word |
 | `check-reference` | Answers from the reference repos at their latest main, with links at the commit read |
 | `pr-fix` | The rules of the session Auto-fix starts when none of yours is on a PR: it reads the ticket and the reference repos, makes the smallest fix with a test, answers each finding and comment, and pushes the fixes in the PR's one commit |
 | `pr-implement` | The rules of PR Watch's own session on a ticket you start. It reads the ticket and the reference repos, and picks the one repo. It plans each acceptance criterion with its test, and asks you when unsure. After your yes it builds and opens its PR. It reports each step with `pr-watch-ctl.sh step`, and asks with `ask` |
@@ -58,6 +59,7 @@ Set it up (the setup page's Extras step does the same):
 `--skills` puts a copy of each skill in `<state_dir>/skills/`, linked from `~/.claude/skills/`.
 
 - It never overwrites a folder you already have there. `--force-skills` moves it to `~/.claude/skill-backups/` first.
+- A `write-ticket` you already have stays yours and is used in place of PR Watch's, even with `--force-skills`.
 - The skills edit themselves as they learn, and any Claude session may edit them: those edits stay.
 - Each update merges them with the new release, file by file (`bin/skillsync.py`, against the release's copy in
   `<state_dir>/skills-base/`):

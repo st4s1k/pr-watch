@@ -1921,6 +1921,9 @@ shipped is in `CHANGELOG.md`.
   mentioned in the skills themselves, but when the skills are changed PR watch should be aware of those changes, and
   if any conflicts arise with the new changes and the pr-watch app, open a discussion with the session, and if
   necessary wait for my input on this matter".
+  A write-ticket you already have stays yours and is used: PR Watch's is not installed over it, even with
+  `--force-skills`. Setup says so in one line.
+  Why: the maintainer's own write-ticket is the skill PR Watch's was made from (2026-10-17, "yes queue it").
 - **open-channel no longer ships with pr-watch; a copy installed before stays yours.** pr-watch carries each
   finding's thread itself (above), so the skill left `skills/`: an Install installs none, and no update merges, backs
   up or removes the copy an older version installed (`skillsync.RETIRED`); it goes when the maintainer deletes it.

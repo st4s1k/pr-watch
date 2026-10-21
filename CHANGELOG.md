@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed 2 failing tests of the network pause
+
+- **Fixed** Nothing changes for you, only tests. `test_a_failure_is_logged_once_and_its_recovery_once` and
+  `test_no_network_pauses_and_green_goes_on_with_a_check_at_once` failed since v1.180.0. A drop under a minute
+  shows nothing now, so they looked for a record that was not written yet. They now run one start two minutes on.
+
 ## v1.232.6 · 2026-10-22
 
 ### Fixed a failing test of the tickets' turn after each check

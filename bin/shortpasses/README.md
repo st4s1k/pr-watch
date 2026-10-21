@@ -35,6 +35,7 @@ It hooks no point. Each name is typed.
 | `slot(entry)`, `taken(entry)`, `data(short)` | a short pass in line: `{kind: its data}`, its drop `{kind: True}`, the data | `bin/background.py`, `bin/passstop.py` |
 | `queued(listing, key)` | a card's short passes in line, under each kind's card key | `dashboard/server.py`, `dashboard/mine.py` |
 | `launch_flags(module, spelled)` | Claude Code's flags that refuse what the kind denies | `bin/background.py` |
+| `folder_flags(own)` | Claude Code's flag that makes a short pass's own folder one of its folders, to grep its saved log | `bin/reviews/launch.py` |
 | `command_of(action)` | a kind's command (`<key>-start`, a read, `<key>-end [--none]`): its kind, usage and check; None for another; only a read loads its kind | `bin/watch-prs.py` |
 | `run_command(top, config, action, args, pr_args, session_arg)` | runs one, exits with its code; a start that works marks the pass begun, an end makes it over | `bin/watch-prs.py` |
 | `wanted(config, repo, author, mine, setting)` | the kind's switch on for the PR, and not a Not reviewed PR of another | the kinds' modules |

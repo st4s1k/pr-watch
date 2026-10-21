@@ -87,5 +87,11 @@ def launch_flags(found: Any, spelled: Callable[[str], List[str]]) -> List[str]:
     return ["--disallowedTools", *denied(spelled)] if denied else []
 
 
+def folder_flags(own: str) -> List[str]:
+    """["--add-dir", own] for a short pass: its own folder, where it saves a run's whole log and then greps it. Don't-ask
+    mode refuses even a read outside the session's folders. Writes stay the pass's rules."""
+    return ["--add-dir", own]
+
+
 def nouns() -> List[str]:
     return [found.NOUN for found in modules().values()]

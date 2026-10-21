@@ -185,6 +185,23 @@ class Finish(unittest.TestCase):
         said = api.step(self.state, "ABC-11", work.DONE, self.kit.clock())
         self.assertEqual(said["step"], work.DONE)
 
+    def test_a_story_whose_subtasks_all_merged_is_finished_too_and_done_is_accepted(self):
+        """Seen on API-4664: every subtask PR merged, the story key stayed in "pr" and `step <STORY> done` was refused."""
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "In Review", "indeterminate", subtask=True),
+                row("ABC-12", "In Review", "indeterminate", subtask=True)]
+        self.setup([MERGED], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11", "ABC-12"]), rows=rows,
+                   story="ABC-1")
+        work.step(self.state, "ABC-1", "pr", self.kit.clock().replace(hour=8))
+        work.step(self.state, "ABC-12", "pr", self.kit.clock().replace(hour=8))
+        self.check()
+        self.assertNotIn("ABC-1", finish.kept(self.state), "ABC-12's PR is not merged yet: the story stays in pr")
+        self.kit.github.answers[LIST] = [MERGED, pr("MERGED", 200, "abc-12-x", "2026-10-06T09:59:00Z")]
+        self.check()
+        self.check()
+        entry = finish.kept(self.state)["ABC-1"]
+        self.assertEqual((entry["story"], entry["merged"]["number"]), ("ABC-1", 200))
+        self.assertEqual(api.step(self.state, "ABC-1", work.DONE, self.kit.clock())["step"], work.DONE)
+
     def test_done_drops_the_entry(self):
         self.setup([MERGED])
         self.check()

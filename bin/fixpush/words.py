@@ -22,6 +22,9 @@ OFFER = (YES + " Everything on this PR is settled, and the review read your loca
 REPLIES = ("pr-watch saw your push {sha}: it is the change the review read, and it fixes {ids}. Now post the replies "
            "you drafted to {labels}, with one command: {command}. Each one goes up once, in your user's name. Then "
            + SETTLE + ".")
+# the first line of a fix session's push note (skills/pr-fix, step 5): PR Watch's own mark, so core/reviewbody.is_own()
+# knows the note and a teammate's comment before it is not read as answered by it
+PUSH_NOTE = "<!-- pr-watch:push-note -->"
 WORDS = 72                                             # a fix's few words in the message, at most
 READY = "all agreed · your session pushes it"          # the card's first line, instead of "ready to push"
 

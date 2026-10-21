@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the check panel showing "Read Jira" as running when no read runs
+
+- **Fixed** The check panel's "Read Jira" row no longer shows a blue dot for up to 2 minutes after a check that started no read. It says "kept the last read" at once. A check that starts a read still shows it running until it ends.
+
 ## v1.223.2 · 2026-10-21
 
 ### A story's My tickets row says where its PRs stand

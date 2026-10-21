@@ -33,6 +33,22 @@ or title names.
   groups that need you.
 - PRs that name no ticket are the last group, **No ticket**. With no ticket in sight the cards stay one list.
 
+### A ticket's chat
+
+A ticket PR Watch's own session works on has a **Chat** row under its title line. Closed, it shows what waits for you
+first, in amber: the session's question, its plan, or a ticket it says is needed. With none of those it shows the last
+thing said. A ticket with no chat and no session has no row. Press the row to open the chat, press it again to fold it.
+
+- Ask the session anything about the ticket. It answers in the chat. Nothing you type reaches Jira or GitHub.
+- The chat is the ticket's own session: it never starts one, and nothing in it ends it. There is no **End chat** and no
+  **Stop** here; **Stop** stays on the ticket's card.
+- When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My tickets sends
+  it, so an answer is sent once, wherever you typed it.
+- The session's plan shows as a card with **Build it**. A ticket it says is needed shows as a card with **Open a
+  ticket…**, **Chat about it** and **Not needed**; the first two open My tickets, where the New ticket chat is. A
+  button PR Watch refuses says why under the chat.
+- With no session running for the ticket, the box says *"No session runs for this ticket"* and **Send** is off.
+
 ## A card
 
 - Each PR is a row, as on the other tabs: a muted **›** and its title, then the repo, number and size under it; a

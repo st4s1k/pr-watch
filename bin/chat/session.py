@@ -19,6 +19,7 @@ INTRO = ("pr-watch started this session for its chat \"{id}\" with your user: {n
          "prompt. Your tools:\n{tools}\nNothing else shows in the chat: what you only think or print is not seen.")
 SIDE = "\n{context}\n{first}"
 OWN_TOOL = "this use's own kind of message; its context says when"
+NO_SESSION = "No session runs for this ticket."        # a borrowed chat whose session is not there (hold "nosession")
 
 
 class Refused(Exception):
@@ -59,10 +60,35 @@ def hold(config, chat, now, text, why):
         line(state_dir, chat["id"], now, text)
 
 
+def borrow_of(chat):
+    """The spec's Borrow when the chat uses a session that is not its own, else None."""
+    return specs.spec_of(chat["spec"]).borrow
+
+
+def refresh(config, chat, now):
+    """A borrowed chat looks for the session it borrows (its spec's Borrow.session): found, the chat is started with it
+    (a Resume gives a new session id); not found, it is held, the line NO_SESSION said once. Writes only what changed.
+    Returns the record."""
+    state_dir, chat_id = config["state_dir"], chat["id"]
+    kept = thread.get(state_dir, chat_id)
+    found = borrow_of(chat).session(config, chat["args"])
+    if found:
+        same = kept.get("state") == "started" and not kept.get("hold") and all(kept.get(name) == value for name, value in found.items())
+        return kept if same else thread.update(state_dir, chat_id, state="started", hold="", **found)
+    if kept.get("state") == "held" and kept.get("hold") == "nosession":
+        return kept
+    thread.update(state_dir, chat_id, session="", tmux="")
+    hold(config, chat, now, NO_SESSION, "nosession")
+    return thread.get(state_dir, chat_id)
+
+
 def start(host, config, chat, acts, now):
     """The chat's session: not while a limit holds it (state held, the limit in the thread), else launched with the
-    spec's prompt. Returns the chat's record as it is after."""
+    spec's prompt. A borrowed chat launches nothing: it looks for its session (refresh()). Returns the chat's record as
+    it is after."""
     state_dir, spec = config["state_dir"], specs.spec_of(chat["spec"])
+    if spec.borrow:
+        return refresh(config, chat, now)
     waits = host.held(config, spec.kind, now)
     if waits:
         hold(config, chat, now, usagewait.says(waits, now), "usage")
@@ -84,8 +110,9 @@ def start(host, config, chat, acts, now):
 
 
 def drop(config, chat, acts, why):
-    """Its session ends (`why` in sessions.log) and the chat lets go of it: closed once."""
-    if chat.get("session"):
+    """Its session ends (`why` in sessions.log) and the chat lets go of it: closed once. A borrowed session is never
+    closed: it is not the chat's."""
+    if chat.get("session") and not borrow_of(chat):
         acts.close(config, chat, why)
     return thread.update(config["state_dir"], chat["id"], session="", tmux="")
 
@@ -103,8 +130,10 @@ def stop(config, chat, acts, now):
     line(config["state_dir"], chat["id"], now, "Its session is stopped.", action="start-and-send")
 
 
-def running(config, chat, acts):
-    """True while the chat's session runs (its window not ended)."""
+def running(config, chat, acts, now):
+    """True while the chat's session runs (its window not ended); a borrowed chat looks for its session first."""
+    if borrow_of(chat):
+        return refresh(config, chat, now).get("state") == "started"
     return chat.get("state") == "started" and bool(chat.get("session")) and not acts.ended(config, chat)
 
 
@@ -146,15 +175,36 @@ def told(text, kept):
     return "\n".join([text, *[f"[{one['name']}: {one['path']}]" for one in kept]]).strip()
 
 
+def sent_of(config, chat, acts, text):
+    """(sent, why not, the use sent it itself) for `text` to the chat's session: a borrowed chat's use may send it itself
+    (Borrow.deliver), else it goes through the messenger, in the words of the use (Borrow.told)."""
+    borrow = borrow_of(chat)
+    if not borrow:
+        return (*acts.tell(config, chat, text), False)
+    own = borrow.deliver(config, chat, text)
+    if own:
+        return (*own, True)
+    return (*acts.tell(config, chat, borrow.told(config, chat, text, acts.ctl())), False)
+
+
 def deliver(config, chat, acts, now, message):
     """`message` of yours to the running session: marked sent, or unsent with the line "Not sent", whose action starts
-    the session again. True when it went."""
+    the session again. True when it went. One the use sent itself is marked answered: the session goes on with it, it
+    does not reply in the chat."""
     state_dir = config["state_dir"]
-    ok, why = acts.tell(config, chat, told(message["text"], message["fields"].get("attachments") or []))
-    thread.mark(state_dir, chat["id"], message["n"], sent=ok)
+    chat = thread.get(state_dir, chat["id"])           # as it is now: a borrowed chat may have found a new session
+    ok, why, own = sent_of(config, chat, acts, told(message["text"], message["fields"].get("attachments") or []))
+    thread.mark(state_dir, chat["id"], message["n"], sent=ok, **({"answered": True} if own and ok else {}))
     if not ok:
         line(state_dir, chat["id"], now, f"Not sent: {why}.", action="start-and-send")
     return ok
+
+
+def resend(config, chat, acts, now):
+    """Your messages that were not sent while no session ran go to the session now that one does, in order."""
+    for message in thread.read(config["state_dir"], chat["id"]):
+        if message["who"] == "you" and message["fields"].get("sent") is False and not deliver(config, chat, acts, now, message):
+            break
 
 
 def send(host, config, chat_id, acts, now, text="", texts=(), files=(), start_again=False):
@@ -166,7 +216,7 @@ def send(host, config, chat_id, acts, now, text="", texts=(), files=(), start_ag
     before = thread.last_n(state_dir, chat_id)
     unsent = [one for one in thread.read(state_dir, chat_id) if one["who"] == "you" and one["fields"].get("sent") is False]
     if start_again:
-        if running(config, chat, acts):
+        if running(config, chat, acts, now):
             for message in unsent:
                 if not deliver(config, chat, acts, now, message):
                     break
@@ -182,8 +232,10 @@ def send(host, config, chat_id, acts, now, text="", texts=(), files=(), start_ag
         line(state_dir, chat_id, now, said_cut(cut + more))
     if chat.get("state") == "held" and chat.get("hold") == "usage":
         thread.mark(state_dir, chat_id, message["n"], sent=False)    # the hold's line says why; it goes with the start
-    elif running(config, chat, acts):
+    elif running(config, chat, acts, now):
         deliver(config, chat, acts, now, message)
+    elif borrow_of(chat):                               # the hold's line says why
+        thread.mark(state_dir, chat_id, message["n"], sent=False)
     else:
         drop(config, chat, acts, "its window ended")
         thread.update(state_dir, chat_id, state="held", hold="stopped")
@@ -194,9 +246,14 @@ def send(host, config, chat_id, acts, now, text="", texts=(), files=(), start_ag
 
 def sweep(host, config, state_dir, acts, now):
     """After each check: a chat held for usage tries its start again, and waits (nothing runs) while the limit holds;
-    one whose window ended, or with no message either side for IDLE, ends (its session closed, its thread kept)."""
+    one whose window ended, or with no message either side for IDLE, ends (its session closed, its thread kept). A
+    borrowed chat only looks for its session again: it never ends, the ticket has one thread."""
     for chat in thread.chats(state_dir):
         if chat["state"] == thread.ENDED:
+            continue
+        if borrow_of(chat):
+            if refresh(config, chat, now).get("state") == "started":
+                resend(config, chat, acts, now)
             continue
         if chat["state"] == "held" and chat.get("hold") == "usage":
             chat = start(host, config, chat, acts, now)
@@ -213,7 +270,8 @@ def unanswered(state_dir, chat, now):
     """True when your last message sat NO_ANSWER with nothing from the session after it, its session running."""
     messages = [one for one in thread.read(state_dir, chat["id"]) if one["kind"] != "status"]
     last = messages[-1] if messages else None
-    return bool(last and last["who"] == "you" and last["fields"].get("sent") and chat.get("state") == "started"
+    return bool(last and last["who"] == "you" and last["fields"].get("sent") and not last["fields"].get("answered")
+                and chat.get("state") == "started"
                 and now - clock.parse_stamp(last["at"]) > NO_ANSWER)
 
 

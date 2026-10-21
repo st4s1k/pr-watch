@@ -32,6 +32,17 @@ def keep_all(text: str) -> Tuple[str, List[str]]:
 
 
 @dataclass(frozen=True)
+class Borrow:
+    """A use whose chat has no session of its own: it borrows one that runs anyway (a ticket's), never starts or ends it.
+    session(config, args) -> {session, tmux, name, where, model, effort} of the one to borrow, None when none runs.
+    told(config, chat, text, ctl) -> the message that session gets for your text. deliver(config, chat, text) -> (sent, why)
+    when the use sends the text itself, None to let `told` go through the messenger."""
+    session: Callable[[Mapping[str, Any], Mapping[str, Any]], Optional[Mapping[str, Any]]]
+    told: Callable[[Mapping[str, Any], Mapping[str, Any], str, str], str]
+    deliver: Callable[[Mapping[str, Any], Mapping[str, Any], str], Optional[Tuple[bool, str]]]
+
+
+@dataclass(frozen=True)
 class Spec:
     """name: what the use is called (the chat's title, its window's name). skill: the skill its session follows.
     kind: its row of Settings › Reviews › Model (bin/reviews/models.py), which also names its usage hold. context(config,
@@ -39,7 +50,8 @@ class Spec:
     words of pr-watch-ctl.sh, after "chat". view: the name of the page's slot above the box ("" for none). buttons:
     {kind: [labels]} of its cards. first: its first message to the session. undo(config, chat, token) -> what it
     undid, or None when it cannot. clean(text) -> (the text its session may read, what it cut: short phrases, [] for
-    nothing); every text of yours goes through it before the thread or the session has it."""
+    nothing); every text of yours goes through it before the thread or the session has it. borrow: a Borrow, for a use
+    that talks to a session that is not the chat's own (the chat never starts, stops or ends it)."""
     name: str
     skill: str = ""
     kind: str = "planning"
@@ -51,6 +63,7 @@ class Spec:
     first: str = ""
     undo: Callable[[Mapping[str, Any], Mapping[str, Any], str], Optional[str]] = no_undo
     clean: Callable[[str], Tuple[str, List[str]]] = keep_all
+    borrow: Optional[Borrow] = None
 
 
 SPECS: Dict[str, Spec] = {}

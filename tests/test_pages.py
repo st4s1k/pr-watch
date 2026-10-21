@@ -1092,12 +1092,13 @@ class Pages(unittest.TestCase):
                          ["2", "2 need you"], "one finding and one behind main: both count, in the badge too")
         self.assertEqual(page.errors(), [])
 
-    def groups_page(self, prs, tickets):
+    def groups_page(self, prs, tickets, before=""):
         """My PRs drawn from `prs` (each {number, ticket, findings}: a PR of yours that names that ticket, with that many
         open findings) and the groups the server would give for them (`tickets`), a read of GET /api/tickets/groups
-        held to those; the group the page draws, once the part is in."""
+        held to those; the group the page draws, once the part is in. before: JavaScript that runs first (a fake of
+        the calls the groups' chats make)."""
         page = self.page(self.url + "#my-prs", ready="!!document.querySelector('.minecard')")
-        page.js("""((tickets, specs) => { const plain = api.get; api.get = (path, q) => path === '/api/tickets/groups'
+        page.js(before + """;((tickets, specs) => { const plain = api.get; api.get = (path, q) => path === '/api/tickets/groups'
             ? Promise.resolve({ok: true, login: true, tickets}) : plain(path, q);
           const one = state.myPrs[0], at = '2026-09-25T10:00:00Z';
           state.myPrs = specs.map(spec => Object.assign({}, one, {number: spec.number, ticket: spec.ticket, title: 'Change ' + spec.number,
@@ -1142,7 +1143,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('.tgroup').dataset.ticket"), "API-5")
         self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-5 > *')].map(e => e.classList.contains('tgsub') ? "
                                  "e.textContent.trim() : e.classList.contains('minecard') ? 'card' + e.dataset.key.split('#')[1] : e.className)"),
-                         ["tghead", "API-8 ↗ · Settle its bets", "card21", "API-9 ↗ · Tell its users", "card22"])
+                         ["tghead", "tgchat", "API-8 ↗ · Settle its bets", "card21", "API-9 ↗ · Tell its users", "card22"])
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_pr_without_ticket_under_no_ticket(self):
@@ -1167,6 +1168,69 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgsay').textContent.trim()"),
                          "It asks you one question before it builds. Yours to answer.")
         self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgcount').textContent"), "No PR yet")
+        self.assertEqual(page.errors(), [])
+
+    QUESTION = "Which states count as void: only Voided, or Cancelled too?"
+    CHAT_FAKE = """window.fakeChat = {state: %(state)s, messages: [], posted: []};
+        (plain => { api.get = (path, query) => {
+          if (path === '/api/ticketchat') return Promise.resolve({ok: true, chats: {'API-9': {id: 'ab12cd34', on: fakeChat.state === 'started',
+            line: %(line)s, waits: %(waits)s}}});
+          if (path === '/api/chat') return Promise.resolve({ok: true, chat: {id: 'ab12cd34', spec: 'Ticket', state: fakeChat.state, hold: '',
+            view: '', borrowed: true, buttons: {plan: ['Build it']}, tools: [], at: '', last: ''}, messages: fakeChat.messages, live: null, noAnswer: false});
+          return plain(path, query); }; })(api.get);
+        (plain => { api.post = (path, body) => {
+          if (path === '/api/chat/send') { fakeChat.posted.push(body); fakeChat.messages.push({n: fakeChat.messages.length + 1, at: '2026-10-21T10:00:00Z',
+            who: 'you', kind: 'say', text: body.text, fields: {sent: true}}); return Promise.resolve({ok: true, messages: [], chat: {}}); }
+          return plain(path, body); }; })(api.post)"""
+
+    def chat_group(self, state="started", line=QUESTION, waits=True):
+        """My PRs with one PR of ticket API-9 and a ticket group whose session runs (or not), the Ticket chat's calls faked."""
+        fake = self.CHAT_FAKE % {"state": json.dumps(state), "line": json.dumps(line), "waits": json.dumps(waits)}
+        card = {"say": "It asks you one question before it builds.", "owner": "Yours to answer.", "tone": "you", "steps": []}
+        page = self.groups_page([{"number": 41, "ticket": "API-9"}],
+                                {"API-9": self.ticket("API-9", "Void a market", running=state == "started", card=card)}, before=fake)
+        page.wait("!!document.querySelector('#ticket-API-9 .tgchat .tgchat-row')")
+        return page
+
+    def test_my_prs_ticket_group_chat(self):
+        """A ticket group has a Chat row under its title line: closed, it says what waits for you (amber); opened, it is the
+        chat part, a typed message posts to /api/chat/send, and what the session said shows, also when the chat is opened
+        again. The maintainer, 2026-10-20: "I want to be able to chat with the ticket card"."""
+        page = self.chat_group()
+        page.wait("!!document.querySelector('#ticket-API-9 .tgchat-line.waits')")
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgchat-line').textContent"), self.QUESTION)
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 > *')].map(e => e.className.split(' ')[0])"),
+                         ["tghead", "tgchat", "card"], "the row sits under the title line, over the PR's card")
+        self.assertEqual(page.js("document.querySelectorAll('.cht').length"), 0, "closed: no chat yet")
+        page.click("#ticket-API-9 .tgchat-row")
+        page.wait("!!document.querySelector('#ticket-API-9 .cht')")
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .cht').getAttribute('aria-label')"), "Chat · API-9")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .cht-head button')].length"), 0, "no End chat on a borrowed session")
+        page.js("""((box) => { box.value = 'Both: Voided and Cancelled'; box.dispatchEvent(new Event('input', {bubbles: true})); })(
+          document.querySelector('#ticket-API-9 .cht textarea')); 0""")
+        page.wait("!document.querySelector('#ticket-API-9 .cht-bar .primary').disabled")
+        page.click("#ticket-API-9 .cht-bar .primary")
+        page.wait("fakeChat.posted.length === 1")
+        self.assertEqual(page.js("fakeChat.posted"), [{"id": "ab12cd34", "text": "Both: Voided and Cancelled", "texts": [], "files": []}])
+        page.js("fakeChat.messages.push({n: 9, at: '2026-10-21T10:01:00Z', who: 'session', kind: 'say', text: 'Both count as void.', fields: {}}); 0")
+        page.click("#ticket-API-9 .tgchat-row")            # folded, then opened again: the thread is read again
+        page.click("#ticket-API-9 .tgchat-row")
+        page.wait("[...document.querySelectorAll('#ticket-API-9 .cht-text')].some(e => e.textContent.includes('Both count as void.'))")
+        self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .cht-text')].map(e => e.textContent.trim())"),
+                         ["Both: Voided and Cancelled", "Both count as void."])
+        page.js("renderPrs(); 0")                          # My PRs draws again: the open chat stays open
+        self.assertEqual(page.js("document.querySelectorAll('#ticket-API-9 .cht').length"), 1)
+        self.assertEqual(page.errors(), [])
+
+    def test_my_prs_ticket_chat_off_without_session(self):
+        """With no session running for the ticket, the chat's box says why and Send is off."""
+        page = self.chat_group(state="held", line="No session runs for this ticket.", waits=False)
+        page.click("#ticket-API-9 .tgchat-row")
+        page.wait("!!document.querySelector('#ticket-API-9 .cht textarea')")
+        page.wait("document.querySelector('#ticket-API-9 .cht textarea').disabled")
+        self.assertEqual(page.js("[document.querySelector('#ticket-API-9 .cht textarea').placeholder, "
+                                 "document.querySelector('#ticket-API-9 .cht-bar .primary').disabled]"),
+                         ["No session runs for this ticket", True])
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_a_colour_and_a_word_per_state_what_needs_you_first_every_card_folds(self):

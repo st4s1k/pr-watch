@@ -6,7 +6,7 @@
 // whose PR Watch session runs says its card's own sentence and owner (bin/tickets/card.py), and has its group before
 // any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
 // subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
-// are the last group, "No ticket". The cards are the page's own (mineCard), passed in as `card`; `tickets` is
+// are the last group, "No ticket". Under each ticket's title line is the placeholder of its chat (ui/ticketchat/). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
 // bin/tickets/groups.py's {key: {key, story, title, url, card, running}} (GET /api/tickets/groups), read by
 // ui/tickettab/. Each group is a block with the id "ticket-<KEY>" ("#my-prs/ticket/<KEY>" lights it: ui/cardfocus/).
 // The page's esc.
@@ -59,8 +59,8 @@ const ticketGroups = (() => {
     const info = tickets[g.key] || {key: g.key, title: "", url: "#"};
     const title = info.title ? `<b>[${esc(g.key)}] ${esc(info.title)}</b>` : `<b>${esc(g.key)}</b>`;
     return `<section class="tgroup" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}"><div class="tghead"><div class="tgtitle">${
-      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length)}</span></div>${sentence(g, info)}</div>${
-      body(g, tickets, card)}</section>`;
+      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length)}</span></div>${sentence(g, info)}</div><div class="tgchat" data-chat="${esc(g.key)}"${
+      info.running ? ' data-running="1"' : ""}></div>${body(g, tickets, card)}</section>`;
   }
 
   const noTicket = (g, card) => `<section class="tgroup" id="ticket-none" data-ticket=""><div class="tghead"><div class="tgtitle"><b>No ticket</b><span class="tgcount">${

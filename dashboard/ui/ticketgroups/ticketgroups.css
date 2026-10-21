@@ -20,7 +20,7 @@
   .tgown.run { color: color-mix(in srgb, var(--blue) 62%, var(--text)); font-weight: 600; }
   .tgsub { padding: 8px var(--pad) 0; font-size: 13px; color: var(--muted); }
   .tgsub .tglink { margin-right: 2px; }
-  .tghead:last-child { padding-bottom: 12px; }         /* a ticket with no PR yet: nothing under its line */
+  .tghead:last-child, .tghead:has(+ .tgchat:last-child) { padding-bottom: 12px; }   /* a ticket with no PR yet: nothing under its line */
   .ticketgroups-frame { padding: var(--space-s) 0; }   /* the gallery's frame */
-  .band.mine > .tgroup > :is(.tghead, .tgsub) + .minecard::before { content: none; }   /* a title line is over the first card: no hairline */
+  .band.mine > .tgroup > :is(.tghead, .tgsub, .tgchat) + .minecard::before { content: none; }   /* a title line is over the first card: no hairline */
 }

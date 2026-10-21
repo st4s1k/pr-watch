@@ -176,7 +176,7 @@ def plan(config, repo_name, number, tell, to_you, sessions):
         return None
     ids = sorted({one for item in items if item.get("kind") in (thread.RESULT, thread.CHECK)
                   for one in item.get("ids") or []})
-    return (target, prwatch.one_line(" · ".join(one["text"] for one in items), 120),
+    return (target, prwatch.short_line(" · ".join(one["text"] for one in items), 120),
             devtell.carried(repo_name, number, branch, items, auto, push,
                             introduce(config, repo_name, number, review, target, tell), fixer), None, ids, True)
 

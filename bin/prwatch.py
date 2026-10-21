@@ -103,7 +103,7 @@ from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh,
                          gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach, remote_address)
 from core.host import Host  # noqa: E402
 from core.installed import APP, APP_PART, APP_SUPPORT, REPO_DIR, app_of  # noqa: E402,F401
-from core.log import SETTINGS_LOG, log_action, one_line  # noqa: E402,F401
+from core.log import SETTINGS_LOG, log_action, one_line, short_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
                              is_lock)
 from core.reviewdecision import by_time, decisive_of  # noqa: E402,F401

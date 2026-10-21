@@ -20,6 +20,15 @@ def one_line(text: Any, limit: Optional[int] = 300) -> str:
     return " ".join(str(text).split())[:limit]
 
 
+def short_line(text: Any, limit: int) -> str:
+    """`text` on one line, cut at a word with "…" when it is longer than `limit` (the "…" counts)."""
+    line = one_line(text, None)
+    if len(line) <= limit:
+        return line
+    cut = line[:limit - 1]
+    return (cut.rsplit(" ", 1)[0] if " " in cut else cut) + "…"
+
+
 def log_action(state_dir, line, name="actions.log"):
     """One line in <state_dir>/actions.log (or `name`). Never raises: the folder may be gone (uninstall --purge)."""
     try:

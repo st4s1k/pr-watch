@@ -29,6 +29,7 @@ import devtell  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
 import selfreview  # noqa: E402
 import tellcard  # noqa: E402
+import fixmove  # noqa: E402
 import threadcarry  # noqa: E402
 import ticketsend  # noqa: E402
 import threadhint  # noqa: E402
@@ -435,6 +436,28 @@ class Carry(unittest.TestCase):
         self.assertIn("review (f1): read it: f1 fixed locally against 1111111", self.sent[1][1])
         self.assertEqual([one["text"] for one in thread.threads(thread.of(self.config["state_dir"], "api", 199))["f1"]],
                          ["fixed locally: the loop stops after three tries", "read it: f1 fixed locally against 1111111"])
+
+    def told_line(self):
+        with open(os.path.join(self.config["state_dir"], "actions.log")) as log:
+            return [line for line in log.read().splitlines() if " told " in line][-1]
+
+    def test_a_rebase_line_keeps_the_new_head_in_actions_log(self):
+        """Seen on #110: the 90-character worktree path came first and the cut of the summary dropped "the new head"."""
+        where = "/Users/someone/work/" + "x" * 70
+        self.run_once()                                   # the findings first
+        thread.say(self.config["state_dir"], "api", 199, thread.PR_WATCH, thread.YOU, [],
+                   fixmove.WORDS[fixmove.MOVED].format(pr=199, new="7c0d0a9", where=where),
+                   T0 + timedelta(minutes=1), kind=thread.REBASE)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertIn("rebased #199 to 7c0d0a9", self.told_line())
+
+    def test_a_summary_cut_short_ends_at_a_word_with_an_ellipsis(self):
+        self.run_once()                                   # the findings first
+        thread.say(self.config["state_dir"], "api", 199, thread.PR_WATCH, thread.YOU, [], "word " * 40,
+                   T0 + timedelta(minutes=1), kind=thread.REBASE)
+        self.run_once(T0 + timedelta(minutes=2))
+        self.assertRegex(self.told_line(), r"word…")
+        self.assertNotIn("wor…", self.told_line())
 
     def typed_after_pass(self, findings, fixed):
         """What the review is given for a message on f1 said while a pass ran, once that pass's record has these."""

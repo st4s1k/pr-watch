@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A reference repo short pass names only the read files that changed
+- **Fixed** The short pass for a changed reference repo no longer lists every file the review read. On team-repo PR 118
+  it listed about 90 paths with no change, and the session took the list for the change. It now names only the read
+  files that changed since the review's commit.
+
 ## v1.228.1 · 2026-10-21
 
 ### A fix session's worktree on a twin of the old head follows the rebase

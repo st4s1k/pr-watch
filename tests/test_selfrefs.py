@@ -250,6 +250,15 @@ class Pass(Base):
         self.assertEqual(record[myprs.REFS_READ], {"architecture": {ADR: self.second}}, "the file at the new commit")
         self.assertEqual(refs.reads_of(self.config, SESSION), {}, "its reads are gone with the pass")
 
+    def test_the_short_pass_names_only_the_read_files_that_changed(self):
+        record = self.record()
+        record[myprs.REFS_READ] = {"architecture": {ADR: self.first["architecture"], OTHER: self.first["architecture"]}}
+        prwatch.write_json(selfreview.record_path(self.config, "api", 5), record)
+        said, _, _ = self.started()
+        line = [one for one in said.splitlines() if one.startswith("pass: a short pass")][0]
+        self.assertIn(f"-- {ADR}", line)
+        self.assertNotIn(OTHER, line, "a read file with no diff is not the change")
+
     def test_an_edit_of_the_title_since_is_not_swallowed_by_the_short_pass(self):
         out = io.StringIO()
         with mock.patch.object(prwatch, "gh", return_value=self.pr(title="Retry the upload, bounded")), \

@@ -28,6 +28,9 @@ from reviews import records  # noqa: E402
 import passfolder  # noqa: E402
 import permrules  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
+import reviewstop  # noqa: E402
+import selfreview  # noqa: E402
 import shortpass  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -402,6 +405,17 @@ class Held(Base):
         window = {"repo": "api", "pr": 12, "startedAt": "2026-10-20T14:00:00Z", "passEndedAt": "2026-10-20T14:20:00Z"}
         self.assertEqual(self.listed({"pr-watch-api-12": window}).get("windowOpen"), True)
 
+    def test_a_pass_in_line_says_you_have_the_window_open(self):
+        window = {"repo": "api", "pr": 12, "startedAt": "2026-10-20T14:00:00Z", "passEndedAt": "2026-10-20T14:20:00Z"}
+        with mock.patch.object(reviews.sessionend, "busy", return_value=True):
+            self.assertEqual(self.listed({"pr-watch-api-12": window}).get("windowOpen"), "open")
+
+    def test_a_pass_in_line_says_the_review_owes_an_answer(self):
+        window = {"repo": "api", "pr": 12, "startedAt": "2026-10-20T14:00:00Z", "passEndedAt": "2026-10-20T14:20:00Z",
+                  "private": True}
+        with mock.patch.object(reviewstop, "owed", return_value=True):
+            self.assertEqual(self.listed({"pr-watch-api-12": window}).get("windowOpen"), "owes")
+
     def test_a_pass_in_line_names_no_wait_with_no_window_open(self):
         self.assertNotIn("windowOpen", self.listed({}))
 
@@ -429,6 +443,18 @@ class Due(Base):
         self.assertIsNone(checkpass.still_due(self.config, API, dict(entry, checks={"head": "0000000"})))
         checkpass.end(self.config, API, 12, self.read_by_a_pass(), private=False)
         self.assertIsNone(checkpass.still_due(self.config, API, entry), "read already")
+
+    def test_a_review_naming_a_likely_cause_never_skips_the_pass(self):
+        """The maintainer, 2026-10-21 (auth #262): the pass always runs, whatever the review's findings say."""
+        self.look(cards())
+        self.look(cards(failing=[check()]))
+        path = selfreview.record_path(self.config, "api", 12)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        prwatch.write_json(path, {"repo": "api", "pr": 12, "head": HEAD, "reviewedAt": "2026-10-20T14:00:00Z", "findings": [
+            {"id": "f1", "file": "a.py", "line": 1, "problem": "likely cause: the failing test", "fix": "f",
+             "since": "new", "mark": ""}]})
+        entry = {"pr": 12, "checks": {"head": HEAD[:7], "names": ["test"]}}
+        self.assertEqual(checkpass.still_due(self.config, API, entry), "")
 
     def test_your_pr_s_new_failure_on_the_same_head_is_read_again(self):
         """Item: "A red required check on your PR is yours to fix": once a pass read attempt 1, attempt 3's failure is

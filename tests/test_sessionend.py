@@ -20,6 +20,8 @@ from health import api as health  # noqa: E402
 import jobwait  # noqa: E402
 import mine  # noqa: E402
 import prwatch  # noqa: E402
+from reviews import api as reviews  # noqa: E402
+from reviews import sessionend as ends  # noqa: E402
 from reviews import jobwait as job_wait  # noqa: E402
 import reviewstop  # noqa: E402
 import selfreview  # noqa: E402
@@ -209,6 +211,75 @@ class Kept(Finished):
         self.server.windows.clear()
         self.assertEqual(self.turn(), ["api PR 215: private review session ended: its window was closed "
                                        "(tmux pr-watch-api-215)"])
+
+
+CLOSED_FOR_PASS = ("api PR 215: private review window closed: a failing-check pass waits (nothing asked) "
+                   "(tmux pr-watch-api-215)")
+
+
+class ShortPassWaits(Finished):
+    """A failing-check pass of api #215 waits in line: the window of its PR, finished with one finding open, closes at
+    the next turn unless someone uses it or it owes your session something."""
+
+    def setUp(self):
+        super().setUp()
+        prwatch.write_json(background.home(self.config, "queue.json"),
+                           [{"repo": "api", "pr": 215, "why": "auto", "at": STARTED, "checks": {"head": "abc1234"}}])
+        self.review("")                                   # one finding open: "nothing to answer" does not close it
+
+    def say(self, sender, text, at):
+        to = thread.REVIEW if sender == thread.YOU else thread.YOU
+        thread.say(self.state, "api", 215, sender, to, ["f1"], text, prwatch.parse_stamp(at))
+
+    def test_an_idle_window_closes_at_the_next_turn_when_a_failing_check_pass_of_its_pr_waits(self):
+        self.assertEqual(self.turn(), ["api PR 215: private review finished", CLOSED_FOR_PASS])
+        self.assertEqual((self.windows, self.sessions()), (set(), {}))
+        self.assertIsNone(self.card()["ended"], "it did not end for nothing to answer")
+
+    def test_others_prs_idle_window_closes_too(self):
+        records = self.sessions()
+        records[NAME].pop("private")
+        self.sessions(records)
+        self.assertEqual(self.turn(), ["api PR 215: background review finished",
+                                       CLOSED_FOR_PASS.replace("private", "background")])
+
+    def test_a_window_someone_has_open_holds_it(self):
+        self.server.windows[NAME]["clients"] = 1
+        self.assertEqual(self.turn(), [STAYS])
+        self.assertEqual(self.windows, {NAME})
+
+    def test_a_window_that_owes_your_session_an_answer_holds_it(self):
+        with mock.patch.object(reviewstop, "owed", return_value=True):
+            self.assertEqual(self.turn(), [STAYS])
+        self.assertEqual(self.windows, {NAME})
+
+    def test_a_message_of_your_session_since_its_pass_ended_holds_it(self):
+        self.say(thread.YOU, "why?", "2026-10-04T10:00:30Z")
+        self.say(thread.REVIEW, "because", "2026-10-04T10:00:40Z")
+        self.assertEqual(self.turn(), [STAYS])
+        self.assertEqual(self.windows, {NAME})
+
+    def test_with_no_short_pass_waiting_the_window_keeps_its_30_min(self):
+        prwatch.write_json(background.home(self.config, "queue.json"), [])
+        self.assertEqual(self.turn(), [STAYS])
+        self.assertEqual(self.windows, {NAME})
+
+    def test_a_window_waits_only_for_a_short_pass_of_another_kind(self):
+        """behind(): a failing-check pass's own window does not close for a failing-check pass; a review's, or a conflict
+        pass's, does; another PR's pass is none of its business."""
+        waiting = {"api#215": [{"repo": "api", "pr": 215, "checks": {"head": "abc1234"}}]}
+        behind = lambda record: ends.behind(record, waiting)  # noqa: E731
+        self.assertEqual(behind({"repo": "api", "pr": 215, "checks": {"head": "x"}}), "")
+        self.assertEqual(behind({"repo": "api", "pr": 215, "conflict": {"files": ["a"]}}), "failing-check pass")
+        self.assertEqual(behind({"repo": "api", "pr": 215}), "failing-check pass")
+        self.assertEqual(behind({"repo": "api", "pr": 216}), "")
+
+    def test_the_pass_starts_after_the_close(self):
+        self.turn()
+        entry = {"repo": "api", "pr": 215, "checks": {"head": "abc1234"}}
+        sessions = background.load(background.home(self.config, "sessions.json"), {})
+        reopened = background.load(background.home(self.config, "reopened.json"), {})
+        self.assertIsNone(reviews.window_of(sessions, reopened, entry))
 
 
 if __name__ == "__main__":

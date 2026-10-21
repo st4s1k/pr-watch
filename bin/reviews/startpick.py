@@ -13,7 +13,7 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.files import locked, write_json  # noqa: E402
 from core.log import one_line  # noqa: E402
-from reviews import queueorder, ready, records, switchoff  # noqa: E402
+from reviews import queueorder, ready, records, sessionend, switchoff  # noqa: E402
 from reviews.top import Said, Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
 
@@ -46,19 +46,16 @@ def take_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int]
                         or shortpasses.kind(entry) or top.full_review(entry))]   # a short pass's own check, or due()
         if pick and asks:
             claims = top.live_claims(config, now)
-            windows = {name: shortpasses.kind(record)    # each open window: its pass's short kind, None for a review
-                       for name, record in records.load(records.home(config, "sessions.json"), {}).items()}
-            windows.update(dict.fromkeys(records.load(records.home(config, "reopened.json"), {})))
+            sessions = records.load(records.home(config, "sessions.json"), {})
+            reopened = records.load(records.home(config, "reopened.json"), {})
             for entry in queueorder.in_order(top, entries, config, now):
                 key = top.pr_key(entry["repo"], entry["pr"])   # a PR whose own start failed is in skip too
                 if entry["repo"] in skip or key in skip or top.queue_of(entry) in full or key in runs \
                         or (by_name[entry["repo"]].get("folder") in folders and not shortpasses.kind(entry)):
                     continue
-                if shortpasses.kind(entry) and any(windows.get(name, shortpasses.kind(entry)) != shortpasses.kind(entry)
-                                                   for name in (records.session_name(entry["repo"], entry["pr"]),
-                                                                records.reopened_name(entry["repo"], entry["pr"]))):
-                    kind = shortpasses.module(entry)      # another pass's window, open for questions: after it closes,
-                    if kind.still_due(config, by_name[entry["repo"]], entry) is None:   # unless its work is done now
+                if shortpasses.kind(entry) and sessionend.window_of(sessions, reopened, entry):
+                    kind = shortpasses.module(entry)      # a window still up (idle ones closed at this turn, close_why())
+                    if kind.still_due(config, by_name[entry["repo"]], entry) is None:   # waits for it, unless its work is done
                         entries.remove(entry)
                         said.append((f"{entry['repo']} PR {entry['pr']}: {kind.NOUN} not started: {kind.GONE}", None))
                     continue

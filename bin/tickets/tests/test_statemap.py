@@ -1,0 +1,128 @@
+"""The state map's data (statemap.py, GET /api/map): the rows done, the state now, the way to go with who takes each
+step, from a PR's kept states and its ticket's step. A temporary state folder with the kept moves written through the
+door; seconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+sys.path.insert(0, os.path.join(REPO, "tests"))
+from core import statemachine  # noqa: E402
+from kit import Kit  # noqa: E402
+from tickets import api, prkeep, prstates, states, statemap  # noqa: E402
+from tickets.tests.startfixtures import FakeActs  # noqa: E402
+
+KEY = "api#109"
+
+
+class Map(unittest.TestCase):
+
+    def kit(self, **config):
+        kit = Kit(config=config)
+        self.addCleanup(kit.close)
+        self.state = kit.state_dir
+        return kit
+
+    def pr(self, *moves, ticket=None, key=KEY):
+        """Each move (state, time, why) kept by the check."""
+        for state, at, *why in moves:
+            statemachine.move(self.state, prkeep.path(self.state), prstates.PR, key, state, "check", why=(why or [""])[0],
+                              at=at, extra={"ticket": ticket})
+
+    def step(self, *moves, ticket="ABC-1"):
+        for state, at in moves:
+            statemachine.move(self.state, states.path(self.state), states.STEP, ticket, state, "session", at=at)
+
+    def test_a_merged_prs_to_go_is_empty(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Waits for GitHub", "2026-10-22T09:10:00Z"),
+                ("Merging", "2026-10-22T09:20:00Z"), ("Merged", "2026-10-22T09:30:00Z", "merged by kim"))
+        status, got = statemap.answer(kit, self.state, "api", "109")
+        self.assertEqual((status, got["toGo"], got["now"]), (200, [], None))
+        self.assertEqual([row["state"] for row in got["done"]], ["In review", "Waits for GitHub", "Merging", "Merged"])
+
+    def test_a_pr_with_no_ticket_has_no_ticket_rows(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"))
+        got = statemap.answer(kit, self.state, "api", "109")[1]
+        self.assertEqual((got["ticket"], got["story"], got["prs"], got["done"]), (None, None, [KEY], []))
+        self.assertEqual([row["state"] for row in got["toGo"]], ["Waits for GitHub", "Merging", "Merged"])
+        self.assertNotIn("finishing", [row["state"] for row in got["toGo"]])
+        self.assertEqual(got["keptFrom"], "2026-10-22T09:00:00Z")
+
+    def test_a_state_reached_three_times_is_one_row_with_count_3(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Fixing", "2026-10-22T09:01:00Z"), ("Staged", "2026-10-22T09:02:00Z"),
+                ("Pushing", "2026-10-22T09:03:00Z"), ("In review", "2026-10-22T09:04:00Z"),
+                ("Fixing", "2026-10-22T09:05:00Z"), ("Staged", "2026-10-22T09:06:00Z"), ("Pushing", "2026-10-22T09:07:00Z"),
+                ("In review", "2026-10-22T09:08:00Z"), ("Fixing", "2026-10-22T09:09:00Z", "a comment"),
+                ("Waits for GitHub", "2026-10-22T09:10:00Z", "nothing open"))
+        got = statemap.answer(kit, self.state, "api", "109")[1]
+        fixing = next(row for row in got["done"] if row["state"] == "Fixing")
+        self.assertEqual((fixing["count"], fixing["first"], fixing["last"], fixing["why"], fixing["by"]),
+                         (3, "2026-10-22T09:01:00Z", "2026-10-22T09:09:00Z", "a comment", "check"))
+        self.assertEqual([row["state"] for row in got["done"]], ["In review", "Fixing", "Staged", "Pushing"])
+        self.assertEqual((got["now"]["state"], got["now"]["since"], got["now"]["words"], got["now"]["running"]),
+                         ("Waits for GitHub", "2026-10-22T09:10:00Z", "nothing open", False))
+
+    def test_auto_merge_off_says_you_for_merging_and_on_says_auto_merge(self):
+        for config, who in [({}, "you"), ({"auto_merge": {"on": True}}, "Auto-merge")]:
+            kit = self.kit(**config)
+            self.pr(("Waits for GitHub", "2026-10-22T09:00:00Z"))
+            got = statemap.answer(kit, self.state, "api", "109")[1]
+            self.assertEqual([(row["state"], row["who"]) for row in got["toGo"] if row["state"] == "Merging"],
+                             [("Merging", who)])
+
+    def test_a_running_state_is_running_and_the_pushing_switch_names_auto_push(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Fixing", "2026-10-22T09:01:00Z"))
+        got = statemap.answer(kit, self.state, "api", "109")[1]
+        self.assertTrue(got["now"]["running"])
+        self.assertEqual({row["state"]: row["who"] for row in got["toGo"]}["Pushing"], "Auto-push")
+
+    def test_a_ticket_adds_its_steps_and_the_finish_still_to_go(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ticket="ABC-1")
+        self.step(("read", "2026-10-22T07:00:00Z"), ("plan", "2026-10-22T07:10:00Z"), ("planned", "2026-10-22T07:20:00Z"),
+                  ("build", "2026-10-22T07:30:00Z"), ("test", "2026-10-22T08:00:00Z"), ("pr", "2026-10-22T08:30:00Z"))
+        got = statemap.answer(kit, self.state, "api", "109")[1]
+        self.assertEqual((got["ticket"], got["prs"]), ("ABC-1", [KEY]))
+        self.assertEqual([row["state"] for row in got["done"] if row["table"] == "step"],
+                         ["read", "plan", "planned", "build", "test", "pr"])
+        self.assertEqual([row["state"] for row in got["toGo"]][-3:], ["Merged", "finishing", "done"])
+        self.assertEqual(got["keptFrom"], "2026-10-22T07:00:00Z")
+
+    def test_a_merged_pr_whose_ticket_finishes_is_now_finishing(self):
+        kit = self.kit()
+        self.pr(("Merging", "2026-10-22T09:00:00Z"), ("Merged", "2026-10-22T09:05:00Z"), ticket="ABC-1")
+        self.step(("pr", "2026-10-22T08:30:00Z"), ("finishing", "2026-10-22T09:06:00Z"))
+        got = statemap.answer(kit, self.state, "api", "109")[1]
+        self.assertEqual((got["now"]["state"], got["now"]["label"], got["now"]["running"]), ("finishing", "Finishing", True))
+        self.assertEqual([row["state"] for row in got["toGo"]], ["done"])
+        self.assertNotIn("finishing", [row["state"] for row in got["done"]])
+
+    def test_a_pr_with_other_prs_of_its_ticket_names_them(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ticket="ABC-1")
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ticket="ABC-1", key="web#7")
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ticket="ABC-2", key="web#8")
+        self.assertEqual(statemap.answer(kit, self.state, "api", "109")[1]["prs"], [KEY, "web#7"])
+
+    def test_no_states_kept_is_a_404(self):
+        kit = self.kit()
+        self.assertEqual(statemap.answer(kit, self.state, "api", "109"),
+                         (404, {"ok": False, "message": "No states kept for api#109"}))
+
+    def test_the_route_answers_through_tickets_routes(self):
+        kit = self.kit().plug(api)
+        self.pr(("In review", "2026-10-22T09:00:00Z"))
+        table = api.routes(kit, lambda config: {}, FakeActs())
+        status, got = table["GET", statemap.MAP]({"repo": ["api"], "number": ["109"]}, self.state)
+        self.assertEqual((status, got["pr"], got["now"]["state"]), (200, KEY, "In review"))
+        self.assertEqual(statemap.MAP, "/api/map")
+
+
+if __name__ == "__main__":
+    unittest.main()

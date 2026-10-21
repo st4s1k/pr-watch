@@ -41,6 +41,7 @@ import solveconflict  # noqa: E402
 import ticketfacts  # noqa: E402
 from settle import api as settle  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 from waits import api as waits  # noqa: E402
 
 
@@ -100,6 +101,7 @@ def cards(config, repos, sessions, past):
     bin/teamcomments/, read by the check), Merge's line while it is on ("merge": bin/automerge/, its facts
     bin/mergefacts.py), its story's wait mark ("wait": bin/waitmark.py) and the changes the ticket's session handed its
     fix session ("handed": bin/handed/), and who a Solve gave its conflict ("solve": bin/solveconflict.py).
+    Each card's state is kept for the state map (bin/tickets/prkeep.py).
     past(repo name, number): the card's closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
     GitHub."""
     found, hands = [], hands_over(config, sessions["active"])
@@ -164,6 +166,7 @@ def cards(config, repos, sessions, past):
                               handed=handed_now,
                               solve=solve,
                               live=live))
+    tickets.keep_pr_states(config["state_dir"], found, {repo["name"]: repo.get("fetchedAt") for repo in repos})
     ownerclash.report_cards(prwatch.HOST, config, clashes, [repo["name"] for repo in repos])
     return found
 

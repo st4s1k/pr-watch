@@ -1,7 +1,7 @@
 """A ticket's states, the tables of step 1 of the ticket state machine (core/statemachine.py): SESSION, the story's
 session (starting, running, stopped, ended), and STEP, each ticket's step (read to done, with the ones PR Watch's code
-sets: finishing, left, over). The kept state of both is <state_dir>/tickets/states.json, with a version per key. Step 2:
-decide() takes the session's step words and asks through the table (a word with no row is refused with one line,
+sets: finishing, left, over). The kept state of both is <state_dir>/tickets/states.json, with a version per key and
+the last moves of each (statemachine.MOVES). Step 2: decide() takes the session's step words and asks through the table (a word with no row is refused with one line,
 Refused, and logged "refused"); every other move is log-only: seen() keeps a state and logs the move to
 state-machine.log; a move the table has no row for is logged "would refuse" and kept. shadow.py reads the states from
 today's files (starts.json, session.json, finish.json, claims.json)."""

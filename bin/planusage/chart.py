@@ -4,7 +4,7 @@ is in % of the week used; its lines are the budget line, the go-on line (the res
 and the zig-zag from now at PR Watch's usual pace (zigzag.py), with where the week runs out and where the budget line
 catches up with the use if nothing more is used. The words under it are said here, in the page's words (writing-std)."""
 import sys
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from planusage import limits, share, times, words, zigzag  # noqa: E402
@@ -20,7 +20,7 @@ class Week:
 
     def __init__(self, usage, found, now, one):
         self.reset, self.budget, self.resume = times.moment(found["week_reset"]), usage["week"], bool(usage.get("resume"))
-        self.start, self.now, self.one = self.reset - WEEK, now, one
+        self.start, self.one = self.reset - WEEK, one
         self.gap = usage.get("gap") or limits.default_gap(self.budget)
         self.free = 100 - FREE_HOURS * zigzag.HOUR
 
@@ -93,7 +93,7 @@ def ticks_of_week(week):
     return found
 
 
-def ticks_of_day(start):
+def ticks_of_day():
     """The hours as the row under the day names them, every 3 hours: [{"x", "label"}] across 0 to 100."""
     return [{"x": round(hour / 24 * 100, 3), "label": f"{hour:02d}"} for hour in range(0, 24, 3)]
 
@@ -114,7 +114,7 @@ def view(name, week, series, zig, marks, texts, window, xticks):
              "resume": scaled(week.curve(week.go_on), low, high) if week.resume else None,
              "zig": scaled(zig["path"], low, high) if zig else None}
     shown = [y for part in lines.values() if part for _, y in part]
-    low_y = 0 if name == "Week" else min([y for _, y in lines["used"]] or [0])
+    low_y = 0 if name == "Week" else min(shown)
     top = max(shown + [week.budget if name == "Week" else 0])
     step = next(n for n in (1, 2, 5, 10, 20, 50) if (top - low_y) / n <= 4)
     bottom = int(low_y // step * step)                 # the ticks are whole steps: 0, 5, 10
@@ -132,14 +132,14 @@ def build(usage, found, points, now, use, one, minutes, running, held):
     limits.settings(); found: the plan's reading; points: [(stamp, % of the week used)] (series.py); use: now;
     one: % of the week of one more pass; minutes: how long one takes, or None; running: what the running ones still cost;
     held: waiting now."""
-    if usage.get("week") is None or not found.get("week_reset") or len(points) < 2:
-        return None
+    if usage.get("week") is None or not found.get("week_reset") or len(points) < 2 or times.moment(found["week_reset"]) <= now:
+        return None                                    # a reset past (a failed read still counts the old week): no chart
     week = Week(usage, found, now, one)
     series = [(week.x(times.moment(stamp)), y) for stamp, y in points] + [(week.x(now), use)]
     here, rate = series[-1], zigzag.usual_pace(series)
     fits = use + running + one <= week.line(here[0])
     zig = zigzag.zigzag(here, rate, week.pause, week.go_on, week.budget, week.free,
-                        held or (use + running > week.pause(here[0]) and here[0] < week.free)) if rate else None
+                        held or (use + running > week.pause(here[0]) and here[0] < week.free), not week.resume) if rate else None
     caught = next((x for x, _ in week.curve(week.line) if x > here[0] and week.line(x) >= use), None) \
         if use > week.line(here[0]) else None
     out = zig["out"] if zig else None
@@ -154,9 +154,10 @@ def build(usage, found, points, now, use, one, minutes, running, held):
         if out else []
     catch_text = [f"catches up · {marks['catch']['time']} · if PR Watch uses nothing more"] if marks["catch"] else []
     day_text = [f"At its usual pace: passes pause about {said[0]}, wait {said[1]}, go on about {said[2]}." if all(said)
+                else f"At its usual pace: passes keep to the budget line from about {said[0]}." if said[0] and not week.resume
                 else "At its usual pace: no pause today."] if zig else []
     room = [] if week.resume else [f"next pass {'fits' if fits else 'does not fit'} · about {words.percent(one)} %"
                                    + (f" · {round(minutes)} min" if minutes else "")
                                    + f" · {'under' if fits else 'over'} the budget line"]
     return {"week": view("Week", week, series, zig, marks, out_text + catch_text, (0, 100), ticks_of_week(week)),
-            "day": view("Day", week, series, zig, marks, day_text + room, window, ticks_of_day(midnight))}
+            "day": view("Day", week, series, zig, marks, day_text + room, window, ticks_of_day())}

@@ -16,6 +16,7 @@ from reviews.top import Top  # noqa: E402
 
 FILE = "usageheld.json"
 PROMPT = "Use the pr-review skill on {repo} PR {number}"   # what a session of yours is told to run for a held pass
+PRIVATE_PROMPT = "Use the pr-review skill in private mode on my own PR {repo} PR {number}"   # ... for your own PR's private review
 
 
 def check(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[str, Any],
@@ -25,7 +26,7 @@ def check(top: Top, config: Dict[str, Any], repo: Dict[str, Any], entry: Dict[st
     kind = top.pass_kind(config, repo["name"], number, entry,
                          top.private_kind(top.private_review(config, repo["name"], number), entry))
     found = top.usage_held(config, kind, now)
-    keep(config, top.pr_key(repo["name"], number), found)
+    keep(config, top.pr_key(repo["name"], number), found and dict(found, private=bool(entry.get("private"))))
     return found
 
 
@@ -46,4 +47,6 @@ def of(config: Dict[str, Any], key: str, now: datetime) -> Dict[str, Any]:
     if not found or found["until"] <= now.strftime(clock.STAMP):
         return {}
     repo, _, number = key.partition("#")
-    return {"usageWait": dict(found, prompt=PROMPT.format(repo=repo, number=number))}
+    prompt = PRIVATE_PROMPT if found.get("private") else PROMPT
+    return {"usageWait": dict({name: value for name, value in found.items() if name != "private"},
+                              prompt=prompt.format(repo=repo, number=number))}

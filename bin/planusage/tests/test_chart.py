@@ -59,7 +59,17 @@ class Views(unittest.TestCase):
         self.assertTrue(week["out"], "at 2 % an hour it reaches the budget")
         [text] = [text for text in week["texts"] if text.startswith("runs out")]
         self.assertIn("at its usual pace, 2 % an hour", text)
-        self.assertRegex(text, r"passes run (about \d+ h|under 1 h), then wait (about \d+ h|under 1 h)")
+        self.assertNotIn("then wait", text, "the resume row off: it rides the budget line, no turns")
+        self.assertLess(len(week["rings"]), 3, "no pause and go-on every few minutes along the line")
+        [text] = [text for text in build(dict(resume=True, gap=1.0))["week"]["texts"] if text.startswith("runs out")]
+        self.assertRegex(text, r"passes run (about \d+ h|under 1 h), then wait about \d+ h", "with a gap, a run and a wait")
+
+    def test_a_reset_that_has_passed_draws_no_chart_and_the_day_covers_every_line(self):
+        past = chart.build(dict(week=20, resume=False, gap=None), {"week_reset": "2026-10-06T09:00:00+00:00"}, points(), NOW,
+                           8.0, 0.2, None, 0, False)
+        self.assertIsNone(past, "a failed read still shows the week that ended")
+        held = build(dict(resume=True, gap=1.0), rate=2.0)["day"]
+        self.assertLessEqual(held["ymin"], min(y for line in (held["used"], held["resume"], held["budget"]) for _, y in line))
 
     def test_the_resume_row_on_draws_its_line_under_the_budget(self):
         week = build(dict(resume=True, gap=1.0))["week"]
@@ -82,8 +92,10 @@ class Views(unittest.TestCase):
                          ("Day", ["00", "03", "06", "09", "12", "15", "18", "21"]))
         self.assertTrue(all(0 <= x <= 100 for line in (day["budget"], day["used"]) for x, _ in line))
         self.assertEqual(day["now"][0], round(((NOW.astimezone() - NOW.astimezone().replace(hour=0, minute=0, second=0)).total_seconds() / 86400) * 100, 3))
-        said = [text for text in day["texts"] if text.startswith("At its usual pace")]
-        self.assertTrue(said and ("passes pause about" in said[0] or "no pause today" in said[0]), said)
+        [said] = [text for text in day["texts"] if text.startswith("At its usual pace")]
+        self.assertRegex(said, r"^At its usual pace: passes keep to the budget line from about \d\d:\d\d\.$")
+        [turn] = [text for text in build(dict(resume=True, gap=1.0))["day"]["texts"] if text.startswith("At its usual pace")]
+        self.assertRegex(turn, r"passes pause about .*, wait about \d+ h, go on about ")
 
     def test_with_the_resume_row_off_the_day_says_whether_the_next_pass_fits(self):
         day = build()["day"]

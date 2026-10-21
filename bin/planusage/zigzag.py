@@ -27,11 +27,12 @@ def usual_pace(points):
     return median([rate for rate in rates if rate > IN_USE])
 
 
-def zigzag(now, rate, pause, go_on, budget, free_from, held):
+def zigzag(now, rate, pause, go_on, budget, free_from, held, rides=False):
     """The path from `now` (x, y), as [(x, y)] of its turns, with "out" (x where it reaches `budget`, or None), "meets"
     (x where it first reaches the pause line), "back" (the first point where a wait ends) and "turns" ([(kind, x)] of
     each "pause" and "go on", in order). rate: % of the week an hour; pause(x), go_on(x): the lines, go_on under or on
-    pause; free_from: x from where nothing holds; held: waiting now."""
+    pause; free_from: x from where nothing holds; held: waiting now; rides: no go-on line of its own (the resume row
+    off): once on the pause line it follows it, no turns."""
     k = rate / HOUR                                    # % used per % of time
     x, y = now
     path, found = [(x, y)], {"out": None, "meets": None, "back": None, "turns": []}
@@ -39,6 +40,14 @@ def zigzag(now, rate, pause, go_on, budget, free_from, held):
         x = min(100.0, x + STEP)
         if x >= free_from:
             held = False
+        if held and rides:
+            if pause(x) >= y - ON:                     # on the line, or flat until it rises to the use
+                if y < pause(x) - ON or not found["back"] and path[-1][1] == y and path[-1][0] < x - STEP:
+                    found["back"] = found["back"] or (x, y)
+                y = pause(x)
+                if round(x / STEP) % 10 == 0:
+                    path.append((x, y))
+            continue
         if held:
             if y <= go_on(x) + ON:
                 held = False

@@ -3725,6 +3725,28 @@ class Components(ReadOnly):
                                  f" [...{state}.querySelectorAll('.mosettled .mosec, .mosettled .mostate')].map(e => e.textContent)]"),
                          ["Settled · 1 finding, 1 change", ["Finding", "not relevant", "Change handed to the session", "pushed"]])
 
+    def test_an_opened_handed_conflict_wraps_in_its_card_and_lists_its_files_as_names_in_a_fold(self):
+        """Bug: "An opened item on a My PRs card wraps inside its column, and a handed conflict lists its files as
+        names in a fold, not 20 full paths" (2026-10-20, #109): a 200-character path ran over the page's next
+        column. At 1440 and 390 px the opened text's right edge stays inside the card; a hand with 20 conflict
+        files shows "conflicts in 20 files" and 20 names (the path on hover) in a fold, the command on its own
+        line with short shas."""
+        for width in (1440, 390):
+            page = self.page("/gallery?only=mineopen", "document.querySelectorAll('.gstate').length > 0", width=width, height=900)
+            state = "document.querySelector('.gstate[data-state=\"a handed conflict\"]')"
+            page.js(f"{state}.querySelector('.moitem .moopen').click(); 0")
+            page.js(f"{state}.querySelector('.mohfiles').open = true; 0")
+            self.assertEqual(page.js(f"{state}.querySelector('.mohfiles > summary').textContent"), "conflicts in 20 files")
+            self.assertEqual(page.js(f"[...{state}.querySelectorAll('.mohfiles li')].length"), 20)
+            self.assertEqual(page.js(f"{state}.querySelector('.mohfiles li').textContent"), "RetentionJob.java")
+            self.assertGreater(page.js(f"{state}.querySelector('.mohfiles li').title.length"), 150, "the path on hover")
+            self.assertEqual(page.js(f"{state}.querySelector('.mohrun').textContent"),
+                             "git rebase --onto ddc1e2e bf90760")
+            self.assertEqual(page.js(f"{state}.querySelector('.mohrun').title.includes('ddc1e2e0f5a1b2c3d4e5f60718293a4b5c6d7e8f')"), True)
+            self.assertTrue(page.js(f"(c => [...c.querySelectorAll('.mobody *')].every(e => e.getBoundingClientRect().right <= c.getBoundingClientRect().right + 0.5))"
+                                    f"({state}.querySelector('.minecard'))"), f"nothing past the card at {width} px")
+            self.assertEqual(page.errors(), [])
+
     def test_an_opened_row_shows_the_item_in_full_its_owner_its_replies_its_row_and_its_fix(self):
         """Item: "My PRs' opened card says whose move it is", part 3 (specs/mycard-owners.md). A row opens under itself
         on a click, or on Enter (its caret is a button with aria-expanded): what is wrong in full, its owner line, the

@@ -52,6 +52,20 @@ more of its kind fits under the budget line. On: passes stop at the budget line 
 the resume line, the gap below the budget line, with no pass cost counted. The default gap is what the line climbs in about
 8 hours. Keys `usage.resume`, default `false`, and `usage.gap`, default the budget's.
 
+### The chart
+
+With a week budget set and a pace to read, the tab draws PR Watch's use of the week. A dropdown picks **Week** or **Day**
+(this Mac's midnight to midnight). The dashed amber line is the budget, with "budget" on it; with the resume row on, a
+dashed green line under it is the go-on line. The green line is PR Watch's use so far, kept every 15 minutes, with a dot
+and "now 6 %". The dotted line goes on from now at PR Watch's usual pace, the median of its 15-minute steps with use: it
+climbs to the budget line, waits for the go-on line, and climbs again, with a ring where passes pause and go on. The
+red dashed line is where it reaches the whole budget, with its time on top: "runs out · at its usual pace, 0.3 % an hour:
+passes run about 3 h, then wait about 8 h". A thin grey dashed line goes from now across to where the budget line catches
+up with the use, if PR Watch uses nothing more; it is left out after the run-out. Times that would touch go on two
+rows. The Day view says the next turn ("At its usual pace: passes pause about 05:00, wait about 8 h, go on about Wed
+13:20") and, with the resume row off, whether the next pass fits ("next pass fits · about 0.2 % · 12 min · under the budget
+line").
+
 ### A held pass
 
 A queued review a limit holds stays in line. Its card says which limit and until when ("Waits: week budget · Tue 23:30"),

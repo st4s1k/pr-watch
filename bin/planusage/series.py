@@ -11,6 +11,11 @@ FILE = os.path.join("usage", "series.json")
 EVERY = 15 * 60                                        # seconds between two points
 
 
+def read(state_dir):
+    """The week's points, [(stamp, % of the week PR Watch used)] in order."""
+    return [(stamp, used) for stamp, used in files.read_json(os.path.join(state_dir, FILE)).get("points", [])]
+
+
 def keep(config, state_dir, at):
     """The check hook: adds the point for `at` (a stamp) when the read is on, a reading and the units a % costs are
     known, and the last point is 15 minutes old; drops the points of weeks gone."""

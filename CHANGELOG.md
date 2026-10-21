@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Jib's Docker login lookups in sessions stay off Docker Desktop
+
+- **Added** Sessions PR Watch starts no longer make macOS ask "tmux would like to access data from other apps" when
+  Jib builds an image. Each session's `PATH` starts with a stand-in `docker-credential-desktop` that passes the
+  lookup to `docker-credential-osxkeychain`. Saved logins keep working.
+- **Changed** Jib reads `~/.docker/config.json` whatever `DOCKER_CONFIG` says, so the session's own Docker config
+  was not enough. `~/.docker` is never changed.
+
 ## v1.230.0 · 2026-10-22
 
 ### Read GitHub reads 4 repos at once, one query per repo

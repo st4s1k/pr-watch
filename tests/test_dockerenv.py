@@ -90,6 +90,80 @@ class DockerConfig(unittest.TestCase):
         self.assertNotIn("credsStore", self.written())
 
 
+class StandInHelper(unittest.TestCase):
+    """Jib reads ~/.docker/config.json whatever DOCKER_CONFIG says and runs docker-credential-desktop from the PATH:
+    a session's PATH starts with a folder holding a stand-in of that name, which forwards to osxkeychain."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="pr-watch-standin-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.home, self.state = os.path.join(self.tmp, "home"), os.path.join(self.tmp, "state")
+        self.real = os.path.join(self.tmp, "real")
+        os.makedirs(self.real)
+
+    def config(self, content):
+        os.makedirs(os.path.join(self.home, ".docker"))
+        with open(os.path.join(self.home, ".docker", "config.json"), "w") as out:
+            json.dump(content, out)
+
+    def keychain(self):
+        """A fake docker-credential-osxkeychain that prints its args and stdin, and exits 3."""
+        path = os.path.join(self.real, "docker-credential-osxkeychain")
+        with open(path, "w") as out:
+            out.write('#!/bin/sh\necho "args:$*"\ncat\nexit 3\n')
+        os.chmod(path, 0o755)
+
+    def run_helper(self, folder, *args, stdin=""):
+        import subprocess
+        env = {"PATH": f"{folder}:{self.real}:/usr/bin:/bin"}
+        return subprocess.run([os.path.join(folder, "docker-credential-desktop"), *args], input=stdin, env=env,
+                              capture_output=True, text=True)
+
+    def folder(self):
+        return dockerenv.stand_in_folder(self.state, {}, self.home)
+
+    def test_the_stand_in_forwards_args_stdin_and_exit_code_to_osxkeychain(self):
+        self.config({"credsStore": "desktop"})
+        self.keychain()
+        folder = self.folder()
+        self.assertEqual(folder, os.path.join(self.state, "docker-bin"))
+        done = self.run_helper(folder, "get", stdin="ghcr.io")
+        self.assertEqual((done.stdout, done.returncode), ("args:get\nghcr.io", 3))
+
+    def test_credHelpers_names_get_a_stand_in_and_osxkeychain_never(self):
+        self.config({"credHelpers": {"a.io": "desktop", "b.io": "osxkeychain", "c.io": "ecr-login"}})
+        folder = self.folder()
+        self.assertEqual(os.listdir(folder), ["docker-credential-desktop"])
+
+    def test_without_osxkeychain_get_finds_nothing_and_list_is_empty(self):
+        self.config({"credsStore": "desktop"})
+        folder = self.folder()
+        got = self.run_helper(folder, "get", stdin="ghcr.io")
+        self.assertEqual((got.stdout.strip(), got.returncode), ("credentials not found in native keychain", 1))
+        listed = self.run_helper(folder, "list")
+        self.assertEqual((listed.stdout.strip(), listed.returncode), ("{}", 0))
+        self.assertEqual(self.run_helper(folder, "store", stdin="{}").returncode, 0)
+        self.assertEqual(self.run_helper(folder, "erase", stdin="x").returncode, 0)
+
+    def test_no_docker_folder_or_no_such_helper_gives_no_folder(self):
+        self.assertEqual(self.folder(), "")
+        self.config({"credsStore": "ecr-login"})
+        self.assertEqual(self.folder(), "")
+        self.assertFalse(os.path.exists(self.state))
+
+    def test_the_session_path_starts_with_the_stand_in_folder(self):
+        from unittest import mock
+        from reviews import launch
+        self.config({"credsStore": "desktop"})
+        top = mock.Mock()
+        top.gh_path.return_value = "/g/gh"
+        with mock.patch.dict(os.environ, {"HOME": self.home, "PATH": "/w/one"}, clear=True):
+            folders = launch.pane_path(top, "/c/claude", self.state).split(":")
+            plain = launch.pane_path(top, "/c/claude").split(":")
+        self.assertEqual(folders[0], os.path.join(self.state, "docker-bin"))
+        self.assertEqual(folders[1:], plain)
+
+
 if __name__ == "__main__":
     unittest.main()
 

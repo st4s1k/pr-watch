@@ -47,6 +47,11 @@ RULES = ("You are the review of {repo} #{pr}: answer questions about your findin
          "{repo} {pr} (what to read, and the findings file to write as a private review does), then {reads} end {repo} "
          "{pr}: your reading is that head's review, its result goes to that session, and the private review queued for "
          "that head leaves the queue.")
+CLOSED_RULES = ("You are the review of {repo} #{pr}: answer questions about your findings and what was done about "
+                "them; change nothing in the repo. Nobody reads this window: never ask in it; the reply is yours to run, "
+                "now, in this turn: {reply} {repo} {pr} <id> \"<what you say>\" (several: f1,f3); pr-watch brings it to "
+                "that session. Those findings are closed: answer with the reply only, no mark, no settle.")
+CLOSED = "(already closed by the pass at {head}: answer with the reply only, no mark, no settle)"
 BRINGS = ("pr-watch brings {count} from {who}, the Claude session on the branch of {repo} #{pr}:\n\n{messages}\n\n"
           "{rules}")
 NOT_SENT = "typed into its window but not sent: Open terminal and press Enter"   # the card's words, as NOBODY's
@@ -60,14 +65,29 @@ def command(script):
     return " ".join(background.spelled(os.path.join(HERE, script))[:1])
 
 
+def closed_by(config, repo_name, number, message):
+    """The head of the pass that closed every finding a message names (all in its record's "fixed", none in its
+    "findings"), else ""."""
+    ids, review = message.get("ids") or [], selfreview.read(config, repo_name, number) or {}
+    fixed, open_ = ({str(one.get("id") if isinstance(one, dict) else one) for one in review.get(key) or []}
+                    for key in ("fixed", "findings"))
+    return str(review.get("head") or "")[:7] if ids and all(one in fixed and one not in open_ for one in ids) else ""
+
+
 def text_of(config, repo_name, number, messages):
-    """What the review gets: your session's messages, then how to answer them."""
-    rules = RULES.format(repo=repo_name, pr=int(number), reply=command("threadreply.py"), mark=command("selfmark.py"),
-                         local=command("localreview.py"), reads=command("threadread.py"),
-                         debate=settle.rules(command("settlefinding.py"), repo_name, number))
+    """What the review gets: your session's messages (one on findings a pass already closed says so), then how to
+    answer them: with the marks and the settle command unless every message is about closed findings."""
+    closed = [closed_by(config, repo_name, number, one) for one in messages]
+    if closed and all(closed):
+        rules = CLOSED_RULES.format(repo=repo_name, pr=int(number), reply=command("threadreply.py"))
+    else:
+        rules = RULES.format(repo=repo_name, pr=int(number), reply=command("threadreply.py"),
+                             mark=command("selfmark.py"), local=command("localreview.py"), reads=command("threadread.py"),
+                             debate=settle.rules(command("settlefinding.py"), repo_name, number))
     return BRINGS.format(count=f"{len(messages)} message{'' if len(messages) == 1 else 's'}",
                          who=devtell.who(config, repo_name, number), repo=repo_name, pr=int(number),
-                         messages="\n\n".join(devtell.message_text(one) for one in messages), rules=rules)
+                         messages="\n\n".join(devtell.message_text(one) + (f"\n{CLOSED.format(head=head)}" if head else "")
+                                               for one, head in zip(messages, closed)), rules=rules)
 
 
 def review_pass(config, repo_name, number):

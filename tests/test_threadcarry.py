@@ -436,6 +436,32 @@ class Carry(unittest.TestCase):
         self.assertEqual([one["text"] for one in thread.threads(thread.of(self.config["state_dir"], "api", 199))["f1"]],
                          ["fixed locally: the loop stops after three tries", "read it: f1 fixed locally against 1111111"])
 
+    def typed_after_pass(self, findings, fixed):
+        """What the review is given for a message on f1 said while a pass ran, once that pass's record has these."""
+        self.say(thread.YOU, ["f1"], "fixed locally: the loop stops after three tries", who="API-12")
+        self.review.update(findings=findings, fixed=fixed)
+        self.save_review()
+        typed = []
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=1),
+                          type_into=lambda name, text, log, before: typed.append(text) or paneinput.SENT)
+        self.assertEqual(len(typed), 1)
+        return typed[0]
+
+    def test_a_reply_on_a_finding_the_pass_closed_comes_with_no_order_to_mark_or_settle_it(self):
+        text = self.typed_after_pass([], ["f1"])
+        self.assertIn("API-12 (f1): fixed locally", text)
+        self.assertIn("already closed by the pass at " + "1" * 7, text)
+        self.assertIn("threadreply.py api 199 <id>", text, "it still answers")
+        self.assertNotIn("selfmark.py", text)
+        self.assertNotIn("settlefinding.py", text)
+
+    def test_a_reply_on_a_finding_still_open_comes_with_the_marks_and_the_settle_command(self):
+        text = self.typed_after_pass(self.review["findings"][:1], [])
+        self.assertNotIn("already closed", text)
+        self.assertIn("selfmark.py", text)
+        self.assertIn("settlefinding.py", text)
+
     def test_the_reviews_answer_reaches_your_session_also_with_auto_fix_off(self):
         """Off, nothing goes by itself; an answer to what your session asked is no "by itself"."""
         myprs.put_auto_fix(self.config, "api", 199, False, "test")

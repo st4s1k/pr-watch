@@ -17,8 +17,8 @@ register_kind, kinds, listed, kind, module, noun, nouns = (shortpass.register, s
                                                            shortpass.kind, shortpass.module, shortpass.noun,
                                                            shortpass.nouns)
 # a short pass in line and on a card: its data under its key, its drop, the card's keys; its launch's refusals
-slot, taken, data, queued, launch_flags = (shortpass.slot, shortpass.taken, shortpass.data, shortpass.queued,
-                                           shortpass.launch_flags)
+slot, taken, data, queued, launch_flags, folder_flags = (
+    shortpass.slot, shortpass.taken, shortpass.data, shortpass.queued, shortpass.launch_flags, shortpass.folder_flags)
 # the kinds' commands, as watch-prs.py runs them: run_command(top, config, action, args, pr_args, session_arg)
 command_of, run_command = shortcommands.command_of, shortcommands.main
 # a short pass decided as an event: decide(top, config, repo, pr, setting, noun, background_on, queue, data)

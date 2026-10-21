@@ -24,6 +24,7 @@ import checkread  # noqa: E402
 import ghbrowser  # noqa: E402
 from guard import api as guard  # noqa: E402
 import launches  # noqa: E402
+from reviews import records  # noqa: E402
 import passfolder  # noqa: E402
 import permrules  # noqa: E402
 import prwatch  # noqa: E402
@@ -856,6 +857,15 @@ class Launch(Base):
                                     os.path.join(self.state, "bin"))
         self.assertTrue(args[args.index(launches.CLAUDE) + 1].startswith("Investigate the failing checks of PR 12 "))
         self.assertEqual(permrules.launched(args)["deny"], checkpass.denied_tools(background.spelled))
+
+    def test_a_failing_check_pass_gets_its_own_folder_as_one_of_its_folders(self):
+        """Seen 2026-10-20 (v1.213.0): its `grep` of the log checks-log --whole saved there was refused."""
+        args = launches.new_session(dict(self.config, auto_review={}), API, {"pr": 12, "checks": {"head": HEAD}},
+                                    self.state, datetime(2026, 10, 7, 8, 0, tzinfo=timezone.utc), "s-1",
+                                    os.path.join(self.state, "bin"))
+        own = records.home(self.config, records.session_name(API["name"], 12))
+        added = [args[at + 1] for at, arg in enumerate(args) if arg == "--add-dir"]
+        self.assertEqual(added.count(own), 1, added)
 
 
 class Commands(unittest.TestCase):

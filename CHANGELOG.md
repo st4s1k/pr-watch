@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A message told to a session keeps the new head in the log
+
+- **Changed** A line in `actions.log` and on the card about a told rebase now keeps the new head. Before, a long
+  worktree path came first and the cut dropped the head.
+- **Changed** The rebase message to a session now starts "pr-watch rebased #110 to 7c0d0a9: your worktree … is on it".
+- **Fixed** A summary cut short now ends at a word with "…", not in the middle of one.
+
 ## v1.225.0 · 2026-10-21
 
 ### My PRs groups your PRs by ticket

@@ -106,8 +106,8 @@ class Move(unittest.TestCase):
         self.assertEqual(git(self.where, "diff", "--name-only"), "f.txt")
         self.assertEqual(git(self.where, "stash", "list"), "", "the stash is dropped")
         self.assertEqual(git(self.where, "symbolic-ref", "--short", "HEAD"), BRANCH)
-        self.assertEqual(self.said(), [f"pr-watch rebased #199: your worktree {self.where} is now on the new head "
-                                       f"{self.new[:7]}. What you had staged and changed is kept."])
+        self.assertEqual(self.said(), [f"pr-watch rebased #199 to {self.new[:7]}: your worktree {self.where} is on it. "
+                                       "What you had staged and changed is kept."])
 
     def test_a_clean_worktree_moves_too(self):
         self.move()
@@ -120,7 +120,7 @@ class Move(unittest.TestCase):
         self.assertEqual(self.head(), self.new)
         self.assertEqual(len(git(self.where, "stash", "list").splitlines()), 1, "the stash is kept")
         [text] = self.said()
-        self.assertIn(f"on the new head {self.new[:7]}, but your changes conflict there in m.txt. Resolve them and "
+        self.assertIn(f"is on it, but your changes conflict there in m.txt. Resolve them and "
                       f"stage them, then drop the stash named \"pr-watch: before the rebase to {self.new[:7]}\" "
                       "(git stash list).", text)
         self.assertEqual([one["severity"] for one in prwatch.read_errors(self.config["state_dir"])], ["warning"])

@@ -46,11 +46,11 @@ POINT = "rebase.done"                                  # the host's point (bin/r
 MOVED, UNSTAGED, CONFLICT, LEFT = "moved", "unstaged", "conflict", "left"
 UNFINISHED = ("MERGE_HEAD", "rebase-merge", "rebase-apply")
 WORDS = {
-    MOVED: "pr-watch rebased #{pr}: your worktree {where} is now on the new head {new}. What you had staged and "
+    MOVED: "pr-watch rebased #{pr} to {new}: your worktree {where} is on it. What you had staged and "
            "changed is kept.",
-    UNSTAGED: "pr-watch rebased #{pr}: your worktree {where} is now on the new head {new}. What you had changed is "
+    UNSTAGED: "pr-watch rebased #{pr} to {new}: your worktree {where} is on it. What you had changed is "
               "kept, but unstaged now: stage it again.",
-    CONFLICT: "pr-watch rebased #{pr}: your worktree {where} is on the new head {new}, but your changes conflict "
+    CONFLICT: "pr-watch rebased #{pr} to {new}: your worktree {where} is on it, but your changes conflict "
               "there in {detail}. Resolve them and stage them, then drop the stash named \"{stash}\" (git stash list).",
     LEFT: "pr-watch rebased #{pr} to {new}; your worktree {where} was left as it is: {detail}. A push of {branch} is "
           "refused until it is built on {main}.",

@@ -57,7 +57,7 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/workers/workers.css", "ui/needsyou/needsyou.css", "ui/health/health.css", "ui/queuerow/queuerow.css",
           "ui/busyask/busyask.css", "ui/configundo/configundo.css", "ui/settingsgithub/settingsgithub.css", "ui/settingsfoot/settingsfoot.css", "ui/cardbar/cardbar.css",
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/mineready/mineready.css", "ui/minestrip/minestrip.css", "ui/mineopen/mineopen.css", "ui/handedwhat/handedwhat.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
-LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
+LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/groupcard/groupcard.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
                        "ui/startdialog/startdialog.css", "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomments/jiracomments.css",
                        "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css", "ui/ticketchat/ticketchat.css",
                        "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
@@ -68,7 +68,7 @@ LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgrou
                        "ui/ticketneeded/ticketneeded.js",   # a ticket's session's ask for a ticket, under its story's row
                        "ui/ticketcard/ticketcard.js",   # then a row's card, Start's dialog
                        "ui/startdialog/startdialog.js",
-                       "ui/ticketmenu/ticketmenu.js", "ui/ticketgroups/ticketgroups.js",   # and its ⋯ menu, My PRs' groups by ticket
+                       "ui/ticketmenu/ticketmenu.js", "ui/groupcard/groupcard.js", "ui/ticketgroups/ticketgroups.js",   # and its ⋯ menu, My PRs' groups by ticket and a running one's card
                        "ui/mytickets/mytickets.js")}   # the tab
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
                           "ui/dropdown/dropopen.js", "ui/timefield/timefield.js")   # components: its lists and time field

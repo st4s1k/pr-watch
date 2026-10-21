@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket in progress is a card on My PRs
+- **Added** A ticket whose PR Watch session runs is now a card on My PRs. It says who is up: **Waits for you** or
+  **PR Watch works**. It shows the **Read**, **Plan**, **Build**, **Test** and **PR** steps with their words. Under
+  them are the rows **PRs**, **Chat** and **Plan**, then **Open terminal**, **Open in Jira** and **Stop**.
+- **Changed** Each PR's card of that ticket now shows once, in its **PRs** row. Other groups and **No ticket** look as
+  before, and My tickets keeps its switches.
+- **Changed** **Stop** on the card sends the ticket's version, as **Stop** on My tickets does, so a stale page is refused.
+  Stopping keeps the branch, worktree and plan.
+
 ## v1.227.6 · 2026-10-21
 
 ### Fixed the message to an idle ticket session breaking after every check

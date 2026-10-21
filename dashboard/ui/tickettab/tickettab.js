@@ -47,12 +47,23 @@ const ticketTab = (() => {
     ask(false);
   }
 
-  async function press(key, which, more) {              // {ok, message}, its answer drawn
-    const version = ((answer || {}).versions || {})[key] || "0.0";
+  async function post(key, which, more, version) {     // {ok, message}, its answer drawn
     const got = await api.post(`/api/tickets/${which}`, Object.assign({key, version}, more));
     if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
     groupsAt = 0;
     return got;
+  }
+  const press = (key, which, more) => post(key, which, more, ((answer || {}).versions || {})[key] || "0.0");
+
+  const stopping = new Set();
+  async function stopGroup(key) {                       // Stop on a ticket's card on My PRs: its version from the groups' read
+    if (stopping.has(key)) return;                      // a second press while the first is on its way
+    stopping.add(key);
+    try {
+      const got = await post(key, "stop", {}, (tickets[key] || {}).version || "0.0");
+      if (got && got.ok === false) toast(got.message || "Stop failed", true);
+    } catch (e) { toast("Stop failed", true); }
+    stopping.delete(key); groupsAt = 0; renderPrs();
   }
 
   const readNeeded = () => api.get("/api/newticket/needed").then(got => { if (got && Array.isArray(got.asks)) needed = got.asks; }).catch(() => {});
@@ -103,7 +114,8 @@ const ticketTab = (() => {
     readGroups([...new Set(shown.map(x => x.pr.ticket).filter(Boolean))]);
     if (typeof ticketGroups === "undefined" || !tickets || !Object.keys(tickets).length) return shown.map(card).join("");
     if (typeof ticketChat !== "undefined") { ticketChat.hold(); queueMicrotask(() => ticketChat.mount(document)); }   // the page sets this html next
-    return ticketGroups.html(shown, tickets, card);
+    queueMicrotask(() => ticketGroups.bind(document, stopGroup));
+    return ticketGroups.html(shown, tickets, card, LOCAL_PAGE);
   }
 
   const stale = () => { askedAt = 0; groupsAt = 0; };                 // Settings changed a switch of the flow: the next draw asks again

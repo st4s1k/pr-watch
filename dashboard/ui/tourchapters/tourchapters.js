@@ -71,7 +71,7 @@ const TOUR = (() => {
     mineMove.mount(card, [pr]); mineGroups.mount(card, [pr]); mineGroups.bind(card);
     return card;
   }
-  const mineBand = "#prs .band.mine", cards = `:is(${mineBand}, ${mineBand} > .tgroup)`;   // a card sits in the band, or in its ticket's group (ui/ticketgroups/)
+  const mineBand = "#prs .band.mine", cards = `:is(${mineBand}, ${mineBand} > .tgroup, ${mineBand} .tgprs-in)`;   // a card sits in the band, in its ticket's group (ui/ticketgroups/) or in a ticket card's PRs (ui/groupcard/)
   const openCard = `${cards} > .minecard.open:not(.minecard.open ~ .minecard.open)`;   // the first opened: one card
   const afterYours = el => { const into = document.querySelector(mineBand); into.insertBefore(el, into.querySelector(":scope > .clear, :scope > .mergedlist")); };
   const mine = (say, empty) => ({say, in: mineBand, draw: mineSample, put: afterYours, empty});
@@ -176,7 +176,7 @@ const TOUR = (() => {
       {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those that need you."},
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
-      {at: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "Grouped by ticket.", text: "Each ticket's PRs under one line, with whose move it is."},
+      {at: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "Grouped by ticket.", text: "Each ticket's PRs under one line; a running ticket is a card."},
       {at: `${mineBand} .tgchat:not(:empty)`, or: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "A ticket's chat.",
         text: "Ask its session anything; its questions and plan show here."},
       {at: `${openCard} > .top`, or: `${cards} > .minecard > .top`, title: "A PR of yours.",

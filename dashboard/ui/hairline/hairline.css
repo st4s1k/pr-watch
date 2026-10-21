@@ -5,6 +5,6 @@
 @layer components {
   #prs > .band > .card:not(.minecard) + .card::before, #prs > .band.quiet > .row + .row::before,
   #prs > .band > :is(.card, .row, .onerow) + .onerow::before, #prs > .band > .onerow + :is(.card, .row)::before,
-  :is(.band.mine, .band.mine > .tgroup) > .minecard::before, .mrow.merged + .mrow.merged::before, .rline .lgroup + .lgroup::before, .repo-line + .repo-line::before, #timeline .item + .item::before {
+  :is(.band.mine, .band.mine > .tgroup, .band.mine .tgprs-in) > .minecard::before, .mrow.merged + .mrow.merged::before, .rline .lgroup + .lgroup::before, .repo-line + .repo-line::before, #timeline .item + .item::before {
     content: ""; position: absolute; top: 0; left: var(--pad); right: var(--pad); height: 1px; background: var(--hair); }
 }

@@ -15,6 +15,8 @@ The themes come in families. A family has a Light and a Dark, or only one of the
 - **Cosmic**: dark only, calm night blue with faint stars.
 - **Steampunk**: dark only, in metals.
 
+The light themes draw a thin edge round each surface, so the parts stand apart on the white page.
+
 Pick one with the theme button next to ⚙ Settings: one row per family, with its **Light**, **Dark** and **Auto** on
 the row. Or in ⚙ Settings → General → **Theme**: pick the family's tile, then its **Mode** under the tiles. A mode the
 family lacks is greyed, and the words beside it say why, such as "Cosmic is dark only".

@@ -134,19 +134,20 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
    what the keyboard can act on does. The maintainer: "what's up with that green outline on the title?" */
 :is(h1, h2)[tabindex="-1"]:focus { outline: none; }
 /* every switch is the slim one (28 x 16; the maintainer, 2026-10-08, of look A): on, the theme's green with a soft
-   glow; off, muted in the panel (tokens.css). Only the menu-bar panel keeps its own (index.html, frozen) */
+   glow (a light theme: solid green, no glow); off, muted in the panel (a light theme: an outlined track and a grey knob)
+   (tokens.css). Only the menu-bar panel keeps its own (index.html, frozen) */
 .switch { display: flex; align-items: center; gap: 8px; user-select: none; font-weight: 550; position: relative; }
 .switch input { position: absolute; opacity: 0; width: 28px; height: 16px; margin: 0; left: 0; }
 .track { width: 28px; height: 16px; border-radius: 8px; background: var(--track-off); box-shadow: var(--track-ring);
   position: relative; transition: background .2s; flex: none; }
 .track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--knob); transition: transform .15s; }
+  background: var(--knob-off); transition: transform .15s; }
 .switch input:checked + .track { background: var(--track-on); box-shadow: var(--track-glow); }
-.switch input:checked + .track::after { transform: translateX(12px); }
+.switch input:checked + .track::after { background: var(--knob); transform: translateX(12px); }
 .switch input:focus-visible + .track { outline: 2px solid var(--focus); outline-offset: 2px; }
 .switch.busy { opacity: .5; pointer-events: none; }
 .switch.dim { opacity: .45; }
-.switch.dim input:checked + .track { background: var(--grey); box-shadow: var(--track-ring); }
+.switch.dim input:checked + .track { background: var(--grey); box-shadow: var(--track-still); }
 .switch.small { font-size: 12.5px; color: var(--muted); gap: 6px; }
 .switch.wordsfirst .track { order: 2; }                 /* its words, then the switch (look A); its click on the switch, */
 .switch.wordsfirst input { left: auto; right: 0; }      /* never on the words' ? */
@@ -154,7 +155,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
 body.panel .switch input { width: 38px; height: 22px; }
 body.panel .track { width: 38px; height: 22px; border-radius: 999px; background: var(--grey-bg); border: 1px solid var(--line);
   box-shadow: none; transition: background .2s; }
-body.panel .track::after { width: 16px; height: 16px; box-shadow: var(--knob-lift); transition: transform .2s; }
+body.panel .track::after { width: 16px; height: 16px; background: var(--knob); box-shadow: var(--knob-lift); transition: transform .2s; }
 body.panel .switch input:checked + .track { background: var(--green); border-color: var(--green); box-shadow: none; }
 body.panel .switch input:checked + .track::after { transform: translateX(16px); }
 body.panel .switch.dim input:checked + .track { background: var(--grey); border-color: var(--grey); }

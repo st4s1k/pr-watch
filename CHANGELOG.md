@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The light themes get values of their own
+- **Changed** Light, GitHub Light, Ocean Breeze and Spring draw a thin edge round each part and lose the glows. Their
+  greys and switches are easier to read. The dark themes look as before.
+- **Changed** A switch that is on is solid green, one that is off an outlined track with a grey knob. The lit flow line,
+  the running step and the running dot lose their blur.
+- **Changed** Reviewing now shows a 3 px blue top edge instead of the blue wash. Titles are darker than the text. The
+  amber of Light and GitHub Light is a little darker, so it reads 4.5:1 on the stage strip.
+
 ## v1.232.4 · 2026-10-22
 
 ### A fix session waits for its PR's checks

@@ -7297,6 +7297,186 @@ class Pages(unittest.TestCase):
                     self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
         self.assertEqual(page.errors(), [])
 
+    # ---------- the light themes: their own shades, an edge on each surface, no glow ----------
+
+    LIGHT_THEMES = ("light", "githublight", "ocean", "spring")
+    DARK_THEMES = ("dark", "githubdark", "springnight", "cosmic", "steampunk")
+    # (name, markup, the element read inside it, its pseudo-element, whether it goes into #prs)
+    PROBES = [
+        ("switch on", '<label class="switch"><input type=checkbox checked><span class="track"></span></label>', ".track", "", False),
+        ("switch off", '<label class="switch"><input type=checkbox><span class="track"></span></label>', ".track", "", False),
+        ("knob on", '<label class="switch"><input type=checkbox checked><span class="track"></span></label>', ".track", "::after", False),
+        ("knob off", '<label class="switch"><input type=checkbox><span class="track"></span></label>', ".track", "::after", False),
+        ("dim switch", '<label class="switch dim"><input type=checkbox checked><span class="track"></span></label>', ".track", "", False),
+        ("locked switch", '<div class="flowstep locked"><label class="switch"><input type=checkbox checked><span class="track">'
+                          '</span></label></div>', ".track", "", False),
+        ("flow line", '<i class="flowlink on"></i>', ".flowlink", "", False),
+        ("running bar", '<div class="lockbox"><ol class="rail"><li class="stg now"><i class="bar"></i></li></ol></div>', ".bar", "", False),
+        ("running mark", '<span class="m-run"><i class="mk" style="--c: var(--blue)"></i></span>', ".mk", "", False),
+        ("running dot", '<span class="cidot run"></span>', ".cidot", "", False),
+        ("active stage", '<div class="mstage active"><i class="mdot"></i></div>', ".mdot", "::after", False),
+        ("band", '<div class="band"></div>', ".band", "", True),
+        ("reviewing band", '<div class="band reviewing"></div>', ".band", "", True),
+        ("my band", '<div class="band mine"></div>', ".band", "", True),
+        ("merged list", '<div class="band mergedlist"></div>', ".band", "", True),
+        ("merged list in my band", '<div class="band mine"><div class="band mergedlist"></div></div>', ".mergedlist", "", True),
+        ("side section", '<div class="side"><section class="sec"></section></div>', ".sec", "", False),
+        ("opened card", '<div class="card minecard open"></div>', ".card", "", False),
+    ]
+    SURFACES = ("band", "reviewing band", "my band", "merged list", "side section")
+    # what each probe drew before the light themes got values of their own: the dark themes still draw it
+    GLOW = "0 0 0 3px color-mix(in srgb, var(--blue) 24%, transparent), 0 0 18px var(--blue)"
+    RING = "inset 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent)"
+    WASH = "radial-gradient(640px 260px at 72% -60px, color-mix(in srgb, var(--blue) 17%, transparent), transparent 72%)"
+    BEFORE = {
+        "switch on": {"box-shadow": "0 0 10px color-mix(in srgb, var(--green) 35%, transparent)",
+                      "background-image": "linear-gradient(135deg, color-mix(in srgb, var(--green) 78%, white), var(--green))"},
+        "switch off": {"box-shadow": RING, "background-color": "color-mix(in srgb, var(--muted) 35%, var(--panel))"},
+        "knob on": {"background-color": "var(--knob)"},
+        "knob off": {"background-color": "var(--knob)"},
+        "dim switch": {"box-shadow": RING},
+        "locked switch": {"box-shadow": RING},
+        "flow line": {"box-shadow": "0 0 8px color-mix(in srgb, var(--green) 50%, transparent)",
+                      "background-image": "linear-gradient(90deg, color-mix(in srgb, var(--green) 70%, var(--panel)), var(--green))"},
+        "running bar": {"box-shadow": GLOW},
+        "running mark": {"box-shadow": "0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent), 0 0 10px var(--c)"},
+        "running dot": {"box-shadow": "0 0 6px var(--blue)"},
+        "active stage": {"box-shadow": "0 0 0 2px color-mix(in srgb, var(--blue) 55%, transparent),"
+                                       " 0 0 6px color-mix(in srgb, var(--blue) 35%, transparent)"},
+        "reviewing band": {"box-shadow": "inset 0 0 0 1px transparent, 0 0 transparent", "background-image": WASH + ", none"},
+        "opened card": {"box-shadow": "inset 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent)"},
+    }
+
+    def probes(self, page):
+        """{name: {"box-shadow": ..., "background-image": ..., "background-color": ...}} of each probe, in the theme the page
+        shows: the probe's markup put into the page, the part named read (its pseudo-element too)."""
+        probes = json.dumps([[name, html, inner, pseudo, in_prs] for name, html, inner, pseudo, in_prs in self.PROBES])
+        return page.js("(probes => { const out = {}; for (const [name, html, inner, pseudo, inPrs] of probes) {"
+                       " const host = document.createElement('div'); host.innerHTML = html; const e = host.firstElementChild;"
+                       " (inPrs ? document.getElementById('prs') : document.body).append(e);"
+                       " const target = e.matches(inner) ? e : e.querySelector(inner), s = getComputedStyle(target, pseudo || null);"
+                       " out[name] = {'box-shadow': s.boxShadow, 'background-image': s.backgroundImage,"
+                       " 'background-color': s.backgroundColor}; e.remove(); } return out; })(" + probes + ")")
+
+    @staticmethod
+    def computed(page, css):
+        """What a property reads as, `css` being "<property>: <value>" with the page's tokens in it, the way the page reports it."""
+        prop, value = css
+        return page.js(f"(e => {{ e.style.setProperty('--c', 'var(--blue)'); e.style.setProperty({json.dumps(prop)}, {json.dumps(value)});"
+                       f" document.body.append(e); const v = getComputedStyle(e).getPropertyValue({json.dumps(prop)}); e.remove(); return v; }})"
+                       "(document.createElement('i'))")
+
+    @staticmethod
+    def shade(page, name):
+        """A token's colour as the page computes it, "#rrggbb" (a color-mix() included)."""
+        return hexed(page.js(f"(e => {{ e.style.color = 'var({name})'; document.body.append(e); const c = getComputedStyle(e).color;"
+                             " e.remove(); return c; })(document.createElement('i'))"))
+
+    @staticmethod
+    def shadows(css):
+        """[(colour, [lengths], inset)] of a computed box-shadow: "rgb(0, 0, 0) 0px 0px 6px 0px inset" and so on."""
+        return [(colour, [float(n) for n in re.findall(r"-?[\d.]+", lengths)], bool(inset))
+                for colour, lengths, inset in re.findall(r"((?:rgba?|color)\([^)]*\))((?:\s+-?[\d.]+(?:px)?)+)(\s+inset)?", css)]
+
+    def test_the_light_themes_meet_their_contrast_limits(self):
+        """In Light, GitHub Light, Ocean Breeze and Spring: titles, text, muted, faint and blue read 4.5:1 on the surface and
+        the opened card's well (muted and blue on the page too), the title darker than the text, the switch's knob 3:1 on
+        its green, the off knob 3:1 on both, the edge at least 1.3:1 from the surface (item "The light themes get values of
+        their own"; the numbers as the page computes them)."""
+        page = self.page()
+        for theme in self.LIGHT_THEMES:
+            page.js(f"applyTheme('{theme}')")
+            c = {name: self.shade(page, f"--{name}") for name in ("title", "text", "muted", "faint", "blue", "bg", "panel", "well",
+                                                                  "knob", "knob-off", "track-on", "edge")}
+            with self.subTest(theme=theme):
+                for name in ("title", "text", "muted", "faint", "blue"):
+                    for under in ("panel", "well"):
+                        self.assertGreaterEqual(contrast(c[name], c[under]), 4.5, (name, under, c[name], c[under]))
+                for name in ("muted", "blue"):
+                    self.assertGreaterEqual(contrast(c[name], c["bg"]), 4.5, (name, "bg", c[name], c["bg"]))
+                self.assertLess(luminance(c["title"]), luminance(c["text"]), "titles darker than the text")
+                self.assertGreaterEqual(contrast(c["knob"], c["track-on"]), 3, "the knob on the green")
+                for under in ("panel", "well"):
+                    self.assertGreaterEqual(contrast(c["knob-off"], c[under]), 3, ("the off knob", under))
+                self.assertGreaterEqual(contrast(c["edge"], c["panel"]), 1.3, "the edge")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_light_themes_draw_no_glow(self):
+        """In the four light themes no switch, flow line, running step, running dot or stage dot has a blurred shadow, each
+        surface (bands, My PRs, Merged, side section, the opened card's well) draws a 1 px inset edge in the theme's --edge, a
+        merged list inside My PRs none, the reviewing band no wash and a 3 px blue top edge."""
+        page = self.page()
+        for theme in self.LIGHT_THEMES:
+            page.js(f"applyTheme('{theme}')")
+            edge, blue = self.shade(page, "--edge"), self.shade(page, "--blue")
+            found = self.probes(page)
+            with self.subTest(theme=theme):
+                for name, style in found.items():
+                    for colour, lengths, inset in self.shadows(style["box-shadow"]):
+                        self.assertEqual(lengths[2], 0, (name, "no blur", style["box-shadow"]))
+                for name in self.SURFACES:
+                    self.assertIn((edge, [0, 0, 0, 1], True), [(hexed(c), l, i) for c, l, i in self.shadows(found[name]["box-shadow"])],
+                                  (name, "a 1 px edge", edge, found[name]["box-shadow"]))
+                self.assertEqual(found["opened card"]["box-shadow"], found["band"]["box-shadow"], "the well has the edge too")
+                self.assertEqual(found["merged list in my band"]["box-shadow"], "none", "inside My PRs: its band's edge")
+                self.assertEqual(found["reviewing band"]["background-image"], "none, none", "no wash")
+                self.assertIn((blue, [0, 3, 0, 0], True), [(hexed(c), l, i) for c, l, i in self.shadows(found["reviewing band"]["box-shadow"])],
+                              "a 3 px blue top edge")
+                self.assertEqual(found["flow line"]["background-image"], "none", "the lit flow line is one solid green")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_dark_themes_look_as_before(self):
+        """The five dark themes draw the glows, the wash and the shades they drew before the light themes got values of their
+        own (each probe against the old rule), and --edge is see-through, so the surfaces gain nothing."""
+        page = self.page()
+        for theme in self.DARK_THEMES:
+            page.js(f"applyTheme('{theme}')")
+            found = self.probes(page)
+            with self.subTest(theme=theme, part="edge"):
+                self.assertEqual(page.js("(e => { e.style.color = 'var(--edge)'; document.body.append(e);"
+                                         " const c = getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))"),
+                                 "rgba(0, 0, 0, 0)")
+                for name in self.SURFACES:
+                    for colour, _, _ in self.shadows(found[name]["box-shadow"]):
+                        self.assertEqual(colour, "rgba(0, 0, 0, 0)", (name, "no edge"))
+            for name, props in self.BEFORE.items():
+                for prop, value in props.items():
+                    with self.subTest(theme=theme, probe=name, property=prop):
+                        self.assertEqual(found[name][prop], self.computed(page, (prop, value)))
+        self.assertEqual(page.errors(), [])
+
+    @unittest.skipUnless(os.path.exists(os.path.join(REPO, "dev", "pictures", "contrast.js")), "the dev tools are not here")
+    def test_no_text_under_its_limit_in_the_light_themes(self):
+        """The dashboard with an opened My PRs card, Settings and the menu-bar panel show no text under 4.5:1 (3:1 for large)
+        that is not disabled, in the four light themes (dev/pictures/contrast.js, as shoot.py --scan reads it). A step's
+        words under the light that sweeps them are painted by their background: the scan cannot read those."""
+        with open(os.path.join(REPO, "dev", "pictures", "contrast.js")) as source:
+            scan = source.read()
+        box = Sandbox()
+        self.addCleanup(box.close)
+        box.install()
+        head = "1990000000000000000000000000000000000199"
+        record = {"repo": "api", "pr": 199, "head": head, "reviewedAt": "2026-09-25T10:00:00Z", "summary": "",
+                  "previousHead": "1" * 40, "fixed": [{"id": "f1", "file": "src/client.py", "line": 8, "problem": "No timeout."}],
+                  "findings": [{"id": "f2", "file": "src/retry.py", "line": 42, "problem": "The retry never stops.",
+                                "fix": "for attempt in range(3):", "since": "earlier", "mark": "",
+                                "link": f"https://github.com/acme/api/blob/{head}/src/retry.py#L42"},
+                               {"id": "f3", "file": "tests/test_retry.py", "line": None, "problem": "No test for it.", "fix": "",
+                                "since": "new", "mark": "not relevant", "link": "https://github.com/acme/api/pull/199"}]}
+        os.makedirs(os.path.join(box.state, "self-review", "api"))
+        with open(os.path.join(box.state, "self-review", "api", "199.json"), "w") as out:
+            json.dump(record, out)
+        _, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+        mine = self.page(f"{base}/?t={token}#my-prs", box=box, ready="!!document.querySelector('.minecard.open')")
+        settings = self.page(self.url + "#settings/automation", ready="!!document.querySelector('#settings .switch')")
+        panel = self.panel()
+        for theme in self.LIGHT_THEMES:
+            for name, page in (("My PRs", mine), ("Settings", settings), ("the panel", panel)):
+                page.js(f"applyTheme('{theme}')")
+                hits = [h for h in page.js(scan) if not h["disabled"] and not h["color"].endswith("@0.00")]   # that: the sweep's words
+                with self.subTest(theme=theme, page=name):
+                    self.assertEqual(hits, [])
+
     def test_open_terminal_shows_the_session_in_the_page_and_close_leaves_it_running(self):
         """Open terminal on the card: xterm.js attached to the session (the fake tmux's attach), keys typed there reach
         it, Esc stays in it, Close detaches and the session goes on."""

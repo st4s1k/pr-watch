@@ -7,11 +7,12 @@
    two rows: ui/hairline/, none beside an opened card. Flat selectors: the app's lowest macOS (13.0) has no CSS
    nesting before Safari 16.5 */
 @layer components {
-  .band.mine { display: flow-root; background: var(--panel); border-radius: var(--r-surface); padding: 18px 0 0; margin: 0 0 18px; }
+  .band.mine { display: flow-root; background: var(--panel); border-radius: var(--r-surface); padding: 18px 0 0; margin: 0 0 18px;
+    box-shadow: inset 0 0 0 1px var(--edge); }
   .card.minecard { position: relative; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
   .card.minecard.lit { border-radius: 8px; }            /* a link's: its blue edge and wash (ui/cardfocus/) */
   .card.minecard.open { margin: 10px; padding: 8px 0 14px; border-radius: 10px; }
-  .card.minecard.open:not(.lit, .onround) { background: var(--well); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--line) 60%, transparent); }   /* a link's: ui/cardfocus/ */
+  .card.minecard.open:not(.lit, .onround) { background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); }   /* a link's: ui/cardfocus/ */
   :is(.band.mine, .band.mine > .tgroup, .band.mine .tgprs-in) > .minecard.open::before, :is(.band.mine, .band.mine > .tgroup, .band.mine .tgprs-in) > .minecard.open + .minecard::before { content: none; }
   .band.mine > .minecard:last-child:not(.open) { margin-bottom: 5px; }   /* the hover wash (1 px in) and a lit row keep the 6 px it has at its sides */
   .minecard.open + .minecard > .top { padding-top: 4px; }   /* the gap over it is the band's, as .k-well's margin */

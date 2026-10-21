@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.228.4 · 2026-10-21
 
 ### My tickets keeps the switches
 - **Changed** A ticket whose PR Watch session runs now says **On My PRs ›** on My tickets, a link to its card there.

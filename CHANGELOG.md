@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A test run's fake review loop no longer holds the app's update
+
+- **Fixed** The Update dialog no longer says "installs by itself when a review run by hand ends" while only a
+  test run is going. A review status loop now counts only when its script is in this install's `bin/` or its
+  `state/jobs/` folder. A copy in a test sandbox never holds an update.
+
 ## v1.223.3 · 2026-10-21
 
 ### Fixed the check panel showing "Read Jira" as running when no read runs

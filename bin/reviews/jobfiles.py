@@ -59,7 +59,8 @@ def running(top: Top, config: Dict[str, Any]) -> List[Job]:
         counted.add(str(record.get("session")))
         unlinked += kind == "review" and not linked
     loops = review_loops(commands.outside(["ps", "-Ao", "args="], timeout=20).stdout,
-                         os.environ.get("PR_WATCH_REVIEW_PATTERN"))
+                         os.environ.get("PR_WATCH_REVIEW_PATTERN"),
+                         [os.path.join(where.REPO_DIR, "bin"), home(config)])
     inside = home(config) + os.sep
     for loop in loops:                                # a pass through a session's link that sessions.json does not run
         session = loop.split(inside, 1)[1].split(os.sep, 1)[0] if inside in loop else None
@@ -86,10 +87,12 @@ def stop(top: Top, config: Dict[str, Any], jobs: List[Job]) -> List[Job]:
     return [one for one in jobs if not one["stop"]]
 
 
-def review_loops(listing: str, pattern: Optional[str] = None) -> List[str]:
+def review_loops(listing: str, pattern: Optional[str] = None, roots: Optional[List[str]] = None) -> List[str]:
     """The review status loops in a `ps -o args=` listing: Python running bin/review-status.py. Never a process
     that only names the script: a background session's claude and the tmux server that started it carry their
     prompt, which does, and tmux stays up all day (its timer session), so an update would wait forever.
+    With `roots`: only a script inside one of those folders (this install's bin/, its state/jobs/): a sandbox copy of
+    the script, as the tests start, never holds an update.
     With `pattern`: the processes whose command, its program without its folder, starts with it."""
     found = []
     for line in listing.splitlines():
@@ -98,7 +101,8 @@ def review_loops(listing: str, pattern: Optional[str] = None) -> List[str]:
         if pattern:
             if f"{name} {rest}".startswith(pattern):
                 found.append(line)
-        elif name.lower().startswith("python") and "/bin/review-status.py" in rest:
+        elif name.lower().startswith("python") and "/bin/review-status.py" in rest and \
+                (roots is None or any((" " + rest).find(" " + root.rstrip(os.sep) + os.sep) >= 0 for root in roots)):
             found.append(line)
     return found
 

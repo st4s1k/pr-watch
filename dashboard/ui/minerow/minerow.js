@@ -43,5 +43,15 @@ const mineRowUi = (() => {
   const rail = (stages, progress, level = "") => stages
     ? `<div class="minerail${level ? ` ${level}` : ""}">${reviewRail.html(stages, progress || {})}</div>` : "";
 
-  return {top, rail, bind};
+  // the words under the title, "<b>2 need you</b>", "1 reviewing", …: how many of shown ([{pr, s}]) are in each state
+  // (s.kind, the ones that need you counted first and only there); none of a kind leaves its words out
+  const COUNTS = [["reviewing", "reviewing"], ["queued", "queued"], ["basemoved", "base moved"], ["unreviewed", "not reviewed"],
+    ["waiting", "waiting"], ["clean checks", "clean"]];
+  function counts(shown) {
+    const count = kinds => shown.filter(x => kinds ? !x.s.needs && kinds.split(" ").includes(x.s.kind) : x.s.needs).length;
+    return [[count(""), "need you"], ...COUNTS.map(([kinds, word]) => [count(kinds), word])].filter(([n]) => n)
+      .map(([n, word]) => word === "need you" ? `<b>${n} ${word}</b>` : `${n} ${word}`);
+  }
+
+  return {top, rail, bind, counts};
 })();

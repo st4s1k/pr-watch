@@ -28,7 +28,7 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
-                     dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, instructions,
+                     dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, groups, instructions,
                      jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prs, read, repomove, reviewers, rules,
                      search, shadow, skillload, start, starts, states, stop, storystart, subtasks, view, who,
                      work as ticketwork)
@@ -44,6 +44,7 @@ AUTO = "/api/tickets/auto"                             # the card's Fully automa
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 CHOOSE = "/api/tickets/choose"                         # the card's choice of Claude Code's question dialog
 MINE = "/api/tickets/mine"                             # a row's Start in my session
+GROUPS = "/api/tickets/groups"                         # My PRs' ticket groups (groups.py)
 COMMENTS = "/api/tickets/comments"                     # the Jira comments of a story's card (jiracomments.py)
 DRAFT = "/api/tickets/draft"                           # the text of a draft a question names (drafts.py)
 INSTRUCTIONS = "/api/tickets/instructions"             # Settings › Tickets' list; its changes, each its own address
@@ -149,6 +150,8 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/choose  a choice on {"key", "id", "question", "choice"}: Claude Code's question dialog
                                   answered in its session's window (dialogpick.py)
         POST /api/tickets/mine    Start in my session on {"key"}: your own session on it (mysession.py)
+        GET  /api/tickets/groups  ?keys=A-1,B-2: {"ok", "login", "tickets"}, one group per key asked and per story whose
+                                  session runs, from the kept read (groups.py): My PRs groups its PRs by them
         GET  /api/tickets/draft   {"key", "name"}: the text of a draft a question names, only in that ticket's folder
                                   (drafts.py)
         GET  /api/tickets/comments {"key"}: the comments your Jira account posted on the story and its subtasks,
@@ -167,6 +170,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     old one is refused with "This ticket changed: reload" (409, the answer drawn again)."""
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
+            ("GET", GROUPS): lambda query, state_dir: (200, _grouped(host, on, acts, state_dir, _asked(query, "keys"))),
             ("GET", INSTRUCTIONS): lambda query, state_dir: (200, _yours(host, state_dir)),
             ("GET", COMMENTS): lambda query, state_dir: jiracomments.listed(host, state_dir, _asked(query, "key")),
             ("GET", DRAFT): lambda query, state_dir: drafts.read(state_dir, _asked(query, "key"),
@@ -180,6 +184,15 @@ def _asked(query: dict, name: str) -> str:
     """One value of a GET's query (urllib's parse_qs(): a list per name), "" when not there."""
     given = query.get(name) or [""]
     return str(given[0] if isinstance(given, list) else given)
+
+
+def _grouped(host: Host, on: Callable[[dict], dict], acts: Acts, state_dir: str, asked: str) -> dict:
+    """GET groups: {"ok", "login", "tickets"}: groups.groups() of the tab's kept answer, the started stories and the
+    keys asked (a comma-separated list; only those that are Jira keys)."""
+    config = dict(host.config(), state_dir=state_dir)
+    wanted = [key for key in asked.split(",") if keys.KEY.fullmatch(key)]
+    return {"ok": True, "login": read.signed(host, config),
+            "tickets": groups.groups(answer(host, state_dir, on, acts), started(state_dir), wanted, read.site_of(config))}
 
 
 def _repos(host: Host) -> list:

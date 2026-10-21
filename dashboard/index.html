@@ -1222,15 +1222,12 @@ function renderMine() {
   const shown = prs.map(pr => ({pr, s: mineState(pr)})).sort((a, b) => needsYouUi.order(a.pr, b.pr) || a.s.rank - b.s.rank || recency.newer(a.pr, b.pr));   // your calls first, newest first within
   if (want) { const hit = shown.find(x => `${x.pr.repo}#${x.pr.number}` === want);   // #my-prs/api/199 opens that card
     if (hit) mineFold[want] = {kind: foldKind(hit.s, hit.pr), open: true}; }
-  const count = k => shown.filter(x => k(x.s)).length;
-  const parts = [[count(s => s.needs), "need you"], [count(s => s.kind === "reviewing" && !s.needs), "reviewing"],
-    [count(s => s.kind === "queued" && !s.needs), "queued"], [count(s => s.kind === "basemoved" && !s.needs), "base moved"], [count(s => s.kind === "unreviewed" && !s.needs), "not reviewed"], [count(s => s.kind === "waiting" && !s.needs), "waiting"],
-    [count(s => ["clean", "checks"].includes(s.kind) && !s.needs), "clean"]].filter(([c]) => c).map(([c, w]) => w === "need you" ? `<b>${c} ${w}</b>` : `${c} ${w}`);
+  const parts = mineRowUi.counts(shown);
   const writes = mineSwitches.writes();                // the note: what goes to GitHub
   $("prs").innerHTML = `<div class="band mine"><h2><span class="mtitle">My PRs <span class="n">${prs.length || ""}</span></span>${rebaseUi.allButton(prs)}${mineSwitches.title()}</h2>`
     + rebaseUi.summary() + `<p class="bandnote"><span class="counts">${parts.join(" · ")}</span>${parts.length ? " · p" : "P"}${writes ? "rivate reviews" : "rivate, nothing goes to GitHub"}</p>`
     + '<div data-mineflow></div>'   // the header's look and the flow: ui/mineflow/
-    + (prs.length ? shown.map(x => mineCard(x.pr, x.s)).join("") : '<div class="clear">No open PRs of yours in the watched repos</div>')
+    + (ticketTab.mineCards(shown, x => mineCard(x.pr, x.s)) || '<div class="clear">No open PRs of yours in the watched repos</div>')   // grouped by ticket: ui/tickettab/
     + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>";   // your merged ones last, their own list
   mineRowUi.bind(document, (key, open) => {             // a row opens or folds its card (ui/minerow/)
     const pr = prs.find(p => `${p.repo}#${p.number}` === key);

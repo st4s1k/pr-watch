@@ -13,8 +13,8 @@
   .minecard:not(.open, .lit, .onround) > .top:hover > .caret { background: color-mix(in srgb, var(--text) 5%, transparent); }
   .minecard:not(.open, .lit, .onround) > .top:hover .fcaret, .onerow:hover > .fcaret { color: var(--text); }
   .minecard .fcaret, .onerow > .fcaret { transition: color .12s; }
-  .band.mine > .minecard:not(.open, .lit, .onround):has(> .top:hover)::before,
-  .band.mine > .minecard:not(.open, .lit, .onround):has(> .top:hover):not(:has(> .minerail)) + .minecard::before { opacity: 0; }
+  :is(.band.mine, .band.mine > .tgroup) > .minecard:not(.open, .lit, .onround):has(> .top:hover)::before,
+  :is(.band.mine, .band.mine > .tgroup) > .minecard:not(.open, .lit, .onround):has(> .top:hover):not(:has(> .minerail)) + .minecard::before { opacity: 0; }
 
   .onerow { z-index: 0; }                               /* its own stacking context: the wash goes under its words */
   .onerow::after { content: ""; position: absolute; inset: 1px 6px; z-index: -1; border-radius: 8px;

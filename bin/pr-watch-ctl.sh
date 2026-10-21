@@ -101,6 +101,9 @@
 #                   ticket-draft <chat> set <field>=<value>... | body <file> | edit <KEY> | needs | show
 #                                        the New ticket chat's session builds its draft (bin/newticket/ctl.py); only
 #                                        that chat's session runs it, and it never writes to Jira
+#                   ticket-needed <KEY> --what "<one line>" --why "<one line>"
+#                                        a ticket's session says a ticket is needed (bin/ticketneededctl.py): it shows
+#                                        on My tickets and the session goes on; it never drafts or writes a ticket
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
@@ -285,6 +288,7 @@ case "$1" in
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
   chat)        shift; "$PY" -B "$HERE/chatctl.py" "$@" ;;
   ticket-draft) shift; "$PY" -B "$HERE/ticketdraftctl.py" "$@" ;;
+  ticket-needed) shift; "$PY" -B "$HERE/ticketneededctl.py" "$@" ;;
   notify-on)   rm -f "$STATE/.pr-watchd.no-notify" && echo "Notifications on" ;;
   notify-off)  mkdir -p "$STATE" && touch "$STATE/.pr-watchd.no-notify" && echo "Notifications off" ;;
   notify-test) "$PY" "$HERE/prwatch.py" notify-test ;;
@@ -315,5 +319,6 @@ case "$1" in
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"
                echo "       $me chat <id> <kind> \"<text>\" [options]   a chat's session shows a message (its chat only)"
                echo "       $me ticket-draft <chat> set|body|edit|needs|show   the New ticket chat's session builds its draft"
+               echo "       $me ticket-needed <KEY> --what \"<line>\" --why \"<line>\"   a ticket's session says a ticket is needed"
                exit 2 ;;
 esac

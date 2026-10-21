@@ -2,14 +2,15 @@
 edits it only when you press (README.md beside it: what it takes, what it gives, the files it owns). The chat is the
 chat part (bin/chat/) with this feature's spec; the session drafts with `pr-watch-ctl.sh ticket-draft`.
 
-SPEC joins bin/chatuses.py's list. routes(host, acts) gives the dashboard its addresses. created(state_dir) is the keys
+SPEC joins bin/chatuses.py's list. routes(host, acts, after) gives the dashboard its addresses; `after(config, ask)` is told when a ticket answers a ticket's
+session's ask (bin/neededtell.py). needed is the asks of a ticket's session (needed.py). created(state_dir) is the keys
 of the tickets it made, for My tickets' flow."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from newticket import addresses, ctl, draft, spec  # noqa: E402
+from newticket import addresses, ctl, draft, needed, spec  # noqa: E402
 
 SPEC = spec.SPEC
 created = draft.created
 run_ctl = ctl.main                                     # pr-watch-ctl.sh ticket-draft, on the host (bin/ticketdraftctl.py)
-routes = addresses.table                               # routes(host, acts)
+routes = addresses.table                               # routes(host, acts, after=None)

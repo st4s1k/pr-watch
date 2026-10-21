@@ -13,7 +13,8 @@ the guard refuses `jira-create.py` and `jira-description.py` to it. The page sid
 - From errors (`errors.api`): `redact`, the secret rules the paste is cut with.
 - From the jira-ticket skill (`skills/jira-ticket/`, loaded by `adf.py`, never copied): `to_adf`, `unwrap`,
   `copy_fields`, `create_value`.
-- From the top, as `acts` (`routes(host, acts)`): what ends a chat's session (`bin/chatstart.py`'s `ACTS`).
+- From the top, as `acts` (`routes(host, acts, after)`): what ends a chat's session (`bin/chatstart.py`'s `ACTS`), and
+  `after(config, ask)`, called once when a ticket is created for a ticket's session's ask (`bin/neededtell.py`'s `due`).
 
 ## What it gives
 
@@ -21,7 +22,7 @@ the guard refuses `jira-create.py` and `jira-description.py` to it. The page sid
 |---|---|
 | none | it plugs into the chat part through its spec (`bin/chatuses.py`), not through a hook point |
 
-`api.py` gives `SPEC` (the chat's spec), `routes(host, acts)`, `run_ctl` and `created(state_dir)` (the keys of the tickets
+`api.py` gives `SPEC` (the chat's spec), `routes(host, acts, after=None)`, `run_ctl` and `created(state_dir)` (the keys of the tickets
 it made; My tickets' flow never plans one by itself).
 
 The session's command, `pr-watch-ctl.sh ticket-draft <chat> …` (`ctl.py`, run on the app's host by
@@ -43,6 +44,13 @@ The dashboard's addresses (`addresses.py`; `dashboard/newticketroutes.py` adds t
 (the preview), `POST /api/newticket/create {chat, anyway, version}`, `POST /api/newticket/update {chat, version}`. A press names the
 version of the draft it saw; a draft that changed since gets a 409 and the preview again.
 
+A ticket's session says a ticket is needed with `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`
+(`bin/ticketneededctl.py`; the fix and ticket sessions run it). `needed.py` keeps the ask; three more addresses:
+`GET /api/newticket/needed` (the asks with their words), `POST /api/newticket/needed/open {id, how}` (`how` "open" drafts
+at once, "chat" talks first; the chat's args hold only the ask's id, so a second press reaches the same chat, seeded as a
+subtask of the story assigned to you) and `POST /api/newticket/needed/dismiss {id}`. A created ticket calls `after` (`bin/neededtell.py`'s, on a thread of its own), which tells the asking session its key; its
+line stays on My tickets until you hide it (`dismiss` on a created ask).
+
 ## The press
 
 The session cannot press: its permission list has no shell but PR Watch's own command, so it cannot call these addresses
@@ -60,7 +68,8 @@ new before, and nothing is written.
 ## The files it owns
 
 `<state_dir>/newticket/<chat>.json` (the draft: version, mode, fields, shown words, body, before, plan, history for
-Undo), `<state_dir>/newticket/created.json` (`{"keys": [...]}`).
+Undo), `<state_dir>/newticket/created.json` (`{"keys": [...]}`), `<state_dir>/newticket/needed.json` (the asks of a ticket's
+session: key, story, what, why, notes, count, state, chat, created, told).
 
 ## Its parts
 
@@ -70,6 +79,7 @@ Undo), `<state_dir>/newticket/created.json` (`{"keys": [...]}`).
 | `spec.py` | the chat's spec: skill, words for the session, button, Undo |
 | `draft.py` | the draft's file and its changes, undone by version |
 | `ctl.py` | `pr-watch-ctl.sh ticket-draft` |
+| `needed.py` | the asks of a ticket's session for a ticket, and the draft seeded from one |
 | `jiraplan.py` | the create screen, what is copied, what is missing |
 | `create.py` | Create and Update, on a press |
 | `addresses.py` | the dashboard's addresses and the preview |

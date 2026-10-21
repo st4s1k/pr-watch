@@ -31,13 +31,13 @@ DEV = "/Users/me/state/checkouts/.dev"
 BRANCH, OLD = "feature/ABC-121-retry", "1" * 40
 # the pr-watch-ctl.sh words pr-fix answers with (its "Your commands"), and only these: the maintainer, 2026-10-13
 PR_FIX_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
-                "report", "now")
+                "report", "now", "ticket-needed")
 # each with what pr-fix gives it
 PR_FIX_ANSWERS = ("ack api 199", "open api 199", 'not-mine api 199 "another story"', 'reply api 199 f1 "Fixed." --folder /x',
                   'comment api 199 c4711 fixed "renamed" --reply "Done." --folder /x',
                   'change-done api 199 h1 "no timer" --folder /x', "claim api 199",
                   "unclaim api 199", "post-replies api 199", 'unask ABC-7 "answered on the PR"',
-                  'report "git stash was refused" --pr api 199')
+                  'report "git stash was refused" --pr api 199', 'ticket-needed ABC-7 --what "a ticket" --why "out of scope"')
 # commands of pr-watch-ctl.sh pr-fix never needs: a teammate's comment could ask for any of them
 OTHER_CTL_COMMANDS = ("auto-merge-on", "auto-merge-on api", "shutdown", "auto-push-on", "auto-fix-off", "quit",
                       "review-now api 199", "errors-ack 3", "claim-ticket ABC-121", "notify-off",

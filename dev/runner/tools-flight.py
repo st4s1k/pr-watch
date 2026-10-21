@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """tools-flight.py <stage> [--item TITLE] [--note WORDS] [--link URL] [--branch NAME] [--by hand|runner] [--if STAGE]
-[--to FILE]: what a tools build is doing now, for the dev board's Dev tools fold (its In flight). Whoever builds a tools
+[--failed WHAT] [--to FILE]: what a tools build is doing now, for the dev board's Dev tools fold (its In flight). Whoever builds a tools
 item (work.md: the tools runner, runner/tools-runner.sh, or someone by hand) runs it as each stage begins:
 
   build   the item is being built            check   its tests, the type check, the plugin check
@@ -13,7 +13,9 @@ item (work.md: the tools runner, runner/tools-runner.sh, or someone by hand) run
 Without --item the stage moves on for the item already there. --by says who builds it, the board's "work.md, built by
 the tools runner" or "built by hand" (a new item: runner unless named; then kept). --if: only when the item is at that
 stage now (the tools runner's "done" once its restart is over). --link: a web page for the stage, as the note, kept
-only by the call that names it (a cloud session's, while it builds the item: runner/ts/cloud.ts). Writes
+only by the call that names it (a cloud session's, while it builds the item: runner/ts/cloud.ts). --failed: the check failed on WHAT ("tests", "type check") and a fix session is on it; the record keeps the
+failure's time (failed.at) for the board, and only the call that names it (the next check call, or another stage, drops
+it). Writes
 state/tools-flight.json (--to another file) whole: a temp file beside it, then a rename. Each stage keeps when it began (at), so the board says how long each took."""
 import datetime
 import json
@@ -84,8 +86,12 @@ def main():
         at[stage] = when
     else:
         at.setdefault(stage, old.get("since") or when)    # the same stage again: a new note, the same start
+    failed = {"what": arg("--failed"), "at": when} if arg("--failed") else None
     record = {**old, "stage": stage, "since": at[stage], "note": arg("--note"), "link": arg("--link"),
               "branch": arg("--branch", old.get("branch", "")), "by": arg("--by", old.get("by", "runner")), "at": at}
+    record.pop("failed", None)
+    if failed:
+        record["failed"] = failed
     write(path, record)
     print(f"{record['item']} · {stage}" + (f" · {record['note']}" if record["note"] else ""))
 

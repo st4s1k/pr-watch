@@ -25,6 +25,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import clock  # noqa: E402
 import prwatch  # noqa: E402
+import ticketchatmirror  # noqa: E402
+from ticketchat import api as ticketchat  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 SAID = {"step": lambda key, words: f"{key}: step {words}",
@@ -38,9 +40,24 @@ LEFT = ("Stop: {key} is no longer your user's to push: {why}. Push nothing and r
         "branch, your folder and the plan as they are. PR Watch shows why on its row.")
 
 
-def run(state_dir, args, at, acts=None):
+def shown(state_dir, command, key, words, show):
+    """The ticket's chat shows what the session said (`show`: ticketchatmirror.show's shape; it never raises): its ask, its
+    question taken back, its plan, the build's start and its draft PR."""
+    if command == "ask":
+        show(state_dir, key, "ask", words)
+    elif command == "unask":
+        show(state_dir, key, "status", f"It took back its question: {words}", who="app")
+    elif (command, words) == ("step", "planned"):
+        show(state_dir, key, "plan", ticketchat.plan_text(state_dir, key), label=f"The plan · {key}")
+    elif (command, words) == ("step", "build"):
+        show(state_dir, key, "status", "Building: the plan is approved.", who="app")
+    elif (command, words) == ("step", tickets.PUSH):
+        show(state_dir, key, "pr-ready", "Its draft PR is open.")
+
+
+def run(state_dir, args, at, acts=None, show=ticketchatmirror.show):
     """(exit code, what to print) for step, ask, unask or repo and their two arguments. acts: what starts the moved session
-    (bin/ticketstart.py's ACTS by default)."""
+    (bin/ticketstart.py's ACTS by default); show: puts what it said in the ticket's chat too."""
     if len(args) != 3 or args[0] not in (*SAID, REPO):
         return 2, __doc__
     command, key, words = args
@@ -56,6 +73,7 @@ def run(state_dir, args, at, acts=None):
         return CLAIMED, STOP.format(key=claimed.key, by=claimed.claim.get("by") or "a terminal")
     except tickets.Left as left:
         return CLAIMED, LEFT.format(key=left.key, why=left.why)
+    shown(state_dir, command, key, words, show)
     return 0, SAID[command](key, words)
 
 

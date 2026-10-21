@@ -59,10 +59,11 @@ UI_CSS = ("ui/caret/caret.css", "ui/shell/shell.css", "ui/tabbar/tabbar.css", "u
           "ui/minerow/minerow.css", "ui/rowhover/rowhover.css", "ui/mineparts/mineparts.css", "ui/minemove/minemove.css", "ui/mineready/mineready.css", "ui/minestrip/minestrip.css", "ui/mineopen/mineopen.css", "ui/handedwhat/handedwhat.css", "ui/waitmark/waitmark.css", "ui/cardfocus/cardfocus.css", "ui/nextround/nextround.css", "ui/tourpick/tourpick.css")
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
                        "ui/startdialog/startdialog.css", "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomments/jiracomments.css",
-                       "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css",
+                       "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css", "ui/ticketchat/ticketchat.css",
                        "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
                        "ui/jiracomments/jiracomments.js",   # and a question's draft, a story's Jira comments
                        "ui/chat/chattext.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
+                       "ui/ticketchat/ticketchat.js",   # a ticket's group's chat on My PRs (bin/ticketchat/)
                        "ui/draftpreview/draftpreview.js", "ui/newticket/newticket.js",   # New ticket's preview, button and panel (bin/newticket/)
                        "ui/ticketneeded/ticketneeded.js",   # a ticket's session's ask for a ticket, under its story's row
                        "ui/ticketcard/ticketcard.js",   # then a row's card, Start's dialog

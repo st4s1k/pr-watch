@@ -38,6 +38,11 @@ def folder(config, chat_id):
     return os.path.join(config["state_dir"], "chats", chat_id)
 
 
+def label(record):
+    """What the chat's session is called in the messenger and the live line: "<use> chat", a borrowed session's own name."""
+    return record.get("name") or f"{chat.spec_of(record['spec']).name} chat"
+
+
 def window_name(chat_id):
     return WINDOW + chat_id
 
@@ -76,7 +81,7 @@ class Acts:
             limits = guard.limits([where], jira_site=config.get("jira_site") or "",
                                   ctl_words=chat.ctl_words_of(spec))
             flags, model = reviews.model_chosen(config, spec.kind)
-            self.hands.launch(config, {}, window, where, session, f"{spec.name} chat", prompt, limits, flags,
+            self.hands.launch(config, {}, window, where, session, label(record), prompt, limits, flags,
                               rules=rules_of(spec))
         except devhands.Refused as refused:
             raise chat.Refused(str(refused)) from None
@@ -88,8 +93,10 @@ class Acts:
         return {"session": session, "tmux": window, "model": model["model"], "effort": model["effort"]}
 
     def tell(self, config, record, text):
-        """(sent, why not): `text` to the session through the messenger."""
-        found = dict(record, name=f"{chat.spec_of(record['spec']).name} chat", where=folder(config, record["id"]))
+        """(sent, why not): `text` to the session through the messenger; a borrowed chat's record names its session's
+        own name and folder."""
+        found = dict(record, name=label(record),
+                     where=record.get("where") or folder(config, record["id"]))
         status, notice = ticketsend.tell(config, found, text)
         return status in ticketsend.TOLD, notice
 
@@ -108,7 +115,7 @@ class Acts:
         """What the session does now, one line (bin/sessionlive.py), None while it shows nothing."""
         import sessionlive                                # here: only a chat whose session runs needs it
         from health import api as health
-        found = sessionlive.of(state_dir, record["session"], f"{chat.spec_of(record['spec']).name} chat",
+        found = sessionlive.of(state_dir, record["session"], label(record),
                                health.sessions(), prwatch.clock())
         return found["text"] if found else None
 

@@ -165,7 +165,7 @@ there (`errors`, `merged`, `teamcomments`, `automerge`, `netpause`, `mainred`, `
 `updates`, `checksteps`); `reviews` registers after them, given what it takes of the top (`register(HOST, switch_rows)`: which PRs
 each switch stops). `chat` (a reusable chat that any use drives by a `Spec` in code: `bin/chat/README.md`) is registered by the watcher with what it
 reaches outside (`bin/chatstart.py`: `register(host, acts)`). One that hooks nothing (`thread`, `settle`, `fixpush`, `failingchecks`, `health`, `myprs`,
-`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`) is used through its api alone.
+`guard`, `rebase`, `shortpasses`, `reviewask`, `handed`) is used through its api alone. `ticketchat` (a ticket's group on My PRs has a chat with the ticket's own session, which it borrows through the chat part's `Spec.borrow`: `bin/ticketchat/README.md`) hooks nothing: its spec joins `bin/chatuses.py`, and the ticket's commands show in its chat (`bin/ticketchatmirror.py`).
 
 Wave 1 of the move-outs (four built side by side, then merged):
 
@@ -387,6 +387,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/threadsays.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadsender.py` | `bin/thread/` | the threads, the rest |
 | `bin/ticketclaim.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketchatmirror.py` | the host | none: it stays (puts what a ticket's session says in its chat: `bin/ticketchat/`) |
 | `bin/ticketctl.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketfacts.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketflow.py` | `bin/tickets/` | tickets, the rest |
@@ -432,6 +433,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `dashboard/support.py` | the host | none: it stays |
 | `dashboard/termsession.py` | `bin/terminal/` | the terminal |
 | `dashboard/threadcard.py` | `bin/thread/` | the threads, the rest |
+| `dashboard/ticketchatroutes.py` | the host | none: it stays (wires `bin/ticketchat/`'s address) |
 | `dashboard/watched.py` | the host | none: it stays |
 | `dashboard/workerask.py` | `bin/reviews/` | reviews, the rest |
 

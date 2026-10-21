@@ -41,8 +41,9 @@ const chatBox = (() => {
   };
 
   // chatId: the draft's key; busy: a send runs; onSend({text, texts, files}) -> a promise of true when it went;
-  // boxRef: {current} gets {quote(text)}, for a message's Quote
-  const Box = ({chatId, busy = false, onSend, boxRef, text = "", rows: first = []}) => {
+  // boxRef: {current} gets {quote(text)}, for a message's Quote; off: why the box is off (text), "" while it is on:
+  // the field and Send are disabled and the field says why
+  const Box = ({chatId, busy = false, onSend, boxRef, text = "", rows: first = [], off = ""}) => {
     const area = useRef(null), file = useRef(null);
     const [rows, setRows] = useState(first), [menu, setMenu] = useState(false), [adding, setAdding] = useState(false), [why, setWhy] = useState("");
     const [has, setHas] = useState(!!text);
@@ -59,7 +60,7 @@ const chatBox = (() => {
     const add = row => setRows(list => [...list, row]);
     const send = async () => {
       const said = area.current.value.trim();
-      if (busy || (!said && !rows.length)) return;
+      if (off || busy || (!said && !rows.length)) return;
       const ok = await onSend({text: said, texts: rows.filter(r => r.kind === "text").map(({name, text}) => ({name, text})),
         files: rows.filter(r => r.kind === "file").map(({name, b64}) => ({name, b64}))});
       if (ok) { setRows([]); put(""); }
@@ -82,18 +83,18 @@ const chatBox = (() => {
       ${adding ? html`<${AddText} onCancel=${() => setAdding(false)} onAttach=${row => { add({kind: "text", ...row}); setAdding(false); }}/>` : ""}
       ${rows.length ? html`<div class="cht-rows">${rows.map((row, i) => html`<${Row} row=${row} onKeep=${() => keepIn(row, i)}
         onShow=${() => setRows(rows.map((r, j) => j === i ? {...r, shown: !r.shown} : r))} onDrop=${() => setRows(rows.filter((_, j) => j !== i))}/>`)}</div>` : ""}
-      <textarea ref=${area} aria-label="Message" placeholder="Message" maxlength="20000" onPaste=${pasted}
+      <textarea ref=${area} aria-label="Message" placeholder=${off || "Message"} disabled=${!!off} maxlength="20000" onPaste=${pasted}
         onInput=${event => { grow(event.currentTarget); keep(chatId, event.currentTarget.value); setHas(!!event.currentTarget.value.trim()); }}
         onKeyDown=${event => { if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); send(); } }}></textarea>
       ${why ? html`<p class="cht-why" role="alert">${why}</p>` : ""}
-      <div class="cht-bar"><span class="cht-attachw"><button class=${"cht-attach" + (menu ? " on" : "")} aria-haspopup="menu" aria-expanded=${menu}
+      <div class="cht-bar"><span class="cht-attachw"><button class=${"cht-attach" + (menu ? " on" : "")} aria-haspopup="menu" aria-expanded=${menu} disabled=${!!off}
           onClick=${() => setMenu(!menu)}>+ Attach</button>
         ${menu ? html`<div class="cht-menu" role="menu">
           <button role="menuitem" onClick=${() => { setMenu(false); file.current.click(); }}><span class="cht-fi">▣</span><span><b>Picture or file…</b>a screenshot, a log file</span></button>
           <button role="menuitem" onClick=${() => { setMenu(false); setAdding(true); }}><span class="cht-fi">≡</span><span><b>Text…</b>pasted text: a thread, notes, a log</span></button></div>` : ""}
         <input ref=${file} type="file" multiple hidden onChange=${chosen}/></span>
         <span class="cht-hint">⌘Return sends</span><span class="g"></span>
-        <button class="small primary" disabled=${busy || (!has && !rows.length)} onClick=${send}>Send</button></div></div>`;
+        <button class="small primary" disabled=${!!off || busy || (!has && !rows.length)} onClick=${send}>Send</button></div></div>`;
   };
   return {Box};
 })();

@@ -42,7 +42,7 @@ const chatMessage = (() => {
   };
   const Working = ({m, live, letter, onStop}) => html`<div class="cht-m"><${Mark} who="session" letter=${letter}/><div class="cht-b">
     <div class="cht-typing" aria-hidden="true"><span></span><span></span><span></span></div>
-    <div class="cht-wl">${live || m.text}<button class="cht-link stop" onClick=${onStop}>Stop</button></div></div></div>`;
+    <div class="cht-wl">${live || m.text}${onStop ? html`<button class="cht-link stop" onClick=${onStop}>Stop</button>` : ""}</div></div></div>`;
   const Card = ({m, buttons, onCard}) => {                 // the use's own kind: its title, text and the buttons its spec lists
     return html`<div class="cht-card"><div class="cht-k">${m.fields.label || m.kind}</div>
       ${m.fields.title ? html`<div class="cht-t">${m.fields.title}</div>` : ""}
@@ -56,7 +56,7 @@ const chatMessage = (() => {
     if (m.kind === "status") return html`<div class="cht-sys">${m.text}${m.fields.action ? html` <button class="cht-link"
       onClick=${onStart}>Start the session and send</button>` : ""}</div>`;
     if (m.kind === "changed") return html`<${Changed} m=${m} onUndo=${onUndo}/>`;
-    if (m.kind === "working") return last ? html`<${Working} m=${m} live=${live} letter=${letter} onStop=${onStop}/>` : null;
+    if (m.kind === "working") return last ? html`<${Working} m=${m} live=${live} letter=${letter} onStop=${chat.borrowed ? null : onStop}/>` : null;
     const says = m.kind === "say" || m.kind === "ask", cards = (chat.buttons || {})[m.kind];
     return html`<div class=${"cht-m" + (m.who === "you" ? " me" : "")}><${Mark} who=${m.who} letter=${letter}/><div class="cht-b">
       <${Head} m=${m} name=${name} waits=${m.kind === "ask" && last}/>

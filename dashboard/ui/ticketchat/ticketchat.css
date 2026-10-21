@@ -1,0 +1,19 @@
+/* The Ticket chat in a ticket's group on My PRs (ui/ticketchat/ticketchat.js): one flat row under the title line, the chat
+   part (ui/chat/) under it once opened. The row's amber is the page's: --amber mixed with the text, as the groups' own
+   "Yours to answer." Loads with My tickets' part. Flat selectors: the app's lowest macOS (13.0) has no CSS nesting
+   before Safari 16.5 */
+@layer components {
+  .tgchat:empty { display: none; }
+  .tgchat { padding: 0 var(--pad) 4px; }
+  .ticketchat-frame { max-width: 760px; padding: var(--space-s); }   /* the gallery's frame */
+  .tgchat-row { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 0; border: 0; background: none;
+    font: inherit; font-size: 13px; color: var(--muted); text-align: left; }
+  .tgchat-row:hover .tgchat-go { color: var(--text); }
+  .tgchat-k { font-weight: 650; color: var(--title); white-space: nowrap; }
+  .tgchat-line { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tgchat-line.waits { color: color-mix(in srgb, var(--amber) 62%, var(--text)); font-weight: 600; }
+  .tgchat-go { flex: none; color: var(--muted); }
+  .tgchat-in.open { margin-bottom: 6px; }
+  .tgchat-in .cht { margin-top: 2px; }
+  .tgchat-note { margin: 6px 0 0; font-size: 12.5px; color: var(--red); }
+}

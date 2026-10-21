@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import clock  # noqa: E402
 from newticket import clean, draft, needed  # noqa: E402
 import prwatch  # noqa: E402
+import ticketchatmirror  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 USAGE = 'usage: pr-watch-ctl.sh ticket-needed <KEY> --what "<one line>" --why "<one line>"'
@@ -32,8 +33,8 @@ def notes_of(state_dir: str, key: str) -> str:
         return ""
 
 
-def run(state_dir: str, args: list, environ, at: str) -> tuple:
-    """(exit code, what to print) for `<KEY> --what <line> --why <line>`."""
+def run(state_dir: str, args: list, environ, at: str, show=ticketchatmirror.show) -> tuple:
+    """(exit code, what to print) for `<KEY> --what <line> --why <line>`; `show` puts the ask in the ticket's chat too."""
     given = dict(zip(args[1::2], args[2::2]))
     if len(args) != 5 or sorted(given) != ["--what", "--why"] or not draft.KEY.fullmatch(args[0]):
         return 2, USAGE
@@ -44,6 +45,8 @@ def run(state_dir: str, args: list, environ, at: str) -> tuple:
     except ValueError as wrong:
         return 2, f"{wrong}\n{USAGE}"
     prwatch.log_action(state_dir, f"{key} says a ticket is needed ({found['id']}){' again' if again else ''}")
+    if not again:
+        show(state_dir, key, "ticket-needed", f"What: {found['what']}\nWhy: {found['why']}", label="A ticket is needed", id=found["id"])
     return 0, SAID.format(key=key) + (" (asked again)" if again else "")
 
 

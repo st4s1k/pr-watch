@@ -257,6 +257,8 @@ def settle_start(state_dir: str, story: str, was: dict, value: dict | None) -> b
     return starts.settle(state_dir, story, was, value)
 
 
+INLINE = answers.INLINE                                # characters an answer may have to go in the message itself
+send_answer = answers.answer                           # (host, state_dir, acts, key, text) -> (status, answer): Send on a card (answer.py)
 story_of = read.story_of                               # (state_dir, key) -> the story of a subtask in the kept read, else None
 
 

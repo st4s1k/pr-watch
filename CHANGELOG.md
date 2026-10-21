@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket's chat on My PRs
+- **Added** Each ticket group on My PRs has a **Chat** row. Open it to ask the ticket's own session anything about the
+  ticket. Closed, it shows what waits for you in amber, or else the last thing said.
+- **Added** When the session asks a question, type the answer in the chat. It goes to the session as **Send** on My
+  tickets sends it, so an answer is sent once.
+- **Added** The session's question, its plan (with **Build it**) and a ticket it says is needed show in the chat.
+  The ticket's draft PR shows there too.
+- **Changed** With no session running for the ticket, the chat's box says "No session runs for this ticket" and **Send** is off.
+- **Added** The chat never starts or ends the ticket's session: it has no **End chat** and no **Stop**.
+
 ## v1.226.2 · 2026-10-21
 
 ### Resume shows where Stop was on a ticket's card

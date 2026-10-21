@@ -3,7 +3,8 @@
 // happens in the thread: a status is a line in it, never a bar beside it. It reads GET /api/chat every few seconds (the
 // whole thread: a thread is short) and posts what you type. A use gives: id (a chat opened already) or open ({spec,
 // args}: the chat opens, its session starts); title, name and letter of the session; slot: a vnode for the use's view;
-// onCard(message, label): a press on a button of its own cards; onTerm(id): Open terminal (the Mac only); read(id), send(id, body) and
+// onCard(message, label): a press on a button of its own cards; off: why the box is off, text or chat => text ("" for
+// on: Send and the field are disabled, the text its placeholder); a borrowed chat (its session is the ticket's) has no End chat and no Stop; onTerm(id): Open terminal (the Mac only); read(id), send(id, body) and
 // call(path, body) for a test or the gallery (default: api); data: a thread to show as it is, {chat, messages, live,
 // noAnswer, seen}, with poll 0. "New" divides what came while you were not at the bottom; "↓ new" takes you there.
 // Phone: the same thread, the box at the bottom. The look: mockups/chat-part2.
@@ -15,7 +16,7 @@ const chatPart = (() => {
   const ONLINE = /^(127\.0\.0\.1|localhost)$/.test(location.hostname);   // the page on the Mac itself: Open terminal needs it
   const last = list => list.length ? list[list.length - 1].n : 0;
 
-  function Chat({id, open, title = "Chat", name = "Session", letter = "S", slot = null, onCard = () => {}, data,
+  function Chat({id, open, title = "Chat", name = "Session", letter = "S", slot = null, onCard = () => {}, off = "", data,
                  onTerm = typeof openTerminal === "function" ? chat => openTerminal({dataset: {term: "chat#0", ticket: "chat:" + chat, title: "The chat's session"}, textContent: "Open terminal"}) : null,
                  poll = POLL, read = id => api.get(WHERE, {id}), send = (id, body) => api.post(WHERE + "/send", {id, ...body}),
                  call = (path, body) => api.post(WHERE + path, body)}) {
@@ -74,7 +75,7 @@ const chatPart = (() => {
     const tail = messages[messages.length - 1];
     return html`<section class="cht" aria-label=${title}>
       <div class="cht-head"><div class="cht-av ses" aria-hidden="true">${letter}</div><b>${title}</b><span class="g"></span>
-        ${chat && !ended ? html`<button class="cht-link muted" onClick=${act("/close")}>End chat</button>` : ""}</div>
+        ${chat && !ended && !chat.borrowed ? html`<button class="cht-link muted" onClick=${act("/close")}>End chat</button>` : ""}</div>
       <div class="cht-list" ref=${list} onScroll=${scrolled} role="log" aria-live="polite">
         ${messages.map(m => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}
           key=${m.n} m=${m} last=${tail === m} chat=${chat || {}} name=${name} letter=${letter} live=${state.live}
@@ -87,7 +88,8 @@ const chatPart = (() => {
       </div>
       ${away ? html`<button class="cht-newbtn" onClick=${down}>↓ new</button>` : ""}
       ${slot}
-      ${ended ? "" : html`<${chatBox.Box} chatId=${chatId || "none"} busy=${busy || !chatId} onSend=${sendIt} boxRef=${boxRef}/>`}
+      ${ended ? "" : html`<${chatBox.Box} chatId=${chatId || "none"} busy=${busy || !chatId} onSend=${sendIt} boxRef=${boxRef}
+        off=${typeof off === "function" ? off(chat) : off}/>`}
     </section>`;
   }
 

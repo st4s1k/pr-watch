@@ -4220,6 +4220,21 @@ class Components(ReadOnly):
         self.assertEqual(state("no ticket", "[...f.querySelectorAll('.tgroup')].map(g => g.id)"), ["ticket-API-7", "ticket-none"])
         self.assertEqual(state("no ticket", "f.querySelector('#ticket-none .tgsay')"), None, "no sentence: it has no ticket")
 
+    def test_the_ticket_chat_shows_its_three_states_in_the_gallery(self):
+        """The Ticket chat in a ticket's group (ui/ticketchat/): the closed row with what waits for you in amber; an open chat
+        with a plan card and its Build it, no End chat (it borrows the ticket's session); with no session the box says why
+        and Send is off."""
+        page = self.page("/gallery?only=ticketchat", "document.querySelectorAll('.gstate').length > 0")
+        state = lambda name, what: page.js(f"(f => {what})(document.querySelector('.gstate[data-state={json.dumps(name)}]'))")
+        self.assertEqual(state("closed, waiting for you", "[f.querySelector('.tgchat-k').textContent, f.querySelector('.tgchat-line.waits').textContent, f.querySelector('.cht')]"),
+                         ["Chat", "Which states count as void: only Voided, or Cancelled too?", None])
+        self.assertEqual(state("open, with a plan", "[f.querySelector('.cht-card .cht-k').textContent, f.querySelector('.cht-acts button').textContent, "
+                                                   "f.querySelectorAll('.cht-head button').length, f.querySelector('.cht textarea').disabled]"),
+                         ["The plan · API-7", "Build it", 0, False])
+        self.assertEqual(state("no session", "[f.querySelector('.cht textarea').placeholder, f.querySelector('.cht textarea').disabled, "
+                                             "f.querySelector('.cht-bar .primary').disabled]"),
+                         ["No session runs for this ticket", True, True])
+
 
 @unittest.skipUnless(browser.available(), "Google Chrome is not installed")
 class ReposSwitch(unittest.TestCase):

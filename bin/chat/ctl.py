@@ -8,7 +8,7 @@ import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from chat import spec as specs, thread  # noqa: E402
+from chat import session, spec as specs, thread  # noqa: E402
 
 SESSION_ENV = "CLAUDE_CODE_SESSION_ID"                 # set in a Claude Code session's commands: the chat it may post to
 
@@ -57,6 +57,8 @@ def main(host, argv, environ=os.environ):
     if not chat or chat["state"] == thread.ENDED:
         print(f"chat {chat_id} is not open", file=sys.stderr)
         return 2
+    if specs.spec_of(chat["spec"]).borrow:             # a Resume gives the session it borrows a new id
+        chat = session.refresh(config, chat, host.clock())
     if not owns(chat, environ):
         print(f"chat {chat_id} is not this session's chat", file=sys.stderr)
         return 2

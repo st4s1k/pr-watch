@@ -3771,4 +3771,6 @@ shipped is in `CHANGELOG.md`.
   enabled should be done in one page, instead of jumping around from my PRs (to enable auto fix) and my tickets"; "don't
   ask me, just queue it, make it good and user friendly UX/UI-wise"; 2026-10-20: "picking from two choices is risky, I
   want to be able to chat with the ticket card". Built in four parts: the groups, the ticket's chat, the card, My
-  tickets' switches.
+  tickets' switches. Then part 2 (2026-10-21): the ticket's chat borrows its PR
+  Watch session (`Spec.borrow`), never starts or closes it; an answer typed there goes as the card's answer. `dashboard_bytes` rose by the tour's
+  new stop and one line in My tickets' tab code; the chat's own code loads with My tickets.

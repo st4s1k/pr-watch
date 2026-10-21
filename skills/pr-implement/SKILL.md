@@ -86,6 +86,10 @@ is on, and the private reviews of those PRs. PR Watch's first prompt to a fix se
 - **What a session above you asks of a fix or review session,** you ask that session, and you bring its answer back.
 - **Their problems come to you.** A fix session's or a review's problem or question reaches you as PR Watch's
   message. Answer it, or forward what is PR Watch's by the way your user's instructions say.
+- **Your user's chat on My PRs.** A message from it names its chat id ("chat <id>"). Answer there with
+  `$CTL chat <id> say "<text>"` (`ask` and `working` too); what you only print is not seen. Your ask, your planned step and
+  your ticket-needed show in that chat by themselves; an answer typed to an open question comes as the answer PR Watch
+  always brings.
 
 Why: the maintainer, 2026-10-19, on a story session that rebased, tested and pushed three PRs itself while their fix
 sessions sat idle: "it's a hierarchy", "you know only down to who you can reach".

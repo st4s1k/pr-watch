@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's My tickets row says where its PRs stand
+
+- **Fixed** A story's row no longer says "Building · opening the PR" once its PRs are open. It now says, for example,
+  "PRs open · 2 of 5 merged". A story with no PR yet still says it opens one.
+
 ## v1.223.1 · 2026-10-21
 
 ### A fix session's push note no longer answers a teammate's comment

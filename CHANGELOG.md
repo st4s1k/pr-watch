@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the release tests
+- **Fixed** Nothing changes for you, only tests. 13 release tests failed since v1.205.1: the release build now needs Rust, and the tests had none. They use a stand-in now, and check that each release also carries PR Watch's own commands.
+
 ## v1.240.2 · 2026-10-22
 
 ### A card says what a session fixes in words, not ids

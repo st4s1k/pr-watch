@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
 from reviews import api, ready, startstep, usagehold  # noqa: E402
+from core import statemachine  # noqa: E402
 from kit import Kit  # noqa: E402
 from reviews.tests.test_sessionfiles import Top  # noqa: E402
 from shortpasses import api as shortpasses, shortpass  # noqa: E402
@@ -92,6 +93,51 @@ class QueueAndStarts(unittest.TestCase):
             self.assertIsNone(api.take_next(top, self.config, {}, NOW, said=said))
         self.assertEqual(self.line(), [], "its work is done: off the line")
         self.assertEqual(said, [("api PR 7: stub pass not started: nothing left to do", None)])
+
+    def test_a_short_pass_logs_queued_waits_running(self):
+        due = {"value": "line"}
+        stub = mock.Mock(NOUN="stub pass", GONE="nothing left to do", still_due=lambda config, repo, entry: due["value"])
+        shortpasses.register_kind("stubpass", "stubQueued", "stub", lambda: stub)
+        self.addCleanup(shortpass.TABLE.pop, "stubpass", None)
+        top = self.top(live_claims={}, working_hours={"active": True}, queue_of="prs", at_once=2,
+                       pr_key=lambda name, number: f"{name}#{number}", reread_repo=lambda config, repo: (config, repo),
+                       start_round=lambda *given: mock.Mock(end=lambda: []))
+
+        def lines():
+            with open(os.path.join(self.config["state_dir"], statemachine.LOG)) as source:
+                return [line.split(" ", 1)[1] for line in source.read().splitlines() if " pass api#7:" in line]
+
+        api.put_in_line(top, self.config, API, 7, 3, "auto", short_pass={"stubpass": {"head": "a"}})
+        api.put_in_line(top, self.config, API, 7, 3, "auto", short_pass={"stubpass": {"head": "a"}})
+        self.assertEqual(lines(), ["pass api#7:stubpass: none → queued by app v1 · auto"], "queued once")
+        files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})   # a review's window is open
+        with mock.patch.object(ready, "active", return_value=(True, True)):
+            self.assertIsNone(api.take_next(top, self.config, {}, NOW, said=[]))
+        self.assertEqual(lines()[1:], ["pass api#7:stubpass: queued → waits by app v2"])
+        files.write_json(api.home(self.config, "sessions.json"), {})
+        with mock.patch.object(ready, "active", return_value=(True, True)), \
+                mock.patch.object(startstep.folders, "checkout", return_value="/work"), \
+                mock.patch.object(startstep.folders, "sweep_copies"), \
+                mock.patch.object(startstep.folders, "own_copy", return_value="/copy"), \
+                mock.patch.object(startstep.startpick, "switched_off", return_value=""), \
+                mock.patch.object(startstep.launch, "start", return_value={"name": "pr-watch-api-7"}), \
+                mock.patch.object(startstep.history, "started"):
+            startstep.start_next(top, self.config, {}, NOW)
+        self.assertEqual(lines()[2:], ["pass api#7:stubpass: waits → running by app v3"])
+        self.assertEqual(self.line(), [], "started: off the line, and not dropped")
+
+    def test_a_short_pass_whose_work_is_gone_logs_dropped(self):
+        stub = mock.Mock(NOUN="stub pass", GONE="nothing left to do", still_due=lambda config, repo, entry: None)
+        shortpasses.register_kind("stubpass", "stubQueued", "stub", lambda: stub)
+        self.addCleanup(shortpass.TABLE.pop, "stubpass", None)
+        top = self.top(live_claims={}, working_hours={"active": True})
+        api.put_in_line(top, self.config, API, 7, 3, "auto", short_pass={"stubpass": {"head": "a"}})
+        files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})
+        with mock.patch.object(ready, "active", return_value=(True, True)):
+            api.take_next(top, self.config, {}, NOW, said=[])
+        with open(os.path.join(self.config["state_dir"], statemachine.LOG)) as source:
+            self.assertEqual(source.read().splitlines()[-1].split(" ", 1)[1],
+                             "pass api#7:stubpass: queued → dropped by app v2 · nothing left to do")
 
     def test_the_start_step_starts_nothing_while_the_top_says_the_plan_limit_holds(self):
         top = self.top(plan_holds=True)

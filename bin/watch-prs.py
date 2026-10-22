@@ -492,11 +492,11 @@ def claims_main(config, action, args):
         if not done:
             print(f"refused: {what} is claimed by {found.get('session')} since {found.get('at')}")
             sys.exit(REFUSED)
+        passes.review_moved(config["state_dir"], repo["name"], number, args[2], "running", "session")
         print(f"claimed {what} for {found['session']}"
               + (f" (took over the expired claim of {taken.get('session')})" if taken else ""))
     elif action == "release":
-        if len(args) != 3:
-            sys.exit("usage: watch-prs.py release <repo> <pr> <session>")
+        len(args) == 3 or sys.exit("usage: watch-prs.py release <repo> <pr> <session>")
         repo, number = pr_args(config, args)
         if not release_pass(config, repo, number, session_arg(args[2])):
             sys.exit(REFUSED)

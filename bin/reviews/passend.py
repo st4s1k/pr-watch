@@ -1,5 +1,5 @@
 """A pass's end: its session says so (`watch-prs.py release` and end-pass call ended(); a private pass's self-start
-calls begun() as it begins), or the turn ends it (turn.py: a stop, its time limit, a session that died), and then its
+calls begun() as it begins; each move is a line of its state table, passstates.py), or the turn ends it (turn.py: a stop, its time limit, a session that died), and then its
 claim is released and its lock dismissed and folded away (end_pass()). The claims are the watcher's files; the lock's
 removal and what it put back are the top's (take_off_lock(), bin/stoppedlock.py)."""
 from __future__ import annotations
@@ -14,7 +14,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.files import locked  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
-from reviews import jobwait, passloop, records, runs, startsoon  # noqa: E402
+from reviews import jobwait, passloop, passstates, records, runs, startsoon  # noqa: E402
 from reviews.ready import stamp  # noqa: E402
 from reviews.top import Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -34,6 +34,22 @@ def release_claims(top: Top, config: Dict[str, Any], session: str) -> None:
             os.remove(path)
 
 
+def claimed_head(top: Top, config: Dict[str, Any], record: Dict[str, Any]) -> Optional[str]:
+    """The head a pass reviews: its record's, else the one its claim holds."""
+    return record.get("head") or next((held["head"] for held in (records.load(path, {}) for path in
+                                                                   claims_of(top, config, record["session"]))
+                                       if held.get("head")), None)
+
+
+def pass_moved(config: Dict[str, Any], record: Dict[str, Any], head: Optional[str], to: str, by: str) -> None:
+    """A pass `record` moved to `to` in its state table: a short pass in PASS, a review of `head` in REVIEW."""
+    kind = shortpasses.kind(record)
+    if kind:
+        passstates.short(config["state_dir"], record["repo"], record["pr"], kind, to, by)
+    else:
+        passstates.review(config["state_dir"], record["repo"], record["pr"], head, to, by)
+
+
 def end_pass(top: Top, config: Dict[str, Any], record: Dict[str, Any], why: str) -> str:
     """After a pass was stopped or its session died: its claim released, its lock dismissed and folded away (as the
     skill's own end would), our approval it dropped put back (the top's take_off_lock()). Not the lock when another
@@ -42,6 +58,7 @@ def end_pass(top: Top, config: Dict[str, Any], record: Dict[str, Any], why: str)
     put back). A short pass holds none either. A pass that had not ended is saved as a stopped run (runs.py) first,
     while its status file is still there."""
     if not record.get("passEndedAt"):
+        pass_moved(config, record, claimed_head(top, config, record), "stopped", passstates.APP)   # before its claim goes
         runs.save_end(config, record, stopped=True, now=top.clock())
     if shortpasses.kind(record):
         return ""
@@ -94,6 +111,7 @@ def ended(top: Top, config: Dict[str, Any], session: str, now: Optional[datetime
                 startsoon.freed(config, queue=top.queue_of(record))   # its worker takes the next (between checks)
                 break
     if over:
+        pass_moved(config, over, over.get("head"), "ended", passstates.SESSION)
         runs.save_end(config, over)
     if over and over.get("private") and not shortpasses.kind(over):
         top.record_found(config, over)
@@ -116,4 +134,6 @@ def begun(top: Top, config: Dict[str, Any], session: str) -> None:
                 read = records.load(top.start_path(config, record["repo"], record["pr"], ""), {})   # self-start's,
                 record.update({key: read[key] for key in ("head", "text") if read.get(key)})   # just written: what
                 top.save_sessions(config, sessions)                                             # it reads
+                passstates.review(config["state_dir"], record["repo"], record["pr"], record.get("head"), "running",
+                                  passstates.APP)
                 return

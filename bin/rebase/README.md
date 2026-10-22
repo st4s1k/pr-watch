@@ -11,6 +11,8 @@ PR, and each open PR trial-merged into main so that only one in conflict gets a 
 - `outcome.py`: what became of a PR at a turn: tried already, on main already, its result kept and said.
 - `results.py`: what Auto-rebase last did to each PR, and pr-watch's own pushes of it.
 - `stack.py`: the PRs of yours built on one it pushed, moved after it with `git rebase --onto`.
+- `stackstates.py`: the table "stack" of a PR built on another (below merged, rebased, retargeted, skipped, handed,
+  kept): one line of the state log per move.
 - `basemerged.py`: a PR whose base PR merged gets main as its base first, then moves onto main.
 - `now.py`: Rebase now and Rebase all behind: the question first, then the run in a process of its own.
 - `words.py`: the PR comment after a push, and the card's line.
@@ -76,6 +78,7 @@ typed. The functions that need the host take it first.
 | `session_line(result, again)` | a result in one line for the PR's ticket's session (again: Auto-rebase is on), or None | `bin/rebasetell.py` |
 | `fix_pushed(host, config, repo_name, number, old, new)` | keeps a push PR Watch's own fix session made on Auto-push's word, so the PRs built on it follow | `bin/pushseen.py` |
 | `STACKED` | the parent kinds of a result of a PR built on another of yours | `bin/stackhand.py` |
+| `STACK_STATES`, `stack_moved(state_dir, repo_name, number, to, by, why)` | the state table of a stacked PR, and a move of one in it (one line of state-machine.log) | `bin/statesctl.py`, `bin/stackhand.py` |
 | `waits_on(mine, pr, results)` | pr-watch's push of the PR this one is built on, while it may have left it behind | `dashboard/mine.py` |
 | `default_branch(host, repo)` | the repo's default branch, as GitHub names it | `bin/watch-prs.py` |
 | `clone_holding(host, config, repo, *shas)` | pr-watch's clone when it has these commits, fetched now, else "" | `bin/localreview.py` (`landed()`) |

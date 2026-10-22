@@ -201,6 +201,7 @@ Every time on the pages reads the same way: **14:41** today, **yesterday 14:41**
 | Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
 | Stop everything, as the app's Quit | `pr-watch-ctl.sh quit` (`reopen` powers it on again) |
 | Shut down / power on | `pr-watch-ctl.sh shutdown` / `power-on` |
+| See every state table, its time limits and next steps | `pr-watch-ctl.sh states [--json]` |
 | Silence notifications | `pr-watch-ctl.sh notify-off` |
 | Send a test notification | `bin/pr-watch-ctl.sh notify-test` |
 | Turn automatic review off | `pr-watch-ctl.sh auto-review-off [repo]` |

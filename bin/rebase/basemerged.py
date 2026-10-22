@@ -7,7 +7,8 @@ and merged into the default branch, gets `gh pr edit <n> --base <default branch>
 that lives on, such as an integration branch, keeps its PRs). Then steps.rebase_one moves its own commits (after the
 last commit it shares with that PR's last head) onto main, as any Auto-rebase: the same skips, the push with lease,
 its review carried over, one PR comment ("#152 merged; rebased on main `20b8045`. This PR's diff is unchanged."). One
-already on main gets only the new base (the host's rebase.done point hears that too, as "current"). One try per (main
+already on main gets only the new base (the host's rebase.done point hears that too, as "current"). Each PR logs "below merged" in the stack table
+(stackstates.py), then its result, or "kept" for a branch that lives on. One try per (main
 head, PR head), as Auto-rebase's; the PRs built on it follow it (stack.py).
 """
 from __future__ import annotations
@@ -17,7 +18,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import git  # noqa: E402
 from core.log import one_line  # noqa: E402
-from rebase import outcome, stack, steps  # noqa: E402
+from rebase import outcome, stack, stackstates, steps  # noqa: E402
 
 
 def merged_under(host, repo, pr, default):
@@ -78,6 +79,8 @@ def move(host, config, repo, where, pr, under, default, main, review):
         host.github.gh_text(repo["host"], "pr", "edit", str(number), "-R", repo["repo"], "--base", default)
     except RuntimeError as failure:
         why = one_line(failure, 200)
+        stackstates.log(config["state_dir"], repo["name"], number, "skipped", stackstates.APP,
+                        f"{repo['name']}#{under['number']} merged · its base stays {pr['base']} · owner you")
         return outcome.record(host, config, repo, number, head, steps.skipped(
             steps.started(host, main, head, pr["base"]), "base",
             f"#{under['number']} merged, but its base stays {pr['base']}: {why}", detail=why))
@@ -105,7 +108,11 @@ def run(host, config, repo, where, found, default, main, busy, stop, review):
         deleted = gone(where, pr["base"])
         if deleted is None:
             continue
+        below = f"{repo['name']}#{under['number']} merged"
+        stackstates.log(config["state_dir"], repo["name"], number, "below merged", stackstates.CHECK, f"{below} · owner app")
         if not deleted:                               # it lives on: asked again once main or the PR moves
+            stackstates.log(config["state_dir"], repo["name"], number, "kept", stackstates.APP,
+                            f"{below}, its branch lives on · owner nobody")
             outcome.note_current(host, config, repo["name"], number, main, head)
             continue
         said.append(move(host, config, repo, where, pr, under, default, main, review))

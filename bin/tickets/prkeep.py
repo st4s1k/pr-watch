@@ -45,6 +45,11 @@ def state_of(card: Dict[str, Any]) -> Tuple[str, str]:
     return "Waits for GitHub", "nothing open"
 
 
+def _ticketed(state: str, why: str, ticket: Optional[str]) -> str:
+    """A move to Merged names the PR's ticket, so a watch links the two moves."""
+    return f"{why} · {ticket}" if state == "Merged" and ticket else why
+
+
 def _reviewed(card: Dict[str, Any], state: Optional[str]) -> Optional[str]:
     """When the review the findings are from was read: for Fixing because of findings, not a comment or a gap."""
     found = any(one["kind"] == "findings" for one in card["ready"]["missing"])
@@ -80,6 +85,7 @@ def keep(state_dir: str, cards: List[Dict[str, Any]], checked: Mapping[str, Opti
         key = f"{card.get('repo')}#{card.get('number')}"
         try:
             state, why = state_of(card)
+            why = _ticketed(state, why, card.get("ticket"))
             if (held.get(key) or {}).get("state") == state:
                 continue
             at, why = _when(state_dir, card, state, held.get(key) or {}, why, checked)
@@ -98,8 +104,9 @@ def merged(state_dir: str) -> None:
         for key, found in merged_read.merged_prs(state_dir).items():
             if found.get("mine") and (held.get(key) or {}).get("state") not in (None, "Merged"):
                 by = found.get("mergedBy")
-                statemachine.move(state_dir, path(state_dir), prstates.PR, key, "Merged", CHECK,
-                                  why=f"merged by {by}" if by else "merged", at=found.get("mergedAt"))
+                why = _ticketed("Merged", f"merged by {by}" if by else "merged", held[key].get("ticket"))
+                statemachine.move(state_dir, path(state_dir), prstates.PR, key, "Merged", CHECK, why=why,
+                                  at=found.get("mergedAt"))
     except Exception as failure:
         log.log_action(state_dir, f"{prstates.PR.name}: could not keep the merged PRs: {log.one_line(failure)}",
                        name=statemachine.LOG)

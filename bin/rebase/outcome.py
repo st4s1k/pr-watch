@@ -13,10 +13,11 @@ from core import git  # noqa: E402
 from core.clock import STAMP  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.host import Host  # noqa: E402
-from rebase import results, words  # noqa: E402
+from rebase import results, stackstates, words  # noqa: E402
 
 SOURCE = "auto-rebase"                                 # its records in errors.log
 DONE = "rebase.done"                                   # the host's point fired after each push, skip or base set
+AFTER = {"rebased": "rebased", "current": "retargeted", "skipped": "skipped"}   # a result's state, its stack state
 AGAIN = {"moved": "the PR it is built on is rebased again",   # a stacked skip is tried again once its base PR moves
          "fixed": "the PR it is built on is pushed again"}
 
@@ -82,6 +83,20 @@ def record(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int
     return line
 
 
+def moved(config: Dict[str, Any], repo: Dict[str, Any], number: int, result: Dict[str, Any]) -> None:
+    """A PR built on another (its result names the PR below: merged, or moved by a rebase or a fix session) logs
+    its move in the stack table, with the PR below and the owner of the next step in the line."""
+    parent = result.get("parent") or {}
+    state = AFTER.get(result.get("state") or "")
+    if state and (parent.get("kind") == "merged" or parent.get("kind") in words.STACKED):
+        below = f"{repo['name']}#{parent['number']} {'merged' if parent['kind'] == 'merged' else 'moved'}"
+        owner = "you" if state == "skipped" else stackstates.APP
+        stackstates.log(config["state_dir"], repo["name"], number, state, stackstates.APP,
+                        f"{below} · {result.get('text') or 'its base is main already'} · owner {owner}")
+
+
 def done(host: Host, config: Dict[str, Any], repo: Dict[str, Any], number: int, result: Dict[str, Any]) -> None:
-    """The host's rebase.done point, after the result is kept: the top tells the PR's ticket's session."""
+    """The host's rebase.done point, after the result is kept and logged in the stack table: the top tells the PR's
+    ticket's session."""
+    moved(config, repo, int(number), result)
     host.fire(DONE, config, repo, int(number), result)

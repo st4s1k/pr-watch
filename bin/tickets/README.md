@@ -274,9 +274,9 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 - **The moves** (`move.follow()`, after each check, also outside the working hours): each point of a ticket's work
   (`movepoints.py`: `start` once its session runs, `pr` once its PR opened, `merge` once a subtask's PR merged, `story`
   once a story's last subtask merged or a ticket with no parent's PR merged) moves the ticket to the status of its row
-  in `tickets.jira_moves` (`jiramoves.py`), By itself, or asks on its row (Ask me: `answer()`, Move or Not now). One
-  Jira transition whose target is that status by its name (`move.to_status()`), a start only from To Do, none out of
-  Jira's done category. What each did is in `<state_dir>/tickets/moves.json`, `{"KEY:point": {key, point, status,
+  in `tickets.jira_moves` (`jiramoves.py`), By itself, or asks on its row (Ask me: `answer()`, Move or Not now). The
+  shortest allowed path of Jira transitions to that status by its name (`move.to_status()`, `jirapath.py`), a start
+  only from To Do, none out of Jira's done category. What each did is in `<state_dir>/tickets/moves.json`, `{"KEY:point": {key, point, status,
   state, said, why, at}}`: `asked`, `declined`, `done` and `unreachable` are final; a failed Jira call is `failed`,
   goes to the Errors panel and is tried again at the next check. A start whose record keeps `moved` (before Jira
   moves) moved already. Nothing moves under a story that is not yours.

@@ -69,9 +69,10 @@ moves it at the next check) or **Ask me** (the ticket's row on **My tickets** as
 The defaults, for a new install only: In Progress, Pending and Closed by itself, Ready to Test asked. A team with no
 Pending picks its own.
 
-PR Watch's own code makes every move, one Jira transition each; the session moves nothing. A status Jira does not
-offer from where the ticket is moves nothing, and the row says why, such as "Not moved: Jira offers no move from In
-Review to Pending". A start moves only a ticket in To Do, and nothing leaves Jira's done statuses. When Jira does not
+PR Watch's own code makes every move, along the shortest path of Jira transitions that passes no done, Won't Do,
+Blocked, Closed or Reopened status but its target; the session moves nothing. A status no such path reaches moves
+nothing, and the row says what Jira offers, such as "Not moved: no way from Pending to Ready to Test; Jira offers
+Closed, Won't Do, Blocked, Reopened". A start moves only a ticket in To Do, and nothing leaves Jira's done statuses. When Jira does not
 answer, the row and the Errors panel say so and the next check tries again.
 
 Key `tickets.jira_moves`, each point `{"status", "how"}` (`start`, `pr`, `merge`, `story`; how `auto` or `ask`).

@@ -1,7 +1,7 @@
 """Jira moves (move.py, jiramoves.py): each point of a ticket's work (its session started, its PR opened, its PR merged,
 a story's last subtask merged) moves the ticket to the Jira status Settings › Tickets › Jira moves maps it to, by itself
 or asked first on its row; "—" moves nothing, a status Jira cannot reach from where the ticket is moves nothing and
-says why, a failed call is tried again at the next check, one transition each. On the test kit; seconds."""
+says why, a failed call is tried again at the next check, along the shortest allowed path. On the test kit; seconds."""
 import os
 import sys
 import unittest
@@ -11,7 +11,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files, jira, statemachine  # noqa: E402
-from tickets import api, finish, move, pick, read, starts  # noqa: E402
+from tickets import api, finish, move, pick, read, search, starts  # noqa: E402
 from tickets.tests.startfixtures import SITE, row, Setup  # noqa: E402
 
 IN_REVIEW = {"fields": {"status": {"name": "In Review", "statusCategory": {"key": "indeterminate"}}}}
@@ -33,6 +33,40 @@ def answers(key, status=IN_REVIEW, offered=OFFERED):
     return {move.issue(key): status, move.issue(key) + "/transitions": offered}
 
 
+class Workflow:
+    """A ticket's Jira workflow as a stateful fake: `edges` {status: [to(...)]}, `at` where the ticket is, `samples`
+    {status: key of another ticket in it}. Its answers (core/fakes.Jira's functions): the ticket's status, its
+    transitions (a POST moves it), the search for samples, each sample's transitions."""
+
+    def __init__(self, key, at, edges, samples):
+        self.key, self.at, self.edges, self.samples = key, at, edges, samples
+
+    def status(self, name):
+        category = next((one["to"]["statusCategory"]["key"] for edges in self.edges.values() for one in edges
+                         if one["to"]["name"] == name), "indeterminate")
+        return {"name": name, "statusCategory": {"key": category}}
+
+    def answers(self):
+        found = {move.issue(self.key): lambda body: {"fields": {"status": self.status(self.at),
+                                                                   "issuetype": {"name": "Sub-task"},
+                                                                   "project": {"key": "ABC"}}},
+                 move.issue(self.key) + "/transitions": self.transitions, search.SEARCH: self.search}
+        for name, sample in self.samples.items():
+            found[move.issue(sample) + "/transitions"] = lambda body, name=name: {"transitions": self.edges[name]}
+        return found
+
+    def transitions(self, body):
+        if body is None:
+            return {"transitions": self.edges[self.at]}
+        self.at = next(one["to"]["name"] for edges in self.edges.values() for one in edges
+                       if one["id"] == body["transition"]["id"])
+        return {}
+
+    def search(self, body):
+        return {"issues": [{"key": sample, "fields": {"status": {"name": name}}}
+                           for name, sample in self.samples.items()], "isLast": True}
+
+
 class Moves(Setup):
 
     def setup(self, rows, family=(), jira_answers=None, tickets=None, entries=None, started=None, story=STORY):
@@ -52,7 +86,7 @@ class Moves(Setup):
 
     def posted(self):
         return [(path.split("/")[-2], body["transition"]["id"]) for _, path, body in self.jira.calls
-                if body is not None]
+                if body is not None and "transition" in body]
 
     def opened(self, **more):
         return {"ABC-8": dict({"story": "ABC-1", "repo": "api", "since": ""}, **more)}
@@ -133,10 +167,60 @@ class Moves(Setup):
         self.assertEqual(self.posted(), [])
         self.assertEqual(move.kept(self.state)["ABC-8:pr"]["state"], "unreachable")
         self.assertEqual(move.said(self.state, kit.clock())["ABC-8"]["text"],
-                         "Not moved: Jira offers no move from In Review to Pending")
+                         "Not moved: no way from In Review to Pending; Jira offers Blocked")
         asked = len(self.jira.calls)
         move.follow(kit, self.state)
         self.assertEqual(len(self.jira.calls), asked, "final for that point")
+
+    def walk(self, edges, samples=None, point="Ready to Test"):
+        """The kit for ABC-8 at Pending in `edges`' workflow, its PR open and moving to `point` by itself."""
+        flow = Workflow("ABC-8", "Pending", edges, samples or {"Deployed on DEV": "ABC-91"})
+        kit = self.setup([row("ABC-8", "In Review", "indeterminate", **SUB)], jira_answers=flow.answers(),
+                         entries=self.opened(), tickets={"jira_moves": {"pr": {"status": point, "how": "auto"}}})
+        return kit, flow
+
+    def test_a_move_walks_through_a_status_to_reach_its_target(self):
+        edges = {"Pending": [to("Closed", 51, "done"), to("Won't Do", 52), to("Blocked", 11), to("Reopened", 53),
+                             to("Deployed on DEV", 71)],
+                 "Deployed on DEV": [to("Ready to Test", 61)]}
+        kit, _ = self.walk(edges)
+        move.follow(kit, self.state)
+        self.assertEqual(self.posted(), [("ABC-8", "71"), ("ABC-8", "61")])
+        self.assertEqual(move.kept(self.state)["ABC-8:pr"]["state"], "done")
+        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"]["text"], "Moved to Ready to Test")
+        self.assertEqual(kit.lines, ["ABC-8: moved to Deployed on DEV in Jira, on its way to Ready to Test, its PR opened",
+                                     "ABC-8: moved to Ready to Test in Jira, its PR opened"])
+
+    def test_a_path_only_through_won_t_do_stays_unreachable_and_names_what_jira_offers(self):
+        kit, _ = self.walk({"Pending": [to("Won't Do", 52)], "Won't Do": [to("Ready to Test", 61)]},
+                           {"Won't Do": "ABC-92"})
+        move.follow(kit, self.state)
+        self.assertEqual(self.posted(), [])
+        self.assertEqual(move.kept(self.state)["ABC-8:pr"]["state"], "unreachable")
+        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"]["text"],
+                         "Not moved: no way from Pending to Ready to Test; Jira offers Won't Do")
+
+    def test_a_path_through_a_done_status_that_is_not_the_target_is_refused(self):
+        kit, _ = self.walk({"Pending": [to("Done", 31, "done")], "Done": [to("Ready to Test", 61)]}, {"Done": "ABC-93"})
+        move.follow(kit, self.state)
+        self.assertEqual((self.posted(), move.kept(self.state)["ABC-8:pr"]["state"]), ([], "unreachable"))
+
+    def test_a_step_jira_no_longer_offers_mid_path_fails_and_is_tried_again(self):
+        edges = {"Pending": [to("Deployed on DEV", 71)], "Deployed on DEV": [to("Ready to Test", 61)]}
+        kit, flow = self.walk(edges)
+        later = flow.transitions
+
+        def lacking(body):                              # once the ticket moved, its own list lacks the next step
+            found = later(body)
+            if body is not None:
+                flow.edges = {**edges, "Deployed on DEV": []}
+            return found
+        self.jira.answers[move.issue("ABC-8") + "/transitions"] = lacking
+        move.follow(kit, self.state)
+        self.assertEqual((self.posted(), move.kept(self.state)["ABC-8:pr"]["state"]), ([("ABC-8", "71")], "failed"))
+        flow.edges = edges
+        move.follow(kit, self.state)
+        self.assertEqual((self.posted()[1:], move.kept(self.state)["ABC-8:pr"]["state"]), ([("ABC-8", "61")], "done"))
 
     def test_a_ticket_in_the_status_or_done_is_left_and_says_so(self):
         for status, said in ((dict(IN_REVIEW, fields={"status": {"name": "pending", "statusCategory": {"key": "indeterminate"}}}),

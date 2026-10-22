@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A Jira move walks the shortest path to its status, and a story whose PR opened still reaches its last-subtask move
+
+- **Fixed** A ticket now reaches its status when Jira offers it only in several steps. A ticket in Pending moves to Ready to Test through Deployed on DEV. Before, it stayed put with "Jira offers no move".
+- **Changed** PR Watch takes the fewest steps. It never passes through a done, Won't Do, Blocked, Closed or Reopened status. When no path exists, the row says "Not moved: no way from Pending to Ready to Test; Jira offers …" and names what Jira offers.
+- **Fixed** A story built as itself, whose own PR step already gave it an entry, now gets its last subtask's merge. Before, its last-subtask move never came, and its row showed the last subtask's Jira status instead of its own.
+
 ## v1.236.3 · 2026-10-22
 
 ### A PR's first state at a check is no longer logged as a move with no row

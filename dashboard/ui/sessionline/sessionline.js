@@ -4,7 +4,8 @@
 // that has closed (pr.past, this Mac only): when it was and how it ended; Reopen terminal (with its memory) and Export
 // for the menu, or why there is nothing to reopen. On a PR row automatic review handles, the last review's result
 // follows the review's own words, in its tone (stageLine.result(): "2 findings" amber, "Nothing found" green, "stopped
-// early" red): "review of f467d3f · yesterday 20:02 · 2 findings". The page's esc, when, LOCAL_PAGE and queueRow.
+// early" red): "review of f467d3f · yesterday 20:02 · 2 findings"; on an opened card of others' PRs the review line (ui/reviewline/)
+// says them, so facts(…, quiet) leaves that out. The page's esc, when, LOCAL_PAGE and queueRow.
 const sessionLine = (() => {
   const DOT = '<span class="dot" aria-hidden="true">·</span>';
   const line = parts => parts.some(Boolean) ? `<div class="bgline">${parts.filter(Boolean).join(DOT)}</div>` : "";
@@ -28,17 +29,18 @@ const sessionLine = (() => {
   const pastHead = (p, said) => p.head && String(p.head).slice(0, 7) !== said ? `review of ${p.head} · ` : "";
   const NOTHING = "Open terminal starts a closed review session again only while Claude Code still has it and its folder can be made again";
 
-  // the line under the title, no button; said: the head it names; res: the last review's {tone, words}, or null
-  function facts(pr, said = "", res = null) {
-    const b = pr.background, p = pr.past;
+  // the line under the title, no button; said: the head it names; res: the last review's {tone, words}, or null;
+  // quiet: the review line says the result and the past review's head and time (ui/reviewline/), so they stay out here
+  function facts(pr, said = "", res = null, quiet = false) {
+    const b = pr.background, p = pr.past, shown = quiet ? null : res;
     if (b) {
       const running = b.phase === "reviewing";
       const endWord = res && res.tone === "red" ? "ended" : "done";   // stopped early: not "done"
       const what = running && b.asking ? asking(b) : running ? "" : `review ${endWord} · open ${until(b)}`;
-      return line([what && meta(what, tipOf(b), res), model(b), pr.claim && claim(pr)]);
+      return line([what && meta(what, tipOf(b), shown), model(b), pr.claim && claim(pr)]);
     }
-    if (!p || !LOCAL_PAGE) return line([res && result(res)]);   // the phone: the result alone
-    return line([meta(`${pastHead(p, said)}${when(p.at)}`, "", res), p.ended && !p.open && meta(p.ended),
+    if (!p || !LOCAL_PAGE) return line([shown && result(shown)]);   // the phone: the result alone
+    return line([!quiet && meta(`${pastHead(p, said)}${when(p.at)}`, "", shown), p.ended && !p.open && meta(p.ended),
       p.why && meta(`Nothing to reopen: ${p.why}`, NOTHING)]);
   }
 

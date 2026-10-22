@@ -36,8 +36,8 @@ in place; a click on that card's row makes it a line again. There is no switch f
   and its action count (*"done · 3 actions"*). **What it did** under them opens the same panel as a finished
   review's, titled **What the review is doing**: the running step lit blue, the steps to come grey, and the rows
   so far, which grow while it is open. In the bar a skipped step is grey. When the review ends the card keeps one
-  line, **✓ Reviewed in 6 min · 6 steps · 61 actions** (a skipped step: *"4 steps done, 2 skipped"*), until the PR's
-  next pass. **What it did** at its right opens the panel (**What the review did**) over the page: every step on the left, the picked step's
+  review line (see below) until the PR's next pass. **What it did ›**, in the card's row of links, opens the panel
+  (**What the review did**) over the page: every step on the left, the picked step's
   every action on the right, in the order they ran, with why under each. PR Watch's own bookkeeping is faint, never
   hidden. Only the right side scrolls. Click a step, or press ↑ ↓, to pick it; Esc closes the panel. The header's dropdown
   lists every run of the PR (time, head, outcome; amber when it found something) and shows the one you pick; it opens
@@ -54,10 +54,17 @@ No PR row draws them. They show in **Reviewing now**, as one bar of five parts u
 row of your own PRs while its review runs ([My PRs](../my-prs/README.md#a-card)). Done parts are green, the current
 one blue; the Review part is cut in the review's six steps.
 
-After a review on this Mac, its result joins the line under the row while automatic review handles the PR (its
-switches on, no limit or rule keeping it): *"review of f467d3f · yesterday 20:02 · 2 findings"*. The findings are
-amber, *"Nothing found"* green, and a review that stopped before its end is red, *"stopped early"*. Its session then
-says *"review ended"*, not *"review done"*.
+An opened card in **Reviewing now**, **Queued**, **Author's turn** and **Not reviewed** is calm: one rounded
+surface, the title in full, then one faint line and the body under the title text. From a long band's line it opens
+on the same spot, its chevron and title where the line's were. The body has one review line and one row of links:
+
+- The review line says how the last review ended, in its tone: *"Approved · eae8a23 · yesterday 11:17 · 3 min, 4
+  steps, 26 actions"*. Findings are amber (*"2 findings"*), *"Nothing found"* and *"Approved"* green, and a review
+  that stopped before its end is red, *"Stopped early"*. A Comments only PR says *"comments only"* here, once; its
+  why is on hover. With no review yet it reads *"Not reviewed yet · comments only"*, or there is no line.
+- The row of links has **Review now**, **What it did ›** and ⋯ at the right, in normal weight.
+
+On a phone the owner line moves under the title text as well.
 
 | Stage | Current | Done |
 |---|---|---|
@@ -122,7 +129,7 @@ Each fact is a few plain words under the row's sentence. One with ↗ opens what
   failed jobs again (`gh run rerun <run> --failed`), and the row says *"re-running · started 01:20"* until the check
   reports.
 - **Stale main**, red: the repo's own Stale main check says the branch must take main's newest commits. The card
-  says *"Author must update the branch: main moved"*. A click opens the PR's page, where GitHub's **Update branch**
+  says *"Author must update the branch"*. A click opens the PR's page, where GitHub's **Update branch**
   is; its hover is the check's words (*"main moved to 4343fdb: update this branch so the checks run on it"*). Never
   the check's own link: the workflow on main posts it, so it opens a run of main, nothing about this PR. It is the
   repo's workflow, not pr-watch's: pr-watch holds no PR, and reviews never wait for it.
@@ -146,7 +153,7 @@ under the switches.
   before with nothing new since. Earlier comments keep their rules: a resolved thread is never raised again. It goes
   ahead of the PRs that only came in (several: in the order you press them), starts at once when no other review
   runs, and runs at any hour. The daily limit counts it; over the size or the daily limit it does not start, and the
-  card says why at once. On a Comments only PR it reads **Review now · comments only**. The passes that start by
+  card says why at once. On a Comments only PR the card's review line says *"comments only"*; the button stays **Review now**. The passes that start by
   themselves stay rechecks of what came since.
 - **Queued**: the card waits for the review you asked for; the line under it says when it starts ("Review queued ·
   2nd · starts after api #209", or "Review starting…").

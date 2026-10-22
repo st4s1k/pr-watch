@@ -721,7 +721,7 @@ class Changes(unittest.TestCase):
         red = {"__typename": "StatusContext", "context": "Stale main", "state": "FAILURE", "createdAt": "2026-01-01T09:00:00Z"}
         self.box.repo("acme/web", lambda r: r["prs"][0].update(statusCheckRollup=[red]))
         stale = pr(self.restart(), "web", 77)
-        self.assertEqual((stale["reason"], stale["activeAt"]), ("Author must update the branch: main moved", red["createdAt"]),
+        self.assertEqual((stale["reason"], stale["activeAt"]), ("Author must update the branch", red["createdAt"]),
                          "the time the Stale main check went red")
 
     def test_each_card_carries_when_its_pr_last_moved(self):

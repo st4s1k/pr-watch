@@ -9,6 +9,7 @@
   .card:not(.minecard) > .bgline + .bgline { margin-top: -2px; }
   .card:not(.minecard) > .bgline .meta { font-size: inherit; }
   .card:not(.minecard) > .bgline + .cardbar { margin-top: 0; }
-  .bgline .result { font-weight: 600; }
-  .bgline .result.amber { color: var(--amber); } .bgline .result.green { color: var(--green); } .bgline .result.red { color: var(--red); }
+  :is(.bgline, .revline) .result { font-weight: 600; }   /* the review line's too (ui/reviewline/) */
+  :is(.bgline, .revline) .result.amber { color: var(--amber); } :is(.bgline, .revline) .result.green { color: var(--green); }
+  :is(.bgline, .revline) .result.red { color: var(--red); }
 }

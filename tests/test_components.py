@@ -38,12 +38,14 @@ def without_moves(scope):
     return f"{scope} * {{ transform: none !important; }}"
 
 
-PROBLEMS = """(() => { const unmoved = document.head.appendChild(document.createElement('style'));
-  unmoved.textContent = '""" + without_moves(".gstate") + """ .gstate [data-unmeasured] { display: none !important; }';
-  const drawn = [...document.querySelectorAll('.gstate *')].filter(""" + DRAWN + """);
+def problems(scope):
+    """The page check of every box under scope (a selector): a cut text, a contrast under 4.5 (3 for large text)."""
+    return """(() => { const unmoved = document.head.appendChild(document.createElement('style'));
+  unmoved.textContent = '""" + without_moves(scope) + " " + scope + """ [data-unmeasured] { display: none !important; }';
+  const drawn = [...document.querySelectorAll('""" + scope + """ *')].filter(""" + DRAWN + """);
   drawn.forEach(el => { el.dataset.unmeasured = ''; });
-  try { return [...document.querySelectorAll('.gstate')].flatMap(figure => {
-  const where = figure.closest('section').dataset.part + ' · ' + figure.dataset.state, found = [];
+  try { return [...document.querySelectorAll('""" + scope + """')].flatMap(figure => {
+  const where = figure.closest('section') ? figure.closest('section').dataset.part + ' · ' + figure.dataset.state : figure.id, found = [];
   const rgb = text => { const p = (text.match(/[\\d.]+/g) || []).map(Number);
     return text.startsWith('color(srgb') ? p.slice(0, 3).map(v => v * 255).concat(p.slice(3)) : p; };
   const lum = ([r, g, b]) => [r, g, b].map(v => (v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
@@ -68,6 +70,9 @@ PROBLEMS = """(() => { const unmoved = document.head.appendChild(document.create
   }
   return found;
 }); } finally { unmoved.remove(); drawn.forEach(el => { delete el.dataset.unmeasured; }); } })()"""
+
+
+PROBLEMS = problems(".gstate")
 
 # The merged lists' tests: posts kept in `posted` (each answered ok), load() a no-op, merged(n, more) a merged PR of api
 # at day(10), today 10:00 (day(-14): yesterday 10:00)
@@ -772,7 +777,7 @@ class Components(ReadOnly):
         dropped = ("(() => { const p = Object.assign(tourPr(), {turn: 'author', head: 'abc1234', approvalDropped: 'abc1234'}),"
                    " d = document.createElement('div'); d.innerHTML = cardOf(p); const c = d.firstElementChild,"
                    " b = c.querySelector('.cardbar .acts > [data-approve]');"
-                   " return [[...c.querySelectorAll(':scope > .bgline .result.amber')].map(e => e.textContent),"
+                   " return [[...c.querySelectorAll('.bgline .result.amber')].map(e => e.textContent),"
                    " b && [b.textContent, b.dataset.approve === p.repo + '#' + p.number, b.dataset.head]]; })()")
         self.assertEqual(page.js(dropped), [["Your approval of abc1234 was dropped by this review: its findings stand"],
                                             ["Approve again", True, "abc1234"]])
@@ -975,6 +980,120 @@ class Components(ReadOnly):
                                  " getComputedStyle(document.querySelector('#pr-web-200 .orepo')).display]"), [True, "none"],
                          "nothing runs off; the repo is the card's")
         self.assertEqual(page.errors(), [])
+
+    REVIEW = """(() => { window.setReview = (patch = {}) => {          // the long band, its 202 reviewed and approved at eae8a23
+          setLong();
+          const pr = state.repos.find(r => r.name === 'web').prs.find(p => p.number === 202), at = m => new Date(Date.now() - m * 60e3).toISOString();
+          const steps = [['Orient', 10], ['Code', 8], ['Tests', 5], ['Result', 3]].map(([name, actions]) => ({name, state: 'done', actions}))
+            .concat(['Findings', 'Posting'].map(name => ({name, state: 'skipped', actions: 0})));
+          Object.assign(pr, {title: 'PR 202: a title so long that the closed row cuts it, with every word of it kept on the opened card, wrapping over lines',
+            reviewDecision: 'APPROVED', reason: 'Author must update the branch', level: 'full', myOpenThreads: 0, readyAt: null,
+            past: {head: 'eae8a23ab', at: at(60), reviewed: {steps, title: '4 steps done, 2 skipped', startedAt: at(63), endedAt: at(60), head: 'eae8a23ab'}}}, patch);
+          state.background = Object.assign(state.background || {}, {active: true});      // Review now is offered
+          renderPrs(); return pr; };
+        return 0; })()"""
+    OPEN_202 = "(document.getElementById('pr-web-202').click(), document.getElementById('pr-web-202'))"
+
+    def review_page(self, **window):
+        page = self.dashboard(**window)
+        page.js(self.LONG + ";" + self.REVIEW)
+        return page
+
+    def test_an_opened_review_card_is_one_surface_with_the_lines_caret_and_title_x(self):
+        """Item: "An opened card in the review bands is calmer: one surface, one review line, one row of links."
+        (mockups/review-band/b.png). Opened from its line at 1100 px, a card of an Author's turn PR is one rounded
+        surface (the band's well, 10 px corners), no hairline above or below it; its caret and title start where
+        the line's did, the caret at the same height; the title shows in full, wrapping; the body starts under the
+        title text after a faint 1 px divider."""
+        page = self.review_page(width=1100, height=900)
+        box = "(e => { const b = e.getBoundingClientRect(); return [b.left, b.top + b.height / 2]; })"
+        closed = page.js(f"setReview(), (r => [{box}(r.querySelector('.fcaret')), {box}(r.querySelector('.otitle'))])(document.getElementById('pr-web-202'))")
+        opened = page.js(f"setReview(), (c => [{box}(c.querySelector('.fcaret')), {box}(c.querySelector('.title')), c.classList.contains('card'),"
+                         f" getComputedStyle(c).borderRadius, getComputedStyle(c).backgroundColor, (p => (document.body.append(p), getComputedStyle(p).backgroundColor))"
+                         f"(Object.assign(document.createElement('i'), {{style: 'background: var(--well)'}})),"
+                         " getComputedStyle(c, '::before').content, getComputedStyle(c.nextElementSibling, '::before').content,"
+                         " (t => [t.scrollWidth <= t.clientWidth, t.getBoundingClientRect().height > 25])(c.querySelector('.title')),"
+                         " (b => [b.getBoundingClientRect().left, getComputedStyle(b).borderTopWidth])(c.querySelector('.revbody')),"
+                         " c.querySelector('.title').getBoundingClientRect().left])"
+                         f"({self.OPEN_202})")
+        (caret, title, is_card, radius, background, well, before, next_before, fits, (body_left, rule), title_left) = opened
+        self.assertTrue(is_card)
+        self.assertAlmostEqual(caret[0], closed[0][0], delta=0.5, msg="the caret's x")
+        self.assertAlmostEqual(caret[1], closed[0][1], delta=0.5, msg="the caret's height: the same open and closed")
+        self.assertAlmostEqual(title[0], closed[1][0], delta=0.5, msg="the title's x")
+        self.assertEqual(radius, "10px")
+        self.assertEqual(background, well, "the band's well")
+        self.assertEqual([before, next_before], ["none", "none"], "no hairline above or below")
+        self.assertEqual(fits, [True, True], "the title in full, over more than one line")
+        self.assertAlmostEqual(body_left, title_left, delta=0.5, msg="the body under the title text")
+        self.assertEqual(rule, "1px")
+        two = page.js("(c => [getComputedStyle(c, '::before').content, Math.round(c.getBoundingClientRect().top - c.previousElementSibling.getBoundingClientRect().bottom)])"
+                      "((document.getElementById('pr-web-203').click(), document.getElementById('pr-web-203')))")
+        self.assertEqual(two[0], "none", "a second opened card has no hairline above it either")
+        self.assertGreaterEqual(two[1], 3, "a gap between two surfaces")
+        self.assertEqual(page.errors(), [])
+
+    def test_on_a_phone_the_opened_cards_owner_line_starts_under_the_title_text(self):
+        """Item: "An opened card in the review bands is calmer": at 520 px the owner line, with its mark, moves
+        under the title text, and reads "Author must update the branch"."""
+        page = self.review_page()
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 520, "height": 900, "deviceScaleFactor": 1, "mobile": False})
+        self.addCleanup(lambda: page.call("Emulation.clearDeviceMetricsOverride", {}))
+        page.wait("innerWidth === 520")
+        found = page.js(f"setReview(), (c => [c.querySelector('.pstate .why').getBoundingClientRect().left,"
+                        f" c.querySelector('.title').getBoundingClientRect().left, c.querySelector('.pstate .why').textContent.trim()])({self.OPEN_202})")
+        self.assertAlmostEqual(found[0], found[1], delta=0.5)
+        self.assertEqual(found[2], "Author must update the branch")
+
+    def test_an_opened_review_card_has_one_review_line_and_one_row_of_links(self):
+        """Item: "An opened card in the review bands is calmer": one review line, "Approved · eae8a23 · … · 3 min,
+        4 steps, 26 actions", never "review of …" or "Reviewed in …"; one row of links in normal weight: Review now,
+        What it did ›, ⋯. A review that still runs keeps its six step lines and has no review line."""
+        page = self.review_page(width=1100, height=900)
+        found = page.js(f"setReview(), (c => [[...c.querySelectorAll('.revline')].map(l => l.textContent), c.textContent,"
+                        " ['.revnow', '[data-csdid]', '.cbmorebtn'].map(q => (e => [Math.round(e.getBoundingClientRect().top), getComputedStyle(e).fontWeight])(c.querySelector(q)))])"
+                        f"({self.OPEN_202})")
+        lines, text, links = found
+        self.assertEqual(len(lines), 1)
+        self.assertIn("Approved · eae8a23 · ", lines[0])
+        self.assertTrue(lines[0].endswith("3 min, 4 steps, 26 actions"), lines[0])
+        self.assertNotIn("review of", text)
+        self.assertNotIn("Reviewed in", text)
+        self.assertLessEqual(max(top for top, _ in links) - min(top for top, _ in links), 2, "one row")
+        self.assertEqual({weight for _, weight in links}, {"400"})
+        self.assertIn("What it did ›", text)
+        running = page.js("setReview({turn: 'reviewing', past: null, liveLock: true, lock: {step: 2, of: 6, name: 'Code', steps: ["
+                          "{name: 'Orient', state: 'done', actions: 3}, {name: 'Code', state: 'working', actions: 1}, {name: 'Tests', state: 'waiting'},"
+                          " {name: 'Result', state: 'waiting'}, {name: 'Findings', state: 'waiting'}, {name: 'Posting', state: 'waiting'}]}}),"
+                          " (c => [c.querySelectorAll('.csteps .cstep').length, c.querySelectorAll('.revline').length])(document.getElementById('pr-web-202'))")
+        self.assertEqual(running, [6, 0])
+
+    def test_a_comments_only_card_says_comments_only_once(self):
+        """Item: "An opened card in the review bands is calmer": "comments only" once, in the review line, its why on
+        hover; Review now's text is "Review now" with its hover keeping "Comments only"; no review yet: the line is
+        "Not reviewed yet · comments only"."""
+        page = self.review_page(width=1100, height=900)
+        patch = "{level: 'comments', levelWhy: 'a rule'}"
+        found = page.js(f"setReview({patch}), (c => [c.textContent.match(/comments only/gi).length, c.querySelector('.revline').textContent.match(/comments only/gi).length,"
+                        f" c.querySelector('.revnow').textContent, c.querySelector('.revnow').title])({self.OPEN_202})")
+        self.assertEqual(found[:3], [1, 1, "Review now"])
+        self.assertIn("Comments only", found[3])
+        bare = page.js(f"setReview({{level: 'comments', levelWhy: 'a rule', past: null, reviewDecision: null}}),"
+                       " document.querySelector('#pr-web-202 .revline').textContent")
+        self.assertEqual(bare, "Not reviewed yet · comments only")
+
+    def test_every_text_on_an_opened_review_card_passes_contrast_in_every_theme(self):
+        """Item: "An opened card in the review bands is calmer": every text on the card, muted grey and the result
+        word too, has a contrast of 4.5:1 against its surface in every theme."""
+        page = self.review_page(width=1100, height=900)
+        for theme in THEMES:
+            with self.subTest(theme=theme):
+                page.open(f"{self.base}/?t={self.token}&theme={theme}")
+                page.wait("document.querySelectorAll('#repoList .repo-line').length > 1 && !!state")
+                page.js(self.LONG + ";" + self.REVIEW)
+                page.js(f"setReview(), {self.OPEN_202}")
+                self.assertEqual(page.js("document.querySelectorAll('.card.revcard.opened').length"), 1)
+                self.assertEqual(page.js(problems(".card.revcard.opened")), [])
 
     def test_a_prs_number_sits_in_its_own_column_after_the_title_on_every_row_and_card(self):
         """Item: "A PR's number, "#97 ↗", sits in its own column right after the title, on every PR row and card; a
@@ -2869,32 +2988,33 @@ class Components(ReadOnly):
         def row(patch):                                 # the first PR alone, as patch says (a card: its band not long): its stages, review line, result
             return page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0]; Object.assign(pr, {json.dumps(patch)});"
                            " state.repos.forEach(r => { r.prs = (r.prs || []).filter(p => p === pr); }); renderPrs(); const card = document.getElementById(`pr-${pr.repo}-${pr.number}`),"
-                           " line = card.querySelector(':scope > .bgline:not(.queued):not(.refused)'), res = line && line.querySelector('.result'),"
+                           " line = card.querySelector(':scope > .bgline:not(.queued):not(.refused), .revline'), res = line && line.querySelector('.result'),"
                            " tone = name => { const e = document.createElement('span'); e.style.color = `var(--${name})`; card.append(e);"
                            " const colour = getComputedStyle(e).color; e.remove(); return colour; };"
                            " return [card.querySelectorAll('[aria-label=\"Review stages\"]').length, line ? line.textContent : '',"
                            " res ? [res.className, ['amber', 'green', 'red'].find(name => tone(name) === getComputedStyle(res).color) || '',"
-                           " Number(getComputedStyle(res).fontWeight), res.parentElement.matches('.meta')] : null]; })()")
+                           " Number(getComputedStyle(res).fontWeight), res.parentElement.matches('.meta, .revline')] : null]; })()")
         review = "review of f467d3f · " + page.js(f"when({json.dumps(at(0))})")
-        self.assertEqual(row(author), [0, review + " · 2 findings", ["result amber", "amber", 600, True]],
-                         "an Author's turn row after an automatic review: no stages; the result joins its review's words")
+        said = f"2 findings · f467d3f · {page.js(f'when({json.dumps(at(0))})')}"
+        self.assertEqual(row(author), [0, said, ["result amber", "amber", 600, True]],
+                         "an Author's turn card after an automatic review: no stages; the result opens its one review line")
         self.assertEqual(row(dict(author, turn="ready", myOpenThreads=0, readyAt=at(0)))[1:],
                          [review + " · Nothing found", ["result green", "green", 600, True]])
         stopped = {"phase": "open", "startedAt": at(10), "queuedAt": at(12), "passEndedAt": at(1), "closesAt": at(-20)}
         drawn = row(dict(author, background=stopped))
-        self.assertTrue(drawn[1].startswith("review ended · open for questions until ") and drawn[1].endswith(" · stopped early"),
+        self.assertTrue(drawn[1].startswith("Stopped early · f467d3f · "),
                         f"its window open with no finished steps: it stopped before its end, not \"done\": {drawn[1]}")
         self.assertEqual(drawn[2][:2], ["result red", "red"])
-        self.assertEqual(row(dict(author, autoHandled=False))[1:], [review, None],
-                         "automatic review does not handle it (its repo's switch off): no result, as the old Result point")
+        self.assertEqual(row(dict(author, autoHandled=False))[1:], [said, ["result amber", "amber", 600, True]],
+                         "an opened card of others' PRs says its result whoever started the review")
         gaps = page.js(f"(() => {{ const pr = state.repos.flatMap(r => r.prs || [])[0];"
                        f" Object.assign(pr, {json.dumps(author)}, {{queued: {{why: 'auto', at: {json.dumps(at(1))}, asked: true}}}});"
                        " state.background = Object.assign(state.background || {}, {active: true}); renderPrs();"
-                       " const card = document.getElementById(`pr-${pr.repo}-${pr.number}`), lines = [...card.querySelectorAll(':scope > .bgline')];"
+                       " const card = document.getElementById(`pr-${pr.repo}-${pr.number}`), lines = [...card.querySelectorAll('.revbody > .bgline, .revbody > .revline')];"
                        " const top = e => e.getBoundingClientRect().top, bottom = e => e.getBoundingClientRect().bottom;"
                        " return [lines.map(e => e.className), Math.round(top(lines[0]) - bottom(card.querySelector('.prow'))),"
                        " Math.round(top(lines[1]) - bottom(lines[0])), getComputedStyle(lines[1]).fontSize]; })()")
-        self.assertEqual(gaps[0], ["bgline queued", "bgline"], f"Review now's queued line over the review line: {gaps}")
+        self.assertEqual(gaps[0], ["bgline queued", "revline"], f"Review now's queued line over the review line: {gaps}")
         self.assertLess(gaps[2], gaps[1], f"stacked lines sit closer than the first sits under the row: {gaps}")
         self.assertEqual(gaps[3], "12.5px", "the review line at the mockup's size")
         reviewing = dict(author, turn="reviewing", past=None, background={"phase": "reviewing", "startedAt": at(6), "queuedAt": at(9),

@@ -167,8 +167,17 @@ const TOUR = (() => {
         "no review runs right now.", reviewing),
       band("author", ".author", "Author's turn.", "PRs waiting for their author. A long band shows one line each; click to open.",
         "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
+      // an opened card of others' PRs ends with its review's one line (ui/reviewline/): the result, its head, when, how long
+      {at: "#prs .card.revcard .revline", title: "A review's result.", text: "How the last review ended, when, and how long. What it did shows each step.",
+        example: {say: "no opened card shows a review.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
+          draw: () => {
+            const pr = Object.assign(tourPr(), {turn: "author", ci: {state: "green"}, reason: "Author must update the branch", reviewDecision: "APPROVED",
+              past: {head: "abc1234", at: ago(3600), reviewed: {title: "4 steps done, 2 skipped", did: [], startedAt: ago(3780), endedAt: ago(3600), head: "abc1234",
+                steps: STEPS.map(([name, what], i) => i < 4 ? {name, what, state: "done", actions: i + 3} : {name, what, state: "skipped", why: "nothing to post"})}}});
+            return bandFold.sample("author", prRow.opened(pr, cardOf(pr)));
+          }}},
       // a card whose review's findings stand dropped your approval at its head (ui/approve/): mostly in Author's turn
-      {at: ["#prs .card > .bgline.gone", "#prs .card > .cardbar .approve.again"], title: "Approve again.",
+      {at: ["#prs .card .bgline.gone", "#prs .card .cardbar .approve.again"], title: "Approve again.",
         text: "A review with open findings dropped your approval. Approve again posts it back.",
         example: {say: "no review dropped your approval.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => bandFold.sample("author", cardOf(Object.assign(tourPr(), {turn: "author", ci: {state: "green"},

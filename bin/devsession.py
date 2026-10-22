@@ -3,7 +3,7 @@
 folder, how recent its discussion is and its latest request; never one pr-watch started (its reviews run on its own
 tmux server; its messenger and the queue runner's builds are headless). Which one is told about a PR is its ticket's
 own (bin/ticketsession.py, bin/devtell.py); those in the repo on another branch are named on the card (elsewhere()),
-and all the others of yours are listed after them in the session's name's menu on the card (besides()).
+and the session's name's menu on the card lists yours in a clone of the repo, the ticket's first (switchable()).
 
 Read only: one git call for a folder's origin and one for its branch, kept LOOK_FOR s (the page reads every card).
 """
@@ -57,9 +57,10 @@ def recent(one):
 
 
 def row(one):
-    """A session as the telling takes it: {session, name, pid, cwd, busy, since, messaging, socket, tmux, apart}."""
+    """A session as the telling takes it: {session, name, pid, cwd, busy, since, messaging, socket, tmux, by_pr_watch,
+    apart}."""
     return {key: one.get(key) for key in ("session", "name", "pid", "cwd", "busy", "since", "messaging", "socket",
-                                          "tmux", "apart")}
+                                          "tmux", "by_pr_watch", "apart")}
 
 
 def by_id(found):
@@ -81,11 +82,14 @@ def elsewhere(config, repo_name, branch, found, look=None):
              "branch": one["branch"] or "no branch"} for one in sorted(there, key=recent, reverse=True)]
 
 
-def besides(found, taken):
-    """Your running sessions (yours()) but those in `taken` (the ticket's), the most recent discussion first: "Tell
-    another session…" lists them after the ticket's, so a session of another ticket or folder can be picked."""
-    ids = {one["session"] for one in taken}
-    return sorted((one for one in yours(found) if one["session"] not in ids), key=recent, reverse=True)
+def switchable(config, repo_name, found, taken, look=None):
+    """The sessions the session's name's menu lists: yours (yours()) in a clone of the repo, never one pr-watch started
+    for its own work (by_pr_watch), those in `taken` (the ticket's) first in their order, then the most recent
+    discussion first. look(folder) gives (repo short name, branch), place() by default."""
+    look = look or (lambda folder: place(config, folder))
+    first = {one["session"]: at for at, one in enumerate(taken)}
+    here = [one for one in yours(found) if not one.get("by_pr_watch") and look(one["cwd"])[0] == repo_name]
+    return sorted(here, key=lambda one: (first.get(one["session"], len(first)), -recent(one)))
 
 
 def yours(found):

@@ -3221,8 +3221,8 @@ class Components(ReadOnly):
           review: {findings: [{id: 'f1', severity: 'major'}, {id: 'f2', severity: 'major'}]},
           thread: {tell: tell && Object.assign({state: 'telling', number: 74, branch: 'feature/ABC-123', ticket: 'ABC-123',
             name: 'API-12', session: 's1', busy: true, asked: 'fix the retry', told: {at: 'x', what: 'f1', status: 'delivered'},
-            claimed: {by: 'session', at: 'x'}, also: [{session: 's2', name: 'API-7', busy: false, since: null, asked: 'amend the limit'}]},
-            tell)}}, more)});
+            claimed: {by: 'session', at: 'x'}, also: [{session: 's2', name: 'API-7', busy: false, since: null, asked: 'amend the limit'}],
+            menu: [{session: 's2', name: 'API-7', busy: false, since: null, asked: 'amend the limit'}]}, tell)}}, more)});
       window.said = () => [el.querySelector('.mmsay').textContent, (el.querySelector(':scope > .mmfacts') || {}).textContent || ''];
       window.grouped = () => (mineOwners.groups(drawnWith.pr, drawnWith.view).find(g => g.told) || {facts: []}).facts.join(' · ');
       0"""
@@ -3319,12 +3319,12 @@ class Components(ReadOnly):
         """The maintainer (2026-10-08), on a card whose ⋯ had only Open terminal and End session, its PR tied to a
         session that was not on it: "there's no tell another session"; then (2026-10-10) "y" to the session's name
         being the dropdown. In every sentence about the session told its name is its menu, also with nobody else on
-        the ticket or nobody told ("a session"); it lists the ticket's other sessions, the repo's, then the rest of
-        yours, then Stop telling or Tell again, each with its old button's hover. A session Auto-fix started has Open
+        the ticket or nobody told ("a session"); it lists your own sessions in a clone of the PR's repo, the ticket's
+        first, then Stop telling or Tell again, each with its old button's hover. A session Auto-fix started has Open
         terminal after it, the one action."""
         page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
         page.js(self.MOVE)
-        page.js("window.drawn = (state, more) => moveAs(Object.assign({state, told: null, also: [], rest: [], claimed: null}, more)); 0")
+        page.js("window.drawn = (state, more) => moveAs(Object.assign({state, told: null, also: [], claimed: null}, more)); 0")
         pick = self.PICK
         for state, more, name, words in (
                 ("telling", {}, "API-12", "API-12 gets 2 findings next."),
@@ -3334,7 +3334,7 @@ class Components(ReadOnly):
                 ("not mine", {"refused": {"name": "API-12", "at": "x", "why": "not mine"}}, "API-12",
                  "Your move: API-12 says this PR is not its own."),
                 ("ended", {"ended": {"name": "API-12", "at": "x"}}, "the next session",
-                 "Your move: API-12 ended: pick the next session once you open one on ABC-123."),
+                 "Your move: API-12 ended: pick the next session."),
                 ("starting", {}, "ABC-123", "Auto-fix is starting ABC-123's session."),
                 ("started", {"ids": ["f1"]}, "API-12", "API-12 is fixing 1 finding Open terminal"),
                 ("started", {"ids": ["f1"], "because": "no answer in 10 min"}, "PR Watch's own session",
@@ -3349,7 +3349,7 @@ class Components(ReadOnly):
         self.assertEqual(page.js("[[...el.querySelectorAll('.linkbtn:not(.iwopen)')].map(b => b.textContent), told]"),
                          [["Open terminal"], [["term"]]], "the one action, a link after the words (and the fold of what)")
         self.assertEqual(page.js(f"dropdown.choices({pick}).map(o => o.label)"),
-                         ["No other Claude session of yours runs", "Stop telling"], "Stop telling in the menu")
+                         ["Switch to:", "API-7", "Stop telling"], "Stop telling in the menu")
         page.js("drawn('off', {told: {at: 'x', what: 'f1', status: 'failed', notice: 'the messenger did not start'}}); 0")
         self.assertEqual(page.js(f"[said()[0], dropdown.choices({pick}).map(o => o.label).slice(-1)[0], el.querySelectorAll('.linkbtn').length]"),
                          ["Your move: API-12 did not get the findings: not sent: the messenger did not start.", "Tell again", 0],
@@ -3358,30 +3358,89 @@ class Components(ReadOnly):
         self.assertEqual(page.js("[said()[0], [...el.querySelectorAll('.linkbtn')].map(b => b.textContent)]"),
                          ["Your move: API-12 did not get the findings: not sent: claude: no answer in 120 s. Open terminal", ["Open terminal"]],
                          "a session PR Watch started that did not get the findings: Open terminal after the sentence")
-        page.js("""drawn('telling', {rest: [{session: 's9', name: 'WEB-3', busy: false, since: null, asked: 'tidy the login'},
+        page.js("""drawn('telling', {menu: [{session: 's9', name: 'WEB-3', busy: false, since: null, asked: 'tidy the login'},
             {session: 's8', name: 'API-9', busy: true, since: null, asked: ''}]}); 0""")
         self.assertEqual(page.js("el.querySelectorAll('.mmalso').length"), 0, "nobody else on the ticket: no fold")
         self.assertEqual(page.js(f"dropdown.choices({pick}).map(o => [o.value, o.label, o.title || ''])"),
                          [["", "Switch to:", ""], ["s9", "WEB-3", 'Last asked: "tidy the login"'], ["s8", "API-9", ""],
                           ["do:stop", "Stop telling", "pr-watch tells this session nothing more about this PR, and says so to it"]],
-                         "a session of another ticket and folder; Stop telling keeps its button's hover")
+                         "a session of another ticket; Stop telling keeps its button's hover")
         page.js(f"(s => {{ s.value = 's9'; s.dispatchEvent(new Event('change')); }})({pick}); 0")
         self.assertEqual(page.js(f"[told, {pick}.value]"), [[["term"], ["switch", "s9"]], ""], "picking it makes it the ticket's session")
-        page.js("""drawn('telling', {also: [{session: 's2', name: 'API-7', busy: false, since: null, asked: ''}],
-            others: [{session: 's5', name: 'API-5', branch: 'main'}],
-            rest: [{session: 's9', name: 'WEB-3', busy: false, since: null, asked: ''},
-              {session: 's5', name: 'API-5', busy: false, since: null, asked: ''}]}); 0""")
+        page.js("""drawn('telling', {menu: [{session: 's2', name: 'API-7', busy: false, since: null, asked: ''},
+            {session: 's1', name: 'API-12', busy: true, since: null, asked: ''},
+            {session: 's9', name: 'WEB-3', busy: false, since: null, asked: ''}]}); 0""")
         self.assertEqual(page.js(f"dropdown.choices({pick}).map(o => o.value).filter(v => v && !v.startsWith('do:'))"),
-                         ["s2", "s5", "s9"], "the ticket's first, then the repo's, then the rest, each once")
-        page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, rest: [{session: 's9', name: 'WEB-3', busy: false}]}); 0")
+                         ["s2", "s9"], "the menu's order, never the session told")
+        page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, menu: [{session: 's9', name: 'WEB-3', busy: false}]}); 0")
         self.assertEqual(page.js("said()[0]"), "Your move: API-12 ended: pick the next session.",
                          "one of another ticket counts as one to pick")
-        page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}, also: [{session: 's2', name: 'API-7', busy: false}]}); 0")
+        page.js("drawn('ended', {ended: {name: 'API-12', at: 'x'}}); 0")
         self.assertEqual(page.js(f"dropdown.choices({pick}).map(o => [o.value, o.label])"),
-                         [["do:start", "Start a new fix session"], ["", "Switch to:"], ["s2", "API-7"]],
-                         "an ended session's menu starts with Start a new fix session")
+                         [["", "Switch to:"], ["s2", "API-7"], ["do:start", "Start a new fix session"]],
+                         "an ended session's menu ends with Start a new fix session")
         page.js(f"(s => {{ s.value = 'do:start'; s.dispatchEvent(new Event('change')); }})({pick}); 0")
         self.assertEqual(page.js("told.slice(-1)[0][0]"), "start", "picking it asks PR Watch to start one")
+        self.assertEqual(page.errors(), [])
+
+    def test_with_nobody_to_switch_to_the_name_is_plain_text_and_the_cards_more_menu_holds_its_moves(self):
+        """The session's name lists your own sessions in a clone of the PR's repo (bin/devsession.py switchable()). With
+        none to switch to it is plain text, no menu, and Stop telling, Tell again and Start a new fix session are in the
+        card's ⋯ menu (tellingUi.items()), on the Mac only."""
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.MOVE)
+        page.js("""window.acted = []; window.act = (what, control, body) => { acted.push([what, body.do, body.session]); };
+          window.moves = local => tellingUi.items(drawnWith.pr, local).map(h => { const d = document.createElement('div'); d.innerHTML = h; return d.textContent; }); 0""")
+        menu = "el.querySelectorAll('[data-dd][data-tell-do=change]').length"
+        page.js("moveAs({menu: []}); 0")
+        self.assertEqual(page.js(f"[{menu}, said()[0], el.querySelector('.mmwho').textContent, moves(true), moves(false)]"),
+                         [0, "API-12 is on 2 findings.", "API-12", ["Stop telling"], []],
+                         "nobody to switch to: the name is in the sentence as text; its move is in the ⋯ menu, on the Mac only")
+        page.js("el.innerHTML = tellingUi.items(drawnWith.pr, true).join(''); tellingUi.bind(el, [drawnWith.pr]); el.querySelector('[data-tell-more]').click(); 0")
+        self.assertEqual(page.js("acted"), [["thread-tell", "stop", "s1"]], "the move acts as the menu's did")
+        page.js("moveAs({state: 'stopped', menu: []}); 0")
+        self.assertEqual(page.js("moves(true)"), ["Tell again"])
+        page.js("moveAs({state: 'ended', ended: {name: 'API-12', at: 'x'}, name: null, session: null, menu: []}); 0")
+        self.assertEqual(page.js(f"[{menu}, moves(true)]"), [0, ["Start a new fix session"]])
+        page.js("moveAs({}); 0")
+        self.assertEqual(page.js(f"[{menu}, moves(true), dropdown.choices({self.PICK}).map(o => o.label)]"),
+                         [1, [], ["Switch to:", "API-7", "Stop telling"]],
+                         "a session to switch to: the name is its menu, with the moves; the ⋯ menu has none of them")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_pick_asks_first_naming_what_moves(self):
+        """A pick in the session's name menu asks before it sends: what goes to the session picked, instead of whom, and
+        that every PR of the ticket goes to it from now on. Cancel sends nothing; Send sends every item an owner holds."""
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.MOVE)
+        page.js("""window.acted = []; window.asked = []; window.answer = 'cancel';
+          window.act = (what, control, body) => { acted.push([what, body.do, body.session, body.ids]); };
+          window.ask = o => (asked.push(o), Promise.resolve(answer));
+          window.drawPick = (tell, more) => { const pr = Object.assign({repo: 'api', number: 74, current: true, calls: [], ci: {state: 'red',
+              failing: [{name: 'build', required: true}]}, review: {findings: [{id: 'f1', severity: 'major'}, {id: 'f2', severity: 'major'}]},
+              thread: {tell: Object.assign({state: 'telling', number: 74, ticket: 'API-4950', name: 'API-4950 · Fixing #120', session: 's1',
+                also: [], menu: [{session: 's7', name: 'API-4950-mine'}]}, tell), owners: {f1: {kind: 'sent', who: 'x', at: 'x'},
+                f2: {kind: 'on it', who: 'x', since: 'x'}, 'check:build': {kind: 'sent', who: 'x', at: 'x'},
+                c14701: {kind: 'sent', who: 'x', at: 'x', comment: true}}}}, more);
+            mineMove.draw(el, {pr, s: {kind: 'findings'}, view: {when: () => '00:22', seconds: () => 60, span: () => '1 min', local: true},
+              onTell: (what, one) => tellingUi.tell(pr, what, one)});
+            (s => { s.value = 's7'; s.dispatchEvent(new Event('change')); })(el.querySelector('[data-dd][data-tell-do=change]')); }; 0""")
+        page.js("drawPick({}); 0")
+        page.wait("asked.length > 0")
+        self.assertEqual(page.js("[asked[0].title, asked[0].sub, asked[0].buttons.map(b => [b.label, b.value, !!b.primary])]"),
+                         ["Send #74's 2 findings and “build failed” to API-4950-mine instead of API-4950 · Fixing #120?",
+                          "Every PR of API-4950 in api goes to it from now on.",
+                          [["Cancel", "cancel", False], ["Send", "send", True]]])
+        self.assertEqual(page.js("acted"), [], "Cancel, Escape or a click outside the box send nothing")
+        page.js("asked.length = 0; answer = 'send'; drawPick({}); 0")
+        page.wait("acted.length > 0")
+        self.assertEqual(page.js("acted"), [["thread-tell", "switch", "s7", ["f1", "f2", "check:build"]]],
+                         "Send: the findings and checks go with it, a teammate's comment does not (a session is told it by its own words)")
+        page.js("acted.length = 0; asked.length = 0; drawPick({state: 'none', name: null, session: null, ticket: null}, {ci: null, thread: {owners: {},"
+                " tell: {state: 'none', number: 74, name: null, session: null, also: [], menu: [{session: 's7', name: 'API-4950-mine'}]}}}); 0")
+        page.wait("asked.length > 0")
+        self.assertEqual(page.js("[asked[0].title, asked[0].sub]"),
+                         ["Give #74 to API-4950-mine?", "#74 goes to it from now on."], "no items, nobody told, no ticket")
         self.assertEqual(page.errors(), [])
 
     def test_the_sentence_says_whose_move_it_is_first(self):
@@ -3407,7 +3466,7 @@ class Components(ReadOnly):
         self.assertEqual(page.js("said()[0]"), "API-12 has not answered 1 finding for 49 min.",
                          "the session stuck first: its name is where to switch, as the stuck line says")
         page.js(f"moveAs(null, {{thread: {{owners: {stuck}, tell: {{state: 'ended', number: 74, name: null, session: null,"
-                f" ended: {{name: 'API-12', at: 'x'}}, also: []}}}}}}); 0")
+                f" ended: {{name: 'API-12', at: 'x'}}, also: [], menu: [{{session: 's2', name: 'API-7'}}]}}}}}}); 0")
         self.assertEqual(page.js(f"[said()[0], {self.PICK}.textContent]"), ["API-12 has not answered 2 findings for 49 min.", "API-12"],
                          "its session ended: the name its owner lines say, never \"your session\"")
         page.js("moveAs({also: [], told: {at: 'x', what: 'f1', status: 'held'}}, {calls: [{key: 'approval:s1:x', id: ''}]}); 0")
@@ -4509,7 +4568,7 @@ class Components(ReadOnly):
         page = self.page("/gallery?only=owner", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.acted = []; window.act = (what, control, body) => { acted.push([what, body.do, body.session, body.ids]); };
           window.pr = {repo: 'web', number: 199, thread: {tell: {state: 'telling', session: 's12', name: 'API-12-web', also: [],
-            others: [{session: 's7', name: 'API-7-web', branch: 'main'}, {session: 's8', name: 'API-8-web', branch: 'main'}]},
+            menu: [{session: 's7', name: 'API-7-web', branch: 'main'}, {session: 's8', name: 'API-8-web', branch: 'main'}]},
             owners: {f1: {kind: 'not mine', who: 'API-12', at: 'x', why: 'not mine', acts: 'not mine', ids: ['f1']}}}};
           const view = {when: () => '15:12', seconds: () => 60, span: () => '1 min', local: true};
           window.root = document.createElement('div'); document.body.append(root);
@@ -4530,10 +4589,10 @@ class Components(ReadOnly):
         first stuck item's red line ends with where to switch, "above": the session's name is in the card's sentence,
         over every part (ui/minemove/, since "My PRs' opened card says whose move it is", part 1); Open its window stays
         for a session PR Watch started. No other session runs, or the phone (the name is no menu there): no such words.
-        A switch on the sentence's name sends the items stuck to the session picked at once, as their own menu did."""
+        A switch on the sentence's name asks first, then sends the items every owner holds to the session picked."""
         page = self.page("/gallery?only=owner", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.card = (owners, more) => ({repo: 'web', number: 199, thread: {owners, tell: Object.assign({state: 'started',
-            session: 's12', name: 'API-12-web', also: [], others: [{session: 's7', name: 'API-7-web', branch: 'main'}]}, more)}});
+            session: 's12', name: 'API-12-web', also: [], menu: [{session: 's7', name: 'API-7-web', branch: 'main'}]}, more)}});
           window.stuck = {kind: 'stuck', who: 'API-12', since: new Date(Date.now() - 22 * 60000).toISOString()};
           window.view = local => ({when: () => '15:12', seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => '1 min', local});
           window.drawn = (pr, id, local = true) => { const el = document.createElement('div'); el.innerHTML = ownerUi.html(pr, id, view(local));
@@ -4549,21 +4608,24 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"drawn({checks}, 'check:test')"),
                          [[["Stuck 22 min: API-12 has not answered · switch the session above", "ownerline red"]], [], 0],
                          "a check: the same; a session you opened has no window here")
-        alone = "card({f5: Object.assign({}, stuck, {acts: 'stuck', ids: ['f5']})}, {others: []})"
+        alone = "card({f5: Object.assign({}, stuck, {acts: 'stuck', ids: ['f5']})}, {menu: []})"
         self.assertEqual(page.js(f"drawn({alone}, 'f5')"), [[["Stuck 22 min: API-12 has not answered", "ownerline red"]], ["Open its window"], 0],
                          "no other session runs: nothing to switch to")
         self.assertEqual(page.js(f"drawn({findings}, 'f5', false)"), [[["Stuck 22 min: API-12 has not answered", "ownerline red"]], [], 0],
                          "the phone: the session's name is no menu there")
         page.js(f"""window.acted = []; window.act = (what, control, body) => {{ acted.push([what, body.do, body.session, body.ids]); }};
+          window.ask = o => Promise.resolve('send');
           window.pr = {findings}; window.root = document.createElement('div'); document.body.append(root);
           window.sentence = () => mineMove.draw(root, {{pr, s: {{kind: 'findings'}}, view: view(true),
             onTell: (what, one) => tellingUi.tell(pr, what, one)}}); sentence(); 0""")
         page.js("(s => { s.value = 's7'; s.dispatchEvent(new Event('change')); })(root.querySelector('[data-dd][data-tell-do=change]')); 0")
+        page.wait("acted.length > 0")
         self.assertEqual(page.js("acted"), [["thread-tell", "switch", "s7", ["f5", "f6"]]],
-                         "the sentence's switch sends the items stuck to the session picked at once, as their menu did")
+                         "the sentence's switch sends the items stuck to the session picked, after it asked")
         page.js("""acted = []; pr.thread.owners = {f5: {kind: 'sent', who: 'API-12', at: 'x'}}; sentence();
           (s => { s.value = 's7'; s.dispatchEvent(new Event('change')); })(root.querySelector('[data-dd][data-tell-do=change]')); 0""")
-        self.assertEqual(page.js("acted"), [["thread-tell", "switch", "s7", []]], "nothing stuck: the switch alone")
+        page.wait("acted.length > 0")
+        self.assertEqual(page.js("acted"), [["thread-tell", "switch", "s7", ["f5"]]], "a message sent counts too: it moves with the PR")
         self.assertEqual(page.errors(), [])
 
     def test_a_merged_pr_stays_in_violet_with_its_remove_and_its_delete_remote_branch(self):

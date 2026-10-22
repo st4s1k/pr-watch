@@ -7,7 +7,7 @@
 // ui/minemove/) while another session runs; not mine: a box of the sessions and "Send these 2 there"; nobody: a box, "Give #199 to it" and "Start
 // a new one" (only while nobody is on it); boxes are ui/dropdown/'s. A check judged flaky also says PR Watch's re-run
 // (bin/checktell.py). candidates() is also the session's name menu (ui/telling/), the one place to switch the
-// session; a switch there sends the items stuck (stuckIds()) to the session picked at once. An item stuck turns the
+// session; a switch there asks first, then sends the items owned (movable()) to the session picked. An item stuck turns the
 // card red, its word "2 findings · stuck 22 min" (over()).
 // The maintainer (2026-10-08): "I see yellow and red, and I don't see anybody fixing it". A view gives the times and
 // the Mac: {when, seconds, span, local}, the page's own (when, secondsSince, span, LOCAL_PAGE) unless given; the
@@ -38,10 +38,7 @@ const ownerUi = (() => {
   const checkId = c => CHECK + c.name;                  // also the check's word under it (ui/ci/)
   const isCheck = id => id.startsWith(CHECK);
   const tellOf = pr => (pr.thread || {}).tell || {};
-  const candidates = t => {                             // the sessions an item may go to: the ticket's others, the repo's, the rest
-    const seen = new Set([t.session]);
-    return [...t.also || [], ...t.others || [], ...t.rest || []].filter(one => one.session && !seen.has(one.session) && seen.add(one.session));
-  };
+  const candidates = t => (t.menu || []).filter(one => one.session && one.session !== t.session);   // the sessions an item may go to: yours in the repo's clones (bin/devsession.py switchable())
   const sessions = list => list.map(one => ({value: one.session, label: one.name}));
   const owned = (pr, ids, label) => `data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(ids.join(","))}" aria-label="${esc(label)}"`;
   const pick = (pr, ids, label) => {                    // a box of the candidates; none: nothing to pick
@@ -88,7 +85,7 @@ const ownerUi = (() => {
   }
   const check = (pr, c, view) => (c.rerun && c.rerun.by !== "you" ? rerun(c, view || PAGE()) : "") + html(pr, checkId(c), view);   // yours: on the check's line (ui/ci/)
   const STUCK = ["stuck", "review stuck"];
-  const stuckIds = pr => (Object.values((pr.thread || {}).owners || {}).find(o => o.acts === "stuck") || {}).ids || [];   // a switch sends them
+  const movable = pr => Object.entries((pr.thread || {}).owners || {}).filter(([, o]) => o.kind !== "review stuck" && !o.comment).map(([id]) => id);   // one session per PR: a switch sends the findings and checks it holds (a teammate's comment goes by its own words)
   const stuckWord = (what, min) => `${what} · stuck ${min} min`;   // the row's word: "2 findings · stuck 22 min" (also ui/minemove/)
   function over(pr, s, view) {                          // s: the card's state; an item stuck: red, "2 findings · stuck 22 min"
     const late = Object.values((pr.thread || {}).owners || {}).filter(o => STUCK.includes(o.kind));
@@ -115,7 +112,7 @@ const ownerUi = (() => {
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString().replace(/\.\d+Z$/, "Z");   // the gallery's times
   const card = (owners, tell = {}) => ({repo: "web", number: 199, thread: {owners, tell: Object.assign({state: "telling",
-    session: "s12", name: "API-12-web", also: [], others: [{session: "s7", name: "API-7-web", branch: "main"}]}, tell)}});
+    session: "s12", name: "API-12-web", also: [], menu: [{session: "s7", name: "API-7-web", branch: "main"}]}, tell)}});
   const view = {when: () => "15:12", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
   const shown = (pr, ids) => ids.map(id => `<div class="finding">${html(pr, id, view)}</div>`).join("");
   const stuck = {kind: "stuck", who: "API-12", since: ago(22), nudged: ago(12)};
@@ -129,11 +126,11 @@ const ownerUi = (() => {
     "waits for your approval": {pr: card({f5: Object.assign({}, prompted, {acts: "approval", ids: ["f5", "f6"]}), f6: prompted},
       {state: "started"}), ids: ["f5", "f6"]},
     "not mine, asks where": {pr: card({f1: Object.assign({}, refused, {acts: "not mine", ids: ["f1", "f5", "f6"]}), f5: refused, f6: refused},
-      {name: "API-7-web", session: "s7", state: "not mine", others: [{session: "s12", name: "API-12-web", branch: "main"},
+      {name: "API-7-web", session: "s7", state: "not mine", menu: [{session: "s12", name: "API-12-web", branch: "main"},
         {session: "s9", name: "API-9-web", branch: "main"}]}), ids: ["f1", "f5", "f6"]},
     "nobody claimed it": {pr: card({f1: {kind: "waits", acts: "nobody", ids: ["f1", "f5"]}, f5: {kind: "waits"}}, {state: "none", session: null,
-      name: null, others: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
+      name: null, menu: [{session: "s12", name: "API-12-web", branch: "main"}, {session: "s7", name: "API-7-web",
         branch: "main"}]}), ids: ["f1", "f5"]},
     "the review is stuck": {pr: card({f2: {kind: "review stuck", since: ago(21), nudged: ago(11)}}), ids: ["f2"]},
-  }}), {html, check, checkId, isCheck, bind, over, ticking, clock, tick, candidates, stuckIds, stuckWord, started, minutes, STUCK, view: PAGE});
+  }}), {html, check, checkId, isCheck, bind, over, ticking, clock, tick, candidates, movable, stuckWord, started, minutes, STUCK, view: PAGE});
 })();

@@ -97,9 +97,10 @@ def of(config, repo_name, number, review, listed, now=None):
                 for one in chosen["near"]]                # on the ticket, every one said no to the PR
         # an ended ticket's menu lists the story's live sessions only (chosen["sessions"]), never another story's
         other = [] if chosen["ended"] else near + devsession.elsewhere(config, repo_name, branch, found)
+        menu = devsession.switchable(config, repo_name, chosen["sessions"] if chosen["ended"] else found,
+                                     chosen["sessions"])
         tell = tellcard.card(config, repo_name, number, branch, chosen["sessions"], other, len(ids + labels),
-                             chosen["ticket"], chosen["ended"], chosen["claimed"],
-                             [] if chosen["ended"] else devsession.besides(found, chosen["sessions"]))
+                             chosen["ticket"], chosen["ended"], chosen["claimed"], menu)
         shown["tell"] = devstart.card(config, repo_name, number, review, tell, ids + labels)
     shown["owners"] = owners.of(repo_name, review, entry, answerclock.of(config, repo_name, number),
                                 shown.get("tell"), told.get("name"), quiet,

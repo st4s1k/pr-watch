@@ -53,29 +53,28 @@ def told_again(config, repo_name, number):
 
 
 def card(config, repo_name, number, branch, sessions, others=(), waits=0, ticket=None, ended=None, claimed=None,
-         rest=()):
-    """The card's telling line: {state, number, branch, ticket, name, session, busy, since, asked, told, also, rest,
+         menu=()):
+    """The card's telling line: {state, number, branch, ticket, name, session, busy, since, asked, told, also, menu,
     ended, waits, others, claimed, refused, tmux}. claimed: {by: "session" | "card", at} when the session claimed the
     PR or you gave it, None when PR Watch picked it (the card says "picked by PR Watch"); refused: what it said when it
     said "not mine" (state "not mine": nothing goes to it, the card asks where the items go). sessions: the ticket's
     that run, its own first (bin/ticketsession.py: chosen()); ticket: the PR's story, None when it names none (one
     session per PR); ended: {name, at} while the ticket's own is gone, then none of `sessions` is told and the line
-    asks which one is next (the name's menu: `also`, then `rest`). state: "off" (the PR's Auto-fix off: nothing by
+    asks which one is next (the name's menu: `menu`). state: "off" (the PR's Auto-fix off: nothing by
     itself), "none" (no session on the ticket: "N findings wait for a session ▾", `waits` open findings wait for one, none
     gone to you), "telling", "stopped" (Stop telling; also with Auto-fix off: a Send is refused too), "no messaging"
     (a Claude Code without it: the hook tells it at its next prompt), "not mine", "ended". also: the ticket's other
     sessions, which get nothing, each with its latest request for its hover (asked); others: your sessions in the repo
-    on another branch (devsession.elsewhere()); rest: the rest of your running sessions, the most recent first
-    (devsession.besides()), the same shape as also, no key when there are none. The card's selects offer also,
-    others, then rest (the session's name's menu on every line drawn, also Auto-fix's starting line, which "none" becomes:
-    bin/devstart.py; Give #N to it)."""
+    on another branch (devsession.elsewhere()); menu: your own sessions in a clone of the repo, the ticket's first
+    (devsession.switchable()), the same shape as also, no key when there are none; the name's menu and the owner
+    boxes list only these (also Auto-fix's starting line, which "none" becomes: bin/devstart.py; Give #N to it)."""
     tell, auto = devtell.of(config, repo_name, number), myprs.auto_fix_on(config, repo_name, number)
     shown = {"state": "off" if not auto else "none", "number": int(number), "branch": branch or "its branch",
              "ticket": ticket}
     rows = lambda some: [{"session": one["session"], "name": health.label(one, devtell.UNNAMED),   # noqa: E731
                           "busy": one["busy"], "since": one["since"], "asked": devsession.asked(one["session"])}
                          for one in some]
-    shown.update({"rest": rows(rest)} if rest else {})   # "none" too: Auto-fix's starting line has the menu
+    shown.update({"menu": rows(menu)} if menu else {})   # "none" too: Auto-fix's starting line has the menu
     if ended:
         return dict(shown, state="ended", ended=ended, also=rows(sessions))
     if not sessions:

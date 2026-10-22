@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """A throwaway HOME with fake gh, launchctl, osascript, swiftc, lipo, terminal-notifier, open, brew, tmux and
-claude, and a codesign that is the real one but can name a team.
+claude, a fake-cargo a test passes as CARGO, and a codesign that is the real one but can name a team.
 
 Nothing inside it can reach GitHub or launchd: tests/fake-gh is first on PATH and PR_WATCH_LAUNCHCTL points at
 the fake launchctl; HOME is a new temporary folder (the real gh finds no login there either).

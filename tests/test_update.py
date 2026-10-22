@@ -1,7 +1,7 @@
 """Updates and releases in a sandbox: a copy of this repo is "installed" from a local bare remote that has releases
 (tags vX.Y.Z); the remote gets a newer release and a commit after it, and the installed copy's watcher cycle and
 dashboard decide. bin/release.sh cuts a release into such a remote, and the fake gh records `gh release create` and
-`gh release upload` (the DMG, built with the fake swiftc).
+`gh release upload` (the DMG and bin/prw, built with the fake swiftc and the fake cargo).
 No network: only local folders are fetched."""
 import fcntl
 import json
@@ -23,7 +23,7 @@ import clone  # noqa: E402
 import prwatch  # noqa: E402
 import repocopies  # noqa: E402
 from core import runlocks  # noqa: E402
-from sandbox import GIT, Sandbox, alive  # noqa: E402
+from sandbox import FAKE_BIN, GIT, Sandbox, alive  # noqa: E402
 from test_server import Client  # noqa: E402
 
 HEADER = "# Changelog\n\nNewest first.\n\n"
@@ -1776,6 +1776,9 @@ class QuickLook(Copies):
         self.assertEqual(self.box.state_file(".pr-watchd.last"), checked)
 
 
+FAKE_CARGO = os.path.join(FAKE_BIN, "fake-cargo")   # bin/build-app.sh builds bin/prw with it
+
+
 class Release(Copies):
     """bin/release.sh in src, with two changes under "## Unreleased": its checks, a dry run, a release. The README
     pictures come from a stub (RELEASE_PICTURES, or stubs of the picture scripts): themes.png with the version in it,
@@ -1794,7 +1797,7 @@ class Release(Copies):
         self.ran = os.path.join(self.box.home, "tests-ran")
 
     def release(self, *args, tests=None, **env):
-        env = dict({"RELEASE_PICTURES": self.PICTURES, "CHROME": "/usr/bin/true"}, **env)   # any Chrome will do
+        env = dict({"RELEASE_PICTURES": self.PICTURES, "CHROME": "/usr/bin/true", "CARGO": FAKE_CARGO}, **env)   # any Chrome will do
         return self.box.run([os.path.join(self.src, "bin", "release.sh"), *args], cwd=self.src,
                             env=dict(env, RELEASE_TESTS=tests or f"touch {self.ran}"), timeout=300)
 
@@ -1839,8 +1842,9 @@ class Release(Copies):
                                            "### And more\n- **Added** The second of them.\n")
         [uploaded] = self.uploaded()                      # the desktop app, built from the release commit
         self.assertEqual(uploaded["args"][:3], ["release", "upload", "v1.1.0"])
-        self.assertEqual(sorted(uploaded["files"]), ["PR-Watch-v1.1.0.dmg", "PR-Watch-v1.1.0.dmg.sha256"])
-        self.assertIn("attached PR-Watch-v1.1.0.dmg and its .sha256", result.stdout)
+        self.assertEqual(sorted(uploaded["files"]), ["PR-Watch-v1.1.0.dmg", "PR-Watch-v1.1.0.dmg.sha256", "prw-v1.1.0",
+                                                     "prw-v1.1.0.sha256"])
+        self.assertIn("attached PR-Watch-v1.1.0.dmg, prw-v1.1.0 and their .sha256", result.stdout)
         self.assertEqual([(entry["path"], entry["args"][3:]) for entry in self.box.mutations()
                           if entry["path"].startswith("release ")],
                          [("release create v1.1.0", created["args"][3:]), ("release upload v1.1.0", uploaded["args"][3:]),
@@ -2016,7 +2020,7 @@ class Release(Copies):
         self.git(self.src, "remote", "set-url", "origin", "git@github.example.com:acme/pr-watch.git")
         out = os.path.join(self.box.home, "dist")
         built = self.box.run([os.path.join(self.src, "bin", "build-app.sh"), "--version", "v1.1.0", "--out", out,
-                              "--no-dmg"], cwd=self.src)
+                              "--no-dmg"], cwd=self.src, env={"CARGO": FAKE_CARGO})
         self.assertEqual(built.returncode, 0, built.stdout + built.stderr)
         with open(os.path.join(out, "PR Watch.app", "Contents", "Resources", "pr-watch", "UPSTREAM")) as source:
             self.assertEqual(source.read(), "github.example.com/acme/pr-watch\n")
@@ -2037,14 +2041,15 @@ class Release(Copies):
         """bin/build-app.sh checks the DMG it made, after its last change (hdiutil verify, failing here as
         v1.152.2's would have): it stops with no DMG and no .sha256, so release.sh (and the workflow, which runs
         it too) has nothing to attach."""
-        broken = {"FAKE_HDIUTIL_FAIL": "verify: corrupt image"}
+        broken = {"FAKE_HDIUTIL_FAIL": "verify: corrupt image", "CARGO": FAKE_CARGO}
         out = os.path.join(self.box.home, "dist")
         built = self.box.run([os.path.join(self.src, "bin", "build-app.sh"), "--version", "v1.1.0", "--out", out],
                              cwd=self.src, env=broken)
         self.assertNotEqual(built.returncode, 0, built.stdout)
         self.assertIn("hdiutil: verify failed - corrupt image", built.stderr)
         self.assertIn("✗ the DMG is broken (hdiutil verify, the lines above): no app could open it", built.stderr)
-        self.assertEqual(os.listdir(out), ["PR Watch.app"], "no DMG and no .sha256 to upload")
+        self.assertEqual(sorted(os.listdir(out)), ["PR Watch.app", "prw-v1.1.0", "prw-v1.1.0.sha256"],
+                         "no DMG and no .sha256 to upload")
         self.nothing_released(self.release("v1.1.0", **broken), "the desktop app did not build")
         [record] = map(json.loads, self.box.state_file("errors.log").splitlines())
         self.assertIn("the DMG is broken", record["detail"])

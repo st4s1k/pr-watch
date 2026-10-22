@@ -64,7 +64,7 @@ def move(state_dir: str, path: str, table: Table, key: str, to: str, by: str, ve
          why: str = "", enforce: bool = False, at: Optional[str] = None, extra: Optional[dict] = None) -> dict:
     """`key` moved to state `to` by `by`, under the lock of `path`, and one line logged. `version`: the one the sender
     read; a different one than kept is stale. The same state again changes nothing and logs nothing. Log-only (LOG_ONLY,
-    unless `enforce`): a move that would be refused is logged so and kept anyway; enforced, it is logged "refused" and
+    unless `enforce`; a check's first sight of a key, from no state, is never a problem): a move that would be refused is logged so and kept anyway; enforced, it is logged "refused" and
     not kept. `at`: the stamp of the fact when it has its own (else now); `extra`: fields kept in the entry. The entry
     keeps its other fields and its last MOVES moves. {"from", "to", "version" (the kept one), "refused"}."""
     keep = LOG_ONLY and not enforce
@@ -75,7 +75,7 @@ def move(state_dir: str, path: str, table: Table, key: str, to: str, by: str, ve
         if frm == to:
             return {"from": frm, "to": to, "version": was, "refused": False}
         problems = []
-        if not allowed(table, frm, to, by):
+        if not (by == CHECK and frm is None) and not allowed(table, frm, to, by):
             problems.append(f"no row from {frm or 'none'} to {to}")
         if version is not None and version != was:
             problems.append(f"read v{version}, now v{was}")

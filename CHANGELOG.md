@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.239.7 · 2026-10-22
 
 ### Fixed a failing test of what the app ships
 - **Fixed** A missing Rust compiler now points you to https://rustup.rs. The installer, the release and the app build named `dev/setup.sh rust`, which the app does not ship.

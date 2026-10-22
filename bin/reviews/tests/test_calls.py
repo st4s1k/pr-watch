@@ -56,6 +56,10 @@ class Why(unittest.TestCase):
         settings = json.loads(api.hook_settings("/Applications/PR Watch.app/bin"))
         self.assertEqual(settings["attribution"], {"commit": "", "pr": "", "sessionUrl": False})
 
+    def test_the_session_shows_no_suggested_prompt(self):
+        settings = json.loads(api.hook_settings("/Applications/PR Watch.app/bin"))
+        self.assertIs(settings["promptSuggestionEnabled"], False)
+
 
 class Changes(unittest.TestCase):
 

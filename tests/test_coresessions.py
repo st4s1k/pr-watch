@@ -2,6 +2,7 @@
 session's environment, a message typed into its window and one sent to its socket. Each is in bin/core/ with no old
 name left, types its functions, and pyright finds no fault in it (tests/typecheck.py: on this Mac only); the tmux
 calls have a stand-in (fakes.Tmux). That each imports only core: tests/test_layers.py. Seconds."""
+import json
 import os
 import sys
 import tempfile
@@ -14,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
-from core import fakes, messenger, ownmodes, paneinput, sessionenv, tmux, tools  # noqa: E402
+from core import claudesettings, fakes, messenger, ownmodes, paneinput, sessionenv, tmux, tools  # noqa: E402
 import typecheck  # noqa: E402
 
 MOVED = (messenger, ownmodes, paneinput, sessionenv, tmux, tools)
@@ -88,6 +89,16 @@ class TheStandIn(unittest.TestCase):
 
     def test_attach_names_the_server(self):
         self.assertEqual(tmux.attach_command("pr-watch-api-7"), "tmux -L pr-watch attach -t pr-watch-api-7")
+
+
+class ClaudeSettings(unittest.TestCase):
+
+    def test_every_session_settings_file_turns_attribution_and_suggested_prompts_off(self):
+        """A faint suggested prompt such as "check CI on team-repo 120" reads as a line someone typed."""
+        settings = json.loads(claudesettings.dumps({"PreToolUse": []}))
+        self.assertEqual(settings["hooks"], {"PreToolUse": []})
+        self.assertEqual(settings["attribution"], claudesettings.ATTRIBUTION_OFF)
+        self.assertIs(settings["promptSuggestionEnabled"], False)
 
 
 class SessionEnv(unittest.TestCase):

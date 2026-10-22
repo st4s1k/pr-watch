@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: My tickets is calmer, part 2: the Comments spoiler and thread for the story and each subtask
-Next bug: A second fix staged against the same head gets its own push word.
+Next bug: next bug
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,19 +43,7 @@ Next bug: A second fix staged against the same head gets its own push word.
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A second fix staged against the same head gets its own push word.** After one push word, a later fix on the same head is never offered, so the session waits for a word that never comes. *(S · bug)*
-   Seen 2026-10-22 on team-repo #121 (v1.237.1, a draft): f1 (description) was read at 09:42:37, offered at 09:42:54 and put on the PR. f2 (also the description) was sent with its own diff at 09:49:36; the review said "Checked your diff … Ready to push" at 09:50:12 and marked it fixed locally. No push word came; the fix session still waits for it at 12:20, f2 not on GitHub.
-   Against DECISIONS: "Review before the push" (~1069): on "fixed locally" the review runs `localreview.py read` on the newest reply's diff or folder.
-   Cause:
-   - The review did not read again for f2: the record's local is still f1's read (at 09:42:37, patch 3774d59).
-   - bin/selfmark.py:46 accepts "fixed locally" when any read is on the head (localreview.current(), bin/localreview.py:84), even one older than the newest reply that sent a diff or folder.
-   - bin/pushfixes.py:71 told_already(): the offer is kept by that old patch, so offer() never tells the push of f2.
-   Fix: a reply with a diff or folder sent after the last read makes the read stale: selfmark refuses "fixed locally" until the review reads again, saying so. The new read's patch differs, so the push word goes out as usual.
-   Test first, seen failing: a read for f1, its push word, then a reply for f2 with a new diff: "fixed locally f2" is refused; after a read, it is accepted and offer() tells the push once.
-   Workaround needed until it ships: clear "offered" for the PR in fixpush.json so the next turn tells the push.
-   Queued: 2026-10-22 15:58
-
-2. **A wait on you says what you do and where, once.** A wait mark whose who is you shows your own name three times and never your move. *(S · bug)* The maintainer, 2026-10-22, on team-repo #118's card: "what does it wait for … what should I do I DON'T UNDERSTAND".
+1. **A wait on you says what you do and where, once.** A wait mark whose who is you shows your own name three times and never your move. *(S · bug)* The maintainer, 2026-10-22, on team-repo #118's card: "what does it wait for … what should I do I DON'T UNDERSTAND".
    Seen: the Merge step "Waits for team-repo"; the Waits row "team-repo: the team-repo-ops PR with the 60 s timeout: committed in session team-repo-ops-77, waits for the go to push; the reviewer asks to merge it before #118 or with it · GitHub ↗ · team-repo #118 and the PRs on it · set by API-4953 · Implementing, yesterday 12:28 · Clear"; the merge line "held: waits for team-repo"; the state sentence the same long text again.
    Causes (origin/main, 2026-10-22):
    1. Nothing asks whether who is you. dashboard/ui/waitmark/waitmark.js over() (~21-26) makes word "Waits for <who>", say "Waits for <who>: <what>"; part() (~27-29) prints "<who>: <what>" with holds and set by. bin/myprs/ready.py waits() (~97) makes point 4 "Waits for <who>" with owner who, so the "act" rule (ready.py ~150, owner "you" only) never gives it a move. bin/automerge/rules.py HELD (~77) says "held: waits for <who>".
@@ -70,7 +58,7 @@ reports. Order: size ascending; a new item goes after the ones of its size.
    Queued: 2026-10-22 17:54
 
 
-3. **A finished ticket's row says done, never "Its session ended" with Resume.** *(S · bug)*
+2. **A finished ticket's row says done, never "Its session ended" with Resume.** *(S · bug)*
    Seen 2026-10-22 on My tickets, API-4950 (team-repo #120 merged 13:36Z; step finishing → done 13:34:59Z; Jira moved to Ready to Test). The row showed an amber dot, "Its session ended", Resume, and under it "Moved to Ready to Test". The maintainer: "I don't understand this resume button and the amber its session ended". PR Watch ended that session on purpose at 15:00:56Z ("PR #120 merged: PR Watch's session on it ended", actions.log), because the work was done. Resume there is a puzzle (memory calm-cards).
    Cause: bin/tickets/situation.py:16, RULES puts "ended" (record state == "ended") before "done" (:25, the work step "done"), so any ended record wins over a finished delivery. The row (own.py WORDS["ended"]: amber "you", Resume) and the card (card.py:68 "Yours to resume.") both follow it.
    Fix: "done" wins over the start rules: move ("done", …) above ("starting", …) in RULES, and say why in the module docstring. The row then shows own.delivered() ("Ready to Test in Jira", no tone, no button) and the card "The delivery is done." "Its session ended" with Resume stays only for a session that stopped before its step reached done (finishing included: the session still has the delivery to finish).

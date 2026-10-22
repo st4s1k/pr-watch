@@ -366,6 +366,7 @@ class ReadsTheDiffSentWithTheReply(Base):
         git(self.copy, "add", "src")
         thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Fixed locally, staged",
                    at, who="API-12", diff=git(self.copy, "diff", "--staged") + "\n")
+        self.at(max(at, REVIEWED))                         # the review reads after the reply was sent
 
     def read_and_answer(self):
         """The review reads the work and answers both findings after that read."""
@@ -394,6 +395,25 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertEqual((local["head"], local["folder"], local["lines"]),
                          (self.head, localreview.SENT, {"src/db.py": [[4, 5]], "src/retry.py": [[42, 42]]}))
         self.assertEqual(self.finding("f1")["mark"], "fixed locally")
+
+    def test_a_fix_sent_after_the_read_makes_the_read_stale_until_the_review_reads_again(self):
+        """Seen 2026-10-22: f1 read and offered; f2 sent with a new diff; "fixed locally f2" was taken on f1's read."""
+        self.send_the_fix()
+        self.read_and_answer()
+        with open(os.path.join(self.copy, "src", "db.py"), "a") as out:
+            out.write("import second_fix\n")
+        git(self.copy, "add", "src")
+        later = REVIEWED + timedelta(minutes=3)
+        thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f2"], "Fixed locally, staged",
+                   later, who="API-12", diff=git(self.copy, "diff", "--staged") + "\n")
+        ok, message = selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "again")
+        self.assertFalse(ok, message)
+        self.assertIn("read again", message)
+        self.at(later + timedelta(minutes=1))
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        ok, message = selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "again")
+        self.assertTrue(ok, message)
 
     def test_each_fix_sent_since_the_review_is_read_one_diff_per_comment(self):
         """Seen 2026-10-21: two replies sent a diff each (f1, then f2); the read showed only the newest."""
@@ -468,6 +488,7 @@ class ReadsTheDiffSentWithTheReply(Base):
         body = ("--- a/pr-body.md\n+++ b/pr-body.md\n@@ -1 +1 @@\n-old text\n+new text\n")   # no `diff --git` header
         thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f1"], "Description fixed",
                    REVIEWED + timedelta(minutes=1), who="API-12", diff=body)
+        self.at(REVIEWED + timedelta(minutes=1))
         code, text = localreview.read(self.config, "api", 199)
         self.assertEqual(code, 0, text)
         self.assertNotIn("no change against the head reviewed", text)
@@ -509,6 +530,7 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertIn("db line 3\r\n", diff)
         thread.say(self.config["state_dir"], "api", 199, thread.YOU, thread.REVIEW, ["f2"], "Fixed locally, staged",
                    REVIEWED + timedelta(minutes=1), who="API-12", diff=diff)
+        self.at(REVIEWED + timedelta(minutes=1))
         self.read_and_answer()
         read = self.record()["local"]["patch"]
         new = self.push()

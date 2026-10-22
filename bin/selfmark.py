@@ -57,6 +57,9 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False, ac=No
         if value == selfreview.LOCALLY and not localreview.current(record):
             return False, (f"{repo_name} #{number}: {finding}: fixed locally only after a read of the local work: "
                            f"localreview.py read {repo_name} {number}")
+        if value == selfreview.LOCALLY and localreview.stale(config, repo_name, number, record):
+            return False, (f"{repo_name} #{number}: {finding}: your session sent a newer fix since the last read: "
+                           f"read again: localreview.py read {repo_name} {number}")
         if ac and found.get("ac"):
             myprs.set_verdict(record.get("acs") or [], found["ac"], ac)
         found["mark"] = value

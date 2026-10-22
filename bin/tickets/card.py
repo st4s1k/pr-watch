@@ -1,10 +1,11 @@
 """The card of a ticket PR Watch's own session holds: a click on its row opens it under the row
-(dashboard/ui/ticketcard/). Its words, as the card structure asks: the state sentence first and whose move it is
-("Yours to answer." amber, "Its move." blue), by situation.py's name (SAY), then its named parts. Question: each
+(dashboard/ui/ticketcard/). The one place the owner line is said: SAY by situation.py's name, each (words, yours): the
+words lowercase-first after the label "You:" while it waits for you, else "Nothing for you now:" (the row of own.py,
+the card and My PRs' story groups all read it). Then the card's named parts. Question: each
 question it asks, with your answer box, while its session runs; or the one you answered and your answer, until its
 next step; for a story built as itself, each under its ticket's key, the story's and its subtasks' (storywork.py).
 In its window: Claude Code's own question dialog open there, its question and each choice a button (dialog.py). Steps:
-Read, Plan, Build, Test, PR, done green, the current one amber when it waits for you or blue while it runs. Its PRs:
+Read, Plan, Build, Test, PR, done green, the current one amber when it waits for you or blue while it runs. Flow:
 the Fully automatic switch Start's dialog set, with what off means (automode.py, autoswitch.py). Repo:
 the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
 what its buttons may do: Open terminal and Stop while its session runs. Word: the card's one right-hand word on My PRs
@@ -22,12 +23,11 @@ STEPS = ("Read", "Plan", "Build", "Test", "PR")
 AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 4,
       "done": 5}                                       # its step: the card's current one
 YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
-ITS_MOVE = "Its move."
+YOU, NOT_YOU = "You:", "Nothing for you now:"          # the owner line's two labels
 WORD = {YOURS: "Waits for you", ITS: "PR Watch works"}   # the head's word by tone, on My PRs
 WORKS = ("starting", "answered", "planning", "building", "finishing")   # situation.py's names where its session works
 NOW_WORD = {YOURS: "yours", ITS: "working"}              # under the current step
 KEPT = " Its branch, worktree and plan stay."
-HELD = "waits for your approval in its session."         # a message of yours Claude Code holds
 NO_PLAN, NO_CRITERIA = "No plan yet.", "Its plan lists no criterion yet."
 PRS_LINE = "From the dialog at Start. Off: its PRs wait for you in My PRs."   # under the Fully automatic switch
 
@@ -43,63 +43,71 @@ def criteria(said: dict) -> list:
 def asks(record: dict, said: dict, pr: dict | None) -> str:
     many = len(storywork.asking(said, record.get("key")))
     if many > 1:
-        return f"It asks you {many} questions."
+        return f"answer its {many} questions."
     when = "before it plans the build" if said.get("step") in situation.PLANNING else \
         "before the build" if said.get("step") == "planned" else "while it builds"
-    return f"It asks you one question {when}."
+    return f"answer its question {when}."
 
 
 def ended(record: dict, said: dict, pr: dict | None) -> str:
-    return ("You stopped it." if record.get("byYou") else f"Its session ended: {why(record, 'it stopped')}.") + KEPT
+    return ("you stopped it." if record.get("byYou") else f"its session ended ({why(record, 'it stopped')}).") + \
+        " Resume goes on from its plan."
 
 
 def building(record: dict, said: dict, pr: dict | None) -> str:
-    words = {"planned": "It starts the build.", "build": f"It builds the change{plans.done_of(criteria(said))}.",
-             "test": "It runs the repo's tests.", "pr": "It opens the PR."}
-    return words.get(said.get("step") or "", "It starts the build.")
+    words = {"planned": "it starts the build.", "build": f"it builds the change{plans.done_of(criteria(said))}.",
+             "test": "it runs the repo's tests.", "pr": "it opens the PR."}
+    return words.get(said.get("step") or "", "it starts the build.")
 
 
 def opened(record: dict, said: dict, pr: dict) -> str:
-    return f"Its draft PR #{pr['number']} is open: the private review runs on My PRs." if pr.get("draft") is True \
+    return f"its draft PR #{pr['number']} is open: the private review runs on My PRs." if pr.get("draft") is True \
         else f"PR #{pr['number']} is open, on My PRs."
 
 
-SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose move: yours in words, "" for its own, None for nobody's)
-    "starting": (lambda record, said, pr: f"PR Watch starts its session in {record.get('repo') or 'the repo'}.", ""),
-    "failed": (lambda record, said, pr: f"It could not start: {why(record, 'it broke')}.", "Yours to start again."),
-    "ended": (ended, "Yours to resume."),
-    "left": (lambda record, said, pr: f"It stopped before the push: {said['stopped']}.{KEPT}", "Yours to decide."),
-    "dialog": (lambda record, said, pr: "It asks you in its window: pick an answer.", "Yours to answer."),
-    "asks": (asks, "Yours to answer."),
-    "answer held": (lambda record, said, pr: f"Your answer {HELD}", "Yours to approve."),
-    "build held": (lambda record, said, pr: f"Build it {HELD}", "Yours to approve."),
-    "prompt": (lambda record, said, pr: f"It {HELD}", "Yours to approve."),
-    "plan ready": (lambda record, said, pr: f"Its plan is ready: {plans.criteria(len(criteria(said)))}. "
-                   "Build it starts the build.", "Yours to decide."),
-    "answered": (lambda record, said, pr: "It has your answer and goes on.", ""),
-    "planning": (lambda record, said, pr: "It writes the plan." if said.get("step") == "plan" else
-                 "It reads the ticket and writes the plan.", ""),
-    "building": (building, ""),
-    "pr": (opened, ""),
-    "blocked": (lambda record, said, pr: f"It waits for a decision of the {said['blocking'][0]['role']}: copy the "
-                "question from Questions for others, at the top of My tickets.", "Yours to ask them."),
-    "done": (lambda record, said, pr: "The delivery is done.", None),
-    "finishing": (lambda record, said, pr: f"PR #{said['merged']} merged: its session finishes the delivery in Jira.",
-                  ""),
+def ready(record: dict, said: dict, pr: dict | None) -> str:
+    return f"its plan is ready, {plans.criteria(len(criteria(said)))}. Build it starts the build."
+
+
+SAY = {   # situation.py's names: (the words (record, said, pr) -> str, True while it waits for you)
+    "starting": (lambda record, said, pr: f"PR Watch starts its session in {record.get('repo') or 'the repo'}.", False),
+    "failed": (lambda record, said, pr: f"it could not start ({why(record, 'it broke')}). Start tries again.", True),
+    "ended": (ended, True),
+    "left": (lambda record, said, pr: f"it stopped before the push ({said['stopped']}).{KEPT}", True),
+    "dialog": (lambda record, said, pr: "pick an answer in its window.", True),
+    "asks": (asks, True),
+    "answer held": (lambda record, said, pr: "approve your answer in its session.", True),
+    "build held": (lambda record, said, pr: "approve Build it in its session.", True),
+    "prompt": (lambda record, said, pr: "approve what waits in its session.", True),
+    "plan ready": (ready, True),
+    "answered": (lambda record, said, pr: "it has your answer and goes on.", False),
+    "planning": (lambda record, said, pr: "it writes the plan." if said.get("step") == "plan" else
+                 "it reads the ticket and writes the plan.", False),
+    "building": (building, False),
+    "pr": (opened, False),
+    "blocked": (lambda record, said, pr: f"ask the {said['blocking'][0]['role']}: copy the question from Questions "
+                "for others, at the top of My tickets.", True),
+    "done": (lambda record, said, pr: "the delivery is done.", False),
+    "finishing": (lambda record, said, pr: f"PR #{said['merged']} merged; its session finishes the delivery in Jira.",
+                  False),
 }
 
 
-BUILDS = (lambda record, said, pr: f"Its plan is ready: {plans.criteria(len(criteria(said)))}. PR Watch builds it by "
-          "itself.", "")                               # "plan ready" while Build by itself takes it (buildwait.py)
+BUILDS = (lambda record, said, pr: f"its plan is ready, {plans.criteria(len(criteria(said)))}; PR Watch builds it.",
+          False)                                       # "plan ready" while Build by itself takes it (buildwait.py)
+LATE = (lambda record, said, pr: record["buildWait"]["text"], True)   # ... and it waited too long: yours to look at
 
 
 def sentence(record: dict, said: dict, pr: dict | None) -> dict:
-    """{"say", "owner", "tone", "name"}: where it is (situation.py) and whose move it is ("" owner and tone when it is
-    nobody's)."""
+    """{"say", "owner" (YOU or NOT_YOU), "tone", "name"}: where it is (situation.py) and whose move it is ("" tone when
+    it is nobody's: the delivery is done)."""
     name = "done" if record.get("delivered") else situation.of(record, said, pr)   # mergedend.py: its PRs merged
-    say, owner = BUILDS if name == "plan ready" and record.get("buildWait") else SAY[name]
-    nobody = {"owner": "", "tone": ""} if owner is None else {"owner": owner or ITS_MOVE, "tone": YOURS if owner else ITS}
-    return {"say": say(record, said, pr), **nobody, "name": name}
+    say, yours = SAY[name]
+    waits = record.get("buildWait") if name == "plan ready" else None
+    if waits:
+        say, yours = LATE if waits["kind"] == "asks" else BUILDS
+    return {"say": say(record, said, pr), "owner": YOU if yours else NOT_YOU,
+            "tone": YOURS if yours else "" if name == "done" else ITS, "name": name}
 
 
 def steps(said: dict, pr: dict | None, tone: str) -> list:

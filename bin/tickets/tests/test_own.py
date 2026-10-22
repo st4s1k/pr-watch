@@ -1,5 +1,5 @@
-"""The row while PR Watch's own session is on a ticket (own.py) and the row's one button (view.py): each state's words
-and tone, Build it on a plan that is ready, the draft PR as a link, Start or Resume on one that could not start or
+"""The row while PR Watch's own session is on a ticket (own.py) and the row's one button (view.py): each state's owner
+line (label and words: card.py's) and tone, its hover, Build it on a plan that is ready, the draft PR as a link, Start or Resume on one that could not start or
 ended; a ticket that left you stopped before the push; a story's other subtask that waits, only while the story is
 held; Start on a To Do ticket nobody is on, none on one someone is on or not in To Do; a row that asks you first in
 its group. Pure words, and a temporary state folder for lines(); seconds."""
@@ -27,63 +27,83 @@ def said(record, step=None, question=None, plan=None, pr=None, **more):
     return own.line(record, {"step": step, "question": question, "plan": plan or PLAN, **more}, pr)
 
 
+def lined(got):
+    """The owner line in one piece: its label and its words."""
+    return f"{got['label']} {got['text']}"
+
+
 class Words(unittest.TestCase):
 
     def test_each_state_in_the_order_the_session_goes(self):
         about = "In api · from the parent's PRs"
         cases = [
-            (said(dict(STARTED, state="starting")), ("running", "run", "Starting its session", about, None)),
-            (said(STARTED, "read"), ("running", "run", "Planning · reading the ticket", about, None)),
-            (said(STARTED, "plan"), ("running", "run", "Planning · writing the plan", about, None)),
+            (said(dict(STARTED, state="starting")),
+             ("running", "run", "Nothing for you now: PR Watch starts its session in api.", about, None)),
+            (said(STARTED, "read"), ("running", "run", "Nothing for you now: it reads the ticket and writes the plan.",
+                                     "Planning · reading the ticket · " + about, None)),
+            (said(STARTED, "plan"), ("running", "run", "Nothing for you now: it writes the plan.",
+                                     "Planning · writing the plan · " + about, None)),
             (said(STARTED, "plan", "Voided only, or Cancelled too?"),
-             ("asks", "you", "Asks you: Voided only, or Cancelled too?", "Voided only, or Cancelled too?", None)),
-            (said(STARTED, "planned"), ("asks", "you", "Plan ready · 3 criteria", about,
-                                        {"label": "Build it", "act": "build", "primary": True})),
+             ("asks", "you", "You: answer its question before it plans the build.", "Voided only, or Cancelled too?",
+              None)),
+            (said(STARTED, "planned"), ("asks", "you", "You: its plan is ready, 3 criteria. Build it starts the build.",
+                                        about, {"label": "Build it", "act": "build", "primary": True})),
             (said(dict(STARTED, build="t", held="waits for approval", tmux="pr-watch+dev-api-ABC-1"), "planned"),
-             ("asks", "you", "Approve Build it in its session",
+             ("asks", "you", "You: approve Build it in its session.",
               "waits for approval · its window: pr-watch+dev-api-ABC-1", None)),
             (said(dict(STARTED, build="t", moved="Moved to In Progress"), "planned"),
-             ("running", "run", "Building · starting", about + " · Moved to In Progress", None)),
-            (said(STARTED, "build"), ("running", "run", "Building · the change, 1 of 3 criteria", about, None)),
-            (said(STARTED, "test"), ("running", "run", "Building · tests, 1 of 3 criteria", about, None)),
-            (said(STARTED, "pr"), ("running", "run", "Building · opening the PR", about, None)),
+             ("running", "run", "Nothing for you now: it starts the build.",
+              "Building · starting · " + about + " · Moved to In Progress", None)),
+            (said(STARTED, "build"), ("running", "run", "Nothing for you now: it builds the change, 1 of 3 criteria.",
+                                      "Building · the change, 1 of 3 criteria · " + about, None)),
+            (said(STARTED, "test"), ("running", "run", "Nothing for you now: it runs the repo's tests.",
+                                     "Building · tests, 1 of 3 criteria · " + about, None)),
+            (said(STARTED, "pr"), ("running", "run", "Nothing for you now: it opens the PR.",
+                                   "Building · opening the PR · " + about, None)),
             (said(dict(STARTED, state="failed", error="Claude Code or tmux is not installed")),
-             ("stopped", "you", "Could not start: Claude Code or tmux is not installed",
+             ("stopped", "you", "You: it could not start (Claude Code or tmux is not installed). Start tries again.",
               "Claude Code or tmux is not installed", {"label": "Start", "act": "start", "primary": False})),
             (said(dict(STARTED, state="ended", error="exited with status 1")),
-             ("stopped", "you", "Its session ended", "exited with status 1",
-              {"label": "Resume", "act": "start", "primary": False})),
+             ("stopped", "you", "You: its session ended (exited with status 1). Resume goes on from its plan.",
+              "exited with status 1", {"label": "Resume", "act": "start", "primary": False})),
         ]
-        for got, (kind, tone, text, title, button) in cases:
-            self.assertEqual((got["kind"], got["tone"], got["text"], got.get("title"), got.get("button")),
-                             (kind, tone, text, title, button), text)
+        for got, (kind, tone, line, title, button) in cases:
+            self.assertEqual((got["kind"], got["tone"], lined(got), got.get("title"), got.get("button")),
+                             (kind, tone, line, title, button), line)
+            self.assertNotIn("Its move.", lined(got))
 
     def test_a_fully_automatic_start_says_so_while_its_session_starts_or_runs(self):
         auto = dict(STARTED, full=True)
-        self.assertEqual(said(dict(auto, state="starting"))["text"], "Starting its session \u00b7 fully automatic")
-        self.assertEqual(said(auto, "build")["text"], "Building \u00b7 the change, 1 of 3 criteria \u00b7 fully automatic")
-        self.assertEqual(said(dict(auto, state="ended", error="exit 1"))["text"], "Its session ended", "over: no word")
-        self.assertEqual(said(dict(STARTED, full=False), "build")["text"], "Building \u00b7 the change, 1 of 3 criteria")
+        self.assertEqual(said(dict(auto, state="starting"))["text"],
+                         "PR Watch starts its session in api \u00b7 fully automatic.")
+        self.assertEqual(said(auto, "build")["text"], "it builds the change, 1 of 3 criteria \u00b7 fully automatic.")
+        self.assertEqual(said(dict(auto, state="ended", error="exit 1"))["text"],
+                         "its session ended (exit 1). Resume goes on from its plan.", "over: no word")
+        self.assertEqual(said(dict(STARTED, full=False), "build")["text"], "it builds the change, 1 of 3 criteria.")
 
     def test_your_answer_held_for_approval_asks_you_and_one_told_goes_back_to_its_step(self):
         got = own.line(dict(STARTED, tmux="pr-watch+dev-api-ABC-8"), {"step": "plan", "asked": "Voided only?",
                                                                       "answer": "Both", "answerHeld": "Approve it there",
                                                                       "plan": PLAN}, None)
-        self.assertEqual((got["kind"], got["tone"], got["text"], got["title"]),
-                         ("asks", "you", "Approve your answer in its session",
-                          "Approve it there · its window: pr-watch+dev-api-ABC-8"), "first in its group, amber")
+        self.assertEqual((got["kind"], got["tone"], lined(got), got["title"]),
+                         ("asks", "you", "You: approve your answer in its session.",
+                          "Approve it there \u00b7 its window: pr-watch+dev-api-ABC-8"), "first in its group, amber")
         told = own.line(STARTED, {"step": "plan", "asked": "Voided only?", "answer": "Both", "plan": PLAN}, None)
-        self.assertEqual((told["kind"], told["text"]), ("running", "Planning · writing the plan"))
+        self.assertEqual((told["kind"], lined(told)), ("running", "Nothing for you now: it has your answer and goes on."))
         at_pr = own.line(STARTED, {"step": "pr", "asked": "Squash it?", "answer": "Yes", "plan": PLAN}, PR)
-        self.assertEqual((at_pr["text"], at_pr["href"]), ("Draft PR #201 · private review", "#my-prs/api/201"),
+        self.assertEqual((lined(at_pr), at_pr["href"]),
+                         ("Nothing for you now: its draft PR #201 is open: the private review runs on My PRs.",
+                          "#my-prs/api/201"),
                          "an answer at its PR keeps the PR's link")
 
     def test_the_draft_pr_is_a_link_to_its_card_and_says_tests_not_run_here(self):
         got = said(STARTED, "pr", pr=PR)
-        self.assertEqual((got["kind"], got["tone"], got["text"], got["href"]),
-                         ("pr", "run", "Draft PR #201 · private review", "#my-prs/api/201"))
-        self.assertEqual(said(STARTED, "pr", pr=dict(PR, draft=False), plan=dict(PLAN, untested="no database"))["text"],
-                         "PR #201 · on My PRs · tests not run here", "marked ready")
+        self.assertEqual((got["kind"], got["tone"], lined(got), got["href"]),
+                         ("pr", "", "Nothing for you now: its draft PR #201 is open: the private review runs on My PRs.",
+                          "#my-prs/api/201"))
+        ready = said(STARTED, "pr", pr=dict(PR, draft=False), plan=dict(PLAN, untested="no database"))
+        self.assertEqual((ready["text"], ready["title"]), ("PR #201 is open, on My PRs.", "Tests not run here: no database"),
+                         "marked ready")
 
     def test_a_pr_opened_ready_says_it_is_on_my_prs_and_before_the_pr_the_row_says_it_opens_it(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
@@ -91,8 +111,8 @@ class Words(unittest.TestCase):
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11")})
         work.step(state, "ABC-11", "pr", NOW)
         self.assertEqual(own.lines(state, {"ABC-11": {"pr": dict(PR, draft=False, checks="none")}})["ABC-11"]["text"],
-                         "PR #201", "nothing waits for it: no Ready; its On My PRs link is the row's own")
-        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "Building · opening the PR")
+                         "PR #201 is open, on My PRs.", "nothing waits for it: no Ready")
+        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "it opens the PR.")
 
     def test_a_running_session_s_row_points_to_my_prs_and_has_no_button(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
@@ -107,8 +127,8 @@ class Words(unittest.TestCase):
         self.assertIn("card", got["ABC-8"], "My PRs' card reads it from these rows")
         self.assertEqual(got["ABC-2"]["button"]["label"], "Resume", "an ended session keeps Resume")
         self.assertNotIn("onPrs", got["ABC-2"])
-        self.assertEqual((got["ABC-11"]["text"], got["ABC-11"]["onPrs"]), ("PR #201", "#my-prs/ticket/ABC-1"),
-                         "a subtask's row points to its story's group; the link says no second 'on My PRs'")
+        self.assertEqual((got["ABC-11"]["text"], got["ABC-11"]["onPrs"]),
+                         ("PR #201 is open, on My PRs.", "#my-prs/ticket/ABC-1"), "a subtask's row points to its story's group")
 
     def test_the_drawn_row_of_a_running_session_has_the_link_and_no_button(self):
         """The row the tab draws (view.line()) carries "onPrs" at its top, not inside "now", and keeps its card."""
@@ -122,22 +142,21 @@ class Words(unittest.TestCase):
         self.assertNotIn("onPrs", view.line(row("ABC-9"), None, NOW), "a row with no session of PR Watch's: no link")
 
     def test_one_criterion_and_no_plan(self):
-        self.assertEqual(said(STARTED, "planned", plan={"criteria": PLAN["criteria"][:1]})["text"], "Plan ready · 1 criterion")
-        self.assertEqual(said(STARTED, "build", plan={"criteria": []})["text"], "Building · the change")
+        self.assertEqual(said(STARTED, "planned", plan={"criteria": PLAN["criteria"][:1]})["text"],
+                         "its plan is ready, 1 criterion. Build it starts the build.")
+        self.assertEqual(said(STARTED, "build", plan={"criteria": []})["text"], "it builds the change.")
 
-    def test_done_row_says_closed_nothing_for_qa(self):
-        done = {"status": "Closed", "category": "done", "subtask": False}
-        self.assertEqual(said(STARTED, "done", jira=done)["text"], "Closed in Jira \u00b7 nothing for QA")
-        self.assertEqual(said(STARTED, "done", jira=dict(done, subtask=True))["text"], "Closed in Jira")
-
-    def test_done_row_says_ready_to_test(self):
-        ready = {"status": "Ready to Test", "category": "indeterminate", "subtask": False}
-        self.assertEqual(said(STARTED, "done", jira=ready)["text"], "Ready to Test in Jira")
+    def test_a_done_row_says_the_delivery_is_done_whatever_jira_says(self):
+        for jira in ({"status": "Closed", "category": "done", "subtask": False},
+                     {"status": "Ready to Test", "category": "indeterminate", "subtask": False}):
+            got = said(STARTED, "done", jira=jira)
+            self.assertEqual((got["kind"], lined(got)), ("waits", "Nothing for you now: the delivery is done."))
 
     def test_a_merged_pr_says_it_finishes_the_delivery(self):
-        self.assertEqual(said(STARTED, "pr", merged=199)["text"], "PR #199 merged \u00b7 finishing the delivery")
+        self.assertEqual(lined(said(STARTED, "pr", merged=199)),
+                         "Nothing for you now: PR #199 merged; its session finishes the delivery in Jira.")
 
-    def test_lines_reads_the_merge_and_the_jira_status(self):
+    def test_lines_reads_the_merge_and_the_done_step(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
         self.addCleanup(shutil.rmtree, state, True)
         files.write_json(starts.path(state), {"ABC-8": STARTED})
@@ -145,12 +164,13 @@ class Words(unittest.TestCase):
                                                       "subtask": False}]})
         work.step(state, "ABC-8", "pr", NOW)
         files.write_json(finish.path(state), {"ABC-8": {"merged": {"number": 199}}})
-        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "PR #199 merged \u00b7 finishing the delivery")
+        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "PR #199 merged; its session finishes the delivery in Jira.")
         work.step(state, "ABC-8", "done", NOW)
-        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "Closed in Jira \u00b7 nothing for QA")
+        self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "the delivery is done.")
 
-    def test_a_story_built_as_itself_says_its_own_jira_status_at_done(self):
-        """Seen on API-4664: the story's row at done read the Jira status of its last subtask (Closed), not its own."""
+    def test_a_delivered_story_whose_subtask_is_closed_says_its_own_words_not_closed_in_jira(self):
+        """Seen on API-4664: the story's row at done read the Jira status of its last subtask (Closed). The row now says
+        the delivery is done; its own status in Jira is the row's status line."""
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
         self.addCleanup(shutil.rmtree, state, True)
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-1", subtasks=["ABC-11"])})
@@ -159,7 +179,9 @@ class Words(unittest.TestCase):
         files.write_json(read.path(state), {"rows": [story, subtask], "family": []})
         work.step(state, "ABC-1", "pr", NOW)
         work.step(state, "ABC-11", "done", NOW.replace(minute=42))
-        self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "Pending in Jira")
+        got = own.lines(state, {})["ABC-1"]
+        self.assertEqual((got["label"], got["text"]), ("Nothing for you now:", "the delivery is done."))
+        self.assertNotIn("Closed", lined(got))
 
     def test_lines_reads_each_start_with_its_steps_and_your_pr(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
@@ -168,7 +190,8 @@ class Words(unittest.TestCase):
         work.step(state, "ABC-11", "pr", NOW)
         got = own.lines(state, {"ABC-11": {"pr": PR}})
         self.assertEqual(list(got), ["ABC-11"], "keyed by the ticket it works on, not its story; one with no key: none")
-        self.assertEqual(got["ABC-11"]["text"], "Draft PR #201 · private review")
+        self.assertEqual(lined(got["ABC-11"]),
+                         "Nothing for you now: its draft PR #201 is open: the private review runs on My PRs.")
 
     def test_a_blocking_question_for_others_waits_for_a_decision_in_amber(self):
         """Questions for others (questions.py): one that blocks the ticket makes its row wait for its decider; one that
@@ -182,13 +205,14 @@ class Words(unittest.TestCase):
                  "today": "It refunds.", "choices": ["Refund.", "Keep."], "pick": "a", "pickWhy": "it is simpler.",
                  "checked": "The notes."}
         questions.ask(state, "ABC-11", "architect", "", parts, NOW)
-        self.assertTrue(own.lines(state, {})["ABC-11"]["text"].startswith("Building"), "one that blocks nothing")
+        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "it builds the change.", "one that blocks nothing")
         questions.ask(state, "ABC-11", "architect", "AC 3", parts, NOW)
         got = own.lines(state, {})["ABC-11"]
-        self.assertEqual((got["kind"], got["tone"], got["text"], got["title"]),
-                         ("asks", "you", "Waits for a decision · architect", "Refund the price, or keep the fee?"))
+        self.assertEqual((got["kind"], got["tone"], lined(got), got["title"]),
+                         ("asks", "you", "You: ask the architect: copy the question from Questions for others, at the "
+                          "top of My tickets.", "Refund the price, or keep the fee?"))
         work.step(state, "ABC-11", "planned", NOW)
-        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "Plan ready · 0 criteria",
+        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "its plan is ready, 0 criteria. Build it starts the build.",
                          "your own step first: Build it builds what the question does not block")
 
     def test_a_prompt_in_its_window_asks_you_to_approve_it_there_and_its_card_has_open_terminal(self):
@@ -204,34 +228,36 @@ class Words(unittest.TestCase):
         asked = []
         got = own.lines(state, {}, lambda record: asked.append(record["session"]) or True)
         shown, card = got["ABC-11"], got["ABC-11"]["card"]
-        self.assertEqual((shown["kind"], shown["tone"], shown["text"], shown["title"]),
-                         ("asks", "you", "Approve in its session", own.PROMPT + "pr-watch+dev-api-ABC-1"))
+        self.assertEqual((shown["kind"], shown["tone"], lined(shown), shown["title"]),
+                         ("asks", "you", "You: approve what waits in its session.", own.PROMPT + "pr-watch+dev-api-ABC-1"))
         self.assertEqual((card["say"], card["owner"], card["tone"], card["term"]),
-                         ("It waits for your approval in its session.", "Yours to approve.", "you", True),
+                         ("approve what waits in its session.", "You:", "you", True),
                          "its card has Open terminal")
         self.assertEqual(asked, ["s1"], "not the ended one")
-        self.assertEqual(own.lines(state, {}, lambda record: False)["ABC-11"]["text"], "Building · the change",
+        self.assertEqual(own.lines(state, {}, lambda record: False)["ABC-11"]["text"], "it builds the change.",
                          "the prompt answered: its step again")
-        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "Building · the change", "none asked: no prompt")
+        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "it builds the change.", "none asked: no prompt")
 
     def test_a_prompt_wins_over_its_step_its_plan_and_its_pr_and_a_message_held_keeps_its_own_words(self):
         prompted = dict(STARTED, prompt=True, tmux="pr-watch+dev-api-ABC-8")
-        self.assertEqual(said(prompted, "planned")["text"], "Approve in its session", "no Build it while it waits")
-        self.assertEqual(said(prompted, "pr", pr=PR)["text"], "Approve in its session")
-        self.assertEqual(said(prompted, "test")["text"], "Approve in its session")
+        self.assertEqual(said(prompted, "planned")["text"], "approve what waits in its session.",
+                         "no Build it while it waits")
+        self.assertEqual(said(prompted, "pr", pr=PR)["text"], "approve what waits in its session.")
+        self.assertEqual(said(prompted, "test")["text"], "approve what waits in its session.")
         held = own.line(prompted, {"step": "plan", "asked": "Voided only?", "answer": "Both", "answerHeld": "x",
                                    "plan": PLAN}, None)
-        self.assertEqual(held["text"], "Approve your answer in its session", "Claude Code holds your answer")
+        self.assertEqual(held["text"], "approve your answer in its session.", "Claude Code holds your answer")
         self.assertEqual(said(dict(prompted, build="t", held="x"), "planned")["text"],
-                         "Approve Build it in its session")
+                         "approve Build it in its session.")
 
     def test_a_ticket_that_left_you_says_why_it_stopped_before_the_push(self):
         got = own.line(STARTED, {"step": "test", "stopped": "reassigned to Ana", "plan": PLAN}, None)
-        self.assertEqual((got["kind"], got["tone"], got["text"], got["title"], "button" in got),
-                         ("stopped", "you", "Stopped before the push: reassigned to Ana",
-                          "Its branch, worktree and plan stay", False))
+        self.assertEqual((got["kind"], got["tone"], lined(got), got["title"], "button" in got),
+                         ("stopped", "you", "You: it stopped before the push (reassigned to Ana). Its branch, worktree "
+                          "and plan stay.", "Its branch, worktree and plan stay", False))
         self.assertEqual(own.line(dict(STARTED, state="ended"), {"stopped": "moved to Done"}, None)["text"],
-                         "Its session ended", "an ended one has Resume, which checks again before the push")
+                         "its session ended (it stopped). Resume goes on from its plan.",
+                         "an ended one has Resume, which checks again before the push")
 
     def test_the_story_s_other_subtasks_wait_dim_only_while_its_ticket_holds_the_story(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
@@ -240,8 +266,8 @@ class Words(unittest.TestCase):
         work.step(state, "ABC-11", "build", NOW)
         got = own.lines(state, {})
         self.assertEqual(sorted(got), ["ABC-11", "ABC-12", "ABC-13"])
-        self.assertEqual((got["ABC-12"]["kind"], got["ABC-12"]["tone"], got["ABC-12"]["text"], "button" in got["ABC-12"]),
-                         ("waits", "", "Waits for ABC-11's PR", False), "dim: no tone, no button")
+        self.assertEqual((got["ABC-12"]["kind"], got["ABC-12"]["tone"], lined(got["ABC-12"]), "button" in got["ABC-12"]),
+                         ("waits", "", "Nothing for you now: it waits for ABC-11's PR.", False), "dim: no tone, no button")
         files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11", state="ended", waiting=["ABC-12"])})
         self.assertEqual(list(own.lines(state, {})), ["ABC-11"], "ended before its PR: the others have Start again")
         work.step(state, "ABC-11", "pr", NOW)
@@ -261,10 +287,11 @@ class Words(unittest.TestCase):
                                               for at, key in enumerate(subtasks[:2])})
         found = {key: {"pr": dict(PR, number=109 + at)} for at, key in enumerate(subtasks[2:])}
         got = own.lines(state, found, wait=lambda pr: f"#{pr['number']} waits for a review")["ABC-1"]
-        self.assertEqual((got["kind"], got["text"]), ("pr", "PRs open \u00b7 2 of 5 merged \u00b7 #109 waits for a review"))
+        self.assertEqual((got["kind"], got["label"], got["text"]),
+                         ("pr", "Nothing for you now:", "PRs open \u00b7 2 of 5 merged \u00b7 #109 waits for a review"))
         self.assertEqual(own.lines(state, found)["ABC-1"]["text"], "PRs open \u00b7 2 of 5 merged", "no reader: no wait")
         files.write_json(finish.path(state), {})
-        self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "Building \u00b7 opening the PR", "no PR yet")
+        self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "it opens the PR.", "no PR yet")
 
     def test_a_delivered_story_row_says_its_prs_merged(self):
         """Bug (2026-10-22): a story whose #109 to #111 merged kept a card on My PRs with "No PR yet"."""
@@ -276,9 +303,10 @@ class Words(unittest.TestCase):
         files.write_json(finish.path(state), {key: {"story": "ABC-1", "merged": {"number": at + 1}}
                                               for at, key in enumerate(subtasks)})
         got = own.lines(state, {})["ABC-1"]
-        self.assertEqual((got["kind"], got["text"], got.get("button")), ("waits", "3 PRs merged", None))
+        self.assertEqual((got["kind"], lined(got), got["title"], got.get("button")),
+                         ("waits", "Nothing for you now: the delivery is done.", "3 PRs merged", None))
         files.write_json(finish.path(state), {"ABC-11": {"story": "ABC-1", "merged": {"number": 1}}})
-        self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "1 PR merged")
+        self.assertEqual(own.lines(state, {})["ABC-1"]["title"], "1 PR merged")
 
 
 def row(key, category="new", status="To Do"):
@@ -298,10 +326,26 @@ class TheRowsButton(unittest.TestCase):
         self.assertIsNone(lines["ABC-2"]["button"], "you claimed it")
         self.assertIsNone(lines["ABC-3"]["button"], "not in To Do")
         self.assertEqual((lines["ABC-4"]["button"]["label"], lines["ABC-4"]["now"]["text"], "button" in lines["ABC-4"]["now"]),
-                         ("Build it", "Plan ready · 3 criteria", False), "the session's button is the row's")
+                         ("Build it", "its plan is ready, 3 criteria. Build it starts the build.", False),
+                         "the session's button is the row's")
         self.assertEqual([one["key"] for one in got["groups"][0]["rows"]], ["ABC-4", "ABC-1", "ABC-2", "ABC-3"],
                          "it asks you: first")
         self.assertEqual(view.view({"rows": rows}, False, {}, NOW, mine)["groups"], [], "no login: no rows")
+
+    def test_a_story_whose_session_works_a_subtask_says_so_on_its_row_and_a_move_asked_ranks_first(self):
+        """Review (2026-10-22): with no subtask rows, a story whose session is on one subtask read "No session on it"."""
+        story = row("ABC-1")
+        sub = dict(row("ABC-11"), subtask=True, parent={"key": "ABC-1", "title": "The story"})
+        quiet = row("ABC-2")
+        mine = {"ABC-11": said(dict(STARTED, key="ABC-11"), "plan", "Voided only?")}
+        got = view.view({"rows": [quiet, story, sub]}, True, {}, NOW, mine)["groups"][0]["rows"]
+        head = got[0]
+        self.assertEqual((head["key"], head["now"]["label"], head["now"]["text"], head["now"]["title"].split(" \u00b7 ")[0]),
+                         ("ABC-1", "You:", "answer its question before it plans the build.", "ABC-11"))
+        self.assertEqual([one["key"] for one in got], ["ABC-1", "ABC-2"], "it asks you: first")
+        asked = view.view({"rows": [quiet, row("ABC-3")]}, True, {}, NOW, {}, jira={"ABC-3": {"text": "x", "ask": {"point": "pr"},
+                                                                                              "failed": False}})["groups"][0]["rows"]
+        self.assertEqual([one["key"] for one in asked], ["ABC-3", "ABC-2"], "a move asked of you ranks with the rows that ask")
 
 
 if __name__ == "__main__":

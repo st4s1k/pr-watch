@@ -1,16 +1,18 @@
 /* My tickets (ui/mytickets/mytickets.js): one surface, the title and its count, the line under it, then each group: a
-   heading and one row per ticket, or a fold under a thin line (bin/tickets/view.py makes them). A row: key, title,
-   status, points, priority, what happens now and its one button (Start; Build it, primary, at the right); the line
-   between two rows as My PRs' (extra.css .tkrow + .tkrow::before). The key, "API-7 ↗", is the row's one link to Jira,
-   as a PR's number. A row PR Watch's session holds opens its card under it (ui/ticketcard/), and its background stays lit (.tkrow.open). A container query on the band: a phone or a
-   narrow window keeps key, title, what happens now and Start; Build it moves into the row's card. A read that failed
-   greys the rows. A story's row has a caret before its title (.tcar, the folds' caret); its subtasks under it, their
-   titles indented (.tkrow.sub); a row someone else's is grey (.tkrow.theirs). The flow under the line, with a Jira
-   login: ui/mineflow/'s stepper. Look:
-   specs/mytickets-design.png, its values from mockups/mytickets2 (extra.css: .band.tickets, [data-mineflow], .tkrow,
-   .tkey, .otitle, .tst, .tm, .tstate, .tstate button.small, .tgroup, .tgroup.later, here .tgroup.fold, .pstate.dim,
-   .tkrow.open, here .tklive: the line of its session). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0)
-   has no CSS nesting before Safari 16.5 */
+   heading and one row per ticket, or a fold under a thin line (bin/tickets/view.py makes them). A row, two lines on a
+   grid of three columns, caret 18 | key 82 | the rest: the caret, the key, the title and at the right its button, ⋯ menu
+   and a move's Move and Not now; then the owner line (.tkown: a dot, its label, the words) and the muted status line
+   (.tkstat) right after it, below it under 560 px. The line between two rows as My PRs' (extra.css .tkrow + .tkrow::before).
+   The key, "API-7 ↗", is the row's one link to Jira. Any click elsewhere on a row opens its card under it
+   (ui/ticketcard/): the opened row (.tkrow.open) and the card are one rounded surface, the well's background, 12 px at
+   the corners, the row's caret and title where they were closed. A container query on the band: a phone or a narrow
+   window keeps caret, key, title and the owner line; Build it moves into the row's card. A read that failed greys the
+   rows. A row someone else's is grey (.tkrow.theirs). The flow under the line, with a Jira login: ui/mineflow/'s
+   stepper. Look: specs/ticket-redesign-accepted.png, its values from mockups/ticket-redesign/dirs.css (.arow.a2, .one,
+   .acard.a3); before it specs/mytickets-design.png (mockups/mytickets2: .band.tickets, [data-mineflow], .tkrow, .tkey,
+   .otitle, .tstate button.small, .tgroup, .tgroup.later, here .tgroup.fold, .pstate.dim, here .tklive: the line of its
+   session). Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0) has no
+   CSS nesting before Safari 16.5 */
 @layer components {
   .band.tickets { margin: 0 0 18px; background: var(--panel); border-radius: 12px; padding: 14px 0 6px;
     container-type: inline-size; }
@@ -20,53 +22,43 @@
     padding: 0 var(--pad); }
   .band.tickets > .bandnote button { padding: 2px 12px; font-size: 12.5px; }
   .band.tickets > .flowbox { margin: 6px var(--pad) 8px; }   /* the flow: ui/mineflow/ (.tkflow) */
-  .tkrow { position: relative; display: grid; grid-template-columns: 74px minmax(0, 1fr) 110px 44px 62px 300px;
-    gap: 12px; align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: 12.5px; }
-  .band.tickets.nopoints .tkrow { grid-template-columns: 74px minmax(0, 1fr) 110px 62px 300px; }
-  .tkrow + .tkrow::before { content: ""; position: absolute; left: var(--pad); right: var(--pad); top: 0; height: 1px;
-    background: var(--line); opacity: .6; }
+  .tkrow { position: relative; display: grid; grid-template-columns: 18px 82px minmax(0, 1fr); column-gap: 8px;
+    row-gap: 3px; align-items: center; padding: 8px var(--pad); line-height: 1.35; font-size: var(--text-s); }
+  .tkrow + .tkrow::before { content: ""; position: absolute; left: var(--pad); right: var(--pad);
+    top: 0; height: 1px; background: var(--line); opacity: .6; }
+  .tkrow.open::before { content: none; }   /* an opened row is the top of its card's surface */
   .tkrow:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .tkrow.open { margin: 0 8px; padding-left: calc(var(--pad) - 8px); padding-right: calc(var(--pad) - 8px);
+    background: var(--well); border-radius: 12px 12px 0 0; }   /* the card under it is the rest of the surface */
+  .tkc { display: flex; color: var(--muted); }          /* the one caret, 14 px in its 18 px (ui/caret/) */
+  .tkrow:hover .tkc { color: var(--text); }
   .tkey { color: var(--muted); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap;
     overflow: hidden; text-decoration: none; justify-self: start; max-width: 100%; }   /* the row's one link to Jira */
   .tkey:hover { color: var(--text); }
   .tkey .tgo { font-size: 11px; font-weight: 400; color: var(--blue); }   /* as a.pnum .pout */
-  .tkrow .otitle { font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap; overflow: hidden;
-    text-overflow: ellipsis; min-width: 0; }
-  .tkrow .ttl { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .tkrow.sub .ttl { padding-left: 36px; }               /* a story's subtask: under the story's title, indented */
-  .tkrow .tcar { display: flex; align-items: center; flex: none; padding: 0; margin: 0; border: 0;
-    border-radius: 4px; background: none; color: var(--muted); }   /* the one caret, 14 px in its 18 px (ui/caret/) */
-  .tkrow .tcar:hover { background: none; color: var(--text); } .tkrow .tcar:active { transform: none; }
-  .tkrow .tcar:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
-  /* the status by its kind, a dot before it, and the priority by its arrow (bin/tickets/view.py TONES, PRIORITIES):
-     mockups/ticket-colors, C */
-  .tst { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tst:not(:empty)::before { content: "●"; margin-right: 6px; font-size: 10px; vertical-align: 1px; }
-  .tst.prog { color: var(--blue); } .tst.rev { color: var(--merged); } .tst.block { color: var(--red); }
-  .tst.done { color: var(--green); }
+  .tkl1 { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .tkrow .otitle { flex: 1 1 auto; font-size: 13.5px; font-weight: 600; color: var(--title); white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tkact { display: flex; align-items: center; gap: 8px; flex: none; }
+  .tkact button.small { padding: 2px 12px; font-size: var(--text-s); }
+  .tkl2, .tklive, .tkjira { grid-column: 3 / -1; }
+  .tkl2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; min-width: 0; }
+  .tkstat { color: var(--muted); font-size: 12px; white-space: nowrap; }   /* "To Do in Jira · 3 pts · ↑ High" */
+  .tkprio.highest { color: var(--red); } .tkprio.high { color: var(--amber); } .tkprio.medium { color: var(--text); }
   .tkrow.done .otitle { color: var(--muted); font-weight: 500; }
-  .tm { color: var(--muted); white-space: nowrap; } .tm.num { font-variant-numeric: tabular-nums; }
-  .tm.highest { color: var(--red); } .tm.high { color: var(--amber); } .tm.medium { color: var(--text); }
-  .tkrow.theirs .otitle, .tkrow.theirs .tst, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
-  .tkrow.theirs .tm { color: var(--muted); }           /* someone else's: grey whatever its status and priority */
-  .tkrow .tklive { grid-column: 2 / -1; margin-top: -4px; color: var(--muted); font-size: 12px; white-space: nowrap;
-    overflow: hidden; text-overflow: ellipsis; }         /* what its session does and waits for (bin/sessionlive.py) */
-  .tkrow.sub .tklive { padding-left: 36px; }
-  .tkrow .tkjira { grid-column: 2 / -1; margin-top: -4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px;
-    color: var(--muted); font-size: 12px; }              /* its Jira moves (bin/tickets/move.py): the words, or the question */
-  .tkrow .tkjira.ask { color: var(--text); font-size: 12.5px; }
-  .tkrow.sub .tkjira { padding-left: 36px; }
-  .tkjira button.small { padding: 2px 12px; font-size: 12.5px; }
-  .tstate { display: flex; align-items: center; gap: 10px; min-width: 0; justify-content: space-between; }
-  .tstate .pstate { min-width: 0; }
-  .tkonprs { color: var(--blue); font-size: 12.5px; text-decoration: none; margin-left: 8px; white-space: nowrap; }
-  .tkonprs:hover { text-decoration: underline; }   /* a ticket in progress: its card is on My PRs */
-  .tstate button.small { padding: 2px 12px; font-size: 12.5px; }
-  .tkrow .pstate .why { display: flex; gap: 7px; align-items: center; white-space: nowrap; }   /* not cut: a running
-     mark's glow stays round; its words cut themselves */
+  .tkrow.theirs .otitle, .tkrow.theirs .tkey { color: var(--muted); font-weight: 500; }
+  .tkrow.theirs .tkprio { color: var(--muted); }       /* someone else's: grey whatever its status and priority */
+  .tklive { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* what its session does and waits for (bin/sessionlive.py) */
+  .tkjira { color: var(--muted); font-size: 12px; }    /* a move that could not be done (bin/tickets/move.py) */
+  .tkown { min-width: 0; flex: 0 1 auto; }
+  .tkonprs { color: var(--blue); font-size: var(--text-s); text-decoration: none; white-space: nowrap; }
+  .tkonprs:hover { text-decoration: underline; }       /* a ticket in progress: its work is on My PRs */
+  .tkrow .tkown.pstate .why { align-items: center; gap: 8px; font-size: 13px; font-weight: 400; color: var(--text); white-space: nowrap; }
+  .tkrow .tkown.pstate.m-idle .why { color: var(--muted); font-weight: 400; }   /* nothing for you now: muted */
+  .tkrow .tkown.pstate .why b { font-weight: 650; color: color-mix(in srgb, var(--c) 70%, var(--text)); }
   .tkrow .why > :is(span, a) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .tkrow .mk { margin-top: 0; }
-  .tkrow .pstate.dim .why { color: var(--muted); font-weight: 500; }
+  .tkrow .tkown.pstate.dim .why { color: var(--muted); font-weight: 400; }
   .tgroup { padding: 12px var(--pad) 4px; color: var(--title); font-weight: 650; font-size: 13px; }
   .tgroup span { color: var(--muted); font-weight: 500; }
   .tgroup.fold { display: flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; border: 0;
@@ -77,12 +69,14 @@
   .tgroup > .fcaret { color: inherit; }               /* Later's caret in its words' colour (mockups/carets, column A) */
   .band.tickets.stale .tkrow, .band.tickets.stale .tgroup { opacity: .55; }   /* a read that failed: the last one, greyed */
   .tkrow[tabindex] { outline-offset: -2px; }
-  .tkrow.open { background: color-mix(in srgb, var(--text) 4%, transparent); }   /* its card opened under it */
-  @container (max-width: 760px) {                       /* a phone: key, title, what happens now */
-    .band.tickets .tkrow, .band.tickets.nopoints .tkrow { grid-template-columns: 70px minmax(0, 1fr) 120px; gap: 8px; }
-    .band.tickets .tkrow > .tst, .band.tickets .tkrow > .tm { display: none; }
-    .band.tickets .tstate button.primary, .band.tickets .tkonprs { display: none; }   /* its short card has the link */
+  @container (max-width: 560px) {                       /* the status line wraps under the owner line */
+    .band.tickets .tkstat { flex-basis: 100%; }
+  }
+  @container (max-width: 760px) {                       /* a phone: caret, key, title, the owner line */
+    .band.tickets .tkrow { grid-template-columns: 16px 70px minmax(0, 1fr); column-gap: 6px; }
+    .band.tickets .tkbtn.primary { display: none; }     /* its card has Build it */
     .band.tickets .tkey { letter-spacing: -.2px; }       /* "ABC-4766 ↗" whole in its 70 px */
+    .band.tickets .tkrow .tkown.pstate .why { white-space: normal; }
   }
   .tickets-frame { padding: var(--space-s) 0; }        /* the gallery's frame */
 }

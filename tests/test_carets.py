@@ -160,6 +160,40 @@ class Carets(ReadOnly):
         for was, now in zip(closed, page.js(at)):
             self.assertAlmostEqual(was, now, delta=0.5, msg="the chevron and its words stay put when the row opens")
 
+    def test_my_tickets_row_card_and_subtask_chevrons_stay_put_when_they_open(self):
+        """The row's caret, the card's headings and a subtask line's caret keep x and y when the row, the card's fold
+        and the subtask's detail open (the maintainer, 2026-10-22: "I hate this connection between title and content")."""
+        page = self.page("/gallery?only=mytickets", "typeof myTickets !== 'undefined' && typeof ticketCard !== 'undefined'")
+        line = ("(key, title, more) => Object.assign({key, title, url: '#', status: 'To Do', tone: 'todo', points: '1 pt',"
+                " priority: '= Medium', ptone: 'medium', hover: '', now: null, button: null, menu: []}, more)")
+        page.js("const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'rows'}),"
+                " document.body.firstChild);"
+                f" const line = {line};"
+                " myTickets.draw(frame, {answer: {login: true, note: '', stale: false, refused: false, count: 1, points: true,"
+                " flow: {}, groups: [{id: 'open', title: '', note: '', fold: false, rows: ["
+                " line('API-12', 'Payouts: pay back a voided bet', {card: ticketCard.samples.asks, subtasks: ["
+                " line('API-13', 'Payouts: find the voided bets'), line('API-14', 'Payouts: send the money back')]})]}]}}); 0")
+        page.wait("!!document.querySelector('#rows .tkrow')")
+        caret = "'#rows .tkrow[data-key=\"API-12\"] .fcaret'"
+        title = "(document.querySelector('#rows .tkrow[data-key=\"API-12\"] .otitle').getBoundingClientRect())"
+        place = f"(c => [c.x, c.y])(document.querySelector({caret}).getBoundingClientRect())"
+        shut_caret, shut_title = page.js(place), page.js(f"(t => [t.x, t.y])({title})")
+        page.js("document.querySelector('#rows .tkrow[data-key=\"API-12\"] .otitle').click(); 0")
+        page.wait("!!document.querySelector('#rows .tkcard .s2')")
+        for was, now in zip(shut_caret + shut_title, page.js(place) + page.js(f"(t => [t.x, t.y])({title})")):
+            self.assertAlmostEqual(was, now, delta=0.5, msg="the row's caret and title stay put when its card opens")
+        sub = "(c => [c.x, c.y])(document.querySelector('#rows .s2[data-key=\"API-13\"] .fcaret').getBoundingClientRect())"
+        heading = "(c => [c.x, c.y])(document.querySelector('#rows .tkcard .tksubs > b').getBoundingClientRect())"
+        before = page.js(sub) + page.js(heading)
+        page.js("document.querySelector('#rows .s2[data-key=\"API-13\"] .s2t').click(); 0")
+        page.wait("!!document.querySelector('#rows .s2one')")
+        page.js("document.querySelector('#rows .s2[data-key=\"API-14\"] .s2t').click(); 0")
+        page.wait("document.querySelectorAll('#rows .s2one').length === 2")
+        after = page.js(sub) + page.js(heading)
+        for was, now in zip(before, after):
+            self.assertAlmostEqual(was, now, delta=0.5, msg="a subtask line's caret and the part's heading stay put when a line opens")
+        self.assertEqual(page.errors(), [])
+
     def test_the_session_picker_draws_the_dropdowns_chevron(self):
         page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
         self.assertTrue(page.js("document.querySelectorAll('.gstate button.tpick').length > 0"), "the gallery shows the picker")

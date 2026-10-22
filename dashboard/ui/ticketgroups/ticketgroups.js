@@ -1,10 +1,10 @@
 // ---------- My PRs grouped by ticket: a title line per ticket, its PRs' cards under it ----------
 // The maintainer, 2026-10-16: "My PRs should be grouped by ticket" (mockups/ticket-card4). One group per ticket, in the
 // order of its first card (what needs you first, as the cards' own order): "[ABC-1] Void a market   ABC-1 ↗", the count of
-// its PRs at the right, then its state sentence and whose move it is. A group without a PR session says the first
-// card's state word and "Yours to answer." (amber) when a card needs you, else "Nothing for you." (muted); a ticket
-// whose PR Watch session runs says its card's own sentence and owner (bin/tickets/card.py; no owner when it is nobody's move, and an amber PR row's
-// own words instead: "Yours: 2 findings", "Waits for Lena."), its count with the merged ones ("1 open · 2 merged"), and has its group before
+// its PRs at the right, then its owner line: who acts first, then the words. A group without a PR session says "You:"
+// (amber) and the first card's state word when a card needs you, else "Nothing for you now:" (muted); a ticket
+// whose PR Watch session runs says its card's own owner line (bin/tickets/card.py; an amber PR row's own words
+// instead: "You: 2 findings", "Nothing for you now: Waits for Lena."), its count with the merged ones ("1 open · 2 merged"), and has its group before
 // any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
 // subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
 // are the last group, "No ticket". Under each ticket's title line is the placeholder of its chat (ui/ticketchat/). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
@@ -39,25 +39,26 @@ const ticketGroups = (() => {
     return [...alone.filter(g => tone(g) === "you"), ...order.slice(0, at), ...alone.filter(g => tone(g) !== "you"), ...order.slice(at)];
   }
 
-  // the owner of a running card: a PR row that is amber says it instead ("Yours: 2 findings", "Waits for Lena."), the card's own else
+  // the owner line of a running card: a PR row that is amber says it instead ("You: 2 findings", "Nothing for you now:
+  // Waits for Lena."), the card's own else
   function owner(g, c) {
     const x = g.xs.find(x => x.s.colour === "amber");
-    if (!x || c.tone === "you") return {owner: c.owner, tone: c.tone};   // a question to you keeps its "Yours to answer."
+    if (!x || c.tone === "you") return {owner: c.owner, say: c.say, tone: c.tone};   // a question to you keeps its "You: …"
     const gap = ((x.pr.ready || {}).missing || []).find(m => m.owner === "you"), word = plain(x.s.word);
-    return {owner: x.s.needs ? `Yours: ${gap ? gap.say : word}` : `${word}.`, tone: "you"};
+    return x.s.needs ? {owner: "You:", say: gap ? gap.say : word, tone: "you"} : {owner: "Nothing for you now:", say: `${word}.`, tone: ""};
   }
 
-  // the state sentence and its owner: the session's own card, else the first card's state word
+  // the owner line: the session's own card, else the first card's state word
   function sentence(g, info) {
     const c = info.running && info.card;
     if (c) {
       const o = owner(g, c);
-      return `<p class="tgsay">${esc(c.say)}${o.owner ? ` <span class="tgown ${TONES[o.tone] || ""}">${esc(o.owner)}</span>` : ""}</p>`;
+      return `<p class="tgsay"><span class="tgown ${TONES[o.tone] || ""}">${esc(o.owner)}</span> ${esc(o.say)}</p>`;
     }
     if (!g.xs.length) return "";
     const first = g.xs[0].s, needs = g.xs.some(x => x.s.needs);
-    return `<p class="tgsay"><span class="state ${first.colour}">${first.word}</span> ` + (needs
-      ? '<span class="tgown you">Yours to answer.</span>' : '<span class="tgown">Nothing for you.</span>') + "</p>";
+    return `<p class="tgsay">` + (needs ? '<span class="tgown you">You:</span>' : '<span class="tgown">Nothing for you now:</span>')
+      + ` <span class="state ${first.colour}">${first.word}</span></p>`;
   }
 
   const sub = (key, xs, tickets, card) => `<div class="tgsub">${link((tickets[key] || {}).url || "#", key)}${
@@ -94,7 +95,7 @@ const ticketGroups = (() => {
   const fakeCard = x => `<div class="card minecard" data-key="api#${x.pr.number}"><div class="top"><span class="gname">#${x.pr.number} · ${esc(x.pr.title)}</span></div></div>`;
   const info = (key, title, more = {}) => Object.assign({key, story: key, title, url: `https://acme.example/browse/${key}`, card: null, running: false}, more);
   const card = (say, owner, tone) => ({say, owner, tone, steps: []});
-  const ASKS = card("It asks you one question before it builds.", "Yours to answer.", "you");
+  const ASKS = card("answer its question before the build.", "You:", "you");
   const rail = (at, tone, words) => ["Read", "Plan", "Build", "Test", "PR"].map((name, n) => ({name, state: n < at ? "done" : n === at ? tone : "",
     words: words[n] || ""}));
   const running = (more, steps) => info("API-9", "Retention: keep 90 days", {running: true, card: Object.assign({word: "PR Watch works", repo: {name: "payments"},
@@ -108,13 +109,13 @@ const ticketGroups = (() => {
         "API-5": info("API-5", "Void a market")}},
     "a session without a PR": {shown: [ex(31, "API-7", {word: "2 findings", colour: "amber", needs: true})],
       tickets: {"API-7": info("API-7", "Void a market"), "API-6": info("API-6", "Close the payment check", {running: true, card: ASKS})}},
-    "a ticket card that asks you": {shown: [], tickets: {"API-9": running({say: "It asks you one question before it builds.",
-      owner: "Yours to answer.", tone: "you", word: "Waits for you"}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
-    "a ticket card with two PRs": {shown: [ex(11, "API-9"), ex(12, "API-9")], tickets: {"API-9": running({say: "Both PRs are open.",
-      owner: "Its move.", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
+    "a ticket card that asks you": {shown: [], tickets: {"API-9": running({say: "answer its question before the build.",
+      owner: "You:", tone: "you", word: "Waits for you"}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
+    "a ticket card with two PRs": {shown: [ex(11, "API-9"), ex(12, "API-9")], tickets: {"API-9": running({say: "its PRs are open, on My PRs.",
+      owner: "Nothing for you now:", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "a story card with a PR that waits for you": {shown: [ex(11, "API-9", {word: "2 findings", colour: "amber", needs: true})], tickets: {"API-9": running({
-      say: "Its draft PR is open.", owner: "Its move.", tone: "run", merged: 0}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
-    "a story with merged PRs": {shown: [ex(12, "API-9")], tickets: {"API-9": running({say: "It finishes the delivery.", owner: "Its move.", tone: "run",
+      say: "its draft PR is open, on My PRs.", owner: "Nothing for you now:", tone: "run", merged: 0}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
+    "a story with merged PRs": {shown: [ex(12, "API-9")], tickets: {"API-9": running({say: "its session finishes the delivery in Jira.", owner: "Nothing for you now:", tone: "run",
       merged: 2}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "no ticket": {shown: [ex(41, "API-7"), ex(42, "")], tickets: {"API-7": info("API-7", "Void a market")}},
   };

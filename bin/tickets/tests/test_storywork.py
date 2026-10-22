@@ -1,6 +1,6 @@
 """A story built as itself, its session working its subtasks one after another (storywork.py): a step on a subtask
-shows on the story's row ("ABC-12 · Plan"); a question on a subtask shows on the story's card under its key with a
-box, the row "Waits for you · N" in amber, and its answer reaches the story's session; a running session with no
+shows in the story's row hover ("ABC-12 · Plan"); a question on a subtask shows on the story's card under its key with a
+box, the row "You: answer its N questions." in amber, and its answer reaches the story's session; a running session with no
 question stays blue; a session on a subtask says only its own, and an answer to another subtask does not reach it;
 Build it on a subtask's plan names the subtask, also on the next subtask's plan and by itself; the row shows the PR
 of the ticket whose step it shows; an answer Claude Code holds on any of them asks you to approve it. On the test kit,
@@ -41,11 +41,13 @@ class StoryRow(Setup):
         self.held()
         work.step(self.state, "ABC-12", "plan", T0 + timedelta(hours=4))
         shown = self.shown()
-        self.assertEqual((shown["key"], shown["now"]["text"], shown["now"]["tone"]), ("ABC-1", "ABC-12 · Plan", "run"))
+        self.assertEqual((shown["key"], shown["now"]["text"], shown["now"]["tone"]),
+                         ("ABC-1", "it writes the plan.", "run"))
+        self.assertTrue(shown["now"]["title"].startswith("ABC-12 · Plan"), "the hover names the subtask")
         self.assertEqual([(one["name"], one["state"]) for one in shown["card"]["steps"]][:2],
                          [("Read", "done"), ("Plan", "run")], "the card's steps are the subtask's")
         work.step(self.state, "ABC-1", "pr", T0 + timedelta(hours=5))
-        self.assertEqual(self.shown()["now"]["text"], "Building · opening the PR", "the newest step wins")
+        self.assertEqual(self.shown()["now"]["text"], "it opens the PR.", "the newest step wins")
 
     def test_every_gives_the_criteria_of_the_story_and_each_subtask_together(self):
         """Bug (2026-10-22): a finished story's Plan read only the newest subtask's plan."""
@@ -66,9 +68,10 @@ class StoryRow(Setup):
         work.ask(self.state, "ABC-12", "Does the retry count the first try?", T0 + timedelta(hours=5))
         shown = self.shown()
         self.assertEqual((shown["now"]["text"], shown["now"]["tone"], shown["now"]["title"]),
-                         ("Waits for you · 1", "you", "ABC-12: Does the retry count the first try?"))
+                         ("answer its question before it plans the build.", "you",
+                          "ABC-12: Does the retry count the first try?"))
         self.assertEqual((shown["card"]["say"], shown["card"]["owner"], shown["card"]["questions"]),
-                         ("It asks you one question before it plans the build.", "Yours to answer.",
+                         ("answer its question before it plans the build.", "You:",
                           [{"key": "ABC-12", "text": "Does the retry count the first try?", "answer": None}]),
                          "under its key, None: the page draws the box")
 
@@ -79,7 +82,7 @@ class StoryRow(Setup):
         work.ask(self.state, "ABC-13", "Does the retry count the first try?", T0 + timedelta(hours=5))
         shown = self.shown()
         self.assertEqual((shown["now"]["text"], shown["now"]["tone"], shown["card"]["say"]),
-                         ("Waits for you · 2", "you", "It asks you 2 questions."))
+                         ("answer its 2 questions.", "you", "answer its 2 questions."))
         self.assertEqual([(one["key"], one["text"]) for one in shown["card"]["questions"]],
                          [("ABC-1", LOCK), ("ABC-13", "Does the retry count the first try?")])
 
@@ -101,7 +104,8 @@ class StoryRow(Setup):
         work.step(self.state, "ABC-13", "test", T0 + timedelta(hours=4))
         shown = self.shown()
         self.assertEqual((shown["now"]["kind"], shown["now"]["tone"], shown["now"]["text"], shown["card"]["tone"]),
-                         ("running", "run", "ABC-13 · Test", "run"))
+                         ("running", "run", "it runs the repo's tests.", "run"))
+        self.assertTrue(shown["now"]["title"].startswith("ABC-13 · Test"))
         self.assertEqual(shown["card"]["questions"], [])
 
     def test_a_subtask_the_kept_read_names_counts_without_the_starts_list(self):
@@ -111,7 +115,7 @@ class StoryRow(Setup):
         files.write_json(os.path.join(self.state, "tickets", "read.json"),
                          dict(data, family=[row("ABC-12", parent="ABC-1", subtask=True)]))
         work.ask(self.state, "ABC-12", "Does the retry count the first try?", T0 + timedelta(hours=5))
-        self.assertEqual(self.shown()["now"]["text"], "Waits for you · 1")
+        self.assertEqual(self.shown()["now"]["text"], "answer its question while it builds.")
 
     def test_a_session_on_a_subtask_says_only_its_own(self):
         self.kit_ = self.kit([row("ABC-11", parent="ABC-1", subtask=True), row("ABC-12", parent="ABC-1", subtask=True)])
@@ -121,19 +125,20 @@ class StoryRow(Setup):
         work.ask(self.state, "ABC-12", "Left from an earlier session?", T0 + timedelta(hours=5))
         shown = own.lines(self.state, {})
         self.assertEqual((shown["ABC-11"]["text"], shown["ABC-11"]["card"]["questions"]),
-                         ("Building · the change", []), "the story's other subtasks get sessions of their own")
+                         ("it builds the change.", []), "the story's other subtasks get sessions of their own")
 
     def test_build_it_on_a_subtasks_plan_names_the_subtask(self):
         self.held()
         work.step(self.state, "ABC-12", "planned", T0 + timedelta(hours=4))
         shown = self.shown()
-        self.assertEqual((shown["now"]["text"], shown["button"]), ("Plan ready · 0 criteria", None),
+        self.assertEqual((shown["now"]["text"], shown["button"]), ("its plan is ready, 0 criteria. Build it starts the build.", None),
                          "Build it is on its My PRs card")
         self.assertEqual(start.build(self.kit_, self.state, self.acts, "ABC-1"), (200, {"ok": True}))
         self.assertEqual(self.acts.messages, [("s1", start.BUILD_IT.format(key="ABC-12"))])
         work.step(self.state, "ABC-12", "pr", T0 + timedelta(hours=6))
         work.step(self.state, "ABC-13", "planned", T0 + timedelta(hours=27))   # the next subtask's plan, later
-        self.assertEqual(self.shown()["now"]["text"], "Plan ready · 0 criteria", "a Build it said before is for the plan before")
+        self.assertEqual(self.shown()["now"]["text"], "its plan is ready, 0 criteria. Build it starts the build.",
+                         "a Build it said before is for the plan before")
         self.kit_.clock.move(hours=30)
         self.assertEqual(start.build(self.kit_, self.state, self.acts, "ABC-1"), (200, {"ok": True}))
         self.assertEqual(self.acts.messages[-1], ("s1", start.BUILD_IT.format(key="ABC-13")))
@@ -151,9 +156,11 @@ class StoryRow(Setup):
         self.held()
         work.step(self.state, "ABC-12", "pr", T0 + timedelta(hours=4))
         shown = own.lines(self.state, {"ABC-1": {"pr": {"repo": "api", "number": 201, "draft": True}}})["ABC-1"]
-        self.assertEqual(shown["text"], "ABC-12 · PR", "not the story's PR #201")
+        self.assertTrue(shown["title"].startswith("ABC-12 · PR"), "not the story's PR #201")
+        self.assertNotIn("href", shown)
         shown = own.lines(self.state, {"ABC-12": {"pr": {"repo": "api", "number": 202, "draft": True}}})["ABC-1"]
-        self.assertEqual((shown["text"], shown["href"]), ("Draft PR #202 · private review", "#my-prs/api/202"))
+        self.assertEqual((shown["text"], shown["href"]),
+                         ("its draft PR #202 is open: the private review runs on My PRs.", "#my-prs/api/202"))
 
     def test_an_answer_claude_code_holds_on_a_subtask_asks_you_to_approve_it(self):
         self.held()
@@ -162,7 +169,7 @@ class StoryRow(Setup):
                       "Approve the message")
         work.step(self.state, "ABC-13", "build", T0 + timedelta(hours=3))   # newer than the held answer's ticket
         shown = self.shown()
-        self.assertEqual((shown["now"]["text"], shown["now"]["tone"]), ("Approve your answer in its session", "you"))
+        self.assertEqual((shown["now"]["text"], shown["now"]["tone"]), ("approve your answer in its session.", "you"))
 
     def test_an_answer_to_another_subtask_never_reaches_a_subtasks_session(self):
         self.kit_ = self.kit([row("ABC-11", parent="ABC-1", subtask=True), row("ABC-12", parent="ABC-1", subtask=True)])

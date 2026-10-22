@@ -21,8 +21,8 @@ row, its name after its switch; every phone keeps the row.
 ## Grouped by ticket
 
 Under the flow, your PRs are grouped by ticket. A group has a title line, *"[ABC-12] Void a market"*, the ticket's
-Jira link (*"ABC-12 ↗"*) and, at the right, how many PRs it holds. Under the title comes its state sentence: the first
-card's state word, then **Yours to answer.** (amber) when a card needs you, else **Nothing for you.** The cards are the
+Jira link (*"ABC-12 ↗"*) and, at the right, how many PRs it holds. Under the title comes its owner line: **You:** (amber)
+and the first card's state word when a card needs you, else **Nothing for you now:** and the word. The cards are the
 ones below, in their order, so the group that needs you is first. A PR counts under the first ticket key its branch
 or title names.
 

@@ -1728,6 +1728,8 @@ shipped is in `CHANGELOG.md`.
   measured that a Chat button anywhere on the card sits 320 to 1,400 px from the criterion you decide on, and
   clicking it leaves what you read. The maintainer, 2026-10-22: "I want a beautiful chat button on the PR card not
   hidden in a spoiler", then "yes" to `specs/side-chat-accepted.png`, with Ask always shown faint.
+  Then (2026-10-22) on My tickets' card no label column: each part's name is a small muted heading over full-width
+  content.
 - **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it
@@ -2609,6 +2611,8 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-16) Jira is read at each check, not every 5 min: a new ticket shows within a minute. Why: the
   maintainer, 2026-10-13, on a new ticket assigned to them that took minutes to show: "just make it a part of check
   job", then "make sure requests are async, to avoid long executions of check".
+  Then (2026-10-22) the subtasks sit in the story's card, not under its row; every row has the caret first and opens its
+  card; the row's second line is the owner line, then the muted status line (My tickets: one click opens one card).
 - **My tickets colours a status by Jira's kind of status, with a dot before it, and a priority by Jira's arrow.**
   The status category, not the name, so any team's names work: new grey, started blue (a name with "review" purple,
   one with "block" red), done green with its title muted. "⇈ Highest" red, "↑ High" amber, "= Medium" in the text's
@@ -2616,6 +2620,8 @@ shipped is in `CHANGELOG.md`.
   grey; the phone shows what it did. The status column grew to 110 px and the priority's to 62 px, so "● In
   Progress" and "● Verified on Dev" fit. Why: the maintainer, 2026-10-13: "add some colors here, some ideas: closed -
   green like in jira, also priority colors maybe", then "ok" to mockup C (mockups/ticket-colors).
+  Then (2026-10-22) a row's status is muted in its second line, "<status> in Jira"; the dot and the kind's colour stay
+  on the subtask lines of an opened card; the priority keeps its arrow and colour.
 - **A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.** The skill
   ships and installs like pr-fix (`skills/pr-implement`), neutral: every path from the config and the first prompt,
   never your own skills or folders. It reads the ticket and the reference repos, and picks a first watched repo, plus one session of its own per other
@@ -2822,6 +2828,11 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-22): everyone's comments on the story and its subtasks, not only those your account posted, each
   under its author's name (built with "My tickets is calmer…", part 2; specs/ticket-redesign.md). Why: the
   maintainer, 2026-10-22: everyone's, as in the ticket redesign mockup.
+  Then (2026-10-22) a click on any row but its key opens its card, a ticket's with no session of PR Watch's too; a
+  story's subtasks are a part of it, "Subtasks · N", never rows under its row; the card says no state sentence (the
+  row's owner line does: "You: …" or "Nothing for you now: …", `card.SAY`), has Flow, not "Its PRs", and keeps Open in
+  Jira until the Jira part goes (My tickets: one click opens one card). Why: the maintainer, 2026-10-22: "it's confusing
+  that my tickets title opens a panel and list of subtasks".
 - **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
   pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
   that, by writing-std. It notes each one under `## Posted` in `plan.md`. A Jira comment waits in a file for you to
@@ -3932,6 +3943,9 @@ shipped is in `CHANGELOG.md`.
   new stop and one line in My tickets' tab code; the chat's own code loads with My tickets. Part 4 (2026-10-21): a running ticket's My tickets row keeps its words, has no button and says
   **On My PRs ›** (`#my-prs/ticket/<KEY>`, which lights its group); its short card keeps Fully automatic, the Jira
   comments and Open in Jira. Resume and Start stay on My tickets.
+  Then (2026-10-22) My tickets' short card: Subtasks (a story), Flow, Jira comments; "On My PRs ›" heads it (a ticket
+  without subtasks) or sits in the Subtasks head line; My PRs' group says the same owner line, "You: …" or "Nothing for
+  you now: …" (My tickets: one click opens one card).
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one
@@ -4104,3 +4118,16 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer, 2026-10-16: "I was thinking about horizontal space, cause in a sidebar it's limited, and we
   have scroll"; 2026-10-20: "it's not about cramming stuff vertically, it's about readability, tight is needed only
   for horizontal space saving".
+- **My tickets: one click opens one card, the story's, with its subtasks inside (2026-10-22, part 1 of 3).** A row is
+  the key link, the title, then two quiet lines: the owner line, "You: …" amber when it is yours, else "Nothing for you
+  now: …" ("Its move." and "Yours to answer." are gone), and the muted status line, "<its own status> in Jira ·
+  points · priority", the story's own status, never a subtask's. The owner line is written once, `card.SAY` by
+  `situation.py`'s name (`card.line()`); the row (`own.py`), the card and My PRs' story groups read it, and
+  `own.WORDS` keeps only the kind, the hover, the link and the button. A click on any row but its key opens its card,
+  one rounded surface whose top is the row (the well's background, 12 px at the corners), the parts under small muted
+  headings, no label column: Subtasks · N (one line each, a click opens its detail on one small surface), Flow (Fully
+  automatic and its ?, one line), Jira comments. No subtask rows in the list. The chevrons of the row, the card and a
+  subtask line keep their place when a fold opens. Parts 2 (the Comments spoiler and thread) and 3 (no Jira part and no
+  Open in Jira, the no-path line, contrast, the picture) follow. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of
+  subtasks", "this column eats up a lot of horizontal space", "I hate this connection between title and content: the
+  content is rounded, the title is a rectangle", then "yes" (specs/ticket-redesign-accepted.png).

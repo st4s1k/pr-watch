@@ -40,7 +40,7 @@ class Stop(Setup):
                                      "worktree and plan stay"])
         line = own.line(kept, work.record(self.state, "ABC-8"), None)
         self.assertEqual((line["text"], line["title"], line["button"]["label"]),
-                         ("You stopped it", own.STOPPED, "Resume"))
+                         ("you stopped it. Resume goes on from its plan.", own.STOPPED, "Resume"))
         self.assertEqual(start.start(kit, self.state, lambda config: {}, self.acts, "ABC-8"), (200, {"ok": True}),
                          "Resume: its own session ended, so it starts again")
         again = starts.kept(self.state)["ABC-8"]
@@ -79,7 +79,7 @@ class Stop(Setup):
         status, got = api.routes(kit, lambda config: {}, self.acts)["POST", api.STOP]({"key": "ABC-8"}, self.state)
         shown = got["answer"]["groups"][0]["rows"][0]
         self.assertEqual((status, shown["now"]["text"], shown["button"]["label"], shown["card"]["stop"]),
-                         (200, "You stopped it", "Resume", False))
+                         (200, "you stopped it. Resume goes on from its plan.", "Resume", False))
 
     def test_a_stop_with_an_old_version_is_refused_and_with_the_current_one_it_stops(self):
         kit = self.kit([row("ABC-8")])

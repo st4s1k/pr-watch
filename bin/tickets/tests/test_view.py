@@ -3,8 +3,8 @@ first, its Done tickets in a fold under it; a closed sprint does not count; Star
 active sprint, never Backlog; a fold per future sprint, the soonest first; Backlog; a fold per past sprint for the
 Done tickets, the newest first; Done with no sprint last; a Done row has no Start and no PR Watch session; no sprint field, one list
 and the Done fold; in a group a PR first, then Jira's rank; a row's status tone, points, priority and hover; what
-happens now; the line under the title for each state, its time said right on another day. A story's subtasks under
-it, open in an active sprint, folded elsewhere; one someone else's grey with whose; Start on a story's row, never a
+happens now; the line under the title for each state, its time said right on another day. A story's subtasks in its
+line, drawn in its card; one someone else's grey with whose; Start on a story's row, never a
 subtask's. Plain data: no kit, no Chrome."""
 import os
 import sys
@@ -174,7 +174,7 @@ class View(unittest.TestCase):
         self.assertEqual(lines[0]["url"], "https://acme.atlassian.net/browse/A-1")
 
     def test_a_row_carries_what_its_jira_moves_say_or_none(self):
-        said = {"A-1": {"text": "Its PR opened. Move A-1 to Pending in Jira?", "ask": {"point": "pr"}}}
+        said = {"A-1": {"text": "its PR opened. Move it to Pending?", "ask": {"point": "pr"}}}
         found = view.view(kept(row("A-1", S42), row("A-2", S42)), True, {}, NOW, jira=said)
         self.assertEqual([one["jira"] for one in found["groups"][0]["rows"]], [said["A-1"], None])
 
@@ -230,11 +230,12 @@ class View(unittest.TestCase):
         group = self.answer(kept(*rows))["groups"][0]
         self.assertEqual(self.keys(group), ["A-1", "B-1"], "the story in its place, then the other ticket")
         head = group["rows"][0]
-        self.assertEqual(([one["key"] for one in head["subtasks"]], head["open"]), (["A-2", "A-3", "A-4"], True),
-                         "open in an active sprint")
+        self.assertEqual([one["key"] for one in head["subtasks"]], ["A-2", "A-3", "A-4"])
+        self.assertNotIn("open", head, "its subtasks show in its card, never under it")
         self.assertEqual(group["note"], "ends Wed 14 Oct · 5", "the count counts your tickets")
         backlog = self.answer(kept(row("A-1"), sub("A-2", story)))["groups"][0]
-        self.assertEqual((backlog["title"], backlog["rows"][0]["open"]), ("Backlog", False), "folded elsewhere")
+        self.assertEqual(backlog["title"], "Backlog")
+        self.assertNotIn("open", backlog["rows"][0])
 
     def test_a_subtask_whose_story_is_someone_else_s_sits_under_it_grey_and_their_subtasks_after_yours(self):
         story = {"key": "A-1", "title": "The story"}

@@ -187,3 +187,26 @@ class DockerOnThePath(unittest.TestCase):
             folders = launch.pane_path(top, "/c/claude").split(":")
         self.assertEqual(folders[:3], ["/c", "/g", os.path.dirname(fake)])
         self.assertLess(folders.index(os.path.dirname(fake)), folders.index("/w/one"))
+
+
+class LoginShellPath(unittest.TestCase):
+    """A session's PATH ends with the login shell's, so a tool in /usr/local/bin is found."""
+
+    def test_the_login_shells_folders_are_on_the_session_path(self):
+        from unittest import mock
+        from core import loginpath
+        from reviews import launch
+        tmp = tempfile.mkdtemp(prefix="pr-watch-loginpath-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        shell = os.path.join(tmp, "shell")
+        with open(shell, "w") as handle:
+            handle.write('#!/bin/sh\n[ "$1" = -l ] && printf %s "/login/only:/w/one"\n')
+        os.chmod(shell, 0o755)
+        loginpath._asked.cache_clear()
+        self.addCleanup(loginpath._asked.cache_clear)
+        top = mock.Mock()
+        top.gh_path.return_value = "/g/gh"
+        with mock.patch.dict(os.environ, {"SHELL": shell, "PATH": "/w/one"}):
+            folders = launch.pane_path(top, "/c/claude").split(":")
+        self.assertIn("/login/only", folders)
+        self.assertEqual(folders.count("/w/one"), 1)

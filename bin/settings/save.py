@@ -1,7 +1,8 @@
 """Save itself: config.json written in one step, what changed in settings.log, then the host's save.done point (the
 reviews take what a switch turned off stops off their queue). The keys are compared as the features read them: each
 feature's save.compare hook gives its keys so (the reviews: a kind of review by the model and effort it runs with), so
-a default written out by the first Save is no change. The functions that read the features take the host first."""
+a default written out by the first Save is no change. State_dir is not a setting: written() leaves it out. The functions
+that read the features take the host first."""
 from __future__ import annotations
 
 import json
@@ -11,6 +12,7 @@ import sys
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import home  # noqa: E402
 from core.host import Host  # noqa: E402
 from core.log import SETTINGS_LOG  # noqa: E402
 from settings.loading import config_path, expand, read_raw, repo_entry  # noqa: E402
@@ -38,7 +40,7 @@ def save_config(host: Host, raw: Dict[str, Any], backup: bool = False, by: Optio
             bak.write(current.read())
         os.replace(path + ".bak.tmp", path + ".bak")
     with open(path + ".tmp", "w") as out:
-        json.dump(raw, out, indent=2)
+        json.dump(written(raw, path), out, indent=2)
         out.write("\n")
     os.replace(path + ".tmp", path)
     try:
@@ -51,6 +53,14 @@ def save_config(host: Host, raw: Dict[str, Any], backup: bool = False, by: Optio
         said = said if len(said) <= 900 else said[:899] + "…"   # the line's end (who) stays: lines stop at 1000
         host.log(config["state_dir"], f"config changed: {said} ({by})", SETTINGS_LOG)
         host.fire("save.done", config, changed)
+
+
+def written(raw: Dict[str, Any], path: str) -> Dict[str, Any]:
+    """`raw` as config.json keeps it: no state_dir, the state folder is the config's own (core/home.py). Except in an
+    install not yet moved (core/movehome.py): its old state folder is named until the move."""
+    kept = {key: value for key, value in raw.items() if key != "state_dir"}
+    state = home.state_dir()
+    return kept if state == os.path.dirname(path) else dict(kept, state_dir=state)
 
 
 def config_changes(host: Host, old: Dict[str, Any], new: Dict[str, Any], values: bool = False

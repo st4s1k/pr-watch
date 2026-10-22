@@ -205,8 +205,8 @@ that PR, with the claim and release steps and the session's id.
   (`--settings`), never written into your `~/.claude/settings.json`.
 - A step it was refused anyway is in **Errors** once, with the command, when its pass ends. The record names the
   pass: *"Failing-check pass of api #74: a step was refused: …"*, and its hint names that pass's list.
-- In the desktop app the scripts and the state folder have spaces in their paths (`/Applications/PR Watch.app/…`,
-  `~/Library/Application Support/PR Watch/state`): the session's prompt and its allowed list give them quoted.
+- In the desktop app the scripts have spaces in their paths (`/Applications/PR Watch.app/…`): the session's
+  prompt and its allowed list give them quoted.
 
 **How long.**
 

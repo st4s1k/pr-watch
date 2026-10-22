@@ -23,7 +23,7 @@ const settingsSummary = (() => {
       updates: [value("auto_update") ? "install automatically" : "ask first", every("update_check_interval", "no look by itself")].join(" · "),
       claude: value("session_list") ? "waiting PRs on" : "waiting PRs off",
       phone: phone ? "on" : "off",
-      advanced: "state folder, LaunchAgent name, update branch",
+      advanced: "LaunchAgent name, update branch",
     }[id] || "";
   }
 

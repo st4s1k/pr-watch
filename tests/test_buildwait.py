@@ -215,7 +215,7 @@ class Ctl(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.home, True)
         self.state = os.path.join(self.home, "state")
         os.makedirs(self.state)
-        config = os.path.join(self.home, "config.json")
+        config = os.path.join(self.state, "config.json")      # the state folder is the config's own (core/home.py)
         with open(config, "w") as out:
             json.dump({"state_dir": self.state, "repos": []}, out)
         self.env = dict(os.environ, HOME=self.home, PR_WATCH_CONFIG=config, PYTHONDONTWRITEBYTECODE="1")

@@ -7,14 +7,12 @@ import sys
 from typing import Any, Dict
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core.installed import APP  # noqa: E402
 from settings.rules import DEFAULT_LEVEL  # noqa: E402
 
 DEFAULTS: Dict[str, Any] = {
     "title": "PR watch",
     "github_host": "github.com",
     "me": "",
-    "state_dir": "~/Library/Application Support/PR Watch/state" if APP else "~/.pr-watch",
     "check_interval": 60,
     "working_hours": {"on": False, "from": "08:00", "to": "19:00"},   # off: always working
     "after_hours_interval": 3600,

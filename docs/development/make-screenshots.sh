@@ -160,7 +160,7 @@ page = None
 try:
     app = os.path.join(box.home, "Applications", "PR Watch.app")
     inside = os.path.join(app, "Contents", "Resources", "pr-watch")
-    support = os.path.join(box.home, "Library", "Application Support", "PR Watch")
+    support = os.path.join(box.home, ".pr-watch")
     listed = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", *RUNTIME],
                             capture_output=True, text=True, check=True).stdout
     for name in filter(None, listed.split("\0")):        # tracked or new, as they are here
@@ -181,7 +181,7 @@ try:
     def settle():
         """What the run wrote after the fixtures' now (the watcher's log lines and health, the update check, what
         the fake gh keeps of their posts) is dated at the check, AT: the same in every run."""
-        for folder in (os.path.join(support, "state"), box.fake):
+        for folder in (support, box.fake):
             for root, _, names in os.walk(folder):
                 for name in names:
                     path = os.path.join(root, name)
@@ -301,10 +301,9 @@ try:
     for key in ("state_dir", "tickets_dir", "label", "update_check_interval"):   # the app's defaults
         config.pop(key, None)
     config["title"] = "PR watch"
-    os.makedirs(support, exist_ok=True)
+    shutil.copytree(box.state, support, dirs_exist_ok=True)   # the state folder is the config's (core/home.py)
     with open(os.path.join(support, "config.json"), "w") as file:
         json.dump(config, file, indent=2)
-    shutil.copytree(box.state, os.path.join(support, "state"), dirs_exist_ok=True)
     run(os.path.join(inside, "install.sh"), "--no-wait")
     for full, conclusion, back in (("acme/api", "success", 60), ("acme/web", "failure", 28)):   # main's own CI, for the
         done = (AT - timedelta(minutes=back)).strftime("%Y-%m-%dT%H:%M:%SZ")       # dots: web red since 14:02
@@ -428,8 +427,8 @@ try:
         # My PRs: a private review of your own api #199, two findings open
         head = "1990000000000000000000000000000000000199"
         link = f"https://github.com/acme/api/blob/{head}/src/retry.py"
-        os.makedirs(os.path.join(support, "state", "self-review", "api"), exist_ok=True)
-        with open(os.path.join(support, "state", "self-review", "api", "199.json"), "w") as file:
+        os.makedirs(os.path.join(support, "self-review", "api"), exist_ok=True)
+        with open(os.path.join(support, "self-review", "api", "199.json"), "w") as file:
             json.dump({"repo": "api", "pr": 199, "head": head, "reviewedAt": CHECK, "summary": "", "previousHead": "1" * 40,
                        "fixed": [{"id": "f1", "file": "src/client.py", "line": 8, "problem": "No timeout on the call."}],
                        "findings": [
@@ -437,7 +436,7 @@ try:
                             "fix": "for attempt in range(3):", "since": "earlier", "mark": "", "link": link + "#L42"},
                            {"id": "f3", "file": "src/retry.py", "line": 50, "problem": "The wait does not grow.",
                             "fix": "time.sleep(2 ** attempt)", "since": "new", "mark": "", "link": link + "#L50"}]}, file)
-        with open(os.path.join(support, "state", "talk.json"), "w") as file:   # your session and the review, given
+        with open(os.path.join(support, "talk.json"), "w") as file:   # your session and the review, given
             said = {"at": CHECK, "ids": ["f2"], "kind": "reply"}
             json.dump({"api#199": {"given": {"review": 2, "you": 2}, "log": [
                 dict(said, **{"from": "you", "to": "review", "who": "API-12", "text": "is three tries enough here?"}),
@@ -459,8 +458,8 @@ try:
             os.makedirs(os.path.dirname(skill), exist_ok=True)
             with open(skill, "w") as file:
                 file.write("---\nname: pr-review\n---\nA stub for the pictures.\n")
-        os.makedirs(os.path.join(support, "state", "background"), exist_ok=True)
-        with open(os.path.join(support, "state", "background", "queue.json"), "w") as file:
+        os.makedirs(os.path.join(support, "background"), exist_ok=True)
+        with open(os.path.join(support, "background", "queue.json"), "w") as file:
             json.dump([{"repo": "api", "pr": 209, "lines": 40, "why": "auto", "at": CHECK, "asked": True},
                        {"repo": "api", "pr": 215, "lines": 2, "why": "auto", "at": CHECK},
                        {"repo": "api", "pr": 199, "lines": 11, "why": "auto", "at": CHECK, "private": True}], file)
@@ -544,8 +543,8 @@ try:
         states.append(("Shut down: nothing runs until Power on", panel(ready=off, first=off)))
         ctl("power-on")
         for flag in (".pr-watchd.check-now",):           # Power on asks for a check the fake launchctl never runs
-            if os.path.exists(os.path.join(support, "state", flag)):
-                os.remove(os.path.join(support, "state", flag))
+            if os.path.exists(os.path.join(support, flag)):
+                os.remove(os.path.join(support, flag))
         sheet = os.path.join(box.home, "panel-states.html")
         with open(sheet, "w") as file:
             file.write("<!doctype html><meta charset=utf-8><style>body { margin: 0; padding: 28px; background: #16181b;"

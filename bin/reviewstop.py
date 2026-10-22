@@ -13,6 +13,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from core import home  # noqa: E402
 import prwatch  # noqa: E402
 import refusals  # noqa: E402
 import shortpass  # noqa: E402,F401  (the kinds the top registers)
@@ -103,8 +104,8 @@ def agent_loaded(label):
     return prwatch.agent_loaded(label)
 
 
-def config_path():
-    return prwatch.config_path()
+def config_passed_on():
+    return home.explicit()
 
 
 def report(source, level, message, **fields):

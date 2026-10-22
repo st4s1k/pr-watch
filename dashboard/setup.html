@@ -232,7 +232,7 @@ function buildConfig() {
       return e;
     }),
   });
-  for (const k of ["state_dir", "label", "tickets_dir", "update_check_interval", "update_branch"]) if (c[k] === undefined) c[k] = d[k];
+  for (const k of ["label", "tickets_dir", "update_check_interval", "update_branch"]) if (c[k] === undefined) c[k] = d[k];
   if (c.reference_repos === undefined) c.reference_repos = [];
   if (c.approval_skip_checks === undefined) c.approval_skip_checks = [];
   return c;

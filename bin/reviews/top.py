@@ -86,8 +86,8 @@ class Top(QueueTop, Protocol):
         """True while the watcher's LaunchAgent `label` is loaded."""
         ...
 
-    def config_path(self) -> str:
-        """This install's config.json: its sessions' windows carry it as PR_WATCH_CONFIG."""
+    def config_passed_on(self) -> Optional[str]:
+        """The config file this install passes on to its sessions' windows as PR_WATCH_CONFIG, or None (core/home.py)."""
         ...
 
     def report(self, source: str, level: str, message: str, **fields: Any) -> Any:

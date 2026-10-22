@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### PR Watch keeps its settings and its state in ~/.pr-watch (part 1)
+
+- **Changed** A new install keeps its settings and its state together in `~/.pr-watch`, in the app and in a git checkout. An install that already runs keeps working where it is.
+- **Changed** The state folder is no longer a setting. Settings has no State folder field, and a `state_dir` in `config.json` is ignored once the install is on `~/.pr-watch`.
+- **Changed** `PR_WATCH_CONFIG` only overrides the place: its file is the config and its folder is the state. The LaunchAgent and the sessions carry a config only when it is not `~/.pr-watch/config.json`.
+- **Added** `pr-watch-ctl.sh paths` and `prwatch.py paths` print the config file and the state folder, one per line.
+- **Changed** A missing state folder shows a red line in Health, "The state folder <path> is missing". Check now makes it.
+- **Changed** `uninstall.sh --purge` removes `~/.pr-watch`, and `install.sh` makes no Application Support folder.
+
 ## v1.243.4 · 2026-10-23
 
 ### A finished ticket's row says done

@@ -1313,6 +1313,15 @@ class Health(unittest.TestCase):
         late = server.health_of(dict(self.W, secondsAgo=900), {})
         self.assertEqual((late["level"], late["text"]), ("red", "Stopped"))
 
+    def test_a_state_folder_that_is_gone_is_red_and_says_which(self):
+        """The state folder is ~/.pr-watch (core/home.py), no setting: gone, the line names it and the fix is Check now."""
+        folder = os.path.join(temp_folder(self), "gone")
+        line = setup.state_line({"state_dir": folder})
+        self.assertEqual((line["level"], line["text"], line["fix"]),
+                         ("red", f"The state folder {folder} is missing", "Check now makes it."))
+        os.makedirs(folder)
+        self.assertEqual(setup.state_line({"state_dir": folder})["level"], "green")
+
     def test_a_check_that_runs_long_is_slow_never_stopped(self):
         """Item: with the VPN off one check took 20+ min and the chip said red "Stopped" while the watcher ran. Stopped
         only when it is not loaded, or when no check started 5 min past the interval; a check that runs long says
@@ -2247,10 +2256,10 @@ class Hook(unittest.TestCase):
     def test_an_update_moves_old_hooks_to_the_one_switch(self):
         folder = self.old_repo("api", {"hooks": {"SessionStart": [{"hooks": [OLD_HOOK]}]}})
         raw = {"me": "octo", "state_dir": self.config["state_dir"], "repos": [{"repo": "acme/api", "folder": folder}]}
-        config_file = os.path.join(self.home, "config.json")
+        os.makedirs(self.config["state_dir"])
+        config_file = os.path.join(self.config["state_dir"], "config.json")   # the state folder is the config's own
         with open(config_file, "w") as out:
             json.dump(raw, out)
-        os.makedirs(self.config["state_dir"])
         with mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": config_file}):
             config = prwatch.load()
             self.assertTrue(setup.old_hooks(config))

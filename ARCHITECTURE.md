@@ -61,7 +61,9 @@ import that goes up, into a feature's insides, or round in a circle.
 | `messenger.py` | one message to one of your Claude sessions, to its own socket, by one short `claude -p` run; Claude Code's session list, the model's flags and the told session's permission mode come in as arguments (`reviews.send` wires them) | a test sets `PR_WATCH_CLAUDE` to a script of its own, or patches `reviews.send` |
 | `ownmodes.py` | the permission mode each session PR Watch started runs in, kept at its launch (`<state_dir>/sessionmodes/<id>`), so the messenger runs in it and Claude Code holds no message to it | none: a test gives its own state folder |
 | `caller.py` | the Claude session that runs a pr-watch command, found by its process (`who`); Claude Code's session list comes in as an argument (`Sessions`: `bin/health/`'s api) | none: a test gives its own process table and session list |
-| `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), the app's own folder (`APP_SUPPORT`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values; a test names its config with `PR_WATCH_CONFIG` |
+| `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values |
+| `home.py` | where the config file and the state folder are: `~/.pr-watch`, or the file `PR_WATCH_CONFIG` names (`override`); the one reader of that variable | none: a test sets `HOME` or `PR_WATCH_CONFIG` |
+| `movehome.py` | where an install not yet moved kept its config and state (the loaded watcher's config, Application Support, the checkout's `config.json`); the only file that names them | none: a test gives its own home and a fake `launchctl` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
 

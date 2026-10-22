@@ -150,7 +150,7 @@ class Sandbox:
         self.id = re.sub(r"[^A-Za-z0-9]", "", os.path.basename(self.home))[-8:].lower()
         self.fake = os.path.join(self.home, ".fake-gh")
         self.state = os.path.join(self.home, "state")
-        self.config = os.path.join(self.home, "config.json")
+        self.config = os.path.join(self.state, "config.json")   # the state folder is the config's own (core/home.py)
         self.tmp = os.path.join(self.home, "tmp")
         self.values = {"sandbox": self.home, "id": self.id}
         source = os.path.join(FIXTURES, scenario)
@@ -217,7 +217,7 @@ class Sandbox:
     def config_of(self, env=None, repo=REPO):
         """The config file the copy of pr-watch at `repo` reads with `env` on top of the sandbox's: $PR_WATCH_CONFIG,
         or when that is empty (as the app starts its own copy), the copy's default, asked of the copy itself
-        (`prwatch.py config-path`: an app's is in Application Support, a checkout's next to its bin/)."""
+        (`prwatch.py config-path`: ~/.pr-watch/config.json of the sandbox's HOME, for an app and a checkout)."""
         named = dict(self.env, **(env or {})).get("PR_WATCH_CONFIG")
         if named:
             return named
@@ -399,6 +399,8 @@ class Sandbox:
         write_whole(self.env["PR_WATCH_NETWORK"], facts or {})
 
     def read(self, *parts):
+        if parts == ("config.json",):                     # the config sits in the state folder
+            parts = ("state", "config.json")
         with open(os.path.join(self.home, *parts)) as source:
             return source.read()
 

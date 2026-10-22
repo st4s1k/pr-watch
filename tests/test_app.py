@@ -1,6 +1,6 @@
 """The desktop app in a sandbox. Built: bin/build-app.sh with the real swiftc (these tests are skipped without
 it), the bundle and its DMG, the dashboard server run from inside the bundle (settings and state in
-~/Library/Application Support/PR Watch), and the app's update: a release's DMG downloaded through the fake gh (or
+~/.pr-watch), and the app's update: a release's DMG downloaded through the fake gh (or
 from file:// addresses with no gh login), checked (SHA-256, signature) and swapped in for the app in a temporary
 Applications folder. Not built: a copy of pr-watch in a hand-made bundle with a script as the app, for the
 install, the notifications and an update that needs a gh login first. And the release workflow's file."""
@@ -75,7 +75,7 @@ class App:
 
     def start(self):
         self.box = Sandbox()
-        self.support = os.path.join(self.box.home, "Library", "Application Support", "PR Watch")
+        self.support = os.path.join(self.box.home, ".pr-watch")
         self.config = os.path.join(self.support, "config.json")
         self.apps = os.path.join(self.box.home, "Applications")
         self.app = os.path.join(self.apps, NAME)
@@ -98,7 +98,7 @@ class App:
     def errors(self):
         """The app's errors.log (the dashboard's Errors panel): {message: record}."""
         try:
-            with open(os.path.join(self.support, "state", "errors.log")) as source:
+            with open(os.path.join(self.support, "errors.log")) as source:
                 return {record["message"]: record for record in map(json.loads, source.read().splitlines())}
         except FileNotFoundError:
             return {}
@@ -571,7 +571,7 @@ class Built(unittest.TestCase, App):
 
         def restarted():
             try:
-                with open(os.path.join(self.support, "state", ".dashboard.json")) as run:
+                with open(os.path.join(self.support, ".dashboard.json")) as run:
                     pid = json.load(run)["pid"]
             except (OSError, ValueError, KeyError):
                 return None
@@ -643,7 +643,7 @@ class Built(unittest.TestCase, App):
 
     def test_the_dashboard_runs_from_inside_the_app(self):
         """The server of the bundle, as the app starts it: the setup page first (no config yet), settings and
-        state in Application Support, the menu bar's count from the watcher's last check (less the PRs a live
+        state in ~/.pr-watch, the menu bar's count from the watcher's last check (less the PRs a live
         "reviewing" lock on its cards holds), nothing written into the app."""
         before = files_in(self.app)
         os.remove(self.config)
@@ -653,17 +653,17 @@ class Built(unittest.TestCase, App):
         client = Client(base, token)
         code, state = client.call("/api/setup/state")
         self.assertEqual((code, state["configPath"], state["stateDir"], state["app"], state["configured"]),
-                         (200, self.config, os.path.join(self.support, "state"), True, False))
+                         (200, self.config, self.support, True, False))
         self.assertEqual(client.call("/api/summary")[1]["configured"], False)
         self.box.stop(proc)
         self.configure()
         cycle = self.py("pr-watchd.py")
         self.assertEqual(cycle.returncode, 0, cycle.stderr)
-        with open(os.path.join(self.support, "state", "health.json")) as saved:
+        with open(os.path.join(self.support, "health.json")) as saved:
             waiting = {(name, number) for name, entry in json.load(saved)["repos"].items() for number in entry["waiting"]}
         self.assertGreater(len(waiting), 0)
         _, base, token = self.box.start_server(env=self.env, repo=os.path.dirname(server))
-        with open(os.path.join(self.support, "state", "dashboard-cards.json")) as saved:   # the check's cards it draws
+        with open(os.path.join(self.support, "dashboard-cards.json")) as saved:   # the check's cards it draws
             locked = {(name, pr["number"]) for name, cards in json.load(saved)["repos"].items() for pr in cards["prs"]
                       if pr.get("liveLock")}
         self.assertIn(("api", 214), waiting & locked, "the fixture's reviewing lock on a PR the check found waiting")
@@ -690,16 +690,16 @@ class Built(unittest.TestCase, App):
                          (0, "v1.0.0", "v1.1.0", True), applied.stdout + applied.stderr)
         self.assertEqual(result["steps"][:2], ["downloaded, SHA-256 and signature checked", "PR Watch.app swapped"])
         self.assertEqual(self.version(), "v1.1.0")
-        with open(os.path.join(self.support, "state", "update.json")) as saved:   # its files compared before the swap
+        with open(os.path.join(self.support, "update.json")) as saved:   # its files compared before the swap
             self.assertEqual(json.load(saved)["touches"], {"release": "v1.1.0", "groups": ["app"]},
                              "the same code, a new version: it installs also while reviews run")
         self.assertEqual(run("codesign", "--verify", "--deep", "--strict", self.app).returncode, 0)
         self.assertEqual(os.listdir(self.apps), [NAME], "no half-swapped app left")
-        self.assertEqual([name for name in os.listdir(os.path.join(self.support, "state")) if name.startswith(".update-")],
+        self.assertEqual([name for name in os.listdir(self.support) if name.startswith(".update-")],
                          [], "no download left")
         self.assertNotIn(self.box.home, run("hdiutil", "info").stdout, "the DMG is detached")
         self.assertIn("pr-watch updated v1.0.0 -> v1.1.0 (app)",
-                      self.box.read("Library", "Application Support", "PR Watch", "state", "actions.log"))
+                      self.box.read(".pr-watch", "actions.log"))
         after = json.loads(self.py("update.py", "status").stdout)
         self.assertEqual((after["version"], after["behind"], after["current"]["title"]), ("v1.1.0", 0, "v1.1.0"))
 
@@ -710,7 +710,7 @@ class Built(unittest.TestCase, App):
         installed = self.box.run([os.path.join(self.app, PART, "install.sh"), "--skills", "--no-wait"],
                                  env=dict(self.env, **quiet))
         self.assertEqual(installed.returncode, 0, installed.stdout + installed.stderr)
-        copies = os.path.join(self.support, "state", "skills")
+        copies = os.path.join(self.support, "skills")
         with open(os.path.join(self.box.home, ".claude", "skills", "pr-review", "SKILL.md"), "a") as out:
             out.write("\nmy edit\n")
         self.listing(dmg=self.grown)
@@ -748,18 +748,18 @@ class Built(unittest.TestCase, App):
         steps = json.loads(applied.stdout)["steps"]
         self.assertIn("skill jira-ticket: copied out of pr-watch, your edits kept (2 files)", steps,
                       applied.stdout + applied.stderr)
-        copy = os.path.join(self.support, "state", "skills", "jira-ticket")
+        copy = os.path.join(self.support, "skills", "jira-ticket")
         self.assertEqual(os.readlink(link), copy)
         with open(os.path.join(copy, "SKILL.md")) as source:
             self.assertTrue(source.read().endswith("\nmy edit\n"))
         self.assertTrue(os.path.isfile(os.path.join(copy, "notes.md")))
         self.assertTrue(os.access(os.path.join(copy, "config.sh"), os.X_OK))
         self.assertFalse(os.path.exists(os.path.join(skill, "notes.md")), "the new app is as it shipped")
-        self.assertFalse(os.path.exists(os.path.join(self.support, "state", "skill-edits")))
+        self.assertFalse(os.path.exists(os.path.join(self.support, "skill-edits")))
         self.assertEqual([m for m in self.errors() if "skill" in m.lower()], [])
         self.assertEqual(self.box.notifications(), [])
         tickets = self.box.run([os.path.join(link, "config.sh"), "state_dir"], env=self.env)
-        self.assertEqual(tickets.stdout.strip(), os.path.join(self.support, "state"), "its helper finds pr-watch")
+        self.assertEqual(tickets.stdout.strip(), self.support, "its helper finds pr-watch")
 
     def test_a_release_is_an_update_once_its_dmg_is_attached(self):
         """bin/release.sh and the workflow attach the DMG after the release exists: until both files are there it
@@ -774,7 +774,7 @@ class Built(unittest.TestCase, App):
             entries[0]["assets"] = list(files)
             with open(listing, "w") as out:
                 json.dump(entries, out)
-        state = os.path.join(self.support, "state", "update.json")
+        state = os.path.join(self.support, "update.json")
         for files in ([], assets[:1]):
             attach(*files)
             info = json.loads(self.py("update.py", "check").stdout)
@@ -836,7 +836,7 @@ class Built(unittest.TestCase, App):
         status = json.loads(self.py("update.py", "status").stdout)
         self.assertEqual((status["behind"], status["autoWait"], status["autoTried"]), (0, None, None),
                          "no Update button for a release that cannot install")
-        actions = self.box.read("Library", "Application Support", "PR Watch", "state", "actions.log").splitlines()
+        actions = self.box.read(".pr-watch", "actions.log").splitlines()
         self.assertEqual([line.split(" ", 1)[1] for line in actions],
                          ["pr-watch auto-update of v1.1.0 not now: its download is not on the release yet"])
         self.assertEqual((self.box.notifications(), self.errors()), ([], {}))
@@ -940,7 +940,7 @@ class Built(unittest.TestCase, App):
         """A watcher check holds .pr-watchd.lock (bin/core/runlocks.py): the downloaded app waits for its end. One that
         runs on past the wait (here 1 s) leaves this app as it was, with no error record: the update is tried again."""
         self.listing()
-        state = os.path.join(self.support, "state")
+        state = self.support
         os.makedirs(state, exist_ok=True)
         with open(os.path.join(state, ".pr-watchd.lock"), "w") as check:
             fcntl.flock(check, fcntl.LOCK_EX)              # a check runs
@@ -1071,7 +1071,7 @@ class Unbuilt(unittest.TestCase, App):
         was: pr-watch's sessions ran on the default tmux server, started from inside the app, so the maintainer's
         own tmux sessions on it were PR Watch's in macOS's eyes; its tmux calls now go to its own server."""
         inside = os.path.join(self.app, PART)
-        state = os.path.join(self.support, "state")
+        state = self.support
         shutil.copytree(self.box.state, state, dirs_exist_ok=True)   # the seeded state: api #215 is new since then
         self.box.background_on()
         self.configure()
@@ -1136,9 +1136,9 @@ class Unbuilt(unittest.TestCase, App):
         with open(plist, "rb") as source:
             job = plistlib.load(source)
         self.assertEqual(job["ProgramArguments"][0:2] + job["ProgramArguments"][3:],   # a guard: its scripts gone, it says so once
-                         ["/bin/sh", "-c", os.path.join(self.support, "state"), os.path.join(self.app, PART, "bin", "pr-watchd.py")])
+                         ["/bin/sh", "-c", self.support, os.path.join(self.app, PART, "bin", "pr-watchd.py")])
         self.assertEqual(job["EnvironmentVariables"]["PR_WATCH_CONFIG"], self.config)
-        self.assertEqual(job["StandardOutPath"], os.path.join(self.support, "state", "pr-watchd.out"))
+        self.assertEqual(job["StandardOutPath"], os.path.join(self.support, "pr-watchd.out"))
         # the session hook of an app install: its paths have spaces, and the command still runs
         hooked = self.py("setup.py", "hook")
         self.assertEqual(hooked.returncode, 0, hooked.stdout + hooked.stderr)
@@ -1157,9 +1157,9 @@ class Unbuilt(unittest.TestCase, App):
         self.assertIn(os.path.join(self.app, PART, "bin").replace(" ", "\\ ") + "/watch-prs.py claim", started.stdout)
 
     def test_a_background_review_runs_from_inside_the_app(self):
-        """The app's paths have spaces (the scripts in the bundle, the state in Application Support): the session
+        """The app's paths have spaces (the scripts in the bundle, the state in ~/.pr-watch): the session
         runs in its clone there, and the commands its prompt gives (start-pass, claim, mark, release) run as given."""
-        state = os.path.join(self.support, "state")
+        state = self.support
         self.box.background_on()                          # before the copy: your own api #199 counts as seen there too
         shutil.copytree(self.box.state, state, dirs_exist_ok=True)   # the seeded state: api #215 is new since then
         self.configure()

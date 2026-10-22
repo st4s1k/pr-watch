@@ -186,7 +186,7 @@ if __name__ == "__main__":
 class SessionEnvironment(unittest.TestCase):
 
     def test_a_review_session_on_an_enterprise_repo_gets_its_host(self):
-        top = Top(gh_path="/opt/gh/gh", config_path="/c/config.json")
+        top = Top(gh_path="/opt/gh/gh", config_passed_on="/c/config.json")
         values = api.session_env(top, "pr-watch-api-7", "/opt/claude/claude", "github.example.com")[1::2]
         self.assertIn("GH_HOST=github.example.com", values)
         self.assertFalse([value for value in api.session_env(top, "pr-watch-api-7", "/opt/claude/claude", "github.com")[1::2]

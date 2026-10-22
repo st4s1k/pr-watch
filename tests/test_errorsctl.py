@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
@@ -59,9 +60,12 @@ class Report(unittest.TestCase):
     def setUp(self):
         self.state = tempfile.mkdtemp(dir=HOME)
         self.addCleanup(shutil.rmtree, self.state, True)
-        with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
-            json.dump({"me": "octo", "state_dir": self.state, "repos": [{"repo": "acme/api"}]}, out)
-        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
+        config = os.path.join(self.state, "config.json")        # the state folder is the config's own (core/home.py)
+        patch = mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": config})
+        patch.start()
+        self.addCleanup(patch.stop)
+        with open(config, "w") as out:
+            json.dump({"me": "octo", "repos": [{"repo": "acme/api"}]}, out)
         self.sessions = os.path.join(HOME, ".claude", "sessions")
         self.addCleanup(shutil.rmtree, self.sessions, True)
 

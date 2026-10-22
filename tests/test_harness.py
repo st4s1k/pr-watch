@@ -431,16 +431,17 @@ class CardsFirst(unittest.TestCase):
         app = os.path.join(box.home, "Applications", "PR Watch.app", "Contents", "Resources", "pr-watch")
         # This code as an app's copy (core/installed.py app_of: by its path). A copy, not a symlink: python3 imports a
         # script's modules from its real folder, so through a link core/installed.py was the checkout's.
-        clone.tree(os.path.join(REPO, "bin"), os.path.join(app, "bin"),
-                        ignore=shutil.ignore_patterns("__pycache__"))
+        checkout = os.path.join(box.home, "checkout")    # and as a checkout: not REPO, whose own config.json is the old place
+        for copy in (app, checkout):
+            for part in ("bin", "skills"):               # prwatch.py loads the jira scripts of skills/
+                clone.tree(os.path.join(REPO, part), os.path.join(copy, part), ignore=shutil.ignore_patterns("__pycache__"))
         own = {"PR_WATCH_CONFIG": ""}                     # as the app starts it: the copy's default
-        support = os.path.join(box.home, "Library", "Application Support", "PR Watch", "config.json")
-        self.assertEqual((box.config_of(), box.config_of(own), box.config_of(own, app)),
-                         (box.config, os.path.join(REPO, "config.json"), support))
+        default = os.path.join(box.home, ".pr-watch", "config.json")   # an app's and a checkout's alike (core/home.py)
+        self.assertEqual((box.config_of(), box.config_of(own, checkout), box.config_of(own, app)), (box.config, default, default))
         self.assertTrue(box.config_reads())
         self.assertFalse(box.config_reads(own, app), "the sandbox's config is not the app's")
-        os.makedirs(os.path.dirname(support))
-        shutil.copy(box.config, support)
+        os.makedirs(os.path.dirname(default))
+        shutil.copy(box.config, default)
         self.assertTrue(box.config_reads(own, app))
 
         class Started(Exception):

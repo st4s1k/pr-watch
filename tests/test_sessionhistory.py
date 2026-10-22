@@ -25,7 +25,7 @@ from reviews import api as reviews  # noqa: E402
 import rogue  # noqa: E402
 from reviews import rogue as rogue_plugin  # noqa: E402
 import selfreview  # noqa: E402
-from core import commands, sessionfile, tmux, tools  # noqa: E402
+from core import commands, home, sessionfile, tmux, tools  # noqa: E402
 import sessionjob  # noqa: E402
 import sessionsheet  # noqa: E402
 
@@ -180,7 +180,8 @@ class Rogue(Case):
 
     def test_only_this_install_s_windows_count(self):
         """Every install on the Mac shares PR Watch's tmux server, and so can you: a window no record holds counts
-        only when it was started for this config (its PR_WATCH_CONFIG). Held ones and the timer are not asked."""
+        only when it was started for this config (its PR_WATCH_CONFIG, when the install passes one on). Held ones and
+        the timer are not asked."""
         self.records(sessions={NAME: record()}, reopened={})
         listed = {name: {"since": at(), "pid": 1} for name in (NAME, background.TIMER, "pr-watch-api-999",
                                                                "pr-watch-web-7", "my-own")}
@@ -188,14 +189,34 @@ class Rogue(Case):
 
         def answer(*args, **_):
             asked.append(args[2])
-            config = prwatch.config_path() if args[2] == "=pr-watch-api-999" else "/elsewhere/config.json"
+            config = "/this/config.json" if args[2] == "=pr-watch-api-999" else "/elsewhere/config.json"
             return subprocess.CompletedProcess(args, 1 if args[2] == "=my-own" else 0, f"PR_WATCH_CONFIG={config}\n", "")
-        with mock.patch.object(tools, "find", return_value="/usr/bin/tmux"), \
+        with mock.patch.dict(os.environ, PR_WATCH_CONFIG="/this/config.json"), \
+                mock.patch.object(tools, "find", return_value="/usr/bin/tmux"), \
                 mock.patch.object(rogue_plugin, "windows", return_value=listed), mock.patch.object(tmux, "run", answer), \
                 mock.patch.object(rogue_plugin, "processes", return_value=[]):
             found = rogue.scan(self.config, T0)
         self.assertEqual(sorted(found["windows"]), sorted([NAME, background.TIMER, "pr-watch-api-999"]))
         self.assertEqual(sorted(asked), ["=my-own", "=pr-watch-api-999", "=pr-watch-web-7"])
+
+    def test_with_no_override_a_window_with_no_config_of_its_own_is_this_install_s(self):
+        """The install passes no config on (it is ~/.pr-watch): a PR Watch session (PR_WATCH_BACKGROUND) that names
+        no config is this one's; one that names a config is another install's."""
+        self.records(sessions={}, reopened={})
+        listed = {name: {"since": at(), "pid": 1} for name in ("pr-watch-api-998", "pr-watch-api-999", "my-own")}
+        unset = {"=pr-watch-api-998": {"PR_WATCH_BACKGROUND": "pr-watch-api-998"}, "=pr-watch-api-999": {
+            "PR_WATCH_BACKGROUND": "pr-watch-api-999", "PR_WATCH_CONFIG": "/elsewhere/config.json"}, "=my-own": {}}
+
+        def answer(*args, **_):
+            key = args[3]
+            value = unset[args[2]].get(key)
+            return subprocess.CompletedProcess(args, 0, f"{key}={value}\n" if value else f"-{key}\n", "")
+        with mock.patch.object(home, "explicit", return_value=None), \
+                mock.patch.object(tools, "find", return_value="/usr/bin/tmux"), \
+                mock.patch.object(rogue_plugin, "windows", return_value=listed), mock.patch.object(tmux, "run", answer), \
+                mock.patch.object(rogue_plugin, "processes", return_value=[]):
+            found = rogue.scan(self.config, T0)
+        self.assertEqual(sorted(found["windows"]), ["pr-watch-api-998"])
 
     def test_a_process_in_a_window_is_the_window_s(self):
         process = {"pid": 100, "server": False, "session": "s-9", "since": at(), "command": "claude"}

@@ -27,7 +27,7 @@ class Case(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.home, ignore_errors=True)
         self.state = os.path.join(self.home, "state")
         os.makedirs(self.state)
-        self.path = os.path.join(self.home, "config.json")
+        self.path = os.path.join(self.state, "config.json")   # the state folder is the config's own (core/home.py)
         patch = mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": self.path})
         patch.start()
         self.addCleanup(patch.stop)

@@ -83,7 +83,7 @@ def pane_path(top: Top, claude: str, state_dir: str = "") -> str:
 def session_env(top: Top, name: str, claude: str, host: Optional[str] = None, state_dir: str = "") -> List[str]:
     """tmux new-session's -e pairs of a review session `name` run by `claude`, on a repo of GitHub host `host`
     (core/sessionenv.py); with the `state_dir`, its own Docker config (core/dockerenv.py)."""
-    return [*sessionenv.pairs(name, pane_path(top, claude, state_dir), top.config_path(), host),
+    return [*sessionenv.pairs(name, pane_path(top, claude, state_dir), top.config_passed_on(), host),
             *(dockerenv.pairs(state_dir) if state_dir else [])]
 
 

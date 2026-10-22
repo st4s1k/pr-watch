@@ -9,11 +9,8 @@ Open it with ⚙, or the link `#settings/advanced`.
 
 ### State folder
 
-Where pr-watch keeps its logs, errors, review state, switches and your own team presets. Change it only to keep
-them somewhere else, e.g. on another disk. A new folder starts empty; the watcher reloads.
-
-Key `state_dir`, default `~/.pr-watch` (a git checkout); the app's is
-`~/Library/Application Support/PR Watch/state`.
+It is no setting. PR Watch keeps its logs, errors, review state, switches and your own team presets in `~/.pr-watch`,
+or in the folder of the file `PR_WATCH_CONFIG` names, for a second copy on one Mac.
 
 ### LaunchAgent name
 

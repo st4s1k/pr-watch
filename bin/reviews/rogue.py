@@ -1,6 +1,6 @@
 """Rogue sessions, looked for at every check (background.tick()) and on the Sessions sheet (dashboard/sessionsheet.py):
-  - a window of this install's (its PR_WATCH_CONFIG: every install on the Mac shares PR Watch's tmux server, and so
-    can you) that no record holds (background/sessions.json, reopened.json);
+  - a window of this install's (its PR_WATCH_CONFIG when the install got one, else a PR Watch session with none:
+    every install on the Mac shares PR Watch's tmux server, and so can you) that no record holds (background/sessions.json, reopened.json);
   - a Claude Code process started with this install's settings (its hook, `background.py why`, in its own jobs folder)
     whose session no record holds, outside every window;
   - a record whose window is gone;
@@ -111,10 +111,18 @@ def scan(top: Top, config: Dict[str, Any], now: datetime) -> Optional[Found]:
 
 
 def ours(top: Top, name: str) -> bool:
-    """True for a window this install started (its PR_WATCH_CONFIG is this config): another install's, or one of
-    yours, on the same server is never this one's to end."""
-    said = tmux.run("show-environment", "-t", f"={name}", "PR_WATCH_CONFIG")
-    return said.returncode == 0 and said.stdout.strip() == f"PR_WATCH_CONFIG={top.config_path()}"
+    """True for a window this install started: its PR_WATCH_CONFIG is the one this install passes on, or, with none,
+    it is a PR Watch session (PR_WATCH_BACKGROUND) with no PR_WATCH_CONFIG. Another install's, or one of yours, on
+    the same server is never this one's to end."""
+    named, config = top.config_passed_on(), window_env(name, "PR_WATCH_CONFIG")
+    return config == named if named else config is None and window_env(name, "PR_WATCH_BACKGROUND") is not None
+
+
+def window_env(name: str, key: str) -> Optional[str]:
+    """The value of `key` in the environment of tmux session `name`; None when it is unset or the session is gone."""
+    said = tmux.run("show-environment", "-t", f"={name}", key)
+    line = said.stdout.strip()
+    return line.partition("=")[2] if said.returncode == 0 and line.startswith(key + "=") else None
 
 
 def records(config: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:

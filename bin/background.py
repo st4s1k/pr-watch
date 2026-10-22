@@ -134,7 +134,7 @@ step Claude Code refused. Each is marked recovered when that works again: the mi
 sessions are off), a PR of that repo (any repo, for a start that failed for every PR) starts, that PR starts or
 leaves the line (its own start), a pass of that repo finishes.
 The paths in the session's command and prompt are quoted for a shell: the desktop app's have spaces
-("/Applications/PR Watch.app/Contents/Resources/pr-watch", "~/Library/Application Support/PR Watch/state").
+("/Applications/PR Watch.app/Contents/Resources/pr-watch", "~/.pr-watch").
 PR_WATCH_TMUX and PR_WATCH_CLAUDE replace tmux and claude (the tests point one at nothing: a Mac without it);
 PR_WATCH_NOW fixes the clock.
 The queue, the starts and the sessions' turn live in bin/reviews/ (queue.py, queueorder.py, startstep.py,
@@ -155,7 +155,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
-from core import launchsettings, sessionenv, tmux, tools  # noqa: E402
+from core import home, launchsettings, sessionenv, tmux, tools  # noqa: E402
 from core.files import locked  # noqa: E402
 import firstprompt  # noqa: E402
 from health import api as health  # noqa: E402
@@ -216,7 +216,8 @@ def keep_timer():
     if where == tmux.OLD_SERVER:
         tmux.run("kill-session", "-t", f"={TIMER}", server=tmux.OLD_SERVER)
     if where != tmux.SERVER:
-        tmux.run("new-session", "-d", "-s", TIMER, "-e", f"PR_WATCH_CONFIG={prwatch.config_path()}",
+        override = home.explicit()
+        tmux.run("new-session", "-d", "-s", TIMER, *(["-e", f"PR_WATCH_CONFIG={override}"] if override else []),
                  "-e", f"PATH={pane_path(tools.find('claude') or '')}", "-e", sessionenv.NO_BYTECODE,
                  sys.executable, os.path.abspath(__file__), "timer")
 
@@ -845,7 +846,7 @@ def main():
             refused = reviews.why_refusal(call)
         except ValueError:
             call, refused = None, ""                      # never block a session on a call it cannot read
-        if not refused and reviews.call_changes(call) and os.environ.get("PR_WATCH_CONFIG"):
+        if not refused and reviews.call_changes(call) and os.environ.get("PR_WATCH_BACKGROUND"):
             try:                                          # the newer session wins: no change from an older one
                 config = prwatch.load()
                 refused = newerreview.refusal(config, call.get("session_id"), os.environ.get("PR_WATCH_BACKGROUND"),

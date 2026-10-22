@@ -3858,7 +3858,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.errors() + setup.errors(), [])
 
     def test_settings_keep_the_technical_fields_under_advanced(self):
-        """State folder, LaunchAgent name and Update from branch sit in Advanced, the last section, apart from the
+        """LaunchAgent name and Update from branch sit in Advanced, the last section, apart from the
         others; one not at its default says what the default is. A Save with a problem there opens Advanced and puts
         the cursor in the field."""
         box = Sandbox()
@@ -3872,12 +3872,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"[{part}.classList.contains('on'), {part} === document.getElementById('cfgForm').lastElementChild,"
                                  " document.querySelector('#cfgNav [data-sec=advanced]').previousElementSibling.className]"), [False, True, "apart"])
         self.assertEqual(page.js(f"[...{part}.querySelectorAll('[data-key]')].map(el => el.dataset.key)"),
-                         ["state_dir", "label", "update_branch"])
+                         ["label", "update_branch"], "no State folder field: ~/.pr-watch (core/home.py)")
+        self.assertFalse(page.js("!!document.getElementById('f_state_dir')"))
         note = "(n => n.hidden ? '' : n.textContent)(document.getElementById('d_f_label'))"
         self.assertEqual(page.js(note), "Default: local.pr-watch", "a name not the default says what it is")
         self.assertEqual(page.js("document.getElementById('d_f_update_branch').hidden"), True, "no default: nothing")
-        self.assertEqual(page.js("['~/.pr-watch', cfgHome + '/.pr-watch', '/tmp/x/.pr-watch'].map(v => otherThan('state_dir', v))"),
-                         ["", "", "Default: ~/.pr-watch"], "~ written out is the default")
         self.type_in(page, "f_label", "local.pr-watch")
         self.assertEqual(page.js(note), "", "typed back to the default")
         self.type_in(page, "f_label", "web watch!")
@@ -4082,7 +4081,7 @@ class Pages(unittest.TestCase):
             "updates": ["auto_update", "update_beta", "update_show_whats_new", "update_check_interval"],
             "claude": ["session_list", "permField"],
             "phone": ["phoneField"],
-            "advanced": ["state_dir", "label", "update_branch"]})
+            "advanced": ["label", "update_branch"]})
         fields = ("(keys => [keys.filter(el => !el.closest('.cfgsec > .field')).length, keys.length, new Set(keys.map(el => el.dataset.key)).size,"
                   " FIELDS.length, Object.keys(cfgRules).filter(key => key.startsWith('auto_review.models.')).length])"
                   "([...document.querySelectorAll('#cfgForm [data-key]')])")
@@ -8274,12 +8273,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(f"getComputedStyle({folder}, '::placeholder').color === getComputedStyle({folder}).color"), False)
         page.js("(i => { i.value = 'core'; i.dispatchEvent(new Event('input', {bubbles: true})); })"
                 "(document.querySelector('#repoRows [data-r=name]'))")   # the short name names the copy
-        page.js("(i => { i.value = cfgHome + '/elsewhere/'; i.dispatchEvent(new Event('input', {bubbles: true})); })"
-                "(document.getElementById('f_state_dir'))")    # so does the state folder, under ~ as ~
-        self.assertEqual(page.js(f"{folder}.placeholder"), "a copy pr-watch keeps in ~/elsewhere/checkouts/core")
-        page.js("(i => { i.value = ''; i.dispatchEvent(new Event('input', {bubbles: true})); })(document.getElementById('f_state_dir'))")
         self.assertEqual(page.js(f"{folder}.placeholder"),
-                         f"a copy pr-watch keeps in {page.js('cfgDefaults.state_dir')}/checkouts/core", "emptied: the default, as Save stores it")
+                         "a copy pr-watch keeps in ~/state/checkouts/core", "in the state folder (the sandbox's), which is no setting")
+        self.assertFalse(page.js("!!document.getElementById('f_state_dir')"), "Settings has no State folder field")
         self.assertEqual(page.js("(i => [i.type, i.checked, i.closest('.field').querySelector('.name').textContent])"
                                  "(document.getElementById('f_session_list'))"),
                          ["checkbox", False, "Show waiting PRs when you start Claude"])

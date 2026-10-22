@@ -52,7 +52,7 @@ import background, busyfront, startfail  # noqa: E402,E401
 import automerge.api as automerge, netpause.api as netpause, tickets.api as tickets  # noqa: E402,E401
 from health import api as health_api  # noqa: E402
 import prwatch  # noqa: E402
-from core import jira as jira_core  # noqa: E402
+from core import home, jira as jira_core  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewsave  # noqa: E402
 from core import runlocks, tools  # noqa: E402
@@ -710,7 +710,7 @@ def login_lines(config, fresh=False):
 def state_line(config):
     folder = config["state_dir"]
     if not os.path.isdir(folder):
-        return health_line("state", "State folder", "amber", f"{folder} is not there yet", "The first check makes it.")
+        return health_line("state", "State folder", "red", f"The state folder {folder} is missing", "Check now makes it.")
     try:
         with tempfile.NamedTemporaryFile(dir=folder, prefix=".health-") as probe:
             probe.write(b"\n" * 4096)                   # an empty file needs no room: a full disk makes one too
@@ -720,7 +720,7 @@ def state_line(config):
         fix = ("Make room on that disk" if failure.errno == errno.ENOSPC else
                "Give it back to your user (Finder → Get Info → Sharing & Permissions)")
         return health_line("state", "State folder", "red", f"cannot write to {folder}: {failure.strerror or failure}",
-                           f"{fix}, or choose another State folder in ⚙ Settings.",
+                           f"{fix}.",
                            ("critical", "State folder: cannot write to it"))
     return health_line("state", "State folder", "green", f"{folder} is writable")
 
@@ -930,8 +930,9 @@ def readable_all():
 
 def hook_command():
     """The hook's command line; the app's paths have a space in them."""
-    return (f"PR_WATCH_CONFIG={shlex.quote(prwatch.config_path())} {shlex.quote(REPO_DIR + '/bin/session-start.sh')}"
-            " --watched-only")
+    override = home.explicit()
+    return (f"{'PR_WATCH_CONFIG=' + shlex.quote(override) + ' ' if override else ''}"
+            f"{shlex.quote(REPO_DIR + '/bin/session-start.sh')} --watched-only")
 
 
 HOOK_EVENTS = ("SessionStart", "UserPromptSubmit")   # a session's start, and each prompt (its PR's findings, once)

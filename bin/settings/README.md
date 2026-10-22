@@ -37,7 +37,7 @@ only after a change, and checks each field as you type with the rules Save appli
   the fields other parts keep: each kind's model and effort, the answer kept for a busy queue, how Merge merges),
   automatic review's settings as Save keeps them (`bin/reviewsave.py`), what is wrong with an update branch
   (the updates' `fetched_ref`), and GitHub's checks of a clean config.
-- From the environment: `PR_WATCH_CONFIG` (where config.json is) and `PR_WATCH_ANY_CONFIG=1` (the uninstall: a
+- From the environment: `PR_WATCH_CONFIG` (another config.json than `~/.pr-watch/config.json`, read only by `core/home.py`) and `PR_WATCH_ANY_CONFIG=1` (the uninstall: a
   config.json that does not parse gives the last good one).
 
 ## What it gives
@@ -73,7 +73,8 @@ read through the feature; patch `prwatch.settings_or_defaults` to reach `config(
 
 ## The files it owns
 
-- `config.json` (`$PR_WATCH_CONFIG`; in the app `~/Library/Application Support/PR Watch/config.json`): read here.
+- `config.json` (`~/.pr-watch/config.json`, or `$PR_WATCH_CONFIG`: `core/home.py` names it): read here. `state_dir` is not a
+  setting: it is the config's folder, and a save never writes it.
 - `config.json.bak`: read here as the last good config.
 
 Save writes them (`save.py`): config.json whole, the version before to config.json.bak (one that did not parse to

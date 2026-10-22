@@ -1474,3 +1474,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   meanwhile is left as it was and becomes the wait's reason. Any other wait is written to state/live-wait.json, shown in
   amber on the board's NOW card ("Clone waits: <why> · N behind · since 14:23") and told once to pr-watch-dev for each
   new reason. Live at the runners' restart; the board reloads by itself.
+- **The queue is a folder of item files, one file per item in dev/queue/<lane>/: adding one never clashes with a runner,
+  and the inbox and the queue lists go.** 623f100: The board and /progress now read each lane's queue from the item
+  files of dev/queue/<lane>/ (app, bugs, tests, tools), one file per item, in groom.py's order (a TypeScript port,
+  checked against groom.py by a parity test); a lane whose folder has no item file is read from its list, as before.
+  Nothing changes on the board yet: there is no folder until part 2 (the switch: the folder, queue-add, the migration,
+  the runners pick and move files). Live at once; the board reloads by itself. work.md's item is now parts 2 and 3.

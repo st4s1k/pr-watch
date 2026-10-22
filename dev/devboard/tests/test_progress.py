@@ -73,6 +73,15 @@ class Progress(unittest.TestCase):
         self.assertIn("stuck", data)
         self.assertFalse(os.path.exists(os.path.join(self.t, "state", ".progress-seen")))
 
+    def test_the_queue_follows_the_item_files_of_dev_queue(self):
+        for name, text in (("a", "**Big one.** *(L · feature)* Text.\n"), ("b", "**Small one.** *(S · bug)* Text.\n"),
+                           ("c", "**Pinned one.** *(M · feature)* Pinned: first.\n")):
+            write(os.path.join(self.t, "queue", "app", name + ".item"), text)
+        data = json.loads(self.mjs("--peek", "--json"))
+        self.assertEqual([i["title"] for i in data["queue"]["next"]],      # the log's "The next item" is being built: first
+                         ["The next item", "Pinned one", "Small one", "Big one"])
+        self.assertEqual(data["queue"]["count"], 4)
+
     def test_the_lines_say_it_and_the_look_is_remembered(self):
         lines = self.mjs("--since", "2026-10-07T08:00").splitlines()
         self.assertTrue(lines[0].startswith("PR Watch dev · "), lines[0])

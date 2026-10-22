@@ -8,7 +8,7 @@ import { TOOLS_LANE } from '../hooks/lanes.ts'
 import { isoMinutes, plusMinutes } from '../hooks/reader/clock.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
-import { doneOn, stages, tools, toolsFlight, toolsQueue, waiting } from '../hooks/reader/tools.ts'
+import { doneOn, inList, stages, tools, toolsFlight, toolsQueue, waiting } from '../hooks/reader/tools.ts'
 import { fakeIo, STATE, TOOLS } from './world.ts'
 
 const NOW = new Date(2026, 9, 7, 12, 0)                // the made-up world's own time
@@ -19,27 +19,27 @@ const ago = (m: number) => isoMinutes(plusMinutes(NOW, -m)) + ':00'
 const next = (q: Tools['queue']) => q.next.map((i) => [i.n, i.title, i.building])
 
 test('the item being built is first and marked', () => {
-  const q = toolsQueue(WORK, { item: 'The item being built.', size: 'M', kind: 'feature', stage: 'check' })
+  const q = toolsQueue(inList(WORK), { item: 'The item being built.', size: 'M', kind: 'feature', stage: 'check' })
   expect(next(q)).toEqual([[1, 'The item being built', true], [2, 'A small one', false]])
   expect(q.count).toBe(2)
 })
 
 test('once it waits to merge it is no queue item, wherever the file lists it', () => {
-  expect(next(toolsQueue(WORK, { item: 'The item being built', stage: 'merge' }))).toEqual([[1, 'A small one', false]])
+  expect(next(toolsQueue(inList(WORK), { item: 'The item being built', stage: 'merge' }))).toEqual([[1, 'A small one', false]])
 })
 
 test('nothing in flight: the queue as written, done items left out', () => {
-  const q = toolsQueue(WORK, null)
+  const q = toolsQueue(inList(WORK), null)
   expect(q.next.map((i) => i.title)).toEqual(['The item being built', 'A small one'])
   expect(q.next[1]!.size).toBe('S')
-  expect(toolsQueue('# no queue here\n', null)).toEqual({ next: [], count: 0 })
+  expect(toolsQueue(inList('# no queue here\n'), null)).toEqual({ next: [], count: 0 })
 })
 
 test("the queue is the live file's: items queued after the build's branch was cut show; ones it moved to Done do not", () => {
   const branch = '## Queue (in order)\n\n1. **A small one.** *(S · polish)* Text.\n\n## Done\n\n- **The item being built.** *(M · feature)* abc.\n'
   expect(doneOn(branch)).toEqual(['The item being built'])
   const live = WORK.replace('\n\n## Done', '\n\n3. **Queued while it builds.** *(M · behaviour)* Text.\n\n## Done')
-  expect(next(toolsQueue(live, { item: 'Another one.', stage: 'build' }, doneOn(branch))))
+  expect(next(toolsQueue(inList(live), { item: 'Another one.', stage: 'build' }, doneOn(branch))))
     .toEqual([[1, 'Another one', true], [2, 'A small one', false], [3, 'Queued while it builds', false]])
 })
 

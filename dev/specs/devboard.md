@@ -154,7 +154,10 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    (`~/.claude/projects/<folder>/<sessionId>.jsonl`; `hooks/reader/firstask.ts`).
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
-   "building"), the rest numbered from 1; **Bugs** the same for the bug runner, and **Tests** for the tests runner's queue (below). How many items each shows
+   "building"), the rest numbered from 1; **Bugs** the same for the bug runner, and **Tests** for the tests runner's queue (below). Each
+   reads its lane's folder of item files first (dev/queue/<lane>/: app, bugs, tests; the tools' lane: tools), one file per item, in
+   groom.py's order (`hooks/reader/order.ts`, `hooks/reader/queuefolder.ts`); while a lane's folder has no item file it reads the
+   list (WORK.md, dev/tests-work.md, work.md) as before. How many items each shows
    (2026-10-09; the maintainer: "also want a dropdown selection of how many items per queue I see for regular build
    and bug build, but the tool build queue should occupy dev tools height + the same selector"): a dropdown in its
    title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
@@ -260,7 +263,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
     of the fit option, make it as any other queue"): their **In flight**, "work.md, built by the tools runner" (or
     "built by hand"), work.md's item being built (its title, size and kind, its stage; never a branch) and its stages
     Build, Check (tests and the type check), Merge (into the live folder), Live (the runners after their restart; the
-    board reloads by itself); under it their **Queue**, work.md's queue (never through PR Watch's queue), its first row
+    board reloads by itself); under it their **Queue**, dev/queue/tools/'s item files, else work.md's queue (never through PR Watch's queue), its first row
     the item being built, with Queue's dropdown, 4 at first; each as wide as the fold. Whoever builds writes
     `state/tools-flight.json` at each stage (`runner/tools-flight.py`; the tools runner, specs/tools-runner.md, or by
     hand with `--by hand`); Merge and Live are held (‖) while they wait. An item whose stage is done is no item in

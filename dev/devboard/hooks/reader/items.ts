@@ -10,7 +10,7 @@ export type Item = { title: string; size: string; kind: string }
 export const NUMBERED = /^\d+\. \*\*/                // the Queue's and the Bugs' items (queuefile.ITEM)
 export const BULLETED = /^(?:- |\d+\. )\*\*/         // the waiting list's: bullets, or numbered by hand (queuefile.BULLET)
 const TITLE = new RegExp(String.raw`^(?:\d+\.|-) ` + BOLD)  // its bold title (queuefile.title)
-const TAG = /\*\((S|M|L|XL) · (\w+)\)\*/              // its first tag, wherever it sits (queuefile.TAG)
+export const TAG = /\*\((S|M|L|XL) · (\w+)\)\*/              // its first tag, wherever it sits (queuefile.TAG)
 
 // Lines read as one line
 const oneLine = (lines: string[]) => lines.map((l) => l.trim()).filter(Boolean).join(' ')

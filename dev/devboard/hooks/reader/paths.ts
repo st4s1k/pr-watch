@@ -35,6 +35,7 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     inbox: io.tools + '/inbox',
     bugsInbox: io.tools + '/inbox/bugs',            // the bug runner's inbox, its files applied in done/
     testsInbox: io.tools + '/inbox/tests',          // the tests runner's
+    queue: io.tools + '/queue',                     // the queue's item files, one folder per lane: dev/queue/<lane>/
     workMd: io.tools + '/work.md',                  // the tools' own queue
     usagePy: io.tools + '/usage/usage.py',
     ws,

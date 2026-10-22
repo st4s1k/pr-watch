@@ -113,7 +113,7 @@ Layout:
   (`hooks/lanes.ts`: each lane's title, stages, state, edge, Pause and Watch; `hooks/components/Lane.tsx` draws any
   of them, its stages as cards where wide, as lines where narrow); an item built in parts names
   the part and what it does, "One look across the app, part 2 of 5: the main page's rows, …", from WORK.md's "Next:"
-  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it, Bugs in flight under Queue (the bug
+  line or the item's own text, a part handed to its check from its commit's title: `hooks/reader/parts.ts`), Queue under it (Queue, Bugs and Tests read the item files of `dev/queue/<lane>/` once a lane has them, the lists until then: `hooks/reader/queuefolder.ts`), Bugs in flight under Queue (the bug
   runner's item, its stages as In flight's, its state; red stopped, amber not running), Tests job beside them (each
   release's changed files' tests, the full suite once a night; its title line says which kind ran, "changed: 212
   tests" or "nightly: full suite": running with its minutes (a full suite's of the last full suite's, with a bar),
@@ -153,7 +153,7 @@ Layout:
   left column, never fewer than 3, until one is picked from its dropdown: `hooks/fit.ts`), Waiting (across the full width under the two top columns: the inbox,
   the flaky tests of the last 7 days, parked items, the doctors, what the groom asks you about and how many docs fixes the daily docs sweep queued), and at the very bottom, below Sessions and the log, the dev tools in one fold
   ("▸ DEV TOOLS  building since 14:02 · 3 waiting · 1 parked", or "paused · 22 min built" while paused; folded at first; "devboard updated to <v>" first
-  after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: work.md's item
+  after the board loaded a newer version, with one toast; open, their lane, as the lanes above: their In flight over their Queue: dev/queue/tools/'s item files, else work.md's item
   being built, "built by the tools runner" or "by hand", from `state/tools-flight.json`, its size, kind and stage and
   its stages Build, Check (tests and the type check), Merge (onto main, pushed) and Live (the clone took it, the runners
   after their restart; the board reloads by itself), the last two held while they wait (an item done is in flight no more;
@@ -601,7 +601,7 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   <title> goes next", said once). An item of PR Watch's WORK.md with no `Queued:` line gets one at the sort, the
   time its title first came into the file in git (`runner/gitstamp.py`; the maintainer, 2026-10-21: "Items already
   queued get their stamp once, from git"; "  groomed: stamped from git: <title>", the commit's "Queued stamps from
-  git: N"). A runner that starts an item moves its list's turn on (`groom.py turn`). At every apply (each pass of each runner's loop) the runner puts its
+  git: N"). The board and /progress read the same order from the item files of `dev/queue/<lane>/` once a lane has them (the lists until then; part 2 of "The queue is a folder of item files" makes the folders): `devboard/hooks/reader/order.ts`, groom.py's same order (`test_order_parity.py` checks both). A runner that starts an item moves its list's turn on (`groom.py turn`). At every apply (each pass of each runner's loop) the runner puts its
   list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
   rule"), each move a queue.log line ("  groomed: 7 → 3 <title>", then "  groomed: turn M, 4 moved"); an item written as a bullet ("- **title** …") is
   numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md

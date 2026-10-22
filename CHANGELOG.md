@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.237.0 · 2026-10-22
 
 ### Setup's Extras install ticket-workflow and the ticket board, and every skill shows how it works
 - **Added** Setup › Extras has two new switches, off by default: **Install the ticket-workflow skill** and **Install the ticket board**. The skill takes a Jira ticket from plan to merge in your own Claude session. The board is a Claude Code pane with your stories, their PRs and checks.

@@ -86,8 +86,11 @@ async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
   if (cure.how === 'again') mark(w, l, k.lines, r.n)
   if (cure.how !== 'done') return true
   const busy = w.has(CUT)
-  if (!busy) w.start(CUT, `LANE=${['bugs', 'testfix'].includes(l.key) ? l.key : ''} ${w.t}/run-queue.sh release`)   // its line in its lane's
-  w.say(`watchdog: ${l.name} ${what}: ${after(cure, busy ? 'a cut runs already' : 'cut again')}`)
+  const lane = ['bugs', 'testfix'].includes(l.key) ? l.key : ''
+  const sha = cure.how === 'done' ? cure.sha : ''
+  // the doctor's own commit is pushed first (push releases it), never cut without it
+  if (!busy) w.start(CUT, `LANE=${lane} ${w.t}/run-queue.sh ${sha ? `push ${sha}` : 'release'}`)   // its line in its lane's
+  w.say(`watchdog: ${l.name} ${what}: ${after(cure, busy ? 'a cut runs already' : sha ? `the doctor's ${sha.slice(0, 7)} pushed, cut again` : 'cut again')}`)
   return true
 }
 

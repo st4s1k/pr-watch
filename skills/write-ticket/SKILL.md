@@ -119,6 +119,8 @@ Section rules:
 
 ## 3. Acceptance criteria
 
+*Write the criteria as numbered Given / When / Then items with real numbers.*
+
 - Numbered. Bold short title on the number line. **Given / When / Then / And** bold, each on its own
   line, indented under the number (3 spaces; 4 from item 10), each line ending in two spaces.
 - No bullets under the title, no code block, no `Feature:` / `Scenario:` Gherkin block.
@@ -130,6 +132,8 @@ Section rules:
 - A refusal ends with **And** nothing changes.
 
 ## 4. Wording
+
+*Plain short words, linked sources, and the writing-std rules for every sentence.*
 
 - Follow the `writing-std` skill for every sentence. Short plain words. Three sharp points beat thirty.
 - Links, never bare paths. Reference-repo and code links pinned to a commit.
@@ -190,6 +194,8 @@ refusal, a new criterion, a review fix).
 
 ## 8. Save
 
+*Save the body and its API examples next to the ticket's other files.*
+
 - Existing key: `$(~/.claude/skills/jira-ticket/config.sh tickets_dir)/<service>/<EPIC>/<ROOT>/<KEY>.md` and
   `<KEY>-API-EXAMPLES.md` (jira-ticket §3).
 - Not created yet: `TICKET-BODY.md` (and `API-EXAMPLES.md`) in the folder of the ticket it came from.
@@ -199,6 +205,8 @@ refusal, a new criterion, a review fix).
 - Say the path in one line and stop.
 
 ## 9. Create it in Jira — when asked
+
+*Create the ticket in Jira from the saved body, only when the user asks.*
 
 ```bash
 ~/.claude/skills/jira-ticket/jira-create.py "$(~/.claude/skills/jira-ticket/config.sh jira_site)" <body.md> \

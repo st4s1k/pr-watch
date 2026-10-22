@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""A stub claude for the tests. `claude --version` prints a version; `claude auth status` says logged in (exit 0),
+"""A stub claude for the tests. `claude --version` prints a version; `claude plugin ...` is logged (plugin()), `claude auth status` says logged in (exit 0),
 or not (exit 1) with FAKE_CLAUDE=logged-out, or waits until it is stopped with FAKE_CLAUDE=slow-login (a busy Mac);
 each one is counted, a line in $HOME/.fake-gh/claude-auth.log. Otherwise it plays the interactive session a
 background review starts: it logs its arguments, its folder and its PR_WATCH_* environment to
@@ -37,6 +37,29 @@ ARGS = sys.argv[1:]
 LATER = "-later"                                        # <mode>-later: <mode> once the test writes its cue
 
 
+def plugin():
+    """`claude plugin marketplace add <folder>`, `install <name>@<market> [--scope user]`, `uninstall <name>@<market>`:
+    logged in $HOME/.fake-gh/claude-plugin.log; install and uninstall keep ~/.claude/plugins/installed_plugins.json."""
+    os.makedirs(ROOT, exist_ok=True)
+    with open(os.path.join(ROOT, "claude-plugin.log"), "a") as out:
+        out.write(" ".join(ARGS[1:]) + "\n")
+    where = os.path.join(os.path.expanduser("~"), ".claude", "plugins", "installed_plugins.json")
+    if ARGS[1:2] in (["install"], ["uninstall"]):
+        os.makedirs(os.path.dirname(where), exist_ok=True)
+        try:
+            with open(where) as source:
+                kept = json.load(source)
+        except (OSError, ValueError):
+            kept = {"version": 2, "plugins": {}}
+        if ARGS[1] == "install":
+            kept["plugins"][ARGS[2]] = [{"scope": "user"}]
+        else:
+            kept["plugins"].pop(ARGS[2], None)
+        with open(where, "w") as out:
+            json.dump(kept, out)
+    sys.exit(0)
+
+
 def log(entry):
     with open(os.path.join(ROOT, "claude.log"), "a") as out:
         out.write(json.dumps(entry) + "\n")
@@ -68,6 +91,8 @@ def wait(cue=None):
 def main():
     if not os.path.isdir(ROOT):
         sys.exit(f"fake claude: no {ROOT}: run it through tests/sandbox.py or tests/run.sh")
+    if ARGS[:1] == ["plugin"]:
+        plugin()
     if ARGS[:1] == ["--version"]:
         print("2.9.0 (Claude Code, fake)")
         return

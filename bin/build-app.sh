@@ -103,8 +103,8 @@ iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$WORK/AppIcon.iconse
 if [ -z "$LINK" ]; then
   RES="$APP/Contents/Resources/pr-watch"
   mkdir -p "$RES"
-  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- bin dashboard launchd skills presets \
-      support.json config.example.json CHANGELOG.md install.sh uninstall.sh) |
+  (cd "$REPO_DIR" && git ls-files -z --cached --others --exclude-standard -- bin dashboard launchd skills presets .claude-plugin \
+      plugins/ticketboard/ticketboard support.json config.example.json CHANGELOG.md install.sh uninstall.sh) |
     while IFS= read -r -d '' file; do [ -e "$REPO_DIR/$file" ] && printf '%s\0' "$file"; done |
     tar -C "$REPO_DIR" --null -T - -cf - | tar -C "$RES" -xf -
   install -m 755 "$WORK/prw" "$RES/bin/prw"

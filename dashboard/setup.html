@@ -142,6 +142,7 @@ function toast(text, bad) {
   clearTimeout(toast.timer); if (!bad) toast.timer = setTimeout(() => t.className = "toast", 3500);
 }
 $("toastClose").onclick = () => { $("toast").className = "toast"; };
+skillHow.mount({get, post, toast});
 async function get(path) { const a = await fetch(path + (path.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(TOKEN), {cache: "no-store"}); return a.json(); }
 async function post(path, body) {
   const a = await fetch(path + Q, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body || {})});
@@ -206,17 +207,12 @@ function initialAnswers() {
     jiraOn: !!c.jira_site, ticketsDir: c.tickets_dir || "",   // empty: its default
     // one switch for every watched repo; an older install that hooked a repo's folder had it on (S.oldHooks)
     sessionList: c.session_list === undefined ? !!S.oldHooks : c.session_list === true,
-    skills: skillsFor(auto), skillsTouched: false,     // the review skills follow automatic review until switched
+    skills: auto || extrasRows.anySkills(S), skillsTouched: false, ...extrasRows.start(S),   // the review skills follow automatic review until switched
     autoApprove: c.auto_approve === true,               // off by default: you sign off, pr-watch prepares it
     groups: c.groups || {}, rules: c.rules || [],       // who gets which review (a preset fills them; ⚙ Settings edits them)
   };
 }
-// the review skills switch: on with automatic review (it reviews with them), or when some are linked already
-function skillsFor(autoReview) { return autoReview || Object.values(S.skills || {}).some(Boolean); }
-function skillsMissing() {                              // automatic review on, its skills neither linked nor to install
-  const linked = Object.values(S.skills || {});
-  return answers.autoReview && !answers.skills && !(linked.length && linked.every(Boolean));
-}
+const skillsMissing = () => extrasRows.missing(answers, S);   // automatic review on, its skills neither linked nor to install
 function savedHours(c) { return c.working_hours || (c.auto_review || {}).hours || {}; }
 function buildConfig() {
   const c = Object.assign({}, S.config || {}), a = answers, d = S.defaults || {};
@@ -243,7 +239,7 @@ function buildConfig() {
 }
 
 // ---------- Cancel: a setup run again leaves without saving ----------
-function saving() { return JSON.stringify([buildConfig(), answers.skills, answers.jiraOn && answers.jira]); }   // what Install saves
+function saving() { return JSON.stringify([buildConfig(), answers.skills, extrasRows.sent(answers), answers.jiraOn && answers.jira]); }   // what Install saves
 function changed() { return pristine !== null && saving() !== pristine; }
 function quietly(fill) { const was = changed(); fill(); if (!was) pristine = saving(); }   // the page's own guess is no change of yours
 function canLeave() { return !!S && S.configured && !installing && !uninstalling; }   // a first setup has no Cancel; an (un)install finishes first
@@ -541,7 +537,7 @@ function stepOptions() {
     <span class="hint" id="hoursHint"></span>`;
   $("title").oninput = e => a.title = e.target.value;
   $("oNotify").onchange = e => a.notifications = e.target.checked;
-  $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = skillsFor(a.autoReview); };
+  $("oAuto").onchange = e => { a.autoReview = e.target.checked; if (!a.skillsTouched) a.skills = a.autoReview || extrasRows.anySkills(S); };
   $("oUpdate").onchange = e => a.autoUpdate = e.target.checked; $("oUsage").onchange = e => a.usageRead = e.target.checked;
   $("oApprove").onchange = e => a.autoApprove = e.target.checked;
   $("interval").oninput = () => { a.interval = timeField.seconds($("interval")); intervalRule(); };
@@ -570,7 +566,8 @@ function stepExtras() {
     <div class="opt"><label class="switch"><input type="checkbox" id="oSkills" ${a.skills ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Install the review skills</b>
         <span class="why">What Claude follows to review a PR the pr-watch way. Edits you or Claude make in them stay: an update merges them with the new release.</span><span id="because"></span>
-        <span class="detail">A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills.</span></div></div>
+        <span class="detail">A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills.</span>${extrasRows.skills(S)}</div></div>
+    ${extrasRows.rows(a, S)}
     <div class="opt"><label class="switch"><input type="checkbox" id="oSessions" ${a.sessionList ? "checked" : ""}><span class="track"></span></label>
       <div class="text"><b>Show waiting PRs when you start Claude in one of these repos</b>
         <span class="why">A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, and on your PR's branch, with that PR's own Auto-fix on, its open findings when it is the ticket's session. Nothing is written in the repo.</span>
@@ -592,6 +589,7 @@ function stepExtras() {
     <p class="where" id="where"><b>Where reviews run:</b> in copies pr-watch keeps of your repos (<span class="path">${esc(tilde(S.stateDir || "").replace(/\/$/, ""))}/checkouts/&lt;repo&gt;</span>), so your own clones and branches are never touched. To use your own clone instead: ⚙ Settings → Repos → a repo → Local folder.</p>`;
   $("oSkills").onchange = e => { a.skills = e.target.checked; a.skillsTouched = true; skillsBecause(); };
   $("oSessions").onchange = e => a.sessionList = e.target.checked;
+  extrasRows.wire(a, render, get);
   $("oJira").onchange = e => { a.jiraOn = e.target.checked; render(); };
   $("jTickets").oninput = e => a.ticketsDir = e.target.value;
   if (a.jiraOn) {
@@ -641,7 +639,7 @@ function stepInstall(job) {
     <li><b>GitHub</b><span>${esc(a.me || "?")} on ${esc(a.host)}</span></li>
     <li><b>Repos</b><span>${a.repos.length ? esc(a.repos.map(r => r.repo).join(", ")) : `<span class="err">none chosen (step 2)</span>`}</span></li>
     <li><b>Options</b><span>${esc([a.notifications ? "notifications" : "no notifications", a.autoReview ? `automatic review ${hoursText()}` : "no automatic review", a.autoUpdate ? "auto-update" : "", manualChecks() ? "manual checks" : a.interval === "?" ? "checks PRs, time between checks: not a number (step 3)" : `checks PRs, ${timeText(Number(a.interval) || S.defaults.check_interval)} between checks`].filter(Boolean).join(" · "))}</span></li>
-    <li><b>Extras</b><span>${esc([a.skills ? "review skills" : "", a.sessionList ? "waiting PRs when you start Claude" : "",
+    <li><b>Extras</b><span>${esc([a.skills ? "review skills" : "", ...extrasRows.summary(a), a.sessionList ? "waiting PRs when you start Claude" : "",
       a.jiraOn && a.jira.site ? "Jira" : ""].filter(Boolean).join(" · ") || "none")}</span></li></ul>`;
   $("step").innerHTML = `<h2>${at(stepInstall) + 1} · Install</h2><p class="lead">Writes config.json, starts the background watcher${S.app ? "" : ", builds the Desktop app"}${manualChecks() ? " (manual: no first check)" : ", runs a first check"}.${S.dryRun ? " <b>Dry run: nothing is changed.</b>" : ""}</p>
     ${summary}
@@ -664,7 +662,7 @@ async function install() {
   busy(true); $("errors").innerHTML = "";
   const first = !S.installed && !S.dryRun;             // a first setup ends in the tour's first chapter
   render_progress([["blue", "spinner", "Checking your answers with GitHub…"]]);
-  const r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills,
+  const r = await post("/api/setup/install", {config: buildConfig(), skills: a.skills, ...extrasRows.sent(a),
     jira: a.jiraOn && a.jira.email && a.jira.token ? {email: a.jira.email, token: a.jira.token} : null});
   if (!r.ok) {
     busy(false); $("progress").innerHTML = "";

@@ -65,6 +65,8 @@ Two traps that cost real time:
 
 ## 3. Answer with the source
 
+*Lead with the answer, then the evidence, each fact linked at the commit read.*
+
 - Lead with the answer, then the evidence: each fact with the file it comes from, linked at the commit read
   (`$REFS permalink <repo> <path> <line>`), never at a branch name (it moves).
 - Name the commit once: "architecture main at abc1234, fetched 2 min ago" (`$REFS status`).

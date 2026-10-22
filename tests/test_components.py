@@ -27,7 +27,8 @@ TRIES = 10                                               # a budget takes the be
 # its channels 0 to 1. A moved box (a transform: a rule held mid-drag, 14 px to the right) is drawn where it moved, not
 # cut: the boxes are measured without their moves. A drawn line (empty, aria-hidden, out of the flow) may reach past
 # its box on purpose: the line between two switches of My PRs' flow reaches the next one. It holds no text and pushes
-# none, so the boxes are measured without it too.
+# none, so the boxes are measured without it too. A text cut with "…" on purpose (a closed item's one line, its full
+# text a click away) is not a cut.
 CUT = "(el => getComputedStyle(el).display !== 'inline' && el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 1)"
 NAMED = "(el => el.className + ' ' + el.textContent.trim().slice(0, 40))"   # a box, as a problem names it
 DRAWN = "(el => el.matches('[aria-hidden=\"true\"]:empty') && getComputedStyle(el).position === 'absolute')"
@@ -60,7 +61,7 @@ def problems(scope):
     return laid([255, 255, 255], tints); };
   for (const el of figure.querySelectorAll('div *, div')) {
     const style = getComputedStyle(el);
-    if (""" + CUT + """(el))
+    if (""" + CUT + """(el) && style.textOverflow !== 'ellipsis')
       found.push(where + ': cut: ' + """ + NAMED + """(el));
     const text = [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim());
     if (!text || style.visibility === 'hidden' || el.disabled) continue;   // a control that is off: WCAG asks no contrast of it
@@ -685,7 +686,8 @@ class Components(ReadOnly):
         Escape and on a click outside, and the arrows move in it. Each finding opened: its text first, then one row:
         where and Send to my session on the left, its mark and Copy as prompt on the right; its fix last, in its fold
         (part 3 of "My PRs' opened card says whose move it is")."""
-        page = self.dashboard()
+        page = self.dashboard(height=1200)   # the card in four parts is about 600 px tall: at 900 its ⋯ sits at the
+        # window's bottom, where the menu opens upward (checked later in this test)
         page.wait("state.myPrs && state.myPrs.length > 0")
         page.js("""window.setMine = () => { const one = state.myPrs[0];
             state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,

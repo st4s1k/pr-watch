@@ -30,10 +30,10 @@
 (() => {
   const SETTINGS = 694;   // a Settings field: the sheet's 920 less its 190 nav and 2 × 18 padding
   const PHONE = 386;      // a phone's 390, the page padding 16 a side where a frame pads 14
-  const PAGE = 1068;      // the page's whole width: its 1100 less 16 a side (My tickets takes both columns)
+  const PAGE = 1068;      // the page's whole width: its 1100 less 16 a side (My tickets takes both columns; "Where it is" draws its diagram beside the list)
   const CARDS = 640;      // the cards' column: the page's 1068 less the 400 side column and the gap
   const WIDTH = {rules: SETTINGS, rulegrid: SETTINGS, rulegroups: SETTINGS, mergedlist: PHONE, mytickets: PAGE, questions: PAGE,
-    ticketneeded: CARDS, ticketgroups: CARDS, chat: CARDS, minemove: CARDS, minestrip: CARDS, statemap: CARDS, mineopen: CARDS, mineready: CARDS};
+    ticketneeded: CARDS, ticketgroups: CARDS, chat: CARDS, minemove: CARDS, minestrip: CARDS, statemap: PAGE, mineopen: CARDS, mineready: CARDS};
   const only = new URLSearchParams(location.search).get("only");
   for (const [name, spec] of Object.entries(parts)) {
     if (only && name !== only) continue;

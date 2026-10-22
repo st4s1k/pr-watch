@@ -111,13 +111,15 @@ const bandFold = (() => {
       const name = button.dataset.bandfold;
       button.onclick = e => { set(name, !shut(name)); redraw(); refocus(e, `[data-bandfold="${name}"]`); };
     });
+    // a fold redraws in place while its click still bubbles: the same node is a line by then (ui/inplace/), so a
+    // click the card's row took must not open it again
     root.querySelectorAll("[data-oneline]").forEach(row => row.onclick = e => {   // its "#97 ↗" opens GitHub
-      if (!e.target.closest("a")) show(row.dataset.oneline, row.id, true, e, redraw);
+      if (!e.defaultPrevented && !e.target.closest("a")) show(row.dataset.oneline, row.id, true, e, redraw);
     });
     root.querySelectorAll(".band.lines > :not(.onerow) .prow > .caret").forEach(button => {
       const prow = button.parentElement, card = prow.closest(".band > *"), [, repo, number] = card.id.match(/^pr-(.+)-(\d+)$/) || [];
       if (repo) prow.onclick = e => {
-        if (!e.target.closest("a, button:not(.caret), input, textarea") && !prRow.selecting(prow)) show(`${repo}#${number}`, card.id, false, e, redraw);
+        if (!e.target.closest("a, button:not(.caret), input, textarea") && !prRow.selecting(prow)) { e.preventDefault(); show(`${repo}#${number}`, card.id, false, e, redraw); }
       };
     });
   }

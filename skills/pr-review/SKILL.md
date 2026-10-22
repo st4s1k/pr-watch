@@ -132,6 +132,14 @@ user is leaving themselves comments".
   merge" stays for what the merge itself breaks: the build, data, a contract.
   Why: the maintainer, 2026-10-03, after a private review turned "deploy after the other service sends `result`"
   into "Do not merge before": "not a hard blocker, just an inter service communication hiccup".
+- **Decisions:** self-start lists the story's decisions, each with its date and link, under "the story's
+  decisions". Read each as you read the ticket, and give each a verdict in the findings file's `decisions`. The
+  ticket, Jira, the architecture and the decisions each have a date; when they disagree, the newest wins. `agree`:
+  nothing to do. `doc lag`: the decision is newer than the architecture; the PR follows it and stays ready, and
+  `says` names what the architecture has yet to say. `against`: the architecture changed after the decision and says
+  otherwise; `says` is what it says now, `link` its permalink. The PR is then not ready, and PR Watch asks the
+  architect which holds. A decision is never a finding.
+  Why: the maintainer, 2026-10-19, settling that the newest of them wins and that the review reads every decision.
 - **Write one file, the findings file self-start named** (the Write tool), and nothing else anywhere:
 
 ```json
@@ -143,7 +151,8 @@ user is leaving themselves comments".
  "fixed": ["<ids of the earlier findings this head fixed>"],
  "acs": [{"ac": "3", "says": "<the ticket's own words>", "verdict": "met", "file": "src/app.py", "line": 40,
           "test": "<the test that shows it>"}],
- "acs_from": "<their heading as the ticket writes it>", "acs_key": "<the ticket they are in>", "acs_numbered": true}
+ "acs_from": "<their heading as the ticket writes it>", "acs_key": "<the ticket they are in>", "acs_numbered": true,
+ "decisions": [{"id": "d1", "verdict": "agree", "says": "<for doc lag or against>", "link": "<for against>"}]}
 ```
 
   Each finding as a comment would say it (§5): one problem, plain short words, the fix as a small snippet, the

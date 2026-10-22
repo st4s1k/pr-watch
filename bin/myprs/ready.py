@@ -13,7 +13,7 @@ import sys
 from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from myprs import criteria  # noqa: E402
+from myprs import criteria, decisioncheck  # noqa: E402
 
 Facts = Dict[str, Any]
 Item = Dict[str, Any]
@@ -106,14 +106,19 @@ def waits(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]) -> Lis
     return found
 
 
-def asks(facts: Facts) -> List[Item]:
-    """Point 5: the questions for others that block the PR's ticket ("questions": who decides each), owned by them."""
+def asks(facts: Facts, record: Optional[Dict[str, Any]]) -> List[Item]:
+    """Point 5: the questions for others that block the PR's ticket ("questions": who decides each), owned by them;
+    and each decision of the story the review found the newer architecture against (its "decisions" verdicts:
+    bin/myprs/decisioncheck.py), the architect's to settle."""
     roles = list(dict.fromkeys(f"the {role}" for role in facts.get("questions") or []))
     count = len(facts.get("questions") or [])
-    if not count:
-        return []
     say = "Waits for a decision" if count == 1 else f"{count} wait for a decision"
-    return [item(5, "questions", f"{say} · {', '.join(roles)}", ", ".join(roles), False)]
+    found = [item(5, "questions", f"{say} · {', '.join(roles)}", ", ".join(roles), False)] if count else []
+    against = decisioncheck.against(record) if facts.get("current") else []
+    if against:
+        found.append(item(5, "against", f"The architecture now differs from {plural(len(against), 'decision')}",
+                          "the architect"))
+    return found
 
 
 def checks(facts: Facts, who: Dict[str, Any]) -> List[Item]:
@@ -150,8 +155,9 @@ def calls(facts: Facts) -> List[Item]:
 
 def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stack: List[Dict[str, Any]],
        who: Dict[str, Any]) -> Dict[str, Any]:
-    """{"ready", "approval", "missing": [{"point", "kind", "say", "owner", "act"?}]} for one PR of yours;
-    "act": what you do, on a point that is yours.
+    """{"ready", "approval", "missing": [{"point", "kind", "say", "owner", "act"?}], "headsUp"} for one PR of yours;
+    "act": what you do, on a point that is yours; "headsUp": a line per decision the architecture has yet to catch up
+    with (a doc lag: no point, the PR stays ready).
     facts: mergefacts.of() with "current" (the private review read this head and its title and description) and
     "callIds" (the ids of your calls: a finding among them is yours, not the fixer's) and "questions" (who decides each
     question for others that blocks its ticket);
@@ -161,8 +167,9 @@ def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stac
         who = dict(who, conflict=who["rebase"])            # basemerged.py's move: PR Watch's, not yours
     gaps = criteria.gaps((record or {}).get("acs") or []) if facts.get("current") else {}
     missing = (review(facts, record, gaps, who) + comments(facts, who) + criteria_gaps(facts, record, who)
-               + waits(facts, main, stack) + asks(facts) + checks(facts, who) + calls(facts))
+               + waits(facts, main, stack) + asks(facts, record) + checks(facts, who) + calls(facts))
     for one in missing:
         if one["owner"] == YOU:
             one.setdefault("act", ACTS[one["kind"]])
-    return {"ready": not missing, "approval": facts.get("reviewDecision") == "APPROVED", "missing": missing}
+    return {"ready": not missing, "approval": facts.get("reviewDecision") == "APPROVED", "missing": missing,
+            "headsUp": decisioncheck.lags(record) if facts.get("current") else []}

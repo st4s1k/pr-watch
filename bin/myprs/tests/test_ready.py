@@ -32,7 +32,7 @@ def alone(facts=None, record=RECORD, **more):
 class TheSevenPoints(unittest.TestCase):
 
     def test_all_seven_met_is_ready(self):
-        self.assertEqual(of(), {"ready": True, "approval": True, "missing": []})
+        self.assertEqual(of(), {"ready": True, "approval": True, "missing": [], "headsUp": []})
 
     def test_a_ready_one_without_an_approval_waits_for_it_only_by_a_flag(self):
         found = of({"reviewDecision": None})

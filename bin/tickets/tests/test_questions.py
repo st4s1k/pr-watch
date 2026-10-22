@@ -12,7 +12,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files  # noqa: E402
-from tickets import questions, starts, work  # noqa: E402
+from tickets import decisions, questions, starts, work  # noqa: E402
 
 AT = datetime(2026, 10, 20, 10, 0, tzinfo=timezone.utc)
 LINK = "https://example.atlassian.net/wiki/adr-012"
@@ -110,6 +110,12 @@ class Questions(unittest.TestCase):
         self.assertIn("<b>", row["copies"]["jira"]["html"])
         self.assertIn(f'<a href="{LINK}">ADR-012 Cancels</a>', row["copies"]["text"]["html"])
 
+    def test_a_bad_role_is_refused_before_the_ticket_waits(self):
+        with self.assertRaises(ValueError):
+            questions.asked(self.state, "ABC-8", "x" * 70, "AC 3", parts(), AT)
+        self.assertFalse(os.path.exists(os.path.join(self.state, "state-machine.log")), "no state changed")
+        self.assertEqual(questions.listed(self.state, AT), [])
+
     def test_send_without_link_refused(self):
         asked = self.ask()
         for link in ("", "the thread"):
@@ -135,6 +141,15 @@ class Questions(unittest.TestCase):
         self.assertEqual(row["answer"]["text"], "(a), agreed.")
         self.assertEqual(row["answer"]["link"], THREAD)
         self.assertEqual(questions.blocking(self.state, "ABC-8"), [], "answered: it blocks no more")
+
+    def test_an_answer_again_replaces_its_decision(self):
+        self.started()
+        asked = self.ask()
+        questions.answer(FakeHost(), self.state, FakeActs(), "ABC-8", asked, "(a), agreed.", THREAD)
+        questions.answer(FakeHost(), self.state, FakeActs(), "ABC-8", asked, "(b) after all.", THREAD + "2")
+        self.assertEqual([(one["id"], one["text"]) for one in decisions.listed(self.state, "ABC-8")],
+                         [("d1", "(b) after all.")])
+        self.assertEqual(questions.listed(self.state, AT)[0]["answer"]["text"], "(b) after all.")
 
     def test_read_shows_with_link(self):
         self.started()

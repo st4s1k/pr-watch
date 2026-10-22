@@ -13,7 +13,6 @@ for implementation, those allow the flow to stop and need a place to easily view
 make the architectural or design decisions to decide"."""
 from __future__ import annotations
 
-import html
 import importlib.util
 import os
 import re
@@ -23,16 +22,15 @@ from datetime import datetime
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import answer as answers, door, keys, read as jiraread, start, starts, work  # noqa: E402
+from tickets import (answer as answers, decisions, door, flowtables, keys, questioncopy, read as jiraread,  # noqa: E402
+                     start, starts, states, work)
 
 FILE = "questions.json"                                # in the ticket's folder
 BY = ("session", "fix", "review")                      # who asked: the ticket's session, a PR's fix session, the review
 TEXTS = ("title", "why", "case", "today", "pickWhy", "checked")   # the parts that are plain text, in the copies' order
 LIMIT = 25                                             # words of a sentence, writing-std's
 LONGEST = 1500                                         # characters of one part
-LINK = re.compile(r"https?://\S+")
-NO_LINK = "Add the link to where it was decided: a decision is cited by its link"
-ELSE = "Something else"                                # the copies' last choice
+LINK, NO_LINK = decisions.LINK, decisions.NO_LINK
 DEVSTARTS = "devstarts.json"                           # in the state folder: the PRs' fix sessions (bin/devstart.py)
 ANSWER = ("PR Watch: your question for the {role} has its answer {mark}.\nYour question ({id}): {title}\nWhere it was "
           "decided: {link}\n{said}\nRun `pr-watch-ctl.sh decided {key} {id} \"<what you read, one line>\"`, then put the "
@@ -92,16 +90,13 @@ def parts_checked(parts: dict) -> dict:
     choices = choices if isinstance(choices, list) else []
     if len(choices) < 2:
         raise ValueError("choices: at least two, each on its own")
+    letter = questioncopy.letter
     kept["choices"] = [_plain(f"choice {letter(number)}", choice) for number, choice in enumerate(choices)]
     pick = str(parts.get("pick") or "").strip().lower()
     if pick not in [letter(number) for number in range(len(choices))]:
         raise ValueError(f"pick: the letter of one choice, a to {letter(len(choices) - 1)}")
     kept["pick"] = pick
     return kept
-
-
-def letter(number: int) -> str:
-    return "abcdefghijklmnopqrstuvwxyz"[number]
 
 
 def path(state_dir: str, key: str) -> str:
@@ -113,18 +108,18 @@ def kept(state_dir: str, key: str) -> list:
 
 
 def ask(state_dir: str, key: str, role: str, blocks: str, parts: dict, at: datetime, by: str = "session",
-        repo: str | None = None, pr: int | None = None) -> str:
+        repo: str | None = None, pr: int | None = None, decision: str | None = None) -> str:
     """A question for `role` on ticket `key`, kept: its id. blocks: what it stops, "" when nothing (built as the
-    ticket says). ValueError for a key that is none, a role that is no short line, or parts that break a rule."""
+    ticket says); decision: the story's decision it is about (the review's, architectask.against()). ValueError for a key
+    that is none, a role that is no short line, or parts that break a rule."""
     keys.checked(key)
-    role = " ".join(str(role or "").split())
-    if not role or len(role) > 60:
-        raise ValueError("--for: who decides, in a few words")
+    role = role_checked(role)
     if by not in BY:
         raise ValueError(f"by: one of {', '.join(BY)}")
     blocks = blocked(blocks)
     question = {"key": key, "role": role, "blocks": blocks, "by": by, "at": at.strftime(clock.STAMP),
-                "parts": parts_checked(parts), **({"repo": repo, "pr": int(pr)} if repo and pr else {})}
+                "parts": parts_checked(parts), **({"repo": repo, "pr": int(pr)} if repo and pr else {}),
+                **({"decision": decision} if decision else {})}
     with files.locked(path(state_dir, key)):
         found = kept(state_dir, key)
         question["id"] = f"q{max([int(one['id'][1:]) for one in found if str(one.get('id', ''))[1:].isdigit()] + [0]) + 1}"
@@ -138,10 +133,19 @@ def asked(state_dir: str, key: str, role: str, blocks: str, parts: dict, at: dat
     (door.py). ValueError for parts that break a rule, Claimed for a ticket you claimed, states.Refused when the ticket
     is in no state it may ask in: nothing kept then."""
     parts_checked(parts)
+    role_checked(role)
     work.hold(state_dir, key)
-    if blocked(blocks):
+    if blocked(blocks) and by != "fix":                  # a PR's fix session asks outside its ticket's steps
         door.said(state_dir, key, "ask")
     return ask(state_dir, key, role, blocks, parts, at, by, repo, pr)
+
+
+def role_checked(role: str) -> str:
+    """Who decides, as kept; ValueError for no role or one longer than a few words."""
+    role = " ".join(str(role or "").split())
+    if not role or len(role) > 60:
+        raise ValueError("--for: who decides, in a few words")
+    return role
 
 
 def blocked(blocks: str) -> str:
@@ -166,7 +170,7 @@ def listed(state_dir: str, now: datetime, site: str = "") -> list:
         for one in kept(state_dir, key):
             rows.append({"key": key, "id": one["id"], "kind": "blocks" if one.get("blocks") else "built",
                          "title": one["parts"]["title"], "role": one["role"], "blocks": one.get("blocks") or "",
-                         "at": one.get("at"), "parts": one["parts"], "copies": copies(one, site),
+                         "at": one.get("at"), "parts": one["parts"], "copies": questioncopy.copies(one, site),
                          "answer": one.get("answer"), "read": one.get("read")})
     return sorted(rows, key=lambda row: (row["at"] or "", row["id"]), reverse=True)
 
@@ -187,8 +191,8 @@ def _change(state_dir: str, key: str, id: str, change: dict) -> None:
 
 
 def answer(host: Host, state_dir: str, acts: start.Acts, key: str, id: str, text: str, link: str) -> tuple:
-    """Send under a question: (200, {"ok": True}) once its session got `text` with `link`, kept as its answer (an
-    answer again replaces it, what the session read goes); else (4xx, {"ok": False, "message": why})."""
+    """Send under a question: (200, {"ok": True}) once its session got `text` with `link`, kept as its answer and as
+    a decision of the story (decisions.py; an answer again replaces it, what the session read goes); else (4xx, {"ok": False, "message": why})."""
     text, link = (text or "").strip(), (link or "").strip()
     if not text or len(text) > answers.LONGEST:
         return 400, start.no(f"An answer is 1 to {answers.LONGEST} characters")
@@ -210,6 +214,10 @@ def answer(host: Host, state_dir: str, acts: start.Acts, key: str, id: str, text
         return 409, start.no(f"Its session did not get your answer: {notice}")
     _change(state_dir, key, id, {"answer": {"text": text, "link": link, "at": host.clock().strftime(clock.STAMP)},
                                  "read": None})
+    decisions.add(state_dir, key, text, link, host.clock(), question=f"{key}/{id}",   # the story keeps it
+                  settles=question.get("decision"))       # the review's question: it replaces that decision
+    if question.get("blocks") and question.get("by") == "session":   # door.said() logged it asked: now answered
+        flowtables.answered(state_dir, key, states.BY_YOU)
     host.log(state_dir, f"{key}: your answer to question {id} for the {question['role']} went to its session")
     return 200, {"ok": True}
 
@@ -252,45 +260,3 @@ def read(state_dir: str, key: str, id: str, said: str, at: datetime) -> dict:
         raise ValueError(f"{id} on {key} has no answer yet")
     _change(state_dir, key, id, {"read": {"said": said, "at": at.strftime(clock.STAMP)}})
     return _one(state_dir, key, id)
-
-
-def copies(question: dict, site: str = "") -> dict:
-    """{"text": {html, plain}, "jira": {html, plain}}: the question to paste where its decider reads, in its parts'
-    order, each choice on its own line. Jira's plain is its wiki markup."""
-    parts, key = question["parts"], question["key"]
-    choices = [*(f"{letter(n)}) {choice}" for n, choice in enumerate(parts["choices"])),
-               f"{letter(len(parts['choices']))}) {ELSE}"]
-    url = f"{site.rstrip('/')}/browse/{key}" if site else ""
-    esc = html.escape
-    text_plain = "\n".join([f"{key}: {parts['title']}", parts["why"], parts["case"],
-                            *(f"- {rule['name']} ({rule['link']}): {rule['says']}" for rule in parts["rules"]),
-                            f"Today: {parts['today']}", "", "Which one?", *choices, "",
-                            f"My pick is {parts['pick']}, {parts['pickWhy']}"])
-    text_html = "".join([f"<b>{esc(key)}: {esc(parts['title'])}</b><br>", f"{esc(parts['why'])}<br>",
-                         f"{esc(parts['case'])}<br><ul>",
-                         *(f'<li><a href="{esc(rule["link"])}">{esc(rule["name"])}</a>: {esc(rule["says"])}</li>'
-                           for rule in parts["rules"]),
-                         f"</ul>Today: {esc(parts['today'])}<br><br>Which one?<br>",
-                         *(f"{esc(choice)}<br>" for choice in choices),
-                         f"<br>My pick is {esc(parts['pick'])}, {esc(parts['pickWhy'])}"])
-    waits = question.get("blocks") or "Nothing: built as the ticket says."
-    pick = f"{parts['pick']}, {parts['pickWhy']}"
-    sections = [("The case", [parts["case"]]), ("What the rules say", None), ("What the code does today", [parts["today"]]),
-                ("The choices", choices), ("Our pick", [pick]), ("Waits on this", [waits]),
-                ("Already checked", [parts["checked"]])]
-    head = f"Question for the {question['role']}: {parts['title']}"
-    jira_plain = [f"*{head}* ({f'[{key}|{url}]' if url else key})", parts["why"]]
-    jira_html = [f"<b>{esc(head)}</b> ({f'<a href={chr(34)}{esc(url)}{chr(34)}>{esc(key)}</a>' if url else esc(key)})"
-                 f"<br>{esc(parts['why'])}<br>"]
-    for name, lines in sections:
-        jira_plain += ["", f"*{name}*"]
-        jira_html.append(f"<br><b>{esc(name)}</b><br>")
-        if lines is None:
-            jira_plain += [f"* [{rule['name']}|{rule['link']}]: {rule['says']}" for rule in parts["rules"]]
-            jira_html.append("<ul>" + "".join(f'<li><a href="{esc(rule["link"])}">{esc(rule["name"])}</a>: '
-                                              f'{esc(rule["says"])}</li>' for rule in parts["rules"]) + "</ul>")
-        else:
-            jira_plain += lines
-            jira_html.append("".join(f"{esc(line)}<br>" for line in lines))
-    return {"text": {"plain": text_plain, "html": text_html},
-            "jira": {"plain": "\n".join(jira_plain), "html": "".join(jira_html)}}

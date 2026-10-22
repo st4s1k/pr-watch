@@ -85,9 +85,9 @@ def asks(record: dict, said: dict, pr: dict | None) -> dict:
             "title": " · ".join(f"{one['key']}: {one['question']}" for one in asked)}
 
 
-def decision(record: dict, said: dict, pr: dict | None) -> dict:
+def blocked(record: dict, said: dict, pr: dict | None) -> dict:
     """"Waits for a decision · architect": a question for someone else blocks it (questions.blocking())."""
-    asked = said["decisions"]
+    asked = said["blocking"]
     roles = list(dict.fromkeys(one["role"] for one in asked))
     return {"kind": "asks", "text": f"Waits for a decision · {', '.join(roles)}",
             "title": " · ".join(one["parts"]["title"] for one in asked)}
@@ -109,7 +109,6 @@ WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind,
                                       "title": "Its branch, worktree and plan stay"},
     "dialog": lambda record, said, pr: {"kind": "asks", "text": "Waits for you", "title": record["dialog"]["text"]},
     "asks": asks,
-    "decision": decision,
     "answer held": lambda record, said, pr: held("your answer", situation.held_answer(said), record),
     "build held": lambda record, said, pr: held("Build it", record["held"], record),
     "prompt": lambda record, said, pr: {"kind": "asks", "text": "Approve in its session",
@@ -117,6 +116,7 @@ WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind,
     "plan ready": lambda record, said, pr: record.get("buildWait") or {
         "kind": "asks", "text": f"Plan ready · {plan.criteria(len((said.get('plan') or {}).get('criteria') or []))}",
         "button": button("Build it", BUILD, primary=True)},
+    "blocked": blocked,
     "answered": running, "planning": running, "building": running,
     "pr": opened,
     "done": delivered,
@@ -188,7 +188,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
         said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step"), row_of=record["key"]),   # merge, Jira
-                    decisions=[one for key in dict.fromkeys((said["on"], record["key"]))
+                    blocking=[one for key in dict.fromkeys((said["on"], record["key"]))
                                for one in questions.blocking(state_dir, key)])   # questions for others that stop it
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))

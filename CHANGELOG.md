@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Setup's Extras install ticket-workflow and the ticket board, and every skill shows how it works
+- **Added** Setup › Extras has two new switches, off by default: **Install the ticket-workflow skill** and **Install the ticket board**. The skill takes a Jira ticket from plan to merge in your own Claude session. The board is a Claude Code pane with your stories, their PRs and checks.
+- **Added** The board's switch turns the skill's on too, and its row shows a small picture of the pane. A click opens it full size. A board linked from your own copy shows on and is left alone.
+- **Added** `TEAM.md`, beside the installed ticket-workflow skill, holds your team's details: the Jira site, repos, people and dev environment. Updates never touch it. If you already have a ticket-workflow folder, switching the skill on keeps its `TEAM.md`.
+- **Added** **How it works ›** on every skill row of Extras. It opens a panel with the skill's numbered steps, each with a one-line gist, and the rules that apply throughout. Click a step or press ↑ ↓.
+- **Added** `./install.sh --ticket-workflow`, `--ticket-board` and `--no-ticket-board`. `./install.sh --check` lists both as optional.
+- **Changed** Every numbered step of the shipped skills now opens with a one-line gist.
+
 ## v1.236.4 · 2026-10-22
 
 ### A Jira move walks the shortest path to its status, and a story whose PR opened still reaches its last-subtask move

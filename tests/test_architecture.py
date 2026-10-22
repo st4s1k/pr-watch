@@ -267,7 +267,7 @@ class Components(unittest.TestCase):
                     self.assertIsNone(re.search(r"[=>]\{", template), "htm takes ${x}, not JSX's {x}")
 
     def test_every_component_is_served_and_every_ui_file_is_listed(self):
-        listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER)
+        listed = set(pages.UI_JS + pages.UI_CSS + pages.ALL_LATER + pages.SETUP_UI_JS + pages.SETUP_UI_CSS) - set(pages.VENDORED)
         on_disk = {os.path.relpath(path, DASHBOARD) for path in ui_files(".js") + ui_files(".css")}
         self.assertEqual(on_disk - {"ui/tokens.css"}, listed, "dashboard/pages.py lists every ui/ file, in order")
 

@@ -206,6 +206,8 @@ a finding is *right*, never whether it gets posted at all.
 
 ## 1. Gates — before reading a line of the diff
 
+*Check that the PR may be reviewed at all before reading its diff.*
+
 ```bash
 gh pr view "$PR" --json number,state,mergedAt,isDraft,author,headRefOid \
   --jq '"PR \(.number) \(.state) merged=\(.mergedAt) draft=\(.isDraft) author=\(.author.login) head=\(.headRefOid[0:8])"'

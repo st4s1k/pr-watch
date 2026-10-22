@@ -104,6 +104,8 @@ const tourSettingsChapter = (() => {
       [field("update_branch"), "Update from branch.", "The branch releases come from. Empty: the branch this copy tracks."]]),
     {settings: "search", at: "#cfgSearch", title: "Search.", text: "Type to find a setting by its name or its help. Escape clears it."},
     {settings: "foot", at: "#cfgFoot", title: "Tour, setup, Uninstall.", text: "This tour, the guided setup again, and Uninstall, which asks first."},
+    {settings: "foot", at: "#cfgFoot", title: "Optional extras.", text: "Re-run setup › Extras installs ticket-workflow and the ticket board."},
+    {settings: "foot", at: "#cfgFoot", title: "How it works.", text: "Each skill in Extras shows its steps, read from its own file."},
     {settings: "save", at: "#cfgActions", title: "Save.", text: "Save shows here after a change. Settings stays open after it."},
   ]};
 })();

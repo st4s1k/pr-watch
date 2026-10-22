@@ -8168,20 +8168,26 @@ class Pages(unittest.TestCase):
                          [["Tickets folder", True], ["Jira team", True]], "an Install problem with them: Fix in the Extras step")
         self.assertEqual(setup.errors(), [])
 
-    def test_the_setup_extras_are_three_switches_that_say_what_each_gives(self):
+    def test_the_setup_extras_are_five_switches_that_say_what_each_gives(self):
         setup = self.page(f"{self.base}/setup?t={self.token}",
                           ready="typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
         setup.js("step = at(stepExtras); render()")
         self.assertEqual(setup.js("document.querySelector('#step .lead').textContent"),
                          "All optional. The defaults work; you can change each one later in ⚙ Settings.")
         self.assertEqual(setup.js("[...document.querySelectorAll('#step .opt')].map(o => [o.querySelector('input').id, o.querySelector('b').textContent])"),
-                         [["oSkills", "Install the review skills"],
+                         [["oSkills", "Install the review skills"], ["oTicketWorkflow", "Install the ticket-workflow skill"],
+                          ["oTicketBoard", "Install the ticket board"],
                           ["oSessions", "Show waiting PRs when you start Claude in one of these repos"], ["oJira", "Jira"]])
         said = "[...document.querySelectorAll('#step .why, #step .detail')].map(e => [e.className, e.textContent.replace(/\\s+/g, ' ')])"
         self.assertEqual(setup.js(said), [
             ["why", "What Claude follows to review a PR the pr-watch way. Edits you or Claude make in them stay: "
                     "an update merges them with the new release."],
             ["detail", "A copy of each in pr-watch's state folder (skills/), linked from ~/.claude/skills."],
+            ["why", "Claude takes a Jira ticket from plan to merge in your own session."],
+            ["detail", "Installed like the review skills. Your team's details go in its TEAM.md, which updates never touch. "
+                       "Needs Jira, below."],
+            ["why", "A Claude Code pane with your stories, their PRs and checks. Start runs ticket-workflow on one."],
+            ["detail", "A Claude Code plugin; off removes it. Installs ticket-workflow too."],
             ["why", "A Claude session you open in a clone of a watched repo starts with the list of PRs waiting for you, "
                     "and on your PR's branch, with that PR's own Auto-fix on, its open findings when it is the ticket's session. "
                     "Nothing is written in the repo."],

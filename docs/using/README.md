@@ -1,7 +1,7 @@
 # Using the dashboard
 
 What you see when you open PR Watch, and where each part is explained, with its picture.
-Back to the [README](../../README.md). One task in a line or two: [How do I…](how-do-i/README.md).
+Back to the [README](../../README.md). One task in a line or two: [How do I…](how-do-i/README.md). Two optional extras: [ticket-workflow and the ticket board](ticket-workflow-and-ticket-board/README.md).
 
 ![Dashboard: your turn first, then reviews running, then the author's turn](dashboard-all.png)
 

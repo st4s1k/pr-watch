@@ -270,6 +270,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/difflines.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/errorsctl.py` | the host | none: it stays |
 | `bin/statesctl.py` | the host | none: it stays |
+| `bin/extras.py` | `bin/skills/` | skills, the rest |
 | `bin/eventnews.py` | the host | wave 3 (the watcher) |
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
@@ -370,6 +371,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/skillfiles.py` | `bin/skills/` | skills, the rest |
 | `bin/skillsync.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltaken.py` | `bin/skills/` | skills, the rest |
+| `bin/skillold.py` | `bin/skills/` | skills, the rest |
+| `bin/skillsteps.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltalk.py` | `bin/skills/` | skills, the rest |
 | `bin/solveconflict.py` | `bin/handed/` | handed changes, the rest |
 | `bin/stackhand.py` | `bin/handed/` | handed changes, the rest |
@@ -393,6 +396,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/threadsays.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadsender.py` | `bin/thread/` | the threads, the rest |
 | `bin/ticketclaim.py` | `bin/tickets/` | tickets, the rest |
+| `bin/ticketboard.py` | `bin/skills/` | skills, the rest |
 | `bin/ticketchatmirror.py` | the host | none: it stays (puts what a ticket's session says in its chat: `bin/ticketchat/`) |
 | `bin/ticketctl.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketfacts.py` | `bin/tickets/` | tickets, the rest |

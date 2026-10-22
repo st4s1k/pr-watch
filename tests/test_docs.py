@@ -86,7 +86,7 @@ def settings():
 
 USING = ["header", "cards", "my-prs", "review-queue", "repos", "recent", "errors", "activity", "logs",
          "menu-bar-panel", "phone", "themes", "updates", "tour"]   # the dashboard's parts, in the overview's order
-TASKS = ["how-do-i"]                        # pages of docs/using/ that are no part: tasks across them, no picture
+TASKS = ["how-do-i", "ticket-workflow-and-ticket-board"]   # pages of docs/using/ that are no part: tasks across them, and the optional extras
 HEADER = {"everyBtn": "1m between checks", "updBtn": "Update", "versionBtn": "The version", "coffeeBtn": "Buy me a coffee",
           "themeBtn": "The theme button", "bellBtn": "The bell", "gearBtn": "⚙ Settings", "powerBtn": "Power",
           "runBtn": "Check now"}                       # each control of the header and the control bar: its words

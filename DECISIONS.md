@@ -3918,3 +3918,23 @@ shipped is in `CHANGELOG.md`.
   Comments-only card in Author's turn with nothing owed, a PR held by the daily limit still waiting the next morning,
   and comments lost during a pass (a teammate's PR, 2026-10-22). The maintainer, 2026-10-22: "yes" to each of its
   three questions.
+- **Two optional extras: ticket-workflow (one source, a local TEAM.md updates never touch) and the ticket board (code in
+  plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it) (2026-10-22).** Setup › Extras has two
+  switches, off by default, between the review skills and "Show waiting PRs". The skill is `skills/ticket-workflow`, the
+  installed one taken in at build time and made neutral: no company or person name, host, key or repo. What is the team's
+  (Jira site and projects, teams, repos and services, people and roles, the dev environment) is `TEAM.md` beside it in
+  the user's installed copy, shipped only as `TEAM.example.md`; the skill reads it and says which part is missing. It
+  is `skillsync.OPTIONAL`: an install makes it only when asked (the switch is the consent, so a folder of your own is
+  moved aside without `--force-skills` and its other files, TEAM.md first, are carried into the copy); an update never
+  installs or adopts it, and syncs it like the others once it is there. The board is installed with `claude plugin
+  marketplace add <this copy>` and `claude plugin install ticketboard@pr-watch --scope user` (`bin/ticketboard.py`,
+  the marketplace `.claude-plugin/marketplace.json`); off uninstalls it; a `~/.claude/skills/ticketboard` link is a
+  developer's live copy: shown on as "Linked from your copy", never touched. The board's switch turns the skill's on.
+  Every skill row has "How it works ›": a panel over the page (`ui/skillhow/`) with the numbered steps and their gists,
+  then the other sections as "Throughout", read by `bin/skillsteps.py` from the installed copy, else the release's (the
+  board's from its README); so each numbered `## N.` section of a shipped skill opens with a one-line gist
+  (`tests/test_extras.py`). The board's row shows its pane on made-up data (`tools/preview.mjs`, taken by
+  `docs/development/make-screenshots.sh`). Why: the maintainer, 2026-10-13: "add ticket-workflow and ticket-board,
+  sanitized, as optional skills plugins to enable/install in PR Watch"; "I hope there is also a way to display in
+  detail what it does, the algorithm of the skill"; "and a preview of the ticketboard somewhere there as well, and in
+  docs".

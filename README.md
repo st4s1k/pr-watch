@@ -29,6 +29,9 @@ With Claude Code, it also reviews PRs, fixes yours and works on your Jira ticket
 - **Start** opens a session that plans one test per acceptance criterion and asks only what blocks it. On
   **Build it** it writes the code and opens the PR.
 
+**Optional extras**
+- A ticket-workflow skill and a ticket board for Claude Code; **How it works ›** shows each skill's steps.
+
 **Everywhere**
 - The menu bar shows your turn, and its panel acts without the dashboard.
 - Your phone shows the same page on the same Wi-Fi.

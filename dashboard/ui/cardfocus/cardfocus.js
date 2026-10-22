@@ -1,6 +1,6 @@
 // ---------- The card a link names: #api/209, #my-prs/api/199 (a notification's click, the panel, a queue row), #my-prs/ticket/API-7 ----------
-// After each draw of the cards, show() finds that card (or its line in Merged), opens the fold it is in, scrolls it to
-// the middle and lights it (.lit) for a moment, also through the redraws meanwhile; the panel's Terminal
+// After each draw of the cards, show() finds that card (or its line in Merged), opens the fold it is in, scrolls it once, when first
+// drawn, to the middle and lights it (.lit) for a moment, also through the redraws meanwhile; the panel's Terminal
 // (#api/209/terminal) opens its terminal once, and a card of yours' Map (#my-prs/api/199/map) its "Where it is". Not
 // drawn: a PR of yours goes to My PRs; any other gets one line on top, "api #209 is no longer open.", with its GitHub
 // link, until it is drawn or you choose another tab. That line waits for cards read after the link (want.made: the page's reads before it) and for a check that runs: it may bring the
@@ -23,6 +23,7 @@ const cardFocus = (() => {
   function light(el) {
     const before = lit && $(lit.id); if (before) before.classList.remove("lit");
     const fold = el.closest("details"); if (fold) fold.open = true;
+    scrollHold.moved();                                 // a scroll on purpose inside a redraw: the hold leaves it
     el.scrollIntoView({block: "center"});
     lit = {id: el.id, until: Date.now() + LIT_MS}; relight();
     setTimeout(relight, LIT_MS + 50);

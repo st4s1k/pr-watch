@@ -1184,10 +1184,10 @@ class Components(ReadOnly):
                         "a band a link opened is not kept: after a reload it is folded, as you left it")
         self.assertEqual(page.errors(), [])
 
-    def round_page(self):
+    def round_page(self, **window):
         """The dashboard with its reads off and its posts kept (api.post), for Next's round (ui/nextround/):
         setBands([...]) puts the PRs there (pr(repo, number, turn, hours ago or null)), lit() says the card with Next."""
-        page = self.dashboard()
+        page = self.dashboard(**window)
         page.js("""(() => { window.posted = []; window.realPost = api.post; window.realLoad = load; load = () => 0;
             api.post = async (path, body) => (posted.push([path, body]), {ok: true, message: 'done'});
             state.background = Object.assign({}, state.background, {active: true});
@@ -1288,6 +1288,89 @@ class Components(ReadOnly):
         page.js("document.querySelector('.pask .body').scrollTop = 100, 0")
         self.assertEqual(page.js("document.querySelector('.pask .body').scrollTop"), 100)
         self.assertEqual(page.js("renderPanel(), renderPanel(), document.querySelector('.pask .body').scrollTop"), 100)
+        self.assertEqual(page.errors(), [])
+
+    def still_page(self):
+        """A short window of 40 cards of api, 'author' band (setBands): the page scrolls. Chrome anchors the scroll by
+        itself and the app's WebKit does not: off here, so the page's own hold is what the test sees."""
+        page = self.round_page(height=520)
+        page.js("document.documentElement.style.overflowAnchor = 'none'; tab = 'all';"
+                " window.redraw = list => (state.repos.forEach(r => { r.prs = list.filter(p => p.repo === r.name); }), render(), 0);"
+                " window.cards = Array.from({length: 40}, (_, i) => pr('api', i + 1, 'author', 20 + i)); redraw(cards); 0")
+        page.wait("!!document.getElementById('pr-api-8')")
+        return page
+
+    def test_the_page_holds_still_when_a_card_above_changes(self):
+        """Bug, 2026-10-22, part 2: "I want my scroll to be mine and nothing else to affect it." A card above what you
+        read that is added, grows or moves band shifted the page. The card you read stays where it is on the screen."""
+        page = self.still_page()
+        top = "Math.round(document.getElementById('pr-api-8').getBoundingClientRect().top)"
+        page.js(f"scrollBy(0, document.getElementById('pr-api-8').getBoundingClientRect().top - 120); 0")
+        self.assertEqual(page.js(top), 120)
+        page.js("window.scrolled = scrollY; 0")
+        self.assertGreater(page.js("scrolled"), 0)
+        page.js("redraw(cards.concat([pr('api', 99, 'author', 0)])); 0")                    # (a) a newest card above
+        self.assertIsNotNone(page.js("document.getElementById('pr-api-99')"))
+        self.assertAlmostEqual(page.js(top), 120, delta=1)
+        before = page.js("document.getElementById('pr-api-1').getBoundingClientRect().height")
+        page.js("redraw(cards.concat([pr('api', 99, 'author', 0)]).map(p => p.number === 1 ?"
+                " Object.assign({}, p, {turn: 'reviewing', reason: 'word '.repeat(200)}) : p)); 0")      # (b) a card above grows
+        self.assertGreater(page.js("document.getElementById('pr-api-1').getBoundingClientRect().height"), before, "it grew")
+        self.assertAlmostEqual(page.js(top), 120, delta=1)
+        page.js("redraw(cards.map(p => p.number === 12 ? Object.assign({}, p, {turn: 'me'}) : p)); 0")   # (c) a card below moves to a band above
+        self.assertAlmostEqual(page.js(top), 120, delta=1)
+        page.js("scrollTo(0, 0); redraw(cards.concat([pr('api', 98, 'author', 0)])); 0")
+        self.assertEqual(page.js("scrollY"), 0, "at the top you see the news arrive")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_ticking_time_does_not_move_the_page(self):
+        """The 1 s clock rewrites times; one above you that grows from nothing to a line pushed the page."""
+        page = self.still_page()
+        page.js("scrollBy(0, document.getElementById('pr-api-8').getBoundingClientRect().top - 120);"
+                " const probe = document.createElement('div'); probe.id = 'probe'; probe.style.width = '1px';"
+                " probe.dataset.at = new Date(Date.now() - 3 * 3600e3).toISOString();"
+                " document.getElementById('pr-api-3').prepend(probe);"
+                " window.base = document.getElementById('pr-api-8').getBoundingClientRect().top; 0")   # the empty probe itself takes a gap
+        page.wait("document.getElementById('probe').textContent.length > 0")
+        self.assertGreater(page.js("document.getElementById('probe').getBoundingClientRect().height"), 50, "it grew")
+        self.assertAlmostEqual(page.js("document.getElementById('pr-api-8').getBoundingClientRect().top"), page.js("base"), delta=1)
+        self.assertEqual(page.errors(), [])
+
+    def test_an_update_reload_waits_until_you_are_still_and_puts_the_scroll_back(self):
+        """An installed update reloaded the page at once, to its top. Now it waits until you have not scrolled or typed
+        for a while, then reloads and puts you back: the scroll, the cards you opened."""
+        page = self.dashboard(height=200)
+        page.wait("document.querySelectorAll('.card').length > 2")
+        page.js("scrollTo(0, 1e6); window.first = [...document.querySelectorAll('.card')].find(c => c.getBoundingClientRect().bottom > 20); 0")
+        id = page.js("first.id")
+        top = page.js("Math.round(first.getBoundingClientRect().top)")
+        self.assertGreater(page.js("scrollY"), 0)
+        page.js("mineFold['api#1'] = {kind: 'x', open: true}; scrollHold.settings.stillMs = 3000; window.before = true;"
+                " const real = window.fetch; window.fetch = async (url, opts) => {"
+                " if (!String(url).startsWith('/api/status')) return real(url, opts);"
+                " const data = await (await real(url, opts)).json(); data.update = Object.assign(data.update || {}, {local: 'new'});"
+                " return new Response(JSON.stringify(data), {status: 200, headers: {'Content-Type': 'application/json'}}); };"
+                " firstLocal = 'old'; load(); 0")
+        page.js("scrollBy(0, 1); 0")                        # you just scrolled
+        self.assertTrue(page.js("window.before"), "not while you scroll")
+        page.wait("!window.before && document.querySelectorAll('.card').length > 0 && scrollY > 0")
+        self.assertEqual(page.js(f"document.getElementById({id!r}) && Math.round(document.getElementById({id!r}).getBoundingClientRect().top)"),
+                         top, "the card you read is where it was")
+        self.assertTrue(page.js("mineFold['api#1'].open"))
+        self.assertIsNone(page.js("sessionStorage.getItem('prwatch.view')"))
+        self.assertEqual(page.errors(), [])
+
+    def test_a_card_from_a_link_is_scrolled_to_once(self):
+        """Guard (it passes before the change too): a link's card is scrolled to when first drawn, and a redraw
+        after it leaves the scroll alone."""
+        page = self.dashboard(height=400)
+        page.wait("document.querySelectorAll('.card').length > 2")
+        name = page.js("(c => c.id.replace(/^pr-/, '').replace(/-(\\d+)$/, '/$1'))([...document.querySelectorAll('#prs [id^=pr-]')].pop())")
+        page.js(f"location.hash = '#{name}'; 0")
+        page.wait("!!document.querySelector('.lit')")
+        self.assertTrue(page.js("(r => r.bottom > 0 && r.top < innerHeight)(document.querySelector('.lit').getBoundingClientRect())"))
+        page.js("scrollTo(0, 0); render(); render(); 0")
+        self.assertEqual(page.js("scrollY"), 0)
         self.assertEqual(page.errors(), [])
 
     def test_next_walks_ready_then_your_turn_oldest_first_and_ends_with_nothing_left(self):

@@ -1160,8 +1160,8 @@ function renderPrs() {
   if (ticketTab.place($("prs"), tab)) return;           // My tickets: its own part (ui/tickettab/), across both columns
   const repos = state.repos || [];
   if (tab === MINE_TAB && !state.loading) { renderMine(); return; }
-  if (state.loading) { $("prs").innerHTML = `<div class="empty">${state.watcher.checking ? '<div class="spin" style="display:inline-block;font-size:28px">◌</div><br>' : ""}${noCardsText()}</div>`; return; }
-  if (!repos.length) { $("prs").innerHTML = '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'; return; }
+  if (state.loading) { inPlace.put($("prs"), `<div class="empty">${state.watcher.checking ? '<div class="spin" style="display:inline-block;font-size:28px">◌</div><br>' : ""}${noCardsText()}</div>`); return; }
+  if (!repos.length) { inPlace.put($("prs"), '<div class="empty">No repos watched yet. Open ⚙ Settings or Re-run setup.</div>'); return; }
   const prs = allPrs().filter(p => tab === "all" || p.repo === tab);
   const by = t => recency.newestFirst(prs.filter(p => p.turn === t));   // every band newest first, the repos mixed
   const me = by("me"), ready = by("ready"), merged = mergedUi.shown((state.merged || {}).prs, tab);   // ui/merged/
@@ -1169,7 +1169,7 @@ function renderPrs() {
   bandFold.want(cardWanted, nextRound.onCard());          // the bands fold; a long one, one line per PR (ui/bandfold/)
   const html = bandFold.html({me, ready, reviewing: by("reviewing"), author: by("author"), done: by("done"), skipped: by("skipped")},
     {card: cardOf, quiet: quietRow}, $("prs"));
-  $("prs").innerHTML = nextRound.end() || html + mergedList.onPage(merged, mergedProps("all"));   // Next's end frame, or the bands and the merged ones last
+  inPlace.put($("prs"), nextRound.end() || html + mergedList.onPage(merged, mergedProps("all")));   // Next's end frame, or the bands and the merged ones last
   bindButtons(document); cardBar.bind(document); mergedList.bind(document); nextRound.bind($("prs"), renderPrs);   // the fold of the older merged ones stays as you left it
   bandFold.bind($("prs"), renderPrs);
   lightCard();
@@ -1227,11 +1227,11 @@ function renderMine() {
     if (hit) mineFold[want] = {kind: foldKind(hit.s, hit.pr), open: true}; }
   const parts = mineRowUi.counts(shown);
   const writes = mineSwitches.writes();                // the note: what goes to GitHub
-  $("prs").innerHTML = `<div class="band mine"><h2><span class="mtitle">My PRs <span class="n">${prs.length || ""}</span></span>${rebaseUi.allButton(prs)}${mineSwitches.title()}</h2>`
+  inPlace.put($("prs"), `<div class="band mine"><h2><span class="mtitle">My PRs <span class="n">${prs.length || ""}</span></span>${rebaseUi.allButton(prs)}${mineSwitches.title()}</h2>`
     + rebaseUi.summary() + `<p class="bandnote"><span class="counts">${parts.join(" · ")}</span>${parts.length ? " · p" : "P"}${writes ? "rivate reviews" : "rivate, nothing goes to GitHub"}</p>`
     + '<div data-mineflow></div>'   // the header's look and the flow: ui/mineflow/
     + (ticketTab.mineCards(shown, x => mineCard(x.pr, x.s)) || '<div class="clear">No open PRs of yours in the watched repos</div>')   // grouped by ticket: ui/tickettab/
-    + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>";   // your merged ones last, their own list
+    + mergedList.onPage(mergedUi.shown((state.merged || {}).mine), mergedProps("mine")) + "</div>");   // your merged ones last, their own list
   mineRowUi.bind(document, (key, open) => {             // a row opens or folds its card (ui/minerow/)
     const pr = prs.find(p => `${p.repo}#${p.number}` === key);
     if (pr) { mineFold[key] = {kind: foldKind(mineState(pr), pr), open}; renderPrs(); }
@@ -2366,12 +2366,10 @@ function panelUpdate() {                                // a new release: its fi
 function renderPanel() {
   if (queueDragging) return;                            // a drag in progress: drawn again at its drop
   const body = $("panelBody"), saved = remember();   // a refresh keeps the keyboard where it was
-  if (state.configured === false) {
-    body.innerHTML = `<div class="pnone">Not set up yet. <a href="/setup${Q}">Open the setup</a></div>`;
-  } else if (state.loading) {
-    body.innerHTML = `<div class="pnone">${noCardsText()}</div>`;
-  } else if (!(state.repos || []).length) {
-    body.innerHTML = `<div class="pnone">No repos watched yet. <a href="${panelAt("settings")}">Open Settings</a></div>`;
+  const none = state.configured === false ? `Not set up yet. <a href="/setup${Q}">Open the setup</a>` : state.loading ? noCardsText()
+    : !(state.repos || []).length ? `No repos watched yet. <a href="${panelAt("settings")}">Open Settings</a>` : "";
+  if (none) {
+    inPlace.put(body, `<div class="pnone">${none}</div>`);
   } else {
     const lists = panelLists(), findings = withFindings();
     const tile = (id, cls, tip) => {
@@ -2380,7 +2378,7 @@ function renderPanel() {
         + ` title="${esc(tip)}"><b>${n}</b><span>${esc(lists[id].name)}</span></button>`;
     };
     const pick = lists[panelPick], more = pick.list.length - PANEL_ROWS;
-    body.innerHTML = panelUpdate()
+    inPlace.put(body, panelUpdate()
       + `<div class="ptiles" role="tablist" aria-label="Show">`
       + tile("me", "me", "PRs waiting for you: their list here")
       + tile("reviewing", "", "The pass running now: its list here")
@@ -2392,7 +2390,7 @@ function renderPanel() {
         + (more > 0 ? `<a class="pmore" href="${panelAt(pick.more)}" title="All of them, on the dashboard">+${more} more</a>` : "")
         + "</div>" : "")
       + (pick.notes || []).map(t => `<div class="pnote">${esc(t)}</div>`).join("")
-      + (pick.reset ? `<div class="pnote"><button class="linkbtn" id="panelReset" title="Forget your order: the queue goes by its own rules again">Reset to automatic order</button></div>` : "");
+      + (pick.reset ? `<div class="pnote"><button class="linkbtn" id="panelReset" title="Forget your order: the queue goes by its own rules again">Reset to automatic order</button></div>` : ""));
     wireQueue(body);
     if ($("panelReset")) $("panelReset").onclick = () => resetQueue($("panelReset"));
     body.querySelectorAll("[data-tile]").forEach(b => b.onclick = () => { panelPick = b.dataset.tile; renderPanel(); });

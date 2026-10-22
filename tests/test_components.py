@@ -1204,6 +1204,92 @@ class Components(ReadOnly):
         self.addCleanup(lambda: page.js("api.post = realPost; load = realLoad; 0"))
         return page
 
+    def two_mine_cards(self, page):
+        """The dashboard on My PRs with two PRs of yours (setTwo(title2) draws them), the first with a failing required
+        check whose investigation is a 200-line log: the box that must keep its scroll through a redraw."""
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("""(() => { window.realLoad = load; load = () => 0;
+            const run = 'https://github.com/acme/api/actions/runs/7/job/8', one = state.myPrs[0];
+            const found = {verdict: 'The brand tests never ran', at: '2026-10-06T19:50:00Z',
+              details: Array.from({length: 200}, (_, i) => 'line ' + i + ' of the log').join('\\n')};
+            const ci = {state: 'red', running: 0, redAt: '2026-10-06T19:42:00Z',
+              failing: [{name: 'test', required: true, url: run, at: '2026-10-06T19:42:00Z', found}]};
+            const base = Object.assign({}, one, {ci, behindMain: null, current: true, queued: null, background: null,
+              startsByItself: false, conflict: null, rebase: null, follows: null, thread: null, ready: null, calls: [],
+              review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: []}});
+            window.card1 = () => document.getElementById('mine-' + base.repo + '-' + base.number); window.base = base;
+            window.setTwo = title2 => { state.myPrs = [base, Object.assign({}, base, {number: 999, title: title2, ci: null})];
+              tab = MINE_TAB; renderPrs(); return 0; };
+            return 0; })()""")
+        self.addCleanup(lambda: page.js("load = realLoad; 0"))
+
+    def test_a_redraw_keeps_an_unchanged_card_and_every_scroll_box(self):
+        """Bug, 2026-10-22: "I scroll and it changes the scroll instantly to other part of the view". Every redraw
+        wrote the whole card list again, so each scroll box in a card went back to its top. Now a redraw updates the
+        cards in place: a card whose data did not change is the same node, a box in a card keeps its scroll (inPlace,
+        ui/inplace/). Also inPlace.put alone: nodes with the same id are kept and moved."""
+        page = self.round_page()
+        page.js("tab = 'all', setBands([pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 4), pr('api', 3, 'me', 3)])")
+        page.js("window.keep = {card: document.getElementById('pr-api-1'), row: document.querySelector('#pr-api-1 .prow')}; 0")
+        self.assertTrue(page.js("!!keep.card && !!keep.row"))
+        newest = "pr('web', 9, 'ready', 0)"
+        self.assertEqual(page.js(f"setBands([{newest}, pr('api', 1, 'ready', 5), pr('web', 2, 'ready', 4), pr('api', 3, 'me', 3)]),"
+                                 " [document.getElementById('pr-api-1') === keep.card, document.querySelector('#pr-api-1 .prow') === keep.row,"
+                                 " document.querySelectorAll('#prs .card').length]"), [True, True, 4], "a card added above")
+        changed = "Object.assign(pr('web', 2, 'ready', 4), {reason: 'a new reason'})"
+        self.assertEqual(page.js(f"setBands([{newest}, pr('api', 1, 'ready', 5), {changed}, pr('api', 3, 'me', 3)]),"
+                                 " document.getElementById('pr-api-1') === keep.card"), True, "another card's reason changed")
+        self.assertEqual(page.js(f"setBands([{newest}, pr('api', 1, 'ready', 5), pr('web', 2, 'me', 4), pr('api', 3, 'me', 3)]),"
+                                 " [document.getElementById('pr-api-1') === keep.card, !!document.getElementById('pr-web-2')]"),
+                         [True, True], "another card moved band")
+        page.js("tab = MINE_TAB; 0")
+        self.two_mine_cards(page)
+        page.js(f"setTwo('Second'), {self.OPEN_ROW}('.minecard .cifound'), window.box = card1().querySelector('.cifound pre'),"
+                " window.mcard = card1(), window.mmove = card1().querySelector('.mmove[data-move]'),"
+                " box.closest('details').open = true, 0")
+        page.wait("card1().querySelector('.mmove[data-move]').textContent.trim().length > 0")
+        page.js("window.said = mmove.textContent, box.scrollTop = 120, 0")
+        self.assertEqual(page.js("box.scrollTop"), 120)
+        self.assertEqual(page.js("setTwo('Second changed'), [card1().querySelector('.cifound pre') === box,"
+                                 " box.scrollTop, card1() === mcard, box.closest('details').open,"
+                                 " card1().querySelector('.mmove[data-move]') === mmove, mmove.textContent === said,"
+                                 " document.getElementById('mine-' + base.repo + '-999').textContent.includes('Second changed')]"
+                                 ),
+                         [True, 120, True, True, True, True, True], "another PR changed: the log box keeps its place, the move its sentence")
+        page.js("window.mbox = document.createElement('div'); document.body.append(mbox);"
+                " inPlace.put(mbox, '<p id=\"a\">1</p><p id=\"b\">2</p>'), window.pa = mbox.children[0], window.pb = mbox.children[1], 0")
+        self.assertEqual(page.js("inPlace.put(mbox, '<p id=\"b\">2</p><p id=\"a\">1</p>'),"
+                                 " [mbox.children[0] === pb, mbox.children[1] === pa, mbox.textContent]"), [True, True, "21"])
+        page.js("mbox.remove(), 0")
+        self.assertEqual(page.errors(), [])
+
+    def test_a_changed_card_is_patched_and_keeps_its_scroll_box(self):
+        """Bug, 2026-10-22: a card that did change (its title) is patched, not written again: its node stays and the
+        log box inside keeps its scroll."""
+        page = self.dashboard()
+        self.two_mine_cards(page)
+        page.js(f"setTwo('Second'), {self.OPEN_ROW}('.minecard .cifound'), window.box = card1().querySelector('.cifound pre'),"
+                " window.mcard = card1(), box.closest('details').open = true, box.scrollTop = 120, 0")
+        self.assertEqual(page.js("state.myPrs[0].title = 'A new title', setTwo('Second'), [card1() === mcard,"
+                                 " mcard.textContent.includes('A new title'), card1().querySelector('.cifound pre') === box,"
+                                 " box.scrollTop]"), [True, True, True, 120])
+        self.assertEqual(page.errors(), [])
+
+    def test_the_panel_redraw_keeps_its_rows_and_its_question_scroll(self):
+        """Bug, 2026-10-22: the menu-bar panel drew its body again on every message: its question box went back to the
+        top. Its rows are the same nodes after a redraw and the question's body keeps its scroll."""
+        page = self.page("/panel", "!!state && document.querySelectorAll('#panelBody .ptile').length > 0")
+        page.js("panelPick = 'mine', renderPanel(), 0")
+        page.wait("document.querySelectorAll('#panelBody .pr').length > 0")
+        page.js("window.firstRow = document.querySelector('#panelBody .pr'), renderPanel(), 0")
+        self.assertTrue(page.js("document.querySelector('#panelBody .pr') === firstRow"), "a row kept through a redraw")
+        page.js("ask({title: 'Q', body: '<p>x</p>'.repeat(80), buttons: [{label: 'OK', value: 'ok'}]}), 0")
+        page.wait("!!document.querySelector('.pask .body')")
+        page.js("document.querySelector('.pask .body').scrollTop = 100, 0")
+        self.assertEqual(page.js("document.querySelector('.pask .body').scrollTop"), 100)
+        self.assertEqual(page.js("renderPanel(), renderPanel(), document.querySelector('.pask .body').scrollTop"), 100)
+        self.assertEqual(page.errors(), [])
+
     def test_next_walks_ready_then_your_turn_oldest_first_and_ends_with_nothing_left(self):
         """Item: "Next: one PR at a time, from a Next button on the lit card." The order: Ready for your approval,
         then Your turn, oldest first (no known time last), counted when the round starts. Before it, the first card

@@ -162,6 +162,13 @@ test('a base that is one WORK.md-only commit on main is pushed, said', () => {
   assert.deepEqual(w.said, ['  pushed the queue change (the build did not finish)'])
 })
 
+test("the tests runner's base, one dev/tests-work.md-only commit on main, is pushed too; the two files together are not", () => {
+  const w = repo({ changed: ['dev/tests-work.md'] })
+  assert.equal(saveQueue(w, 'base'), true)
+  assert.deepEqual(w.pushes, ['base'])
+  assert.equal(saveQueue(repo({ changed: ['WORK.md', 'dev/tests-work.md'] }), 'base'), false)
+})
+
 test('any other base is not pushed: main moved, more files, no parent, or the push failed', () => {
   for (const r of [repo({ main: 'main1' }), repo({ changed: ['WORK.md', 'app.py'] }), repo({ parent: '', main: '' }),
     repo({ pushed: false })]) {

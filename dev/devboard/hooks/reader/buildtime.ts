@@ -9,7 +9,7 @@ import type { Built } from './buildcosts.ts'
 import { minutesOf, queuesOf } from './expected.ts'
 
 // Each runner's usual build, minutes; null with no build to go by
-export type Usual = Record<QueueKey, number | null>
+export type Usual = Partial<Record<QueueKey, number | null>>
 
 // Each item of the three queues with how long builds like it take; the item being built with how long it ran
 export function timed(d: BoardData, usual: Usual, builds: Built[] = []) {

@@ -29,6 +29,7 @@ export type Cut = { at: number; words: string; faint: 'window' | 'week'; gate?: 
   undo?: true }
 // short: its words without when builds start to wait, for a card too narrow for both times; pause: your "pause here";
 // preview: the one under the pointer; undo: the pointer on a pause here's ‖ (a click takes it away)
+// A runner whose list was not handed in has no key (the board hands in every runner's)
 export type Cuts = Record<QueueKey, Cut[]>
 // room: what is left, M units, for an item that starts <start> minutes from now (the pause line climbs, the window's
 // and the week's end stay); gate: what it stops is a build's start (the gate), not a build midway (the window, the
@@ -44,8 +45,8 @@ type Turn = { lane: QueueKey; at: number; before: number; after: number; start: 
 // flight, and the turn it opens (an item's first build; the parts after it open none)
 type Spend = { start: number; units: number; building: boolean; turn?: Turn }
 
-const TURNS: QueueKey[] = ['queue', 'bugs', 'tools']   // the runners, in the order their turns are counted
-const NONE = (): Cuts => ({ queue: [], bugs: [], tools: [] })
+const TURNS: QueueKey[] = ['queue', 'bugs', 'testfix', 'tools']   // the runners, in the order their turns are counted
+const NONE = (lanes: QueueKey[]) => Object.fromEntries(lanes.map((l) => [l, []])) as unknown as Cuts
 
 // What an item still costs, M units: a waiting one its cost for each part left; the one being built what it still
 // spends (gateroom.ts), and the parts after it
@@ -147,16 +148,17 @@ const today = (at: number, now: number) =>
 // does not fit under it (the line where it is at that item's start), the week's over the first the week does not
 // reach; a line left out when a later one of these comes first or on the same item. None when everything fits, or
 // with no cost known
-export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | undefined): Cuts {
-  const found = NONE()
+export function cuts(lists: Partial<Record<QueueKey, QueueItem[]>>, u: Usage | null | undefined): Cuts {
+  const lanes = TURNS.filter((l) => lists[l])
+  const found = NONE(lanes)
   const turns: Turn[] = []
   const builds: Spend[] = []
-  const most = Math.max(...TURNS.map((l) => lists[l].length))
-  const clock: Record<QueueKey, number> = { queue: 0, bugs: 0, tools: 0 }   // when each runner's next item starts
+  const most = Math.max(...lanes.map((l) => lists[l]!.length))
+  const clock: Record<QueueKey, number> = { queue: 0, bugs: 0, testfix: 0, tools: 0 }   // when each runner's next item starts
   let sum = 0
   for (let at = 0; at < most; at++) {
-    for (const lane of TURNS) {
-      const i = lists[lane][at]
+    for (const lane of lanes) {
+      const i = lists[lane]![at]
       if (!i) continue
       const turn = { lane, at, before: sum, after: (sum += need(i)), start: clock[lane], cost: i.cost || 0, building: i.building, begun: 0 }
       turns.push(turn)
@@ -177,7 +179,7 @@ export function cuts(lists: Record<QueueKey, QueueItem[]>, u: Usage | null | und
       found[lane].push(limit.gate ? { ...line, gate: true, ...(short && short !== line.words ? { short } : {}) } : line)
     }
   }
-  for (const lane of TURNS) found[lane] = found[lane].filter((c, n, all) => !all.slice(n + 1).some((later) => later.at <= c.at))
+  for (const lane of lanes) found[lane] = found[lane].filter((c, n, all) => !all.slice(n + 1).some((later) => later.at <= c.at))
   return found
 }
 

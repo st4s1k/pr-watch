@@ -85,7 +85,7 @@ room the line leaves.
 Under it the RUNNERS card across the board, its title line ending with [ Pause ] [ Stop ]; stopped by you, [ Start ]
 (specs/stop-start.md; the maintainer, 2026-10-13: "put pause/stop in the top right corner vis-a-vis RUNNERS label").
 It holds two cards, one under the other, each as wide as it allows ("so one card contains two cards"): NOW, each
-runner's state (below), and SETTINGS, their session settings (below). Each In flight card (the runner's, the bug runner's, the Dev tools fold's) has its
+runner's state (below), and SETTINGS, their session settings (below). Each In flight card (the runner's, the bug runner's, the tests runner's, the Dev tools fold's) has its
 own [ Pause ] beside [ Watch ]: that runner only (`run-queue.sh pause <runner>`), [ Resume ] while you paused it, the
 card saying "‖ Paused by you since 21:04 · goes on where it stopped at Resume" (the maintainer, 2026-10-09: "I wish I
 could choose which runners to leave going overnight"). The tools card of a paused build stops its clock and says "paused · 22 min built"
@@ -154,7 +154,7 @@ state/tools-flight.json (`held`), so the count goes on from there. One block eac
    (`~/.claude/projects/<folder>/<sessionId>.jsonl`; `hooks/reader/firstask.ts`).
 6. **Queue**: the runner's queue as it works it, with size and kind, titled with its counts ("1 building · 29
    waiting"; 2026-10-07, "Queue, not Next up", accepted: "ok"): its first row the item being built (a spinner,
-   "building"), the rest numbered from 1; **Bugs** the same for the bug runner. How many items each shows
+   "building"), the rest numbered from 1; **Bugs** the same for the bug runner, and **Tests** for the tests runner's queue (below). How many items each shows
    (2026-10-09; the maintainer: "also want a dropdown selection of how many items per queue I see for regular build
    and bug build, but the tool build queue should occupy dev tools height + the same selector"): a dropdown in its
    title line before its ▲ ▼, "QUEUE  1 building · 29 waiting          4 ▾  [ ▲ ] [ ▼ ]": 4, 6, 8, 10, all; 4 at
@@ -291,7 +291,7 @@ card. The two top columns end at their own height: no card stretches to match th
 
 Every card folds (2026-10-09; the maintainer: "I don't want show/hide I want to be able to click the header of any
 card and collapse it"): a click on a card's title line, or the border over it, folds the card to that line; another
-opens it. In flight, Queue, Bugs in flight, Bugs, both Watch cards, the Dev tools' In flight, Queue and Done, Tests
+opens it. In flight, Queue, Bugs in flight, Bugs, Tests in flight, Tests, the three Watch cards, the Dev tools' In flight, Queue and Done, Tests
 job, Usage, Released, Waiting, Stuck, Errors, Notifications, Sessions, the log and the Dev tools fold: every card with
 a title line (the banners have none). A dim ▾ (open) or ▸ (folded) before the title says it folds (the maintainer,
 2026-10-13: "add an arrow before the cards title indicating that it's hidable"); the title line keeps its words, "▸
@@ -318,13 +318,13 @@ Each queue under its own In flight card (2026-10-09; the maintainer: "can you pu
 flight and bug queue under bug in flight", then "yes" to the mockup): wide, the left column is In flight, Queue, Bugs
 in flight, Bugs, each as wide as the column and as tall as what it shows; the side column stays Tests job, Usage,
 Released, and Released reaches further down now that the left column is taller. Watch stays under the two top
-columns. Narrow, one column: In flight (its Watch), Queue, Bugs in flight (its Watch), Bugs, then Tests job, Usage,
+columns. Narrow, one column: In flight (its Watch), Queue, Bugs in flight (its Watch), Bugs, Tests in flight (its Watch), Tests, then Tests job, Usage,
 Released and Waiting.
 
 One In flight view and one queue view for every lane (2026-10-09; the maintainer: "reuse the views for the inflight
 and queue for build, bugs and tools", "the stages can be configurable for that common in flight component, template
 design pattern or something like that"): a lane is its In flight card over its queue, as wide as each other; the
-main column is the runner's lane, then the bug runner's; the Dev tools fold is the tools'. Each lane is one
+main column is the runner's lane, then the bug runner's, then the tests runner's; the Dev tools fold is the tools'. Each lane is one
 definition (`hooks/lanes.ts`): its title, its stages (`hooks/stages.ts`: each its key, name, what it waits for, what
 it says once done, how its time reads, its share of the bar), its reader of what the card says now (its runner's
 state beside the title, why it stopped, what it says with nothing in flight), its edge, its Pause, its Watch and its
@@ -448,3 +448,19 @@ maintainer ⌘Clicks one in Ghostty and in IntelliJ's terminal once it is live.
   sentence check (no sentence over 25 words, `tests/sentences.ts`) on every state the board draws.
 - Works at 80 columns (above the prompt) and as a sidebar; checked by eye in a real session in both.
 - Done when the maintainer can answer "what is running now, and is anything stuck" from the pane alone.
+
+## The Tests lane (2026-10-22)
+
+The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
+runner to run in parallel, and not pile up", yes to the mockup. The tests runner (tmux `pr-watch-testfix`, README "The
+tests runner") has a lane of its own in the main column, under the Bugs lane and above the Dev tools fold: its In flight
+card, **Tests in flight**, over its queue, **Tests** (`hooks/lanes-tests.ts`; the stages are the build lane's, its
+stage keys `test-`). It is the bug runner's card in every way but its words: its state beside the title ("waiting for a
+test", "building", "stops after this test"), "No test queued. It looks at main every 5 min." with nothing to do,
+"No failing tests queued." in its queue, its own [ Pause ], [ Session ] and [ Watch ] (a Watch card, "WATCH · TESTS
+RUNNER"), a row in NOW ("tests runner") and a line of its own under Running now in /progress ("Fixes"). While the Mac is
+busy it says "Waiting: load 31 · starts under 20" (the runner's last line, "waiting: load 31", and the limit from
+`settings.testfix.load`, default 20). Its queue is read from `dev/tests-work.md` (main's, its build folder's, the items
+waiting in `inbox/tests/`), its runner block as the bug runner's (`reader/building.ts`'s `laneRunner`, tmux
+`pr-watch-testfix`, `STOP-testfix`, `.testfix-idle`, its lines "[testfix] "). The lane headings (Features, Bugs, Tests,
+Tools) are another item. SETTINGS has a "Tests runner" block as the others.

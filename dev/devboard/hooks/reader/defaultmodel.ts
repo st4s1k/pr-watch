@@ -19,7 +19,8 @@ import { asRecord, readJson, splitLines, type Entry, type Io } from './io.ts'
 
 const MODEL_ID = /^(?:[\w.-]+\.)?claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:-v\d+(?::\d+)?)?$/
 const LOOKED = 400                                   // the latest answers looked at, newest first
-const LANES: ['' | 'bugs' | 'tools', string][] = [['', 'runner'], ['bugs', 'bugs'], ['tools', 'tools']]
+const LANES: ['' | 'bugs' | 'testfix' | 'tools', string][] = [['', 'runner'], ['bugs', 'bugs'], ['testfix', 'testfix'],
+  ['tools', 'tools']]
 
 // A model id or alias in words; "" for none
 export function name(model: string) {
@@ -97,8 +98,8 @@ export async function defaults(io: Io, answers: string, set: Settings): Promise<
   const settings = asRecord(await readJson(io, dir + '/settings.json'))
   const all = hows(io, answers)
   const own = await ownModel(io, settings)
-  const model: Defaults = { '': '', bugs: '', tools: '' }
-  const effort: Defaults = { '': '', bugs: '', tools: '' }
+  const model: Defaults = { '': '', bugs: '', testfix: '', tools: '' }
+  const effort: Defaults = { '': '', bugs: '', testfix: '', tools: '' }
   for (const [key, lane] of LANES) {
     model[key] = name(await fromSessions(io, all, lane, 'model')) || name(own)
     const chosen = set[key]?.build.model || 'default'    // one hint a lane, from its build line

@@ -14,7 +14,7 @@
 // the maintainer's own sessions (only a "claude -p" whose pid a runner wrote in sessions/*.pid, and the runners' own
 // tmux sessions). Pure: the runner's world comes in as a StopWorld, the real one from commands.mjs (stopworld.mjs).
 import { isoSeconds } from '../../devboard/hooks/reader/clock.ts'
-import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, STOP, TESTS, TOOLS, WATCHDOG,
+import { BUGS, ERRORS, HEALTH, QUEUE, RESTART, RUNNERS, STOP, TESTFIX, TESTS, TOOLS, WATCHDOG,
   type ControlWorld } from './control.ts'
 import { keep, STOPPED_BY_YOU, type KeepWorld } from './keep.ts'
 import { stopsNow } from './waits.ts'
@@ -24,10 +24,10 @@ export const GONE = 10                              // seconds the runners' sess
 export const ENDING = 60                            // seconds Start waits for an end that runs
 
 // The loops the end waits for and ends, as the board names them
-export const LOOPS: [string, string][] = [[QUEUE, 'the runner'], [BUGS, 'the bug runner'], [TOOLS, 'the tools runner'],
-  [TESTS, 'the tests job'], [ERRORS, 'the errors loop'], [WATCHDOG, 'the watchdog']]
+export const LOOPS: [string, string][] = [[QUEUE, 'the runner'], [BUGS, 'the bug runner'], [TESTFIX, 'the tests runner'],
+  [TOOLS, 'the tools runner'], [TESTS, 'the tests job'], [ERRORS, 'the errors loop'], [WATCHDOG, 'the watchdog']]
 const LOCKS = [['.ship.lock', 'a push or release'], ['.tools-land.lock', 'a tools merge']]
-export const BUILDS = ['dev', 'bugs', 'fix', 'bugfix']   // work folders
+export const BUILDS = ['dev', 'bugs', 'testfix', 'fix', 'bugfix', 'testfix-fix']   // work folders
 export const TOOLS_TREE = 'tools'                         // the tools runner's item, a work folder too (toolsworld.mjs)
 
 export type StopWorld = ControlWorld & Pick<KeepWorld, 'keepWork'> & {
@@ -114,7 +114,7 @@ export function endAll(w: StopWorld) {
   for (const name of [...LOOPS.map(([n]) => n), HEALTH]) w.kill(name)
   endSessions(w)
   w.freeOrigin()
-  for (const mark of ['.queue-base', '.queue-base-bugs']) {   // its base: the inbox items applied to WORK.md
+  for (const mark of ['.queue-base', '.queue-base-bugs', '.queue-base-testfix']) {   // its base: the inbox items applied
     const base = w.read(mark).trim()
     if (base) w.saveQueue(base)
     w.remove(mark)

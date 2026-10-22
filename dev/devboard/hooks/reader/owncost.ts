@@ -26,6 +26,7 @@ export function ownCosts(d: BoardData, answered: Answered[], builds: Built[]) {
   const lanes: [Flight | null | undefined, ShareLane, number | null | undefined][] = [
     [d.flight, 'runner', d.building?.cost],
     [d.bugs?.flight, 'bugs', d.bugs?.building?.cost],
+    [d.testfix?.flight, 'testfix', d.testfix?.building?.cost],
     [tools?.by === 'hand' ? null : tools, 'tools', toolsBuildOf(d)?.cost],
   ]
   for (const [f, lane, running] of lanes) {

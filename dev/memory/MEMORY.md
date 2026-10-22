@@ -1,6 +1,6 @@
 - [Preview before visual builds](preview-before-visual-builds.md) — render quick mockups and open them before building a look change
 - [Autonomous queue work](autonomous-queue-work.md) — when told to do the queue, keep going without stopping to ask
-- [Machine load limits](machine-load-limits.md) — three builds at once (feature, bug, tools runner) and one full suite; suites and module runs TEST_JOBS=4
+- [Machine load limits](machine-load-limits.md) — four builds at once (feature, bug, tests, tools runner; the tests runner one test file, load guard 20) and one full suite; suites and module runs TEST_JOBS=4
 - [Usage conservative](usage-conservative.md) — pacing gate on, points live in state/gate.json (21 % on 2026-10-09; read the file, not this line); every number in %; short sessions
 - [Opus only](opus-only.md) — superseded for builds and PR Watch sessions by the model-effort tree (2026-10-15); history only
 - [Skills edited elsewhere](skills-edited-elsewhere.md) — other sessions edit installed skills; bring edits into the repo before builds

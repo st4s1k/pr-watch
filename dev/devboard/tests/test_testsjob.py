@@ -112,8 +112,8 @@ class TestsJob(Home):
                          + SAID[4:] + r"    FAIL test_x\.A\.test_a: AssertionError: 1 != 2\n")
         self.assertRegex(log, SAID + rf"  rerun failed too \(see {re.escape(self.suite_log())}\.rerun\)\n"
                          + SAID[4:] + r"    FAIL test_x\.A\.test_a: AssertionError: 1 != 3\n")
-        self.assertRegex(log, SAID + r"  tests v1\.2\.0: test_x\.A\.test_a: bugs place 1 of 1: ")
-        item = read(os.path.join(self.t, "inbox", "bugs", "01-bug-test_x-A-test_a.item"))
+        self.assertRegex(log, SAID + r"  tests v1\.2\.0: test_x\.A\.test_a: tests place 1 of 1: ")
+        item = read(os.path.join(self.t, "inbox", "tests", "01-bug-test_x-A-test_a.item"))
         self.assertIn("First error: AssertionError: 1 != 3.", item)                  # the rerun's
         job = self.job()
         self.assertEqual([job["lastDone"]["state"], job["failed"], job["queued"]], ["failed", ["test_x.A.test_a"], ["test_x.A.test_a"]])
@@ -122,10 +122,10 @@ class TestsJob(Home):
     def test_a_test_that_passes_alone_is_a_flake(self):
         self.outputs(FAILED)
         self.run_job()
-        self.assertRegex(self.log(), SAID + r"  rerun passed: flakes under load\n" + SAID[4:] + r"  flaky test_a: bugs place ")
+        self.assertRegex(self.log(), SAID + r"  rerun passed: flakes under load\n" + SAID[4:] + r"  flaky test_a: tests place ")
         self.assertRegex(read(os.path.join(self.t, "state", "flaky.log")),
                          rf"^\d{{4}}-\d\d-\d\d \d\d:\d\d {self.sha[:7]} test_x\.A\.test_a\n$")
-        self.assertTrue(os.path.exists(os.path.join(self.t, "inbox", "bugs", "01-flaky-test_a.item")))
+        self.assertTrue(os.path.exists(os.path.join(self.t, "inbox", "tests", "01-flaky-test_a.item")))
         self.assertEqual(self.job()["lastDone"]["state"], "passed")
 
     def test_a_later_release_runs_only_its_changed_files_tests_the_pictures_left_out(self):

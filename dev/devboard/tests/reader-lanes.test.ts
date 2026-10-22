@@ -5,7 +5,7 @@
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, Bugs, Usage } from '../hooks/model.ts'
-import { bugRunner, planned } from '../hooks/reader/building.ts'
+import { laneRunner, planned } from '../hooks/reader/building.ts'
 import { holds, lanes, notApplied, paused, stopped, tagged, TOOLS } from '../hooks/reader/lanes.ts'
 import { filesOf } from '../hooks/reader/paths.ts'
 import type { Proc } from '../hooks/reader/procs.ts'
@@ -85,7 +85,7 @@ test("a planned restart is each runner's own mark", async () => {
   expect(await planned(io, 'pr-watch-bugs')).toBe(true)
   expect(await planned(io, 'pr-watch-queue')).toBe(false)
   const { items, bugs } = split(LOG)
-  expect((await bugRunner(io, bugs, [FEATURE_LOOP], new Set(['9001']), [], items)).runner.state).toBe('restarting')
+  expect((await laneRunner(io, bugs, [FEATURE_LOOP], new Set(['9001']), [], items)).runner.state).toBe('restarting')
 })
 
 test('an inbox file not applied in the last day is read for the notifications', () => {
@@ -94,6 +94,7 @@ test('an inbox file not applied in the last day is read for the notifications', 
     at('06:00', '  not queued: 01-old.item: x', '2026-10-06'),               // more than a day ago
     at('10:00', '  not queued: 18-card-top.item: its first line starts with a number'),
     at('11:00', '[bugs]   not dropped: remove-x.txt: not found: X'),
+    at('11:30', '[testfix]   not queued: 03-t.item: no title'),
     at('11:00', '  flaky t: parked: named in flaky.log, not queued, until the in-place writes item'),
     at('11:00', '[bugs]   ' + failed),
     at('12:00', '[bugs]   ' + failed),
@@ -101,6 +102,7 @@ test('an inbox file not applied in the last day is read for the notifications', 
   expect(notApplied(log, NOW)).toEqual([
     { time: '2026-10-07 10:00', lane: '', text: 'not queued: 18-card-top.item: its first line starts with a number' },
     { time: '2026-10-07 11:00', lane: 'bugs', text: 'not dropped: remove-x.txt: not found: X' },
+    { time: '2026-10-07 11:30', lane: 'testfix', text: 'not queued: 03-t.item: no title' },   // the tests runner's own
     { time: '2026-10-07 11:00', lane: 'bugs', text: failed },                 // said at each look, told once
   ])
 })
@@ -118,17 +120,17 @@ test('the bug runner waits, builds, stops, is off or waits at the ship lock', as
   const io = fakeIo({ files: { [WORK_MD]: WORK } })
   const { items, bugs } = split(LOG)
   const tree = new Set(['9001', '9002'])
-  const state = async (table: Proc[], lines: string[]) => (await bugRunner(io, lines, table, tree, [], items)).runner.state
+  const state = async (table: Proc[], lines: string[]) => (await laneRunner(io, lines, table, tree, [], items)).runner.state
   expect(await state([FEATURE_LOOP, LOOP], bugs)).toBe('waiting')
   expect(await state([FEATURE_LOOP, LOOP, BUILD], [...bugs, ANOTHER])).toBe('building')
   expect(await state([FEATURE_LOOP], [...bugs, '2026-10-06 01:50 stopping: the build session did not finish'])).toBe('stopped')
   expect(await state([FEATURE_LOOP], [])).toBe('off')
   const lock = '2026-10-06 01:52   waits for the runner\'s queue change, then pushes the queue change'
   const idle = fakeIo({ files: { [WORK_MD]: WORK, [STATE + '/.bugs-idle']: '' } })   // left from its last look
-  expect((await bugRunner(idle, bugs, [FEATURE_LOOP, LOOP], tree, [], items)).runner.state).toBe('waiting')
-  const atLock = await bugRunner(idle, [...bugs, lock], [FEATURE_LOOP, LOOP], tree, [], items)
+  expect((await laneRunner(idle, bugs, [FEATURE_LOOP, LOOP], tree, [], items)).runner.state).toBe('waiting')
+  const atLock = await laneRunner(idle, [...bugs, lock], [FEATURE_LOOP, LOOP], tree, [], items)
   expect([atLock.runner.state, atLock.runner.waits?.holder]).toEqual(['running', "the runner's queue change"])   // not "waiting for a bug"
-  const b = await bugRunner(io, [...bugs, ANOTHER], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
+  const b = await laneRunner(io, [...bugs, ANOTHER], [FEATURE_LOOP, LOOP, BUILD], tree, [], items)
   expect(b.building?.item).toBe('Another bug.')
   const q = await queue(io, filesOf(io, { work: WORK_MD }), null, b.building!.item)
   expect(q.bugs.map((i) => [i.title, i.building])).toEqual([['Another bug', true], ['A bug', false]])   // the item being built first

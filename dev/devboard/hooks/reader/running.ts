@@ -102,11 +102,11 @@ function tools(t: Tools, byYou: boolean): string[] {
   return lane({ state: r?.state ?? '', stopped: r?.stopped, doing: now, count: t.queue.count, inbox: 0 }, byYou)
 }
 
-// Bugs: the bug runner
-function bugs(b: Bugs, d: BoardData): string[] {
+// Bugs: the bug runner; Test fixes: the tests runner, the same with its own words
+function bugs(b: Bugs, d: BoardData, noun = 'bug'): string[] {
   return lane({ state: b.runner.state, stopped: b.runner.stopped, paused: b.runner.paused, doing: doing(b.building, b.flight, b.waiting),
-    count: b.queue?.count ?? 0, inbox: (b.inbox || []).length, idle: 'waiting for a bug (it looks at main every 5 min)',
-    more: notApplied(d, 'bugs') }, !!d.stop)
+    count: b.queue?.count ?? 0, inbox: (b.inbox || []).length, idle: `waiting for a ${noun} (it looks at main every 5 min)`,
+    more: notApplied(d, noun === 'bug' ? 'bugs' : 'testfix') }, !!d.stop)
 }
 
 // A pause: by you until Resume, or by the health check until the network answers
@@ -141,6 +141,7 @@ export function running(d: BoardData): string[] {
     { label: 'Tests', lines: jobWords(d.tests_job) },
     { label: 'Tools', lines: d.tools ? tools(d.tools, !!d.stop) : [] },
     { label: 'Bugs', lines: d.bugs ? bugs(d.bugs, d) : [] },
+    { label: 'Fixes', lines: d.testfix ? bugs(d.testfix, d, 'test') : [] },   // the tests runner's
     { label: 'Errors', lines: cameBack(d) },
   ]
   return rows.flatMap(row)

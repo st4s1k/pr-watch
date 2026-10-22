@@ -1,14 +1,15 @@
 // The lanes the watchdog watches (the maintainer, 2026-10-08, on a rule limited to unsticking runners: "too narrow of
-// a rule"): the three runners, the tests job, the errors loop and the health loop, each with its tmux session and its
+// a rule"): the four runners, the tests job, the errors loop and the health loop, each with its tmux session and its
 // own lines in queue.log, as the dev board splits them (lanes.ts and testsjob.ts). One table for the watchdog
 // (runner/ts/watchdog.ts) and the board (doctors.ts).
 import type { BoardData } from '../model.ts'
 import { NOT_A_LANE } from './hang.ts'
-import { lanes as split, tagged } from './lanes.ts'
+import { lanes as split, tagged, TESTFIX as TESTFIX_TAG } from './lanes.ts'
 import { parse } from './testsjob.ts'
 
 export const QUEUE = 'pr-watch-queue'               // each lane's tmux session
 export const BUGS = 'pr-watch-bugs'
+export const TESTFIX = 'pr-watch-testfix'          // the tests runner (the tests job's own: TESTS)
 export const TOOLS = 'pr-watch-tools-runner'
 export const TESTS = 'pr-watch-tests'
 export const ERRORS = 'pr-watch-errors'
@@ -29,9 +30,9 @@ export type Lane = {
 }
 
 // The runners that pause on their own (the maintainer, 2026-10-09: "I wish I could choose which runners to leave going
-// overnight"): the feature runner, the bug runner, the tools runner; state/PAUSED pauses them all. Each pauses before
+// overnight"): the feature runner, the bug runner, the tests runner, the tools runner; state/PAUSED pauses them all. Each pauses before
 // an item too (pause here: pauseat.ts)
-export const RUNNER_PAUSES = ['queue', 'bugs', 'tools'] as const
+export const RUNNER_PAUSES = ['queue', 'bugs', 'testfix', 'tools'] as const
 // And the tests job (the maintainer, 2026-10-15: "I want to be able to pause the test job, full suite on each release,
 // I assume it may load the mac"): its suite ends at its Pause; state/PAUSED only holds its next one
 export const PAUSE_LANES = [...RUNNER_PAUSES, 'tests'] as const
@@ -46,6 +47,7 @@ export const leftToYou = (l: Lane, top: boolean, own: (lane: PauseLane) => boole
 export const LANES: Lane[] = [
   { key: 'runner', name: 'the runner', tmux: QUEUE, runner: true, pause: 'queue' },
   { key: 'bugs', name: 'the bug runner', tmux: BUGS, runner: true, pause: 'bugs' },
+  { key: 'testfix', name: 'the tests runner', tmux: TESTFIX, runner: true, pause: 'testfix' },
   { key: 'tools', name: 'the tools runner', tmux: TOOLS, runner: true, pause: 'tools' },
   { key: 'tests', name: 'the tests job', tmux: TESTS, runner: false, pause: 'tests' },
   { key: 'errors', name: 'the errors loop', tmux: ERRORS, runner: false },
@@ -62,6 +64,7 @@ export function laneLines(log: string[]): Record<string, string[]> {
   return {
     runner: items.filter((l) => !NOT_A_LANE.test(l)),   // not the watchdog's (its doctor's too), the groom's or the sweep's
     bugs,
+    testfix: tagged(log, TESTFIX_TAG),
     tools: tagged(log, '[tools] '),
     tests: log.filter((_, i) => job.has(i)),
     errors: tagged(log, 'errors: '),

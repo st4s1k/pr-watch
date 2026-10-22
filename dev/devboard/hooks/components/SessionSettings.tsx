@@ -22,7 +22,8 @@ type OnSet = (lane: Lane, part: Part, value?: string) => void
 type SessionSettingsProps = { data: BoardData; width: number; onSet: OnSet }
 
 const NAME: Record<Lane, [string, string]> = { '': ['Queue runner', 'builds · fixes · rebases · doctors · triage'],
-  bugs: ['Bug runner', 'builds · fixes · rebases'], tools: ['Tools runner', 'builds · fixes'] }
+  bugs: ['Bug runner', 'builds · fixes · rebases'], testfix: ['Tests runner', 'builds · fixes · rebases'],
+  tools: ['Tools runner', 'builds · fixes'] }
 // The table's columns: a line's name, model, effort, workflows, cloud; its width is their sum
 const COLS = { name: 9, model: 24, effort: 31, workflows: 10, cloud: 6 }
 const TABLE = COLS.name + COLS.model + COLS.effort + COLS.workflows + COLS.cloud

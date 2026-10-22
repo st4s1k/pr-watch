@@ -8,7 +8,7 @@ import { MAIN_LANES, TOOLS_LANE } from './lanes.ts'
 
 // The cards that fold, by their key on the board: each lane's In flight and its queue, each Watch card, the tools'
 // Done, then the rest. Every card with a title line is here (tests/folds.test.ts finds any left out)
-export const FOLDS = [...[...MAIN_LANES, TOOLS_LANE].flatMap((l) => [l.keys.card, l.queue.list]), 'watch-card', 'watch-card-bugs', 'done',
+export const FOLDS = [...[...MAIN_LANES, TOOLS_LANE].flatMap((l) => [l.keys.card, l.queue.list]), 'watch-card', 'watch-card-bugs', 'watch-card-testfix', 'done',
   'runners', 'now', 'settings', 'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools']
 // A fold inside a card, opened by a line of its own: Sessions' other Claude sessions on this Mac (its blue ›)
 export const AWAY = 'sessions-away'

@@ -206,7 +206,7 @@ export const rgb = (c: { r: number; g: number; b: number }) => (c.r << 16) | (c.
 
 // The board drawn on its own, as the pane draws it in the terminal: elements made by `h` (what every surface's table
 // makes), the pane's folds, what its buttons opened and its lists as `ui` says: `sessions`, `notify`, `errors` and
-// `tools` open those cards (folded at first), `folded` folds others; `log`, `watch` and `watchBugs` as their buttons
+// `tools` open those cards (folded at first), `folded` folds others; `log`, `watch`, `watchBugs` and `watchTests` as their buttons
 const make = (type: string) => (props: Record<string, unknown>) => {
   const { children, ...rest } = props
   return h(type, rest, children) as RenderElement
@@ -218,7 +218,7 @@ const NONE: BoardActions = { pause: () => {}, stop: () => {}, start: () => {}, s
 
 // What a test opens: Sessions (`away`: its other sessions on this Mac), Notifications, Errors and the Dev tools (folded at first), the log and each Watch card
 // (their buttons'); `folded`: the cards it folds
-type Opens = 'sessions' | 'away' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs'
+type Opens = 'sessions' | 'away' | 'notify' | 'errors' | 'tools' | 'log' | 'watch' | 'watchBugs' | 'watchTests'
 export type View = Partial<Record<Opens, boolean>> & Partial<Pick<BoardView, 'selected' | 'notes' | 'chart' | 'updated'>> & { tops?: Partial<BoardView['tops']> }
   & { picks?: Partial<Picks>; open?: string; pictures?: boolean; onOpen?: Dropdowns['onOpen']; folded?: string[] }   // `pictures`: drawn in a terminal that draws them (Ghostty)
 // `list`: the open dropdown's, as its face drew it
@@ -227,8 +227,8 @@ export type Drawn = { tree: Node; moving: Moving[]; list: OpenList | null; pulsi
 export function drawBoard(d: BoardData | null, cols: number, ui: View = {}, problem = '', palette: Palette = PALETTES.dark): Drawn {
   const moving: Moving[] = []
   const view: BoardView = {
-    toggles: { log: !!ui.log, watch: !!ui.watch, watchBugs: !!ui.watchBugs },
-    tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
+    toggles: { log: !!ui.log, watch: !!ui.watch, watchBugs: !!ui.watchBugs, watchTests: !!ui.watchTests },
+    tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0, ...ui.tops }, selected: ui.selected || null, picks: { ...FIRST_PICKS, ...ui.picks }, notes: ui.notes || [],
     chart: ui.chart || 'week', updated: ui.updated,
   }
   const dropdowns: Dropdowns = { open: ui.open || null, onOpen: ui.onOpen || (() => {}), list: null, room: cols }

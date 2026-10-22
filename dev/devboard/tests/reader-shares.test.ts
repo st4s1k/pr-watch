@@ -71,7 +71,7 @@ test('the shares from fixed transcripts: its agents counted, the week before not
   expect(first.shares).toBeNull()                                    // a few parts a read: not every session read yet
   let read = first
   for (let n = 0; n < 4 && !read.shares; n++) read = await shares(io, f)
-  expect(read.shares).toEqual({ runner: 1.5, bugs: 0.6, tools: 0.2, others: 0.4 })
+  expect(read.shares).toEqual({ runner: 1.5, bugs: 0.6, testfix: 0, tools: 0.2, others: 0.4 })
   expect(read.answered).toEqual([{ lane: 'runner', result: 'READY fff9999 A feature.', units: 2 },
     { lane: 'bugs', result: 'READY abc1234 A bug.', units: 0.5 }])  // a build's own cost: all of it, the week before too
   expect(tails(io, 'sOld')).toBe(0)

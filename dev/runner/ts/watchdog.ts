@@ -86,7 +86,7 @@ async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
   if (cure.how === 'again') mark(w, l, k.lines, r.n)
   if (cure.how !== 'done') return true
   const busy = w.has(CUT)
-  if (!busy) w.start(CUT, `LANE=${l.key === 'bugs' ? 'bugs' : ''} ${w.t}/run-queue.sh release`)   // its line in its lane's
+  if (!busy) w.start(CUT, `LANE=${['bugs', 'testfix'].includes(l.key) ? l.key : ''} ${w.t}/run-queue.sh release`)   // its line in its lane's
   w.say(`watchdog: ${l.name} ${what}: ${after(cure, busy ? 'a cut runs already' : 'cut again')}`)
   return true
 }

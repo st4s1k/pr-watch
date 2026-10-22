@@ -122,13 +122,15 @@ export function itemState(text: string, list: string): string {
   return item ? `${item}\n${next ?? ''}` : ''
 }
 
+const QUEUE_FILES = ['WORK.md', 'dev/tests-work.md']   // the files a queue commit changes: the lists' (the tests runner's own)
+
 // Stop's end must not lose the inbox items applied in a killed build's base: that base pushed when it is one
-// WORK.md-only commit on main. True when it was
+// WORK.md-only (or dev/tests-work.md-only) commit on main. True when it was
 export function saveQueue(w: SaveWorld, base: string): boolean {
   w.fetch()
   const parent = w.parentOf(base)
   if (!parent || parent !== w.mainHead()) return false
-  if (w.changedIn(base).join('\n') !== 'WORK.md' || !w.pushMain(base)) return false
+  if (!QUEUE_FILES.includes(w.changedIn(base).join('\n')) || !w.pushMain(base)) return false
   w.say('  pushed the queue change (the build did not finish)')
   return true
 }

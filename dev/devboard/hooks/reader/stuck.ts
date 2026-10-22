@@ -70,6 +70,14 @@ export function stuck(d: BoardData): StuckRow[] {
     const n = d.bugs.queue.count
     rows.push(row('bugs-off', 'warning', n + ' bug' + (n !== 1 ? 's' : '') + ' wait: the bug runner is not running'))
   }
+  const t = d.testfix?.runner
+  if (t?.stopped) {                                  // the tests runner: the same
+    const s = t.stopped
+    rows.push(row(`testfix-stopped:${s.time}:${s.item}`, 'error', 'tests runner stopped: ' + (s.why || 'see the log'), s.time || ''))
+  } else if (t?.state === 'off' && !d.stop && d.testfix?.queue?.count) {
+    const n = d.testfix.queue.count
+    rows.push(row('testfix-off', 'warning', n + ' failing test' + (n !== 1 ? 's' : '') + ' wait: the tests runner is not running'))
+  }
   const w = d.watchdog
   for (const l of w.full ?? []) {                    // a lane out of doctors: red only while it is stopped or stuck
     rows.push(row(`doctors:${l.lane}:${l.free}`, l.down ? 'error' : 'warning',

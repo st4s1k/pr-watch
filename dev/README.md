@@ -4,8 +4,8 @@ Tools for building pr-watch, in the repo's `dev/` folder, used from a Claude ses
 part of the product: the app never ships them. The maintainer, 2026-10-13: "I want to be able to continue development
 from any github host or machine, so pr-watch-tools has to become part of the repo". Every folder they use comes from
 where the clone is (`runner/paths.py`, `runner/ts/world.mjs`): the tools root is the clone's `dev/`, and each work
-folder is `work(<name>)`, together in `../pr-watch-work/` beside the clone (dev, bugs, fix, bugfix, park, park-bugs,
-queue, queue-bugs, release, ship, test, tools; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
+folder is `work(<name>)`, together in `../pr-watch-work/` beside the clone (dev, bugs, testfix, fix, bugfix, testfix-fix,
+park, park-bugs, park-testfix, queue, queue-bugs, queue-testfix, release, ship, test, tools; the maintainer: "yes group them"), unless `PR_WATCH_WORK` names
 another place. `setup.sh` keeps them really in `pr-watch-work.noindex` (Spotlight skips that name; the maintainer,
 2026-10-19: "yes") with `pr-watch-work` a link to it; both paths name the same folders.
 
@@ -471,7 +471,8 @@ finishes. queue.log says once "holds: API-4817 waits for the Mac since 13:17", t
 runner rows say "holds: ..." and the watchdog counts no hold as stuck. The tests job's running suite is stopped (its process
 group gets TERM, KILL after 10 s; the same TERM when the job itself ends), ends as "yielded" (no bug items, no tested tag) and runs again once no one waits; a
 builder's module run is left alone (tests/run.sh holds by itself). A PR Watch without the word counts as no wait, said once.
-A real failure gets one short fix session. `run-queue.sh stop` stops the three runners after their current items;
+A real failure gets one short fix session. `run-queue.sh stop` stops the four runners after their current items
+(`stop-bugs`, `stop-testfix`, `stop-tools`: that one only);
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
 not run stays as it is, one you stopped after its item stays stopped; the watchdog at once, and the tests job if it is gone); `start-tests` starts the tests job (the board's Start on its card); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
@@ -485,6 +486,33 @@ While `state/api-key.on` exists, the runners' sessions run on the Console API cr
 "yes, queue the fallback"), the first session that is refused takes the file off, queue.log says once "API credit used
 up: back on the subscription", pr-watch-dev is told the same line, and that session goes on at once on the
 subscription: nothing is parked or stopped. The NOW card's title line says which one the runners are on.
+
+## The tests runner (2026-10-22)
+
+The maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
+runner to run in parallel, and not pile up". The tests job's failing tests no longer queue as bug items in WORK.md's
+Bugs: they go to the tests runner's own queue, `dev/tests-work.md` (one list, "## Queue (in order)", items as in
+WORK.md; `queue-add.py --lane tests` puts one in `inbox/tests/`, said as "tests place N of M"). The fourth runner
+(tmux `pr-watch-testfix`, `LANE=testfix`, "the tests runner") is the bug runner's loop on that list (`runner/ts/buildloop.ts`,
+the same machinery): its own folders `testfix`, `testfix-fix`, `queue-testfix`, `park-testfix` in `../pr-watch-work/`,
+`STOP-testfix`, `.shipped-testfix`, `.queue-base-testfix`, `PAUSED-testfix`, its lines in queue.log start "[testfix] ", and an
+empty queue waits ("no tests queued: waiting for one"), never stops. It has its own model and effort row, Pause and
+Watch on the board ("Tests in flight" over "Tests"), its own watchdog lane and Stop (`stop-testfix`). It builds in
+parallel with the feature, bug and tools runners: four builds at once, one full suite (DECISIONS.md).
+
+Its sessions run only the failing test's file, `TEST_JOBS=4 nice -n 10 tests/run.sh <module>`, never the full suite and
+never a whole other module (the full suite is the tests job's). Before it starts an item it waits while this Mac's load
+average is over its limit (`runner/ts/loadwait.ts`; the setting `testfix.load` in `state/sessions.json`, a whole number
+from 1 to 200, default 20, `settings.py testfix --load`), a minute at a time, saying "waiting: load 31" once in
+queue.log and on its card. An item it ships leaves `dev/tests-work.md` through `ship.py --remove` (which looks in
+WORK.md first, then in that file); one it parks goes under WORK.md's Waiting for the maintainer (`park.py` takes it out of
+that file). At its first start, `runner/tests-move.py` moves the tests job's items already in the Bugs ("<test> fails on
+vX", "Found by the tests job"; "<test> passes every time." with "Flaky:") to the tests queue, once (remove + add; the
+mark is `state/.tests-moved`); a real bug stays in the Bugs. Nothing is queued twice: `queueBugs`' dedupe reads WORK.md,
+the tests file and all the inboxes. Its items stay "S · bug" (the groom ranks by kind). Live at the runners' restart;
+`setup.sh` makes its four folders. Tests: `runner/ts/tests/loadwait.test.mjs`, `buildloop.test.mjs`, `control.test.mjs`,
+`bugitems.test.mjs`; `devboard/tests/test_queueadd_lane.py`, `test_testsmove.py`, `test_park_tests.py`, `testslane.test.ts`,
+`reader-testfix.test.ts`.
 
 ## Stop and Start (2026-10-07)
 

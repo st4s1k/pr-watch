@@ -41,7 +41,7 @@ export function toasts(d: BoardData): Toast[] {
   // An inbox file not applied, never silent (2026-10-07: an item failed at the apply and the queue lost one), its
   // reason whole
   for (const n of d.not_applied || []) {
-    out.push({ key: 'not-queued:' + n.time + ':' + n.text, text: (n.lane === 'bugs' ? 'Bugs inbox: ' : 'Inbox: ') + n.text })
+    out.push({ key: 'not-queued:' + n.time + ':' + n.text, text: ({ bugs: 'Bugs inbox: ', testfix: 'Tests inbox: ' }[n.lane] ?? 'Inbox: ') + n.text })
   }
   for (const x of d.stuck || []) {                  // a lane out of doctors only when it is down: amber is no alarm
     if (/^(stopped|bugs-stopped|failed):/.test(x.key) || (x.key.startsWith('doctors:') && x.tone !== 'error')) continue

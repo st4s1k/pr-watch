@@ -13,7 +13,7 @@ const NOW = new Date(2026, 9, 15, 2, 0)
 const record = (pid: number, cwd: string, status: string, minutes: number, name = 'pr-watch-' + pid) =>
   JSON.stringify({ pid, sessionId: 's' + pid, cwd, name, kind: 'interactive', status, startedAt: NOW.getTime() - minutes * 60000 })
 const proc = (pid: number, command = 'claude', secs = 86400): Proc => ({ pid: String(pid), ppid: '1', secs, command })
-const NONE = { bugs: new Set<string>(), tools: new Set<string>() }
+const NONE = { bugs: new Set<string>(), testfix: new Set<string>(), tools: new Set<string>() }
 
 const files = (dir: string) => ({
   [dir + '/500.json']: record(500, REPO, 'busy', 30, 'pr-watch-dev'),

@@ -6,8 +6,8 @@
 #   dev/setup.sh <part>...    only those
 # work    the work folders, together in pr-watch-work.noindex beside the clone (Spotlight skips a name ending in
 #         .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a
-#         worktree of this clone at origin/main: dev, bugs, fix, bugfix, park, park-bugs, queue, queue-bugs, release,
-#         ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
+#         worktree of this clone at origin/main: dev, bugs, testfix, fix, bugfix, testfix-fix, park, park-bugs,
+#         park-testfix, queue, queue-bugs, queue-testfix, release, ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
 # state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json, .test-later) where it has none. A
 #         Mac whose runner never ran also gets STOPPED: its runner waits for Start on the dev board, since another Mac
 #         may run the queue now and the two take no turns yet.
@@ -27,7 +27,7 @@ set -u
 T=$(cd "$(dirname "$0")" && pwd -P)      # the tools root: the clone's dev/
 REPO=$(dirname "$T")                     # the clone
 WORK=${PR_WATCH_WORK:-$(dirname "$REPO")/pr-watch-work}   # the link; the folders are really in $WORK.noindex
-FOLDERS="dev bugs fix bugfix park park-bugs queue queue-bugs release ship test"
+FOLDERS="dev bugs testfix fix bugfix testfix-fix park park-bugs park-testfix queue queue-bugs queue-testfix release ship test"
 AGENT=local.pr-watch-runner
 PLIST="$HOME/Library/LaunchAgents/$AGENT.plist"
 PARTS="work state agent board hooks memory githooks rust mirror check"

@@ -3977,6 +3977,10 @@ shipped is in `CHANGELOG.md`.
   Comments-only card in Author's turn with nothing owed, a PR held by the daily limit still waiting the next morning,
   and comments lost during a pass (a teammate's PR, 2026-10-22). The maintainer, 2026-10-22: "yes" to each of its
   three questions.
+  Then (2026-10-22) the Queued band sits after Reviewing now and before Author's turn: Reviewing now, the band that
+  can need your answer, stays in one place whatever the queue's length, and the queue reads top-down (running, next,
+  2nd). Why: in flow order (Queued first) Reviewing now slid 383 px down with 2 queued and 520 px with 6
+  (`dev/mockups/review-bands/queued-place.png`). The maintainer, 2026-10-22: "ok" to B.
 - **Two optional extras: ticket-workflow (one source, a local TEAM.md updates never touch) and the ticket board (code in
   plugins/ticketboard, a Claude Code plugin; PR Watch never depends on it) (2026-10-22).** Setup › Extras has two
   switches, off by default, between the review skills and "Show waiting PRs". The skill is `skills/ticket-workflow`, the

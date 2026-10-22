@@ -4,7 +4,7 @@
 # feature and bug runners.
 #   tools-runner.sh loop      the loop: run-queue.sh start starts it; stop-tools (or stop) ends it after its item
 # Per item: the same waits as the others (STOP-tools, Pause, the health check, the usage gate); the tools' inbox
-# (inbox/tools/) put in work.md and work.md put in order (groom.py), pushed to main alone; its first item (dev/work.md
+# (inbox/tools/) put in work.md and work.md put in order (groom), pushed to main alone; its first item (dev/work.md
 # on main, as GitHub has it) built by one session (runner/prompt-tools.md, the lane's settings) in a fresh worktree of
 # the pr-watch repo at main (../pr-watch-work/tools, on branch tools/<slug>, the board's types copied in); then the
 # runner's own check (devboard/check.sh, never the session's word), rebased on a main that moved, the item under

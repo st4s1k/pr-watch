@@ -1,0 +1,50 @@
+// run-queue.sh endsession <pid> <session id> [<pid> <session id> ...]: the dev board's End and Clean up on its Sessions
+// card (devboard hooks/sessionsio.ts); each pid ended only while it is still that session (runner/ts/endsession.ts)
+import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { CLAUDE, seconds, statusOf, still, USAGE } from '../endsession.ts'
+
+const configDir = () => process.env.CLAUDE_CONFIG_DIR || join(process.env.HOME || homedir(), '.claude')
+
+// The session record of <pid>, {} when none or half-written
+function record(pid) {
+  try {
+    const r = JSON.parse(readFileSync(join(configDir(), 'sessions', `${pid}.json`), 'utf8'))
+    return r && typeof r === 'object' && !Array.isArray(r) ? r : {}
+  } catch {
+    return {}
+  }
+}
+
+// How long the claude process <pid> has run, in seconds; null when no claude runs by that pid
+function claudeFor(pid) {
+  const out = (spawnSync('ps', ['-o', 'etime=,command=', '-p', pid], { encoding: 'utf8' }).stdout ?? '').trim()
+  const at = out.indexOf(' ')
+  const [etime, command] = at < 0 ? [out, ''] : [out.slice(0, at), out.slice(at + 1)]
+  return CLAUDE.test(command.trim()) ? seconds(etime) : null
+}
+
+// One line for <pid>: ended, gone or failed
+function end(pid, sid) {
+  if (!still(record(pid), sid, claudeFor(pid), Date.now() / 1000)) return 'gone ' + pid
+  try {
+    if (!/^\s*[+-]?\d+\s*$/.test(pid)) throw new Error(`invalid literal for int() with base 10: '${pid}'`)
+    process.kill(Number(pid), 'SIGTERM')
+  } catch (error) {
+    return `failed ${pid}: ${error.message}`
+  }
+  return 'ended ' + pid
+}
+
+export function main(args) {
+  if (!args.length || args.length % 2) {
+    console.error(USAGE)
+    return 2
+  }
+  const lines = []
+  for (let i = 0; i < args.length; i += 2) lines.push(end(args[i], args[i + 1]))
+  console.log(lines.join('\n'))
+  return statusOf(lines)
+}

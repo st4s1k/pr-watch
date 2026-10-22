@@ -1,5 +1,5 @@
 // Each In flight card's own cost: what its build session cost on its own, the same figure queue.log prints for
-// that session (usage.py --session, by its session id). A build that runs: its session's cost so far (cost.ts, by its pid); one
+// that session (run-queue.sh usage --session, by its session id). A build that runs: its session's cost so far (cost.ts, by its pid); one
 // that answered: the READY with its commit, else with its title (shares.ts); a tools item has no commit and the tools
 // runner builds one at a time: its newest READY; none for a tools item built by hand. And what a build like it usually
 // costs on its own (expected.ts). Pure, no $.

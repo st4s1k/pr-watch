@@ -1,7 +1,7 @@
 // The usage gate's room (the maintainer, 2026-10-13: "how about hysteresis, in devboard and pr watch?", then "yes" to
 // room for the next build rather than a fixed band): a build starts only when the week used, what the builds running
 // still spend and its own cost fit under the pause line. The board's pause line (forecast.ts) and the runners' gate
-// (usage.py --gate --cost --running, its figures from gateRoom below) both go by it, so they never differ. Pure, no $.
+// (usage --gate --cost --running, its figures from gateRoom below) both go by it, so they never differ. Pure, no $.
 import type { QueueKey } from './lists.ts'
 import type { BoardData, QueueItem } from './model.ts'
 import { queuesOf } from './reader/expected.ts'
@@ -17,7 +17,7 @@ export const inFlight = (lanes: { items?: QueueItem[] }[]) =>
   lanes.flatMap((l) => (l.items || []).filter((i) => i.building)).reduce((sum, i) => sum + stillSpends(i), 0)
 
 // A build fits: the use before it (the builds running included) plus its cost at or under the room left under the
-// pause line; any one unit for all three. usage.py's gate() says the same for the runners
+// pause line; any one unit for all three. usage.ts's gate() says the same for the runners
 export const fits = (before: number, cost: number, room: number) => before + cost <= room
 
 // A runner's claim on room: the item its gate let go, its cost (M units) and when (ISO). Between the gate and its
@@ -27,7 +27,7 @@ export type Claim = { title: string; cost: number; at: string }
 export type Claims = Partial<Record<QueueKey, Claim>>
 const CLAIM_MS = 60 * 60000
 
-// What a runner hands usage.py --gate before its next build, in % of the week: that build's cost (its item's figure,
+// What a runner hands usage --gate before its next build, in % of the week: that build's cost (its item's figure,
 // reader/expected.ts: its size and kind, else its size; one part of an item built in parts) and what the builds
 // running in the other runners still spend, their claims too; and the claim it leaves when the gate lets it go. No
 // figures when the week's unit is not known: the gate looks at the week alone

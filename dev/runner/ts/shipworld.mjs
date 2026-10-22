@@ -1,6 +1,6 @@
 // The shipping's world (runner/ts/ship.ts, syntax.ts, docs.ts, push.ts, release.ts, rebase.ts, park.ts), read and
 // written for real: git in ../pr-watch and its worktrees (the fix folder, ../pr-watch-work/ship, ../pr-watch-work/release, the
-// park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, park.py,
+// park folder) with the merge drivers, rebase-resolve.sh, the parsers, tests/run.sh test_docs, parkitem.mjs,
 // bin/release.sh, the ship lock, a Claude session in ../pr-watch. Its folders: world.mjs's folders().
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -10,20 +10,21 @@ import { newestRelease } from '../../devboard/hooks/reader/text.ts'
 import { hold, noteOf } from './hold.ts'
 import { lockWorld } from './lockworld.mjs'
 import { macWaits } from './macworld.mjs'
+import { parkItem } from './parkitem.mjs'
 import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
 import { sleep } from './waitsworld.mjs'
-import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, python, quietGit, runInto, runTests,
+import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, quietGit, runInto, runTests,
   sayer } from './world.mjs'
 
 // The merge drivers a replay and a park pick with: the two runners' WORK.md lists, CHANGELOG.md and the test ratchet
 // merge by themselves, docs pictures keep main's (runner/changelog.attributes)
 const drivers = (t) => ['-c', `core.attributesFile=${t}/runner/changelog.attributes`,
-  '-c', `merge.changelog.driver=${t}/runner/changelog-merge.py %O %A %B`, '-c', 'merge.keepmain.driver=true',
-  '-c', `merge.workmd.driver=${t}/runner/workmd-merge.py %O %A %B`,
-  '-c', `merge.ratchet.driver=${t}/runner/ratchet-merge.py %O %A %B`]
+  '-c', `merge.changelog.driver=${t}/run-queue.sh changelog-merge %O %A %B`, '-c', 'merge.keepmain.driver=true',
+  '-c', `merge.workmd.driver=${t}/run-queue.sh workmd-merge %O %A %B`,
+  '-c', `merge.ratchet.driver=${t}/run-queue.sh ratchet-merge %O %A %B`]
 
 // The ShipWorld of runner/ts/ship.ts; <end>: the file the ship beside the next build reads the answer from ('': none). A session that
 // started (after its waits) writes its answer file's path there, so node failing after does not run it again
@@ -123,13 +124,8 @@ export function shipWorld(f, end = '') {
       git(park, 'cherry-pick', '--abort')
       return false
     },
-    parkItem: (subject, why, build, anyway) => {
-      const ran = python(join(f.t, 'runner', 'park.py'), join(park, 'WORK.md'), subject, why, build, join(f.t, 'parked'),
-        ...(anyway ? ['--anyway'] : []))
-      if (!ran.ok) return null
-      const [name = '', slug = ''] = ran.out.split('\t')
-      return { name, slug }
-    },
+    parkItem: (subject, why, build, anyway) =>
+      parkItem(join(park, 'WORK.md'), subject, why, build, join(f.t, 'parked'), anyway),
     markParked: (slug, sha) => {
       git(f.repo, 'update-ref', `refs/parked/${slug}`, sha)
     },

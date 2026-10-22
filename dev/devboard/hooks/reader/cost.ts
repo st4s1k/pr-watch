@@ -1,5 +1,5 @@
-// What a runner session cost so far, in M units, from its own logs: each reply's tokens weighed as usage/usage.py's
-// units() weighs them (output 5, input 1, cache write 1.25 for 5 min or 2 for 1 h, cache read 0.1; Sonnet 0.6 of
+// What a runner session cost so far, in M units, from its own logs: each reply's tokens weighed by units() below
+// (usage/usage.ts weighs with it too) (output 5, input 1, cache write 1.25 for 5 min or 2 for 1 h, cache read 0.1; Sonnet 0.6 of
 // Opus, Haiku 0.2), each reply once. A log is read on from where the last read stopped (its place, its sum and its
 // last reply keys kept in state/.progress-cost-places.json), a part at a time: a log grows while its session runs,
 // and may be past what one read takes. Given a moment, the replies from it on are summed apart too (`week`: the

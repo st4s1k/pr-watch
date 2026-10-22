@@ -40,7 +40,7 @@ export function lastAt(lines: string[]) {
 export const newest = (...at: (Date | null | undefined)[]) =>
   at.reduce<Date | null>((a, b) => (b && (!a || b > a) ? b : a), null)
 
-// A session's newest step, as live.py writes its steps (<answer>.live: "15:54 run    devboard/check.sh"): that time
+// A session's newest step, as live writes its steps (<answer>.live: "15:54 run    devboard/check.sh"): that time
 // today, or yesterday when it is over 5 min later than <now> (a step written while the read ran is today's); null when
 // it has none
 export function lastStep(steps: string[], now: Date): Date | null {
@@ -53,7 +53,7 @@ export function lastStep(steps: string[], now: Date): Date | null {
   return null
 }
 
-// Each session's newest step in a lane, by its label (live.py's: build, fix, rebase, triage). A build that reviews
+// Each session's newest step in a lane, by its label (live's: build, fix, rebase, triage). A build that reviews
 // its diff, a new step every minute, is no hang, though its lane writes no line (three false alarms on 2026-10-08)
 export type Steps = Map<string, Date | null>
 

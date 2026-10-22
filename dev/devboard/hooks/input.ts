@@ -47,7 +47,7 @@ export function setGateMode($: EngineInterface, mode: string) {
   if (board.data?.usage && isMode(mode) && mode !== was.mode) setGate($, { ...was, mode })
 }
 
-// One write at a time, the latest last, whole (a temp file, then a rename). A read of progress.py that began before
+// One write at a time, the latest last, whole (a temp file, then a rename). A read of run-queue.sh progress that began before
 // the last write landed never puts the older gate back (gate.ts afterRead)
 async function writeGate($: EngineInterface) {
   if (gate.writing) return gate.writing                // the write after it takes the latest

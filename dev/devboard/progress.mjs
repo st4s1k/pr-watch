@@ -1,5 +1,5 @@
 // /progress outside the board: the same read (hooks/reader/), by node, for what is no Claude Code session (the
-// progress skill through board/progress.py, a check by hand):
+// progress skill through run-queue.sh progress, a check by hand):
 //   node progress.mjs [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--work PATH] [--gate PATH]
 // Prints /progress's lines, or with --json what the board draws. Remembers the time of this look in
 // state/.progress-seen; --peek leaves it as it was. --tests-job, --log, --work and --gate read other files.

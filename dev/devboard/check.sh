@@ -1,8 +1,9 @@
 #!/bin/bash
 # check.sh [--no-update] [tests] [types] [plugin] [readers] [runner] [strings]: the dev board's checks in one, all six unless
 # some are named: its tests (claude plugin test), the type check (tsc -p devboard --noEmit: TypeScript 7, the native
-# compiler; the .ts parts in runner/ts/ too), the plugin check (claude plugin validate), the Python and bash parts'
-# tests (readers: Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
+# compiler; the .ts parts in runner/ts/, usage/, hooks/ and pictures/ too), the plugin check (claude plugin validate),
+# the Python left (readers: no .py under dev/ but the kept ones of specs/ts-kept.txt, DECISIONS "The dev side is
+# TypeScript", then their tests, Python's unittest, tests/test_*.py) and the runner's parts in TypeScript (runner: node --test,
 # runner/ts/tests/*.test.mjs; the plugin's tests cannot import from outside devboard/) and the personal and company
 # strings check PR Watch's tests run (strings: tests/strings.sh, also run by the commit hook).
 # Before the checks, once a day and only when online, tsc is updated to TypeScript's latest release (npm install -g
@@ -34,6 +35,18 @@ update_tsc() {                      # at most once a day; offline or a failed in
   mkdir -p "$(dirname "$MARK")" && touch "$MARK"
 }
 
+python_left() {                     # no .py under dev/ (files git sees) but the kept ones; then their tests
+  local extra
+  extra=$(git -C "$T" ls-files --cached --others --exclude-standard --full-name -- '*.py' \
+    | while IFS= read -r p; do [ -e "$T/../$p" ] && echo "$p"; done | grep -vxF -f "$T/specs/ts-kept.txt")
+  if [ -n "$extra" ]; then
+    echo "new Python in dev/: write it in TypeScript (DECISIONS: the dev side is TypeScript; the kept ones: specs/ts-kept.txt):"
+    printf '%s\n' "$extra"
+    return 1
+  fi
+  /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py'
+}
+
 run_check() {                       # run_check <name> <command...>: its output kept, its end shown when it fails
   local name=$1 out rc; shift
   out=$("$@" 2>&1); rc=$?
@@ -56,7 +69,7 @@ for a in "$@"; do
   case "$a" in
     --no-update) update="" ;;
     tests|types|plugin|readers|runner|strings) picked+=("$a") ;;
-    *) sed -n '2,16p' "$0"; exit 2 ;;
+    *) sed -n '2,15p' "$0"; exit 2 ;;
   esac
 done
 [ ${#picked[@]} = 0 ] && picked=(tests types plugin readers runner strings)
@@ -74,8 +87,7 @@ for c in "${picked[@]}"; do
     tests) TMPDIR=$(tmp_for tests) run_check tests claude plugin test "$D" ;;
     types) own_types; run_check types tsc -p "$D" --noEmit ;;
     plugin) run_check plugin claude plugin validate "$D" ;;
-    readers) TMPDIR=$(tmp_for readers) run_check readers \
-      /usr/bin/python3 -m unittest discover -s "$D/tests" -p 'test_*.py' ;;
+    readers) TMPDIR=$(tmp_for readers) run_check readers python_left ;;
     strings) run_check strings "$T/../tests/strings.sh" ;;
     runner) TMPDIR=$(tmp_for runner) run_check runner \
       "$(find_node || echo node)" --no-warnings --test "$T"/runner/ts/tests/*.test.mjs ;;

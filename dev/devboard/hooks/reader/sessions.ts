@@ -1,4 +1,4 @@
-// The runners' own claude -p sessions (each next to its live.py, which names it; "lane": bugs for the bug runner's,
+// The runners' own claude -p sessions (each next to its live, which names it; "lane": bugs for the bug runner's,
 // tools for the tools runner's, errors for the errors loop's triage), with their cost, what they run on and their
 // last steps (the board's Watch); and the other Claude Code sessions in pr-watch's development folders (the rest, the
 // installed PR Watch's reviews among them, apart: the maintainer, 2026-10-06: "why do we track PR Watch (the app)
@@ -25,7 +25,7 @@ async function answers(io: Io, folder: string) {
   return byPid
 }
 
-// A runner session's last steps, as live.py writes them beside its answer (<answer>.live), else live.log's
+// A runner session's last steps, as live writes them beside its answer (<answer>.live), else live.log's
 async function steps(io: Io, f: Files, answer: string | undefined) {
   if (!answer) return []
   const own = await io.read(answer + '.live')
@@ -48,7 +48,7 @@ export type Trees = { bugs: Set<string>; testfix: Set<string>; tools: Set<string
 
 // Claude Code's session records (<config>/sessions/<pid>.json) of live sessions, the agreed live rule: a claude
 // process runs by that pid and started no later than the record, which says when (a crashed session leaves its
-// record, and its pid may go to another program, a later claude too); runner/endsession.py holds to the same
+// record, and its pid may go to another program, a later claude too); runner/ts/endsession.ts holds to the same
 const SLACK_MS = 60000              // the process starts a little before it writes its record
 
 async function liveRecords(io: Io, dir: string, table: Proc[]) {

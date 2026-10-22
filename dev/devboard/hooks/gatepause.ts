@@ -59,7 +59,7 @@ export function goOn(u: Read, used: number, start = 0): Date | null {
   return step < l.to - FREE_MS ? new Date(step) : null
 }
 
-// When the resume line climbs to <used> % of the week, in ms, not rounded, as usage.py's gate says a build's room
+// When the resume line climbs to <used> % of the week, in ms, not rounded, as usage.ts's gate says a build's room
 // comes ("waits for room · about 19:44"); null from the week's last 12 h on (no pause then) or with no pace line read
 export function roomAt(u: Read, used: number): number | null {
   const l = paceMs(u)

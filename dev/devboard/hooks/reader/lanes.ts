@@ -112,7 +112,7 @@ export function notApplied(log: string[], now: Date): NotApplied[] {
 }
 
 // The usage gate's pause: when there is room for the build (or the week's last 12 h start, when that comes first) and
-// when the runner looks next. Its note as usage.py says it, "Build waits for room: ... Room about 02:10", or as it
+// when the runner looks next. Its note as usage.ts says it, "Build waits for room: ... Room about 02:10", or as it
 // said it before ("Build paused: ... On pace again about Thu 14:20")
 export function paused(log: string[]): GatePause | null {
   // The pause line need not be the last: the lane holds other lines after it (a release, a groom). The maintainer,

@@ -4,5 +4,13 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["hooks", "types", "tests", "../runner/ts"]
+  "include": [
+    "hooks",
+    "types",
+    "tests",
+    "../runner/ts",
+    "../usage",
+    "../hooks",
+    "../pictures"
+  ]
 }

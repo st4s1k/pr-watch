@@ -4,7 +4,7 @@
 // file, "yes I want fast development"); a test that failed in the run and passed in the rerun
 // goes in flaky.log and becomes one too, "<test_name> passes every time." (DECISIONS "A flaky test is a bug",
 // 2026-10-04: the maintainer's "gotta fix the flakiness"). A test queued already is said, not queued again, and takes
-// none of a run's 8 places. Pure: the runner's world (its files, git, queue-add.py) comes in as a World, the real one
+// none of a run's 8 places. Pure: the runner's world (its files, git, queue-add) comes in as a World, the real one
 // in world.mjs.
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
 import { shortTest } from '../../devboard/hooks/text.ts'
@@ -13,13 +13,13 @@ import type { TestsJobStep } from './testsjob.ts'
 export const MOST_BUGS = 8          // a run queues at most 8 new ones: more is a broken release, its log names the rest
 
 export type Failed = { test: string; error: string }
-export type Item = { name: string; title: string; text: string }   // name: the item file's, queue-add.py's <name>
+export type Item = { name: string; title: string; text: string }   // name: the item file's, queue-add's <name>
 
 // What the two need of the runner's world
 export type World = {
   now(): Date
   queue(): string                   // the queue's text now: WORK.md as built and on main, the inbox's items
-  add(item: Item): { ok: boolean; said: string }   // queue-add.py: the item in the inbox; ok, and its first line
+  add(item: Item): { ok: boolean; said: string }   // queue-add: the item in the inbox; ok, and its first line
   say(line: string): void           // a queue.log line
   testsJob(step: TestsJobStep, tag: string, test: string): void   // tests-job.json: <test> failed, or queued
   flakyLog(): string                // flaky.log as it is
@@ -94,16 +94,16 @@ export function flakyItem(f: Failed, sha: string, at: string, before: string[]):
 // queue_bugs <tag> <log>: each test in <failed> (failedLines of <log>, the rerun's) still fails in the rerun; the new ones
 // become bug items, one per test file (fileOf: a file with one new failure keeps that test's own item), at most
 // MOST_BUGS new items (a test queued already takes no place: the list comes in the same order each run, so the first
-// 8 would hide the rest until fixed); it stops at MOST_BUGS refused too (a broken queue-add.py); tests-job.json names
-// each failed, and queued once queue-add.py took its item
+// 8 would hide the rest until fixed); it stops at MOST_BUGS refused too (a broken queue-add); tests-job.json names
+// each failed, and queued once queue-add took its item
 export function queueBugs(w: World, tag: string, log: string, failed: string[]) {
-  let added = 0, refused = 0        // new items queue-add.py took, and those it refused: each counts to 8 on its own
+  let added = 0, refused = 0        // new items queue-add took, and those it refused: each counts to 8 on its own
   const isQueued = (test: string) =>  // on this release or one before: its own item, or a file's item that lists it
     inQueue(w.queue(), `**${test} fails on`) || inQueue(w.queue(), `\`tests/run.sh ${test}\``)
   const fs = failed.map(failedOf)
   const fresh = new Map<string, Failed[]>()         // the new failures by test file, in the order they came
   for (const f of fs) if (!isQueued(f.test)) fresh.set(fileOf(f.test), [...(fresh.get(fileOf(f.test)) ?? []), f])
-  const done = new Map<string, boolean>()           // a file's item tried: true when queue-add.py took it
+  const done = new Map<string, boolean>()           // a file's item tried: true when queue-add took it
   for (const f of fs) {
     const file = fileOf(f.test)
     if (done.has(file) && fresh.get(file)?.includes(f)) {
@@ -113,7 +113,7 @@ export function queueBugs(w: World, tag: string, log: string, failed: string[]) 
     }
     const queued = isQueued(f.test)
     if (!queued && (added >= MOST_BUGS || refused >= MOST_BUGS)) {
-      const why = added >= MOST_BUGS ? `more than ${MOST_BUGS} new failures` : `${MOST_BUGS} refused by queue-add.py`
+      const why = added >= MOST_BUGS ? `more than ${MOST_BUGS} new failures` : `${MOST_BUGS} refused by queue-add`
       w.say(`  tests ${tag}: ${why}: the rest are in ${log}`)
       break
     }

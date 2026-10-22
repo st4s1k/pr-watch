@@ -1,8 +1,8 @@
 // The tools runner's world (runner/ts/toolsloop.ts and toolsland.ts), read and written for real: git in the pr-watch
 // repo, whose dev/ the tools are (the live folder: the clone the runners run from) and the item's worktree of it
 // (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; the queue, the item
-// files of dev/queue/tools/ (runner/queuedir.py: its own branch, main never moves); runner/tools-work.py,
-// tools-flight.py, queue-migrate.py and groom.py; usage.py's gate; dev/devboard/check.sh; the land lock; a Claude session
+// files of dev/queue/tools/ (queuedir.mjs: its own branch, main never moves); the tools tools-work,
+// tools-flight, queue-migrate and groom; the usage gate (tool usage); dev/devboard/check.sh; the land lock; a Claude session
 // in the worktree; run-queue.sh restart; the rebase on main (clashworld.mjs); a cloud build (cloudworld.mjs). Its
 // folders: world.mjs's folders(). Every git path it hands the pure parts is the tools' own, from the tools root (git's
 // --relative): files outside dev/ are pr-watch's, never the tools'.
@@ -25,7 +25,7 @@ import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
 import { passWorld } from './waitsworld.mjs'
-import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, pythonLogged, quietGit, readText, runInto }
+import { firstLine, git, gitOk, gitOut, intoLog, isDir, ownEnv, quietGit, readText, runInto, toolLogged }
   from './world.mjs'
 
 const MAIN = 'origin/main'                          // main as GitHub has it: the one place every Mac lands on
@@ -47,7 +47,7 @@ export function toolsWorld(f) {
     then: 'pushes a tools change' })
   const letGoShipLock = () => rmSync(ship, { recursive: true, force: true })
   const pass = passWorld(f, '.tools-idle')
-  const runner = (name, ...args) => pythonLogged(f.log, join(t, 'runner', name), ...args)   // its errors in queue.log
+  const runner = (name, ...args) => toolLogged(f.log, name, ...args)   // a tool (tools/<name>.mjs), its errors in queue.log
   const logged = (dir, ...args) =>                  // git, its errors in queue.log, as bash's 2>>"$LOG"
     intoLog(f.log, (fd) => spawnSync('git', ['-C', dir, ...args], { stdio: ['ignore', 'ignore', fd] }).status === 0)
   const relative = (dir, ...args) => splitLines(gitOut(dir, 'diff', '--name-only', '--no-renames', `--relative=${own}`,
@@ -67,7 +67,7 @@ export function toolsWorld(f) {
     quietGit(repo, 'fetch', '-q', 'origin')
   }
   const files = (sync = false) => {                 // the queue's files as read now (sync: hand-written ones committed, the
-    if (sync) runner('queuedir.py', 'sync')          // branch pulled and pushed first)
+    if (sync) runner('queuedir', 'sync')          // branch pulled and pushed first)
     return (isDir(queue) ? readdirSync(queue) : []).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
       .map((name) => ({ name, text: readText(join(queue, name)) }))
   }
@@ -97,7 +97,7 @@ export function toolsWorld(f) {
     t,
     wt,
     flight: (args) => {
-      runner('tools-flight.py', ...args)
+      runner('tools-flight', ...args)
     },
     session: (task, label, opts) => sessionIn(f, inTree(), f.stop)(task, label, opts),   // in the worktree's tools: its paths as here
     prompt: () => readText(join(t, 'runner', 'prompt-tools.md')),
@@ -112,7 +112,7 @@ export function toolsWorld(f) {
     },
     unreadLine: () => unreadable(files()),
     groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
-    migrate: () => /^moved /m.test(runner('queue-migrate.py', 'tools').out),   // the tools' queue out of work.md and the inbox
+    migrate: () => /^moved /m.test(runner('queue-migrate', 'tools').out),   // the tools' queue out of work.md and the inbox
     newItems: () => {                               // the titles of the files added since the last look
       const all = files(true)
       const seen = json(seenFile, null)
@@ -120,7 +120,7 @@ export function toolsWorld(f) {
       return seen ? added(all, seen).map((x) => titleOf(x.text)) : []   // the first look only notes the files there are
     },
     turn: (item) => {
-      runner('groom.py', 'turn', queue, 'queue', item)
+      runner('groom', 'turn', queue, 'queue', item)
     },
     itemPath: (item) => {                           // the item's file in the queue, '' when it is not there
       const file = fileOf(item)
@@ -128,13 +128,13 @@ export function toolsWorld(f) {
     },
     partPath,
     dropPart: (item) => rmSync(partPath(item), { force: true }),
-    queueDone: (item, sha) => inQueue(item, (name) => runner('queuedir.py', 'done', 'tools', name, sha)),   // to done/tools/
-    queuePart: (item, file) => inQueue(item, (name) => runner('queuedir.py', 'replace', 'tools', name, file)),   // new text
-    queueParked: (item) => inQueue(item, (name) => runner('queuedir.py', 'remove', 'tools', name, 'parked')),
+    queueDone: (item, sha) => inQueue(item, (name) => runner('queuedir', 'done', 'tools', name, sha)),   // to done/tools/
+    queuePart: (item, file) => inQueue(item, (name) => runner('queuedir', 'replace', 'tools', name, file)),   // new text
+    queueParked: (item) => inQueue(item, (name) => runner('queuedir', 'remove', 'tools', name, 'parked')),
     // work.md in the worktree
     workEdited,
     workTree: () => treeAt(MAIN),
-    toolsWork: ([how, ...args]) => runner('tools-work.py', how, inTree('work.md'), ...args).ok,
+    toolsWork: ([how, ...args]) => runner('tools-work', how, inTree('work.md'), ...args).ok,
     commitWork: (message) => logged(wt, 'commit', '-q', '-m', message, '--', join(own, 'work.md')),
     dropTop: () => {
       git(wt, 'reset', '-q', '--hard', 'HEAD~1')

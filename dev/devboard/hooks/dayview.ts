@@ -113,7 +113,7 @@ const msAt = (start: number, x: number) => Math.round((start + (x / 100) * WEEK_
 // the pause line, or for the resume line) or the week ran out, and when it first meets where builds pause, in ms to the
 // nearest 10 minutes, any day (null when it does not, or while they wait now); the week's start and now, in ms. The Day
 // view's pause time and the queues' pause line's "from" (forecast.ts; the maintainer, 2026-10-13: "y" to both times on
-// it), one figure. Null without the week's start (a series read before usage.py said it) or a point
+// it), one figure. Null without the week's start (a series read before usage.ts said it) or a point
 export type Wait = { z: Zig | null; over: boolean; at: number | null; start: number; now: number }
 export function waitOf(s: WeekSeries, u: Usage): Wait | null {
   const start = iso(s.start)?.getTime()

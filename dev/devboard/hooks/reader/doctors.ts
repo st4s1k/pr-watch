@@ -56,7 +56,7 @@ export async function down(io: Io, f: Files, d: BoardData, table: Proc[], log: s
       x.down = !yours && !(l.runner && hand) && !(await exists(io, f.at('.off-' + l.tmux)))
       continue
     }
-    const steps = new Map<string, string>()          // its sessions' steps, as live.py writes them
+    const steps = new Map<string, string>()          // its sessions' steps, as live writes them
     for (const s of sessionsIn(table, tree)) steps.set(s.answer, (await io.read(s.answer + '.live')) ?? '')
     const times = new Map<string, number | null>()   // a running suite's report file, when it was written to
     for (const p of table) {

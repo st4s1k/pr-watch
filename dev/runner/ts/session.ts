@@ -19,7 +19,7 @@ import { ready, type WaitsWorld } from './waits.ts'
 export const MOST_CUTS = 6                          // a cut-off session goes on at most this many times
 export const AFTER_DROP = 60                        // seconds before it goes on after the API dropped, the network up
 
-export type Settings = { model: string; effort: string; flows: string }   // as settings.py says them: '' when not said
+export type Settings = { model: string; effort: string; flows: string }   // as the settings tool says them: '' when not said
 
 export type SessionWorld = WaitsWorld & {
   charter: string                                   // runner/charter.md: who does what, the maintainer's intent
@@ -29,25 +29,25 @@ export type SessionWorld = WaitsWorld & {
   guard: string                                     // claude's --settings: screen.ts's guardSettings
   now(): Date
   settings(stage: string, size: string): Settings   // this lane's for that stage and item size ('' unknown), from
-                                                    // runner/settings.py <lane> --stage <stage> --size <size>
+                                                    // run-queue.sh settings <lane> --stage <stage> --size <size>
   answerFile(label: string): string                 // a new answer file: sessions/<time>-<label>.txt
   started(answer: string): void                     // names the session in its caller's end file (the ship beside)
   write(path: string, text: string): void
   read(path: string): string                        // '' when none
   claude(answer: string, label: string, args: string[]): Promise<void>   // claude <args> in its folder, until it ends;
-  // its stream through runner/live.py (the tmux pane, live.log, <answer> and its .sid), its pid in <answer>.pid
+  // its stream through tools/live.mjs (the tmux pane, live.log, <answer> and its .sid), its pid in <answer>.pid
   creditUsedUp(): void                          // the API credit ran out: the flag off, said once (sessionworld.mjs)
-  usage(sids: string[]): string                     // what they cost, these sessions alone: usage/usage.py --session
+  usage(sids: string[]): string                     // what they cost, these sessions alone: run-queue.sh usage --session
 }
 
 // How a session ended: its result line ('' when none), its answer file, whether the account's usage limit or the
 // network stopped it, and how long to wait for that limit (limitwait.ts)
-// and the model it ran on (the lane's; for "default" the one Claude Code said it started on, runner/live.py's
+// and the model it ran on (the lane's; for "default" the one Claude Code said it started on, tools/live.mjs's
 // <answer>.model, '' when none: the one more session is not asked when that was Opus already)
 export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; credit: boolean; limitWait: LimitWait
   model: string; stopped: boolean }   // stopped: its STOP came while it waited to start again
 
-// What a caller says of the session it starts: the item's size (S, M, L, XL; settings.py's "by size"), a retry (Opus,
+// What a caller says of the session it starts: the item's size (S, M, L, XL; the settings' "by size"), a retry (Opus,
 // high: the one more session after a failed build or fix), the plan sessions this build follows and the failed builds
 // it takes over from (their answer files' names, kept in its .how for what the item cost), the runner's STOP file
 // (ends): its coming ends the wait while paused, the session not started again
@@ -156,7 +156,7 @@ export const claudeArgs = (prompt: string, sid: string, s: Settings, guard: stri
   ...(s.effort ? ['--effort', s.effort] : []), '--output-format', 'stream-json', '--verbose',
   '--disallowedTools', NO_WAKEUPS, '--settings', guard]
 
-// The lane's settings as settings.py says them: "default" is Claude Code's own, so not passed
+// The lane's settings as the settings tool says them: "default" is Claude Code's own, so not passed
 export function settingsOf(said: string): Settings {
   const [model = '', effort = '', ...flows] = said.trim().split(/\s+/)
   return { model: model === 'default' ? '' : model, effort: effort === 'default' ? '' : effort, flows: flows.join(' ') }
@@ -191,7 +191,7 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     }
     answer = w.answerFile(label)
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
-    w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live.py saw
+    w.started(answer)                               // the lane, its "default (Opus 5.5)" finds what live saw
     // (<answer>.model); a runner's own Pause finds its sessions by the third line
     await w.claude(answer, label, claudeArgs(prompt, sid, s, w.guard, sessionName(w.lane, label)))
     const sidText = w.read(answer + '.sid')

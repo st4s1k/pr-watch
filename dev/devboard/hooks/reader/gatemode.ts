@@ -1,6 +1,6 @@
 // The gate's choices, "Builds may use …" (the maintainer, 2026-10-15: "maybe a dropdown with usage modes ... put them
 // together somehow beautifully", then "yes" to mockups/usage-onemode): gate.json's "mode", and the numbers each choice
-// keeps. The twin of usage/budget.py: the same mapping of an older gate.json, the same work days. Pure, no $.
+// keeps. usage/budget.ts takes its mapping of an older gate.json, the defaults, the work days and the day's start from here. Pure, no $.
 import type { GateMode, Usage } from '../model.ts'
 
 export const MODES: GateMode[] = ['auto', 'auto-daily', 'whole', 'workdays', 'share', 'calendar', 'budget', 'rate']   // the menu's order: auto first

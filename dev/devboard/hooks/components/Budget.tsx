@@ -19,7 +19,7 @@ const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 const bold = (t: string): TextSeg => ({ t, b: true })
 const DAY_MS = 24 * 3600 * 1000
 
-// When builds go on, as Usage.tsx reads it (weekmarks.ts goesOn, else usage.py's time): its time, the hours till then
+// When builds go on, as Usage.tsx reads it (weekmarks.ts goesOn, else usage.ts's time): its time, the hours till then
 // (null when not known), their line there (`share`) or that only the week's last 12 h let them (`free`)
 export type GoOn = { time: string; hours: number | null; share: number | null; free: boolean }
 
@@ -61,7 +61,7 @@ export function shareParts(u: Usage): Seg[][] {
   const rest = Math.max(0, week - buildsOf(u))
   const l = paceMs(u)
   const days = l ? (l.now - l.from) / DAY_MS : u.calendar != null ? (u.calendar * 7) / 100 : 0
-  const course = u.series?.prwatch                    // a course, or an older usage.py's one number
+  const course = u.series?.prwatch                    // a course, or an older usage.ts's one number
   const prwatch = Array.isArray(course) ? course.at(-1)?.[1] : course
   const you: Seg[] = prwatch != null ? [grey('  your sessions '), bold(Math.round(Math.max(0, rest - prwatch)) + ' %')]
     : [grey('  your sessions and PR Watch '), bold(Math.round(rest) + ' %')]

@@ -33,7 +33,7 @@ export type Zig = {
 // A number of hours as the board says it: "under 1 h", "about 18 h"
 export const aboutHours = (n: number) => (n < 1 ? 'under 1 h' : 'about ' + Math.round(n) + ' h')
 
-// This week's usual pace: the median of its steps with use (usage.py --series: 15 minutes; one under half a step, the
+// This week's usual pace: the median of its steps with use (usage --series: 15 minutes; one under half a step, the
 // last to now, left out), in % of the week an hour; null with none
 export function climbRate(s: Pick<WeekSeries, 'points'>): number | null {
   const rates: number[] = []

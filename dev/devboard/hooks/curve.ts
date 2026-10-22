@@ -1,4 +1,4 @@
-// The builds' curve and the pause curve on the board: the twin of usage/curve.py (the maintainer, 2026-10-20: "starting
+// The builds' curve and the pause curve on the board: the twin of usage/curve.ts (the maintainer, 2026-10-20: "starting
 // slow ... and then gradually becoming parallel with the calendar line"; shape: mockups/usage-buildcurve), one fixture
 // for both (tests/curvecases.json). x in % of the week's time, y in % of the week used; `from` is where the pace line
 // starts (0, or a refill). Pure, no $.

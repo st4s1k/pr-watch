@@ -1,5 +1,5 @@
 // Watch: a runner's Claude session as it works, read only, a card of its own: whose and which session, what it runs on
-// (model · effort · workflows), its minutes and cost, then its last steps (live.py's lines: read, run, edit, note).
+// (model · effort · workflows), its minutes and cost, then its last steps (live's lines: read, run, edit, note).
 // Opened by Watch on its In flight card, closed by it again; wide, under the two top columns across the full width
 // (both open: side by side); narrow, under its In flight card. A click on its title line folds it (folds.ts). `lane`
 // is '' for the runner, 'bugs' for the bug runner, 'testfix' for the tests runner

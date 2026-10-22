@@ -1,4 +1,4 @@
-// A WORK.md list's items as runner/queuefile.py reads them, so the board lists what the runners build (2026-10-13:
+// A WORK.md list's items as runner/ts/queuefile.ts reads them, so the board lists what the runners build (2026-10-13:
 // three tools items whose title ran onto a second line were missing from the board, while the runner read all five).
 // An item begins at a line "N. **" (a waiting list's "- **" too) and goes on to the next one. Its lines are read as
 // one: its bold title may run onto the next lines, and its *(size · kind)* tag may sit after any space.

@@ -1,9 +1,9 @@
 // The feature runner's Queue, the bug runner's Bugs and the tests runner's Queue (dev/tests-work.md), each as its runner works it (the maintainer: the item being
 // built "not highlighted" while Next up read main, which lags behind both runners): the item it builds first, marked,
-// then the items of the lane's folder dev/queue/<lane>/ (reader/queuefolder.ts) in groom.py's order; while that folder
+// then the items of the lane's folder dev/queue/<lane>/ (reader/queuefolder.ts) in the groom's order; while that folder
 // has no item file, the WORK.md list (main's, or the build folder's when there is no main) without that item, with its
 // inbox's removals and items applied in place. And what waits for the maintainer (main's), the flaky
-// tests of the last 7 days, the groom (runner/groom.py: state/groom.json), its asks only while their item is
+// tests of the last 7 days, the groom (run-queue.sh groom: state/groom.json), its asks only while their item is
 // still listed, and the daily docs sweep (reader/docsweep.ts).
 import type { Groom, Queue, QueueItem } from '../model.ts'
 import { iso, when } from './clock.ts'

@@ -19,7 +19,7 @@ const message = (err: unknown) => (err instanceof Error ? err.message : String(e
 // /progress: how the runners do, in named sections, one line per thing (specs/progress-format.txt), with no Claude turn (specs/plugin-architecture.md, "the long
 // run": "/progress becomes a board command that runs without a Claude turn"): the same read as the board's, said in
 // words (reader/words.ts). It remembers the time of this look (state/.progress-seen), as the progress skill did; as
-// progress.py took them: --peek leaves the last look as it was, --all says the last 12 h, --since <ISO> from then
+// run-queue.sh progress took them: --peek leaves the last look as it was, --all says the last 12 h, --since <ISO> from then
 export async function progressText(io: Io, given: string, args = '') {
   const since = /--since\s+(\S+)/.exec(args)?.[1]
   if (/--since/.test(args) && !iso(since)) return 'Nothing read. Give --since a time like 2026-10-07T08:00.'

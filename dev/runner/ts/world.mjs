@@ -1,5 +1,5 @@
 // The runner's world as its parts in TypeScript see it, read and written for real: its folders, its files, its
-// queue.log line, git and queue-add.py. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
+// queue.log line, git and queue-add. The tests job's own world: testsworld.mjs; the waits': waitsworld.mjs; a
 // Claude session's: sessionworld.mjs; the errors loop's: errorsworld.mjs; the groom session's: groomworld.mjs; the
 // docs sweep's: docsweepworld.mjs; the shipping's: shipworld.mjs; the build loop's: buildworld.mjs; the tools
 // runner's: toolsworld.mjs.
@@ -107,6 +107,20 @@ export function intoLog(log, run) {
 // The same Python run, its errors in queue.log
 export const pythonLogged = (log, ...args) => intoLog(log, (fd) => runPython(args, fd))
 
+const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
+const runTool = (name, args, err) => {
+  const ran = spawnSync(process.execPath, ['--no-warnings', CLI, name, ...args],
+    { encoding: 'utf8', stdio: ['inherit', 'pipe', err], maxBuffer: 64 * 1024 * 1024 })
+  return { ok: ran.status === 0, out: (ran.stdout ?? '').replace(/\n+$/, '') }
+}
+
+// One of the dev side's tools run (runner/ts/tools/<name>.mjs, as run-queue.sh <name> runs it), in a node of its own:
+// its exit status and what it printed; its errors go to the tmux pane, as python()'s
+export const tool = (name, ...args) => runTool(name, args, 1)
+
+// The same tool run, its errors in queue.log
+export const toolLogged = (log, name, ...args) => intoLog(log, (fd) => runTool(name, args, fd))
+
 // <cmd> <args>, both what it prints and its errors into <log>, written afresh: what spawnSync said (its error: it did
 // not start)
 export function runInto(log, cmd, args, how) {
@@ -202,17 +216,18 @@ const LANES = {
 // folder pr-watch-work beside the clone unless PR_WATCH_WORK names another; the maintainer, 2026-10-13: "I want to be
 // able to continue development from any github host or machine", then "yes group them"), and what the lane has of its
 // own (LANES above; '' for a part no runner's Pause holds: pauses) and who it is in a lock it holds (hold.ts; WHO: a
-// doctor's push says so); HELD: the lock its caller holds
+// doctor's push says so); HELD: the lock its caller holds; PR_WATCH_TOOLS: another tools root, a test's own
 const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
 export function folders(env = process.env) {
-  const s = join(T, 'state')
-  const repo = env.PR_WATCH_REPO || dirname(T)
+  const t = env.PR_WATCH_TOOLS || T
+  const s = join(t, 'state')
+  const repo = env.PR_WATCH_REPO || dirname(t)
   const w0 = env.PR_WATCH_WORK || join(dirname(repo), 'pr-watch-work')   // the work folders, together beside the clone
   const w = existsSync(w0) ? realpathSync(w0) : w0   // setup.sh's link to pr-watch-work.noindex: the real folder, always
   const work = (name) => join(w, name)               // every work folder: dev, bugs, fix, bugfix, ship, tools ...
   const lane = env.LANE ?? ''
   const own = LANES[lane] ?? LANES['']
-  return { t: T, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
+  return { t, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
     dev: work(own.dev), fix: work(own.fix), shipped: join(s, own.shipped), stop: join(s, own.stop), tag: own.tag, lane,
     held: env.HELD ?? '', pauses: own.pauses, who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
@@ -235,7 +250,7 @@ export const fillPrompt = (text, f, stateDir = appStateDir()) => text.replaceAll
 // to ship first), the folders its bash once handed its parts (a runner started before step 8 still has them), and the
 // clone and build folders a test names (a check the runner runs finds its own)
 export const TAKEN = ['LANE', 'HELD', 'WHO', 'FIRST', 'T', 'S', 'LOG', 'TAG', 'DEV', 'REPO', 'TEST', 'W', 'FIX', 'SHIPPED', 'STOP',
-  'PR_WATCH_REPO', 'PR_WATCH_WORK']
+  'PR_WATCH_REPO', 'PR_WATCH_WORK', 'PR_WATCH_TOOLS']
 
 // A command's environment: the runner's own, without what the runner takes from it (a command run under the tools
 // runner, check.sh's tests, is no tools runner; tests/run.sh gets no runner folder), with <extra>
@@ -263,11 +278,11 @@ export function bugWorld(f) {
       gitShow(f.work('testfix'), 'HEAD:dev/tests-work.md'), gitShow(f.repo, 'origin/main:dev/tests-work.md'),
       ...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests'))]
       .join('\n'),
-    add: (item) => {                                 // the item file in sessions/, then queue-add.py on it, in the tests queue
+    add: (item) => {                                 // the item file in sessions/, then queue-add on it, in the tests queue
       const file = join(f.t, 'sessions', item.name + '.item')
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, item.text)
-      const ran = spawnSync(join(f.t, 'runner', 'queue-add.py'), [item.name, file, '--lane', 'tests'], { encoding: 'utf8' })
+      const ran = spawnSync(join(f.t, 'run-queue.sh'), ['queue-add', item.name, file, '--lane', 'tests'], { encoding: 'utf8' })
       const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
       return { ok: ran.status === 0, said }
     },

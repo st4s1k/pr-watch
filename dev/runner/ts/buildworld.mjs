@@ -1,6 +1,6 @@
 // The build loop's world (runner/ts/buildloop.ts and inbox.ts), read and written for real: git in ../pr-watch, its build
-// folder and the queue's own folder; runner/inbox-apply.py and groom.py, the inbox files moved to done; usage.py's
-// gate; the daily groom (groomworld.mjs) and docs sweep (docsweepworld.mjs); a build session in ../pr-watch; the ship
+// folder and the queue's own folder; the tools inbox-apply and groom, the inbox files moved to done; the usage
+// tool's gate; the daily groom (groomworld.mjs) and docs sweep (docsweepworld.mjs); a build session in ../pr-watch; the ship
 // beside the next build, in a node of its own; the replay, the park and the queue change's push (shipworld.mjs); what
 // the build folder has uncommitted kept on a branch before each build (keepwork.mjs); a cloud build (cloudworld.mjs).
 // Its folders and its STOP file: world.mjs's folders(); what else the lane has of its own (its inbox, list and queue
@@ -27,7 +27,7 @@ import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { passWorld } from './waitsworld.mjs'
-import { exited, firstLine, git, gitOk, gitOut, isDir, python, pythonLogged, quietGit, readText, sayer } from './world.mjs'
+import { exited, firstLine, git, gitOk, gitOut, isDir, quietGit, readText, sayer, tool, toolLogged } from './world.mjs'
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const AGAIN = 120                                    // seconds before a ship whose node failed is started again
@@ -114,18 +114,8 @@ export function buildWorld(f) {
     },
     groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, added),
     docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
-    // the tests job's items still in WORK.md's Bugs move to the tests queue, once (runner/tests-move.py); its one line
-    // for queue.log, '' when it was done before
-    moveTests: () => {
-      const done = join(f.s, '.tests-moved')
-      if (existsSync(done)) return ''
-      const ran = pythonLogged(f.log, runner('tests-move.py'))
-      if (!ran.ok) return 'tests-move.py failed (its error above in queue.log): the tests job items stay in Bugs for now'
-      writeFileSync(done, '')
-      return splitLines(ran.out).at(-1) ?? ''
-    },
     load: () => loadavg()[0],                        // the tests runner's load guard (loadwait.ts)
-    loadLimit: () => Number(python(runner('settings.py'), 'testfix', '--load').out) || 20,
+    loadLimit: () => Number(tool('settings', 'testfix', '--load').out) || 20,
     // the inbox, in the queue's own folder
     queueTree: (commit) => {                         // the tree is the runner's own: nothing in it is kept
       const steps = [['worktree', 'add', '-q', '--detach', lane.queue, commit], ['checkout', '-q', '-f', '--detach', commit],
@@ -138,12 +128,12 @@ export function buildWorld(f) {
       return true
     },
     queueError: () => queueError,
-    applyInbox: () => pythonLogged(f.log, runner('inbox-apply.py'), work, lane.inbox,
+    applyInbox: () => toolLogged(f.log, 'inbox-apply', work, lane.inbox,
       ...(testfix ? ['queue'] : [])),                 // every item of its Queue: no Bugs list in its file
     turn: (item) => {
-      pythonLogged(f.log, runner('groom.py'), 'turn', work, lane.list.toLowerCase(), item)
+      toolLogged(f.log, 'groom', 'turn', work, lane.list.toLowerCase(), item)
     },
-    sortList: () => splitLines(pythonLogged(f.log, runner('groom.py'), 'sort', work, lane.list.toLowerCase()).out)
+    sortList: () => splitLines(toolLogged(f.log, 'groom', 'sort', work, lane.list.toLowerCase()).out)
       .filter(Boolean),
     commitQueue: (message) => {
       const ran = git(lane.queue, 'commit', '-qam', message)

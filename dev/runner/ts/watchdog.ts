@@ -36,7 +36,7 @@ export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & {
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
   macWaits(): MacWait[] | null                      // the ticket sessions that wait for the Mac: the runners hold
-  steps(answer: string): string                     // a runner session's steps, as live.py writes them (<answer>.live)
+  steps(answer: string): string                     // a runner session's steps, as live writes them (<answer>.live)
   mtime(path: string): number | null                // when a file was last written to (ms); null: not there
   asleep(): number | null                           // seconds the Mac's clocks slept since it started; null: not read
   claudeAt(): number | null                         // seconds since 1970 of the newest Claude transcript write; null: not read

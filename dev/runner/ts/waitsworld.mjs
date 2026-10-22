@@ -1,5 +1,5 @@
 // The waits' world (runner/ts/waits.ts and pass.ts), read for real: state/STOPPED, state/PAUSED and the runner's own
-// state/PAUSED-<lane> (f.pauses), the health check (runner/health.py), the clock, a loop's STOP file, the usage gate
+// state/PAUSED-<lane> (f.pauses), the health check (the tool health-check), the clock, a loop's STOP file, the usage gate
 // and its idle mark, the ticket sessions that wait for the Mac (macworld.mjs). Its folders: world.mjs's folders(). The
 // lock's world: lockworld.mjs.
 import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { take } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
 import { pauseHere } from './pauseat.ts'
 import { nap } from './waits.ts'
-import { python, pythonLogged, readText, sayer } from './world.mjs'
+import { readText, sayer, tool, toolLogged } from './world.mjs'
 
 // Waits <seconds> with nothing else to do: a runner has one thing at a time
 export const sleep = (seconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000)
@@ -32,7 +32,7 @@ export function waitsWorld(f) {
     paused: () => existsSync(join(f.s, 'PAUSED')) || (!!f.pauses && existsSync(join(f.s, pauseFile(f.pauses)))),
     came: (file) => file !== '' && isFile(file),
     red: () => {                                    // green when health.json is younger than 90 s, else it checks now
-      const ran = python(join(f.t, 'runner', 'health.py'), '--cached', '90')
+      const ran = tool('health-check', '--cached', '90')
       return ran.ok ? null : ran.out
     },
     macWaits,                                       // the ticket sessions that wait for the Mac (macworld.mjs)
@@ -58,9 +58,9 @@ export function passWorld(f, idle) {
     ...waits,
     stop: f.stop,
     unstop: () => rmSync(f.stop, { force: true }),
-    gate: () => askGate(f, waits, (figures) => {      // usage.py's errors in queue.log
+    gate: () => askGate(f, waits, (figures) => {      // the usage tool's errors in queue.log
       asked = statSync(f.log, { throwIfNoEntry: false })?.size ?? 0
-      return pythonLogged(f.log, join(f.t, 'usage', 'usage.py'), '--gate', ...figures).ok
+      return toolLogged(f.log, 'usage', '--gate', ...figures).ok
     }),
     room: () => {                                   // the room time in the note that ask left, as the board reads it
       const note = readFileSync(f.log).subarray(asked).toString().split('\n').reverse().find((l) => /^Build (paused|waits for room):/.test(l))

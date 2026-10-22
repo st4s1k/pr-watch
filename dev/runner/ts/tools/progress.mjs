@@ -1,0 +1,13 @@
+// run-queue.sh progress [--since ISO|--all] [--peek] [--json] [--tests-job PATH] [--log PATH] [--work PATH] [--gate PATH]:
+// /progress outside the dev board, for the progress skill (it lives in pr-watch's .claude/skills/progress and calls
+// this). The read is the board's own (devboard/hooks/reader/): devboard/progress.mjs runs it in a node of its own with
+// these arguments and prints the same lines (or with --json what the board draws); its exit status is this one's.
+import { spawnSync } from 'node:child_process'
+import { join } from 'node:path'
+import { folders } from '../world.mjs'
+
+export function main(args) {
+  const ran = spawnSync(process.execPath, ['--no-warnings', join(folders().t, 'devboard', 'progress.mjs'), ...args],
+    { stdio: 'inherit' })
+  return ran.status ?? 1
+}

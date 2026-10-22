@@ -3,7 +3,7 @@
 // under a dim line). Each item costs what builds of its size and kind cost (its `cost`, reader/expected.ts), once per
 // part left; the one being built what it still needs: its cost less what it spent, and once past it a quarter of it
 // more. The runners take their items in turn (the first of each queue, then the second of each, ...), the costs added
-// up in that order against what is left of the window and of the week, in M units by usage.py's calibration; a
+// up in that order against what is left of the window and of the week, in M units by usage.ts's calibration; a
 // runner stopped, off or paused by you takes none (lists.ts). With the gate on, a line where builds pause (the calendar
 // plus its points), saying when they go on: the calendar climbs, about 14 % a day, so an item under it waits hours, not
 // the week (the maintainer, 2026-10-12: "really 10 items for the whole week?"). The gate looks before a build starts,
@@ -91,7 +91,7 @@ export function limits(u: Usage | null | undefined): Limit[] {
   if (u.week_unit) {
     const unit = u.week_unit
     const used = usedOf(u)                                 // the week as the gate reads it, with its tenths
-    const g = gateOf({ ...u, calendar: calendarOf(u) })   // the exact calendar, as usage.py's gate looks
+    const g = gateOf({ ...u, calendar: calendarOf(u) })   // the exact calendar, as usage.ts's gate looks
     if (ownMode(u)) {
       if (g.on && !u.gate_free) found.push(budgetLimit(u, unit))
     } else if (g.pauses && g.pause! < 100) {

@@ -1,4 +1,4 @@
-// The daily docs sweep (runner/docsweep.py: state/docsweep.json): when it looked and how many pages it queued a fix
+// The daily docs sweep (run-queue.sh docsweep: state/docsweep.json): when it looked and how many pages it queued a fix
 // for; null before the first
 import type { DocsSweep } from '../model.ts'
 import { iso, when } from './clock.ts'

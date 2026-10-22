@@ -1,13 +1,13 @@
 // What each runner used of the week so far, by its own sessions (the maintainer, 2026-10-10: "I want token
 // consumption percentages on all 3 runners"). Each runner session of the week (sessions/<time>-<label>.txt, its id in
-// .sid), its transcript and its agents' logs in usage.py's units (cost.ts), the replies from the week's start on
-// (weekstart.ts), summed by runner (sessionlane.ts): usage/buildcost.py's way, never queue.log's "M units since" (that
+// .sid), its transcript and its agents' logs in usage.ts's units (cost.ts), the replies from the week's start on
+// (weekstart.ts), summed by runner (sessionlane.ts): usage/buildcost.mjs's way, never queue.log's "M units since" (that
 // counts every session on the Mac at once). A session is kept by its id (one that goes on in the same session counts
 // once) in state/.progress-shares.json, its logs' places while it runs: a read reads on only what grew, and a session
 // that ended keeps only its sums and is not read again, so a read costs no more as the week grows. A session read for
 // the first time takes a few log parts a read (PARTS); the shares wait until every session was read to its end once.
 // A new week starts the file again; a reset that moved by seconds does not. Which sessions are the runners' is one
-// rule with usage/builds.py (the builds' own use, for the gate's budget): an id in sessions/*.txt.sid named from 12 h
+// rule with usage/builds.ts (the builds' own use, for the gate's budget): an id in sessions/*.txt.sid named from 12 h
 // before the week on, its agents' logs beside its transcript; a change to it changes both.
 import type { Shares } from '../model.ts'
 import { resultOf } from './buildcosts.ts'

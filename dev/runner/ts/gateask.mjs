@@ -1,4 +1,4 @@
-// A runner's ask at the usage gate before its next build (devboard/hooks/gateroom.ts): usage.py --gate with that
+// A runner's ask at the usage gate before its next build (devboard/hooks/gateroom.ts): run-queue.sh usage --gate with that
 // build's cost and what the other runners' builds still spend, from the dev board's own read (devboard/progress.mjs
 // --peek --json), so the runners and the board never differ. The runners ask one at a time (state/.gate-ask), and one
 // the gate lets go leaves a claim (state/.gate-claims.json) that the others count until its build shows: three runners
@@ -67,7 +67,7 @@ function inTurn(f, w, run) {
   }
 }
 
-// usage.py's answer for the runner of <f>'s lane (world.mjs's folders: f.pauses), <ask>(figures) asking it; <w>: the
+// The usage gate's answer for the runner of <f>'s lane (world.mjs's folders: f.pauses), <ask>(figures) asking it; <w>: the
 // runner's say and sleep (waitsworld.mjs)
 export function askGate(f, w, ask) {
   if (modeOf(stateJson(f, 'gate.json')) === 'whole') return settle(f, ask([]), null)

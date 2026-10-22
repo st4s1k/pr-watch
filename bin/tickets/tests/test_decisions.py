@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-from myprs import decisioncheck, ready  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 from tickets import architectask, decisions, questions, work  # noqa: E402
 
 AT = datetime(2026, 10, 20, 10, 0, tzinfo=timezone.utc)
@@ -47,16 +47,16 @@ class Verdicts(unittest.TestCase):
         self.assertEqual(decisions.print_of(self.state, "ABC-9"), "", "none: no print")
 
     def test_agree_ready(self):
-        found = ready.of(FACTS, record("agree"), "main", [], WHO)
+        found = myprs.ready(FACTS, record("agree"), "main", [], WHO)
         self.assertEqual((found["ready"], found.get("headsUp")), (True, []))
 
     def test_doc_lag_ready_with_heads_up(self):
-        found = ready.of(FACTS, record("doc lag", "cancels after check-in"), "main", [], WHO)
+        found = myprs.ready(FACTS, record("doc lag", "cancels after check-in"), "main", [], WHO)
         self.assertEqual((found["ready"], found["headsUp"]),
                          (True, ["architecture not yet updated for cancels after check-in"]))
 
     def test_architecture_against_not_ready_and_question(self):
-        found = ready.of(FACTS, record("against"), "main", [], WHO)
+        found = myprs.ready(FACTS, record("against"), "main", [], WHO)
         self.assertFalse(found["ready"])
         self.assertEqual([(one["point"], one["owner"]) for one in found["missing"]], [(5, "the architect")])
         decisions.add(self.state, "ABC-8", "Refund the price and the fee.", THREAD, AT)
@@ -83,10 +83,10 @@ class Verdicts(unittest.TestCase):
     def test_the_review_s_verdicts_are_kept_and_carried(self):
         draft = {"ticket": "ABC-8", "decisions": [{"id": "d1", "verdict": "against", "says": "x", "link": ADR},
                                                   {"id": "d2", "verdict": "maybe"}, "d3"]}
-        kept = decisioncheck.fields({}, draft, True)
+        kept = myprs.decision_fields({}, draft, True)
         self.assertEqual(kept, {"decisions": [{"id": "d1", "verdict": "against", "says": "x", "link": ADR}]})
-        self.assertEqual(decisioncheck.fields(kept, {"ticket": "ABC-8"}, True), kept, "a pass that gave none keeps them")
-        self.assertEqual(decisioncheck.fields(kept, {"ticket": "ABC-9"}, False), {}, "another ticket: none")
+        self.assertEqual(myprs.decision_fields(kept, {"ticket": "ABC-8"}, True), kept, "a pass that gave none keeps them")
+        self.assertEqual(myprs.decision_fields(kept, {"ticket": "ABC-9"}, False), {}, "another ticket: none")
 
     def test_add_a_decision_needs_its_link(self):
         class Host:

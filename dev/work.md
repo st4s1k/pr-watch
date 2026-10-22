@@ -224,25 +224,43 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
     Confirmed: the maintainer, 2026-10-22: "I'd rather you not pin stuff to the bottom of the queue (any queue) but just move it there, so that if it stays too long our priority algo saves it from starvation."
     Queued: 2026-10-22 11:49
 
-17. **Docs sweep: dev/specs/devboard.md.** *(S · docs)*
-    The docs sweep of 2026-10-22 found this page no longer matching the app.
-    - dev/specs/devboard.md
-    - It still says runners' session settings: bug and tools runner, model and effort dropdowns, workflows button; it is SETTINGS is one table, MODEL EFFORT WORKFLOWS CLOUD, four runners: Queue, Bug, Tests, Tools, each a plan and a build line; effort has by size since v1.236.0.
-    - It still says runner session names pr-watch-build, bugfix, tools, docs, triage, doctor; it is pr-watch-testfix (the tests runner) is one more since v1.236.0.
-    Change only what drifted; the page's other words stay.
-    Confirmed: the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc" (the daily docs sweep queues each page that drifted).
+17. **A failed release whose version has since been released starts no doctor** *(S · bug)*
+   
+    On 2026-10-22 the runner's and the bug runner's releases of v1.238.0 both failed at the README pictures, at 16:11 and 16:17. The first doctor fixed it and v1.238.0 was released at 16:24. At 16:26 the watchdog still started a second doctor for the bug runner's failure of the same v1.238.0, with nothing left to fix. `release()` in runner/ts/watchdog.ts should check whether the failed version is now tagged on origin; if it is, mark the line seen, say "release vX failed, since released", and start no doctor and no cut.
+    Queued: 2026-10-22 17:52
+
+18. **A doctor's fix for a failed release ships before the release is cut again** *(S · bug)*
+   
+    On 2026-10-22 the bug runner's release v1.237.4 failed at the README pictures. Its doctor fixed the cause and ended with READY ba70f0e. The watchdog cut the release again but never pushed ba70f0e: `release()` in runner/ts/watchdog.ts ignores `cure.sha` (only `down()` uses it). So the new cut, v1.238.0, failed the same way and needed a second doctor, which pushed ba70f0e by hand. When a release doctor gives a sha, the watchdog should push and release it (run-queue.sh push <sha>), not just cut main again.
+    Queued: 2026-10-22 17:52
+
+19. **The flow watch counts a ticket's next step that came just before the PR's merge line, and takes any of several states.** *(S · bug)*
+    Found 2026-10-22: the flow watch said "API-1 pr Merged 16:36, no step Finishing after 10 min" and "no jira Merge after 10 min", yet both had happened. state-machine.log (UTC): 13:33:59 "jira API-1: none → story by check · Its PR merged: Moved to Ready to Test"; 13:34:00 "step API-1: pr → finishing by check"; 13:34:59 "finishing → done by session"; 13:36:51 "would refuse pr team-repo#120: Fixing → Merged by check · … · API-1". The ticket check saw the merge (13:33:44 on GitHub) three minutes before the My PRs check logged it.
+    Why 1: missed() in dev/runner/ts/flow.ts:111-116 looks only at moves logged after the Merged line (`moves.slice(i + 1)`), so a step logged first never counts.
+    Why 2: the PR table expects ("jira", "merge", 10) (bin/tickets/prstates.py:60), but a ticket with no story above it moves at the "story" point (bin/tickets/movepoints.py:53), and an "Ask me" row goes to "asked". One expected state cannot say that.
+    Expected:
+    - A move counts as the expected one when it came after the key's previous kept move, not only after the expecting move (flow.ts missed()).
+    - An expected state may be several, "merge|story|asked" (contract in dev/specs/watchdog.md, its Missed line); flow.ts takes any of them, and the line names the first.
+    - prstates.py:60 prints ("jira", "merge|story|asked", 10); tests/test_statesctl.py:49 and :62 follow. App part ships first, or the watch keeps reading "merge" as today.
+    Tests first, each seen failing: dev/runner/ts/tests/flow.test.mjs, the API-1 lines above give no missed signal; a jira move to "story" meets "merge|story|asked".
+    Queued: 2026-10-22 17:52
+
+20. **A pin can name an item whose title starts with a quote, so the groom can move a refactor behind it.** *(S · bug)*
+    Seen 2026-10-22 by the groom: the move-out chains are pinned right after "A My PRs card is calmer…", so they sit ahead of the new visible item "Where it is" for a teammate's PR you review, the last in the Queue. Rule (c) says move the pin behind it, but its title starts with a quote: AFTER in dev/runner/groom.py (`["“]([^"”]+)["”]`) stops at the first quote, so no Pinned line can name it. The groom left both pins as they were.
+    Fix, dev/runner/groom.py only: AFTER also takes a title after a colon, to the line's end, e.g. `Pinned: right after: "Where it is" for a teammate's PR`, matched by its start as today. The groom prompt (dev/runner/ts/groom.ts, the rule (c) line) names the new form for a title with inner quotes.
+    Test first in dev/devboard/tests/test_groom.py: an item pinned `right after: "Where it is" for a teammate's PR` sits right after the item of that title; the old quoted form still works.
     Queued: 2026-10-22 14:51
 
-18. **Move-out: the dev board's register.tsx split by concern, each file at most 300 lines.** *(S · feature)* No visible change.
-    The maintainer, 2026-10-21: register.tsx is 375 lines; the rule is files ≤300 lines (memory clean-code-owner).
-    Into their own modules, register.tsx keeping session.start, the two commands and the registerX wiring: (1) the read loop: ioOf, read, refresh and its one-at-a-time state, the two timers; (2) the toasts: the told/kept atoms, tell, dismiss; (3) the presses: endSession, openSession and sessionScript, clearErrors, openSuiteLog, doneSeen, picked, actions(); (4) the pane's ui.render hook and its drawing context.
-    The engine's validate follows `$` only within one file: each moved function that spells `$` sits in the file of the hook that calls it, or becomes that module's own hook (ui.press, as sessionsio.ts and switches.ts do). hooks.json still loads register.tsx alone.
-    Test: devboard/check.sh passes; the devboard tests (places.test.ts, sessionname.test.ts and the rest) pass unchanged; the board, /progress and the toasts behave as before.
-    Files: devboard/hooks/register.tsx and the new modules beside it, devboard/.claude-plugin/plugin.json's version (patch).
-    Queued: 2026-10-21 12:26
-
-
-19. **"Builds may use" has five choices, not eight: no limit, keep for me, even to the reset, a day at most, follow the week.** *(M · feature)*
+21. **The usage report counts a session's workflows and agents under it.** *(S · behaviour)*
+   
+    On 2026-10-22 usage.py's "biggest this week" showed "14.5 M <folder> session", then "8.8 M … workflow wf_830f7d9f-" and "8.1 M … workflow wf_947554f6-" as rows of their own. In fact one session spent 105.6 M that day (usage.py --session <id>): 14.9 M main loop, 88.6 M in 11 workflows, 2.1 M in 5 one-agent passes. The list is keyed by who() (usage.py:134), which names each subagent and workflow log apart, so the real biggest user never shows as one row.
+    What you'll see: one row per session, its name if it has one, its total, and a short split: "105.6 M my-sync · 89 M in 11 workflows · 2 M in 5 agents". A session with no workflows or agents shows its total and name only.
+    Rules: a log under <project>/<sid>/ (subagents/, workflows/<wf>/) counts for <sid>, the same files session_rows() (usage.py:117) reads for --session; the name comes from <sid>/custom-title.json, else the last "custom-title" record in <sid>.jsonl, else the folder as now. The split counts workflows by their folder and agents by their log outside workflows/. The % lines, the per-day line and the gate stay as they are.
+    Tests (first, seen failing), dev/devboard/tests/test_usage_session.py's temp HOME: one session with its own log, two workflow folders and one subagent log, all this week: "biggest this week" shows one row with the sum of the four, its custom-title name and "in 2 workflows · … in 1 agent"; a second session without children is its own row; the old rows "workflow wf_…" and "subagent" are gone. Fails today: the report prints four rows.
+    Files: dev/usage/usage.py (who(), the "biggest this week" block at :853, sharing session_rows()'s path rule), dev/devboard/tests/test_usage_session.py.
+    Confirmed: the maintainer, 2026-10-22: yes.
+    Queued: 2026-10-22 17:52
+22. **"Builds may use" has five choices, not eight: no limit, keep for me, even to the reset, a day at most, follow the week.** *(M · feature)*
     The maintainer, 2026-10-21: "need to rethink and redesign all those infos in different usage dropdown choices", then "merge into five" (picture 8 of the mockup). Today's eight overlap: three builds' lines (budget, rate, auto) and three kept shares (work days, fixed share, auto (daily)).
     What you'll see (mockup dev/mockups/usage-modes/usage-modes.png, panels 1-5 and 8): the dropdown's five rows, each with what it does this week in its verdict's words. no limit (was the whole week). keep for me (was work days, fixed share, auto (daily)): "8 % ▲▼ kept for you per work day left (Thu, Fri: 16 %)" and "[off] use my learned work day instead: 12.2 %"; builds stop where all use reaches 100 % less that. even to the reset (was budget and auto): "40 % ▲▼ of the week for builds, spread to the reset", auto's curve under "› curve shape" (5 % a day at first, corner, free from Fri 17:00). a day at most (was rate): "10 % ▲▼ a day for builds, unused does not carry over". follow the week (was up to the calendar): its two boxes, its curve under "› curve shape".
     Rules: gate.json maps once from the old mode (whole: no limit; workdays, share, auto-daily: keep for me, auto-daily with learned on; budget, auto: even to the reset, auto keeping its curve numbers; rate: a day at most; calendar: follow the week); every number is kept. usage/usage.py, budget.py, curve.py and the board's gatemode.ts, gate.ts, budget.ts give the same answer for the five (one shared fixture, as the curves have). The fixed share and auto (daily)'s even spread go: per work day and even to the reset cover them.
@@ -254,11 +272,24 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
     Queued: 2026-10-21 00:51
 
 
-20. **A pin can name an item whose title starts with a quote, so the groom can move a refactor behind it.** *(S · bug)*
-    Seen 2026-10-22 by the groom: the move-out chains are pinned right after "A My PRs card is calmer…", so they sit ahead of the new visible item "Where it is" for a teammate's PR you review, the last in the Queue. Rule (c) says move the pin behind it, but its title starts with a quote: AFTER in dev/runner/groom.py (`["“]([^"”]+)["”]`) stops at the first quote, so no Pinned line can name it. The groom left both pins as they were.
-    Fix, dev/runner/groom.py only: AFTER also takes a title after a colon, to the line's end, e.g. `Pinned: right after: "Where it is" for a teammate's PR`, matched by its start as today. The groom prompt (dev/runner/ts/groom.ts, the rule (c) line) names the new form for a title with inner quotes.
-    Test first in dev/devboard/tests/test_groom.py: an item pinned `right after: "Where it is" for a teammate's PR` sits right after the item of that title; the old quoted form still works.
+23. **Docs sweep: dev/specs/devboard.md.** *(S · docs)*
+    The docs sweep of 2026-10-22 found this page no longer matching the app.
+    - dev/specs/devboard.md
+    - It still says runners' session settings: bug and tools runner, model and effort dropdowns, workflows button; it is SETTINGS is one table, MODEL EFFORT WORKFLOWS CLOUD, four runners: Queue, Bug, Tests, Tools, each a plan and a build line; effort has by size since v1.236.0.
+    - It still says runner session names pr-watch-build, bugfix, tools, docs, triage, doctor; it is pr-watch-testfix (the tests runner) is one more since v1.236.0.
+    Change only what drifted; the page's other words stay.
+    Confirmed: the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to date, images docs etc" (the daily docs sweep queues each page that drifted).
     Queued: 2026-10-22 14:51
+
+24. **Move-out: the dev board's register.tsx split by concern, each file at most 300 lines.** *(S · feature)* No visible change.
+    The maintainer, 2026-10-21: register.tsx is 375 lines; the rule is files ≤300 lines (memory clean-code-owner).
+    Into their own modules, register.tsx keeping session.start, the two commands and the registerX wiring: (1) the read loop: ioOf, read, refresh and its one-at-a-time state, the two timers; (2) the toasts: the told/kept atoms, tell, dismiss; (3) the presses: endSession, openSession and sessionScript, clearErrors, openSuiteLog, doneSeen, picked, actions(); (4) the pane's ui.render hook and its drawing context.
+    The engine's validate follows `$` only within one file: each moved function that spells `$` sits in the file of the hook that calls it, or becomes that module's own hook (ui.press, as sessionsio.ts and switches.ts do). hooks.json still loads register.tsx alone.
+    Test: devboard/check.sh passes; the devboard tests (places.test.ts, sessionname.test.ts and the rest) pass unchanged; the board, /progress and the toasts behave as before.
+    Files: devboard/hooks/register.tsx and the new modules beside it, devboard/.claude-plugin/plugin.json's version (patch).
+    Queued: 2026-10-21 12:26
+
+
 
 ## Waiting for the maintainer
 

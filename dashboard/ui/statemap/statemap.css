@@ -19,8 +19,8 @@
   .sm-line b { color: var(--text); font-weight: 650; }
   .sm-note { margin: 0; padding: 8px 22px 0; color: var(--muted); font-size: 13px; }
   .sm-nowname { font-weight: 650; }
-  .sm-nowname.waits, .sm-h.waits, .sm-now.waits .sm-name { color: var(--amber); }
-  .sm-nowname.run, .sm-h.run, .sm-now.run .sm-name { color: var(--blue); }
+  .sm-nowname.waits, .sm-h.waits { color: var(--amber); }
+  .sm-nowname.run, .sm-h.run { color: var(--blue); }
   .sm-h { margin: 0; padding: 12px 22px 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
 
   .sm-row { display: grid; grid-template-columns: 16px 1fr max-content; column-gap: 10px; align-items: baseline; box-sizing: border-box;
@@ -38,6 +38,9 @@
   .sm-now.waits { background: color-mix(in srgb, var(--amber) 12%, transparent); border-left: 2px solid var(--amber); }
   .sm-now.run { background: color-mix(in srgb, var(--blue) 12%, transparent); border-left: 2px solid var(--blue); }
   .sm-now .sm-row { padding-left: 20px; }
+  .sm-now :is(.sm-words, .sm-t, .sm-why) { color: var(--text); }   /* on the tint the muted grey misses 4.5 in some themes */
+  .sm-now.waits .sm-name { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
+  .sm-now.run .sm-name { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }
   .sm-now .sm-why { margin-left: 46px; }
   .sm-now.waits .sm-dot { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 30%, transparent); }
   .sm-now.run .sm-dot { background: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }

@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A card says what a session fixes in words, not ids
+- **Fixed** A card now says what a session fixes in words, not ids. It reads "is fixing 6 comments from Lena ›",
+  not "is fixing c15190, c15191, …".
+- **Fixed** The push line names what the push fixed: "pushed aa8e194 · fixed “AC 9 line lost” and 1 handed
+  change ›".
+- **Changed** The › lists each item's first line. Hover a row, or click it, to read the whole text.
+- **Changed** The button under an item a session refused says "Send these 2 there", not "Send f1, f2 there".
+- **Changed** PR Watch reads each teammate's GitHub name, so a card can say "from Lena".
+
 ## v1.240.1 · 2026-10-22
 
 ### Fixed the layers test: each feature is reached only through its api

@@ -3,7 +3,7 @@
 // structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival). What the Open part
 // lists (ui/mineopen/), whoever owns it (ui/mineowners/), each in one shape whatever its kind: {kind, id (its owner's
 // key in pr.thread.owners), ref (what its caret's label calls it: f1, c14701, check, main), mark (crit, major, minor, comment,
-// check, check-soft, conflict), severity, who and words (a comment's: the row shows "lena: words"), title (part 4: a finding's own, at most 8 words, pr-review writes one, else
+// check, check-soft, conflict), severity, who, name (its GitHub name) and words (a comment's: the row shows "lena: words"), title (part 4: a finding's own, at most 8 words, pr-review writes one, else
 // its problem's first sentence; a comment's first line; a check's name and the failing test its pass named, as "build
 // failed: TierUsageIT"; the row cuts it to one line with "…"; the opened item holds the full text), fresh (new since the last review), where, call (it
 // waits for your call), word (a settled one: what settled it), item (the finding, thread or check itself)}. KINDS lists
@@ -11,7 +11,7 @@
 // comments (ui/teamcomments/), the changes the ticket's session handed the fix session (pr.handed, bin/handed/: h1,
 // "done" once that session staged it, "pushed" once Auto-push's push carried it), the failing checks (ui/ci/, required
 // first), a conflict with the base branch (pr.behindMain, ui/rebase/). open() gives the open ones, settled() the rest; running() and inConflict() say why one
-// is left out.
+// is left out. named() gives every item, the findings also while a review runs: what a session was told, in words (ui/itemwords/).
 const mineItems = (() => {
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
   const listed = pr => !!pr.review && !running(pr);     // a review's findings show while none runs
@@ -29,7 +29,7 @@ const mineItems = (() => {
   const NO_LINE = {conversation: "conversation", review: "a review"};   // a comment on no line: where it is
   const comment = t => {
     const words = firstLine((t.comments[0] || {}).text);   // the row shows "lena: words"; the title keeps the quotes for a screen reader
-    return {kind: "comment", id: t.label || t.id, ref: t.label || "comment", mark: "comment", severity: "", who: t.by, words,
+    return {kind: "comment", id: t.label || t.id, ref: t.label || "comment", mark: "comment", severity: "", who: t.by, name: t.name, words,
       title: `${t.by}: “${words}”`, fresh: false, where: NO_LINE[t.kind] || at(t.path, t.line) || "the PR",
       call: !t.mark && !t.answered && (t.said || {}).state === "your call",
       word: teamUi.wordOf(t), item: t};                 // open as teamUi.open() counts it
@@ -44,8 +44,9 @@ const mineItems = (() => {
       fresh: false, where: files.length === 1 ? base(files[0]) : files.length ? `${files.length} files` : "", call: false, word: "", item: m};
   }
 
+  const findings = pr => findingsUi.ordered(pr.review.findings || []).map(f => finding(pr, f));
   const KINDS = [                                       // each kind's items, open and settled, in the card's order
-    pr => listed(pr) ? findingsUi.ordered(pr.review.findings || []).map(f => finding(pr, f)) : [],
+    pr => listed(pr) ? findings(pr) : [],
     pr => teamUi.threads(pr).map(comment),
     pr => (pr.handed || []).map(change),
     pr => ciUi.failing(pr).map(check),
@@ -54,6 +55,7 @@ const mineItems = (() => {
   const all = pr => KINDS.flatMap(kind => kind(pr));
   const open = pr => all(pr).filter(i => !i.word);
   const settled = pr => all(pr).filter(i => i.word);
+  const named = pr => [...(pr.review ? findings(pr) : []), ...KINDS.slice(1).flatMap(kind => kind(pr))];   // every one, a review running too
 
-  return {open, settled, running, inConflict};
+  return {open, settled, named, running, inConflict};
 })();

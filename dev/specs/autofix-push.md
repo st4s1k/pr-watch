@@ -14,7 +14,7 @@ right after "A review and your session settle each finding together" (its end st
   those fixes (anything else: no push, the card says what is in the way); the branch on GitHub has not moved since
   the review read it (moved: Auto-rebase's rules, else wait). Never a force push. One push per round: approvals are
   dismissed once, not per finding.
-- The card: "pushed 4a1b2c3 · fixes f1, f3" under the findings; the next private review reads that head as usual.
+- The card: "pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›" under the findings; the next private review reads that head as usual.
 - A switch beside Auto-fix, "push by itself" (on by default), per PR as Auto-fix is; off: as before, staged and
   "ready to push" for you.
 

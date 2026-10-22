@@ -20,3 +20,7 @@ runner applied it is silently lost (the ticket-change and architecture items, 20
 words and the files it touches; fold into an item that changes the same code, say which. Propose the general class
 of fix first, the example second. To change a queued item: remove-<name>.txt + queue-add.py of the new text, never
 edit an inbox file that may be applied. Related: [[grooming-means]], [[settle-before-queue]], [[queue-order]].
+
+2026-10-22 again ("make sure it isn't covered by other items in the queue first, remember that"): I offered to queue
+the stale "AC 9 partly · you" fix without checking. The overlap check comes before the offer: an offer to queue names
+the item it folds into, or says none covers it.

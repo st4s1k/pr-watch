@@ -4159,10 +4159,10 @@ shipped is in `CHANGELOG.md`.
   too 'right', this is a pet project after all, what can be done quick and painless?", then "all three".
 - **No page tests: the maintainer checks the page by looking at it.** Tests never draw the dashboard or the panel in a
   browser to check its elements, words or looks (test_pages, test_components, test_carets and their kind). The
-  maintainer looks at the running app and sends screenshots; that is the page's test. The existing page tests are
-  parked: moved out of the suite into a parked folder, kept in git, never run (to come back later if wanted); their
-  queued test bugs dropped, and no build, test fix or prompt writes a new one. Tests stay for what a
+  maintainer looks at the running app and sends screenshots; that is the page's test. The existing page tests stay
+  where they are, untouched; their queued test bugs are parked (out of the tests queue, kept for later), the tests
+  job queues no new bug for a page test's failure, and no build, test fix or prompt writes a new page test. Tests stay for what a
   break would hurt (pushes, merges, replies, state) and the size limits ("The architecture check is never raised").
   The README pictures stay as docs, not tests. Why: the maintainer, 2026-10-23: "I don't want page tests, I am looking
-  at the app and giving you feedback no? screenshots and stuff", then "park page tests"; 30+ of the 53 queued test bugs were page tests broken
+  at the app and giving you feedback no? screenshots and stuff", then "park page tests", "leave those that exists"; 30+ of the 53 queued test bugs were page tests broken
   by planned layout changes.

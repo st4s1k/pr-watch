@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A check judged infra is run again, as a flaky one is
+- **Fixed** A failing check of your PR judged infra is now run again by PR Watch, once per head, as a flaky one is.
+  Before, it went to the fix session, which may not run it again, so it stayed red.
+
 ## v1.239.5 · 2026-10-22
 
 ### `pr-watch-ctl.sh` from a checkout shows what really runs

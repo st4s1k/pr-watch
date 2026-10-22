@@ -481,7 +481,8 @@ class Protocol(Setup):
     def test_only_a_verdict_that_says_flaky_first_is_flaky_and_auto_fix_off_runs_nothing(self):
         self.assertTrue(checktell.flaky("Flaky: green and red on this same commit."))
         self.assertFalse(checktell.flaky("The PR, not flaky: the new test asserts the wrong value; a flaky retry won't help"))
-        self.assertFalse(checktell.flaky("Infra: the runner died."))
+        self.assertTrue(checktell.flaky("Infra: the runner died."), "a check judged infra is run again as a flaky one")
+        self.assertFalse(checktell.flaky("The PR, not infra: the test asserts the wrong value"))
         self.assertFalse(checktell.flaky("Slower since 4055370 (850 → 5090 ms) and never flaky: fix the query"),
                          "a timing test that climbs is never re-run")
         myprs.put_auto_fix(self.config, "api", 199, False, "test")

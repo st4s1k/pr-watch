@@ -155,7 +155,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import autotakes  # noqa: E402
-from core import home, launchsettings, sessionenv, tmux, tools  # noqa: E402
+from core import home as homes, launchsettings, sessionenv, tmux, tools  # noqa: E402
 from core.files import locked  # noqa: E402
 import firstprompt  # noqa: E402
 from health import api as health  # noqa: E402
@@ -216,7 +216,7 @@ def keep_timer():
     if where == tmux.OLD_SERVER:
         tmux.run("kill-session", "-t", f"={TIMER}", server=tmux.OLD_SERVER)
     if where != tmux.SERVER:
-        override = home.explicit()
+        override = homes.explicit()   # core.home: `home` is the reviews folder below
         tmux.run("new-session", "-d", "-s", TIMER, *(["-e", f"PR_WATCH_CONFIG={override}"] if override else []),
                  "-e", f"PATH={pane_path(tools.find('claude') or '')}", "-e", sessionenv.NO_BYTECODE,
                  sys.executable, os.path.abspath(__file__), "timer")

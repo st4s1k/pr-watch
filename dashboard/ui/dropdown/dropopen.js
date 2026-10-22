@@ -69,7 +69,7 @@ const dropOpen = (() => {
   }
 
   function pick(choice) {
-    if (choice.off) return;                             // "No other Claude session of yours runs": a row to read
+    if (choice.off) return;                             // "Switch to:": a row to read
     const {control, all} = open, at = all.indexOf(choice);
     close();
     if (!control.isConnected) return;                   // drawn again meanwhile

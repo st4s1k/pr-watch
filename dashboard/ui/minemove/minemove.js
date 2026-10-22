@@ -3,7 +3,7 @@
 // text, little structure", then "now looks better" to specs/mycard-owners-accepted.png (mockups/mycard-rival,
 // extra.css: .rv-say, .rv-who). One sentence says whose move it is, the owner's name its menu (ui/telling/), the
 // one action right after it: "API-12 ⌄ has not answered 4 findings for 49 min. Open terminal" (Stop telling and
-// Tell again stay in the name's menu, as decided for the session's name); "Your move: the check test failed. ·
+// Tell again stay in the name's menu while another session can be switched to, else in the card's ⋯ menu); "Your move: the check test failed. ·
 // API-12 is on the other 2"; with nobody's move, the state's words (ui/minesay/). It takes the place of the state
 // sentence and the Session part. What that part also said (how the session got the PR, when it was told, why its
 // message did not reach it, the others on the ticket behind a fold with words) heads the session's owner group in
@@ -51,7 +51,7 @@ const mineMove = (() => {
   const yourOpen = (c, line) => ({what: c.open ? count(c.open, c.word) : "", line});
   const own = c => c.t.ticket ? [{pick: c.t.ticket}, "'s session"] : [{pick: "this PR's session"}];
   const fixer = c => c.t.name ? [who(c)] : own(c);      // the session PR Watch told (the fix session), not an ended story's
-  const untold = c => ({tone: "amber", yours: true, words: [who(c), ` did not get the findings: ${tellingUi.status(c.t)}.`],   // Tell again: its menu
+  const untold = c => ({tone: "amber", yours: true, words: [who(c), ` did not get the findings: ${tellingUi.status(c.t)}.`],   // Tell again: its menu, or the card's ⋯
     act: ownerUi.started(c.t) && TERM,
     row: yourOpen(c, `${c.name} did not get the findings`)});
   const SESSION = {                                     // the session told (bin/devtell.py's state), with open items
@@ -167,7 +167,7 @@ const mineMove = (() => {
     review: {findings: ["f1", "f2", "f3", "f4"].map(id => finding(id))}, calls: [], ci: null, thread}, more)});
   const tell = more => Object.assign({state: "telling", number: 195, branch: "feature/ABC-123", ticket: "ABC-123",
     name: "API-12-api", session: "s1", told: {at: ago(49), what: "f1, f2, f3, f4", status: "delivered"},
-    claimed: {by: "session", at: ago(52)}, also: [], others: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
+    claimed: {by: "session", at: ago(52)}, also: [], menu: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
   const stuck = id => [id, {kind: "stuck", who: "API-12", since: ago(49)}];
   const LONG = "Wrap the whole import in one transaction, so a row that fails leaves nothing half written behind. ";
   const SIX = [[701, "Rename the amount field to total"], [702, "Why a new clock here?"], [703, "This loop reads the file twice"],

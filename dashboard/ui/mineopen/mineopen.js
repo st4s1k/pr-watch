@@ -114,7 +114,7 @@ const mineGroups = (() => {
   const f = (id, severity, problem, file, line, more = {}) => Object.assign({id, severity, problem, file, line}, more);
   const tell = more => Object.assign({state: "telling", number: 195, ticket: "ABC-123", name: "API-12-api", session: "s1",
     told: {at: ago(49), what: "f1, f2, f3, f4", status: "delivered"}, claimed: {by: "session", at: ago(52)}, also: [],
-    others: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
+    menu: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
   const stuck = since => ({kind: "stuck", who: "API-12", since: ago(since)});
   const one = {repo: "api", number: 195, current: true, ci: {state: "green", passed: 10, failing: []}, review: {previousHead: "4b7baf4",
     findings: [f("f1", "critical", "AC 3 is not met: an empty limit is still refused. More words.", "src/limits.ts", 25),

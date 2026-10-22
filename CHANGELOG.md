@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A session's name menu lists only sessions you started in the PR's repo
+- **Fixed** A card's session name now lists only your own sessions in a clone of the PR's repo, the ticket's first.
+  It no longer offers a session PR Watch started, or one in another repo.
+- **Changed** With no session to switch to, the name is plain text. Stop telling, Tell again and Start a new fix
+  session move to the card's ⋯ menu.
+- **Changed** A switch asks first, for example "Send #120's 2 findings to API-7 instead of API-12?". Cancel sends nothing.
+
 ## v1.241.0 · 2026-10-22
 
 ### A story keeps its decisions

@@ -238,7 +238,7 @@ def mac_only(body, remote):
         return body
     unasked = lambda one: {key: value for key, value in one.items() if key != "asked"}   # noqa: E731
     strip = lambda tell: dict(unasked(tell), **{key: [unasked(one) for one in tell[key]]   # noqa: E731
-                                                for key in ("also", "rest") if tell.get(key)})
+                                                for key in ("also", "menu") if tell.get(key)})
     return dict(body, myPrs=[dict(pr, thread=dict(pr["thread"], tell=strip(pr["thread"]["tell"])))
                              if (pr.get("thread") or {}).get("tell") else pr for pr in body["myPrs"]])
 

@@ -489,7 +489,7 @@ class DevStart(Setup):
         self.ended_start()
         self.found = [session("OTHER-7", "/work/other"), session("pr-watch-dev", "/work/pr-watch")]
         tell = self.tell()
-        self.assertEqual((tell["state"], tell.get("rest"), tell.get("others")), ("ended", None, None))
+        self.assertEqual((tell["state"], tell.get("menu"), tell.get("others")), ("ended", None, None))
 
     def test_open_terminal_opens_its_window_while_it_runs(self):
         self.assertIsNone(devstart.window(self.config, "api", 199))

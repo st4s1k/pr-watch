@@ -28,6 +28,8 @@ from core import clock, commands  # noqa: E402
 Session = Dict[str, Any]                               # one row of sessions(): its keys in sessions()' docstring
 FOLDER = os.path.join("~", ".claude", "sessions")
 TMUX_PREFIX = "pr-watch-"                              # every tmux session pr-watch starts (bin/background.py PREFIX)
+PLUS_PREFIX = "pr-watch+"                              # its fix, dev and chat windows; "pr-watch+mine-" is yours
+MINE_PREFIX = "pr-watch+mine-"                         # a window of yours that pr-watch opened (bin/ticketmine.py PREFIX)
 LOGS: Dict[tuple, str] = {}                            # {(config folder, session id): its log}: found once
 
 
@@ -128,14 +130,21 @@ def one_each(rows: Iterable[Session]) -> List[Session]:
     return list(kept.values())
 
 
+def by_pr_watch(tmux: str) -> bool:
+    """True for a window pr-watch started for its own work (a review, a fix, the dev or a chat session), not one that
+    it opened for you to work in ("pr-watch+mine-")."""
+    return tmux.startswith((TMUX_PREFIX, PLUS_PREFIX)) and not tmux.startswith(MINE_PREFIX)
+
+
 def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
-    """[{pid, session, name, cwd, busy, waiting, tmux, pr_watch, headless, messaging, socket, started, updated, since,
-    apart, version}] of the sessions that run now (alive()), one row per session id (one_each()) (busy: anything but idle;
-    waiting: what it waits on in its window ("permission prompt"), "" when it waits on nothing; tmux: its tmux
-    session's name; pr_watch: one pr-watch started; headless: a `claude -p` run, the queue runner's builds and
-    pr-watch's own messenger; messaging: it takes Claude Code's session messages, at `socket`; started: when its
-    process started, updated: when its file last changed, both ms since 1970; since: when it last went busy or idle;
-    apart: what tells it from another of its name, told_apart()), or None with no list on this Mac."""
+    """[{pid, session, name, cwd, busy, waiting, tmux, pr_watch, by_pr_watch, headless, messaging, socket, started,
+    updated, since, apart, version}] of the sessions that run now (alive()), one row per session id (one_each())
+    (busy: anything but idle; waiting: what it waits on in its window ("permission prompt"), "" when it waits on
+    nothing; tmux: its tmux session's name; pr_watch: one pr-watch started; by_pr_watch: a window pr-watch started for
+    its own work, by_pr_watch(); headless: a `claude -p` run, the queue runner's builds and pr-watch's own messenger;
+    messaging: it takes Claude Code's session messages, at `socket`; started: when its process started, updated: when
+    its file last changed, both ms since 1970; since: when it last went busy or idle; apart: what tells it from
+    another of its name, told_apart()), or None with no list on this Mac."""
     path = os.path.expanduser(folder or FOLDER)
     try:
         entries = sorted(name for name in os.listdir(path) if name.endswith(".json"))
@@ -151,7 +160,7 @@ def sessions(folder: Optional[str] = None) -> Optional[List[Session]]:
         found.append({"pid": data["pid"], "session": data.get("sessionId"), "name": str(data.get("name") or ""),
                       "cwd": str(data.get("cwd") or ""), "busy": data.get("status") != "idle",
                       "waiting": waiting(data), "tmux": tmux,
-                      "pr_watch": tmux.startswith(TMUX_PREFIX), "headless": data.get("entrypoint") == "sdk-cli",
+                      "pr_watch": tmux.startswith(TMUX_PREFIX), "by_pr_watch": by_pr_watch(tmux), "headless": data.get("entrypoint") == "sdk-cli",
                       "messaging": takes_messages(data), "socket": str(data.get("messagingSocketPath") or ""),
                       "version": str(data.get("version") or ""),
                       "started": data.get("startedAt") or 0, "updated": data.get("updatedAt") or 0,

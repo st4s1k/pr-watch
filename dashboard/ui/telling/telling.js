@@ -1,15 +1,17 @@
 // ---------- Telling: which Claude session pr-watch tells about a PR, and its name as the one place to switch ----------
 // The PR's ticket's own session (bin/devtell.py), the same for every PR of it in the repo (bin/ticketsession.py). Its
-// name is its own menu (the maintainer, 2026-10-10: "y" to the name being the dropdown): "Switch to:", all your running
-// sessions, the ticket's first, then the repo's, then the rest, and Stop telling or Tell again last; its latest request
-// in the name's hover. A switch sends the items stuck (ownerUi.stuckIds()) to the session picked at once. The card's
+// name is its own menu (the maintainer, 2026-10-10: "y" to the name being the dropdown): "Switch to:" and your own
+// sessions in a clone of the PR's repo, the ticket's first (t.menu: devsession.switchable()), never one PR Watch
+// started, then its moves (moves()); its latest request in the name's hover. With none to switch to the name is plain
+// text and the moves are in the card's ⋯ menu (items(), bound by bind()). A pick asks first (switchTo()): what goes
+// to it instead of whom; Send then sends the items owned (ownerUi.movable()) to the session picked at once. The card's
 // sentence (ui/minemove/) puts the name in its words; this module gives the menu (picker()), the words about the
 // session (how it got the PR, what came of its last message, the others on the ticket: facts(), also()) and the request
 // a pick sends (tell()). Those words show in the session's owner group (ui/mineopen/), else under the sentence.
 // Claimed when the session ran pr-watch-ctl.sh claim or you gave it on a card, and on it while its last message
 // reached it; "picked by PR Watch" when PR Watch only proposes it. Others on the ticket get nothing (the maintainer, on
-// round buttons that changed who got the findings with one click: "this is error prone"). The page's act and esc;
-// ownerUi's candidates and stuckIds; ui/dropdown/'s props.
+// round buttons that changed who got the findings with one click: "this is error prone"). The page's act, ask and esc;
+// itemWords' say; ownerUi's candidates and movable; ui/dropdown/'s props.
 const tellingUi = (() => {
   const {html} = htmPreact;
   const STATUS = {held: t => `waiting for your approval in ${t.name}`, "not delivered": () => "not delivered",
@@ -42,27 +44,42 @@ const tellingUi = (() => {
       !timed && t.told && !untold(t) && t.told.status !== "held" && `told ${view.when(t.told.at)}`, why(t)].filter(Boolean);
   }
 
-  // a name as its menu (title: its hover); the phone: the words alone
+  const MOVES = {                                       // the moves a name's menu or the card's ⋯ menu holds: its words and hover
+    start: {label: "Start a new fix session", title: "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work"},
+    stop: {label: "Stop telling", title: "pr-watch tells this session nothing more about this PR, and says so to it"},
+    again: {label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}};
+  const moves = t => [t.state === "ended" && "start", telling(t) && !again(t) && "stop", again(t) && "again"].filter(Boolean);
+
+  // a name as its menu (title: its hover); the phone, and a name with nobody to switch to: the words alone
   function picker(t, local, onTell) {
     return (words, title = "") => {
-      if (!local) return words;
-      const list = ownerUi.candidates(t), stop = telling(t) && !again(t);
+      const list = ownerUi.candidates(t);
+      if (!local || !list.length) return words;
       const picked = e => {
         const value = e.target.value;
         e.target.value = "";
         if (/^do:(stop|again|start)$/.test(value)) onTell(value.slice(3), t);
         else if (value) onTell("switch", list.find(one => one.session === value));
       };
-      const moves = [...t.state === "ended" ? [{value: "do:start", label: "Start a new fix session", title: "PR Watch starts a session for this PR at its next check, in the PR's worktree with its staged work"}] : [],
-        ...list.length ? [{value: "", label: "Switch to:", off: true}] : [],
+      const rows = [{value: "", label: "Switch to:", off: true},
         ...list.map(one => ({value: one.session, label: one.name, title: hover(one)})),
-        ...list.length || t.state === "ended" ? [] : [{value: "", label: "No other Claude session of yours runs", off: true}],
-        ...stop ? [{value: "do:stop", label: "Stop telling", title: "pr-watch tells this session nothing more about this PR, and says so to it"}] : [],
-        ...again(t) ? [{value: "do:again", label: "Tell again", title: "pr-watch tells this session the open findings again, then each new message"}] : []];
-      return html`<button type="button" class="ddbox plain tpick" value="" ...${dropdown.props(moves)}
+        ...moves(t).map(what => ({value: `do:${what}`, label: MOVES[what].label, title: MOVES[what].title}))];
+      return html`<button type="button" class="ddbox plain tpick" value="" ...${dropdown.props(rows)}
         data-dd-menu="" data-tell-do="change" title=${title || undefined} aria-label=${`The session ${whose(t)} tells: ${
         t.name || "nobody yet"}`} onChange=${picked}>${words}</button>`;   // a menu: ui/dropdown/
     };
+  }
+  const tellOf = pr => (pr.thread || {}).tell || {};
+  function items(pr, local) {                           // the card's ⋯ menu, on the Mac, with nobody to switch to: the moves
+    const t = tellOf(pr);
+    return local && t.state && !ownerUi.candidates(t).length ? moves(t).map(what => `<button class="linkbtn" data-tell-more="${what}"`
+      + ` data-tell-pr="${esc(`${pr.repo}#${pr.number}`)}" title="${esc(MOVES[what].title)}">${MOVES[what].label}</button>`) : [];
+  }
+  function bind(root, prs) {                            // after the cards are drawn: each move in a ⋯ menu
+    root.querySelectorAll("[data-tell-more]").forEach(button => button.onclick = () => {
+      const pr = prs.find(p => `${p.repo}#${p.number}` === button.dataset.tellPr), t = pr && tellOf(pr);
+      if (pr) tell(pr, button.dataset.tellMore, {session: t.session, name: t.name});
+    });
   }
 
   const note = pr => {                                  // how a session claims the PR, while nobody has
@@ -70,8 +87,17 @@ const tellingUi = (() => {
     return t && t.state === "none" && t.waits ? `<span class="waitnote">A session claims a PR with one command: <code>pr-watch-ctl.sh claim ${
       esc(pr.repo)} ${pr.number}</code>. With Auto-fix on and no claim in 10 min, PR Watch starts one.</span>` : "";
   };
-  const tell = (pr, what, one) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session, name: one.name,
-    ids: what === "switch" ? ownerUi.stuckIds(pr) : []});   // a switch: the items stuck go to it at once
+  const send = (pr, what, one, ids = []) => act("thread-tell", null, {repo: pr.repo, pr: pr.number, do: what, session: one.session,
+    name: one.name, ids});
+  async function switchTo(pr, one) {                    // asks first: what goes to it, instead of whom, and for how long
+    const t = tellOf(pr), ids = ownerUi.movable(pr), number = `#${pr.number}`;
+    const from = t.name && !["none", "ended"].includes(t.state) ? ` instead of ${t.name}` : "";
+    const choice = await ask({title: ids.length ? `Send ${number}'s ${itemWords.say(pr, ids).line} to ${one.name}${from}?` : `Give ${number} to ${one.name}${from}?`,
+      sub: esc(t.ticket ? `Every PR of ${t.ticket} in ${pr.repo} goes to it from now on.` : `${number} goes to it from now on.`),
+      buttons: [{label: "Cancel", value: "cancel"}, {label: "Send", value: "send", primary: true}]});
+    if (choice === "send") send(pr, "switch", one, ids);
+  }
+  const tell = (pr, what, one) => what === "switch" ? switchTo(pr, one) : send(pr, what, one);
 
-  return {picker, note, tell, untold, onIt, status, hover, about, also, facts};
+  return {picker, items, bind, note, tell, untold, onIt, status, hover, about, also, facts};
 })();

@@ -39,9 +39,9 @@ TIE = "ABC-120 in api"                                 # the story's session in 
 
 
 def session(name, cwd, since="2026-10-07T08:00:00Z", messaging=True, **more):
-    return dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False,
-                 "tmux": "",
-                 "pr_watch": False, "headless": False, "messaging": messaging, "since": since}, **more)
+    one = dict({"pid": 1000 + sum(map(ord, name)), "session": f"id-{name}", "name": name, "cwd": cwd, "busy": False,
+                "tmux": "", "pr_watch": False, "headless": False, "messaging": messaging, "since": since}, **more)
+    return dict(one, by_pr_watch=sessionlist.by_pr_watch(one["tmux"]))
 
 
 @contextlib.contextmanager
@@ -106,7 +106,7 @@ class Fixture:
         shown = self.chosen(number, at)
         return tellcard.card(self.config, "api", number, selfreview.read(self.config, "api", number)["branch"],
                              shown["sessions"], (), 1, shown["ticket"], shown["ended"], claimed=shown["claimed"],
-                             rest=devsession.besides(self.found, shown["sessions"]))
+                             menu=devsession.switchable(self.config, "api", self.found, shown["sessions"], self.look))
 
     def actions(self):
         try:
@@ -244,10 +244,11 @@ class TicketSession(Fixture, unittest.TestCase):
             answerclock.due(self.config, T0 + timedelta(minutes=25))
             notify.assert_not_called()                    # f1, told at T0, waits: no nudge, no red
 
-    def test_the_names_menu_lists_every_session_of_yours_the_tickets_first(self):
+    def test_the_names_menu_lists_every_session_of_yours_in_the_repo_the_tickets_first(self):
         """The maintainer (2026-10-08), on a PR tied to a session that said it was not its PR, while the one doing it
-        was on no branch of the ticket: "there's no tell another session". The menu lists the ticket's other sessions,
-        then the rest of yours, the most recent first; never one PR Watch started or a headless run."""
+        was on no branch of the ticket: "there's no tell another session". The menu lists the ticket's sessions, then
+        the rest of yours in a clone of the repo, the most recent first; never one PR Watch started, a headless run
+        or a session of another repo."""
         self.found += [session("API-9", "/work/api-3", since="2026-10-07T08:10:00Z"),
                        session("WEB-3", "/work/web", since="2026-10-07T08:20:00Z"),
                        session("pr-watch review", "/work/api", tmux="pr-watch-api-199", pr_watch=True),
@@ -255,29 +256,49 @@ class TicketSession(Fixture, unittest.TestCase):
         self.run_once(199)
         card = self.card(199)
         self.assertEqual((card["name"], [one["name"] for one in card["also"]]), ("API-12", ["API-7"]))
-        self.assertEqual([one["name"] for one in card["rest"]], ["WEB-3", "API-9"],
-                         "another folder, another ticket: the most recent first")
-        self.assertEqual(set(card["rest"][0]), {"session", "name", "busy", "since", "asked"}, "the shape of `also`'s")
+        self.assertEqual([one["name"] for one in card["menu"]], ["API-12", "API-7", "API-9"],
+                         "the ticket's first, then another folder of the repo; WEB-3 is in another repo")
+        self.assertEqual(set(card["menu"][0]), {"session", "name", "busy", "since", "asked"}, "the shape of `also`'s")
+
+    def test_the_menu_lists_none_pr_watch_started_nor_another_repo_or_folder(self):
+        """The card's name menu offered a session PR Watch started for another PR, and one of another repo. It lists
+        only yours in a clone of the PR's repo, the ticket's first."""
+        def look(folder):
+            return ("api", "x") if folder.startswith("/work/api") or "/checkouts/.dev/api-" in folder else (None, "")
+        fixes = [session(f"ABC-12{n}", f"/work/checkouts/.dev/api-ABC-12{n}", tmux=f"pr-watch+dev-api-ABC-12{n}")
+                 for n in "1234"]
+        found = fixes + [session("API-107", "/work/api-9", tmux="pr-watch+dev-api-107"),
+                         session("pr-watch-dev", "/work/pr-watch"), session("OPS-77", "/work/ops", tmux="team-repo-ops-77")]
+        self.assertEqual(devsession.switchable(self.config, "api", found, [], look), [], "PR Watch's, another repo's")
+        found += [session("API-main", "/work/api-main", since="2026-10-07T08:30:00Z"),
+                  session("ABC-120", "/work/api-3", tmux="pr-watch+mine-ABC-120", since="2026-10-07T08:00:00Z")]
+        taken = [found[-1]]
+        self.assertEqual([one["name"] for one in devsession.switchable(self.config, "api", found, taken, look)],
+                         ["ABC-120", "API-main"], "yours in the repo: the ticket's first, then the most recent")
+        rows = [devsession.row(one) for one in found]     # an ended ticket's menu takes the rows the telling keeps
+        self.assertEqual([one["name"] for one in devsession.switchable(self.config, "api", rows, rows[-1:], look)],
+                         ["ABC-120", "API-main"], "still none PR Watch started")
 
     def test_two_sessions_of_one_name_show_their_folders_on_the_card_and_in_its_menu(self):
         """The maintainer, 2026-10-10, on cards naming one session three times "on this ticket too" and a menu
         offering one name twice: "how do I know which session to choose?"."""
-        self.found += [session("API-7", "/work/api-3", session="id-API-7-other"), session("WEB-3", "/work/web"),
-                       session("WEB-3", "/work/web-2", session="id-WEB-3-other")]
+        self.found += [session("API-7", "/work/api-3", session="id-API-7-other"), session("WEB-3", "/work/api-main"),
+                       session("WEB-3", "/work/api-3", session="id-WEB-3-other")]
         sessionlist.told_apart(self.found)                # as the list gives them
         self.run_once(199)
         card = self.card(199)
         self.assertEqual((card["name"], [one["name"] for one in card["also"]]), ("API-12", ["API-7 · api-2"]),
                          "a name of its own stays as it is")
-        self.assertEqual(sorted(one["name"] for one in card["rest"]),
-                         ["API-7 · api-3", "WEB-3 · web", "WEB-3 · web-2"], "the menu: each with its folder")
+        self.assertEqual(sorted(one["name"] for one in card["menu"]),
+                         ["API-12", "API-7 · api-2", "API-7 · api-3", "WEB-3 · api-3", "WEB-3 · api-main"],
+                         "the menu: each with its folder")
 
     def test_with_no_other_session_on_the_ticket_one_of_another_ticket_and_folder_can_be_picked(self):
-        self.found = [self.found[0], session("WEB-3", "/work/web")]
+        self.found = [self.found[0], session("WEB-3", "/work/api-main")]
         self.run_once(199)
         card = self.card(199)
-        self.assertEqual((card["state"], card["also"], [one["session"] for one in card["rest"]]),
-                         ("telling", [], ["id-WEB-3"]), "nobody else on the ticket: the menu still has one to pick")
+        self.assertEqual((card["state"], card["also"], [one["session"] for one in card["menu"]]),
+                         ("telling", [], ["id-API-12", "id-WEB-3"]), "nobody else on the ticket: the menu has one to pick")
         with mock.patch.object(ticketsession.health, "sessions", return_value=self.found):
             pick = {"do": "switch", "session": "id-WEB-3", "name": "WEB-3"}   # the menu's press, as the page sends it
             self.assertEqual(minethread.TELLS[pick["do"]](self.config, "api", 199, pick),
@@ -287,13 +308,13 @@ class TicketSession(Fixture, unittest.TestCase):
         self.run_once(200, T0 + timedelta(minutes=1))
         self.assertEqual(self.sent, ["API-12", "WEB-3", "WEB-3"], "told from then on, by every PR of the ticket")
         card = self.card(199, T0 + timedelta(minutes=2))
-        self.assertEqual((card["name"], [one["name"] for one in card["also"]], "rest" in card),
-                         ("WEB-3", ["API-12"], False), "the one told before is in the menu now; nobody else: no rest")
+        self.assertEqual((card["name"], [one["name"] for one in card["also"]], [one["name"] for one in card["menu"]]),
+                         ("WEB-3", ["API-12"], ["WEB-3", "API-12"]), "the one told before is in the menu now, after it")
 
     def test_with_nobody_on_the_ticket_the_line_auto_fix_draws_still_lists_your_sessions(self):
-        self.found = [session("WEB-3", "/work/web")]
+        self.found = [session("WEB-3", "/work/api-main"), session("OPS-1", "/work/web")]
         card = self.card(199)
-        self.assertEqual((card["state"], [one["name"] for one in card["rest"]]), ("none", ["WEB-3"]),
+        self.assertEqual((card["state"], [one["name"] for one in card["menu"]]), ("none", ["WEB-3"]),
                          "Auto-fix's starting line, which this becomes (bin/devstart.py), has the menu")
 
     def test_the_session_ending_says_so_once_and_asks(self):
@@ -401,12 +422,12 @@ class TicketSession(Fixture, unittest.TestCase):
 
     def test_the_phone_never_gets_what_you_typed(self):
         tell = {"state": "telling", "name": "API-12", "asked": "fix it", "also": [{"name": "API-7", "asked": "x"}],
-                "rest": [{"name": "WEB-3", "asked": "y"}]}
+                "menu": [{"name": "WEB-3", "asked": "y"}]}
         body = {"ok": True, "status": {"myPrs": [{"repo": "api", "thread": {"tell": tell}}, {"repo": "web"}]}}
         phone = minethread.mac_only(body, True)
         self.assertEqual(phone["status"]["myPrs"][0]["thread"]["tell"],
                          {"state": "telling", "name": "API-12", "also": [{"name": "API-7"}],
-                          "rest": [{"name": "WEB-3"}]})
+                          "menu": [{"name": "WEB-3"}]})
         self.assertIn("asked", body["status"]["myPrs"][0]["thread"]["tell"], "the Mac's answer is untouched")
 
 

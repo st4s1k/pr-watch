@@ -431,16 +431,17 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   answer of the review, through Claude Code's own session messaging, sent to that session's own socket, never to a
   name. The card's sentence names it, *"**API-12 ⌄** was told 2 findings at 22:32"* with *"picked by PR Watch"*
   under it, the session's latest request in its name's hover. Another session on the ticket gets nothing, and the
-  card says so behind a fold under the sentence: *"1 other on this ticket gets nothing"*. The session's name is its
-  own menu (**API-12 ⌄**, **ABC-123 ⌄**'s session, or **a session ⌄** while nobody is told). Under **Switch to:** it lists all your running
-  Claude sessions: the ticket's other sessions first, then your sessions in the repo, then
-  the rest, the most recent first (never one PR Watch started), so a session on another branch or in another folder
-  can be picked too; with none it says *"No other Claude session of yours runs"*. The one you pick is told by every
-  PR of the ticket in that repo from now on (*"API-12 is on 2 findings"*, *"given #199 at 14:52"* under it). The menu's
-  last row is **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to that session, not
-  even **Send to my session**, until you pick it again. When the ticket's session ends, PR Watch says so once (in
-  actions.log) and the card asks which one is next; nothing is told meanwhile, and one that comes back is the ticket's
-  again.
+  card says so behind a fold under the sentence: *"1 other on this ticket gets nothing"*. The session's name is its own
+  menu (**API-12 ⌄**, **ABC-123 ⌄**'s session, or **a session ⌄** while nobody is told) when you have another session to
+  switch to. Under **Switch to:** it lists only your own sessions in a clone of the PR's repo, the ticket's first, then
+  the others, the most recent first. A session PR Watch started is never listed, nor one in another repo. With none, the
+  name is plain text, and **Stop telling**, **Tell again** and **Start a new fix session** are in the card's **⋯** menu.
+  A pick asks first: *"Send #199's 2 findings to API-7 instead of API-12?"*, **Send** or **Cancel**. The one you pick is
+  told by every PR of the ticket in that repo from now on (*"API-12 is on 2 findings"*, *"given #199 at 14:52"* under
+  it). The menu's last row is **Stop telling** (or **Tell again** once stopped). After Stop telling, nothing goes to
+  that session, not even **Send to my session**, until you pick it again. When the ticket's session ends, PR Watch says
+  so once (in actions.log) and the card asks which one is next; nothing is told meanwhile, and one that comes back is
+  the ticket's again.
 - **Two of one name.** Two sessions with the same name each show their folder in the menu (*"API-12 · api-2"*). With
   the same folder too, each also shows when it opened. A closed window's session, left exiting, is not listed. A
   session you rename or resume stays the ticket's, under its new name.

@@ -2,8 +2,8 @@
 """A failing check of your PR has an owner. With the PR's Auto-fix on, when the failing-check pass has read it
 (bin/checkpass.py's end):
 
-- judged flaky (its verdict's first part says so, not "not flaky") and a GitHub Actions run: PR Watch re-runs its
-  failed jobs, once per head (`gh run rerun <run> --failed`); the card says "Judged flaky · PR Watch ran it again at
+- judged flaky or infra (its verdict's first part says so, not "not flaky") and a GitHub Actions run: PR Watch
+  re-runs its failed jobs, once per head (`gh run rerun <run> --failed`); the card says "Judged flaky · PR Watch ran it again at
   14:50 · running";
 - else, or the re-run could not start, or it failed again (again(), at the turn): it goes to the PR's session as a
   message of its threads (thread.CHECK, carried with the PR's Auto-fix on, bin/threadcarry.py), item
@@ -31,7 +31,7 @@ import prwatch  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 from thread import api as thread  # noqa: E402
 
-FLAKY = re.compile(r"\bflaky\b", re.I)                 # the verdict's word (bin/checkpass.py's prompt asks for it)
+FLAKY = re.compile(r"\b(?:flaky|infra)\b", re.I)         # the verdict's words (bin/checkpass.py's prompt asks for them)
 NOT = re.compile(r"\b(?:not|never)\b", re.I)           # "not flaky", "never flaky"
 FIRST = re.compile(r"[:;,.—–]| - ")                   # the verdict's first part: "flaky: …", "the PR, not flaky: …"
 RUN = re.compile(r"/actions/runs/(\d+)")               # a check's Details link of a GitHub Actions run
@@ -47,7 +47,7 @@ WHOSE = {   # by whether GitHub requires the check; required: the ticket-workflo
 
 
 def flaky(verdict):
-    """True when the verdict's first part says flaky: "Flaky: green and red …", never "the PR, not flaky: …" or
+    """True when the verdict's first part says flaky or infra: "Flaky: green and red …", "Infra: the runner died", never "the PR, not flaky: …" or
     "slower since 4055370 (850 → 5090 ms), never flaky: …"."""
     first = FIRST.split(str(verdict or ""), 1)[0]
     return bool(FLAKY.search(first)) and not NOT.search(first)

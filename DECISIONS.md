@@ -3207,6 +3207,7 @@ shipped is in `CHANGELOG.md`.
   Why: the full run takes minutes; the build should not wait for it, and edits must not change the files under test.
 - **One feature per commit, pushed as soon as its tests pass; releases are tags.** Installs update per release.
   Why: a batch holds every finished feature back until the slowest passes; one 20-item round took over 3 hours.
+  Then (2026-10-22): pushes stay per item, releases are batched a few times a day; see "PR Watch is a pet project".
 - **Every release carries the app's DMG: `bin/release.sh` builds it on the maintainer's Mac and attaches it (with
   its `.sha256`) before it publishes the release; the GitHub Actions workflow builds it again on a macOS runner and
   replaces it, signed when the Developer ID secrets are set. An app install sees a release only once both files are
@@ -4131,3 +4132,12 @@ shipped is in `CHANGELOG.md`.
   Open in Jira, the no-path line, contrast, the picture) follow. Why: the maintainer, 2026-10-22: "it's confusing that my tickets title opens a panel and list of
   subtasks", "this column eats up a lot of horizontal space", "I hate this connection between title and content: the
   content is rounded, the title is a rectangle", then "yes" (specs/ticket-redesign-accepted.png).
+- **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds still land on main one
+  by one, but a release is cut a few times a day, not per item, so the README pictures and the tests job run a few
+  times, not 56. (2) An item is short, about 10 lines: what you'll see, then the smallest build that does it; no spec
+  essays, no XL (split it). Tests are written where a break would hurt the user (PR Watch's pushes, merges, replies,
+  state), not for the dev board or the runner's own looks. (3) Of the dev side's move to TypeScript, only the queue
+  code is ported now; the rest moves file by file as builds touch it (the ratchet and the boy-scout port in "The dev
+  side is TypeScript"). Why: one queue-folder part took 3.5 hours and 35 files, the README pictures blocked releases
+  for 40 minutes, the full port was planned at 27-53 runner hours. The maintainer, 2026-10-22: "is our development
+  too 'right', this is a pet project after all, what can be done quick and painless?", then "all three".

@@ -157,8 +157,12 @@ else
       false
     fi
   } || {
-    tail -5 "$log" >&2
-    fail "the README pictures failed: no release. Fix what their log says ($log), or release with --no-pictures"
+    # the whole log, or its first 200 and last 40 lines: a temp file may vanish before it is read
+    if [ "$(wc -l < "$log")" -le 240 ]; then cat "$log" >&2; else
+      { head -200 "$log"; echo "... (lines cut) ..."; tail -40 "$log"; } >&2
+    fi
+    rm -f "$log"
+    fail "the README pictures failed: no release. Fix what their log above says, or release with --no-pictures"
   }
   rm -f "$log"
   for png in "$PICTURES"/*.png; do

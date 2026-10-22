@@ -2,7 +2,7 @@
 """A skill clash (bin/skillclash.py) settled with the session that made the edit, else with you: the watcher carries
 each one step on at each start (follow()).
 
-The Claude session that made the edit (bin/skillauthor.py), when it runs and takes messages, gets a channel: a file in
+The Claude session that made the edit (bin/skills/skillauthor.py), when it runs and takes messages, gets a channel: a file in
 <state_dir>/channels/ with a first message that stands on its own (both sides' lines and the question), sent to it by
 the messenger (core/messenger.py). It answers in that file, its last line SETTLED, or ASK-MAINTAINER and why. The
 clash is settled once it is gone. No such session, a message that fails, no answer in WAIT s, ASK-MAINTAINER, or
@@ -18,15 +18,16 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import devsession  # noqa: E402
+from devsession.api import devsession  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import skillauthor  # noqa: E402
+from skills.api import skillauthor  # noqa: E402
 import skillclash  # noqa: E402
 from core import files, messenger  # noqa: E402
 from skillclash import ASKED, FOUND, SETTLED, WAITS, stamp, words  # noqa: E402
-from skillfiles import copy_dir, link_path  # noqa: E402
+from skills.api import skillfiles as _skillfiles  # noqa: E402
+copy_dir, link_path = _skillfiles.copy_dir, _skillfiles.link_path
 
 WAIT = 30 * 60                                         # s for the session's answer
 DIFF_LINES = 80                                        # of the two sides' lines in the message, at most

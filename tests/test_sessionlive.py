@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 from core import clock  # noqa: E402
-import nowlines  # noqa: E402
+from devsession import nowlines  # noqa: E402
 import sessionlive  # noqa: E402
 import ticketsession  # noqa: E402
 

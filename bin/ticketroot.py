@@ -22,7 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
-import ticketkey  # noqa: E402
+from cards.api import ticketkey  # noqa: E402
 from core import checkround, files  # noqa: E402
 
 FILE = "ticketroots.json"                              # in the state folder

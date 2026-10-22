@@ -68,7 +68,7 @@ The skill names each part, what the session reads, what it may write, and the on
 | Title and description | the PR body at the head | kept true after each push: its numbered list, "Unchanged:" lines, the Tests line naming the commit or the CI run. An edit starts PR Watch's short pass on them: answer its findings as any | `gh pr edit <pr> --body-file <file>` |
 | Push note | — | one PR comment per push: the problems it fixes, one numbered line each, then what ran; no sha of the push itself | `gh pr comment` |
 | The one commit | the PR's commit, the old head | the fixes folded in, force-pushed with a lease on the old head | `git commit --amend`, `git push --force-with-lease=<branch>:<old head>` |
-| Jira | the PR's ticket (its key from the branch or title: bin/ticketkey.py) and its story (bin/ticketroot.py), through jira-ticket into `tickets_dir`; none: says so | nothing: no status, comment or field. A fix that changes what the ticket asks is "your call", not fixed | jira-ticket |
+| Jira | the PR's ticket (its key from the branch or title: bin/cards/ticketkey.py) and its story (bin/ticketroot.py), through jira-ticket into `tickets_dir`; none: says so | nothing: no status, comment or field. A fix that changes what the ticket asks is "your call", not fixed | jira-ticket |
 | Reference docs | Settings › Jira & references › Reference repos (step 3) | nothing there | `refs.py` |
 | The library version pinned | its jar in the local Maven cache | — | `jarentry.py` |
 | Claim and answers | what PR Watch told it | claims the PR so only it is told; ack or a reply within 10 min; unclaims at the end | `claim`, `ack`, `unclaim` |

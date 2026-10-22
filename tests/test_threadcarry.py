@@ -24,7 +24,7 @@ from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 import background  # noqa: E402
-import devsession  # noqa: E402
+from devsession import devsession  # noqa: E402
 import devtell  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
 import selfreview  # noqa: E402

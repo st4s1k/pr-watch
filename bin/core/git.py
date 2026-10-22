@@ -20,6 +20,7 @@ import sys
 from typing import Any, Callable, Dict, Mapping, Optional, Sequence, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core.github import remote_address  # noqa: E402
 from core.log import one_line  # noqa: E402
 
 AUTH: Dict[str, str] = {}                              # git's environment for the clone at hand: gh as the credential
@@ -193,3 +194,20 @@ def tidy(where: str) -> None:
     loose objects); nothing when not. Raises RuntimeError in git's words, or after TIDY_TIMEOUT, stopped then with
     the repack it started."""
     unattended(where, *TIDY, timeout=TIDY_TIMEOUT)
+
+
+def session_repo(config: Mapping[str, Any], folder: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The watched repo whose clone `folder` is in (any subfolder or worktree of it counts: its origin names the
+    repo), when "Show waiting PRs when you start Claude" (session_list) is on; else None. One git call, no network."""
+    if not config.get("session_list") or not folder:
+        return None
+    try:
+        url = subprocess.run(["git", "-C", folder, "remote", "get-url", "origin"], capture_output=True, text=True,
+                             timeout=5).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    address = remote_address(url) if url.strip() else None
+    for repo in config["repos"] if address else []:
+        if (repo["host"].lower(), repo["repo"].lower()) == address:
+            return repo
+    return None

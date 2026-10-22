@@ -45,14 +45,15 @@ import devhands  # noqa: E402
 import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import ticketauto  # noqa: E402
+from tickets.api import ticketauto  # noqa: E402
 import ticketfacts  # noqa: E402
 import ticketflow  # noqa: E402
 import ticketgoon  # noqa: E402
 import ticketmine  # noqa: E402
 import ticketsession  # noqa: E402
 import tiekey  # noqa: E402
-from ticketprompt import BUILT, WAIT, base_said, part_said  # noqa: E402
+from tickets.api import ticketprompt as _ticketprompt  # noqa: E402
+BUILT, WAIT, base_said, part_said = _ticketprompt.BUILT, _ticketprompt.WAIT, _ticketprompt.base_said, _ticketprompt.part_said
 import ticketsend  # noqa: E402
 import storystatus  # noqa: E402
 from tickets import api as tickets  # noqa: E402

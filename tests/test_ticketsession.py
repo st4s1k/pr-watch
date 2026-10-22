@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import answerclock  # noqa: E402
 from core import checkround, clock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
-import devsession  # noqa: E402
+from devsession import devsession  # noqa: E402
 import devtell  # noqa: E402
 from health import api as health, sessionlist  # noqa: E402
 import minethread  # noqa: E402

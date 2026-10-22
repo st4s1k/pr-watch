@@ -7,7 +7,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ghbrowser  # noqa: E402
+from guard.api import ghbrowser  # noqa: E402
 import jobfiles  # noqa: E402
 from guard import api as guard  # noqa: E402
 
@@ -34,7 +34,7 @@ def allowed_tools(config, own, here, spelled):
 
 def denied_tools():
     """What a session may never run, also after its Bash(gh *): gh browse, and --web (-w) of gh's PR, run, repo and
-    issue reads, which open a page in your browser (bin/ghbrowser.py), and the options of grep, rg and find that run a
+    issue reads, which open a page in your browser (bin/guard/ghbrowser.py), and the options of grep, rg and find that run a
     command or write a file (bin/guard/searchreads.py)."""
     return ghbrowser.denied_any() + guard.searches_refused()
 

@@ -3572,7 +3572,7 @@ class Components(ReadOnly):
         self.assertEqual(page.errors(), [])
 
     def test_with_nobody_to_switch_to_the_name_is_plain_text_and_the_cards_more_menu_holds_its_moves(self):
-        """The session's name lists your own sessions in a clone of the PR's repo (bin/devsession.py switchable()). With
+        """The session's name lists your own sessions in a clone of the PR's repo (bin/devsession/devsession.py switchable()). With
         none to switch to it is plain text, no menu, and Stop telling, Tell again and Start a new fix session are in the
         card's ⋯ menu (tellingUi.items()), on the Mac only."""
         page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")

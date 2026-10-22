@@ -17,7 +17,7 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import authors  # noqa: E402
+from cards import authors  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -116,7 +116,7 @@ class WaitMark(unittest.TestCase):
 
     def test_a_mark_on_you_is_yours_by_your_login_or_github_name_and_merge_reads_you(self):
         """The maintainer, 2026-10-22, on a card that waited for their own name three times: "what should I do I DON'T
-        UNDERSTAND". A mark whose who is you, your login, your GitHub name as the cards keep it (bin/authors.py) or its
+        UNDERSTAND". A mark whose who is you, your login, your GitHub name as the cards keep it (bin/cards/authors.py) or its
         first word is yours: the card's mark says so, and Merge's facts say "you", never the name."""
         self.config["repos"][0]["me"] = "sam-dev"
         authors.remember(self.config["state_dir"], "api", [{"number": 196, "author": {"login": "sam-dev"}}])

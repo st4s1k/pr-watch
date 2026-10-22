@@ -27,7 +27,7 @@ from datetime import timedelta
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import findingwords  # noqa: E402
+from myprs.api import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 from core import files, messenger  # noqa: E402

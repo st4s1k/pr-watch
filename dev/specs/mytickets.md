@@ -74,7 +74,7 @@ its own clone, its tmux sessions, the pr-fix skill. Same machinery, a ticket ins
 - A To Do ticket's row has Start. Start runs Plan (below); the row then shows Build it when the plan is ready.
 - Before any start, and again at each Jira read while it runs, PR Watch looks for someone else on the ticket: a
   branch on origin with the key, an open PR naming the key, a Claude session of yours naming the key or on a branch
-  with it (bin/devsession.py), a WORK.md for it under `tickets_dir`. Any one: no start, the row says who ("Your
+  with it (bin/devsession/devsession.py), a WORK.md for it under `tickets_dir`. Any one: no start, the row says who ("Your
   session is on it", "Branch API-4630-void on origin").
 - `pr-watch-ctl.sh claim-ticket KEY` and `unclaim-ticket KEY` (general commands, for the ticket board or any tool):
   a claim of yours stops PR Watch's session before its next step and keeps its branch.

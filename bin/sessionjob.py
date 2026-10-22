@@ -1,12 +1,12 @@
 """What a session PR Watch starts for a pass does, in words, and how its pass finished: its start and end lines in
 sessions.log (bin/reviews/: the log); the kind of pass it is, whose model and effort it gets. They read what only the top knows: the short passes (bin/shortpass.py), your
-private review's record (bin/selfreview.py, bin/selfrecheck.py) and Review now (bin/fullreview.py)."""
+private review's record (bin/selfreview.py, bin/selfrecheck.py) and Review now (bin/reviews/fullreview.py)."""
 import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import fullreview  # noqa: E402
+from reviews.api import fullreview  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402

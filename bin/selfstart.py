@@ -1,5 +1,5 @@
 """`watch-prs.py self-start`: the start of a private review of your own PR (bin/selfreview.py), printed for its session:
-the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read; bin/myprs/: how
+the PR's head, base and ticket (bin/cards/ticketkey.py: with none named, there is no ticket to read; bin/myprs/: how
 to fetch it and its parent, or the table of its criteria an earlier review made), your rules for the ticket when PR
 Watch's session on it made the PR (bin/tickets/rules.py), its story's decisions (bin/tickets/decisions.py), what
 pr-watch's own rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
@@ -23,7 +23,7 @@ from myprs import api as myprs  # noqa: E402
 from rebase.api import RANGE_PAIRED  # noqa: E402
 import selfrecheck  # noqa: E402
 import selfreview  # noqa: E402
-import ticketkey  # noqa: E402
+from cards.api import ticketkey  # noqa: E402
 import ticketsession  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 

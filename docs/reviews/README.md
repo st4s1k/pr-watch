@@ -37,7 +37,7 @@ The list holds the build and test commands of its repos, read from their build f
 note from a file. It holds `pr-watch-ctl.sh` with pr-fix's words only: `ack`, `not-mine`, `reply`, `comment`, `claim`,
 `unclaim`, `post-replies` and `report`. PR Watch's own commands read and resolve the threads, and the ticket is
 printed by its fetch. Only pr-fix, check-reference and writing-std load as skills. A command it needs and is refused,
-it reports in the Errors panel. The code: `bin/fixtools.py`, `bin/buildcommands.py`.
+it reports in the Errors panel. The code: `bin/fixtools.py`, `bin/guard/buildcommands.py`.
 
 `simple-message` moved into `writing-std`, word for word, and its Jira details into `jira-ticket`. For one release it stays as a pointer that names
 `writing-std`; a later release removes it.
@@ -250,7 +250,7 @@ that PR, with the claim and release steps and the session's id.
 - Each session's start and end, with why it ended, is a line in `<state_dir>/sessions.log` (kept 4 weeks): the
   dashboard's [Sessions](../using/activity/README.md#sessions), with any rogue session each check finds.
 
-**Review now is a full review** (`bin/fullreview.py`), on every card no review runs on or waits for, others' PRs and
+**Review now is a full review** (`bin/reviews/fullreview.py`), on every card no review runs on or waits for, others' PRs and
 yours, also at a head reviewed before with nothing new since. On others' PRs its prompt starts `start-pass` with
 `--full`, which prints `pass: a full review (Review now)` in place of `since:` or `after the update:`: the pass reads
 the whole PR and its ticket as a first review, and the skill's rules for earlier comments stay (a resolved thread is
@@ -364,7 +364,7 @@ One it does not require, such as a PR size labeler, blocks no merge: its event s
 required)"*, and it gets no fold on GitHub.
 
 - `watch-prs.py checks-start` checks out the PR's head in pr-watch's own clone (never your folder) and prints, per
-  check, read in code (`bin/checkread.py`): its attempts on this commit and the workflow's other runs there (red, then
+  check, read in code (`bin/failingchecks/checkread.py`): its attempts on this commit and the workflow's other runs there (red, then
   green on the same commit: a flaky check, the PR innocent), its failed log's error lines and end, main's last runs of
   the same workflow (the same failure there: not the PR) and its artifacts. Each run's line has every attempt (*"attempt
   1 failure, attempt 2 failure, attempt 3 queued"*), never only the newest. The session reads the failing test and the

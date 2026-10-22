@@ -37,7 +37,7 @@ def queue(top: Top, config: Dict[str, Any], repo: Dict[str, Any], number: int, l
     """Puts one PR in line for a background pass: why "auto" (decided and counted) or "hours" (it came outside the
     working hours; decided when they start). A newer event of the same PR replaces its entry; one with why None
     (notify only: over the size, the daily limit, its repo off) takes it off the queue. asked: Review now (first; full:
-    its full review, bin/fullreview.py); retried: its pass stopped at its time limit, this its one more try (last).
+    its full review, bin/reviews/fullreview.py); retried: its pass stopped at its time limit, this its one more try (last).
     event: its line in `watch-prs.py check`; one of the author's (a push, a reply, a resolve), with some of the
     reviewer's comments open and unanswered, waits for the author (the entry's "wait", the top's quiet_until()): one
     threads read, none when the PR's mark says none of them was open. A Review now in line stays one. private: a

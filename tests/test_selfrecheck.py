@@ -17,6 +17,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import prwatch  # noqa: E402
+import ghfake  # noqa: E402
 import selfcarry  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfrecheck  # noqa: E402
@@ -59,7 +60,7 @@ class Base(unittest.TestCase):
     def start(self, recheck=True):
         """self-start's printout and the start file it wrote."""
         out = io.StringIO()
-        with mock.patch.object(prwatch, "gh", side_effect=self.gh), redirect_stdout(out):
+        with ghfake.gh("gh", side_effect=self.gh), redirect_stdout(out):
             code = selfstart.start_info(self.config, API, 5, recheck=recheck)
         self.assertEqual(code, 0, out.getvalue())
         with open(selfreview.start_path(self.config, "api", 5)) as source:

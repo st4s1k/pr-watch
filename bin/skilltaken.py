@@ -23,7 +23,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 import skillclash  # noqa: E402
-from skillfiles import base_dir, copy_dir, digest, files, names  # noqa: E402
+from skills.api import skillfiles as _skillfiles  # noqa: E402
+base_dir, copy_dir, digest, files, names = _skillfiles.base_dir, _skillfiles.copy_dir, _skillfiles.digest, _skillfiles.files, _skillfiles.names
 
 FILE = ".taken.json"                                   # in skills/: a file, never a skill (skillfiles.names)
 KEPT = "skill-edits"                                   # in the state folder: the installed copies a release replaced

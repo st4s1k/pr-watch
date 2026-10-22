@@ -28,7 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import authors  # noqa: E402
+from cards.api import authors  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -68,7 +68,7 @@ def holding(config, marks, repo_name, number, keys):
 
 def you(config, repo_name, number):
     """The names you go by: the repo's "me" (your login) and, the PR being yours, its author's login and GitHub name
-    as the cards keep them (bin/authors.py, no GitHub read). A mark on one of them is yours (waits.card())."""
+    as the cards keep them (bin/cards/authors.py, no GitHub read). A mark on one of them is yours (waits.card())."""
     repo = next((one for one in config["repos"] if one["name"] == repo_name), {})
     author = authors.of_pr(config["state_dir"], repo_name, number, repo.get("host") or "") or {}
     return tuple(name for name in (repo.get("me"), author.get("login"), author.get("name")) if name)

@@ -1,7 +1,7 @@
 #!/usr/bin/python3
 """Auto-fix starts the ticket's dev session itself when none exists. With a PR's Auto-fix on, open findings (none gone
 to you) or a teammate's comment, and no Claude session on its ticket (bin/ticketsession.py) for 10 min
-(bin/claimwait.py: a session may claim it first, "Start a new one" ends the wait), or one of yours there that is gone
+(bin/devsession/claimwait.py: a session may claim it first, "Start a new one" ends the wait), or one of yours there that is gone
 or has not answered for 10 min (bin/takeover.py: it takes the PR from it), PR Watch starts one: Claude Code in a
 worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone, never your
 checkout), in a window on PR Watch's tmux server, the open findings in its first prompt, named with the story's label
@@ -17,7 +17,7 @@ yours, "PR Watch's own session fixes this: no session of yours answered in 10 mi
 (no clone of the repo, AT_ONCE of them running or starting, the branch gone, Claude Code not logged in, the pr-fix
 skill not installed, a session that ends at once) is a call (bin/needsyou.py): an amber "needs your call" with the
 reason, tried again at the next check. While your own checkout has work not on GitHub on the branch of a PR of the
-ticket, the start is held (bin/fixhold.py): a call that says why, and the next turn after it is cleared starts it. A
+ticket, the start is held (bin/devsession/fixhold.py): a call that says why, and the next turn after it is cleared starts it. A
 start that finds a session of yours on the ticket by then (or Auto-fix off) stops quietly. How a session it started ends
 (its window gone, or its work done: its push seen and its replies posted, or the PR given back to you) is
 bin/devend.py's. Its worktree stays while the PR is open (a next start takes it up, staged work and all) and goes once
@@ -49,10 +49,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from myprs import api as myprs  # noqa: E402
-import claimwait  # noqa: E402
+from devsession.api import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devtell  # noqa: E402
-import fixhold  # noqa: E402
+from devsession.api import fixhold  # noqa: E402
 import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -121,7 +121,7 @@ def claim(config, ticket, pr_key, label, now, need, held=None):
     (unless it takes the PR from yours: need["takes"], or is a Fully automatic PR's fix session started again:
     need["again"]), its last failure was before the last check started, and fewer than AT_ONCE others run or start;
     "full" when that many do (the caller keeps it as a failed start: tried again at the next check); "held" when it
-    would be claimed but your checkout holds a PR of the ticket (`held`: why, bin/fixhold.py), kept as a held start (a
+    would be claimed but your checkout holds a PR of the ticket (`held`: why, bin/devsession/fixhold.py), kept as a held start (a
     call; the next turn looks again), the first time for that why; else None."""
     with files.locked(path(config)):
         data = read(config)

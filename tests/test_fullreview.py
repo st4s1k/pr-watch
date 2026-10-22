@@ -1,4 +1,4 @@
-"""Review now is on every PR card and a press runs a full review, on others' PRs and on yours (bin/fullreview.py): a
+"""Review now is on every PR card and a press runs a full review, on others' PRs and on yours (bin/reviews/fullreview.py): a
 press is a full pass (Go first only moves one ahead), its prompt starts start-pass with --full, the start step asks only
 that the PR is still one to review, and a full private review makes the ticket's table again. The maintainer: "I want
 a review button everywhere, so that I could manually trigger a full review, for others' and mine PRs, on the PR
@@ -14,8 +14,9 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
-import fullreview  # noqa: E402
+from reviews import fullreview  # noqa: E402
 import prwatch  # noqa: E402
+import ghfake  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import selfreview  # noqa: E402
 
@@ -58,7 +59,7 @@ class Due(unittest.TestCase):
     def due(self, private=False, **pr):
         answer = dict({"state": "OPEN", "isDraft": False, "author": {"login": "lena"}, "additions": 30,
                        "deletions": 10}, **pr)
-        with mock.patch.object(prwatch, "gh", return_value=answer) as gh:
+        with ghfake.gh("gh", return_value=answer) as gh:
             line = fullreview.due(API, 203, private)
         self.assertEqual(gh.call_args[0][:6], ("github.com", "pr", "view", "203", "-R", "acme/api"))
         return line

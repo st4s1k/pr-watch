@@ -24,7 +24,7 @@ atexit.register(shutil.rmtree, HOME, True)
 os.environ["HOME"] = HOME                              # nothing here may read or write the real home folder
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(HOME, "config.json")
-import skillfiles  # noqa: E402
+from skills import skillfiles  # noqa: E402
 import ticketclaim  # noqa: E402
 import ticketctl  # noqa: E402
 from tickets import api as tickets, starts, work  # noqa: E402

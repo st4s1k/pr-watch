@@ -9,7 +9,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import preparing  # noqa: E402
 import prwatch  # noqa: E402
 from core.words import ordinal  # noqa: E402
-from reviewqueues import queue_of  # noqa: E402
+from reviews.api import reviewqueues as _reviewqueues  # noqa: E402
+queue_of = _reviewqueues.queue_of
 
 
 def next_start(config, key, short, first):

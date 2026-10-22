@@ -264,7 +264,7 @@ class Skills(unittest.TestCase):
         self.assertEqual(named, [])
 
     def test_setup_and_the_reviews_page_name_writing_std(self):
-        self.assertIn('"writing-std": "', read("bin", "skillfiles.py"), "its line in the setup's Check step")
+        self.assertIn('"writing-std": "', read("bin", "skills", "skillfiles.py"), "its line in the setup's Check step")
         self.assertIn("| `writing-std` |", read("docs", "reviews", "README.md"))
 
 

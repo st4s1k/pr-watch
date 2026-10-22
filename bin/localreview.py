@@ -40,8 +40,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from core import git as coregit  # noqa: E402
-import devsession  # noqa: E402
-import difflines  # noqa: E402
+from devsession.api import devsession  # noqa: E402
+from myprs.api import difflines  # noqa: E402
 import prwatch  # noqa: E402
 import pushseen  # noqa: E402
 import selfcarry  # noqa: E402

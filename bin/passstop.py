@@ -8,11 +8,12 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import tmux  # noqa: E402
-import fullreview  # noqa: E402
+from reviews.api import fullreview  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from pausepass import bg  # noqa: E402
 import readsnow  # noqa: E402
-from reviewqueues import queue_of  # noqa: E402
+from reviews.api import reviewqueues as _reviewqueues  # noqa: E402
+queue_of = _reviewqueues.queue_of
 from reviews import api as reviews  # noqa: E402
 import shortpass  # noqa: E402
 import startsoon  # noqa: E402

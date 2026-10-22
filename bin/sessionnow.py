@@ -6,7 +6,7 @@
 
 The key is the ticket (ABC-12) or the PR (its repo and number). One line per ticket or PR: a new one replaces the old,
 with its time. A wait names what and who together. Set it whenever a turn ends with work still going or waiting on
-something: another session, a run, a push, an answer, a lock. The Stop hook of the session's launch (bin/nowhook.py)
+something: another session, a run, a push, an answer, a lock. The Stop hook of the session's launch (bin/devsession/nowhook.py)
 sends a turn back once that ends with background runs going and no line set. Prints what was kept; a wait with only
 one of --waits and --on, or no words: exit 2 and why.
 
@@ -19,7 +19,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import nowlines  # noqa: E402
+from devsession.api import nowlines  # noqa: E402
 import prwatch  # noqa: E402
 from core import caller, clock  # noqa: E402
 from health import api as health  # noqa: E402

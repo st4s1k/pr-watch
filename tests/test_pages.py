@@ -970,7 +970,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js(carried.replace("carried: {from: '2'.repeat(40), main: '3'.repeat(40), base: 'main'}",
                                                  "noTicket: true")),
                          "reviewed at 1990000: 3 findings, 2 open · no ticket · since 1111111: 1 fixed, 1 new",
-                         "a PR that names no ticket says so (bin/ticketkey.py)")
+                         "a PR that names no ticket says so (bin/cards/ticketkey.py)")
         self.assertEqual(page.js(carried.replace("carried: {from: '2'.repeat(40), main: '3'.repeat(40), base: 'main'}",
                                                  "recheck: true")),
                          "reviewed at 1990000: 3 findings, 2 open · recheck since 1111111: 1 fixed, 1 new",

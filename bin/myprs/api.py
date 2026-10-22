@@ -68,3 +68,8 @@ def changed_words(record: typing.Optional[typing.Dict[str, typing.Any]]) -> typi
     architecture changed"), or None."""
     said = [one for one in (ticketchange.words(record), refschange.words(record)) if one]
     return ", ".join(said) or None
+
+# ---------- the modules moved in whole (core/moved.py): `from myprs.api import difflines` ----------
+from core import moved  # noqa: E402
+MODULES = ("difflines", "findingwords", "interdiff")
+__getattr__ = moved.reach(__name__, MODULES)

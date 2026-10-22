@@ -1,5 +1,5 @@
 """The threads on a My PRs card (bin/thread/): under each finding what your session and the review said about it, each
-reply in the parts the page draws so it reads as written (dashboard/replytext.py); the findings whose last word is
+reply in the parts the page draws so it reads as written (bin/thread/replytext.py); the findings whose last word is
 your session's question, waiting for the review's answer, and why when it is late (at once when the review asked in
 its own window instead: "the review asks: …"); the findings told to your session that wait for its answer (with the
 PR's Auto-fix on: Send does not send them again); and which Claude session pr-watch tells, the PR's ticket's own
@@ -18,15 +18,15 @@ from core import messenger  # noqa: E402
 import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
-import devsession  # noqa: E402
+from devsession.api import devsession  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs.api import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
 import owners  # noqa: E402
 import promptwait  # noqa: E402
 import prwatch  # noqa: E402
-import replytext  # noqa: E402
+from thread.api import replytext  # noqa: E402
 import takeover  # noqa: E402
 import tellcard  # noqa: E402
 import threadreview  # noqa: E402

@@ -4095,6 +4095,10 @@ shipped is in `CHANGELOG.md`.
   checked items against it, and new Python kept landing beside its TypeScript twins (groom, queuedir): the queue as a
   folder, part 2, took 138 min and 35 files for one lane. The maintainer, 2026-10-22: "let's finish the migrations
   it's giving me a headache", "when I added new items to queues I expected them to follow the latest decision".
+  Then (2026-10-23): ported in one go, not file by file (overrides rule 3 of "PR Watch is a pet project"): every .py
+  under `dev/` is TypeScript but the 9 of `dev/specs/ts-kept.txt` (the pictures that drive PR Watch's own Python, and
+  their tests); `devboard/check.sh readers` fails on any other. A tool is `runner/ts/tools/<name>.mjs`, run as
+  `run-queue.sh <name>`. The maintainer, 2026-10-23: "fast changes, efficient, then check what breaks, fix, go next".
 - **New PR Watch work goes into its plugin from the start; a build that touches a loose file moves it.** A feature is
   built in `bin/<feature>/` (its `api.py`, `README.md`, `tests/`) the day it is written, never as a new loose file in
   `bin/` or a new block in `bin/watch-prs.py`, `bin/prwatch.py` or `dashboard/server.py` to be moved out later. A build

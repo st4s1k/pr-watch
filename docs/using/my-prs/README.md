@@ -204,31 +204,34 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
 
 ## Where it is
 
-![A card's Map: Where it is, a PR that waits for GitHub, with what is done, where it waits now and what is still to go, and the ticket's diagram lit for it](my-prs-map.png)
+![A card's Map: Where it is, a PR that waits for GitHub, with what is done, where it waits now and what is still to go, and the PR's states lit for it](my-prs-map.png)
 
-- **Map ›** at the top right of an opened card's four steps opens **Where it is**. **Close**, Esc or a click outside
-  shuts it. The address `#my-prs/api/199/map` opens it too, for a link from a notification or a phone.
+- **Map ›** at the top right of an opened card's four steps opens **Where it is**, a popup over the
+  page in the same frame as [What the review did](../cards/README.md) (the page under it stays still). **Close**, Esc or a
+  click beside it shuts it. The address `#my-prs/api/199/map` opens it too, for a link from a notification or a phone.
 - The head says the ticket and the repo (*"API-13 · subtask of API-12 · api"* for a subtask). When the ticket has
   more than one PR, a plain **PR #109** menu picks which one the list is about.
 - One line sums it up: *"9 done · now **Waits for GitHub**: checks run, then an approval · 4 to go"*. The words after
   *now* are the same open points as the card's top line and its **Merge** step.
-- **Done** has a row per state the PR and its ticket went through, in the order first reached, with the latest time at
+- **Done** has a row per state the PR went through, in the order first reached, with the latest time at
   the right. A state reached again is one row with its count (*"3 rounds · 1 finding"*, *"rebased 7 times"*); two
   steps the app does in a row are one (*"Staged, Pushing"*). **Now** is the state it is in, with *"since 22:43"*.
-  **To go** is the way to merged, and for a PR with a ticket the ticket's finish, with who does each step: an Auto
-  switch's name while it is on (*"Merging · Auto-merge"*), else *"you"*.
+  **To go** is the way to merged, with who does each step: an Auto switch's name while it is on (*"Merging ·
+  Auto-merge"*), else *"you"*. A merged PR's **Now** is *Merged*, and nothing is left to go.
+- **Done** also lists the steps the card shows done before the kept states (the review, the fix, the push), as *"from the
+  card, before the kept states"*, so the count matches the card. The state it is in now is never also done.
 - Tap or click a done or now row to open its when, who moved it and why under it.
 - **Now** is amber while it waits (on you, on a teammate, on GitHub's checks, on an Auto switch that is off) and blue
   only while a session or PR Watch works on it. The card's **Merge** step uses the same colours.
 - *"Kept from Oct 22"* tops the list when PR Watch began keeping the PR's states after it was opened: nothing before
   that day is shown. A PR with no ticket says *"No PR Watch session: its steps are not kept"*. A PR with nothing kept
   yet says so: the next check keeps it.
-- Beside the list is the ticket's diagram, the same picture as [A ticket's states](../../how-it-works/ticket-states/README.md),
-  lit for this PR: the boxes it went through and the arrows it took are green with a ✓, the box it is in is amber with
+- Beside the list is the PR's own part of the picture in [A ticket's states](../../how-it-works/ticket-states/README.md),
+  scaled to fit, lit for this PR: the boxes it went through and the arrows it took are green with a ✓, the box it is in is amber with
   *"now"* while it waits (blue while a session or PR Watch works on it), the boxes still to go and their arrows are
   grey and dashed, and every other box and arrow is faint. Hover a box to read its when, who moved it and why (*"3
   times"* when it came round again), or for a faint box its owner; click a box to open its row in the list.
-  **› The story's session** adds the session's own part above. A PR with no ticket shows only the PR's part. Under 560 px
+  It shows the PR's states only: the ticket has its own map. Under 560 px
   the diagram sits in **› The diagram** under the list and scrolls sideways inside its own frame.
 - It is read when it opens and when you pick another PR, not on a timer.
 

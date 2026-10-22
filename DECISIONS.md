@@ -3924,10 +3924,10 @@ shipped is in `CHANGELOG.md`.
   defaults. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "how light themes suck for some reason, maybe
   because we started with dark theme and made them light".
 - **A card's Map opens "Where it is": a state waits in amber and runs in blue, by one function.** "Map ›" sits at the
-  top right of an opened My PRs card's steps and opens a panel from `GET /api/map` (`dashboard/ui/statemap/`): the
+  top right of an opened My PRs card's steps and opens a popup from `GET /api/map` (`dashboard/ui/statemap/`): the
   ticket · repo head (a plain menu for a ticket's other PRs), one line (done · now · to go), then Done, Now and To go,
-  a tap on a row opening its when, by and why; `#my-prs/<repo>/<n>/map` opens it once; under 560 px it is the page's
-  width. Now and the card's Merge step take their colour from `mineStrip.tone()`: amber while it waits (on you, on
+  a tap on a row opening its when, by and why; `#my-prs/<repo>/<n>/map` opens it once; it opens over the page in the
+  What it did frame (the page's `.modal` and `.sheet`, one layer, the page under it inert and still). Now and the card's Merge step take their colour from `mineStrip.tone()`: amber while it waits (on you, on
   GitHub, on a teammate, on an Auto switch that is off), blue only while a session or the app works on it; blue is
   otherwise for links and folds. The map says a state runs only when its owner is a session or the app and its
   Auto switch is on. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: yes to `mockups/statemap/statemap.png`,
@@ -3940,14 +3940,17 @@ shipped is in `CHANGELOG.md`.
   one and grows with the window, no fixed width; the diagram's text stays as it is. Why: the mockups
   `dev/mockups/review-map/` (review-map.png, width-ab.png). The maintainer: "by state", "two boxes", "B but adaptive,
   not hard set", "Map › on Quiet rows: yes".
-- **"Where it is" lights the ticket's one diagram, with no second drawing.** `statedraw.svg(style=False)` gives the
-  picture without its own colours; `GET /api/map/diagram` returns it with its class rules scoped under `.smap svg`
+- **"Where it is" lights the PR's own diagram, with no second drawing.** `statedraw.svg(style=False)` gives the
+  picture without its own colours; `GET /api/map/diagram?part=pr` returns the PR's own part (`statelayout.VIEWS`, its
+  own size, scaled to the pane, never cropped) with its class rules scoped under `.smap svg`
   (`statedraw.scoped_rules`), and `ui/statemap/maplit.js` only adds classes: done boxes and taken arrows green, the
   now box amber while it waits (blue while it runs), to-go grey and dashed, the rest faint; `mapdiagram.css` maps them
   to the theme's tokens. Under 560 px the picture sits in a fold. `dashboard_bytes` raised. Why: the maintainer,
   2026-10-21: yes to `mockups/statemap/statemap.png`, amber instead of blue for a waiting now.
   Then (2026-10-22) a PR's map shows the PR's states only: its own small diagram and list, no story's session, no
-  ticket's steps, fitting the popup without scrolling. The ticket has its own map, Map › on its My tickets card, with
+  ticket's steps, fitting the popup without scrolling. Done also counts the steps the card shows
+  done before the kept states (one function, `mapRows.withCard`, read by the list and the diagram); a merged PR's Now is
+  Merged. The ticket has its own map, Map › on its My tickets card, with
   the ticket's states only (Reading to Done); a story's lists its subtasks, each with its state. Still one drawing:
   each map draws one table of the same picture code. Why: the whole picture opened scrolled into its middle, the PR's
   way out of view. The maintainer: "why not show only PR states? also a ticket map can be with states for the

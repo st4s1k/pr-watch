@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed two failing architecture tests
+- **Fixed** Nothing changes for you, only two tests. Since v1.203.2, items shipped bigger files and new files with no
+  place in `ARCHITECTURE.md`, without a raise.
+- **Fixed** Thirteen loose files now have their row in `ARCHITECTURE.md`, and a broken row there is whole again.
+- **Fixed** `tests/architecture.json` holds the files at the size they shipped, so they can only shrink from here.
+
 ## v1.237.2 · 2026-10-22
 
 ### Fixed a failing test of reviews importing nothing from the top

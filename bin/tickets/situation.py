@@ -1,17 +1,18 @@
 """Where PR Watch's own session on a ticket is, as one name: the row's words (own.py) and the card's (card.py) are each
-a table of these names, so the two always tell the same state. RULES in the order they win: its start ("starting",
-"failed", "ended"); then, while it runs, a ticket that left you before the push ("left"), Claude Code's own question
+a table of these names, so the two always tell the same state. RULES in the order they win: its delivery finished
+("done": PR Watch ends the session when the PR merges, so an ended record of a finished delivery is done, not
+something to resume); its start ("starting", "failed", "ended"); then, while it runs, a ticket that left you before the push ("left"), Claude Code's own question
 dialog open in its window ("dialog": the record's, own.lines()), a question for you, on the ticket or, for a story
 built as itself, on one of its subtasks ("asks": storywork.py's "told"), your answer Claude Code holds for your
 approval ("answer held"), Build it held the same way ("build held"), any other prompt in its window that waits for
-you ("prompt": the record's "prompt", own.lines()), a plan that waits for Build it ("plan ready"), its delivery
-finished ("done"), its merge seen ("finishing", delivery.py), its PR open ("pr": its link stays), a question for
+you ("prompt": the record's "prompt", own.lines()), a plan that waits for Build it ("plan ready"), its merge seen ("finishing", delivery.py), its PR open ("pr": its link stays), a question for
 someone else that blocks it ("blocked": own.lines()' "blocking", questions.blocking(); after your own steps, so it
 never hides Build it), your answer told ("answered"), then its step: "planning" or "building"."""
 from __future__ import annotations
 
 PLANNING = (None, "read", "plan")                      # the steps before its plan is written
 RULES = (   # (name, holds(record, said, pr)): the first that holds names it
+    ("done", lambda record, said, pr: said.get("step") == "done"),
     ("starting", lambda record, said, pr: record.get("state") == "starting"),
     ("failed", lambda record, said, pr: record.get("state") == "failed"),
     ("ended", lambda record, said, pr: record.get("state") == "ended"),
@@ -23,7 +24,6 @@ RULES = (   # (name, holds(record, said, pr)): the first that holds names it
     ("build held", lambda record, said, pr: said.get("step") == "planned" and bool(record.get("held"))),
     ("prompt", lambda record, said, pr: bool(record.get("prompt"))),
     ("plan ready", lambda record, said, pr: plan_waits(record, said)),
-    ("done", lambda record, said, pr: said.get("step") == "done"),
     ("finishing", lambda record, said, pr: said.get("step") == "pr" and bool(said.get("merged"))),
     ("pr", lambda record, said, pr: said.get("step") == "pr" and bool(pr)),
     ("blocked", lambda record, said, pr: bool(said.get("blocking"))),

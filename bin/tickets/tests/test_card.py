@@ -106,6 +106,10 @@ class Sentence(unittest.TestCase):
         self.assertEqual((got["say"], got["owner"], got["tone"], got["word"]), ("the delivery is done.", "Nothing for you now:", "", ""))
         self.assertEqual([state for _, state in steps(got)], ["done"] * 5)
 
+    def test_an_ended_session_of_a_finished_delivery_is_done_not_yours_to_resume(self):
+        got = of(dict(STARTED, state="ended", error="PR #120 merged"), step="done")
+        self.assertEqual((got["say"], got["owner"]), ("the delivery is done.", "Nothing for you now:"))
+
     def test_a_delivered_story_s_card_is_done_for_nobody_not_a_session_to_resume(self):
         got = of(dict(STARTED, state="ended", delivered=True, error="its PRs #1, #2 merged"), step="pr",
                  plan=dict(PLAN, criteria=[]), every=list(PLAN["criteria"]))

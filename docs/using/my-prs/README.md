@@ -153,6 +153,7 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
     fixed), **Where**, its replies behind **› 3 replies**, and **Copy as prompt**.
 - The other parts, each only when it has something to say:
   - **Waits**: who its story waits for outside GitHub, what for, the link, and **Clear** ([below](#waits-for-someone)).
+    A wait on you keeps only the link, what it holds and **Clear**: the card's sentence says your move.
   - **Branch**: behind main, in red, with **Copy as prompt**; more than one commit; what a rebase did.
   - **Sessions**: one line for each PR Watch session on the PR, read each check, never guessed: *"Fixing #107 ·
     working · 2 runs going"*, *"Implementing · idle · waits for Fixing #108's test run · since 13:45"*. It says
@@ -737,6 +738,10 @@ Push go on.
 - **The story** is the PR's ticket, the same one a dev session takes. A PR with no ticket is its own. A story has one
   mark: a new one replaces it. A mark kept from an earlier version holds the whole story.
 - **It goes** when you clear it, once no open PR of yours is on the story, or once the PR it was set on closes.
+- **A wait on you** is your move: who is *"you"*, your GitHub login or your GitHub name. The row and the Merge step
+  say **Your go**, with what you do under the row: *"In session api-ops-77, say push. When that ops PR merges, press
+  Clear."*. Opened, the card says it once, *"Yours: …"*, and the **Waits** part keeps the link and **Clear**. Merge
+  says *"held: your go"*. A session that waits on you writes what this way: where, what to do, then what happens.
 
 ## Merge
 

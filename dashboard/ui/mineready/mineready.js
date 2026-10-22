@@ -31,6 +31,7 @@ const mineReady = (() => {
   }
   const POINTS = [[1, "Review", "nothing open"], [2, "Comments", "none open"], [3, "Criteria", "all met"], [4, "Waits", "nothing"],
     [5, "Questions", "none open"], [6, "Checks", "all green"], [7, "Your call", "nothing"]];   // ready.py's order; its words while the point holds
+  const SAID = ["go"];                                  // its act is the card's sentence (ui/waitmark/)
   const MARK = {running: "run", reviewing: "run", wait: "wait", base: "wait", readers: "wait", fixed: "wait"};   // the rest: someone must act
   const STRENGTH = ["wait", "run", "act"];              // the strongest mark of a point's items shows
   const mark = m => MARK[m.kind] || "act";
@@ -44,7 +45,7 @@ const mineReady = (() => {
   function pointRow(pr, when, [n, name, held]) {        // one point: done, or its items' words and owners
     const items = pr.ready.missing.filter(m => m.point === n);
     if (!items.length) return rowOf(name, "ok", held, "");
-    const who = m => m.kind === "running" ? since(pr, when) : m.act && m.owner === "you" ? `you \u00b7 ${m.act}` : m.owner;   // a running check: since when; yours: what you do
+    const who = m => m.kind === "running" ? since(pr, when) : m.act && m.owner === "you" && !SAID.includes(m.kind) ? `you \u00b7 ${m.act}` : m.owner;   // a running check: since when; yours: what you do
     const owners = [...new Set(items.map(who).filter(Boolean))];
     const kind = items.map(mark).sort((a, b) => STRENGTH.indexOf(b) - STRENGTH.indexOf(a))[0];
     return rowOf(name, kind, items.map(bare).join(" \u00b7 "), owners.join(" \u00b7 "));

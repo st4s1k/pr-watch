@@ -212,6 +212,11 @@ class PassCommands(unittest.TestCase):
             kept = json.load(source)
         return started.stdout, kept
 
+    def test_start_pass_logs_the_start_of_the_review(self):
+        self.start()
+        lines = self.box.state_file("state-machine.log").splitlines()
+        self.assertTrue(any("review api#215@" in line and "none → running by session" in line for line in lines), lines)
+
     def test_start_pass_says_when_its_folder_does_not_hold_the_prs_files(self):
         """Errors record 5ab320190780: a pass's folder sat at an old main, and nothing told the session."""
         folder = self.box.reference_repo("acme/api", {"src/app.py": "print(1)\n"})   # main, not the PR's head

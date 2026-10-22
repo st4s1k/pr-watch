@@ -619,6 +619,7 @@ def start_pass(config, repo, number, session, whole=False):
     if not done:
         print(f"refused: {what} at {head[:7]} is claimed by {found.get('session')} since {found.get('at')}")
         return REFUSED
+    passes.review_moved(config["state_dir"], repo["name"], number, head, "running", "session")
     print(f"claimed {what} at {head[:7]} for {session}"
           + (f" (took over the expired claim of {taken.get('session')})" if taken else ""))
     try:

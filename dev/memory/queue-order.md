@@ -5,10 +5,12 @@ metadata:
   node_type: memory
   type: feedback
   originSessionId: 7a62e93f-ecd4-49db-8b50-81930dd27c30
-  modified: 2026-10-09T08:36:32.413Z
+  modified: 2026-10-21T08:39:55.641Z
 ---
 
 Since 2026-10-21 (the maintainer: "I want a weighted round robin on the queues, to avoid item starvation", then "yes, build it") each queue (WORK.md Queue and Bugs, the tools' work.md) goes by turns over size, S S S M M L, from the list's turn in state/queue-turns.json; an empty size passes its turn on; an item with a "Queued:" line over 72 hours old goes right after the pinned ones; within a size the importance order below, then the oldest. History, the rule before: order by size ascending (S, M, L, XL), then by importance descending: bug (wrong things done on GitHub or to PRs) > behaviour (what runs by itself) > feature asked for > docs > polish (and what the maintainer called "not important"). Each item carries its size and kind after its bold title, e.g. `*(S · bug)*`. A new item goes in by the same rule. Move-outs (no visible change) go after every visible item (the maintainer, 2026-10-06: "yes reorder the queue, move-outs last", for colleagues to get the polished product fast); queue-add.py ranks them so. Bugs have their own list (the bug runner). The tests job's "<test> fails on vX.Y.Z." bugs go after every other bug, whatever their size (the maintainer, 2026-10-09: "move test bugs to the bottom plz"; groom.py rank(), tools 11cd7c7).
+
+SHIPPED 2026-10-21 (tools 4374ecfd), the maintainer: "I want a weighted round robin on the queues, to avoid item starvation", then "yes, build it"): each build queue picks by turns over size S,S,S,M,M,L (3:2:1), within a size bug first then importance then oldest; an item waiting >3 days goes next; pinned still first; the shown order is the real one. The old rule is kept above as history; failing-test bugs moved to the tests runner's own queue.
 
 **Why:** 2026-09-30 the maintainer asked "ORDER (queue) BY size, importance", then settled it: "size asc, importance desc".
 
@@ -18,3 +20,5 @@ Grooming is the runner's job, not the maintainer's (2026-10-06: "groom the queue
 randomly, but you do it yourself somehow"): runner/groom.py sorts by this rule at every inbox apply; an item the
 maintainer placed by hand carries "Pinned: …" and keeps its place; a weekly session drops only what is proven
 shipped or duplicated and asks about the rest.
+
+Tools polish pins last (the maintainer, 2026-10-22: "move the polish to the bottom", then "yes" for a new polish item): every new tools polish item gets "Pinned: last", no asking.

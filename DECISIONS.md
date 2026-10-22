@@ -371,6 +371,9 @@ shipped is in `CHANGELOG.md`.
   within the size and daily limits and counts toward the daily one, and a limit that stops it says so on the card at
   once. Before it starts, the start step asks only that the PR is still open and one to review, not that something
   is new; a check that finds nothing new keeps it in the queue.
+  Then (2026-10-22): on an opened card of others' PRs the button says only "Review now", never "· comments only";
+  "comments only" shows once, in the card's review line, and its tooltip keeps "Comments only: no approval, no change
+  request". Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
   Why: the maintainer: "I want a review button everywhere, so that I could manually trigger a full review, for others'
   and mine PRs, on the PR card". It replaces "Review now follows the rules of an event" (only a PR with something new
   since its last pass), whose limits stay: they keep automatic review within a usage plan, and the button is not a
@@ -506,6 +509,10 @@ shipped is in `CHANGELOG.md`.
   its header; it opens on the newest run with findings (2026-10-21, "yes, queue it"). `dashboard_bytes` raised again,
   to 1,162,858: about 6 KB for the dropdown, its CSS and its tour stop, the rest what earlier items had added. On a phone the pick is the system's select, the one exception to "every select
   is ours" (`test_no_list_of_the_systems_is_left` names that file).
+  Then (2026-10-22): on an opened card of others' PRs the finished line and the stages' result merge into one review
+  line, "Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps, 26 actions", and "What it did ›" moves into the row of
+  links under it (Review now, What it did ›, ⋯). A running review keeps its step lines; My PRs cards keep theirs.
+  Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
 - **A pass of this Mac that ended after its card's GitHub data was read wins over that data**: no Reviewing now, no
   step. The next check reads GitHub again (not in Manual, while shut down or outside the working hours: those keep
   their own rules).
@@ -2378,6 +2385,10 @@ shipped is in `CHANGELOG.md`.
   result joins the review's own words as one run of text, in its tone ("stopped early" for the red one, its session
   then "review ended", not "done"), while automatic review handles the PR, as the Result point did; the line sits
   7 px under the row at 12.5 px, as the mockup's.
+  Then (2026-10-22): on an opened card of others' PRs the line reads result first, "Approved · eae8a23 · yesterday
+  11:17 · 3 min, 4 steps, 26 actions" ("comments only" after the result on a Comments only PR), and it is the card's one
+  review line: the "✓ Reviewed in …" line merges into it.
+  Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
 - **The stage ring, its dot and the dot's glow are one SVG.** The ring's arcs, the blue dot and its glow, an SVG
   filter (feDropShadow, 6 px as the CSS glow was, an id of its own per card), are drawn in one SVG: no second SVG,
   no box over the ring, no CSS filter. Why: the maintainer (2026-10-08), on v1.113.0's Review ring: "offcenter
@@ -2421,6 +2432,10 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer (2026-10-06), on a repo's card: "buttons are all over the place", then (2026-10-07): "I'd like
   to see controls on top of the card"; then (2026-10-08) of the card-structure mockup, the buttons last on My PRs:
   "build it to card-structure.png".
+  Then (2026-10-22): an opened card of others' PRs ends with one row of links in normal weight under its review
+  line: Review now, What it did ›, then ⋯ at the right. The card is one rounded surface; its body starts under the
+  title text, after a faint divider.
+  Why: the maintainer chose mockup B, 2026-10-22: "b" (`dev/mockups/review-band/b.png`).
 - **A PR's notification opens its card in the dashboard, not GitHub.** The click opens the page at the PR's route
   (#api/209; #my-prs/api/199 for a call or a merge of yours): its tab, the card scrolled to, its fold opened and lit
   for a moment, also through a redraw: flat, a blue edge and a faint blue wash (the picked mockup's lit card; the
@@ -2756,6 +2771,9 @@ shipped is in `CHANGELOG.md`.
   from Jira when the card opens, newest first, each with ↗ to it; read only, no cache (`bin/tickets/jiracomments.py`,
   `ui/jiracomments/`). Why: on 2026-10-16 comments drafted by a story's session went up by hand and nothing on the card
   showed what was posted where. The maintainer: "wanna be able to track the comments posted related to the ticket".
+  Then (2026-10-22): everyone's comments on the story and its subtasks, not only those your account posted, each
+  under its author's name (built with "My tickets is calmer…", part 2; specs/ticket-redesign.md). Why: the
+  maintainer, 2026-10-22: everyone's, as in the ticket redesign mockup.
 - **Your answer is steering: PR Watch's own session posts the comment it asks for, and nothing more.** It is
   pr-implement's rule 6 and pr-fix's rule 2. A comment on a PR that your answer asks for, the session posts: exactly
   that, by writing-std. It notes each one under `## Posted` in `plan.md`. A Jira comment waits in a file for you to

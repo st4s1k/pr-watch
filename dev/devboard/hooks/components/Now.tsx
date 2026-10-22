@@ -26,7 +26,7 @@ export function Now({ data: d, width, onPause, onSession }: NowProps) {
   const buttons = (r: RunnerRow): Press[] => (r.lane ? [pauseButton(d, r.lane, onPause), ...sessionButton(d, r.lane, onSession)].map(here) : [])
   const kept = Math.max(0, ...rows.map((r) => room(buttons(r))))
   return (
-    <BoardCard key="now" width={width} title="now">
+    <BoardCard key="now" width={width} title={d.api_credit ? 'now · on the API credit' : 'now · on the subscription'}>
       {rowLines(rows, iw, kept).map((l, i) => {
         const own = buttons(rows[i]!)
         const blank = Math.max(0, iw - room(own) - segsWidth(l.segs))           // its buttons at the right end

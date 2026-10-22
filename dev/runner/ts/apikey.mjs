@@ -3,7 +3,7 @@
 // the subscription. No file: nothing changes. A keychain read that fails or comes back empty: the session starts on the
 // subscription and one line says so. The key is never logged, never written. Only dev/ sessions: never the app's own.
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 const fromKeychain = () => {
@@ -20,4 +20,13 @@ export function withApiKey(env, stateDir, read = fromKeychain) {
   try { key = read() } catch { key = '' }
   if (!key) return { env, line: 'api key on, but the keychain gave none: session starts on the subscription' }
   return { env: { ...env, ANTHROPIC_API_KEY: key }, line: 'session on the API credit' }
+}
+
+// The API credit ran out: takes the flag off, so the next session runs on the subscription. True for the one that took
+// it off (it says so), false when it was off already (another runner did).
+export function creditUsedUp(stateDir) {
+  const flag = join(stateDir, 'api-key.on')
+  if (!existsSync(flag)) return false
+  rmSync(flag, { force: true })
+  return true
 }

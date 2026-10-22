@@ -478,6 +478,14 @@ not run stays as it is, one you stopped after its item stays stopped; the watchd
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
 
+## The API credit (2026-10-21)
+
+While `state/api-key.on` exists, the runners' sessions run on the Console API credit (the key from the keychain, item
+`pr-watch-api-key`); with no file they run on the subscription. When the credit runs out (the maintainer, 2026-10-22:
+"yes, queue the fallback"), the first session that is refused takes the file off, queue.log says once "API credit used
+up: back on the subscription", pr-watch-dev is told the same line, and that session goes on at once on the
+subscription: nothing is parked or stopped. The NOW card's title line says which one the runners are on.
+
 ## Stop and Start (2026-10-07)
 
 The maintainer: "a [ Stop ] button, which would also be a graceful shutdown of all devboard operations and sessions,

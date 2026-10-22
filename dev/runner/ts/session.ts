@@ -36,6 +36,7 @@ export type SessionWorld = WaitsWorld & {
   read(path: string): string                        // '' when none
   claude(answer: string, label: string, args: string[]): Promise<void>   // claude <args> in its folder, until it ends;
   // its stream through runner/live.py (the tmux pane, live.log, <answer> and its .sid), its pid in <answer>.pid
+  creditUsedUp(): void                          // the API credit ran out: the flag off, said once (sessionworld.mjs)
   usage(sids: string[]): string                     // what they cost, these sessions alone: usage/usage.py --session
 }
 
@@ -43,7 +44,7 @@ export type SessionWorld = WaitsWorld & {
 // network stopped it, and how long to wait for that limit (limitwait.ts)
 // and the model it ran on (the lane's; for "default" the one Claude Code said it started on, runner/live.py's
 // <answer>.model, '' when none: the one more session is not asked when that was Opus already)
-export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; limitWait: LimitWait
+export type SessionEnd = { result: string; answer: string; limited: boolean; offline: boolean; credit: boolean; limitWait: LimitWait
   model: string; stopped: boolean }   // stopped: its STOP came while it waited to start again
 
 // What a caller says of the session it starts: the item's size (S, M, L, XL; settings.py's "by size"), a retry (Opus,
@@ -85,6 +86,10 @@ const LIMITED = /usage limit|hit your .*limit|limit reached|rate limit/i
 // tools build parked on it, though the login came back at 02:47)
 const OFFLINE = /can't reach the api|ENOTFOUND|ECONNRESET|ETIMEDOUT|overloaded|network|not logged in|failed to authenticate/i
 
+// The API credit is gone (HTTP 400 invalid_request_error, "Your credit balance is too low ..."; claude -p ends with
+// "Credit balance is too low", its message error billing_error: the maintainer, 2026-10-22: "yes, queue the fallback")
+const CREDIT = /credit balance (is )?too low|billing_error/i
+
 const lastLines = (texts: string[], n: number) => texts.flatMap((t) => splitLines(t).slice(-n))   // as tail -n, each
 const anyLine = (texts: string[], n: number, said: RegExp) => lastLines(texts, n).some((l) => said.test(l))
 
@@ -100,6 +105,9 @@ export function limitLine(answer: string, err: string) {
 
 // The session died on the network, the API or its login: the last 3 lines of its answer and of its stderr
 export const offline = (answer: string, err: string) => anyLine([answer, err], 3, OFFLINE)
+
+// The session ended on the API credit being gone: the last 5 lines of its answer and of its stderr
+export const creditGone = (answer: string, err: string) => anyLine([answer, err], 5, CREDIT)
 
 // claude -p stopped what the session still ran in the background after its last turn ("Background tasks still
 // running 10m after the last turn ...; stopping them", "... after 600s; terminating"): the last 3 lines of its stderr
@@ -155,9 +163,9 @@ export function settingsOf(said: string): Settings {
 }
 
 // The session's end in the part's end file (node cli.mjs session): its answer file, its result line, then the words
-// limited and offline when they hold
+// limited, offline and credit when they hold
 export const endLines = (end: SessionEnd) => [end.answer, end.result,
-  [end.limited ? 'limited' : '', end.offline ? 'offline' : ''].filter(Boolean).join(' ')].join('\n') + '\n'
+  [end.limited ? 'limited' : '', end.offline ? 'offline' : '', end.credit ? 'credit' : ''].filter(Boolean).join(' ')].join('\n') + '\n'
 
 // One session of <task> named <label> (plan, build, fix, rebase, doctor, triage, groom), until it answers or stops for
 // good
@@ -175,10 +183,11 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   const sids: string[] = []                         // every session id of this one (a cut one goes on as another)
   let answer = ''
   let result = ''
+  let onCredit = true                               // the one go on after the API credit ran out
   for (let cuts = 0; ; cuts++) {
     if (!ready(w, opts.ends ?? '', w.held, true)) {  // a STOP while paused: what the item left stays
       w.say(`  ${label} session: not started again, the runner's STOP came while it waited`)
-      return { result: '', answer, limited: false, offline: false, limitWait: NO_RESET, model: '', stopped: true }
+      return { result: '', answer, limited: false, offline: false, credit: false, limitWait: NO_RESET, model: '', stopped: true }
     }
     answer = w.answerFile(label)
     w.write(answer + '.how', `${how}\n${w.lane || 'runner'}\n${w.pauses}\n${costs}`)   // the dev board's Watch names it; with
@@ -190,6 +199,17 @@ export async function session(w: SessionWorld, task: string, label: string, opts
     if (own && !sids.includes(own)) sids.push(own)
     result = resultOf(w.read(answer))
     if (result) break
+    if (onCredit && creditGone(w.read(answer), w.read(answer + '.err'))) {   // on the subscription from now: the same
+      onCredit = false                              // session goes on at once (a new one when none started), no cut
+      w.creditUsedUp()
+      w.say(`  ${label} session: the API credit ran out: it goes on at once on the subscription`)
+      if (sidText) {
+        sid = own
+        prompt = cutOffPrompt(false)
+      }
+      cuts--
+      continue
+    }
     const on = goesOn(w, answer)
     if (!on || cuts >= MOST_CUTS || !sidText) break
     sid = own
@@ -200,6 +220,6 @@ export async function session(w: SessionWorld, task: string, label: string, opts
   w.say(`  ${label} session: ${result || `no result line (see ${answer})`} · ${w.usage(sids)} · ${stage === label ? ran : how}`)
   const [text, err] = [w.read(answer), w.read(answer + '.err')]
   return { result, answer, limited: limited(text, err), offline: offline(text, err),
-    limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),
+    credit: creditGone(text, err), limitWait: limitWait(limitLine(text, err), w.now()), model: s.model || w.read(answer + '.model').trim(),
     stopped: false }
 }

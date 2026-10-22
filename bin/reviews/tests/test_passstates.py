@@ -1,5 +1,5 @@
 """The review passes as tables of the ticket state machine (bin/reviews/passstates.py): a review of one head runs,
-ends or is stopped, a second pass on an ended head has no row (logged "would refuse"); a short pass is queued, waits,
+ends or is stopped, a second pass on an ended head (for what came since) runs again; a short pass is queued, waits,
 runs, ends or is stopped. Their lines in state-machine.log come from the pass's end (passend.py). Plain functions, a
 temporary folder. Seconds."""
 import os
@@ -38,7 +38,7 @@ class Lines(unittest.TestCase):
         return dict({"repo": "api", "pr": 7, "name": records.session_name("api", 7), "session": "s1",
                      "startedAt": "2026-10-21T11:31:00Z", "head": HEAD}, **more)
 
-    def test_a_second_pass_on_an_ended_head_logs_would_refuse(self):
+    def test_a_second_pass_on_an_ended_head_runs_again(self):
         files.write_json(os.path.join(self.folder, "background", "sessions.json"), {"k": self.record()})
         api.review_moved(self.folder, "api", 7, HEAD, "running", "session")
         with mock.patch.object(passend.startsoon, "freed"), mock.patch.object(passend.jobwait, "ended"):
@@ -47,7 +47,16 @@ class Lines(unittest.TestCase):
         self.assertEqual(self.log(), [
             "review api#7@9c5502d: none → running by session v1",
             "review api#7@9c5502d: running → ended by session v2",
-            "would refuse review api#7@9c5502d: ended → running by session v3 · no row from ended to running"])
+            "review api#7@9c5502d: ended → running by session v3"])
+
+    def test_a_text_pass_begun_says_so_in_the_line(self):
+        files.write_json(os.path.join(self.folder, "background", "sessions.json"),
+                         {"k": self.record(textOnly=True)})
+        open(os.path.join(self.folder, "background", "sessions.json.lock"), "w").close()
+        self.top.start_path.return_value = os.path.join(self.folder, "none.json")
+        self.top.save_sessions = mock.Mock()
+        passend.begun(self.top, self.config, "s1")
+        self.assertEqual(self.log(), ["review api#7@9c5502d: none → running by app v1 · text only"])
 
     def test_a_pass_stopped_logs_stopped_and_a_head_of_none_logs_nothing(self):
         api.review_moved(self.folder, "api", 7, HEAD, "running", "session")

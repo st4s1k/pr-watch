@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.files import locked  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 from reviews import jobwait, passloop, passstates, records, runs, startsoon  # noqa: E402
 from reviews.ready import stamp  # noqa: E402
 from reviews.top import Top  # noqa: E402
@@ -135,5 +136,5 @@ def begun(top: Top, config: Dict[str, Any], session: str) -> None:
                 record.update({key: read[key] for key in ("head", "text") if read.get(key)})   # just written: what
                 top.save_sessions(config, sessions)                                             # it reads
                 passstates.review(config["state_dir"], record["repo"], record["pr"], record.get("head"), "running",
-                                  passstates.APP)
+                                  passstates.APP, why="text only" if record.get(myprs.TEXT_ONLY) else "")
                 return

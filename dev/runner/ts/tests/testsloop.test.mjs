@@ -5,7 +5,7 @@
 // checked out (untested, tried again) or checked out once a stale lock is gone, a step after the suite that fails, a
 // ticket session that waits for the Mac (no run starts, a run stopped runs again after), a nap between looks, a start
 // again on new files once its code changed (never mid-run). The bash
-// side: devboard/tests/test_testsjob.py.
+// side: testsreal.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -262,7 +262,7 @@ test('a stale lock no git holds is removed, said, and the suite runs', async () 
   assert.deepEqual([w.steps, w.done], [['running v1.2.0', 'passed v1.2.0'], 'v1.2.0'])
 })
 
-test('a step after the suite that fails (queue-add.py, the disk) leaves the tag tested: the suite never runs again', async () => {
+test('a step after the suite that fails (queue-add, the disk) leaves the tag tested: the suite never runs again', async () => {
   const w = world({ runs: [FAILED, AGAIN] })
   w.add = () => { throw new Error('ENOSPC') }
   await assert.rejects(() => testsLook(w), /ENOSPC/)

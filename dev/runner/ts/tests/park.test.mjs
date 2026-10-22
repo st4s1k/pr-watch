@@ -1,8 +1,8 @@
 // An item parked (runner/ts/park.ts) on a made-up world: its base's queue changes picked onto main with it (a clash
 // said, the rest go on), park.py on the item its title (as its build started) names, else its build's subject, a build
 // whose item neither names parked under its title anyway, refs/parked for a build, the commit pushed under the ship
-// lock, the park's main the last shipped. The bash side: devboard/tests/
-// test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
+// lock, the park's main the last shipped. The bash side: shipreal.test.mjs.
+// Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

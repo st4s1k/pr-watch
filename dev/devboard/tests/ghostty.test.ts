@@ -86,13 +86,13 @@ test('Ghostty with the board in the desktop app: no picture there, the week in t
 })
 
 const LINE = 'last 5 h 1 M\n44 % of this 5 h window (resets 14:20) · 44 % of the week (resets Mon 12 08:00) · calendar 28 %, 16 % ahead\n'
-const usagePy = (series: string) => (argv: string[]) => (argv.includes('--series') ? series : argv[0] === '/usr/bin/python3' ? LINE : '')
+const usagePy = (series: string) => (argv: string[]) => (argv.includes('--series') ? series : argv[0] === TOOLS + '/run-queue.sh' && argv[1] === 'usage' ? LINE : '')
 
-// How often a session's own read asked usage.py for the hours: with the pane closed (the status line's read), then
+// How often a session's own read asked run-queue.sh usage for the hours: with the pane closed (the status line's read), then
 // open
 async function seriesRuns($: Engine, on: On, term: string) {
   const { calls, clock } = stubs(on, [], { term, world: { files: {}, runs: usagePy('{}') } })
-  const asked = () => calls.runs.filter((a) => a[1] === TOOLS + '/usage/usage.py' && a.includes('--series')).length
+  const asked = () => calls.runs.filter((a) => a[0] === TOOLS + '/run-queue.sh' && a[1] === 'usage' && a.includes('--series')).length
   await start($)
   await clock.advance(1000)
   const closed = asked()
@@ -206,7 +206,7 @@ test('the chart follows the gate GATE_MS after the last press, while gate.json i
   expect((await picture()) === after).toBe(true)
 })
 
-test('the hours are read only when asked, kept a minute, and nothing from a series usage.py did not give', async () => {
+test('the hours are read only when asked, kept a minute, and nothing from a series usage did not give', async () => {
   const plain = fakeIo({ runs: usagePy(JSON.stringify(SERIES)) })
   expect((await usage(plain, filesOf(plain)))?.series).toBeUndefined()
   expect(plain.ran.some((a) => a.includes('--series'))).toBe(false)

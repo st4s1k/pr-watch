@@ -1,5 +1,5 @@
-// The list order in TypeScript (reader/order.ts): runner/groom.py's cases, the same expected lists. test_order_parity.py
-// runs both on the same items.
+// The one order of every list (reader/order.ts): the turns over size, the kinds, the 3-day jump, the pins (a title
+// with quotes in it too), Placed last. The groom's moves and a new item's place on it: runner/ts/tests/groomtool.test.mjs.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { order } from '../hooks/reader/order.ts'
@@ -73,4 +73,48 @@ test('other pins and untagged items stay where they are', () => {
     item(3, 'Here', 'XL · feature', 'Pinned: after the foundation.'), item(4, 'S behaviour', 'S · behaviour'),
     ['5. **No tag.** Text.'], item(6, 'M feature', 'M · feature')]
   expect(titles(blocks)).toEqual(['Pinned L', 'S behaviour', 'Here', 'S polish', 'No tag', 'M feature'])
+})
+
+// Placed last (the maintainer, 2026-10-22: "I'd rather you not pin stuff to the bottom of the queue (any queue) but
+// just move it there, so that if it stays too long our priority algo saves it from starvation")
+const last = (block: string[], line = '   Placed: last (the maintainer, 2026-10-22)') => block.concat([line])
+
+test('an item placed last sorts after a move-out and an untagged item; "Pinned: last" reads the same', () => {
+  for (const line of ['   Placed: last (the maintainer, 2026-10-22)', '   Pinned: last (the maintainer, 2026-10-22: "move it")']) {
+    const blocks = [last(item(1, 'Last bug', 'S · bug'), line), ['2. **Move-out: a part.** *(M · bug)* Text.'], ['3. **No tag.** Text.'],
+      item(4, 'S feature', 'S · feature')]
+    expect(titles(blocks)).toEqual(['S feature', 'No tag', 'Move-out: a part', 'Last bug'])
+  }
+  const named = [item(1, 'An item is "Placed: last": it sorts after every other', 'S · behaviour'), item(2, 'M feature', 'M · feature')]
+  expect(titles(named)).toEqual(['An item is "Placed: last": it sorts after every other', 'M feature'])   // its words only
+})
+
+test('an item placed last queued 73 hours ago goes right after the pinned ones, 71 hours ago it stays last', () => {
+  const pinned = item(1, 'Pinned', 'S · polish', 'Pinned: first.')
+  expect(titles([pinned, last(item(2, 'Old last', 'L · feature').concat([stamp(73)])), item(3, 'S1', 'S · bug')]))
+    .toEqual(['Pinned', 'Old last', 'S1'])
+  expect(titles([pinned, last(item(2, 'Old last', 'L · feature').concat([stamp(71)])), item(3, 'S1', 'S · bug')]))
+    .toEqual(['Pinned', 'S1', 'Old last'])
+})
+
+test('two items placed last keep the order they came in, whatever their size and kind', () => {
+  const small = last(item(1, 'Last S', 'S · bug'))
+  const large = last(item(2, 'Last L', 'L · polish'))
+  const rest = [item(3, 'M', 'M · feature'), item(4, 'S', 'S · feature')]
+  expect(titles([small, large, ...rest])).toEqual(['S', 'M', 'Last S', 'Last L'])
+  expect(titles([large, small, ...rest])).toEqual(['S', 'M', 'Last L', 'Last S'])
+})
+
+test('a pin names an item whose title has quotes in it, straight or curly, its start or all of it', () => {
+  const where = `"Where it is" for a teammate's PR you review: Map › on its card`
+  const blocks = [item(1, 'Chain head', 'S · feature', `Pinned: right after ""Where it is" for a teammate's PR you review"`),
+    item(2, where, 'M · feature'), item(3, 'S1', 'S · bug'), item(4, 'Second', 'S · docs', `Pinned: after “${where}.”`),
+    item(5, 'S2', 'S · bug')]
+  expect(titles(blocks)).toEqual(['S1', 'S2', where, 'Chain head', 'Second'])
+})
+
+test('a pin with a quoted note after its title still names that title', () => {
+  const blocks = [item(1, 'Follower', 'S · docs', 'Pinned: right after "Plain title" (re-pinned by the groom 2026-10-22: it was ahead of "S1")'),
+    item(2, 'Plain title', 'M · feature'), item(3, 'S1', 'S · bug')]
+  expect(titles(blocks)).toEqual(['S1', 'Plain title', 'Follower'])
 })

@@ -4,7 +4,7 @@
 // main yet; one fix session for a failed check; parked after it (pushed too), on a clash, on a session that asks; a
 // main that moved before the push, with no new check when it gained only words; a clash in the board's version line
 // alone settled; a push that waits for GitHub; a work.md being edited. The bash side:
-// devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
+// toolsreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

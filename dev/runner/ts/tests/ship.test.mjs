@@ -2,7 +2,7 @@
 // the release; one fix session in the fix folder when either fails, its sha checked again; still failing, or a fix
 // session that did not finish: parked (stopping when the park cannot); the usage limit: the check again once it
 // resets, never parked; the check timed out twice on a file: stopping, with no fix session.
-// The bash side: devboard/tests/test_shipping.py and test_shipdocs.py. Run by node's own test runner (devboard/check.sh runner):
+// The bash side: shipreal.test.mjs and test_shipdocs.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

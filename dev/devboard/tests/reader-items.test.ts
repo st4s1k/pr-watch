@@ -1,4 +1,4 @@
-// The board reads a list's items as the runner does (runner/queuefile.py): an item whose title runs onto its next line
+// The board reads a list's items as the runner does (runner/ts/queuefile.ts): an item whose title runs onto its next line
 // is listed with its whole title on one line, its size and kind, in the tools' queue, the Queue and the Bugs alike
 // (2026-10-13: three tools items wrapped at 116 columns were missing from the board, while the runner built them).
 // The runner's own count of the same text: test_items.py. Nothing real is read: a made-up world (world.ts).

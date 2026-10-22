@@ -2,14 +2,14 @@
 // commit, its message as the bash wrote it, and the inbox files in it; a file not applied said, never silent; an apply
 // that failed whole said; no queue folder, nothing new or a commit that failed: the commit as it was and no file taken;
 // an applied file found by the name it has now; the first item of a list, a wrapped title read whole; Stop's base
-// pushed alone only when it is one WORK.md-only commit on main. The bash side: devboard/tests/test_buildloop.py. Run
+// pushed alone only when it is one WORK.md-only commit on main. The bash side: buildreal.test.mjs. Run
 // by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { applyInbox, firstItem, itemState, nowNamed, saveQueue } from '../inbox.ts'
 
-// A made-up queue folder: what inbox-apply.py and groom.py say, whether the folder and the commit go well
+// A made-up queue folder: what inbox-apply and groom say, whether the folder and the commit go well
 function inbox({ out = '', ok = true, moved = [], tree = true, committed = 'q1', error = '' } = {}) {
   const w = {
     queueError: () => error,
@@ -71,7 +71,7 @@ test('the titles added: the queued ones, never a removal', () => {
 test('an apply that failed whole is said; nothing new: the commit as it was, none made', () => {
   const w = inbox({ ok: false })
   assert.deepEqual(applyInbox(w, 'base'), { commit: 'base', files: [], added: [] })
-  assert.deepEqual(w.said, ['  inbox not applied: runner/inbox-apply.py failed (its error above in queue.log)'])
+  assert.deepEqual(w.said, ['  inbox not applied: inbox-apply failed (its error above in queue.log)'])
   assert.deepEqual(w.commits, [])
 })
 
@@ -94,7 +94,7 @@ test('a refused queue commit says why once', () => {
   assert.deepEqual(w.said, ['  queue change refused: WORK.md:3: a string'])
 })
 
-test('an applied file by the name it has now: its own, else moved down a place by queue-add.py; gone: none', () => {
+test('an applied file by the name it has now: its own, else moved down a place by queue-add; gone: none', () => {
   assert.equal(nowNamed('01-a.item', ['01-a.item', '02-b.item']), '01-a.item')
   assert.equal(nowNamed('01-a.item', ['01-b.item', '02-a.item', 'done']), '02-a.item')   // b queued at 1 meanwhile
   assert.equal(nowNamed('remove-x.txt', ['remove-x.txt']), 'remove-x.txt')

@@ -12,7 +12,7 @@ const LINE_AT = (secondsAgo) => ymdhm(new Date((NOW - secondsAgo) * 1000))
 // A queue.log line written <minutes> before now
 export const ago = (minutes, words) => `${LINE_AT(minutes * 60)} ${words}`
 
-// A session's step, as live.py writes it in <answer>.live, <minutes> before now
+// A session's step, as live writes it in <answer>.live, <minutes> before now
 export const step = (minutes, words) => `${hm(new Date((NOW - minutes * 60) * 1000))} ${words}`
 
 // A process: its pid, its parent, how long it runs (minutes), its command

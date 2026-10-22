@@ -1,6 +1,6 @@
 // The ship beside the next build (runner/ts/buildworld.mjs's shipBeside), on a fake part: its answer; node failing
 // before an answer said once and started again; a wrong call not started again; no node: no answer, the runner stops.
-// The loop around it: buildloop.test.mjs; for real: devboard/tests/test_buildloop.py. Run by node's own test runner
+// The loop around it: buildloop.test.mjs; for real: buildreal.test.mjs. Run by node's own test runner
 // (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

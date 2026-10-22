@@ -3,7 +3,7 @@
 // while stopping now; a loop's STOP ends the wait; a nap 30 s at a time, ended early by its file; a lock taken, waited
 // for (what for said once), taken from a holder that is gone, and never while stopping now; who holds it and what for
 // kept in it; a runner's own Pause holds only that runner,
-// never a loop nor a session that holds the ship lock. The bash side: devboard/tests/test_session.py.
+// never a loop nor a session that holds the ship lock. The bash side: sessionreal.test.mjs, stopreal.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

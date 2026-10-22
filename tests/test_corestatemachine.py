@@ -76,6 +76,16 @@ class Door(unittest.TestCase):
         self.assertEqual((moves[-1]["from"], moves[-1]["to"], moves[-1]["by"], moves[-1]["why"]),
                          ("test", "build", "session", "turn 20"))
 
+    def test_a_check_may_first_see_a_key_in_any_state_with_no_problem(self):
+        self.move("build", "check")
+        self.assertNotIn("would refuse", self.lines()[-1])
+        self.assertNotIn("no row", self.lines()[-1])
+
+    def test_a_session_may_not_first_put_a_key_in_a_state_with_no_row_from_none(self):
+        said = self.move("build", "session")
+        self.assertTrue(said["refused"])
+        self.assertIn("no row from none to build", self.lines()[-1])
+
     def test_a_first_move_is_from_none(self):
         self.move("read", "check")
         self.assertIsNone(files.read_json(self.path)["job"]["ABC-1"]["moves"][0]["from"])

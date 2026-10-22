@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the architecture tests: the map's PR pick is PR Watch's own list
+
+- **Fixed** The PR pick in "Where it is" is now PR Watch's own dropdown, not the system's list. It opens and looks like the other dropdowns.
+- **Fixed** Nothing else changes for you. Five `test_architecture` tests failed since v1.235.2. No team's ticket key or `.java` name is left in shipped files.
+- **Fixed** Three scripts (`bin/branchholder.py`, `bin/autoagain.py`, `bin/core/checkround.py`) now turn Python's cache off before they import our code.
+- **Changed** Some parts of the questions list, the map diagram and the ticket tab follow the house rules for components now. Nothing changes for you.
+
 ## v1.243.1 · 2026-10-22
 
 ### A second fix on the same head gets its own push word

@@ -13,7 +13,7 @@ const mapDiagram = (() => {
     <span class="sm-tip">${tip || "hover a box or tap a row: when, and why it moved"}</span></div>`;
 
   // map: the answer of /api/map; tone: "waits", "run" or "merged" for the now box; view: {when}; onBox(id): a box was clicked
-  function Diagram({map, tone, view, onBox}) {
+  const Diagram = ({map, tone, view, onBox}) => {
     const [svg, setSvg] = useState(""), [tip, setTip] = useState(""), [phone, setPhone] = useState(false);
     const frame = useRef(null);
     useEffect(() => { picture("pr").then(setSvg); }, []);
@@ -30,6 +30,6 @@ const mapDiagram = (() => {
         onClick=${e => { const g = box(e); if (g) onBox(g.dataset.state); }}></div>
       <${Legend} tip=${tip}/>
     </div>`;
-  }
+  };
   return {Diagram};
 })();

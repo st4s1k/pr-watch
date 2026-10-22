@@ -47,20 +47,20 @@ const ticketTab = (() => {
     ask(false);
   }
 
-  async function post(key, which, more, version) {     // {ok, message}, its answer drawn
+  async function send(key, which, more, version) {     // {ok, message}, its answer drawn
     const got = await api.post(`/api/tickets/${which}`, Object.assign({key, version}, more));
     if (got.answer) { answer = got.answer; actedAt = Date.now(); draw(); }
     groupsAt = 0;
     return got;
   }
-  const press = (key, which, more) => post(key, which, more, ((answer || {}).versions || {})[key] || "0.0");
+  const press = (key, which, more) => send(key, which, more, ((answer || {}).versions || {})[key] || "0.0");
 
   const stopping = new Set();
   async function stopGroup(key) {                       // Stop on a ticket's card on My PRs: its version from the groups' read
     if (stopping.has(key)) return;                      // a second press while the first is on its way
     stopping.add(key);
     try {
-      const got = await post(key, "stop", {}, (tickets[key] || {}).version || "0.0");
+      const got = await send(key, "stop", {}, (tickets[key] || {}).version || "0.0");
       if (got && got.ok === false) toast(got.message || "Stop failed", true);
     } catch (e) { toast("Stop failed", true); }
     stopping.delete(key); groupsAt = 0; renderPrs();

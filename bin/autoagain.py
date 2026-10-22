@@ -7,9 +7,11 @@ stopped), the first look, outside the working hours (already queued) and a repo 
 import json
 import os
 import re
+import sys
 from collections import deque
 
-import prwatch
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+import prwatch  # noqa: E402
 
 HELD = (("off", "switch"), ("repo off", "switch"), ("rule", "rule"), ("over ", "size limit"), ("daily limit", "daily limit"))
 LOGGED = re.compile(r"^\S+ (\S+) PR (\d+)\b")

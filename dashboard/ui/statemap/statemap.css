@@ -13,8 +13,7 @@
   .sm-head b { font-family: var(--font-title); font-weight: 600; font-size: 16px; }
   .sm-close { font-size: 14px; }
   .sm-sub { padding: 2px 22px 10px; color: var(--muted); font-size: 13px; }
-  .sm-pickwrap { color: var(--text); }
-  .sm-pick { appearance: none; border: 0; background: none; padding: 0 2px; font: inherit; color: inherit; border-radius: 4px; }
+  .sm-pick { font: inherit; color: var(--text); }
   .sm-line { margin: 0; padding: 9px 22px; color: var(--muted); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
   .sm-line b { color: var(--text); font-weight: 650; }
   .sm-note { margin: 0; padding: 8px 22px 0; color: var(--muted); font-size: 13px; }

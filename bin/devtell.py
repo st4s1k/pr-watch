@@ -59,8 +59,8 @@ PROTOCOL = ("Answer this message within 10 minutes, one command: {ack} (taking i
             "one reminder at 10 minutes, and at 20 the card turns red. With the PR's Auto-fix on, PR Watch's own "
             "session takes the PR from a session of the person's at 10 minutes instead. {claim} makes this PR yours, "
             "so PR Watch tells you and only you; {unclaim} lets it go.")
-# the protocol's end for a session of yours: PR Watch's own fixer may not run wait and unwait (bin/fixtools.py
-# CTL_WORDS), so a message to it leaves this out
+# the protocol's end for a session of yours: PR Watch's own fixer runs wait and unwait too (bin/fixtools.py
+# CTL_WORDS), but its pr-fix skill tells it so, so a message to it leaves this out
 WAITS = (" When the work waits for an answer from someone outside GitHub (on Slack, in Jira), {wait} \"<who>\" "
          "\"<what>\" [--link <url>] holds this PR and the PRs stacked on it (add --story for every PR of the story): "
          "Merge holds them until {unwait}.")
@@ -201,7 +201,7 @@ def answer(repo_name, number, fixer=False):
 
 def protocol(repo_name, number, fixer=False):
     """The protocol: ack, not-mine or a reply, claim and unclaim; then wait and unwait (bin/waitmark.py), but for
-    PR Watch's own fixer (`fixer`: bin/devcheckouts.py is_fixer()), which may not run them."""
+    PR Watch's own fixer (`fixer`: bin/devcheckouts.py is_fixer()), whose pr-fix skill tells it."""
     said = PROTOCOL.format(ack=ctl("ack", repo_name, number), not_mine=ctl("not-mine", repo_name, number),
                            claim=ctl("claim", repo_name, number), unclaim=ctl("unclaim", repo_name, number))
     return said if fixer else said + WAITS.format(wait=ctl("wait", repo_name, number),

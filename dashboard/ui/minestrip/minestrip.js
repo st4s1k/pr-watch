@@ -103,7 +103,7 @@ const mineStrip = (() => {
       SAID[st.state]}</span></div>`;
   }
   const mapLink = pr => `<div class="mmapcell"><button type="button" class="linkbtn mmap" data-map="${esc(`${pr.repo}#${pr.number}`)}" aria-haspopup="dialog" aria-expanded="false">Map ›</button></div>`;
-  const html = (pr, view, {map} = {}) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st => stage(pr, st, view)).join("")}${map ? mapLink(pr) : ""}</div>`;   // map: the Map link (ui/statemap/)
+  const html = (pr, view = ownerUi.view(), {map} = {}) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st => stage(pr, st, view)).join("")}${map ? mapLink(pr) : ""}</div>`;   // map: the Map link (ui/statemap/)
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};

@@ -22,9 +22,9 @@ class AfterTheMerge(unittest.TestCase):
 
     def test_skill_holds_after_the_merge(self):
         after = part(self.text, "\n## After the merge")
-        for said in ("the PR's own CI run", "No: <why>", "numbered steps", "Ready to Test", "Closed",
-                     "once all its PRs merged", "the story moves only from the session whose merge is its last",
-                     "$CTL ask", "Also needs:", "`$CTL step $KEY done`", "only with Finish in Jira on"):
+        for said in ("the PR's own CI run", "No: <why>", "numbered steps", "PR Watch moves the ticket itself",
+                     "you move nothing in Jira", "Moved to Closed", "`$CTL step $KEY done`",
+                     "only with Finish in Jira on"):
             self.assertIn(said, after)
 
     def test_the_status_comment_is_one_per_story_edited_in_place(self):

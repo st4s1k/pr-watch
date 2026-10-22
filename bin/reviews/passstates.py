@@ -1,8 +1,8 @@
 """The review passes as tables of the ticket state machine (core/statemachine.py), log-only, one line of
 state-machine.log per move, kept in <state_dir>/states/<table>.json.
 REVIEW, key "<repo>#<number>@<head, 7 characters>": a review or recheck of one head runs, then ends (its session said
-so) or is stopped (the app's turn: a stop, its time limit, a session that died). A second pass on a head that ended,
-with no push in between, has no row: it is logged "would refuse".
+so) or is stopped (the app's turn: a stop, its time limit, a session that died). A second pass on a head that ended
+(a comment, an edited text, a changed ticket or reference repo) runs again: ended → running.
 PASS, key "<repo>#<number>:<short pass kind>": a short pass (a failing check, a conflict) is queued, waits for the
 review's window to close (waits, 5 minutes at most), runs, then ends or is stopped; dropped when its work is gone or
 a switch is off. review() and short() are the moves; queue.py, startpick.py, startstep.py and passend.py log them, and
@@ -23,6 +23,7 @@ OPEN = ("queued", "waits")                             # a short pass in line: t
 REVIEW = Table(
     "review",
     [Row((None, "stopped"), "running", (SESSION, APP), "claimed, or begun"),
+     Row(("ended",), "running", (SESSION, APP), "a pass at the same head, for what came since"),
      Row(("running",), "ended", (SESSION,), "its session said so"),
      Row(("running",), "stopped", (APP,), "stopped, time limit, or its session died")],
     {"running": ("review session", "session"), "ended": ("nobody", "stopped"), "stopped": ("app · next try", "app")})

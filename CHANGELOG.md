@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review table has a second pass at a head already reviewed, and every review's start is logged
+
+- **Fixed** Nothing changes for you, only the log. A text pass or a recheck at a head that already ended was logged `would refuse … ended → running`. The review table now has that move, and the text pass says `text only`.
+- **Fixed** `start-pass` now logs the start of a review (`none → running by session`), as `claim` did. A teammate's review start was never logged.
+
 ## v1.242.0 · 2026-10-22
 
 ### Where it is opens over the page and shows the PR's states only

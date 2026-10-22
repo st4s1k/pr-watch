@@ -28,7 +28,7 @@ review", §11): the fix is folded into the PR's one commit with the same subject
 3. **`push-fixes` writes nothing.** A session told before this release may still run it: it says to push the fixes
    its own way and that pr-watch checks the push; exit 0. One release later it goes.
 4. **Auto-push's meaning:** on, your session is told to push; off, the fixes stay staged, "all agreed · ready to
-   push", your session is not told (as now). The card after the push: "pushed 4a1b2c3 · fixes f1, f3", as now,
+   push", your session is not told (as now). The card after the push: "pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›",
    once the watcher or the card's read sees the new head with the read patch id.
 5. **Words:** DECISIONS.md ("Auto-fix pushes once everything is settled": the commit and push part replaced, "never
    a force push" gone, with the maintainer's words), docs, README and the tour where they say pr-watch commits or
@@ -52,7 +52,7 @@ built on a rebased one) is unchanged.
 ## Tests
 
 - An amended commit, force-pushed, whose diff from the reviewed head has the read patch id: the review moves to the
-  new head with no pass, the findings are done, the card says "pushed <sha> · fixes f1, f3".
+  new head with no pass, the findings are done, the card says "pushed <sha> · fixed" and what, in words.
 - The same force push with one more changed line: a recheck.
 - A new commit on top with the read patch id: still reviewed before the push.
 - The message your session gets names the findings and comments and no commit message or git command; it is sent

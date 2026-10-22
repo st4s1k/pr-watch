@@ -72,7 +72,7 @@ const mineMove = (() => {
     starting: c => ({tone: "blue", words: ["Auto-fix is starting ", ...own(c), "."]}),
     started: c => tellingUi.untold(c.t) ? untold(c) : c.t.because
       ? {tone: "blue", words: [{pick: "PR Watch's own session"}, ` fixes this: ${c.t.because}.`], act: TERM}
-      : {tone: "blue", words: [...fixer(c), (c.t.ids || []).length ? ` is fixing ${c.t.ids.join(", ")}.` : " is on it."], act: TERM},
+      : {tone: "blue", words: [...fixer(c), ...(c.t.ids || []).length ? [" is fixing ", {items: c.t.ids}] : [" is on it."]], act: TERM},
     "start failed": c => ({tone: "amber", yours: true, words: ["Auto-fix could not start ", ...own(c), `: ${c.t.why}.`],
       row: yourOpen(c, "Auto-fix could not start the session")}),
   };
@@ -100,7 +100,7 @@ const mineMove = (() => {
     const c = context(pr, view);
     return c.t && SESSION[c.t.state] ? SESSION[c.t.state](c).tone : "";
   }
-  function move(pr, s, view = ownerUi.view()) {        // {tone, yours, words: [text | {pick}], act, aside, timed}
+  function move(pr, s, view = ownerUi.view()) {        // {tone, yours, words: [text | {pick} | {items}], act, aside, timed}
     const c = context(pr, view), found = MOVES.find(([holds]) => holds(c));
     return found ? found[1](c) : {words: [mineSay.opened(pr, s)]};   // nobody's move: the state's words, or the checklist's
   }
@@ -121,23 +121,28 @@ const mineMove = (() => {
   const nowWaits = one => !one.waits ? "" : one.on ? `waits for ${one.on}: ${one.waits}` : `waits for ${one.waits}`;
 
   const opened = new Set();                             // the folds of the others you opened: a redraw keeps them open
+  const FIXING = " fixing";                             // the fold of what the session fixes: its key after the PR's
+  const picked = w => typeof w !== "string" && "pick" in w;   // a word that is the session's name, its menu
   const picks = (pr, s, view = ownerUi.view()) =>       // the sentence carries the session's menu: its group's name is plain
-    !!(pr.thread || {}).tell && move(pr, s, view).words.some(w => typeof w !== "string");
+    !!(pr.thread || {}).tell && move(pr, s, view).words.some(picked);
 
   function Move({pr, s, view = ownerUi.view(), onTell = () => {}, onTerm = () => {}}) {
     const said = move(pr, s, view), t = (pr.thread || {}).tell || null, one = nowOf(pr), act = view.local && !one && said.act;
+    const flip = itemWords.useFold(), items = (said.words.find(w => w.items) || {}).items;   // its rows go under the sentence
     const pick = t ? tellingUi.picker(t, view.local, onTell) : words => words;
     const part = w => typeof w === "string" ? w
+      : w.items ? html`<${itemWords.Line} pr=${pr} ids=${w.items} k=${keyOf(pr) + FIXING} flip=${flip}/>`   // what it fixes, in words
       : html`<b class=${"mmwho" + (said.tone ? " " + said.tone : "")}>${pick(w.pick, t ? tellingUi.hover(t) : "")}</b>`;
-    const under = !!t && said.words.some(w => typeof w !== "string") && !mineOwners.told(pr, view);   // else in its group
+    const under = !!t && said.words.some(picked) && !mineOwners.told(pr, view);   // else in its group
     const facts = under ? tellingUi.facts(t, view, said.timed) : [], also = under && tellingUi.also(t), key = keyOf(pr);
     const now = one && html`<div class="mmnow"><p class="mmdoing"><b>${one.name}</b> · ${one.doing || nowWaits(one)}${view.local && html` <button
       type="button" class="linkbtn mmact" title=${TERM.title} onClick=${onTerm}>${TERM.label}</button>`}</p>${
       one.doing && one.waits && html`<p class="mmaside">${nowWaits(one)}</p>`}</div>`;
-    const text = said.words.join("") || act || said.aside;   // nothing to say: the checklist above has said it
+    const text = said.words.some(Boolean) || act || said.aside;   // nothing to say: the checklist above has said it
     return html`${now}${text && html`<p class="mmsay">${said.yours && html`<b class="mmyours">Your move:</b> `}<span>${said.words.map(part)}</span>${act && html` <button
       type="button" class="linkbtn mmact" title=${act.title} onClick=${onTerm}>${
       act.label}</button>`}${said.aside && html` <span class="mmaside">· ${said.aside}</span>`}</p>`}${
+      items && html`<${itemWords.Rows} pr=${pr} ids=${items} k=${keyOf(pr) + FIXING} flip=${flip}/>`}${
       facts.length > 0 && html`<div class="mmfacts">${facts.join(" · ")}</div>`}${
       also && html`<details class="mmalso" open=${opened.has(key)} onToggle=${e => e.currentTarget.open ? opened.add(key) : opened.delete(key)}><summary>${
         also.summary}</summary><div class="mmfacts">${also.text}</div></details>`}`;
@@ -146,7 +151,8 @@ const mineMove = (() => {
   const draw = (el, props) => render(html`<${Move} ...${props}/>`, el);
   const slot = pr => `<div class="mmove" data-move="${esc(keyOf(pr))}"></div>`   // the sentence, drawn by mount()
     + autofixUi.pushLine(pr) + (note => note ? `<div class="mmnote">${note}</div>` : "")(tellingUi.note(pr));
-  function mount(root, prs, view = ownerUi.view()) {   // each opened card's sentence, after the cards are drawn
+  function mount(root, prs, view = ownerUi.view()) {   // each opened card's sentence and push line, after the cards are drawn
+    autofixUi.drawPush(root, prs);
     root.querySelectorAll(".mmove[data-move]").forEach(el => {
       const pr = prs.find(p => keyOf(p) === el.dataset.move);
       if (pr) draw(el, {pr, s: mineState(pr), view, onTell: (what, one) => tellingUi.tell(pr, what, one),
@@ -163,6 +169,9 @@ const mineMove = (() => {
     name: "API-12-api", session: "s1", told: {at: ago(49), what: "f1, f2, f3, f4", status: "delivered"},
     claimed: {by: "session", at: ago(52)}, also: [], others: [{session: "s2", name: "API-7-api", branch: "main"}]}, more);
   const stuck = id => [id, {kind: "stuck", who: "API-12", since: ago(49)}];
+  const LONG = "Wrap the whole import in one transaction, so a row that fails leaves nothing half written behind. ";
+  const SIX = [[701, "Rename the amount field to total"], [702, "Why a new clock here?"], [703, "This loop reads the file twice"],
+    [704, "Use the shared retry helper"], [705, "A test for the empty month, please"], [706, LONG.repeat(4).slice(0, 299) + "."]];   // one of 300
   return Object.assign(part("minemove", {draw, frame: "panel minemove-frame", states: {
     "one owner, stuck": card({tell: tell({state: "started"}), owners: Object.fromEntries(["f1", "f2", "f3", "f4"].map(stuck))}),
     "three owners": card({tell: tell({name: "API-7-api"}), owners: {f2: {kind: "on it", who: "API-7", since: ago(3)}}},
@@ -178,5 +187,8 @@ const mineMove = (() => {
     "nobody claimed it": card({tell: tell({state: "none", name: null, session: null, told: null, waits: 4})}),
     "others on the ticket": card({tell: tell({also: [{session: "s3", name: "API-7-api"}, {session: "s4", name: "API-7-web"}]})}),
     "Auto-fix started it": card({tell: tell({state: "started", name: "ABC-123 · Auto-fix", ids: ["f1", "f2"], claimed: null})}),
+    "fixing #195's six comments": card({tell: tell({state: "started", name: "ABC-123 · Fixing #195", ids: SIX.map(([n]) => `c${n}`),
+      claimed: null})}, {fromReviewers: {threads: SIX.map(([n, text]) => ({id: `T${n}`, label: `c${n}`, by: "lena-park", name: "Lena Park",
+        path: "src/db.py", line: 40 + n % 10, comments: [{id: n, by: "lena-park", text}]}))}}),
   }}), {sessionTone, picks, row, slot, mount, draw});
 })();

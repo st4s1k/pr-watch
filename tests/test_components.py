@@ -3336,7 +3336,7 @@ class Components(ReadOnly):
                 ("ended", {"ended": {"name": "API-12", "at": "x"}}, "the next session",
                  "Your move: API-12 ended: pick the next session once you open one on ABC-123."),
                 ("starting", {}, "ABC-123", "Auto-fix is starting ABC-123's session."),
-                ("started", {"ids": ["f1"]}, "API-12", "API-12 is fixing f1. Open terminal"),
+                ("started", {"ids": ["f1"]}, "API-12", "API-12 is fixing 1 finding Open terminal"),
                 ("started", {"ids": ["f1"], "because": "no answer in 10 min"}, "PR Watch's own session",
                  "PR Watch's own session fixes this: no answer in 10 min. Open terminal"),
                 ("start failed", {"why": "no clone"}, "ABC-123", "Your move: Auto-fix could not start ABC-123's session: no clone."),
@@ -3346,8 +3346,8 @@ class Components(ReadOnly):
                 self.assertEqual(page.js(f"[el.querySelectorAll('[data-dd][data-tell-do=change]').length, {pick}.textContent, said()[0]]"),
                                  [1, name, words])
         page.js("drawn('started', {ids: ['f1', 'f2']}); el.querySelector('.mmact').click(); 0")
-        self.assertEqual(page.js("[[...el.querySelectorAll('.linkbtn')].map(b => b.textContent), told]"),
-                         [["Open terminal"], [["term"]]], "the one action, a link after the words")
+        self.assertEqual(page.js("[[...el.querySelectorAll('.linkbtn:not(.iwopen)')].map(b => b.textContent), told]"),
+                         [["Open terminal"], [["term"]]], "the one action, a link after the words (and the fold of what)")
         self.assertEqual(page.js(f"dropdown.choices({pick}).map(o => o.label)"),
                          ["No other Claude session of yours runs", "Stop telling"], "Stop telling in the menu")
         page.js("drawn('off', {told: {at: 'x', what: 'f1', status: 'failed', notice: 'the messenger did not start'}}); 0")
@@ -4404,8 +4404,107 @@ class Components(ReadOnly):
         page.wait("!document.getElementById('ddList')")
         self.assertEqual(page.errors(), [])
 
+    WORDS = """window.el = document.createElement('div'); document.body.append(el);
+      window.comment = ([n, by, name, text]) => ({id: 'T' + n, label: 'c' + n, by, name, path: 'src/db.py', line: 42,
+        comments: [{id: n, by, name, text}]});
+      window.prOf = (more = {}) => Object.assign({repo: 'api', number: 74, review: {findings: [
+          {id: 'f1', severity: 'major', title: 'AC 9 line lost when the month then fails', problem: 'The line goes.'},
+          {id: 'f2', severity: 'minor', title: 'Name the clock'}]},
+        fromReviewers: {threads: [701, 702, 703, 704, 705, 706].map(n => comment([n, 'lena-park', 'Lena Park', `Comment ${n} of Lena`]))},
+        handed: [{id: 'h1', what: 'Use the shared clock\\nbecause the tests need it'}]}, more);
+      window.say = (ids, threads) => itemWords.say(prOf(threads ? {fromReviewers: {threads: threads.map(comment)}} : {}), ids).line;
+      0"""
+
+    def test_a_session_line_names_what_it_fixes_in_words(self):
+        """Item: "A card names what a session fixes in words". The maintainer, 2026-10-22, on a line that read "is
+        fixing c15190, c15191, …": "those hashes don't tell me anything". It says "is fixing 6 comments from Lena ›";
+        the › lists each comment's first line, cut in its row, the whole text on hover and in the row's own fold."""
+        page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
+        name = "fixing #195's six comments"
+        state = f'.gstate[data-state="{name}"]'
+        self.assertEqual(page.js(f"document.querySelector({json.dumps(state + ' .mmsay')}).textContent"),
+                         "ABC-123 · Fixing #195 is fixing 6 comments from Lena Open terminal")
+        page.js(f"document.querySelector({json.dumps(state + ' .iwopen')}).click(); 0")
+        rows = page.js(f"[...document.querySelectorAll({json.dumps(state + ' .iwfirst')})].map(b => [b.textContent, b.title,"
+                       " b.scrollWidth > b.clientWidth])")
+        self.assertEqual(len(rows), 6, "every row shows")
+        texts = page.js(f"parts.minemove.states[{json.dumps(name)}].pr.fromReviewers.threads"
+                        ".map(t => t.comments[0].text)")
+        self.assertEqual([first for first, _, _ in rows[:5]], texts[:5], "each the comment's first line")
+        first, title, cut = rows[5]
+        self.assertEqual((first, len(title), cut), (title, 300, True), "cut in its row by the ellipsis, the whole on hover")
+        page.js(f"document.querySelectorAll({json.dumps(state + ' .iwfirst')})[5].click(); 0")
+        self.assertEqual(page.js(f"document.querySelector({json.dumps(state + ' .iwfull')}).textContent"), title,
+                         "and in its own fold")
+        self.assertEqual(page.js(f"(e => (document.body.append(e), mineMove.draw(e, parts.minemove.states[{json.dumps(name)}]),"
+                                 " [e.querySelectorAll('.iwrow').length, e.querySelector('.mmsay .iwrows')]))(document.createElement('div'))"),
+                         [6, None], "a redraw keeps the fold open; its rows sit under the sentence, not in it")
+        self.assertEqual(page.errors(), [])
+
+    def test_item_words_count_by_kind_and_name_who(self):
+        """Item: "A card names what a session fixes in words", parts 1 and 5: kinds in order, counted; one item its
+        first words; who for comments: the GitHub name's first word, else the login before "-"; an id not found is "1
+        item", the id a muted suffix in its row, never alone."""
+        page = self.page("/gallery?only=itemwords", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.WORDS)
+        lena, ana, bo = [1, "lena-park", "Lena Park", "x"], [2, "ana-k", None, "y"], [3, "bo", None, "z"]
+        long = [1, "lena-park", "Lena Park", "Rename the amount field to total, as the API names it\nand more"]
+        for ids, threads, line in (
+                (["c701", "f1", "c702", "c703", "c704", "c705", "c706", "f2"], None, "2 findings and 6 comments from Lena"),
+                (["c1"], [long], "“Rename the amount field to total, as the…” from Lena"),
+                (["c1", "c2"], [lena, ana], "2 comments from Lena and ana"),
+                (["c1", "c2", "c3"], [lena, ana, bo], "3 comments from 3 teammates"),
+                (["f1", "h1"], None, "“AC 9 line lost when the month then fails” and 1 handed change"),
+                (["h1", "f1", "f2"], None, "2 findings and “Use the shared clock”"),
+                (["f1", "c9"], None, "“AC 9 line lost when the month then fails” and 1 item"),
+                (["c701", "c701"], None, "“Comment 701 of Lena” from Lena")):
+            with self.subTest(line=line):
+                self.assertEqual(page.js(f"say({json.dumps(ids)}, {json.dumps(threads)})"), line)
+        bare = page.js("""(said => [said.line, said.rows.map(r => [r.first, r.full, r.unknown])])(itemWords.say(prOf({review: {findings: [
+            {id: 'f3', severity: 'major', problem: 'The retry never stops. It loops.'}, {id: 'f4', severity: 'minor'}]}}), ['f3', 'f4']))""")
+        self.assertEqual(bare, ["2 findings", [["The retry never stops.", "The retry never stops. It loops.", False],
+                                               ["No words on the card", "No words on the card", True]]],
+                         "a finding with no title: its problem once; one with no words: says so, its id muted")
+        page.js("itemWords.draw(el, {pr: prOf(), ids: ['c9'], k: 'test'}); el.querySelector('.iwopen').click(); 0")
+        self.assertEqual(page.js("[el.querySelector('.iwopen').textContent, el.querySelector('.iwfirst').textContent,"
+                                 " el.querySelector('.iwid').textContent]"), ["1 item", "Not on the card any more c9", "c9"])
+        self.assertEqual(page.errors(), [])
+
+    def test_the_push_line_names_what_it_fixed(self):
+        """Item: "A card names what a session fixes in words", part 3: "pushed aa8e194 · fixes f1, h1" names them."""
+        page = self.page("/gallery?only=itemwords", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.WORDS)
+        page.js("""window.pr = prOf({fixPush: {line: {text: 'pushed aa8e194', needs: false, sha: 'aa8e194' + '0'.repeat(33),
+            ids: ['f1', 'h1']}}}); el.innerHTML = autofixUi.pushLine(pr); autofixUi.drawPush(el, [pr]); 0""")
+        self.assertEqual(page.js("el.querySelector('.pushline').textContent"),
+                         "pushed aa8e194 · fixed “AC 9 line lost when the month then fails” and 1 handed change")
+        page.js("el.querySelector('.iwopen').click(); 0")
+        self.assertEqual(page.js("[...el.querySelectorAll('.iwfirst')].map(b => [b.textContent, b.title])"),
+                         [["AC 9 line lost when the month then fails", "AC 9 line lost when the month then fails. The line goes."],
+                          ["Use the shared clock", "Use the shared clock\nbecause the tests need it"]])
+        page.js("pr.fixPush.line = {text: 'pushed aa8e194', needs: false}; el.innerHTML = autofixUi.pushLine(pr); autofixUi.drawPush(el, [pr]); 0")
+        self.assertEqual(page.js("[el.querySelector('.pushline').textContent, el.querySelectorAll('.iwopen').length]"),
+                         ["pushed aa8e194", 0], "a push recorded before the ids: its sha alone")
+        self.assertEqual(page.errors(), [])
+
+    def test_no_id_list_stands_as_text(self):
+        """Item: "A card names what a session fixes in words": in every state of the session line, the owner moves and
+        the push line, no text is an id list, and none follows "fixing", "fixes" or "Send"; an id stays only as the
+        muted suffix of a row (.iwid)."""
+        for only in ("minemove", "owner", "autofix", "itemwords"):
+            with self.subTest(only=only):
+                page = self.page(f"/gallery?only={only}", "document.querySelectorAll('.gstate').length > 0")
+                page.js("document.querySelectorAll('.iwopen').forEach(b => b.click()); 0")
+                found = page.js(r"""(() => {
+                  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), bad = [];
+                  const alone = /^\s*(c\d+|f\d+|h\d+)(,\s*(c\d+|f\d+|h\d+))*\.?\s*$/, after = /(fixing|fixes|Send) (c|f|h)\d+/;
+                  for (let n = walk.nextNode(); n; n = walk.nextNode())
+                    if (!n.parentElement.closest('.iwid, script, style') && (alone.test(n.data) || after.test(n.data))) bad.push(n.data);
+                  return bad; })()""")
+                self.assertEqual(found, [])
+
     def test_the_cards_moves_give_the_pr_to_the_session_picked(self):
-        """The card's moves (ui/owner/) on our own list: "Send f1 there" gives the PR to the session its box shows, after a
+        """The card's moves (ui/owner/) on our own list: "Send it there" gives the PR to the session its box shows, after a
         pick too."""
         page = self.page("/gallery?only=owner", "document.querySelectorAll('.gstate').length > 0")
         page.js("""window.acted = []; window.act = (what, control, body) => { acted.push([what, body.do, body.session, body.ids]); };

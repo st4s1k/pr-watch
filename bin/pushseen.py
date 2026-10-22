@@ -2,8 +2,8 @@
 or the card's read found the PR at a head whose change over the head reviewed is the work the review read (bin/
 localreview.py landed(): the review moved there with no new pass, a new commit on top or one folded and force-pushed
 alike). When pr-watch told your session to push (bin/pushfixes.py; the work read may differ since,
-a rebase or a fold after the offer), the card says "pushed 4a1b2c3 · fixes f1,
-c812", each teammate's comment it fixed says "fixed, pushed 4a1b2c3", and your session is told once to post the replies
+a rebase or a fold after the offer), the card says "pushed 4a1b2c3 · fixed “Rename the amount field”", each
+teammate's comment it fixed says "fixed, pushed 4a1b2c3", and your session is told once to post the replies
 it drafted to them, with one command (bin/postreplies.py), then to settle the threads by its own rules
 (fixpush.THREADS). Each of those threads is read again on GitHub first: one your session already replied to (it may
 reply between its push and this message) is not named, and the card shows it answered. A "not changed" reply is in

@@ -7,7 +7,7 @@ folded into the PR's one commit and force-pushed with a lease on the old head, n
 comment follows its own rules. The word to push says the switch is your yes. So your session pushes without asking
 you, unless what is staged is not what the review read, or a test fails. pr-watch never commits or pushes. A push
 whose change over the head reviewed is the change the review read counts as reviewed, a new commit on top or the PR's
-commit amended and force-pushed alike; the card then says "pushed 4a1b2c3 · fixes f1, f3", and your session is told to
+commit amended and force-pushed alike; the card then says "pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›" (in words: dashboard/ui/itemwords/), and your session is told to
 post its replies to the comments that push fixed, then to resolve the threads that are fixed and keep open, with a
 reply saying why, the ones it disagrees with or that wait on something. pr-watch never resolves a thread. A switch
 beside the PR's Auto-fix, on by default; off, the fixes stay staged for your push and Post stays yours. Enable

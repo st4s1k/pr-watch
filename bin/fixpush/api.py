@@ -35,11 +35,12 @@ def put(state_dir, repo_name, number, push, by, log):
 
 
 def shown(entry, record, head):
-    """The card's push line ({"text", "needs"}) for the PR at `head`, its private review `record`: the push made at
+    """The card's push line ({"text", "needs"}, a push made also its "sha" and "ids") for the PR at `head`, its private review `record`: the push made at
     that head, else why your session was not told to push the work the review read now; None for anything older."""
     local = (record or {}).get("local") or {}
     if (entry.get("pushed") or {}).get("sha") == head:
-        return {"text": pushed(entry["pushed"]), "needs": False}
+        made = entry["pushed"]
+        return {"text": pushed(made), "needs": False, "sha": made["sha"], "ids": list(made.get("ids") or [])}
     hold = entry.get("held") or {}
     if hold and hold.get("patch") == local.get("patch") and hold.get("head") == (record or {}).get("head") == head:
         return {"text": held(hold), "needs": bool(hold.get("needs"))}

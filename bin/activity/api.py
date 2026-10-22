@@ -4,7 +4,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 
-# ---------- the modules moved in whole (core/moved.py): `from activity.api import modelweek` ----------
+# ---------- the modules moved in whole (core/moved.py): `from activity.api import logread` ----------
 from core import moved  # noqa: E402
-MODULES = ("modelweek", "sessionlog")
+MODULES = ("logread", "modelweek", "sessionlog")
 __getattr__ = moved.reach(__name__, MODULES)

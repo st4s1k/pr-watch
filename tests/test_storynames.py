@@ -1,4 +1,4 @@
-"""A ticket's session is never one named for another story (bin/ticketlabels.py, bin/ticketsession.py): a session
+"""A ticket's session is never one named for another story (bin/tickets/ticketlabels.py, bin/ticketsession.py): a session
 whose name is another story's label (from its ticket folder's WORK.md title) or key is never PR Watch's pick; one
 named with the story's label, its key or the PR's own wins over the most recent; a pick already made of one named for
 another story goes at the next send. Seen 2026-10-07: a PR of the story labelled UPL-018 was tied to the session named
@@ -13,8 +13,8 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import test_ticketsession as ticket_tests  # noqa: E402  (the module, not its classes: their tests run there only)
-import ticketlabels  # noqa: E402
-import ticketnames  # noqa: E402
+from tickets import ticketlabels  # noqa: E402
+from devsession import ticketnames  # noqa: E402
 import ticketsession  # noqa: E402
 
 T0, RETRY, TIE, session = ticket_tests.T0, ticket_tests.RETRY, ticket_tests.TIE, ticket_tests.session

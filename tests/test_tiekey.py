@@ -1,5 +1,5 @@
 """A claim takes the story's PRs in its own repo only: a story with PRs in several repos has one session per repo
-(bin/tiekey.py, bin/ticketsession.py). Bug (2026-10-12): a session on a story claimed its PR in one repo, PR Watch
+(bin/devsession/tiekey.py, bin/ticketsession.py). Bug (2026-10-12): a session on a story claimed its PR in one repo, PR Watch
 moved the story's PRs in two other repos to it too, and it and another repo's session passed each other's messages
 back and forth. The setup of tests/test_ticketsession.py, with a second repo, web, and the story's PR #12 there."""
 import json
@@ -17,7 +17,7 @@ from devsession import devsession  # noqa: E402
 import devstart  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402
-import tiekey  # noqa: E402
+from devsession import tiekey  # noqa: E402
 
 T0, DB, IN_API, session = ticket_tests.T0, ticket_tests.DB, ticket_tests.TIE, ticket_tests.session
 IN_WEB = "ABC-120 in web"

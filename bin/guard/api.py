@@ -158,5 +158,5 @@ def _host(site: str) -> str:
 
 # ---------- the modules moved in whole (core/moved.py): `from guard.api import buildcommands` ----------
 from core import moved  # noqa: E402
-MODULES = ("buildcommands", "buildprocs", "ghbrowser")
+MODULES = ("buildcommands", "buildprocs", "ghbrowser", "macwait")
 __getattr__ = moved.reach(__name__, MODULES)

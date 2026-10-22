@@ -111,7 +111,7 @@ def asking(config, repo, pr):
 
 def read(config, repo, pr, sessions):
     """of() for the watcher: each part read from the state folder, as the card reads it; and "reviewed", True when
-    its private review read this head and this title and description (My tickets' Ready, bin/ticketflow.py)."""
+    its private review read this head and this title and description (My tickets' Ready, bin/tickets/ticketflow.py)."""
     name, number, head = repo["name"], pr["number"], pr.get("head") or ""
     review = selfreview.read(config, name, number)
     record = localreview.record_at(config, repo, number, head, review)

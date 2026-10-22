@@ -19,7 +19,7 @@ BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
 from guard import buildprocs  # noqa: E402
 import buildwait  # noqa: E402
-import macwait  # noqa: E402
+from guard import macwait  # noqa: E402
 
 ME = os.getpid()
 GRADLE = "/usr/bin/java -Xmx64m -cp gradle-launcher-8.5.jar org.gradle.launcher.daemon.bootstrap.GradleDaemon 8.5"
@@ -162,7 +162,7 @@ class Marks(unittest.TestCase):
         self.assertEqual(macwait.live(self.state), [])
 
     def test_a_term_signal_removes_the_mark(self):
-        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); import macwait; "
+        code = ("import sys, time; sys.path.insert(0, sys.argv[1]); from guard import macwait; "
                 "ctx = macwait.waiting(sys.argv[2], __import__('os').getpid(), sys.argv[3]); ctx.__enter__(); "
                 "print('up', flush=True); time.sleep(60)")
         child = subprocess.Popen([sys.executable, "-c", code, os.path.join(REPO, "bin"), self.state, self.folder],

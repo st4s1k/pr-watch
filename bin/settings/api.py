@@ -30,6 +30,7 @@ config_broken, expand, reread, repo_entry = loading.config_broken, loading.expan
 # the working hours as saved, and the rule of a time of day
 HOURS_RULE, hhmm, hours_of, hours_on, hours_moved = (hours.HOURS_RULE, hours.hhmm, hours.hours_of, hours.hours_on,
                                                      hours.hours_moved)
+working_hours = hours.working_hours                   # the hours at a time: active, the window and its words
 # Save's check: each field's rule, and every field of a config checked (what other parts keep: SaveParts)
 FIELDS, broken, SaveParts, validate = fields.FIELDS, fields.broken, savecheck.SaveParts, savecheck.validate
 # Save: config.json written, each change in settings.log, then the save.done point; the keys a save changes, in words

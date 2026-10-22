@@ -41,7 +41,7 @@
 #                   queue-order <repo> <pr> [<repo> <pr> ...] | reset   your own order of the review queue (the
 #                                        dashboard's drag); reset: back to the automatic order
 #                   mac-waits [--json]                   the sessions that wait for the Mac now, one line each
-#                                        (bin/macwait.py: "ABC-123 waits for the Mac since 13:17 (pid 75681)"); none: nothing
+#                                        (bin/guard/macwait.py: "ABC-123 waits for the Mac since 13:17 (pid 75681)"); none: nothing
 #                   errors [--all] [--json]              the open errors (bin/errorsctl.py: neither acknowledged nor
 #                                        working again; --all: every one), newest first; --json: one list for a script
 #                   errors-ack <id>... | --all           acknowledges those (--all: every one not acknowledged yet),
@@ -79,7 +79,7 @@
 #                                        for someone outside GitHub (bin/waitmark.py): it and the PRs stacked on it
 #                                        (--story: every PR of its ticket) amber, Merge holds them until unwait
 #                   now <KEY or repo pr> "<doing>" [--waits "<what>" --on "<who>"] | now <KEY or repo pr> --clear
-#                                        that session's line: what it does and what it waits for (bin/sessionnow.py),
+#                                        that session's line: what it does and what it waits for (bin/devsession/sessionnow.py),
 #                                        for its card; set whenever its turn ends with work still going
 #                   ack <repo> <pr> [<id>,...|all]       that session is on the items PR Watch told it (bin/answers.py)
 #                   not-mine <repo> <pr> "<why>" [<id>,...|all]   they are not its: its words go on the card, and
@@ -97,7 +97,7 @@
 #                   repo <KEY> <repo>    you named another watched repo for it: PR Watch ends that session and
 #                                        starts one there, the ticket's notes kept (bin/tickets/repomove.py)
 #                   claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket, for the ticket board or any tool
-#                                        (bin/ticketclaim.py): PR Watch starts nothing on it, and its own session on
+#                                        (bin/tickets/ticketclaim.py): PR Watch starts nothing on it, and its own session on
 #                                        it stops before its next step; unclaim-ticket lets it go
 #                   chat <id> <kind> "<text>" [--file <path>] [--old <a> --new <b> --undo <token>] [--source <label>=<link>]...
 #                                        a chat's session shows a message in its thread (bin/chat/ctl.py): only the
@@ -281,7 +281,7 @@ case "$1" in
   review-now)  "$PY" "$HERE/background.py" review-now ${2:+"$2"} ${3:+"$3"} ;;
   review-mine) "$PY" "$HERE/background.py" review-mine ${2:+"$2"} ${3:+"$3"} ;;
   queue-order) shift; "$PY" "$HERE/background.py" order "$@" ;;
-  mac-waits)   shift; "$PY" -B "$HERE/macwait.py" list "$@" ;;
+  mac-waits)   shift; "$PY" -B "$HERE/guard/macwait.py" list "$@" ;;
   errors)      shift; "$PY" "$HERE/errorsctl.py" list "$@" ;;
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
   report)      shift; "$PY" "$HERE/errorsctl.py" report "$@" ;;
@@ -292,11 +292,11 @@ case "$1" in
   post-replies) shift; "$PY" -B "$HERE/postreplies.py" "$@" ;;
   claim|unclaim) "$PY" -B "$HERE/claims.py" "$@" ;;
   wait|unwait) "$PY" -B "$HERE/waitmark.py" "$@" ;;
-  now)         shift; "$PY" -B "$HERE/sessionnow.py" "$@" ;;
+  now)         shift; "$PY" -B "$HERE/devsession/sessionnow.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
   open)        "$PY" -B "$HERE/openlist.py" "$@" ;;
   step|ask|unask|repo|question|decided) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
-  claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
+  claim-ticket|unclaim-ticket) "$PY" -B "$HERE/tickets/ticketclaim.py" "$@" ;;
   chat)        shift; "$PY" -B "$HERE/chatctl.py" "$@" ;;
   ticket-draft) shift; "$PY" -B "$HERE/ticketdraftctl.py" "$@" ;;
   ticket-needed) shift; "$PY" -B "$HERE/ticketneededctl.py" "$@" ;;

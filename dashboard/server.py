@@ -146,7 +146,7 @@ keeps it up while someone looks at it.
                            again when it died while review sessions are open (background.revive_timer)
     GET  /logs             the Logs window of before: to the dashboard's Logs sheet (/#logs/events)
     GET  /api/logs         ?name=events|errors[&after=<end>|&before=<n>][&limit=1000]: the Logs sheet's events.log or
-                           errors-history.log, oldest first (dashboard/logread.py)
+                           errors-history.log, oldest first (bin/activity/logread.py)
     GET  /api/activity     what pr-watch did under your name, newest first, a page at a time (?kind=&repo=&page=):
                            actions.log (background review sessions, updates, the old Stale-main guard's lines),
                            settings.log (settings changes, team presets, an import, the watcher moved here) and the
@@ -270,11 +270,11 @@ import merged.api as merged_api, netpause.api as netpause_api, reviews.api as re
 from phone import api as phone_api  # noqa: E402
 from refs import api as refs_api  # noqa: E402
 sys.path.insert(0, HERE)
-import logread  # noqa: E402
+from activity.api import logread  # noqa: E402
 import chatroutes, mytickets, newticketroutes, pages, ticketchatroutes  # noqa: E402,E401
 import support  # noqa: E402
 import looks  # noqa: E402
-import recency  # noqa: E402
+from cards.api import recency  # noqa: E402
 import mine  # noqa: E402
 import workerask  # noqa: E402
 from activity.api import modelweek  # noqa: E402

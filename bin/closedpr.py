@@ -6,7 +6,7 @@ bin/threadreply.py, bin/claims.py): nothing changes, the command exits 1 and say
 
 GitHub says the PR's state, in one try (core.github.once()): a read that fails lets the answer go, as before. The
 ticket's other PRs are your open ones in the same repo on the cards of the last check (bin/cardread.py) that name the
-same ticket (bin/ticketsession.py of_pr()): another repo's are its own session's (bin/tiekey.py); their open items are
+same ticket (bin/ticketsession.py of_pr()): another repo's are its own session's (bin/devsession/tiekey.py); their open items are
 what an ack with no id would answer (bin/answers.py). The PR's own review (a reply from its window) is told only that
 nothing changed: it answers for its own PR.
 

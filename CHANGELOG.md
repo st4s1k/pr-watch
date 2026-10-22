@@ -12,9 +12,9 @@ shows it before an update and in "What's new". The sections from before the firs
 
 - **Fixed** Since v1.244.0 no background review started: each said "not started" in the Errors panel. They start again.
 
-### Move-out: 38 files into their plugins
+### Move-out: 49 files into their plugins
 
-- **Changed** Nothing changes for you. 38 files of the code moved into the plugins they belong to: Activity, cards,
+- **Changed** Nothing changes for you. 49 files of the code moved into the plugins they belong to: Activity, cards,
   the dev session, skills and the terminal are plugins of their own now. ARCHITECTURE.md says what is left and why.
 
 ## v1.244.1 · 2026-10-23

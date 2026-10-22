@@ -5,7 +5,7 @@ to you) or a teammate's comment, and no Claude session on its ticket (bin/ticket
 or has not answered for 10 min (bin/takeover.py: it takes the PR from it), PR Watch starts one: Claude Code in a
 worktree of its own of the PR's branch (<state_dir>/checkouts/.dev/<repo>-<PR>, of PR Watch's own clone, never your
 checkout), in a window on PR Watch's tmux server, the open findings in its first prompt, named with the story's label
-("UPL-018 · Auto-fix": bin/ticketlabels.py), else its key. It follows PR Watch's own fix skill (skills/pr-fix), never
+("UPL-018 · Auto-fix": bin/tickets/ticketlabels.py), else its key. It follows PR Watch's own fix skill (skills/pr-fix), never
 your own skills: it debates the findings with the review, fixes and pushes per Auto-fix's rules, in don't-ask mode
 with a list fixed at its start (bin/fixtools.py: the repo's build and test commands, git add, commit --amend, the push
 with a lease); it becomes the ticket's session (bin/health/ counts it as yours: its window's name is no review's).
@@ -24,11 +24,11 @@ bin/devend.py's. Its worktree stays while the PR is open (a next start takes it 
 the PR is merged or closed.
 
 - due(): the turn (bin/threadcarry.py's): the ends (bin/devend.py), then a PR that wants a session gets a start, claimed
-  once per ticket and repo (bin/tiekey.py), in a process of its own (a fetch and a worktree take seconds to minutes).
+  once per ticket and repo (bin/devsession/tiekey.py), in a process of its own (a fetch and a worktree take seconds to minutes).
 - run(): the start (bin/devhands.py: its git, tmux and login steps); card(): the telling line's words;
   call(): the needs-your-call; window(): Open terminal's; drop(): merged or closed.
 
-Kept in <state_dir>/devstarts.json: {ticket in a repo (bin/tiekey.py): {"pr": "<repo>#<PR>", "ticket", "state":
+Kept in <state_dir>/devstarts.json: {ticket in a repo (bin/devsession/tiekey.py): {"pr": "<repo>#<PR>", "ticket", "state":
 "starting" | "started" | "failed" | "held" | "ended", "at", "why", "because": why it took the PR from yours, "tmux",
 "session", "name", "where", "ids": what it told, "gone": PR merged/closed, "done": {"why", "at"}: its work done
 (bin/devend.py), "fix", "story", "toldPush": a PR's own fix session's (bin/fixsession.py)}}.
@@ -57,9 +57,9 @@ import fixsession  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import takeover  # noqa: E402
-import ticketlabels  # noqa: E402
+from tickets.api import ticketlabels  # noqa: E402
 import ticketsession  # noqa: E402
-import tiekey  # noqa: E402
+from devsession.api import tiekey  # noqa: E402
 from core import checkround, files, tmux, usagewait  # noqa: E402
 from settle import api as settle  # noqa: E402
 from tickets import api as tickets  # noqa: E402
@@ -108,7 +108,7 @@ def label_of(ticket, repo_name, number):
 
 
 def session_name(config, label):
-    """The name of the session it starts: the story's label (bin/ticketlabels.py), else `label` (label_of()); a
+    """The name of the session it starts: the story's label (bin/tickets/ticketlabels.py), else `label` (label_of()); a
     session named for another story is never the ticket's (bin/ticketsession.py)."""
     labels = ticketlabels.of(config, label)
     return f"{labels[0] if labels else label} · Auto-fix"

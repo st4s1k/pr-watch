@@ -1,10 +1,10 @@
 #!/usr/bin/python3
 """One dev session per ticket and repo: every PR of a ticket in a repo tells the same Claude session, chosen once
-(bin/devtell.py tells it); a story with PRs in several repos has one session per repo (bin/tiekey.py). The PR's ticket
+(bin/devtell.py tells it); a story with PRs in several repos has one session per repo (bin/devsession/tiekey.py). The PR's ticket
 is the story of the key it names (its review's, else its branch's or title's: bin/cards/ticketkey.py; a subtask's story:
-bin/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>"). The ticket's sessions: yours that run on
+bin/tickets/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>"). The ticket's sessions: yours that run on
 the PR's branch, on a branch of the ticket (a key in it whose story is the ticket), or whose name carries the ticket's
-key, its story's label (bin/ticketlabels.py) or the PR's own key; the most recent discussion first
+key, its story's label (bin/tickets/ticketlabels.py) or the PR's own key; the most recent discussion first
 (bin/devsession/devsession.py). One named for another story is none of them. The first one seen, one in a clone of the PR's repo
 before the others, then one named for the ticket, becomes the ticket's session in that repo and keeps it, also on
 another branch, until you pick another (Change session on a card); another on the ticket gets nothing. The first choice
@@ -24,14 +24,14 @@ anything. A session that let the PR go (unclaim) or said "not mine" for it (bin/
 again; a pick of one named for another story is dropped at the next send, and the ticket chooses again; so is a pick
 outside the PR's repo once one in a clone of it is on the ticket.
 
-Kept in <state_dir>/ticketsessions.json: {ticket in a repo (bin/tiekey.py): {"session", "name", "pid", "at", "why",
+Kept in <state_dir>/ticketsessions.json: {ticket in a repo (bin/devsession/tiekey.py): {"session", "name", "pid", "at", "why",
 "claimed": "session" (it ran claim), "card" (you gave it) or "start" (a session Auto-fix started has it from its launch:
 bin/takeover.py; until it is first seen running, nobody is told and it is not seen gone), "ended": when it was seen
 gone}}; name and pid follow the session's newest process (a rename, a resume: follow()). While one Auto-fix started has
 the ticket, another's claim is refused: it is taken.
 
 Why: the maintainer (2026-10-07), on a card where two sessions on the branch stood as round buttons and one click
-changed which got the findings: "this is error prone", then "one dev session per ticket". Per repo: bin/tiekey.py.
+changed which got the findings: "this is error prone", then "one dev session per ticket". Per repo: bin/devsession/tiekey.py.
 """
 import os
 import sys
@@ -42,13 +42,13 @@ sys.path.insert(0, HERE)
 from devsession.api import devsession  # noqa: E402
 import devtell  # noqa: E402
 import fixsession  # noqa: E402
-import ticketnames  # noqa: E402
+from devsession.api import ticketnames  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from cards.api import ticketkey  # noqa: E402
-import ticketroot  # noqa: E402
-import tiekey  # noqa: E402
+from tickets.api import ticketroot  # noqa: E402
+from devsession.api import tiekey  # noqa: E402
 from core import files  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 from thread import api as thread  # noqa: E402
@@ -78,7 +78,7 @@ def drop(config, keys):
 # ---------- which ticket ----------
 
 def of_pr(config, repo_name, number, review, now=None):
-    """{key: what the session is kept under, the ticket in the PR's repo (bin/tiekey.py; None while Jira is asked for
+    """{key: what the session is kept under, the ticket in the PR's repo (bin/devsession/tiekey.py; None while Jira is asked for
     the story), ticket: the story shown on the card or None, keys: the keys that name it, repo: the PR's; own: the
     PR's own key and fix: True while the story builds by itself (bin/fixsession.py: the PR is kept under its own
     "<repo>#<PR>")} of a PR, from its private review (review: selfreview.read()), at `now` (the clock's when not

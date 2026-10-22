@@ -1,4 +1,4 @@
-"""Jira: where PR Watch's own code reaches it (the jira-ticket skill's scripts, bin/ticketroot.py's among them,
+"""Jira: where PR Watch's own code reaches it (the jira-ticket skill's scripts, bin/tickets/ticketroot.py's among them,
 still reach it themselves; they move here later). Your login is an email and an API token in
 ~/.config/jira/credentials (JIRA_EMAIL=…, JIRA_TOKEN=…; ./install.sh --jira or the setup page write it), the site is
 config.json's jira_site.

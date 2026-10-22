@@ -60,6 +60,7 @@ read through the feature; patch `prwatch.settings_or_defaults` to reach `config(
 | `expand(host, raw)`, `repo_entry(config, entry)` | a raw config filled in; one repo's entry filled in | prwatch (kept): `bin/minereview.py`, … |
 | `reread(host, config, repo)` | the switches read again during a check, the rest as the check began | prwatch (kept): `bin/pr-watchd.py`, `bin/background.py`, …; `bin/shortpasses/` |
 | `HOURS_RULE`, `hhmm`, `hours_of`, `hours_on`, `hours_moved` | the working hours as saved, and the rule of a time of day | prwatch (kept): `dashboard/server.py`, `dashboard/settingsread.py`, prwatch's hours |
+| `working_hours` | the working hours at a time: on, the window, active and its words | prwatch (kept), My tickets' flow (`bin/tickets/ticketflow.py`) |
 | `FIELDS`, `broken(key, value)` | the rules of the settings' own fields; the rule a value breaks | `bin/setup.py` (`RULES`), `bin/settings/intervals.py`, `dashboard/server.py` (presets) |
 | `SaveParts`, `validate(host, parts, raw, remote)` | Save's check of every field: the errors by field, and the config as Save writes it | `bin/setup.py` `validate()`, with the top's parts |
 | `save_config(host, raw, backup, by)` | config.json written, each change in `settings.log` with who made it, then the `save.done` point | prwatch (kept): `dashboard/server.py`, `bin/setup.py`, `bin/phone/` (its `Top`), … |
@@ -95,4 +96,4 @@ top's parts).
 
 - `bin/setup.py` `RULES`, `page_defaults` and `validate()`: they put the fields other parts keep (the reviews' models,
   the busy queue's answer, Merge's method) next to the settings' own, and give Save's check the top's parts.
-- prwatch's `working_hours` (the watcher's hours now) and `set-auto-review-hours` (it saves through `save_config`).
+- prwatch's `set-auto-review-hours` (it saves through `save_config`).

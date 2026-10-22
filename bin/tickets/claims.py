@@ -1,7 +1,7 @@
 """Your claims on tickets: you are on the ticket, so PR Watch keeps off it. Kept in <state_dir>/tickets/claims.json,
 written whole: {KEY: {"by": who claimed it, "at": when}}. A claim makes PR Watch's own session on the ticket, or on
 a subtask of the story claimed, stop before its next step (work.py refuses its step and its question: Claimed) and
-keeps its branch and worktree; `pr-watch-ctl.sh claim-ticket` and `unclaim-ticket` (bin/ticketclaim.py) set it, for
+keeps its branch and worktree; `pr-watch-ctl.sh claim-ticket` and `unclaim-ticket` (bin/tickets/ticketclaim.py) set it, for
 the ticket board or any tool."""
 from __future__ import annotations
 

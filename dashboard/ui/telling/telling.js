@@ -21,7 +21,7 @@ const tellingUi = (() => {
   const status = t => t.told && STATUS[t.told.status] ? STATUS[t.told.status](t) : "";
   const hover = one => one.asked ? `Last asked: "${one.asked}"` : "";
   const about = t => t.ticket || "this PR";
-  const whose = t => t.ticket ? `every PR of ${t.ticket} in this repo` : "this PR";   // one per repo: bin/tiekey.py
+  const whose = t => t.ticket ? `every PR of ${t.ticket} in this repo` : "this PR";   // one per repo: bin/devsession/tiekey.py
   const CLAIMED = {session: (t, when) => `claimed #${t.number} at ${when(t.claimed.at)}`,
     card: (t, when) => `given #${t.number} at ${when(t.claimed.at)}`};
   const ours = t => !!(t.claimed && CLAIMED[t.claimed.by]);   // claimed by it, or given on a card

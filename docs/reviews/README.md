@@ -125,6 +125,7 @@ pass at once.
   3 × `quiet_minutes` at most. So the author's round of fixes gets one pass, not three.
 - The card says **waits: 2 of your 3 comments unanswered · starts by 10:52 at the latest**; actions.log says when a
   wait starts and why it ended.
+- Something written while a pass runs is news after it: the next check reports it and the recheck runs.
 - **Review now** does not wait; **Check now** does. A wait that ends between two checks starts its pass within 10 s
   (in Manual, at the next **Check now**). `0`: never wait.
 

@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A comment written while a review runs gets a recheck
+- **Fixed** A comment, a change request or a resolved thread that a teammate wrote while a review ran is no longer
+  lost. Before, the review's mark took the time the pass ended, so the card could go to Approved with no recheck. The
+  mark now takes the pass's start when something landed during it, and the recheck runs.
+
 ## v1.241.1 · 2026-10-22
 
 ### A session's name menu lists only sessions you started in the PR's repo

@@ -156,6 +156,7 @@ import background  # noqa: E402
 import cardread  # noqa: E402
 import checkpass  # noqa: E402
 import commentfooter  # noqa: E402
+import duringpass  # noqa: E402
 import fullreview  # noqa: E402
 import locksleft  # noqa: E402
 from locksleft import LOCK_LEFT_HINT, LOCK_OFF, PASSES, lock_group  # noqa: E402
@@ -169,7 +170,7 @@ import selfreview  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: `reviews` here is a PR's reviews on GitHub)
 import selfstart  # noqa: E402
 import shorttop, shortpasses.api as shortpasses  # noqa: E402,E401  (the short passes: bin/shortpasses/, its Top)
-from core import git, reviewbody, sidebyside  # noqa: E402
+from core import clock, git, reviewbody, sidebyside  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 import ticketkey  # noqa: E402
 from resolvedby import resolved_reason, resolved_since, threads_not_read  # noqa: E402
@@ -317,23 +318,27 @@ def waiting(config):
     return [line for found in sidebyside.answers(lines_of, repos, max(len(repos), 1)) for line in found]
 
 
-def mark(config, repo, number, head, ready=False, held=None, clean=False, verdict=None, dropped=None):
+def mark(config, repo, number, head, ready=False, held=None, clean=False, verdict=None, dropped=None, pass_start=None):
     """ready: the pass found nothing outstanding and left the approval to the person (Approve by itself off): the
     dashboard offers Approve while the PR's head is still this one. held: nothing outstanding, but the approval
     waits for the branch's update (why): the next pass compares the PR's own patches (start-pass). clean: nothing
     outstanding: after a rebase by the author the next pass compares them too. dropped: findings stand, and its lock
     took our approval at this head out of the count: Approve again. verdict: end-pass's; "none" at the earlier mark's
-    head keeps what that pass found (passes.carried_findings)."""
+    head keeps what that pass found (passes.carried_findings). pass_start: the pass's record ({"started", "threads"}):
+    something written during the pass is news after it, so the mark takes its start and its threads from then."""
     path = prwatch.review_state_file(config, repo)
     try:                                              # read before the time is taken: a thread resolved in
         threads = thread_marks(my_threads(repo, number))   # between is reported, never lost
     except Exception as failure:                      # the pass still counts; the next check takes the
         threads = None                                # threads as they are then for its baseline
         threads_not_read(repo, number, failure)
+    at = clock.clock().strftime(clock.STAMP)
+    started = (pass_start or {}).get("started")
+    if started and duringpass.landed(repo, number, started, pass_start.get("threads")):
+        at, threads = started, pass_start.get("threads", threads)
     with locked(path):
         state = load(path)
-        state[str(number)] = dict(passes.carried_findings(state.get(str(number)), head, verdict), head=head,
-                                  at=datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        state[str(number)] = dict(passes.carried_findings(state.get(str(number)), head, verdict), head=head, at=at)
         if threads is not None:
             state[str(number)]["threads"] = threads
         state[str(number)].update(passes.found_marks(ready, held, clean, dropped))
@@ -637,7 +642,8 @@ def start_pass(config, repo, number, session, whole=False):
         return 1
     ticket = ticketkey.in_pr(config, pr)
     status, running = passes.begin_pass(config, repo, number, session, marker, ticketkey.skips(ticket), {
-        "session": session, "repo": repo["name"], "pr": number, "head": head})   # "2 reading the ticket"; no ticket: 3
+        "session": session, "repo": repo["name"], "pr": number, "head": head,
+        "threads": duringpass.threads_at_start(repo, number)})   # "2 reading the ticket"; no ticket: 3
     print(f"lock: {marker}")
     print(f"review level: {prwatch.LEVEL_NAMES[level]} ({set_by})")
     into_default = into_default_of(repo, pr)
@@ -959,7 +965,8 @@ def end_pass(config, repo, number, session, head, verdict="none", note=None, do_
                 failed(f"triage note not posted: {prwatch.one_line(failure)}", "note", NOTE_HINT)
         if do_mark:
             try:
-                mark(config, repo, number, head, ready=ready, held=hold, clean=clean, verdict=verdict, dropped=gone)
+                mark(config, repo, number, head, ready=ready, held=hold, clean=clean, verdict=verdict, dropped=gone,
+                     pass_start=saved)
             except Exception as failure:
                 failed(f"not marked: {prwatch.one_line(failure)}", "mark", MARK_HINT)
     finally:                                              # a claim left behind blocks the PR for 2 h

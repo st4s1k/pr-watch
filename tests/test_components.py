@@ -909,6 +909,29 @@ class Components(ReadOnly):
                          ["15", "14", "13", "12", "11"], "what needs you first, then not reviewed, then clean: newest first in each")
         self.assertEqual(page.errors(), [])
 
+    def test_queued_is_its_own_band_after_reviewing_now_in_queue_order(self):
+        """The maintainer, 2026-10-22: Queued is its own band, apart from Your turn; it keeps the queue's order."""
+        page = self.dashboard()
+        page.js("""(() => { const seed = state.repos.find(r => r.name === 'api').prs[0];
+            window.setQueue = (queuedToo = true) => {
+              const pr = (number, turn, extra) => Object.assign({}, seed, {number, turn, title: 'PR ' + number, background: null,
+                queued: null, lock: null, claim: null, past: null, activeAt: new Date(Date.now() - number * 3600e3).toISOString()}, extra);
+              const queued = (number, place) => pr(number, 'queued', {queued: {why: 'auto', place, at: new Date().toISOString()}});
+              state.repos.find(r => r.name === 'api').prs = [pr(1, 'me'), pr(2, 'reviewing', {liveLock: true, lock: {step: 2, of: 6, name: 'Reading'}}),
+                pr(5, 'author')].concat(queuedToo ? [queued(3, 2), queued(4, 1), queued(6, 3)] : []);
+              state.repos.filter(r => r.name !== 'api').forEach(r => { r.prs = []; });
+              tab = 'all'; renderPrs(); return 0; };
+            return 0; })()""")
+        bands = ("[...document.querySelectorAll('#prs .band')].map(b => [b.dataset.band,"
+                 " [...b.querySelectorAll('.card, .row')].map(c => c.id.replace('pr-api-', ''))])")
+        self.assertEqual(page.js(f"setQueue(), {bands}"),
+                         [["me", ["1"]], ["reviewing", ["2"]], ["queued", ["4", "3", "6"]], ["author", ["5"]]],
+                         "after Reviewing now, in queue order (not newest first); Your turn keeps only what you move on")
+        self.assertEqual(page.js("document.querySelector('.band.queued h2').textContent"), "Queued3Fold", "its name and its count")
+        self.assertEqual(page.js("setQueue(false), [...document.querySelectorAll('#prs .band')].map(b => b.dataset.band)"),
+                         ["me", "reviewing", "author"], "no queued PR, no band")
+        self.assertEqual(page.errors(), [])
+
     LONG = """(() => { const seed = state.repos.flatMap(r => r.prs).find(p => p.number === 77);
         const at = h => new Date(Date.now() - h * 3600e3).toISOString();
         window.setLong = (author = 6, me = 6, reviewing = 0) => {     // set again before each look: a status read replaces them

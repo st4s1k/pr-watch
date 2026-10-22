@@ -5757,9 +5757,9 @@ class Pages(unittest.TestCase):
     MAIN_STOPS = ["The title.", "The status.", "Check steps.", "Check now.", "Time between checks.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
                   "My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
-                  "Author's turn.", "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
+                  "Queued.", "Author's turn.", "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
                   "Main's CI.", "Recent."]
-    BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Author's turn", "Quiet", "Not reviewed"]
+    BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Queued", "Author's turn", "Quiet", "Not reviewed"]
 
     def walk_main(self, page):
         """Each shown stop of chapter 1: where it lights, the band heading it lights, and whether it shows an example."""
@@ -5788,7 +5788,7 @@ class Pages(unittest.TestCase):
         stops = self.walk_main(page)
         self.assertEqual([s["band"] for s in stops if s["band"]], self.BANDS, "a stop per band, in the bands' order")
         self.assertEqual([s["title"] for s in stops if s["band"]], ["Your turn.", "Ready for your approval.", "Reviewing now.",
-                                                                    "Author's turn.", "Quiet.", "Not reviewed."])
+                                                                    "Queued.", "Author's turn.", "Quiet.", "Not reviewed."])
         self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Approve again.", "Merged today."],
                          "real bands: no example but those of My tickets, above them, Approve again's (no card has it) and the merged list's")
         for before, now in zip(stops, stops[1:]):
@@ -5800,7 +5800,7 @@ class Pages(unittest.TestCase):
             if stop["band"]:
                 with self.subTest(band=stop["band"]):
                     self.assertTrue(stop["example"], stop)
-            if stop["title"] in ("Ready for your approval.", "Reviewing now.", "Author's turn.", "Quiet.", "Not reviewed."):
+            if stop["title"] in ("Ready for your approval.", "Reviewing now.", "Queued.", "Author's turn.", "Quiet.", "Not reviewed."):
                 page.js(f"startTour('main'); tourAt = tourSteps.findIndex(s => s.title === {stop['title']!r}); showTourStep(); 0")
                 self.assertEqual(page.js("[...$('prs').children].map(e => e.classList.contains('tourex') ? 'example' : e.dataset.band || e.className)"
                                          ".slice(0, 2)"), ["me", "example"], "right under Your turn, the only band drawn")
@@ -6193,6 +6193,7 @@ class Pages(unittest.TestCase):
                     "The card's buttons.": "An example: nothing waits for you right now.",
                     "Ready for your approval.": "An example: nothing waits for your approval.",
                     "Reviewing now.": "An example: no review runs right now.",
+                    "Queued.": "An example: nothing is queued for review.",
                     "Author's turn.": "An example: no PR waits for its author.",
                     "Approve again.": "An example: no review dropped your approval.",
                     "Quiet.": "An example: no PR is quiet right now.",
@@ -6244,7 +6245,7 @@ class Pages(unittest.TestCase):
                                                 "(document.querySelector('.tourex .extag'))")
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
-        self.assertEqual(seen, ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
+        self.assertEqual(seen, ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Queued.", "Author's turn.",
                                 "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
                                 "Grouped by ticket.", "A ticket's chat.", "A PR of yours.", *self.CARD_STOPS[1:], "Your merged PRs.", "One event.", "One action.", "Live sessions.", "One session.", "One error."])
         page.key("Escape", 27)

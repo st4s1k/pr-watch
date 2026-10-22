@@ -3,11 +3,11 @@
 Each open PR is a row in a band that says who has the next move; each band is one surface. Read it to know what
 to do next without opening GitHub. Back to [Using the dashboard](../README.md) · the [README](../../../README.md).
 
-![The PR column with background reviews on: Your turn with Go first and Queued, a review running, the author's turn with its pills](cards.png)
+![The PR column with background reviews on: Queued with Go first, a review running, the author's turn with its pills](cards.png)
 
 ## The bands
 
-From the top. Each band lists its PRs newest first, the repos mixed, on **All** and on a repo's tab: the PR that
+From the top. Each band lists its PRs newest first (Queued keeps the queue's order), the repos mixed, on **All** and on a repo's tab: the PR that
 last moved is on top (a push, a comment or review, a resolve, a title or description edit, a check that turned red,
 its opening).
 
@@ -42,9 +42,13 @@ in place; a click on that card's row makes it a line again. There is no switch f
   hidden. Only the right side scrolls. Click a step, or press ↑ ↓, to pick it; Esc closes the panel. The header's dropdown
   lists every run of the PR (time, head, outcome; amber when it found something) and shows the one you pick; it opens
   on the newest run with findings, or on **now · running** while a review runs. On a phone it is a plain select.
+- **Queued**: the PRs the app reviews next, in queue order: Auto review took them (outside the working hours too:
+  *starts at 09:00*), or a Review now waits for a worker. Each says its place (*Queued · 2nd*); **Go first** puts
+  one at the front. Your turn keeps only what you move on.
 - **Author's turn**: waiting for the author: a change request, a red check, conflicts, or nothing new since your last
   look.
-- **Quiet**, folded at first: approved by you, and drafts.
+- **Quiet**, folded at first: approved by you, drafts, and a Comments-only review that left nothing open
+  (*Reviewed · comments only · nothing open*).
 - **Not reviewed**, folded at first: a rule in ⚙ Settings leaves them out of automatic review. Review now on one runs Comments only. Never hidden.
 - **Merged today**, last: the PRs merged within the last day, one line each (below).
 

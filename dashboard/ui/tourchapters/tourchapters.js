@@ -165,6 +165,9 @@ const TOUR = (() => {
       Object.assign({at: roundBar("ready")}, buttons),
       band("reviewing", ".reviewing", "Reviewing now.", "Claude reviews these right now. Each card shows the review's steps as they go.",
         "no review runs right now.", reviewing),
+      band("queued", ".queued", "Queued.", "Reviews the app starts next, in queue order. Go first sends one to the front.",
+        "nothing is queued for review.", pr => cardOf(Object.assign(pr, {ci: {state: "green"}, reason: "Alex Kim pushed new commits",
+          queued: {why: "auto", place: 2, at: ago(300)}}))),
       band("author", ".author", "Author's turn.", "PRs waiting for their author. A long band shows one line each; click to open.",
         "no PR waits for its author.", pr => cardOf(Object.assign(pr, {reason: "Author must fix: test red"}))),
       // an opened card of others' PRs ends with its review's one line (ui/reviewline/): the result, its head, when, how long
@@ -182,7 +185,7 @@ const TOUR = (() => {
         example: {say: "no review dropped your approval.", in: "#prs > .band.me", put: el => bandFold.put($("prs"), el, "author"),
           draw: () => bandFold.sample("author", cardOf(Object.assign(tourPr(), {turn: "author", ci: {state: "green"},
             reason: "Author's turn: your comment is open", approvalDropped: "abc1234"})))}},
-      band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs and drafts. Nothing to do here, so it starts folded.",
+      band("done", ".quiet:not(.skipped)", "Quiet.", "Approved PRs, drafts, and comments-only reviews with nothing open.",
         "no PR is quiet right now.", pr => quietRow(Object.assign(pr, {reason: "Approved"}))),
       band("skipped", ".skipped", "Not reviewed.", "A rule leaves these out. Review now still runs Comments only.",
         "no rule leaves a PR out.", pr => cardOf(Object.assign(pr, {level: "none", levelWhy: "payments · Other team",

@@ -609,26 +609,38 @@ def runs_now(pr):
     return bool(pr.get("liveLock") or (pr.get("background") or {}).get("phase") == "reviewing")
 
 
-def turn_of(pr):
-    """Whose turn it is: "reviewing" (a review runs: its lock, or a background pass that has not posted it yet),
-    "skipped" (Not reviewed, a rule; also while a Review now runs on it), "me", "ready" (a pass found nothing
-    outstanding at this head and left the approval to you), "author", or "done" (approved or draft)."""
+def settled(pr):
+    """The turn of a PR nobody is moving on right now: "author", "done" (approved, or a Comments-only pass left
+    nothing open), or "ready" (a Full pass left the approval to you)."""
     ci = pr.get("ci") or {}
-    if pr.get("level") == "none":                       # a Review now runs Comments only: the card stays folded
-        return "skipped"
-    if runs_now(pr):
-        return "reviewing"
-    if pr.get("waitingForReview"):
-        return "me"
-    if pr.get("draft"):
-        return "done"
     author_must = stale(pr) or pr.get("changesRequested") or pr.get("mergeable") == "CONFLICTING" \
         or ci.get("state") == "red" or pr.get("myOpenThreads")
     if pr.get("reviewDecision") == "APPROVED" and not author_must:
         return "done"
     if pr.get("readyAt") and pr.get("level", "full") == "full" and not author_must:
         return "ready"
+    if pr.get("commentsClean") and not author_must:
+        return "done"
     return "author"
+
+
+def turn_of(pr):
+    """Whose turn it is: "reviewing" (a review runs: its lock, or a background pass that has not posted it yet),
+    "skipped" (Not reviewed, a rule; also while a Review now runs on it), "queued" (an entry in the review queue:
+    Auto review took it, or a Review now waits for a worker), "me", "ready" (a pass found nothing outstanding at this
+    head and left the approval to you), "author", or "done" (approved, draft, or a Comments-only pass left nothing
+    open)."""
+    if pr.get("level") == "none":                       # a Review now runs Comments only: the card stays folded
+        return "skipped"
+    if runs_now(pr):
+        return "reviewing"
+    if pr.get("draft"):                                 # drafts never wait for a review (watch-prs.py)
+        return "done"
+    if pr.get("queued"):
+        return "queued"
+    if pr.get("waitingForReview"):
+        return "me"
+    return settled(pr)
 
 
 def reviewing_reason(pr):
@@ -647,6 +659,8 @@ def reason_of(pr, turn):
     ci = pr.get("ci") or {}
     if turn == "reviewing":
         return reviewing_reason(pr)
+    if turn == "queued":                                  # the card keeps what is new, or its settled sentence
+        return reason_of(pr, "me" if pr.get("waitingForReview") else settled(pr))
     if turn == "me":
         why = pr.get("waitingForReview") or ""
         author = pr.get("authorName") or pr.get("author")     # the name the card's title line shows
@@ -680,7 +694,9 @@ def reason_of(pr, turn):
             return (f"Approved by others · {open_text}" if pr.get("reviewDecision") == "APPROVED"
                     else f"Author's turn: {open_text}")
         return "Nothing new since your last look"
-    return "Draft" if pr.get("draft") else "Approved"
+    return "Draft" if pr.get("draft") else \
+        "Reviewed · comments only · nothing open" if pr.get("commentsClean") and pr.get("reviewDecision") != "APPROVED" \
+        else "Approved"
 
 
 def event_lines(count=4000):
@@ -713,17 +729,20 @@ def with_level(config, entry, pr, mark):
     ("api · Other team"), "autoApprove"; "readyAt" while its last pass left the approval to you at this head;
     "approvalDropped", this head of a Full review, while that pass's findings stand and its lock took your approval
     here out of the count (Approve again), until GitHub counts one of yours again; and approved once you approved this head
-    here (Approve), before the next check reads it on GitHub."""
+    here (Approve), before the next check reads it on GitHub; "commentsClean", when a Comments-only pass at this head left
+    nothing open."""
     if not entry:
         return pr
     settings = prwatch.pr_settings(config, entry, pr.get("author"))
     at_head = lambda key: str((mark or {}).get(key) or "")[:7] == pr.get("head")   # noqa: E731
     ready = (mark or {}).get("ready") and at_head("head")
+    clean = (mark or {}).get("clean") and at_head("head")
     dropped = settings["pass_level"] == "full" and at_head("dropped") and not at_head("approved") \
         and pr.get("myApproval") != pr.get("head")      # a Full review: Approve's press refuses the others
     return dict(pr, level=settings["pass_level"], levelWhy=settings["why"]["review_level"],   # level: what a pass runs at
                 autoApprove=settings["auto_approve"], readyAt=(mark or {}).get("at") if ready else None,
                 approvalDropped=pr.get("head") if dropped else None,
+                commentsClean=(mark or {}).get("at") if settings["pass_level"] == "comments" and clean else None,
                 **({"reviewDecision": "APPROVED"} if at_head("approved") else {}))
 
 

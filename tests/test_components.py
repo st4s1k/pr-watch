@@ -3456,7 +3456,7 @@ class Components(ReadOnly):
                          [["Review", "done", "17:23 · 2 found"], ["Fix", "run", "1 of 2 · on it 3 min"], ["Push", "wait", "after the fixes"],
                           ["Merge", "wait", "the check, an approval"]], "#194: a session on it, a check failed")
         self.assertEqual(page.js("stages({review: found(2)})[1]"), ["Fix", "you", "0 of 2 · yours"], "nobody on it: yours")
-        self.assertEqual(page.js("stages({review: found(0), ci: {state: 'running'}})[3]"), ["Merge", "run", "checks, an approval"],
+        self.assertEqual(page.js("stages({review: found(0), ci: {state: 'running'}})[3]"), ["Merge", "waits", "checks, an approval"],
                          "checks that run: \"checks\", as the accepted card says it (specs/mycard-full-accepted.png)")
         self.assertEqual(page.js("(s => [s.name, s.state, s.fact])(mineStrip.stages({repo: 'api', number: 195, current: true,"
                                  " review: {findings: found(2).findings}, calls: [], ci: {state: 'green'}, thread: null},"
@@ -3484,7 +3484,7 @@ class Components(ReadOnly):
                           ["Merge", "run", "merges next"]], "clean and approved, Merge on")
         self.assertEqual(page.js("[stages({review: found(0), reviewDecision: 'APPROVED'})[3], stages({review: found(0)})[3],"
                                  " stages({review: found(0), behindMain: {branch: 'main', conflicts: true}})[3]]"),
-                         [["Merge", "you", "yours to merge"], ["Merge", "run", "an approval"], ["Merge", "you", "the conflict, an approval"]])
+                         [["Merge", "you", "yours to merge"], ["Merge", "waits", "an approval"], ["Merge", "you", "the conflict, an approval"]])
         self.assertEqual(page.js("['held', 'refused', 'merged'].map(kind => stages({review: found(0), reviewDecision: 'APPROVED',"
                                  " merge: {kind, text: 'held: waits for Lena'}})[3])"),
                          [["Merge", "you", "held"], ["Merge", "you", "refused"], ["Merge", "done", "merged"]], "Merge's line, by its kind")
@@ -3547,14 +3547,55 @@ class Components(ReadOnly):
             reviewDecision: null, review: {reviewedAt: new Date().toISOString(), findings: []}, ready}, {}); 0""")
         waits = json.dumps({"ready": False, "approval": False, "missing": [base]})
         self.assertEqual(page.js(f"mineReady.row(card({waits}), () => '')"), "Waits for #109 to merge, then a teammate's approval")
-        self.assertEqual(page.js(f"(s => [s.state, s.fact])(mineStrip.stages(card({waits}), view)[3])"), ["you", "after #109"],
+        self.assertEqual(page.js(f"(s => [s.state, s.fact])(mineStrip.stages(card({waits}), view)[3])"), ["waits", "after #109"],
                          "Not ready: the first open point, in amber")
         done = json.dumps({"ready": True, "approval": False, "missing": []})
         self.assertEqual(page.js(f"mineReady.row(card({done}), () => '')"), "Waits for a teammate's approval")
-        self.assertEqual(page.js(f"(s => [s.state, s.fact])(mineStrip.stages(card({done}), view)[3])"), ["run", "an approval"])
+        self.assertEqual(page.js(f"(s => [s.state, s.fact])(mineStrip.stages(card({done}), view)[3])"), ["waits", "an approval"])
         page.js(f"document.body.insertAdjacentHTML('beforeend', mineStrip.html(card({waits}), view)); 0")
         self.assertEqual(page.js("[...document.querySelectorAll('.mfact')].filter(e => getComputedStyle(e).textOverflow === 'ellipsis').length"),
                          0, "no step's text is cut with an ellipsis")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_state_map_lists_done_now_and_to_go(self):
+        """Item: "A My PRs card's steps have a Map link that opens "Where it is"" (specs/state-map.md, mockups/statemap).
+        The list: Done (a row per state, a state reached again one row with its count), Now (amber while it waits, blue
+        while a session or the app works on it), To go; the line under the head; a dropdown only for several PRs; the
+        grey lines for a PR with no ticket, a history kept from a day, and nothing kept."""
+        page = self.page("/gallery?only=statemap", "document.querySelectorAll('.gstate').length > 0")
+        colour = lambda name: page.js(f"(e => {{ e.style.color = 'var(--{name})'; document.body.append(e); const c = getComputedStyle(e).color;"
+                                      " e.remove(); return c; })(document.createElement('i'))")
+        amber, blue = colour("amber"), colour("blue")
+        one = lambda name, sel, what="textContent": page.js(f"(e => e && e.{what})(document.querySelector('.gstate[data-state=\"{name}\"] {sel}'))")
+        count = lambda name, sel: page.js(f"document.querySelectorAll('.gstate[data-state=\"{name}\"] {sel}').length")
+        paint = lambda name, sel, prop="backgroundColor": page.js(
+            f"getComputedStyle(document.querySelector('.gstate[data-state=\"{name}\"] {sel}')).{prop}")
+        self.assertIn("sm-now waits", one("waits for GitHub", ".sm-now", "className"))
+        self.assertEqual(paint("waits for GitHub", ".sm-now .sm-dot"), amber, "a wait is amber, never blue")
+        self.assertEqual(paint("waits for GitHub", ".sm-h.waits", "color"), amber, "the Now heading too")
+        self.assertRegex(one("waits for GitHub", ".sm-line"), r"^\d+ done · now Waits for GitHub: .+ · \d+ to go$")
+        self.assertIn("sm-now run", one("a fix session runs", ".sm-now", "className"))
+        self.assertEqual(paint("a fix session runs", ".sm-now .sm-dot"), blue, "blue only while something runs on it")
+        self.assertEqual(count("In review, 3 rounds", ".sm-done .sm-name"), 3)
+        self.assertEqual(page.js("[...document.querySelectorAll('.gstate[data-state=\"In review, 3 rounds\"] .sm-done .sm-name')]"
+                                 ".filter(e => e.textContent === 'In review').length"), 1, "a state reached again: one row")
+        self.assertTrue(one("In review, 3 rounds", ".sm-done .sm-row .sm-words").startswith("3 rounds"))
+        self.assertEqual(one("In review, 3 rounds", ".sm-done .sm-row:nth-child(3) .sm-name"), "Staged, Pushing",
+                         "two app states in a row are one row")
+        self.assertEqual([count("waits for GitHub", "select"), count("two PRs", "select")], [0, 1], "a dropdown only for several PRs")
+        self.assertIn("No PR Watch session", one("no ticket", ".sm"))
+        self.assertNotIn("No PR Watch session", one("waits for GitHub", ".sm"))
+        self.assertEqual([count("history from Oct 22", ".sm-kept"), count("waits for GitHub", ".sm-kept")], [1, 0])
+        self.assertIn("Kept from Oct 22", one("history from Oct 22", ".sm-kept"))
+        self.assertIn("Nothing kept yet", one("nothing kept", ".sm"))
+        self.assertEqual(one("a subtask", ".sm-sub"), "API-13 · subtask of API-12 · api")
+        page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] .sm-done .sm-row').click(); 0")
+        self.assertIn(" · ", one("waits for GitHub", ".sm-done .sm-why"), "a tap opens its when, by and why under it")
+        self.assertEqual(one("waits for GitHub", ".sm-done .sm-row", "getAttribute('aria-expanded')"), "true")
+        self.assertEqual(page.js("mineStrip.stages({repo: 'api', number: 195, current: true, review: {reviewedAt: new Date().toISOString(),"
+                                 " findings: []}, calls: [], ci: {state: 'green'}, thread: null, reviewDecision: null},"
+                                 " {when: () => '17:23', seconds: () => 60, span: () => '1 min'})[3].state"), "waits",
+                         "the card's Merge step and the map say it by one function")
         self.assertEqual(page.errors(), [])
 
     def test_the_group_naming_a_session_pr_watch_started_has_open_terminal(self):
@@ -3746,20 +3787,20 @@ class Components(ReadOnly):
 
     def test_a_step_that_waits_on_a_person_is_a_still_hollow_dot(self):
         """Item: "A My PRs card shows its fix session at work". A teammate's approval (or changes asked) is a still
-        hollow dot in blue, its fact in the text colour: no active class, no ring, no drift."""
+        hollow dot in amber, its fact in the text colour: no active class, no ring, no drift."""
         page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
         page.js(self.ACTIVE)
         page.js("draw({review: {reviewedAt: at, findings: []}, head: '4a1b2c3d9e'}); 0")
         self.assertEqual(page.js("[...d.children].map(s => s.className)"),
-                         ["mstage done", "mstage done", "mstage done", "mstage run waiting"])
+                         ["mstage done", "mstage done", "mstage done", "mstage waits waiting"])
         panel = page.js("""(() => { const probe = document.body.appendChild(document.createElement('i'));
           probe.style.background = 'var(--panel)'; const c = getComputedStyle(probe).backgroundColor; probe.remove(); return c; })()""")
         self.assertEqual(page.js("getComputedStyle(d.children[3].querySelector('.mdot')).backgroundColor"), panel)
         self.assertIn("inset", page.js("getComputedStyle(d.children[3].querySelector('.mdot')).boxShadow"))
         page.js("draw({review: {reviewedAt: at, findings: []}, reviewDecision: 'CHANGES_REQUESTED'}); 0")
-        self.assertEqual(page.js("d.children[3].className"), "mstage run waiting", "changes asked waits on a person too")
+        self.assertEqual(page.js("d.children[3].className"), "mstage waits waiting", "changes asked waits on a person too")
         page.js("draw({review: {reviewedAt: at, findings: []}, ci: {state: 'running'}}); 0")
-        self.assertEqual(page.js("d.children[3].className"), "mstage run", "running checks are no person")
+        self.assertEqual(page.js("d.children[3].className"), "mstage waits", "running checks are no person")
         self.assertEqual(page.errors(), [])
 
     def test_an_idle_session_s_step_is_still(self):

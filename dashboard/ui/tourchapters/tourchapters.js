@@ -188,6 +188,7 @@ const TOUR = (() => {
         example: opened},
       {at: `${openCard} > .mstrip`, title: "Where it stands.", text: "Green is done; a breathing dot is at work, a still one waits.",
         example: opened},
+      {at: `${openCard} .mmap`, title: "Where it is.", text: "Map shows each state this PR passed, where it waits, and what comes next.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mohead`, title: "Open.", text: "What is still open, one row each. Grey is not required.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mogroup:first-child > .mogh`, title: "Who has it.",   // ui/mineopen/
         text: "One group per owner: a session, the review or you. Red means stuck.", example: opened},

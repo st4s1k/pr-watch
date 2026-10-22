@@ -11148,7 +11148,7 @@ class Pictures(unittest.TestCase):
         out = tempfile.mkdtemp(prefix="pictures-")
         self.addCleanup(shutil.rmtree, out, True)
         shots, again = os.path.join(out, "shots"), os.path.join(out, "again")
-        for script, args, headers in (("make-screenshots.sh", [out], 8),
+        for script, args, headers in (("make-screenshots.sh", [out], 9),
                                       ("make-theme-preview.sh", [os.path.join(out, "themes.png"), shots], len(THEMES)),   # one shot each
                                       ("make-screenshots.sh", ["--themes", "dark", again], 1)):
             taken = subprocess.run([os.path.join(REPO, "docs", "development", script), "--version", "v9.8.7", *args],
@@ -11187,6 +11187,9 @@ class Pictures(unittest.TestCase):
             folder = re.sub(r"[^a-z0-9]+", "-", name.lower().replace("&", "and")).strip("-")
             width, height = taken.pop(f"settings-{folder}.png")
             self.assertEqual((width, height >= (1300 if folder == "reviews" else 900)), (1240, True), (folder, height))
+        for name, wide in (("my-prs-tickets", 640), ("my-prs-map", 640), ("ticket-needed", 640), ("new-ticket", 340)):
+            width, height = taken.pop(f"{name}.png")      # the ticket parts, as tall as they are
+            self.assertEqual((width, height >= 150), (wide, True), (name, width, height))
         self.assertEqual(taken, {"dashboard-tab.png": (1240, 760),
                                  "dashboard-update.png": (1240, 1000), "setup-wizard.png": (1100, 760),
                                  "themes.png": (1240, 900), "tour.png": (1240, 900), "errors.png": (1240, 900),

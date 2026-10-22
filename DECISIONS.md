@@ -4157,12 +4157,15 @@ shipped is in `CHANGELOG.md`.
   side is TypeScript"). Why: one queue-folder part took 3.5 hours and 35 files, the README pictures blocked releases
   for 40 minutes, the full port was planned at 27-53 runner hours. The maintainer, 2026-10-22: "is our development
   too 'right', this is a pet project after all, what can be done quick and painless?", then "all three".
-- **No page tests: the maintainer checks the page by looking at it.** Tests never draw the dashboard or the panel in a
+- **Page tests are parked as a whole until the app is in maintenance; until then the maintainer checks the page by
+  looking at it.** They come back when the maintainer is mostly satisfied with the app, the queues are small and the
+  changes small. Tests never draw the dashboard or the panel in a
   browser to check its elements, words or looks (test_pages, test_components, test_carets and their kind). The
   maintainer looks at the running app and sends screenshots; that is the page's test. The existing page tests stay
   where they are, untouched; their queued test bugs are parked (out of the tests queue, kept for later), the tests
   job queues no new bug for a page test's failure, and no build, test fix or prompt writes a new page test. Tests stay for what a
   break would hurt (pushes, merges, replies, state) and the size limits ("The architecture check is never raised").
   The README pictures stay as docs, not tests. Why: the maintainer, 2026-10-23: "I don't want page tests, I am looking
-  at the app and giving you feedback no? screenshots and stuff", then "park page tests", "leave those that exists"; 30+ of the 53 queued test bugs were page tests broken
+  at the app and giving you feedback no? screenshots and stuff", then "park page tests", "leave those that exists", "park page tests as a hole, only after i'm satisfied mostly with the
+  app, and queues are small, changes are small, development becomes maintenance, then we can add them"; 30+ of the 53 queued test bugs were page tests broken
   by planned layout changes.

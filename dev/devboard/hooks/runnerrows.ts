@@ -5,7 +5,7 @@
 // column, the shares right-aligned in the last ("< 1 %" lines up on its "%"); no share read yet, no last column. Where
 // a line is too narrow, the state is cut with …, never the name, the share or the room kept for its buttons (Now.tsx).
 // Pure, no $.
-import type { BoardData, Shares, Tone } from './model.ts'
+import type { BoardData, CloneWait, Shares, Tone } from './model.ts'
 import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
 import { cut, pad, padStart, width, type TextSeg } from './text.ts'
 import { toolsState } from './toolsrunner.ts'
@@ -79,3 +79,8 @@ export function rowLines(rows: RunnerRow[], w: number, kept = 0): { key: string;
 // The watchdog's line: on or off, the doctors it started in the last 12 h
 export const watchdogLine = (d: BoardData): TextSeg[] => [{ t: '●', c: d.watchdog.running ? 'success' : 'warning' },
   { t: ' watchdog ' + (d.watchdog.running ? 'on' : 'off') + ' · doctors ' + d.watchdog.doctors + ' of ' + d.watchdog.doctors_max + ' in 12 h', c: 'inactive' }]
+
+// The clone's wait, in amber under the rows: why, how far behind main, since when (the dev checkout fell 111 commits behind
+// unseen, 2026-10-22)
+export const cloneWaitLine = (w: CloneWait) =>
+  `Clone waits: ${w.why} · ${w.behind} behind${w.since ? ` · since ${w.since}` : ''}`

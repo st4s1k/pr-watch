@@ -148,5 +148,65 @@ class TheSevenPoints(unittest.TestCase):
         self.assertEqual([item["point"] for item in found["missing"]], [1, 2, 6, 7])
 
 
+YOU_WHO = {"fixer": "you", "checks": {}, "conflict": "you", "rebase": "you", "pusher": "you"}
+
+
+class WhatYouDo(unittest.TestCase):
+    """The maintainer, 2026-10-22, on #120: "unclear what it wants from me"."""
+
+    def fixed(self, mark="done", **facts):
+        record = {"head": "aa8e194c0ffee", "carried": {"from": "fd5cfa1", "local": True},
+                  "findings": [{"id": "f1", "ac": "9", "mark": mark, "file": "a.py", "line": 1}],
+                  "acs": [{"ac": "9", "verdict": "partly"}]}
+        return of(facts, record, who=YOU_WHO)["missing"]
+
+    def test_a_criterion_whose_findings_are_fixed_and_pushed_waits_for_the_next_review(self):
+        found = self.fixed()
+        self.assertEqual([(one["kind"], one["say"], one["owner"]) for one in found],
+                         [("fixed", "AC 9 fixed in aa8e194 · the next review confirms", "")])
+        self.assertFalse([one for one in found if "partly" in one["say"] or one["owner"] == "you"])
+
+    def test_a_criterion_fixed_locally_says_not_pushed(self):
+        found = self.fixed("fixed locally", local=1)
+        self.assertEqual([(one["kind"], one["say"], one.get("act")) for one in found],
+                         [("local", "Fixes not pushed · you", "Push"),
+                          ("fixed", "AC 9 fixed, not pushed yet · the next review confirms", None)])
+
+    def test_a_gap_with_an_open_finding_keeps_its_fixer(self):
+        record = {"head": "aa8e194", "findings": [{"id": "f1", "ac": "9", "mark": ""}],
+                  "acs": [{"ac": "9", "verdict": "partly"}]}
+        found = of(None, record, who=YOU_WHO)["missing"]
+        self.assertEqual([(one["kind"], one["say"], one["owner"], one["act"]) for one in found],
+                         [("gap", "AC 9 partly · you", "you", "Send to my session")])
+        self.assertEqual(alone(record=record), ("gap", "AC 9 partly · Fixing #107", "Fixing #107"))
+
+    def test_a_gap_whose_only_finding_is_about_the_description_stays_a_gap(self):
+        record = {"head": "aa8e194", "findings": [{"id": "f1", "ac": "9", "mark": "done", "where": "title"}],
+                  "acs": [{"ac": "9", "verdict": "partly"}]}
+        self.assertEqual(alone(record=record)[0], "gap")
+
+    def test_every_point_of_yours_says_what_you_do(self):
+        ci = {"state": "red", "failing": [{"name": "test", "required": True}], "runningChecks": []}
+        record = {"findings": [{"id": "f1"}, {"id": "f2", "ac": "9"}], "acs": [{"ac": "9", "verdict": "partly"}]}
+        acts = {}
+        for facts in ({"findings": 1, "local": 1, "comments": 1, "draft": True, "ci": ci, "behind": 2, "calls": 1,
+                       "callIds": ["f9"]},
+                      {"comments": 1, "mergeable": "CONFLICTING"},
+                      {"comments": 1}):
+            for one in of(facts, record, who=YOU_WHO)["missing"]:
+                self.assertTrue(one["act"], one)
+                acts.setdefault(one["kind"], set()).add(one["act"])
+        self.assertEqual(acts, {"findings": {"Send to my session"}, "local": {"Push"},
+                                "comments": {"Push", "Send to my session"}, "gap": {"Send to my session"},
+                                "draft": {"Mark it ready on GitHub"}, "failing": {"Re-run"}, "behind": {"Rebase now"},
+                                "calls": {"Answer it in its box"}, "conflict": {"Rebase now"}})
+
+    def test_a_point_a_session_owns_has_no_act(self):
+        record = {"findings": [{"id": "f1"}], "acs": []}
+        found = of({"findings": 1, "comments": 1, "calls": 1, "callIds": ["f9"]}, record)["missing"]
+        self.assertEqual({one["kind"]: "act" in one for one in found},
+                         {"findings": False, "comments": False, "calls": True}, "only the call is yours here")
+
+
 if __name__ == "__main__":
     unittest.main()

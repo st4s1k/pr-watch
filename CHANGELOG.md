@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of what the app ships
+- **Fixed** A missing Rust compiler now points you to https://rustup.rs. The installer, the release and the app build named `dev/setup.sh rust`, which the app does not ship.
+- **Fixed** `test_install_the_release_and_the_update_name_neither_folder` failed since v1.203.2 because of those messages. It also lets the app ship the ticket board's plugin, which Setup › Extras installs since v1.237.0.
+
 ## v1.239.6 · 2026-10-22
 
 ### A check judged infra is run again, as a flaky one is

@@ -2,13 +2,15 @@
 app (plugins/: the ticket board) live in the repo, never in the app (the maintainer, 2026-10-13: "I want to be able to
 continue development from any github host or machine, so pr-watch-tools has to become part of the repo"): the desktop
 app's copy of the runtime files (bin/build-app.sh) names neither, and install.sh, the release and the update read
-neither. Reads files only, nothing runs. Seconds."""
+neither. One exception: the ticket board's plugin itself, which the app ships so Setup › Extras can install it
+(DECISIONS, "Two optional extras", 2026-10-22). Reads files only, nothing runs. Seconds."""
 import os
 import re
 import unittest
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTSIDE = ("dev", "plugins")
+SHIPPED_PLUGIN = "plugins/ticketboard/ticketboard"   # the Extras install it from the app
 
 
 def read(*parts):
@@ -28,11 +30,11 @@ class DevTree(unittest.TestCase):
         listed = shipped()
         self.assertIn("bin", listed)
         self.assertIn("dashboard", listed)
-        self.assertEqual([name for name in listed if name.split("/")[0] in OUTSIDE], [])
+        self.assertEqual([name for name in listed if name.split("/")[0] in OUTSIDE and name != SHIPPED_PLUGIN], [])
 
     def test_install_the_release_and_the_update_name_neither_folder(self):
         for script in (("install.sh",), ("bin", "release.sh"), ("bin", "update.py"), ("bin", "build-app.sh")):
-            text = read(*script)
+            text = read(*script).replace(SHIPPED_PLUGIN, "")
             for folder in OUTSIDE:
                 named = re.search(rf"(?<![\w.-]){folder}/(?!(null|stderr|stdout|tty|zero|u?random)\b)", text)   # /dev/null: none
                 self.assertIsNone(named, f"{'/'.join(script)} names {folder}/")

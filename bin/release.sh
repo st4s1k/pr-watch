@@ -105,7 +105,7 @@ say "gh is logged in to $host"
 if [ $DMG = 1 ]; then
   command -v swiftc > /dev/null || fail "no swiftc to build the desktop app: xcode-select --install (or --no-dmg)"
   command -v cargo > /dev/null || [ -x "${CARGO:-$HOME/.cargo/bin/cargo}" ] \
-    || fail "no cargo to build the desktop app's bin/prw: dev/setup.sh rust (or --no-dmg)"
+    || fail "no cargo to build the desktop app's bin/prw: install Rust from https://rustup.rs (or --no-dmg)"
 fi
 DIST=$(mktemp -d "${TMPDIR:-/tmp}/pr-watch-dist.XXXXXX")
 trap 'rm -f "$NOTES"; rm -rf "$DIST"' EXIT

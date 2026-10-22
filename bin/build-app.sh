@@ -8,7 +8,7 @@
 #       and PR-Watch-vX.Y.Z.dmg.sha256; the last line printed is the SHA-256. The version is this copy's by default
 #       (v1.2.0, v1.2.0+3 or a commit); Intel and Apple silicon. Its bin/prw (PR Watch's commands, rust/prw) is built
 #       by cargo for each CPU and signed in the app; <out>/prw-vX.Y.Z and prw-vX.Y.Z.sha256 are that same file, for
-#       the checkouts that have no cargo (bin/updates/prwbinary.py). No cargo: the build stops (dev/setup.sh rust).
+#       the checkouts that have no cargo (bin/updates/prwbinary.py). No cargo: the build stops (install Rust from https://rustup.rs).
 #   bin/build-app.sh --link <path>.app
 #       the app of this git checkout (install.sh puts it on the Desktop, bin/reapply.py rebuilds it): it runs the
 #       checkout's own files with its config ($PR_WATCH_CONFIG, or config.json here). This Mac's CPU only, no DMG, no
@@ -69,12 +69,12 @@ else lipo -create -output "$APP/Contents/MacOS/PR Watch" "${binaries[@]}"; fi
 # 1b. bin/prw for a release: one cargo build per CPU, then one file for both (an app has no Rust to build it with)
 if [ -z "$LINK" ]; then
   CARGO=${CARGO:-$(command -v cargo || echo "$HOME/.cargo/bin/cargo")}
-  [ -x "$CARGO" ] || fail "no cargo: dev/setup.sh rust"
+  [ -x "$CARGO" ] || fail "no cargo: install Rust from https://rustup.rs"
   prws=()
   for arch in $ARCHS; do
     case "$arch" in arm64) triple=aarch64-apple-darwin ;; x86_64) triple=x86_64-apple-darwin ;; *) fail "no Rust target for $arch" ;; esac
     CARGO_TARGET_DIR="$REPO_DIR/rust/target" "$CARGO" build --release --locked --target "$triple" --manifest-path "$REPO_DIR/rust/Cargo.toml" \
-      || fail "cargo failed (the lines above); dev/setup.sh rust adds both Mac targets"
+      || fail "cargo failed (the lines above); both Mac targets: rustup target add aarch64-apple-darwin x86_64-apple-darwin"
     prws+=("$REPO_DIR/rust/target/$triple/release/prw")
   done
   if [ ${#prws[@]} = 1 ]; then cp "${prws[0]}" "$WORK/prw"; else lipo -create -output "$WORK/prw" "${prws[@]}"; fi

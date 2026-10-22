@@ -131,7 +131,7 @@ run mkdir -p "$STATE"
 if [ $IN_APP = 0 ]; then
   if [ $DRY = 1 ]; then run "$PY" "$REPO_DIR/bin/update.py" prw
   elif out=$("$PY" "$REPO_DIR/bin/update.py" prw 2>&1); then say "$out"
-  else say "WARNING: no bin/prw: sessions cannot read a library's files (install Rust: dev/setup.sh rust, or https://rustup.rs; then ./install.sh). $out"; fi
+  else say "WARNING: no bin/prw: sessions cannot read a library's files (install Rust from https://rustup.rs, then ./install.sh). $out"; fi
 fi
 
 # 5. LaunchAgent: starts bin/pr-watchd.py every 10 s (prwatch.TICK), also after a restart or reboot; a start checks

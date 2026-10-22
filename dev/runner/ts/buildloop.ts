@@ -291,6 +291,7 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         continue
       } else if (end.limited || end.offline || end.credit) {      // nothing is lost: the item is built again on the same base
         w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
+          : end.credit ? '  the API credit ran out: the same item again'
           : `  the network, the API or the login is down: the same item again in ${netWait / 60} min`)
         w.setAside(used)
         start = used

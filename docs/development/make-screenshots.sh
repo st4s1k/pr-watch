@@ -44,6 +44,10 @@
 #     updates-whats-new.png   1240x1000  What's new as it opens after an update: the newest release in CHANGELOG.md
 #     update-jobs.png         the dialog alone: Update asks first while a review runs on what the release changes
 #     setup-wizard.png        1100x760   a first setup's step 2, You & repos, with acme/api and acme/web ticked
+#     setup-extras.png        1100 wide  the setup's Extras step: the two new rows, the board's preview under its words
+#     skill-how-it-works.png  1100x760   "How it works" over the page: ticket-workflow's steps, the first one's text
+#     ticketboard-preview.png 700 wide   the ticket board's pane on its fixture (node, plugins/ticketboard/ticketboard/
+#                                        tools/preview.mjs; kept as it is without node); also the Extras row's picture
 #   docs/development/make-screenshots.sh [--version vX.Y.Z] --themes light,dark,... out-dir
 #                             instead: the dashboard's top, 1240x900, in each of these themes (<id>.png)
 # The header shows the version, as a release shows it (v1.2.0): never a commit; each picture written is printed with
@@ -100,6 +104,7 @@ if [ -z "$OUT" ]; then                                 # into the docs: taken in
     fi
     home=${home:-docs/using/$name}
     cp "$png" "$home"; echo "put $home"
+    if [ "$name" = ticketboard-preview.png ]; then mkdir -p dashboard/img; cp "$png" dashboard/img/; echo "put dashboard/img/$name"; fi   # the setup's Extras row shows it
   done
   exit 0
 fi
@@ -259,6 +264,18 @@ try:
 
     if not themes:                                       # a first setup, before anything is installed: step 2
         page.dark(True)
+        node = shutil.which("node") or shutil.which("node", path=os.path.expanduser("~/.nvm/versions/node/current/bin"))
+        if node:                                         # the ticket board's pane on its fixture (made-up data): the Extras
+            board = os.path.join(box.home, "ticketboard-preview.html")   # row's preview, and the sandbox's own copy of it
+            with open(board, "w") as file:
+                file.write(subprocess.run([node, "plugins/ticketboard/ticketboard/tools/preview.mjs", "80"], cwd=REPO,
+                                          capture_output=True, text=True, check=True).stdout)
+            page.open(f"file://{board}")
+            shot("ticketboard-preview", 700, None, "true", theme=None, header=False, tall="document.body.offsetHeight")
+            os.makedirs(os.path.join(inside, "dashboard", "img"), exist_ok=True)
+            shutil.copy(os.path.join(out, "ticketboard-preview.png"), os.path.join(inside, "dashboard", "img"))
+        else:
+            print("no node: ticketboard-preview.png is not taken again")
         proc, base, token = box.start_server(env=env, repo=inside, cards=False)   # no config yet: no check could run
         page.open(f"{base}/setup?t={token}&theme={THEME}")
         page.wait("typeof S !== 'undefined' && S && document.getElementById('stepper').children.length")
@@ -268,6 +285,12 @@ try:
             page.click(f'[data-pick="{repo}"]')
         shot("setup-wizard", 1100, 760, "document.querySelectorAll('#step .chosen .pill.green').length === 2"
                                         " && !!document.querySelector('#step .help .ok')", header=False)
+        page.click('#stepper [data-step="3"]')           # Extras: the two new rows and the board's preview
+        page.wait("!!document.getElementById('oTicketBoard')")
+        shot("setup-extras", 1100, None, "!!document.getElementById('oTicketBoard')"
+                                         + (" && !!document.querySelector('#boardPreview:not([hidden])')" if node else ""), header=False)
+        page.click('[data-how="ticket-workflow"]')       # How it works, over the page
+        shot("skill-how-it-works", 1100, 760, "!!document.querySelector('#skhRead h3')", header=False)
         box.stop(proc)
 
     # installed from the app, the fixture state, one watcher cycle: the chip says OK, Recent has its lines

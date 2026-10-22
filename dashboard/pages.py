@@ -71,8 +71,9 @@ LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgrou
                        "ui/ticketmenu/ticketmenu.js", "ui/groupcard/groupcard.js", "ui/ticketgroups/ticketgroups.js",   # and its ⋯ menu, My PRs' groups by ticket and a running one's card
                        "ui/mytickets/mytickets.js")}   # the tab
 SETUP_UI_JS = VENDORED + ("ui/parts.js", "ui/floatmenu/floatmenu.js", "ui/dropdown/dropdown.js",   # the setup page's few
-                          "ui/dropdown/dropopen.js", "ui/timefield/timefield.js")   # components: its lists and time field
-SETUP_UI_CSS = ("ui/dropdown/dropdown.css", "ui/timefield/timefield.css")
+                          "ui/dropdown/dropopen.js", "ui/timefield/timefield.js",   # components: its lists and time field
+                          "ui/skillhow/markdown.js", "ui/skillhow/skillhow.js", "ui/extrasrows/extrasrows.js")   # and How it works (only here)
+SETUP_UI_CSS = ("ui/dropdown/dropdown.css", "ui/timefield/timefield.css", "ui/skillhow/skillhow.css")
 ALL_LATER = tuple(name for names in LATER.values() for name in names)   # the gallery shows them all
 COMMON_CSS = ("fonts.css", "common.css", "native.css")   # every page: its fonts, the shared look, the Mac app's feel
 COMMON_JS = ("theme.js", "common.js", "native.js")   # the theme first: set before the page paints

@@ -288,7 +288,7 @@ import reviewpress  # noqa: E402
 from core import runlocks  # noqa: E402
 import configundo  # noqa: E402
 import settingsread  # noqa: E402
-import setup  # noqa: E402
+import extras, setup, skillsteps  # noqa: E402,E401
 import intervals  # noqa: E402
 import skillsync  # noqa: E402
 import stream  # noqa: E402
@@ -356,7 +356,7 @@ PHONE = phone_api.register(prwatch.HOST, phone_api.Top(   # Open on your phone: 
     token=lambda: TOKEN, handler=lambda: Handler, config_exists=lambda: config_exists(), read_raw=prwatch.read_raw,
     save_config=prwatch.save_config, dry_run=DRY_RUN))
 refs_api.register(prwatch.HOST, lambda: settings_now())   # the reference repos: Settings' list and Fetch now
-ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES, **newticketroutes.ROUTES, **ticketchatroutes.ROUTES, **reviews_api.run_routes}   # the features' and plugins' own addresses
+ROUTES = {**prwatch.HOST.routes(), **pages.ROUTES, **mytickets.ROUTES, **chatroutes.ROUTES, **newticketroutes.ROUTES, **ticketchatroutes.ROUTES, **reviews_api.run_routes, **skillsteps.ROUTES}   # the features' and plugins' own addresses
 PURGED = {"done": False}                                 # an uninstall without Keep my settings ran: see main()
 RESTART = newcode.Restart(lambda: updates.installing_now(settings_now()), lambda: hand_over())   # on new code
 last_request = time.time()
@@ -1817,7 +1817,7 @@ def setup_state():
             "installed": os.path.exists(PLIST), "label": config["label"], "stateDir": config["state_dir"],
             "jira": {"site": (raw or {}).get("jira_site") or "", "email": email, "hasToken": bool(token),
                      "mode": mode},
-            "skills": setup.skills_state(),
+            "skills": setup.skills_state(), "extras": extras.state(),
             # an older version's hook in a repo's folder: "Show waiting PRs when you start Claude" starts on
             "oldHooks": raw is not None and "session_list" not in raw and setup.old_hooks(config),
             "brew": bool(setup.which("brew")), "dryRun": DRY_RUN, "support": support_info(), "app": bool(prwatch.APP),
@@ -1910,8 +1910,7 @@ def install_job(options, config_file, first_lines=()):
     command = [os.path.join(REPO_DIR, "install.sh")]
     if DRY_RUN:
         command.append("--dry-run")
-    if options.get("skills"):
-        command.append("--skills")
+    command += extras.flags(options)
     job = {"lines": list(first_lines), "done": False, "ok": False, "command": " ".join(command[1:])}
     SETUP["job"] = job
 
@@ -1964,7 +1963,7 @@ def setup_install(request):
         save_address()
         if jira.get("email") and jira.get("token"):
             setup.jira_write(jira["email"].strip(), jira["token"].strip())
-    install_job({"skills": request.get("skills")}, target)
+    install_job({key: request.get(key) for key in ("skills", "ticketWorkflow", "ticketBoard")}, target)
     return {"ok": True, "message": "installing"}
 
 

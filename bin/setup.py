@@ -18,9 +18,9 @@ Usage:
     setup.py clean-repos [--dry-run] [--no-hook]   take what older versions wrote into the repos' folders out (their
                                      hook in .claude/settings.local.json, its backups); with such a hook, session_list
                                      on and the one hook in ~/.claude/settings.json (--no-hook: not; the uninstall)
-    setup.py skills [--force] [--dry-run]   install pr-watch's skills for Claude: a copy of each in
-                                     <state_dir>/skills, linked from ~/.claude/skills (bin/skillsync.py); a real
-                                     folder of that name is left alone (--force: moved to ~/.claude/skill-backups)
+    setup.py skills [--force] [--dry-run] [--ticket-workflow [--only-extras]]   install pr-watch's skills for Claude
+                                     (bin/skillsync.py: copies in <state_dir>/skills, linked; --force over your own folders)
+    setup.py ticket-board [--off]    install (or remove) the ticket board plugin for Claude Code (bin/extras.py)
     setup.py rules                   the permission rules a coding agent needs, with this install's paths
     setup.py first-check <since> [<timeout s>]   wait for the watcher's first check after <since> (UTC stamp)
     setup.py jira                    ask for your Jira email and API token, save them (mode 600)
@@ -59,6 +59,7 @@ from core import runlocks, tools  # noqa: E402
 import settings.api as settings_api  # noqa: E402
 from skillfiles import WHY as SKILL_WHY  # noqa: E402
 import skillsync  # noqa: E402
+import extras  # noqa: E402
 from updates import api as update  # noqa: E402  (its old name: the settings' lines that use it move out next)
 
 REPO_DIR = prwatch.REPO_DIR
@@ -328,7 +329,7 @@ def config_checks(raw, gh):
 
 def optional_checks(raw, brew):
     items = []
-    extras = "the Extras step of the setup"               # the app's copy of install.sh is no place to type in
+    extras_hint = "the Extras step of the setup"          # the app's copy of install.sh is no place to type in
     if not prwatch.APP:                                   # the app's own notifications open the PR on a click
         if prwatch.notifier():
             items.append(item("optional", "ok", "terminal-notifier: a click on a notification opens the PR",
@@ -349,11 +350,11 @@ def optional_checks(raw, brew):
         missing = [what for what, have in (("jira_site in config", site), ("JIRA_EMAIL", email), ("JIRA_TOKEN", token),
                                            ("the file readable only by you", mode == "600")) if not have]
         items.append(item("optional", "missing", "Jira incomplete: " + ", ".join(missing),
-                          extras if prwatch.APP else f"./install.sh --jira (or {extras})",
+                          extras_hint if prwatch.APP else f"./install.sh --jira (or {extras_hint})",
                           "setup" if prwatch.APP else None, key="jira"))
     else:
         items.append(item("optional", "optional", "Jira token (Claude reads the ticket behind a PR)",
-                          extras if prwatch.APP else f"./install.sh --jira (or {extras})",
+                          extras_hint if prwatch.APP else f"./install.sh --jira (or {extras_hint})",
                           "setup" if prwatch.APP else None, key="jira"))
     claude = tools.find("claude")                   # also ~/.local/bin, where Claude Code's installer puts it
     if claude:
@@ -380,24 +381,23 @@ def optional_checks(raw, brew):
             why = ("reviews in the background need it" if name == "pr-review"
                    and not os.path.isfile(background.skill_file()) else SKILL_WHY.get(name))
             items.append(item("optional", "optional", f"skill {name} not installed" + (f" ({why})" if why else ""),
-                              extras if prwatch.APP else f"./install.sh --skills (or {extras})",
+                              extras_hint if prwatch.APP else f"./install.sh --skills (or {extras_hint})",
                               "setup" if prwatch.APP else None, key=f"skill:{name}"))
     if which("docker"):
         items.append(item("optional", "ok", "Docker (some reviews run extra checks in it)", key="docker"))
     else:
         items.append(item("optional", "optional", "Docker (some reviews run extra checks in it)",
                           "brew install --cask docker", key="docker"))
-    return items
+    return items + extras.checks(extras_hint)
 
 
 def skills_state():
     """{skill name: installed for Claude: ~/.claude/skills/<name> links to its copy in the state folder, or, from an
     older install, into this copy of pr-watch (the next update copies it out); a write-ticket of your own counts too
-    (skillsync.KEPT)}. A config.json that does not parse:
-    as the last good one has them (Re-run setup still opens)."""
+    (skillsync.KEPT)}; the OPTIONAL ones are extras.py's. A config.json that does not parse: as the last good one has them."""
     config = prwatch.settings_or_defaults()
     return {name: skillsync.state(config, name) in ("copy", "old") or skillsync.kept(config, name)
-            for name in sorted(skillsync.names(REPO_DIR))}
+            for name in sorted(skillsync.names(REPO_DIR) - skillsync.OPTIONAL)}
 
 
 def report(items):
@@ -1366,8 +1366,8 @@ def main():
         if status != "absent":                             # never had it: nothing to say
             print(f"session hook: {status} ({path})" + (f", backup {backup}" if backup else ""))
         sys.exit(1 if status.startswith("failed") else 0)
-    if action == "skills":
-        for step in skillsync.install(prwatch.load(), force="--force" in sys.argv, dry="--dry-run" in sys.argv):
+    if action in ("skills", "ticket-board"):
+        for step in extras.run(action, sys.argv):
             print(step)
         return
     if action == "clean-repos":

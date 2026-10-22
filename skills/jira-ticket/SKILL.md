@@ -54,6 +54,8 @@ do not claim to know the ticket. Say exactly which file is missing and the URL t
 
 ## 2. Fetch
 
+*Download one ticket's XML from Jira with the fetch script.*
+
 ```bash
 ~/.claude/skills/jira-ticket/jira-fetch.sh ABC-123            # prints XML to stdout
 ~/.claude/skills/jira-ticket/jira-fetch.sh ABC-123 out.xml    # writes to a file

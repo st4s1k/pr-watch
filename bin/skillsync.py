@@ -19,7 +19,10 @@ An older install linked ~/.claude/skills/<name> into the app or the checkout: it
 with the edits made through that link (an app's: the files not as its skills.sha256 says).
 
 A skill a release adds that you already had as a folder of your own (except KEPT) is moved to ~/.claude/skill-backups/ and the
-release's copy installed in its place. A skill pr-watch no longer ships (RETIRED) is left as it is: never installed,
+release's copy installed in its place. An OPTIONAL skill (ticket-workflow) is installed only when asked for (install(extras=...)); asking is the consent,
+so a folder of your own of that name is moved aside without --force-skills, and the files of it the release lacks
+(TEAM.md, DEV-ENVIRONMENT.md) are carried into the copy. An update never installs or adopts it.
+A skill pr-watch no longer ships (RETIRED) is left as it is: never installed,
 merged, backed up or removed; it goes when you delete it. Each sync also closes the channels an older pr-watch opened
 (bin/channelsgone.py).
 
@@ -36,14 +39,16 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 import channelsgone  # noqa: E402
 import prwatch  # noqa: E402
 import skillclash  # noqa: E402
+import skillold  # noqa: E402
 import skilltaken  # noqa: E402
 from skillfiles import base_dir, copy_dir, digest, files, home, link_path, names  # noqa: E402
 
-MANIFEST = "skills.sha256"                               # what an app shipped in skills/ (bin/build-app.sh)
 POINTER = ".pr-watch"                                    # <state_dir>/skills/.pr-watch: the pr-watch folder
 RETIRED = {"open-channel"}                               # no longer shipped: its copy stays yours until you delete it
 KEPT = {"write-ticket"}                                  # a folder of your own of this name stays yours and is used:
                                                          # never moved, even with --force-skills
+OPTIONAL = {"ticket-workflow"}                           # installed only when asked (the setup's Extras); then synced
+                                                         # like the others. An update never installs or adopts it.
 
 
 def state(config, name, sources=()):
@@ -81,54 +86,6 @@ def installed(config, sources=()):
     if os.path.isdir(copy_dir(config)):
         found |= {name for name in os.listdir(copy_dir(config)) if not name.startswith(".")}
     return {name: state(config, name, sources) for name in sorted(found - RETIRED)}
-
-
-def old_base(folder, name):
-    """The merge base of a skill linked into an older app, from that app's own files: {rel: (sha256, path or None)}.
-    Its skills.sha256 says what it shipped (an edited file has only its hash then); an app from before that file
-    has only its times: a file changed after its VERSION file was written is an edit, its base unknown."""
-    here = files(os.path.join(folder, "skills", name))
-    try:
-        with open(os.path.join(folder, MANIFEST)) as source:
-            shipped = dict(reversed(line.rstrip("\n").split("  ", 1)) for line in source if "  " in line)
-    except OSError:
-        shipped = None
-    if shipped is None:
-        try:
-            since = os.stat(os.path.join(folder, "VERSION")).st_mtime + 2
-        except OSError:
-            since = None
-        return {rel: ("?", None) if since and os.stat(path).st_mtime > since else (digest(path), path)
-                for rel, path in here.items()}
-    base, prefix = {}, f"skills/{name}/"
-    for rel, sha in shipped.items():
-        if rel.startswith(prefix):
-            path = here.get(rel[len(prefix):])
-            base[rel[len(prefix):]] = (sha, path if path and digest(path) == sha else None)
-    return base
-
-
-def checkout(folder):
-    return os.path.exists(os.path.join(folder, ".git"))
-
-
-def committed(folder, name, work):
-    """A checkout's skill as its HEAD has it (the release it runs), written into `work`: {rel: path}. Its working
-    tree may hold edits made through an older install's link."""
-    listing = subprocess.run(["git", "-C", folder, "ls-tree", "-r", "HEAD", "--", f"skills/{name}"],
-                             capture_output=True, text=True, timeout=60, check=True)
-    found = {}
-    for line in listing.stdout.splitlines():
-        meta, _, path = line.partition("\t")
-        shown = subprocess.run(["git", "-C", folder, "show", f"HEAD:{path}"], capture_output=True, timeout=60,
-                               check=True)
-        rel = path[len(f"skills/{name}/"):]
-        found[rel] = os.path.join(work, rel)
-        os.makedirs(os.path.dirname(found[rel]), exist_ok=True)
-        with open(found[rel], "wb") as out:
-            out.write(shown.stdout)
-        os.chmod(found[rel], 0o755 if meta.split()[0] == "100755" else 0o644)
-    return found
 
 
 def merge(ours, base, theirs):
@@ -241,11 +198,11 @@ def sync_in(config, name, how, source, work):
     theirs = files(os.path.join(prwatch.REPO_DIR, "skills", name))
     copy = copy_dir(config, name)
     folder = source or prwatch.REPO_DIR
-    if how == "old" and checkout(folder):                # edits made through the link sit in its working tree
-        theirs = committed(folder, name, work)
+    if how == "old" and skillold.checkout(folder):                # edits made through the link sit in its working tree
+        theirs = skillold.committed(folder, name, work)
         ours, base = files(os.path.join(folder, "skills", name)), {rel: (digest(p), p) for rel, p in theirs.items()}
     elif how == "old":
-        ours, base = files(os.path.join(folder, "skills", name)), old_base(folder, name)
+        ours, base = files(os.path.join(folder, "skills", name)), skillold.old_base(folder, name)
     elif how == "copy" or os.path.isdir(copy):
         ours = files(copy)
         base = {rel: (digest(path), path) for rel, path in files(base_dir(config, name)).items()}
@@ -262,7 +219,7 @@ def sync_in(config, name, how, source, work):
         shutil.rmtree(base_dir(config, name), ignore_errors=True)
     if not result:                                       # the release removed it and nothing of yours is left
         shutil.rmtree(copy, ignore_errors=True)
-    if how == "old" and checkout(folder):                # now in the copy: the checkout's own files as committed
+    if how == "old" and skillold.checkout(folder):                # now in the copy: the checkout's own files as committed
         subprocess.run(["git", "-C", folder, "checkout", "-q", "HEAD", "--", f"skills/{name}"], capture_output=True,
                        timeout=60)
     if how != "copy" or not result:
@@ -305,34 +262,53 @@ def point(config):
     os.replace(path + ".tmp", path)
 
 
-def install(config, force=False, dry=False):
+def install_one(config, name, force, dry, optional=False):
+    """One skill of install(): its steps (a skill of your own that is left alone, would be installed, or installed
+    and synced). `optional`: asked for by name, so a folder of your own is moved aside and its other files carried."""
+    how = state(config, name)
+    target = link_path(name)
+    if kept(config, name):
+        return [kept_step(name)]
+    if how == "folder" and not (force or optional):
+        return [f"skill {name}: {target} is a real folder, left alone (use --force-skills to replace it)"]
+    if dry:
+        return [f"skill {name}: would install a copy in {copy_dir(config, name)}, linked"]
+    steps, yours = [], None
+    if how == "folder":
+        yours = move_aside(name)
+        steps.append(f"skill {name}: old folder moved to {yours}")
+        how = "missing"
+    elif how == "link":
+        yours = os.path.realpath(target)               # a folder of your own, linked: its other files come along too
+        os.remove(target)
+    step, _ = sync_one(config, name, how)
+    if yours and optional:
+        carry(yours, copy_dir(config, name))
+    return steps + [step or f"skill {name}: up to date"]
+
+
+def install(config, force=False, dry=False, extras=(), only=None):
     """install.sh --skills: every skill of this copy of pr-watch installed (a copy, linked), the ones installed
-    before synced. A real folder of that name is yours: left alone, or with force moved to
-    ~/.claude/skill-backups/ first. Returns the steps."""
-    steps = []
-    for name in sorted(names(prwatch.REPO_DIR) - RETIRED):
-        how = state(config, name)
-        target = link_path(name)
-        if kept(config, name):
-            steps.append(kept_step(name))
-            continue
-        if how == "folder" and not force:
-            steps.append(f"skill {name}: {target} is a real folder, left alone (use --force-skills to replace it)")
-            continue
-        if dry:
-            steps.append(f"skill {name}: would install a copy in {copy_dir(config, name)}, linked")
-            continue
-        if how == "folder":
-            steps.append(f"skill {name}: old folder moved to {move_aside(name)}")
-            how = "missing"
-        if how == "link":
-            os.remove(target)
-        step, _ = sync_one(config, name, how)
-        steps.append(step or f"skill {name}: up to date")
+    before synced; an OPTIONAL skill only when named in `extras`; `only`: just those skills. A real folder of that name is yours: left alone, or
+    with force moved to ~/.claude/skill-backups/ first. Returns the steps."""
+    wanted = names(prwatch.REPO_DIR) - RETIRED - (OPTIONAL - set(extras))
+    wanted = wanted & set(only) if only else wanted
+    steps = [step for name in sorted(wanted)
+             for step in install_one(config, name, force, dry, optional=name in OPTIONAL)]
     if not dry:
         point(config)
         steps += channelsgone.close(config)
     return steps
+
+
+def carry(moved, folder):
+    """The files of the folder moved aside (`moved`) that the release's copy lacks (your TEAM.md and the like), copied
+    into the installed copy `folder`: it is yours, so an update keeps it."""
+    for rel, path in files(moved).items():
+        target = os.path.join(folder, rel)
+        if not os.path.exists(target):
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            shutil.copy2(path, target)
 
 
 def move_aside(name):
@@ -370,6 +346,8 @@ def update(config, sources=(), added=()):
     for name, how in found.items():
         if how in ("copy", "old"):
             step, _ = sync_one(config, name, how, source=linked_into(name, sources) if how == "old" else None)
+        elif name in OPTIONAL:
+            continue                                     # only when asked for, never from an update
         elif how == "missing" and name in added and not os.path.isdir(copy_dir(config, name)):
             step, _ = sync_one(config, name, how)        # new in this release
         elif name in added and kept(config, name):

@@ -1,0 +1,11 @@
+{
+  "name": "pr-watch",
+  "owner": { "name": "PR Watch" },
+  "plugins": [
+    {
+      "name": "ticketboard",
+      "source": "./plugins/ticketboard/ticketboard",
+      "description": "/ticketboard: the ticket-workflow skill's progress for one story, in a pane, and one status line."
+    }
+  ]
+}

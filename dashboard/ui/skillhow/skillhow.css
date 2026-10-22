@@ -1,0 +1,58 @@
+/* How it works (ui/skillhow/skillhow.js): a skill's steps over the setup page, laid out as "What the review did"
+   (ui/didpanel/): the steps left, the picked one's text right, each scrolling on its own. Mockup mockups/skill-howto. */
+@layer components {
+  .optlink { display: inline-block; margin-top: 4px; padding: 0; font-size: 13px; font-weight: 400; color: var(--blue); }
+  .howrow { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+  .howrow .optlink { margin-top: 0; }
+  #skhPanel { position: fixed; inset: 0; z-index: 20; background: var(--scrim); display: none; align-items: flex-start; justify-content: center; padding: 40px 16px; }
+  #skhPanel.open { display: flex; }
+  #skhPanel .skhsheet { display: flex; flex-direction: column; background: var(--panel); border-radius: var(--r-surface); width: 100%; max-width: 864px;
+    height: calc(100vh - 80px); height: calc(100dvh - 80px); padding: 20px 0 0; overflow: hidden; line-height: 1.35; }
+  .skhtop { display: flex; align-items: flex-start; gap: 16px; padding: 0 22px 12px; }
+  .skhtop h2 { margin: 0; font-size: 17px; font-weight: 700; color: var(--title); letter-spacing: -.01em; }
+  .skhtop h2:focus { outline: none; }
+  .skhsub { color: var(--muted); font-size: 13px; margin-top: 4px; }
+  .skhtop .linkbtn { margin-left: auto; padding: 4px 0 0; font-size: 13.5px; }
+  .skhpanes { display: grid; grid-template-columns: 250px 1fr; flex: 1; min-height: 0; border-top: 1px solid var(--hair); }
+  .skhsteps { border-right: 1px solid var(--hair); padding: 8px 0; overflow-y: auto; }
+  .skhstep { display: grid; gap: 6px; padding: 8px 16px 8px 40px; font-size: 13.5px; }   /* the title sits where the mockup's mark column ends */
+  .skhstep b { font-weight: 600; color: var(--text); }
+  .skhstep .skhwhat { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .skhstep.on { background: color-mix(in srgb, var(--blue) 14%, transparent); box-shadow: inset 3px 0 0 var(--blue); }
+  .skhstep.on b { color: var(--title); }
+  .skhwhere { color: var(--muted); font-size: var(--text-s); margin: 10px 16px 4px; text-transform: uppercase; letter-spacing: .04em; }
+  .skhread { min-height: 0; overflow-y: auto; }
+  .skhread:focus { outline: none; }
+  .skhtext { padding: 4px var(--pad) 14px; font-size: 13.5px; line-height: 1.55; color: var(--text); }
+  .skhtext h3 { margin: 6px 0 8px; font-size: 15px; color: var(--title); }
+  .skhtext h4 { margin: 12px 0 6px; font-size: 13.5px; color: var(--title); }
+  .skhtext p { margin: 0 0 10px; overflow-wrap: anywhere; }
+  .skhtext ul, .skhtext ol { margin: 0 0 10px; padding-left: 20px; }
+  .skhtext li { margin: 0 0 6px; overflow-wrap: anywhere; }
+  .skhtext li > ul, .skhtext li > ol { margin: 6px 0 0; }
+  .skhtext code { font-size: var(--text-s); background: color-mix(in srgb, var(--text) 8%, transparent); padding: 1px 5px; border-radius: 4px; }
+  .skhtext pre { margin: 0 0 10px; padding: 10px 12px; overflow-x: auto; border-radius: 10px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+  .skhtext pre code { background: none; padding: 0; }
+  .skhtext blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); }
+  .skhtext table { border-collapse: collapse; margin: 0 0 10px; font-size: var(--text-s); display: block; overflow-x: auto; }
+  .skhtext th, .skhtext td { padding: 4px 10px; border: 1px solid var(--hair); text-align: left; vertical-align: top; }
+  .skhtext th { color: var(--title); }
+  .skhfoot { display: flex; flex-wrap: wrap; gap: 6px var(--pad); padding: 8px var(--pad) 14px; font-size: 13px; color: var(--muted); }
+  .skhfoot .linkbtn { padding: 0; font-size: 13px; }
+  .skhnone { padding: 14px var(--pad); color: var(--muted); font-size: 13px; }
+  @media (max-width: 600px) {
+    #skhPanel { padding: 0; }
+    #skhPanel .skhsheet { height: 100vh; height: 100dvh; max-width: none; border-radius: 0; }
+    .skhpanes { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    .skhsteps { border-right: 0; border-bottom: 1px solid var(--hair); max-height: 40vh; }
+  }
+}
+@layer components {
+  button.preview { display: block; width: 100%; max-width: 420px; margin: 8px 0 2px; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-m);
+    overflow: hidden; background: var(--bg); }
+  button.preview[hidden] { display: none; }
+  button.preview img { display: block; width: 100%; height: auto; }
+  #skhPanel .skhsheet.pic .skhsteps { display: none; }
+  #skhPanel .skhsheet.pic .skhpanes { grid-template-columns: 1fr; }
+  .skhpic { padding: 14px var(--pad); } .skhpic img { display: block; max-width: 100%; height: auto; border-radius: var(--radius-m); }
+}

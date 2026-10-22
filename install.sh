@@ -10,6 +10,9 @@
 #                                    (config.json "session_list"; the install follows it on or off)
 #   ./install.sh --skills            also install the repo's skills for Claude (a copy you may edit, see docs/reviews/)
 #   ./install.sh --force-skills      like --skills, and replace existing skill folders (moved to a backup)
+#   ./install.sh --ticket-workflow   also install the ticket-workflow skill (optional; your team's details go in its TEAM.md)
+#   ./install.sh --ticket-board      also install the ticket board, a Claude Code plugin (implies --ticket-workflow)
+#   ./install.sh --no-ticket-board   remove the ticket board plugin
 #   ./install.sh --rules             print the permission rules a coding agent needs for this install
 #   ./install.sh --jira              ask for your Jira email and API token and save them (mode 600)
 #   ./install.sh --no-app            skip the Desktop app (bin/build-app.sh --link: it needs swiftc)
@@ -18,7 +21,7 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "$0")" && pwd)
-DRY=0; SESSION_LIST=0; SKILLS=0; FORCE_SKILLS=0; APP=1; CHECK=0; RULES=0; JIRA=0; WAIT=1; SETUP=0
+DRY=0; SESSION_LIST=0; SKILLS=0; FORCE_SKILLS=0; APP=1; CHECK=0; RULES=0; JIRA=0; WAIT=1; SETUP=0; TICKET_WORKFLOW=0; TICKET_BOARD=0; NO_TICKET_BOARD=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --check) CHECK=1 ;;
@@ -27,6 +30,9 @@ while [ $# -gt 0 ]; do
     --session-list) SESSION_LIST=1 ;;
     --skills) SKILLS=1 ;;
     --force-skills) SKILLS=1; FORCE_SKILLS=1 ;;
+    --ticket-workflow) TICKET_WORKFLOW=1 ;;
+    --ticket-board) TICKET_BOARD=1; TICKET_WORKFLOW=1 ;;
+    --no-ticket-board) NO_TICKET_BOARD=1 ;;
     --rules) RULES=1 ;;
     --jira) JIRA=1 ;;
     --no-app) APP=0 ;;
@@ -173,9 +179,16 @@ fi
 
 # 7. Optional: skills for a coding agent: a writable copy of each in <state_dir>/skills, linked from
 #    ~/.claude/skills; an update merges your edits with the new release (bin/skillsync.py)
-if [ $SKILLS = 1 ]; then
+if [ $SKILLS = 1 ] || [ $TICKET_WORKFLOW = 1 ]; then
   SKILL_ARGS=(); [ $DRY = 1 ] && SKILL_ARGS+=(--dry-run); [ $FORCE_SKILLS = 1 ] && SKILL_ARGS+=(--force)
+  [ $TICKET_WORKFLOW = 1 ] && SKILL_ARGS+=(--ticket-workflow); [ $SKILLS = 0 ] && SKILL_ARGS+=(--only-extras)
   setup_py skills ${SKILL_ARGS[@]+"${SKILL_ARGS[@]}"} | sed 's/^/• /' || say "WARNING: the skills were not installed"
+fi
+#    The ticket board: a Claude Code plugin from this copy's marketplace (bin/ticketboard.py); off removes it
+if [ $TICKET_BOARD = 1 ] || [ $NO_TICKET_BOARD = 1 ]; then
+  BOARD_ARGS=(); [ $NO_TICKET_BOARD = 1 ] && BOARD_ARGS+=(--off)
+  if [ $DRY = 1 ]; then say "ticket board: would $([ $NO_TICKET_BOARD = 1 ] && echo remove || echo install) the Claude Code plugin"
+  else setup_py ticket-board ${BOARD_ARGS[@]+"${BOARD_ARGS[@]}"} | sed 's/^/• /' || say "WARNING: the ticket board was not changed"; fi
 fi
 
 # 8. Nothing in the repos: what older versions wrote there goes; the PR list for Claude sessions you open is one

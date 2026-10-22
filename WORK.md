@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: My tickets is calmer, part 2: the Comments spoiler and thread for the story and each subtask
-Next bug: next bug
+Next bug: A finished ticket's row says done, never "Its session ended" with Resume.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -43,22 +43,7 @@ Next bug: next bug
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
 
-1. **A wait on you says what you do and where, once.** A wait mark whose who is you shows your own name three times and never your move. *(S · bug)* The maintainer, 2026-10-22, on team-repo #118's card: "what does it wait for … what should I do I DON'T UNDERSTAND".
-   Seen: the Merge step "Waits for team-repo"; the Waits row "team-repo: the team-repo-ops PR with the 60 s timeout: committed in session team-repo-ops-77, waits for the go to push; the reviewer asks to merge it before #118 or with it · GitHub ↗ · team-repo #118 and the PRs on it · set by API-4953 · Implementing, yesterday 12:28 · Clear"; the merge line "held: waits for team-repo"; the state sentence the same long text again.
-   Causes (origin/main, 2026-10-22):
-   1. Nothing asks whether who is you. dashboard/ui/waitmark/waitmark.js over() (~21-26) makes word "Waits for <who>", say "Waits for <who>: <what>"; part() (~27-29) prints "<who>: <what>" with holds and set by. bin/myprs/ready.py waits() (~97) makes point 4 "Waits for <who>" with owner who, so the "act" rule (ready.py ~150, owner "you" only) never gives it a move. bin/automerge/rules.py HELD (~77) says "held: waits for <who>".
-   2. The session writes what as a report, not as a move: skills/pr-fix/SKILL.md rule 7 (~52) and skills/pr-implement/SKILL.md (~346) say only `$CTL wait <repo> <pr> "<who>" "<what>"`.
-   Fix:
-   - A mark is yours when who is "you", your GitHub login, or your GitHub name or its first word (any case). Then: the row's word and the Merge step say "Your go"; point 4 has owner "you" and act = the mark's what; the merge line "held: your go"; the state sentence "Yours: <what>". The text shows in one place only: the state sentence. The step and merge line say "Your go" with no text; the Waits part keeps the link, holds and Clear without repeating what.
-   - Other people's marks keep today's words.
-   - Both skills: a wait on your user passes who "you" and what as the move: where, what to do, then what happens, e.g. "In session team-repo-ops-77, say push. When that ops PR merges, press Clear." Under 25 words (writing-std).
-   Tests first, each seen failing: bin/myprs/tests/test_ready.py: waitsFor "you" and waitsFor the login give owner "you", act the what; "Lena" stays as today. bin/automerge/tests/test_automerge.py: "held: your go". tests/test_components.py (headless $CHROME, a gallery state with #118's mark, who "team-repo" = the login's name): the card's text holds what exactly once and never "team-repo"; the step says "Your go". A skills test: both skills hold the "you" rule and the example.
-   Docs: docs/using/my-prs/README.md "Waits for someone" (~715) and the Waits row (~152): a wait on you. Tour: the "More actions." stop (dashboard/ui/tourchapters/tourchapters.js ~218) names "Your go" when the mark is yours (≤15 words). CHANGELOG **Fixed**.
-   Overlap: the shipped "A criterion whose findings are all fixed… every point that is yours names what you do" (83b92fd4) added "act" for owner "you" only; this gives the wait point its owner, same rule. The Queue item "A My PRs card is calmer…" (dev/specs/card-redesign.md) keeps an owner per row: "Your go" is that row's words.
-   Queued: 2026-10-22 17:54
-
-
-2. **A finished ticket's row says done, never "Its session ended" with Resume.** *(S · bug)*
+1. **A finished ticket's row says done, never "Its session ended" with Resume.** *(S · bug)*
    Seen 2026-10-22 on My tickets, API-4950 (team-repo #120 merged 13:36Z; step finishing → done 13:34:59Z; Jira moved to Ready to Test). The row showed an amber dot, "Its session ended", Resume, and under it "Moved to Ready to Test". The maintainer: "I don't understand this resume button and the amber its session ended". PR Watch ended that session on purpose at 15:00:56Z ("PR #120 merged: PR Watch's session on it ended", actions.log), because the work was done. Resume there is a puzzle (memory calm-cards).
    Cause: bin/tickets/situation.py:16, RULES puts "ended" (record state == "ended") before "done" (:25, the work step "done"), so any ended record wins over a finished delivery. The row (own.py WORDS["ended"]: amber "you", Resume) and the card (card.py:68 "Yours to resume.") both follow it.
    Fix: "done" wins over the start rules: move ("done", …) above ("starting", …) in RULES, and say why in the module docstring. The row then shows own.delivered() ("Ready to Test in Jira", no tone, no button) and the card "The delivery is done." "Its session ended" with Resume stays only for a session that stopped before its step reached done (finishing included: the session still has the delivery to finish).

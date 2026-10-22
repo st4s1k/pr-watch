@@ -2272,6 +2272,49 @@ class Components(ReadOnly):
         self.assertTrue(page.js("posted[2][1].story"), "The whole story")
         self.assertEqual(page.errors(), [])
 
+    def test_a_wait_on_you_says_your_go_and_what_you_do_once(self):
+        """Item: "A wait on you says what you do and where, once." The maintainer, 2026-10-22, on a card that waited for
+        their own name three times: "what does it wait for … what should I do I DON'T UNDERSTAND". A mark on you
+        (bin/waits/: "yours"; here its who is your GitHub name): the row and the Merge step say "Your go", the
+        checklist's Waits row "Your go · you"; what you do shows once, the opened card's sentence "Yours: …"; the Waits
+        part keeps the link, what it holds and Clear; Merge "held: your go". Never your name."""
+        page = self.dashboard()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; 0")
+        head = page.js("state.myPrs[0].head")
+        move = "In session api-ops-77, say push. When that ops PR merges, press Clear."
+        mark = {"who": "Sam Lee", "what": move, "link": "https://github.com/acme/api-ops/pull/77", "linkName": "GitHub",
+                "by": "API-12", "at": "2026-10-21T12:28:00Z", "ticket": "API-3937", "pr": "api#118", "yours": True}
+        more = {"current": True, "calls": [], "thread": None, "reviewDecision": "APPROVED", "draft": False, "behindMain": None,
+                "queued": None, "background": None, "conflict": None, "startsByItself": False, "rebase": None,
+                "fromReviewers": None, "ci": {"state": "green", "passed": 9, "failing": [], "runningChecks": []},
+                "review": {"head": head, "reviewedAt": "2026-10-12T13:00:00Z", "findings": []},
+                "ready": {"ready": False, "approval": True, "headsUp": [],
+                          "missing": [{"point": 4, "kind": "go", "say": "Your go", "owner": "you", "act": move}]},
+                "wait": {"ticket": "API-3937", "mark": mark}, "merge": {"kind": "held", "text": "held: your go"}}
+        page.js(f"state.myPrs = [Object.assign({{}}, state.myPrs[0], {json.dumps(more)})]; tab = MINE_TAB; renderPrs(); 0")
+        row = page.js("(c => [c.classList.contains('s-amber'), c.querySelector('.why').textContent, c.querySelector('.mwhen').textContent])"
+                      "(document.querySelector('.minecard'))")
+        self.assertEqual(row, [True, "Your go", "In session api-ops-77, say push. When that ops PR merges, pr… · GitHub ↗"],
+                         "folded: your go, and what you do under it")
+        self.assertEqual(page.js("mineState(state.myPrs[0]).panel"), "your go")
+        page.js("document.querySelector('.minecard > .top').click(); 0")
+        opened = page.js("(c => [c.textContent, c.querySelector('.mmove').textContent,"
+                         " [...c.querySelectorAll('.mstage')].find(e => e.querySelector('b').textContent === 'Merge').querySelector('.mfact').textContent,"
+                         " (n => [n.nextElementSibling.nextElementSibling.textContent, n.nextElementSibling.nextElementSibling.nextElementSibling.textContent])"
+                         "([...c.querySelectorAll('.mready .mrname')].find(e => e.textContent === 'Waits')),"
+                         " c.querySelector('.mpart[data-part=waits] .wmline').textContent, c.querySelector('.mergeline').textContent])"
+                         "(document.querySelector('.minecard.open'))")
+        text, sentence, step, checklist, part, merge = opened
+        self.assertEqual(text.count(move), 1, "what you do, once")
+        self.assertNotIn("Sam", text, "never your own name")
+        self.assertEqual(sentence, f"Yours: {move}")
+        self.assertEqual(step, "Your go")
+        self.assertEqual(checklist, ["Your go", "you"])
+        self.assertEqual(part, "GitHub ↗ · api #118 and the PRs on it · set by API-12, " + page.js("when('2026-10-21T12:28:00Z')") + " · Clear")
+        self.assertEqual(merge, "held: your go")
+        self.assertEqual(page.errors(), [])
+
     def test_an_opened_card_is_in_named_parts_on_its_own_surface_with_a_caret(self):
         """Item: "My PRs' opened card in named parts: Open, Session, Checks, Merge, Review, on its own surface, a › on
         each row." (specs/mycard-parts.md; mockups/cardparts, C2 + ›). The maintainer, 2026-10-09: "it is unclear where

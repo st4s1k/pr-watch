@@ -15,23 +15,30 @@ const waitMark = (() => {
   const markOf = pr => (pr.wait || {}).mark;
   const keyOf = pr => `${pr.repo}#${pr.number}`;
   const holds = m => m.pr ? `${m.pr.replace("#", " #")} and the PRs on it` : m.ticket;   // what the mark holds
-  const link = m => m.link ? ` · <a href="${esc(m.link)}" target="_blank" rel="noopener" title="${esc(m.link)}">${esc(m.linkName || "link")} ↗</a>` : "";
+  const anchor = m => `<a href="${esc(m.link)}" target="_blank" rel="noopener" title="${esc(m.link)}">${esc(m.linkName || "link")} ↗</a>`;
+  const link = m => m.link ? ` · ${anchor(m)}` : "";
 
   const SHORT = 60;                                     // the row's line: the first line of what, this long at most
   const brief = what => { const one = what.split("\n")[0]; return one.length > SHORT || one !== what ? one.slice(0, SHORT).trimEnd() + "…" : one; };
 
+  // A mark on you (m.yours: bin/waits/) is "Your go", what you do said once: folded under the row, opened its sentence
+  const WORDS = {
+    theirs: m => ({word: `Waits for ${esc(m.who)}`, panel: `waits for ${m.who}`, say: `Waits for ${m.who}: ${m.what}`}),
+    yours: m => ({word: "Your go", panel: "your go", say: `Yours: ${m.what}`, shut: true}),
+  };
   function over(pr, s) {                                // s: the state under it; the mark's words and amber over it
     const m = markOf(pr);
-    return m ? Object.assign({}, s, {kind: "waiting", word: `Waits for ${esc(m.who)}`, colour: "amber", mark: "",
-      panel: `waits for ${m.who}`, say: `Waits for ${m.who}: ${m.what}`, line: esc(brief(m.what)) + link(m),
-      title: `${m.what}\n${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.who}, set by ${m.by} at ${when(m.at)}. Merge holds them until it is cleared.`}) : s;
+    return m ? Object.assign({}, s, {kind: "waiting", colour: "amber", mark: "", line: esc(brief(m.what)) + link(m),
+      title: `${m.what}\n${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.yours ? "you" : m.who}, set by ${m.by} at ${when(m.at)}. Merge holds them until it is cleared.`},
+      WORDS[m.yours ? "yours" : "theirs"](m)) : s;
   }
 
   const afterOf = pr => ((pr.wait || {}).after || null);
   const afterLine = pr => (a => a && a.closed ? `<div class="wmline">${esc(a.pr)} closed unmerged`
     + ` · <button class="linkbtn" data-afterclear="${esc(keyOf(pr))}" title="It waits for no other PR: Merge may merge it">Clear</button></div>` : "")(afterOf(pr));
-  const part = pr => afterLine(pr) + (m => m ? `<div class="wmline"><b>${esc(m.who)}</b>: ${esc(m.what)}${link(m)}`
-    + ` · <span class="wmby">${esc(holds(m))} · set by ${esc(m.by)}, ${esc(when(m.at))}</span>`
+  const said = m => m.yours ? (m.link ? `${anchor(m)} · ` : "") : `<b>${esc(m.who)}</b>: ${esc(m.what)}${link(m)} · `;
+  const part = pr => afterLine(pr) + (m => m ? `<div class="wmline">${said(m)}`
+    + `<span class="wmby">${esc(holds(m))} · set by ${esc(m.by)}, ${esc(when(m.at))}</span>`
     + ` · <button class="linkbtn" data-waitclear="${esc(keyOf(pr))}" title="Its PRs wait for nobody: Merge may merge them again">Clear</button></div>` : "")(markOf(pr));
 
   const item = (pr, local) => local && pr.wait && pr.wait.ticket ? `<button class="linkbtn" data-waitset="${esc(keyOf(pr))}"`

@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A wait on you says what you do and where, once
+- **Fixed** A My PRs card that waits on you now says **Your go**, never your own name. Its row, its Merge step and
+  its Waits row say it. What you do shows once: under the folded row, and in the opened card's sentence, "Yours: …".
+- **Changed** Merge says "held: your go" for such a PR. A wait counts as yours when its who is "you", your GitHub
+  login, your GitHub name or that name's first word.
+- **Changed** The pr-fix and pr-implement skills now write a wait on you as your move. It says where, what to do,
+  then what happens: "In session api-ops-77, say push. When that ops PR merges, press Clear."
+
 ## v1.243.2 · 2026-10-22
 
 ### Fixed the architecture tests: the map's PR pick is PR Watch's own list

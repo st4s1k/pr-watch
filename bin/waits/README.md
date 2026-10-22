@@ -4,7 +4,8 @@ A story can wait for someone outside GitHub: a question to a teammate on Slack, 
 story, *"Waits for Lena: which markets count as void?"*, makes the PR it was set on and your open PRs stacked on it
 (their base chain reaches it) amber on My PRs and the menu-bar panel, and Merge holds them (*"held: waits for
 Lena"*) until it is cleared; set for the whole story (`--story`, the form's **The whole story**), every PR of yours
-on it. The other PRs of the story go on. Review, Fix and Push go on.
+on it. The other PRs of the story go on. Review, Fix and Push go on. A mark on you (who is "you", your login, your
+GitHub name or its first word) is your move: **Your go**, its what the card's one sentence, Merge *"held: your go"*.
 
 It is set by any session or tool, `pr-watch-ctl.sh wait <repo> <pr> "<who>" "<what>" [--link <url>] [--story]` and
 `unwait <repo> <pr>` (`bin/waitmark.py`), or on the card: its ⋯ menu's **Waits for someone…** opens a small form
@@ -31,7 +32,8 @@ check that sees #45 merged, one line in actions.log. Kept before web has a PR, i
   the card).
 - From the host: `clock`, `log` (actions.log), and the routes point.
 - From the top, as arguments: the PR's ticket and the keys it goes by (`bin/waitmark.py`), who set it as the card
-  says it (a session's name, "you"), and the PR and place its actions.log line names.
+  says it (a session's name, "you"), the PR and place its actions.log line names, and the names you go by (your
+  login, your GitHub name: a mark on one of them is yours).
 
 ## What it gives
 
@@ -49,7 +51,8 @@ check that sees #45 merged, one line in actions.log. Kept before web has a PR, i
 | `after_settle(state_dir, log, look)` | each wait, its first repo looked at (`look(repo, ticket, since)`: that repo's newest PR of the ticket opened after `since`, `{number, state}` or None), takes its number, goes once it merged (one line each), and is kept `"closed"` while it is closed unmerged |
 | `after_forget(state_dir, open_prs)` | the waits of PRs not in `open_prs` (`"<repo>#<PR>"`) go; those dropped (`bin/waitmark.py`, at each check) |
 | `after_clear(state_dir, log, pr)` | Clear: it waits for no other PR now, one line; the entry it had, or None |
-| `card(ticket, found)` | a card's `"wait"`: `{"ticket" (None while Jira is asked), "mark": None or {who, what, link, linkName, by, at, ticket, pr}}` (`pr`: None for a story mark) |
+| `card(ticket, found, you)` | a card's `"wait"`: `{"ticket" (None while Jira is asked), "mark": None or {who, what, link, linkName, by, at, ticket, pr, yours}}` (`pr`: None for a story mark; `yours`: its who is "you" or one of `you`, the names you go by, or a name's first word) |
+| `waits_for(mark)` | who a card's mark waits for: `"you"` when it is yours, else its who; None for no mark (Merge's and the checklist's `waitsFor`) |
 | `FILE`, `SET`, `CLEAR`, `AFTER_CLEAR` | its file's name, its three addresses (`POST /api/waits/after/clear {"repo", "pr"}`: the Clear of a PR it waits for that closed unmerged) |
 
 ## The files it owns

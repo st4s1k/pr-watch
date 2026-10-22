@@ -29,7 +29,7 @@ class Contract(unittest.TestCase):
                                 if callable(value) and not name.startswith("_") and not isinstance(value, type(api))
                                 and getattr(value, "__module__", "") == api.__name__),
                          ["after_clear", "after_forget", "after_keep", "after_of", "after_settle", "card", "clear", "forget", "holds",
-                          "of", "put", "read", "register"],
+                          "of", "put", "read", "register", "waits_for"],
                          "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
 
@@ -120,7 +120,7 @@ class Marks(unittest.TestCase):
         self.assertEqual(api.card("API-3937", None), {"ticket": "API-3937", "mark": None})
         self.assertEqual(api.card(None, None), {"ticket": None, "mark": None}, "Jira asked: no form")
         self.assertEqual(api.card("API-3937", ("API-4674", mark)),
-                         {"ticket": "API-3937", "mark": dict(mark, ticket="API-4674", linkName="Slack")})
+                         {"ticket": "API-3937", "mark": dict(mark, ticket="API-4674", linkName="Slack", yours=False)})
         story = {key: value for key, value in mark.items() if key != "pr"}
         self.assertIsNone(api.card("A", ("A", story))["mark"]["pr"], "a story mark: no PR")
         names = {"https://acme.atlassian.net/browse/API-1": "Jira", "https://jira.acme.io/browse/API-1": "Jira",
@@ -128,6 +128,24 @@ class Marks(unittest.TestCase):
         for link, name in names.items():
             with self.subTest(link=link):
                 self.assertEqual(api.card("A", ("A", dict(mark, link=link)))["mark"]["linkName"], name)
+
+    def test_a_mark_on_you_is_yours_by_you_your_login_your_name_or_its_first_word(self):
+        """The maintainer, 2026-10-22, on a card that waited for their own name three times: "what should I do I DON'T
+        UNDERSTAND". A mark whose who is you is yours: the card says your move, Merge "held: your go"."""
+        mark, _ = self.put()
+        you = ("sam-dev", "Sam Lee")
+        for who in ("you", "You", "sam-dev", "SAM-DEV", "Sam Lee", "sam  lee", "Sam", "sam"):
+            with self.subTest(who=who):
+                found = api.card("A", ("A", dict(mark, who=who)), you)["mark"]
+                self.assertTrue(found["yours"])
+                self.assertEqual(api.waits_for(found), "you")
+        for who in ("Lena", "Samantha", "Lee", "sam-dev-2"):
+            with self.subTest(who=who):
+                found = api.card("A", ("A", dict(mark, who=who)), you)["mark"]
+                self.assertFalse(found["yours"])
+                self.assertEqual(api.waits_for(found), who, "someone else's: today's words")
+        self.assertTrue(api.card("A", ("A", dict(mark, who="you")))["mark"]["yours"], "you: yours with no name known")
+        self.assertIsNone(api.waits_for(None), "no mark: nobody")
 
 
 def look(number, state):

@@ -47,15 +47,21 @@ def forget(state_dir: str, open_tickets: Collection[str], open_prs: Collection[s
     return marks.forget(state_dir, open_tickets, open_prs)
 
 
-def card(ticket: Optional[str], found: Optional[Tuple[str, words.Mark]]) -> Dict[str, Any]:
+def card(ticket: Optional[str], found: Optional[Tuple[str, words.Mark]], you: Iterable[str] = ()) -> Dict[str, Any]:
     """A card's "wait": {"ticket": the PR's (the form sets it; None while Jira is asked for its story), "mark": None
     or {who, what, link, linkName, by, at, ticket: the one it is kept under, pr: "<repo>#<PR>" it holds from, None
-    for the whole story}}."""
+    for the whole story, yours: its who is you}}. you: the names you go by (your login, your GitHub name)."""
     if not found:
         return {"ticket": ticket, "mark": None}
     kept, mark = found
     return {"ticket": ticket, "mark": dict(mark, ticket=kept, pr=mark.get("pr"),
-                                           linkName=words.link_name(mark.get("link") or ""))}
+                                           linkName=words.link_name(mark.get("link") or ""),
+                                           yours=words.yours(mark.get("who"), you))}
+
+
+def waits_for(mark: Optional[words.Mark]) -> Optional[str]:
+    """Who a card's mark (card()) waits for: "you" when it is yours, else its who; None for no mark."""
+    return None if not mark else words.YOU if mark.get("yours") else mark.get("who")
 
 
 def after_keep(state_dir: str, pr: str, first: str, key: str, at: str, since: str = "") -> bool:

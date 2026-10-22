@@ -18,6 +18,18 @@ class WaitMarkInSkills(unittest.TestCase):
                 self.assertIn("$CTL unwait <repo> <pr>", text)
                 self.assertIn("outside GitHub", text)
 
+    def test_each_skill_says_a_wait_on_your_user_passes_you_and_their_move(self):
+        """The maintainer, 2026-10-22, on a card that waited for their own name: "what should I do I DON'T
+        UNDERSTAND". A wait on your user passes who "you" and what as the move: where, what to do, what happens."""
+        for skill in ("pr-implement", "pr-fix"):
+            with open(os.path.join(REPO, "skills", skill, "SKILL.md"), encoding="utf-8") as source:
+                text = " ".join(source.read().split())
+            with self.subTest(skill=skill):
+                self.assertIn('who "you"', text)
+                self.assertIn('$CTL wait <repo> <pr> "you" "In session api-ops-77, say push. When that ops PR merges, '
+                              'press Clear."', text)
+                self.assertIn("Your go", text)
+
     def test_each_skill_names_now_for_a_turn_that_ends_with_work_going(self):
         for skill in ("pr-implement", "pr-fix"):
             with open(os.path.join(REPO, "skills", skill, "SKILL.md"), encoding="utf-8") as source:

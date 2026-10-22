@@ -17,6 +17,7 @@ from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
+import authors  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -112,6 +113,22 @@ class WaitMark(unittest.TestCase):
         self.assertEqual(self.wait("api", 197, who="Sam"), (0, "API-3937 waits for Sam: api #197 holds its merge "
                                                               "until `pr-watch-ctl.sh unwait api 197`. Review, Fix and Push go on."))
         self.assertEqual(self.held(), ["api #197"], "a new wait replaces the story's one mark")
+
+    def test_a_mark_on_you_is_yours_by_your_login_or_github_name_and_merge_reads_you(self):
+        """The maintainer, 2026-10-22, on a card that waited for their own name three times: "what should I do I DON'T
+        UNDERSTAND". A mark whose who is you, your login, your GitHub name as the cards keep it (bin/authors.py) or its
+        first word is yours: the card's mark says so, and Merge's facts say "you", never the name."""
+        self.config["repos"][0]["me"] = "sam-dev"
+        authors.remember(self.config["state_dir"], "api", [{"number": 196, "author": {"login": "sam-dev"}}])
+        authors.name(self.config["state_dir"], "github.com", {"login": "sam-dev", "name": "Sam Lee"})
+        for who in ("sam-dev", "Sam Lee", "sam", "you"):
+            with self.subTest(who=who):
+                self.wait("api", 196, who=who)
+                self.assertTrue(self.card("api", 196)["mark"]["yours"])
+                self.assertEqual(self.waits_for("api", 196), "you")
+        self.wait("api", 196)
+        self.assertFalse(self.card("api", 196)["mark"]["yours"])
+        self.assertEqual(self.waits_for("api", 196), "Lena", "someone else's: their name")
 
     def test_a_stack_wait_ends_where_the_chain_does_not_reach_and_never_loops(self):
         self.mine["api"][0]["base"] = "feature/API-4675"     # #195 on #197's branch: a loop, #196 under it

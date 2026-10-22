@@ -150,7 +150,7 @@ def cards(config, repos, sessions, past):
             handed_now = handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"])
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
-                                  (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]),
+                                  waits.waits_for(wait["mark"]), automerge.same_as(rebased_since, key, pr["head"]),
                                   wait["after"])
             live = sessionlive.card(config, repo["name"], pr["number"], running, listed, prwatch.clock())
             fixing = next((one["name"] for one in live if one.get("fix")), None)
@@ -167,6 +167,7 @@ def cards(config, repos, sessions, past):
                               follows=follows(stack, pr["number"], rebased),
                               thread=thread, ready=myprs.ready(
                                   dict(facts, current=current, callIds=[one["id"] for one in calls],
+                                       waitsWhat=(wait["mark"] or {}).get("what"),
                                        questions=deciders(config["state_dir"], ticket_of(pr))),
                                   record, repo.get("branch"), stack, who),
                               settle=pushfixes.top(debates, push, open_on_card(facts, handed_now, conflict)), fixPush=push,

@@ -1,6 +1,6 @@
-// The dev tools' own queue (work.md's "## Queue (in order)" at the tools root, never through PR Watch's queue; the
-// maintainer, 2026-10-07: "so it's like a queue, let's add a card for it and an in flight at the bottom"), the item in
-// flight (state/tools-flight.json, which whoever builds writes at each stage with runner/tools-flight.py: its item,
+// The dev tools' own queue (the item files of dev/queue/tools/, else work.md's "## Queue (in order)" at the tools root,
+// never through PR Watch's queue; the maintainer, 2026-10-07: "so it's like a queue, let's add a card for it and an in
+// flight at the bottom"), the item in flight (state/tools-flight.json, which whoever builds writes at each stage with runner/tools-flight.py: its item,
 // size, kind, stage, since when, a note, the branch and who builds it) and the tools runner (tmux
 // pr-watch-tools-runner). Items parked wait under work.md's "## Waiting for the maintainer". The four stages: Build,
 // Check (tests and the type check), Merge (onto main, pushed), Live (the clone took it, the runners after their
@@ -15,6 +15,7 @@ import { procs, type Proc } from './procs.ts'
 import { planned } from './building.ts'
 import { itemsIn } from './parked.ts'
 import { listed } from './items.ts'
+import { folderItems, type Found } from './queuefolder.ts'
 import { section } from './queue.ts'
 import { specsFound, withSpec } from './spec.ts'
 import { BOLD, plain } from './text.ts'
@@ -48,18 +49,22 @@ export const waiting = (text: string) => titles(parkedTools(text))
 const DONE_LINE = new RegExp('^- ' + BOLD, 'gm')
 export const doneOn = (text: string) => [...section(text, 'Done').matchAll(DONE_LINE)].map((m) => plain(m[1]!))
 
-// The queue's items, in order, from the live file (the maintainer, 2026-10-10: "tools queue shows only one item": it
-// was read from the build's branch, cut before four items were queued): the item in flight first and marked while it
-// is built or checked; once it waits to merge or go live it is no queue item any more, wherever the file still lists
-// it; nor is one in `gone` (doneOn the build's branch). Each with its spec, in the tools' folder `root`
-export function toolsQueue(text: string, flight: Record_ | null, gone: string[] = [], root = ''): Tools['queue'] {
-  let found = listed(section(text, 'Queue (in order)')).filter((i) => !gone.includes(plain(i.title)))
+// The items of work.md's Queue section, each with the file's text (its own text, as a folder's item files have theirs)
+export const inList = (text: string): Found[] => listed(section(text, 'Queue (in order)')).map((item) => ({ item, text }))
+
+// The queue's items, in order (the maintainer, 2026-10-10: "tools queue shows only one item": the list was read from
+// the build's branch, cut before four items were queued; so it is the live one's): the item in flight first and marked
+// while it is built or checked; once it waits to merge or go live it is no queue item any more, wherever it is still
+// listed; nor is one in `gone` (doneOn the build's branch). Each with its spec, in the tools' folder `root`
+export function toolsQueue(items: Found[], flight: Record_ | null, gone: string[] = [], root = ''): Tools['queue'] {
+  let found = items.filter((x) => !gone.includes(plain(x.item.title)))
   const item = str(flight?.item)
-  if (item) found = found.filter((i) => plain(i.title) !== plain(item))
+  const own = items.find((x) => plain(x.item.title) === plain(item))?.text ?? ''     // the item in flight's own text, for its spec
+  if (item) found = found.filter((x) => plain(x.item.title) !== plain(item))
   const first = item && (flight!.stage === 'build' || flight!.stage === 'check')
-    ? [{ title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }] : []
+    ? [{ item: { title: plain(item), size: str(flight!.size), kind: str(flight!.kind) }, text: own }] : []
   const all = [...first, ...found]
-  return { next: all.map((i, n): QueueItem => withSpec(root, text, { ...i, n: n + 1, building: first.length > 0 && n === 0 })),
+  return { next: all.map((x, n): QueueItem => withSpec(root, x.text, { ...x.item, n: n + 1, building: first.length > 0 && n === 0 })),
     count: all.length }
 }
 
@@ -191,7 +196,7 @@ export async function tools(io: Io, f: Files, log: string[], table: Proc[]): Pro
   const live = await workText(io, f)
   const branch = str(record?.branch)
   const parked = parkedTools(live)
-  const q = toolsQueue(live, record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
+  const q = toolsQueue((await folderItems(io, f, 'tools')) ?? inList(live), record, branch ? doneOn(await workText(io, f, branch)) : [], io.tools)
   return { queue: { ...q, next: await specsFound(io, q.next) }, flight: await flightOf(io, record, await heldSince(io, f)), waiting: titles(parked),
     questions: parked, runner: await runner(io, f, tagged(log, TOOLS), table, record),
     ...(await toolsDone(io, f, str(record?.stage) === 'live' ? plain(str(record?.item)) : '')) }

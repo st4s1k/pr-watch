@@ -10,9 +10,11 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 
 ## Queue (in order)
 
-1. **The queue is a folder of item files, one file per item in dev/queue/<lane>/: adding one never clashes with a runner, and the inbox and the queue lists go.** *(XL · behaviour)*
+1. **The queue is a folder of item files, parts 2 and 3: the switch to dev/queue/<lane>/, then the inbox and the lists removed.** *(XL · behaviour)*
    The maintainer, 2026-10-21: "where do you store queue items and one more thing the point of the queue is meaningless if you have an inbox, the point of the queue is to add items to it", then "queue as a folder, ok". Today the app's Queue and Bugs are lists in WORK.md (repo root), the tools' queue is dev/work.md's list; new items wait as files in dev/inbox/, inbox/bugs/, inbox/tools/ (untracked) and a runner applies them at its next pass, pushed to main alone, because a WORK.md push during a runner's release makes it re-cut and stop (memory batch-queue-pushes, 2026-10-21). An agent has to know that dance; an item waits hours unseen.
-   Built in 3 parts (XL): 1. the board and /progress read the folder (the lists while it is empty); 2. the switch: the folder, queue-add, the migration, the runners pick and move files; 3. the old code and the lists removed, the docs and rules.
+   Built in 3 parts (XL): 1. the board and /progress read the folder (the lists while it is empty); 2. the switch: the folder, queue-add, the migration, the runners pick and move files (and landed.ts, requeued.ts, errors.ts, toolsdone.ts, building.ts, lanes.ts, asks.ts read the folder and the `queue` branch: they need the done/ folder and its commits); 3. the old code and the lists removed, the docs and rules.
+   Part 1 built 2026-10-22: the board and /progress read dev/queue/<lane>/, the lists while it is empty.
+   Next, part 2: the switch: the folder, queue-add, the migration, the runners pick and move files.
    What you'll see: (1) adding an item is one file in dev/queue/<lane>/, there at once, on the board at its place; (2) no Inbox row and no "come in" rows anywhere; (3) WORK.md and dev/work.md keep Resume here, In progress, Waiting for the maintainer, Later, Rules and Done, with no Queue or Bugs list.
    Expected:
    - Where: dev/queue/app/, dev/queue/bugs/, dev/queue/tools/, dev/queue/tests/ (the tests runner's lane), dev/queue/done/<lane>/. The app's items live under dev/, not the repo root: they are dev tooling, the app never ships dev/ (DECISIONS "The dev tools are part of the repo, as dev/"), and the board, the runners and setup.sh find everything from one root.

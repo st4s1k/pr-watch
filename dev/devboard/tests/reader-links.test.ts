@@ -7,7 +7,7 @@ import { filesOf } from '../hooks/reader/paths.ts'
 import { read } from '../hooks/reader/progress.ts'
 import { queue } from '../hooks/reader/queue.ts'
 import { specOf } from '../hooks/reader/spec.ts'
-import { tools, toolsQueue } from '../hooks/reader/tools.ts'
+import { inList, tools, toolsQueue } from '../hooks/reader/tools.ts'
 import { fakeIo, TOOLS } from './world.ts'
 
 const MAIN = '# Work\n\n## Queue (in order)\n\n'
@@ -36,9 +36,9 @@ test("PR Watch's lanes and the tools' queue: each item with its spec, in the too
   expect(lists.next.map((i) => [i.title, i.spec])).toEqual([['My tickets, part 2', TOOLS + '/specs/mytickets.md'],
     ['A bottom pad', undefined], ['Its spec on the next line', TOOLS + '/specs/wrapped.md']])
   expect(lists.bugs.map((i) => i.spec)).toEqual([undefined])
-  expect(toolsQueue(WORK, null, [], TOOLS).next.map((i) => i.spec)).toEqual([TOOLS + '/specs/board-ghostty.md', undefined])
+  expect(toolsQueue(inList(WORK), null, [], TOOLS).next.map((i) => i.spec)).toEqual([TOOLS + '/specs/board-ghostty.md', undefined])
   expect((await tools(io, filesOf(io), [], [])).queue.next.map((i) => i.spec)).toEqual([TOOLS + '/specs/board-ghostty.md', undefined])
-  expect(toolsQueue(WORK, { item: 'Block bars in Ghostty', size: 'M', kind: 'feature', stage: 'build' }, [], TOOLS).next[0])
+  expect(toolsQueue(inList(WORK), { item: 'Block bars in Ghostty', size: 'M', kind: 'feature', stage: 'build' }, [], TOOLS).next[0])
     .toEqual({ n: 1, title: 'Block bars in Ghostty', size: 'M', kind: 'feature', building: true, spec: TOOLS + '/specs/board-ghostty.md' })
 })
 

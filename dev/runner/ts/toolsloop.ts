@@ -1,7 +1,7 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
 // "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (the item files of
-// dev/queue/tools/, runner/queuedir.py) built by itself, one item at a time, beside the feature and bug runners. At its
-// start the queue moves out of work.md once (queue-migrate.py). Each pass: the clone takes main when it can
+// dev/queue/tools/, queuedir.mjs) built by itself, one item at a time, beside the feature and bug runners. At its
+// start the queue moves out of work.md once (run-queue.sh queue-migrate). Each pass: the clone takes main when it can
 // (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the groom after an add (groom.ts: the
 // files that came since the last look); then its first file by the queue rule: a fresh
 // worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
@@ -22,14 +22,14 @@ export const AGAIN_WAIT = 1800                      // seconds before the same i
 
 export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & CloudWorld & {
   groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (groom.ts)
-  turn(item: string): void                          // groom.py turn: the queue's turn moves on past the item started
+  turn(item: string): void                          // groom turn: the queue's turn moves on past the item started
   firstItem(): { name: string; title: string; text: string }   // the first file of the queue folder by the queue rule: its
                                                     // name, bold title and whole text (queuedir.ts); all '' when none
   unreadLine(): string                              // the first file of the queue it cannot read as an item, ''
                                                     // when none
   newItems(): string[]                              // the titles of the files added since the last look (hand-written
                                                     // ones committed first); the groom looks at them
-  migrate(): boolean                                // queue-migrate.py tools: the items moved out of work.md and the
+  migrate(): boolean                                // queue-migrate tools: the items moved out of work.md and the
                                                     // inbox (true: work.md's Queue is still there to take out), false
                                                     // when it was all moved already
   branchExists(branch: string): boolean

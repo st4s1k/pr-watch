@@ -44,11 +44,13 @@ const EXIT = { shipped: 0, parked: 2, unpushed: 1, stopping: 1 }   // ship's ans
 const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(toolsWorld(f))
   : buildLoop(buildWorld(f), process.env.FIRST ?? '')))
 
-// The health check every 30 s (runner/health.py writes state/health.json): the runners and the dev board read it;
-// and the lock on origin renewed while a runner runs, let go once none does (originlock.ts's keepLock)
+// The health check every 30 s (the tool health-check writes state/health.json): the runners and the dev board read it;
+// and the lock on origin renewed while a runner runs, let go once none does (originlock.ts's keepLock). The check runs
+// as a node of its own, "cli.mjs health-check", which the board's Watch finds (devboard/hooks/reader/lanehang.ts)
 function health() {
   for (;;) {
-    spawnSync('/usr/bin/python3', [join(f.t, 'runner', 'health.py')], { stdio: ['ignore', 'ignore', 'inherit'] })
+    spawnSync(process.execPath, ['--no-warnings', join(f.t, 'runner', 'ts', 'cli.mjs'), 'health-check'],
+      { stdio: ['ignore', 'ignore', 'inherit'] })
     keepLock(originLockWorld(f), RUNNERS.some((r) => tmuxWorld.has(r.name)))
     sleep(30)
   }

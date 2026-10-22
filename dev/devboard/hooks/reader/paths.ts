@@ -1,5 +1,4 @@
-// Where the reader finds what the runners write (runner/paths.py has the same for the Python parts, run-queue.sh at
-// its top) and the folders of pr-watch's development: the clone is the tools root's parent, the work folders sit
+// Where the reader finds what the runners write and the folders of pr-watch's development: the clone is the tools root's parent, the work folders sit
 // together in pr-watch-work beside the clone (or where PR_WATCH_WORK says), as runner/ts/world.mjs's folders() has them.
 import type { Io } from './io.ts'
 
@@ -20,8 +19,8 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     work: given.work || '',                         // another WORK.md, for a check (else the runners' own)
     testsJob: given.testsJob || state + '/tests-job.json',
     gate: given.gate || state + '/gate.json',       // the usage gate's numbers (the board's gate box writes it)
-    live: state + '/live.log',                      // each step of the running sessions (runner/live.py)
-    health: state + '/health.json',                 // the health check (runner/health.py)
+    live: state + '/live.log',                      // each step of the running sessions (tools/live.mjs)
+    health: state + '/health.json',                 // the health check (run-queue.sh health-check)
     flaky: state + '/flaky.log',                    // tests that failed in a run and passed in its rerun
     errors: state + '/errors.json',                 // PR Watch's error records the runner triaged
     sessions: state + '/sessions.json',             // the runners' session settings
@@ -37,7 +36,8 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     testsInbox: io.tools + '/inbox/tests',          // the tests runner's
     queue: io.tools + '/queue',                     // the queue's item files, one folder per lane: dev/queue/<lane>/
     workMd: io.tools + '/work.md',                  // the tools' own queue
-    usagePy: io.tools + '/usage/usage.py',
+    usage: io.tools + '/usage',                     // usage.ts's own files (usage-*.json); run-queue.sh usage says the numbers
+    runQueue: io.tools + '/run-queue.sh',           // the dev side's tools by command: run-queue.sh <tool> <args>
     ws,
     workDir,
     repo,

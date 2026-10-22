@@ -1,7 +1,7 @@
 // An item built in a cloud session, this Mac checking, merging and releasing it (the maintainer, 2026-10-16: "yes" to
 // building in the cloud until the included cloud credit ends, November 5: the week's plan usage was at 91 %; a trial,
 // one M build, took 49 min and $6 of the credit, the plan's week unmoved). With the lane's cloud setting on
-// (runner/settings.py <lane> --cloud), the runner starts `claude --cloud "<task>"` in the clone: the cloud session
+// (run-queue.sh settings <lane> --cloud), the runner starts `claude --cloud "<task>"` in the clone: the cloud session
 // builds the item on a branch cloud/<slug> from main and pushes only that branch (runner/prompt-cloud.md). The runner
 // waits for the branch on origin (git ls-remote), at most CLOUD_WAIT; then the item goes on as a local build that ended
 // READY: brought to main, checked in full here, merged and released, or parked. A cloud session that cannot start, or a
@@ -15,7 +15,7 @@ export const CLOUD_WAIT = 3 * 3600                  // seconds a cloud session h
 export const CLOUD_LOOK = 120                       // seconds between two looks for it
 
 export type CloudWorld = Pick<WaitsWorld, 'say' | 'sleep'> & {
-  cloudOn(): boolean                                // the lane's cloud setting (settings.py <lane> --cloud)
+  cloudOn(): boolean                                // the lane's cloud setting (settings <lane> --cloud)
   cloudNote(): string                               // runner/prompt-cloud.md
   startCloud(task: string): Started                 // claude --cloud <task> in the clone
   remoteSha(branch: string): string                 // git ls-remote origin <branch>: its sha, '' when none

@@ -13,13 +13,12 @@ import argparse
 import os
 import re
 import subprocess
-import sys
 
 import chrome
 import pagecss
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runner"))
-from paths import REPO  # noqa: E402   the clone these tools are in
+# the clone these tools are in: this folder's ../.. (PR_WATCH_REPO names another, a test's own)
+REPO = os.environ.get("PR_WATCH_REPO") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 CARET = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3.5 10.5 8 6 12.5"/></svg>'
 POWER = ('<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'

@@ -16,7 +16,7 @@ export type LoopEnd = 'stopped' | 'done' | 'stopping'
 export type PassWorld = WaitsWorld & {
   stop: string                                      // its STOP file: it ends after its item
   unstop(): void                                    // that file gone
-  gate(): boolean                                   // usage/usage.py --gate: false while builds wait
+  gate(): boolean                                   // run-queue.sh usage --gate: false while builds wait
   room(): string                                    // the room time in the gate's last note ("11:31", "Thu 14:20"; '' none)
   now(): Date
   gateFile(): string                               // state/gate.json as it reads now ('' with none): a change ends the gate's wait
@@ -85,7 +85,7 @@ export function idleWait(w: PassWorld, words: string) {
 }
 
 // The builds of one item in a row: stuck once it was built twice and comes a third time; a build cut off is not a try.
-// Counted by what the item leaves changed when it moves (inbox.ts's itemState, tools-work.py text), not its title: an
+// Counted by what the item leaves changed when it moves (inbox.ts's itemState, tools-work text), not its title: an
 // item built in parts keeps its title, so each part counts from 1 again (2026-10-08: the one-look item, parts 1 and 2
 // shipped, stopped the runner as "no progress"); one that does not change still stops before its third build
 export function tries() {

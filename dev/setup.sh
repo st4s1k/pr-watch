@@ -8,7 +8,7 @@
 #         .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a
 #         worktree of this clone at origin/main: dev, bugs, testfix, fix, bugfix, testfix-fix, park, park-bugs,
 #         park-testfix, queue, queue-bugs, queue-testfix, release, ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
-#         And dev/queue, the queue's item files: the worktree of the branch `queue` (runner/queuedir.py ensure).
+#         And dev/queue, the queue's item files: the worktree of the branch `queue` (run-queue.sh queuedir ensure).
 # state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json, .test-later) where it has none. A
 #         Mac whose runner never ran also gets STOPPED: its runner waits for Start on the dev board, since another Mac
 #         may run the queue now and the two take no turns yet.
@@ -78,8 +78,8 @@ work() {
     if git -C "$REPO" worktree add -q --detach "$dir" origin/main 2>/dev/null; then say "$name: made"
     else say "$name: not made (git worktree add failed); the runner makes it when it first needs it"; fi
   done
-  [ -f "$T/runner/queuedir.py" ] || return 0
-  if /usr/bin/python3 "$T/runner/queuedir.py" ensure 2>/dev/null; then say "dev/queue: the worktree of branch queue"
+  . "$T/runner/ts.sh"
+  if run_node queuedir ensure 2>/dev/null; then say "dev/queue: the worktree of branch queue"
   else say "dev/queue: not made (git could not; see state/queue.log); the runner makes it when it first needs it"; fi
 }
 
@@ -152,12 +152,13 @@ except (OSError, ValueError):
 before = json.dumps(settings, sort_keys=True)
 hooks = settings.setdefault("hooks", {})
 
-def put(event, matcher, script, command, timeout):
-    """One hook of ours: a hook naming that script (here or in another folder) is replaced, none is added."""
+def put(event, matcher, scripts, command, timeout):
+    """One hook of ours: a hook naming that script (here or in another folder; its Python file before the dev side
+    was TypeScript, 2026-10-23) is replaced, none is added."""
     entries = hooks.setdefault(event, [])
     for entry in entries:
         for hook in entry.get("hooks", []):
-            if script in hook.get("command", ""):
+            if any(s in hook.get("command", "") for s in scripts):
                 hook.update({"type": "command", "command": command, "timeout": timeout})
                 return
     entry = {"hooks": [{"type": "command", "command": command, "timeout": timeout}]}
@@ -165,9 +166,11 @@ def put(event, matcher, script, command, timeout):
         entry = {"matcher": matcher, **entry}
     entries.append(entry)
 
-put("PreToolUse", "Workflow", "usage/usage.py --gate", f"/usr/bin/python3 {tools}/usage/usage.py --gate", 120)
-put("UserPromptSubmit", None, "hooks/session-size-reminder.py", f"/usr/bin/python3 {tools}/hooks/session-size-reminder.py", 10)
-put("SessionStart", "clear", "hooks/resume-after-clear.py", f"/usr/bin/python3 {tools}/hooks/resume-after-clear.py", 10)
+put("PreToolUse", "Workflow", ("usage/usage.py --gate", "run-queue.sh usage --gate"), f"{tools}/run-queue.sh usage --gate", 120)
+put("UserPromptSubmit", None, ("hooks/session-size-reminder.py", "run-queue.sh session-size-reminder"),
+    f"{tools}/run-queue.sh session-size-reminder", 10)
+put("SessionStart", "clear", ("hooks/resume-after-clear.py", "run-queue.sh resume-after-clear"),
+    f"{tools}/run-queue.sh resume-after-clear", 10)
 allow = settings.setdefault("permissions", {}).setdefault("allow", [])
 for rule in (f"Edit({tools}/**)", f"Bash({tools}/run-queue.sh:*)"):
     if rule not in allow:

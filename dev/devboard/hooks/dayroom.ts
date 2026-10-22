@@ -1,7 +1,7 @@
 // The gate's room at now, for the Usage card's Day chart (the maintainer, 2026-10-13: "would be nice to see the
 // hysteresis visualized in the chart", then "the mockup looks fine for now"): what the builds running still spend and
 // the next build's cost, in % of the week, as the runners' gate counts them (gateroom.ts); whether that build fits
-// under the pause line now, and when its room comes when it does not, as usage.py's gate says it. Only with the
+// under the pause line now, and when its room comes when it does not, as usage.ts's gate says it. Only with the
 // resume line off: with it on, the gate counts no cost (the maintainer, 2026-10-14: "only show next build fits if
 // resume is off, disable that fit check when resume is on"). In budget mode (budget.ts) always, against the builds' own
 // line: their own use, the builds running and the next one's cost under it, and the week under 100 %. Pure, no $.
@@ -56,7 +56,7 @@ function budgetRoom(d: BoardData, u: NonNullable<BoardData['usage']>, unit: numb
 
 // Budget mode: when the next build goes on, the one time the card's rows, the week chart and the Day view say (the
 // maintainer, 2026-10-14: the Day view's "next build waits till Sun 20:00" and the card's "go on about Sun 19:40"
-// disagreed): when its room comes, as usage.py's gate says it (its own cost counted); else where the week's last 12 h
+// disagreed): when its room comes, as usage.ts's gate says it (its own cost counted); else where the week's last 12 h
 // start, which hold nothing (`free`). Null when it fits or no next build is known: then their line reaching their use
 export function nextOn(u: Usage, room: Room | null): Usage['gate_next'] | null {
   if (!room?.budget || room.fits) return null

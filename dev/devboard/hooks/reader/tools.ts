@@ -1,6 +1,6 @@
 // The dev tools' own queue (the item files of dev/queue/tools/, else work.md's "## Queue (in order)" at the tools root,
 // never through PR Watch's queue; the maintainer, 2026-10-07: "so it's like a queue, let's add a card for it and an in
-// flight at the bottom"), the item in flight (state/tools-flight.json, which whoever builds writes at each stage with runner/tools-flight.py: its item,
+// flight at the bottom"), the item in flight (state/tools-flight.json, which whoever builds writes at each stage with run-queue.sh tools-flight: its item,
 // size, kind, stage, since when, a note, the branch and who builds it) and the tools runner (tmux
 // pr-watch-tools-runner). Items parked wait under work.md's "## Waiting for the maintainer". The four stages: Build,
 // Check (tests and the type check), Merge (onto main, pushed), Live (the clone took it, the runners after their

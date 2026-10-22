@@ -4,8 +4,8 @@ Mac waits for your branch, moves it onto the item before yours, then ships it: t
 - Your working tree is this clone of the pr-watch repo. Wherever the steps say ../pr-watch-work/dev (or bugs), use this
   clone. The Mac's live folder, its state/ and sessions/, its runners and tmux sessions are not here: skip what the
   steps say of them.
-- Where the steps name "the Mac's live folder" and then a path (specs/, mockups/, pictures/, runner/ship.py), that path
-  is in this clone's dev/ folder (dev/specs/, dev/runner/ship.py): use it there. What names its state/ stays skipped.
+- Where the steps name "the Mac's live folder" and then a path (specs/, mockups/, pictures/, run-queue.sh), that path
+  is in this clone's dev/ folder (dev/specs/, dev/run-queue.sh): use it there. What names its state/ stays skipped.
 - Work on a new branch {BRANCH} from the runner's base: `git checkout -b {BRANCH} {BASE}` (not origin/main).
 - Your item is the one named below, in WORK.md's "## {LIST} (in order)" list (the item before it may still be in that
   list on your base): remove only your item from that list when you commit.

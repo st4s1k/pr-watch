@@ -163,7 +163,7 @@ export type RunnerSession = {
   how?: string                  // what it runs on: "opus · xhigh · workflows off"
 }
 
-// A runner's session settings (runner/settings.py, state/sessions.json): a plan and a build line (model, effort: "by-size"
+// A runner's session settings (run-queue.sh settings, state/sessions.json): a plan and a build line (model, effort: "by-size"
 // is S medium, else high), workflows. "" the runner's, bugs the bug runner's, testfix the tests runner's, tools the tools
 // runner's
 export type StageSetting = { model: string; effort: string }
@@ -198,7 +198,7 @@ export type Release = { tag: string; time?: string; when: string; titles: string
 
 export type StuckRow = { key: string; tone: Tone; what: string; since: string; minutes: number | null }
 
-// One of PR Watch's error records the runner's errors loop took (runner/errorstore.py), what its triage decided
+// One of PR Watch's error records the runner's errors loop took (runner/ts/errorstore.ts), what its triage decided
 // (kind: bug, already, back, network, known, other, or gone: closed in PR Watch first; for bug, already and back, text
 // is the item's title; back: it came back after a fix shipped, the fix's title, version and commit) and where it is
 // now: being looked at, again in the next batch, done, or for a bug or a back queued, building, shipping, pushed, fixed
@@ -215,7 +215,7 @@ export type ErrorRow = {
 export type ErrorCounts = { handled_today: number; in_progress: number; done: number; came_back: number }
 
 // The tools' own queue (work.md) and the item in flight there (state/tools-flight.json, which whoever builds writes
-// with runner/tools-flight.py): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
+// with run-queue.sh tools-flight): its stages Build, Check, Merge, Live; `since` says when the stage began ("00:14 · 12
 // min"; held at Merge or Live, "00:14"), `branch` what it is built on, `by` who builds it (runner: the tools runner;
 // hand); `built`: set while it is paused, the minutes built so far
 // `failed`: its check failed and a fix session is on it (what failed, when "23:05", minutes since)

@@ -1,7 +1,7 @@
 // The model rows of the runners' settings: the five rows /model shows, in its order, each with its version and its line
 // (the maintainer, 2026-10-15: "the board's model lists show what /model shows: Default, Opus, Fable, Sonnet, Haiku,
 // each with its version and its line"). The value of a row is its alias (opus, fable, sonnet, haiku, default), so
-// runner/settings.py passes --model as before. A version and line read from the sessions or from Claude Code's own
+// run-queue.sh settings passes --model as before. A version and line read from the sessions or from Claude Code's own
 // cache win over the table below; the table is the last word, never a guess made up. Pure, no $.
 export type ModelRow = { value: string; name: string; version: string; line: string }
 // What a read found, by alias: the version in words ("Sonnet 5.5"), and its line when it is known

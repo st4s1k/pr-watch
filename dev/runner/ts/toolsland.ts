@@ -6,12 +6,12 @@
 // when main gained only words or pr-watch's own files: never the tools' code); one fix session when it fails; then
 // under the land lock (Stop now lets it finish) the item under work.md's Done with its commit and the commit's
 // paragraph, both pushed to main under the ship lock the other runners push with; a change only under dev/ makes no
-// release; its file in the queue folder (dev/queue/tools/, branch `queue`: runner/queuedir.py) moves to done/ after
+// release; its file in the queue folder (dev/queue/tools/, branch `queue`: queuedir.mjs) moves to done/ after
 // the push (a part built: its new text replaces the file). Then the clone takes it: a fast-forward of the live folder, which waits while the clone is off main, has
 // commits of its own or edits in the way; runner files changed: the runners restart; the board reloads by itself.
 // Still failing, a clash with main (one in the board's version line alone settles itself: versionclash.ts) or a
 // session that asks: the item goes under work.md's "Waiting for the maintainer" (pushed too, its file leaves the queue
-// folder), its branch kept for a look. Each stage in state/tools-flight.json (runner/tools-flight.py), for the dev board's Tools In flight. Pure: the
+// folder), its branch kept for a look. Each stage in state/tools-flight.json (run-queue.sh tools-flight), for the dev board's Tools In flight. Pure: the
 // runner's world comes in as a LandWorld, the real one in toolsworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
@@ -43,7 +43,7 @@ export type Live = { waits: string; moved: string[]; behind?: number }   // behi
 export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   t: string                                         // the tools root in the live folder: the clone's dev/
   wt: string                                        // the item's worktree: ../pr-watch-work/tools
-  flight(args: string[]): void                      // runner/tools-flight.py <args>: the board's Tools In flight
+  flight(args: string[]): void                      // run-queue.sh tools-flight <args>: the board's Tools In flight
   session(task: string, label: string, opts?: SessionOpts): Promise<SessionEnd>   // one Claude session in the worktree
   read(path: string): string                        // '' when none
   head(dir: string): string                         // the sha checked out there
@@ -63,7 +63,7 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   push(): boolean                                   // the worktree's HEAD pushed to main; false when it could not
   workTree(): boolean                               // the worktree, no branch, at main: for a work.md change alone
   workEdited(): boolean                             // work.md changed in the worktree, not committed
-  toolsWork(args: string[]): boolean                // runner/tools-work.py <how> on the worktree's work.md <args>:
+  toolsWork(args: string[]): boolean                // run-queue.sh tools-work <how> on the worktree's work.md <args>:
                                                     // false when it exits 1
   commitWork(message: string): boolean              // the worktree's work.md committed alone
   dropTop(): void                                   // the worktree's top commit taken back (a Done line main overtook)
@@ -178,7 +178,7 @@ export function pushTools(w: LandWorld): boolean {
   }
 }
 
-// work.md in the worktree changed by tools-work.py <args> and committed alone; waits while someone edits it there.
+// work.md in the worktree changed by tools-work <args> and committed alone; waits while someone edits it there.
 // False when nothing was written, the commit failed, or no Queue item has the title
 export function editWork(w: LandWorld, message: string, args: string[]): boolean {
   for (let waited = false; w.workEdited(); waited = true) {

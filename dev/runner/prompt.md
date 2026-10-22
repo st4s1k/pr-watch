@@ -49,19 +49,19 @@ and never start anything with run_in_background.
    A look item names a mockup or an accepted picture (mockups/<name>, specs/<name>-accepted.png). Copy that mockup's
    CSS values as they are, from its extra.css (or its .html or .js). An accepted picture's CSS is in the mockups/
    folder it was shot from. Leave out a mockup's `cursor: pointer`: a plain control has the arrow, as in a Mac app,
-   and ship.py refuses the hand under dashboard/. Use a theme token only where the token has the same value. The
+   and ship-docs refuses the hand under dashboard/. Use a theme token only where the token has the same value. The
    maintainer, 2026-10-08: "I like the mockup style it's cleaner, more modern". Before the commit, shoot the built
    part at the mockup's width (shoot.py, or pictures/page-shots.py with --clip). Then put it next to the mockup in
-   one picture: `{TOOLS}/pictures/side-by-side.py <built.png> <mockup.png> --out
+   one picture: `{TOOLS}/run-queue.sh side-by-side <built.png> <mockup.png> --out
    ../pr-watch-work/dev/tests/looks/<item>.png`. Give it the whole accepted picture, not a crop (`--mockup-clip X,Y,W,H`
    shows a part): it draws the mockup again from its page with neutral names, since tracked files keep no real
    names; a picture with no page beside it needs `--mockup-page` (its --help). It refuses a picture that still shows
    a real word, naming the word and its half: shoot the built part from the gallery's data, or `--blur-built` blurs
-   the built half's; ship.py checks the picture again. Look at it and fix every difference:
+   the built half's; ship-docs checks the picture again. Look at it and fix every difference:
    size, colour, weight, spacing, glow, words that wrap. Shoot again until the two match. That picture goes in the
-   commit; ship.py refuses the item without one. An item that says "Nothing visible yet" has no part to shoot: it
+   commit; ship-docs refuses the item without one. An item that says "Nothing visible yet" has no part to shoot: it
    needs no picture. An earlier picture of your item in tests/looks/ whose mockup half shows real names (drawn
-   before 2026-10-13) is drawn again in your commit, its built half kept: `side-by-side.py <that picture>
+   before 2026-10-13) is drawn again in your commit, its built half kept: `run-queue.sh side-by-side <that picture>
    <mockup.png> --redraw <its built width> --out <that picture>`, with `--blur-built` when its built half shows real
    words.
 4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
@@ -83,7 +83,7 @@ and never start anything with run_in_background.
    versions exactly, in backticks. For example: "### Fixed a failing test of approving again after the lock", then
    "- **Fixed** Nothing changes for you, only a test. `test_an_approval_the_lock_dropped_…` failed since v1.92.0
    because it mistook the lock's removal (`DISMISS`) for the approval. It now tells them apart."
-   Run `{TOOLS}/runner/ship.py ../pr-watch-work/dev --changelog <file> --remove "<item title>." --in-progress
+   Run `{TOOLS}/run-queue.sh ship-docs ../pr-watch-work/dev --changelog <file> --remove "<item title>." --in-progress
    "<one line: the next item>"`; it sets only your runner's line of "## In progress" ("Next:", or "Next bug:" for
    the bug runner) and keeps the other. It refuses a section with an untagged line or a sentence over 25 words (the
    skill's check.py), and names the lines. Fix the file and run it again. An item built in parts stays in its list

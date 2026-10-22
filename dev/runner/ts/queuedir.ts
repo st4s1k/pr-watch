@@ -1,4 +1,4 @@
-// A lane's queue as a folder of item files (dev/queue/<lane>/, runner/queuedir.py): which file goes first, which one
+// A lane's queue as a folder of item files (dev/queue/<lane>/, queuedir.mjs): which file goes first, which one
 // the runner cannot read, which are new. The order is the board's (reader/order.ts), the same code for the runner's pick
 // and the board's list. Pure: the world reads the files.
 import { inboxItem } from '../../devboard/hooks/reader/items.ts'

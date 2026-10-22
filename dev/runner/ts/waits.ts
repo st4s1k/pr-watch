@@ -1,7 +1,7 @@
 // The waits before a Claude session starts, and between two looks (they were runner/common.sh's ready and nap): not
 // while the maintainer paused the runners (state/PAUSED, the dev board's Pause), not while Stop now ends everything
 // (state/STOPPED, stop.ts; a step that holds a lock goes on: it finishes first), not while the health check is
-// red (runner/health.py; tmux pr-watch-health), not while a ticket session waits for the Mac (macwait.ts). Pure: the
+// red (run-queue.sh health-check; tmux pr-watch-health), not while a ticket session waits for the Mac (macwait.ts). Pure: the
 // runner's world comes in as a WaitsWorld, the real one in waitsworld.mjs.
 
 import { holds, POLL, type Hold, type MacWait } from './macwait.ts'

@@ -37,7 +37,7 @@ export type StopWorld = ControlWorld & Pick<KeepWorld, 'keepWork'> & {
   // "claude -p" that started before its file was written), each pid file gone
   saveQueue(base: string): void                     // inbox.ts's: that base pushed when it is one WORK.md-only commit
   testsOff(): void                                  // tests-job.json: off
-  clearFlight(): void                               // runner/tools-flight.py clear
+  clearFlight(): void                               // run-queue.sh tools-flight clear
   freeOrigin(): void                                // the lock on origin let go (originlock.ts): another Mac may build
 }
 

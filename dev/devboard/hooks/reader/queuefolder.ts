@@ -1,5 +1,5 @@
 // The queue as a folder of item files, one file per item in dev/queue/<lane>/ (the maintainer: adding one never clashes
-// with a runner). The board and /progress read it in groom.py's order (order.ts); a lane whose folder has no .item file
+// with a runner). The board and /progress read it in the groom's order (order.ts); a lane whose folder has no .item file
 // is read from its list (WORK.md, work.md, dev/tests-work.md) until the folders are in use.
 import { asRecord, readJson, type Io } from './io.ts'
 import { inboxItem, type Item } from './items.ts'

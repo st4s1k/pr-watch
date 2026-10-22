@@ -27,7 +27,7 @@
 #   run-queue.sh errors       the errors loop (start starts it, stop-errors ends it): PR Watch's new error records triaged
 # The runner runs in node: this file hands its arguments to runner/ts/cli.mjs (runner/ts.sh's run_node: the first
 # node that runs .ts files, 22.18 or newer), whose commands are runner/ts/commands.mjs (specs/runner-typescript.md).
-# Per item: the usage gate (usage/usage.py --gate, its numbers in state/gate.json; paused, it looks again after 30 min, or within
+# Per item: the usage gate (run-queue.sh usage --gate: usage/usage.ts, its numbers in state/gate.json; paused, it looks again after 30 min, or within
 # 30 s once state/gate.json changes); a session builds and commits
 # the first queue item in ../pr-watch-work/dev and ends with READY <sha>; the runner (no tokens) checks that its changed
 # Python and shell scripts parse (seconds), pushes and releases: shipping never waits for tests. A failed check gets
@@ -41,15 +41,14 @@
 # The bug runner (tmux pr-watch-bugs, LANE=bugs; the maintainer, 2026-10-06: "I want a separate queue for the bugs,
 # given that we have a separate runner for them"): the same loop on WORK.md's "## Bugs (in order)" list, beside the
 # feature runner, in its own folders (../pr-watch-work/bugs, ../pr-watch-work/bugfix, inbox/bugs/, STOP-bugs, .shipped-bugs);
-# its queue.log lines start "[bugs] "; an empty Bugs list waits, never stops. queue-add.py puts an item tagged
+# its queue.log lines start "[bugs] "; an empty Bugs list waits, never stops. run-queue.sh queue-add puts an item tagged
 # *(<size> · bug)* in inbox/bugs/. The two take turns to push and release (.ship.lock), and each replays its item
 # over what the other pushed.
 # The tests runner (tmux pr-watch-testfix, LANE=testfix; the maintainer, 2026-10-21: "I basically want to take the tests
 # from the bug runner queue and put them in a separate runner to run in parallel, and not pile up"): the same loop on its
 # own queue, dev/tests-work.md, in its own folders (../pr-watch-work/testfix, testfix-fix, queue-testfix, park-testfix,
 # inbox/tests/, STOP-testfix, .shipped-testfix); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
-# The tests job's failures go there (queue-add.py --lane tests), no longer to the Bugs; its first start moves the ones
-# already in the Bugs (runner/tests-move.py). It runs only the failing test's file, never the full suite, and starts an
+# The tests job's failures go there (queue-add --lane tests), no longer to the Bugs. It runs only the failing test's file, never the full suite, and starts an
 # item only while the load average is under its limit (state/sessions.json's testfix load, default 20; "waiting: load N").
 # The tools runner (tmux pr-watch-tools-runner, LANE=tools, runner/tools-runner.sh; the maintainer, 2026-10-07: "I
 # hoped it would be automated", then a third runner): the tools' own queue (work.md), one item at a time, in a worktree
@@ -63,22 +62,22 @@
 # runner/ts/watchdog.ts) gives any other stop, not STOP and not an empty queue, one doctor session (at most 3 in 12 h),
 # then starts it again.
 # One line per step in queue.log, with each session's cost.
-# Each Claude session takes its lane's settings from the dev board (state/sessions.json, runner/settings.py) as it
+# Each Claude session takes its lane's settings from the dev board (state/sessions.json, run-queue.sh settings) as it
 # starts: --model, --effort, and with workflows on a build may run its review as one workflow.
 # Groomed by itself (the maintainer, 2026-10-07: "you can even groom the queue"): each pass puts its list in order
-# (runner/groom.py: "Pinned: first" items on top, then size, then kind, move-outs last; each move in queue.log), the
+# (run-queue.sh groom: "Pinned: first" items on top, then size, then kind, move-outs last; each move in queue.log), the
 # tools runner the tools' work.md; after each add one short groom session (runner/ts/groom.ts) drops what it proves
 # shipped or there twice, and asks the maintainer about the rest (state/groom.json, the dev board's Waiting on the side).
 # Paused (the maintainer, 2026-10-06: "if connection disappears assume it's paused, to avoid a multitude of errors",
 # "when connection reappears resume", "resumed automatically if healthcheck is green", "operations that don't require
 # claude let them finish"): no Claude session starts while PAUSED exists (the dev board's Pause) or the health check
-# (runner/health.py: GitHub, Claude's servers, Claude's login; health.json, kept by tmux pr-watch-health) is red; a
+# (run-queue.sh health-check: GitHub, Claude's servers, Claude's login; health.json, kept by tmux pr-watch-health) is red; a
 # session the network or a Pause cut off goes on in the same session once it is green (or at Resume), and so does one
 # whose background task claude -p stopped (told to run it in the foreground; runner/ts/session.ts). Suites, parse
 # checks and git steps go on; a push waits for GitHub as before; a pause the maintainer pressed waits for Resume.
 # The errors loop (tmux pr-watch-errors; the maintainer, 2026-10-06: "why isn't it auto handled by the main job ...
 # orchestrator"): every 2 min, unless paused or the health check is red, PR Watch's new error records
-# (runner/errorwatch.py --take, at most a batch per 10 min); a batch gets one short triage session that queues a
+# (run-queue.sh errorwatch --take, at most a batch per 10 min); a batch gets one short triage session that queues a
 # PR Watch defect as an S · bug item, or says why nothing is queued, and records each outcome (state/errors.json, the
 # dev board's Errors card); after READY the records are acknowledged in PR Watch, otherwise they come again in the
 # next batch. Its queue.log lines start "errors: ". It runs in node (runner/ts/errorsloop.ts).
@@ -90,5 +89,5 @@ T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, 
 # 2026-10-07). Updated by hand: npx @puppeteer/browsers install chrome-headless-shell@stable (see its wrapper).
 [ -x "$HOME/.cache/chrome-headless-shell/current" ] && export CHROME="$HOME/.cache/chrome-headless-shell/current"
 [ $# = 0 ] && { sed -n '2,24p' "$0"; exit 2; }   # what it does: the lines above
-case "$1" in start|boot) /usr/bin/python3 "$T/runner/queuedir.py" ensure >/dev/null 2>&1 || true ;; esac   # the queue folder is there before the runners read it
+case "$1" in start|boot) run_node queuedir ensure >/dev/null 2>&1 || true ;; esac   # the queue folder is there before the runners read it
 run_node "$@"

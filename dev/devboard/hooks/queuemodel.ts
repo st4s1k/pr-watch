@@ -13,13 +13,13 @@ export type QueueItem = {
 }
 export type Flaky = { time: string; commit: string; test: string }
 
-// The groom (runner/groom.py): when it looked, how many items it dropped, what it asks you about
+// The groom (run-queue.sh groom): when it looked, how many items it dropped, what it asks you about
 export type Groom = { when: string; dropped: number; asks: { list: string; title: string; why: string }[] }
 
 // An item waiting for the maintainer, as written (its bold words), and what it asks (reader/parked.ts)
 export type Parked = { title: string; question: string }
 
-// The daily docs sweep (runner/docsweep.py): when it looked, how many pages it queued a fix for
+// The daily docs sweep (run-queue.sh docsweep): when it looked, how many pages it queued a fix for
 export type DocsSweep = { when: string; queued: number }
 
 // `questions`: what each parked item asks, for /progress

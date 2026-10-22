@@ -1,4 +1,4 @@
-// The tools runner's state in words (tmux pr-watch-tools-runner, runner/tools-runner.sh; progress.py's tools.runner),
+// The tools runner's state in words (tmux pr-watch-tools-runner, runner/tools-runner.sh; run-queue.sh progress's tools.runner),
 // and its tone where it is not a calm one: the board's NOW card. Pure, no $.
 import type { Tone } from './model.ts'
 

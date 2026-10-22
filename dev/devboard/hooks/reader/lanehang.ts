@@ -107,8 +107,8 @@ function shipping(lane: Lane, k: Look): Stuck[] {
 
 // What runs in the lane now, each since when, with its usual minutes: a ship's stage and a build side by side
 function running(lane: Lane, k: Look): Stuck[] {
-  if (lane.key === 'health') {                      // health.py, every 30 s: its process, never the file (others
-    const check = k.table.find((p) => k.tree.has(p.pid) && /runner\/health\.py/.test(p.command))   // write it too)
+  if (lane.key === 'health') {                      // cli.mjs health-check, every 30 s: its process, never the file
+    const check = k.table.find((p) => k.tree.has(p.pid) && /cli\.mjs health-check\b/.test(p.command))   // (others write it too)
     return check ? [{ stage: 'health check', usual: 0.5, sha: '', id: check.pid,
       since: new Date(k.now.getTime() - check.secs * 1000) }] : []
   }
@@ -120,7 +120,7 @@ function running(lane: Lane, k: Look): Stuck[] {
     const since = k.held ? null : openSince(k.lines, /^\d+ new: /, 'triage')
     return since ? [fromLine('triage', since, sessionMinutes(k.lines, 'triage', 10), k.steps.get('triage'))] : []
   }
-  const named = labels(k.table)                     // the build session runs: live.py beside claude says build
+  const named = labels(k.table)                     // the build session runs: live beside claude says build
   const building = k.table.some((p) => k.tree.has(p.pid) && named.get(p.ppid) === 'build')
   const since = building && !k.held ? openSince(k.lines, /^start: /, 'build') : null
   const build = since ? [fromLine('Build', since, usuals(k.lines).Build, k.steps.get('build'))] : []

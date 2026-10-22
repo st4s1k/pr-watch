@@ -1,15 +1,15 @@
 // What an item the bug runner dropped was queued again as (the maintainer, 2026-10-13: "says bugs queued but I can't
 // find them in the bug queue"): each removal in its inbox (inbox/bugs, and done/ once the change is on main: the log
 // line comes first), its first line the title start it dropped, and the titles of the items that may have come with
-// it: the same name first (NN-<name>.item), then those written in the same moment (inbox-apply.py's 10 min).
+// it: the same name first (NN-<name>.item), then those written in the same moment (inbox-apply's 10 min).
 // reader/errors.ts takes the one named in the same "WORK.md: queued" line. The groom's removals (remove-groom-*) come
-// with no item. The same in runner/requeued.py (a change to one goes to the other).
+// with no item. Errorwatch's too (runner/ts/tools/errorwatch.mjs: --list, --clear).
 import { inboxTitle } from './asks.ts'
 import { splitLines, type Io } from './io.ts'
 
 export type Requeue = { start: string; titles: string[] }
 type File = { path: string; name: string; at: number }
-const MOMENT_MS = 600_000                               // inbox-apply.py's MOMENT: written this close, the same moment
+const MOMENT_MS = 600_000                               // inbox-apply's MOMENT: written this close, the same moment
 const own = (name: string) => name.replace(/^\d+-/, '').replace(/\.item$/, '')   // 02-tmux-long.item: tmux-long
 
 // The files of <inbox> and its done/, each folder in name order

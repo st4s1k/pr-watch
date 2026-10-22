@@ -1,4 +1,4 @@
-// An item out of the queue (it was run-queue.sh's park): under WORK.md's "Waiting for the maintainer" (runner/park.py:
+// An item out of the queue (it was run-queue.sh's park): under WORK.md's "Waiting for the maintainer" (parkitem.ts:
 // its text in parked/<slug>.item, its build at refs/parked/<slug>), so the queue goes on. The queue changes in the
 // item's base (the inbox, the groom, the skills) go to main with it; the last shipped sha is that main, so the next
 // item moves onto it. Done in its own folder (../pr-watch-work/park, the bug runner's park-bugs, the tests runner's
@@ -19,7 +19,7 @@ export type ParkWorld = Pick<PushWorld, 'fetch' | 'head' | 'shipped' | 'hold' | 
   baseCommits(sha: string): Commit[]                // origin/main..<sha>, oldest first
   keep(sha: string): boolean                        // that commit picked in the park folder (or there already); false:
                                                     // it clashed, given up
-  // park.py: the item that <subject> names moved; null when none matches. <anyway>: none matching, <subject> itself
+  // parkitem.mjs: the item that <subject> names moved; null when none matches. <anyway>: none matching, <subject> itself
   // goes under Waiting for the maintainer and nothing leaves the queue
   parkItem(subject: string, why: string, build: string, anyway: boolean): { name: string; slug: string } | null
   markParked(slug: string, sha: string): void       // refs/parked/<slug>

@@ -72,9 +72,9 @@ export function underJob(pid: string, table: Proc[]) {
   return false
 }
 
-const LIVE = /live\.py (\S+) (\S+)$/                // live.py <answer file> <label>, beside each runner session
+const LIVE = /cli\.mjs live (\S+) (\S+)$/           // node cli.mjs live <answer file> <label>, beside each runner session
 
-// Each runner session's label (build, fix, doctor, triage), by the pid of its parent: live.py beside claude names it
+// Each runner session's label (build, fix, doctor, triage), by the pid of its parent: live beside claude names it
 export function labels(table: Proc[]) {
   const named = new Map<string, string>()
   for (const p of table) {

@@ -11,8 +11,9 @@ fresh worktree of the repo on your branch, made from main; your working director
 from there. Change only files under it: the rest is pr-watch itself, which the other runners build. Never touch
 {TOOLS} itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/ (but
 the files the RUNNER NOTE names: your item's file to read, and the one file for its new text);
-never start, stop, signal or restart a runner or a tmux session; never run run-queue.sh, or board/progress.py or
-devboard/progress.mjs without --peek; never push, never add a remote, never merge into main.
+never start, stop, signal or restart a runner or a tmux session; never run a run-queue.sh command (start, stop,
+ship, push, park, ...); its tools (runner/ts/tools/) only as this prompt or your item says, and progress only with
+--peek; never push, never add a remote, never merge into main.
 
 1. Read README.md, work.md (its intro) and specs/ for your item, if it has one. Your item is the first file of the tools'
    queue folder (dev/queue/tools/, one file per item); its title and the path of its file are at the end of this task.
@@ -27,14 +28,17 @@ devboard/progress.mjs without --peek; never push, never add a remote, never merg
      change (a stale comment, dead code, an unclear name, a copy, a long function). Behaviour stays the same; in your
      item's commit. Bigger than about one function, or in files your item does not touch: a work.md item instead.
    - Bash for macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
-   - A test for each behaviour: devboard/tests/*.test.ts for the board (tests/kit.tsx, tests/fixtures.ts),
-     devboard/tests/test_*.py for the Python and bash parts (temp folders, a fake claude first on PATH, a fake tmux
-     when a script calls tmux; see test_settings.py and test_toolsrunner.py). Tests never read or write the live
-     state/ or sessions/, and never start a real tmux session or runner.
+   - TypeScript only (DECISIONS "The dev side is TypeScript"): a pure .ts that decides, the .mjs beside it that reads
+     and writes, a command as runner/ts/tools/<name>.mjs (run-queue.sh <name>). No new .py under dev/: the check's
+     readers part fails on any not in specs/ts-kept.txt.
+   - A test where a break would hurt (the queue, the gate, the ship): devboard/tests/*.test.ts for the board
+     (tests/kit.tsx, tests/fixtures.ts), runner/ts/tests/*.test.mjs for the runner and the tools (made-up worlds, temp
+     folders). Tests never read or write the live state/ or sessions/, and never start a real tmux session or runner.
    - The dev board: every line fits from 60 to 140 columns (the fits tests); a change to it bumps the version in
      devboard/.claude-plugin/plugin.json (minor for a new part, patch for a fix).
    - README.md and specs/ follow what you changed.
-3. Run `devboard/check.sh --no-update` (the board's tests, the type check, the plugin check, the Python tests) in the
+3. Run `devboard/check.sh --no-update` (the board's tests, the type check, the plugin check, the Python left and its
+   tests, the runner's tests, the strings) in the
    foreground, and fix what fails, until it passes.
 4. Review: an S item skips this step: its own tests, written first, are its check (the maintainer, 2026-10-13: "yes I
    want fast development", to save the review's third of a build's cost). For an M, L or XL item: spawn ONE review subagent (Agent tool with `model: "opus"` and `effort: "high"` in the call, the maintainer, 2026-10-15: a build on a cheaper model must not review on it; never Sonnet or Haiku) on your diff: behaviour, edge

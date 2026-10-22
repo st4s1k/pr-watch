@@ -44,7 +44,7 @@ export function catchesUp(s: WeekSeries): number | null {
 }
 
 // Where builds go on after the wait that holds now (zigzag.ts: where its flat part ends; budget mode: budget.ts, the
-// next build's room as usage.py's gate says it, to the minute), its time, the same without its day when it is today's
+// next build's room as usage.ts's gate says it, to the minute), its time, the same without its day when it is today's
 // (`when`), how many hours from now, and in budget mode their line there (`share`) or that only the week's last 12 h
 // let them (`free`); null when builds do not wait now, with no pace read or when the week's start was not said
 export type GoesOn = { x: number; y: number; time: string; when: string; hours: number; share: number | null; free: boolean }

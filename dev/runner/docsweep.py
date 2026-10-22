@@ -11,11 +11,11 @@ periodically to keep everything up to date, images docs etc"; the session itself
   docsweep.py queue [--unfinished]                   after the session: one docs item per lane ("Docs sweep: <pages>.",
                                                      S, M over 4 pages), a bullet per page with its drifts and its
                                                      pictures to re-shoot in it; PR Watch's pages through queue-add.py,
-                                                     the tools' (dev/) through inbox/tools/. A page a waiting sweep item
-                                                     names (its queue, its inbox, Waiting for the maintainer) is left;
-                                                     when a sweep item of the lane waits in its queue or inbox, the new
-                                                     pages fold into it: it goes out (a removal file, or its inbox
-                                                     file deleted) and the one new item holds both, every Confirmed
+                                                     the tools' (dev/) through queue-add.py --lane tools. A page a
+                                                     waiting sweep item names (its queue, Waiting for the maintainer)
+                                                     is left; when a sweep item of the lane waits in its queue, the
+                                                     new pages fold into it: it goes out (its file deleted, or a
+                                                     removal file) and the one new item holds both, every Confirmed
                                                      line kept. --unfinished: the session did not end READY,
                                                      so the next sweep starts from this one's "from". Prints what it
                                                      did, in one line for queue.log
@@ -34,8 +34,8 @@ import subprocess
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import groom  # noqa: E402   the tools' work.md on main
 import paths  # noqa: E402
+import queuedir  # noqa: E402
 import queuefile  # noqa: E402
 import records  # noqa: E402
 
@@ -43,7 +43,6 @@ RECORD = paths.state("docsweep.json")
 EMPTY = {"drifts": [], "pictures": []}
 REPO = paths.REPO
 QUEUE_ADD = os.path.join(paths.ROOT, "runner", "queue-add.py")
-TOOLS_INBOX = os.path.join(paths.ROOT, "inbox", "tools")
 INBOX = os.path.join(paths.ROOT, "inbox")
 CONFIRMED = ('Confirmed: the maintainer, 2026-10-13: "dont forget a docs sweep periodically to keep everything up to '
              'date, images docs etc" (the daily docs sweep queues each page that drifted).')
@@ -187,24 +186,38 @@ def pages_of(title):
     return [title.split(" ")[0]]
 
 
+def tools_work():
+    """The tools' work.md as main has it on GitHub (the file here when git has none)."""
+    shown = subprocess.run(["git", "-C", paths.ROOT, "show", "origin/main:./work.md"], capture_output=True, text=True)
+    if shown.returncode == 0:
+        return shown.stdout
+    try:
+        with open(os.path.join(paths.ROOT, "work.md")) as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
 def waiting_items(lane, lists=("queue", "waiting")):
-    """[(title, text, inbox path or '')] of <lane>'s runner: the lists asked (its Queue, Waiting for the maintainer)
-    and its inbox's pending items."""
+    """[(title, text, file path or '')] of <lane>'s runner: the lists asked (its Queue, Waiting for the maintainer) and
+    its pending files (the tools': their queue, dev/queue/tools/; the others': the inbox)."""
     if lane == "tools":
-        text, inbox = groom.text_of("tools"), TOOLS_INBOX
+        text = tools_work()
+        lists = [at for at in lists if at != "queue"]    # the tools' Queue is the folder
+        pending = [(queuedir.title_of(t), t, queuedir.path_of("tools", n)) for n, t in queuedir.items("tools")]
     else:
         shown = subprocess.run(["git", "-C", paths.work("dev"), "show", "HEAD:WORK.md"], capture_output=True, text=True)
-        text, inbox = shown.stdout, INBOX
+        text, pending = shown.stdout, []
+        for path in sorted(glob.glob(os.path.join(INBOX, "*.item"))):
+            with open(path) as f:
+                body = f.read()
+            m = re.match(r"\s*\*\*(.+?)\*\*", " ".join(body.split()))
+            pending.append((m.group(1) if m else "", body, path))
     found = []
     for at in lists:
         if queuefile.MARK[at] in text:
             found += [(queuefile.readable(b), "\n".join(b), "") for b in queuefile.read(text, at)[2]]
-    for path in sorted(glob.glob(os.path.join(inbox, "*.item"))):
-        with open(path) as f:
-            body = f.read()
-        m = re.match(r"\s*\*\*(.+?)\*\*", " ".join(body.split()))
-        found.append((m.group(1) if m else "", body, path))
-    return found
+    return found + pending
 
 
 def waiting_titles(lane):
@@ -228,25 +241,27 @@ def still_queued(page, titles):
 def put(lane, text):
     """<text> queued in <lane>'s queue: '' when it went in, else why not."""
     name = "docs-sweep"
-    if lane == "tools":                                # the tools runner puts it in work.md at its next pass
-        records.write_new(TOOLS_INBOX, f"99-{name}", ".item", text)
-        return ""
     os.makedirs(paths.SESSIONS, exist_ok=True)
     path = os.path.join(paths.SESSIONS, name + ".item")
     with open(path, "w") as f:
         f.write(text)
-    r = subprocess.run([sys.executable, QUEUE_ADD, name, path, "--force"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, QUEUE_ADD, name, path, "--force", *(["--lane", "tools"] if lane == "tools" else [])],
+                       capture_output=True, text=True)
     return "" if r.returncode == 0 else (r.stderr.strip().splitlines() or [f"queue-add.py exit {r.returncode}"])[-1]
 
 
 def retire(lane, old):
-    """The waiting sweep item <old> goes out, the new one holds it: its inbox file deleted, or a removal file (its
-    title without the final period) in the lane's inbox. Returns what undoes it."""
+    """The waiting sweep item <old> goes out, the new one holds it: its file deleted (the tools': on the `queue` branch
+    too), or a removal file (its title without the final period) in the inbox. Returns what undoes it."""
+    if lane == "tools":
+        name = os.path.basename(old["path"])[:-5]
+        queuedir.remove("tools", name)
+        queuedir.save(f"dropped: {old['title']}")
+        return lambda: (queuedir.add("tools", name, old["text"]), queuedir.save(f"added: {old['title']}"))
     if old["path"]:
         os.remove(old["path"])
         return lambda: open(old["path"], "w").write(old["text"])
-    path = records.write_new(TOOLS_INBOX if lane == "tools" else INBOX, "remove-docs-sweep", ".txt",
-                             old["title"].rstrip(".") + "\n")
+    path = records.write_new(INBOX, "remove-docs-sweep", ".txt", old["title"].rstrip(".") + "\n")
     return lambda: os.remove(path)
 
 

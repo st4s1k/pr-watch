@@ -75,6 +75,8 @@ Layout:
   `.test-later`, `gate-override`) and the marks and caches (`.shipped`, `.tested-tag`, `.changed-since`, `.night-ran`, `.watchdog-*`, `.progress-*`, `.tsc-updated`, `flow.json` (the flow watch's open signals),
   `.restart-<tmux session>`, `.tools-idle`, `.queue-base`, `.gate-claims.json`, `.gate-ask`, …).
 - `sessions/`, `inbox/`, `parked/`: each session's answer and logs, new queue items, parked items (not in git).
+- `queue/`: the queue's item files, one file per item, `queue/<lane>/<name>.item` (finished ones in `queue/done/<lane>/`):
+  the worktree of the branch `queue`, ignored by main (`runner/queuedir.py`); the tools lane has its folder, the others follow.
 - `pictures/`: screenshots and mockups (shoot, mock, page-shots, panel-states, side-by-side), `chrome.py`, the
   headless Chrome of mock and side-by-side, `neutral.py` and `neutral-words.txt`, the neutral names side-by-side
   draws its mockup with (PR Watch's tracked files keep no real names: ticket keys, repos, teammates, the company,
@@ -255,8 +257,11 @@ Layout:
   a day and only online, it updates tsc to TypeScript's latest release (never mid-check; `state/.tsc-updated`); a
   failed type check names the TypeScript version; `preview.txt` shows it as text (`node
   preview.mjs <json> <columns>`, which draws it through `claude plugin test`). Spec: `specs/devboard.md`.
-- `runner/queue-add.py <name> <item file>`: puts a new item in the inbox at the place the queue rule gives it, counted on the
-  queue the runner sees at its next look (`--dry-run` prints the place only). An item file the runner's apply cannot
+- `runner/queue-add.py <name> <item file> [--lane app|bugs|tools|tests]`: puts a new item in its queue at the place the
+  queue rule gives it (`--dry-run` prints the place only). `--lane tools`: a file in `dev/queue/tools/`, committed and pushed
+  on the `queue` branch at once (the size tag needed, `Queued:` written, an item with the same title refused as "already
+  queued"); another lane than the four is refused (exit 2). The app's lanes still use the inbox until part 3: there the
+  place is counted on the queue the runner sees at its next look. An item file the runner's apply cannot
   read (a number before its bold title, no bold title first) is refused with why; a "- " before its bold title, as a
   queue line begins, is dropped. A bold title ends at a `**` that follows no space, as in Markdown, so a title may hold
   "- **" (the runners and the board read it the same: `queuefile.BOLD`, `reader/text.ts` BOLD).
@@ -535,14 +540,17 @@ The maintainer: "I hoped it would be automated", then a third runner, "tool runn
 (`runner/tools-runner.sh loop`, LANE=tools, run by node: `runner/ts/toolsloop.ts`; `run-queue.sh start` starts it,
 `stop-tools` or `stop` ends it after its item) builds work.md's queue one item at a time. The tools are the pr-watch
 repo's `dev/` (2026-10-13: "I want to be able to continue development from any github host or machine, so
-pr-watch-tools has to become part of the repo"), and their queue is `dev/work.md` on main as GitHub has it
-(origin/main): an item lands on main and is pushed, from any Mac. Each pass: the clone takes main when nothing is in
-the way (below); the same waits as the others (STOP-tools, Pause, the health check, the usage gate); the tools' inbox
-(`inbox/tools/`: `<NN>-<name>.item` and `remove-<name>.txt`, as the feature runner's; a groom's drops and a
-doctor's items come this way, and so can yours) put in work.md and work.md put in order (`groomTools`, inbox.ts's
-apply; an item written as a bullet, "- **title** …", is numbered first), in a worktree at main, pushed to main alone,
-its inbox files moved to `done/` once there; then the first item, or a Queue line it cannot read said in queue.log
-(never "empty"; 2026-10-08: six items written as bullets waited six hours): a fresh worktree of the repo at main,
+pr-watch-tools has to become part of the repo"), and their queue is the folder `dev/queue/tools/`, one `<name>.item`
+file per item (the maintainer, 2026-10-21: "queue as a folder, ok"), the worktree of the branch `queue` (no shared
+history with main, ignored by main; `runner/queuedir.py ensure` makes it, `setup.sh` and `run-queue.sh start` call it):
+adding an item commits and pushes on `queue` only, so main never moves; an item lands on main and is pushed, from any
+Mac. At its first start after the switch the queue moves out of work.md once (`runner/queue-migrate.py tools`: work.md's
+Queue and the tools' inbox become files, counts in queue.log; then `tools-work.py unqueue` takes the Queue out of work.md,
+pushed to main alone). Each pass: the clone takes main when nothing is in the way (below); the same waits as the others
+(STOP-tools, Pause, the health check, the usage gate); the files added since the last look (hand-written ones are
+committed first) start the groom; then the first file by the queue rule (`runner/ts/queuedir.ts`, the board's
+`reader/order.ts`: pinned first, the 3-day jump, then S S S M M L from the lane's turn), or a file it cannot read said in
+queue.log (never "empty"; 2026-10-08: six items written as bullets waited six hours): a fresh worktree of the repo at main,
 `../pr-watch-work/tools`, on branch `tools/<slug>` (the board's types copied in), one build session in its `dev/`
 (`runner/prompt-tools.md`, the tools lane's settings) that commits ONE commit and ends `READY` or `PARKED`; then the
 runner's own check (`devboard/check.sh --no-update`, a clean worktree, rebased on a main that moved; a rebase whose only
@@ -551,7 +559,12 @@ clash is the board's "version" line takes main's version and bumps it as the ite
 runner/charter.md or pr-watch's own files outside `dev/` gets no new check), one fix session when it fails; then under
 the land lock the item under work.md's Done with its commit and the commit's paragraph (`runner/tools-work.py`), both
 pushed to main under the ship lock every runner pushes with (a main that moved meanwhile: the Done line taken back,
-rebased, checked again unless only words; GitHub not reachable: the push waits, as the others'), the worktree and branch
+rebased, checked again unless only words; GitHub not reachable: the push waits, as the others'), then its file moves to
+`dev/queue/done/tools/` with "Done: <sha>" (one `queue` commit, "done: <title> (<sha>)"); an item built in parts keeps its
+file with the new words the build wrote to `state/items/tools-<slug>.item` ("part: <title>"). Parked: the item's text goes
+under work.md's Waiting (pushed), then its file is deleted ("parked: <title>"). A queue save that fails is said in
+queue.log, never a stop; the item is picked again. The build session reads its item's text from the file
+(`<tools>/queue/tools/<name>.item`, named in its RUNNER NOTE) and never edits `dev/queue/`. The worktree and branch
 gone. A change only under `dev/` makes no release: the tools runner never cuts one, and the feature and bug runners
 replay their items over it.
 Then the clone (the live folder the runners run from) takes main by a fast-forward, never over its own commits
@@ -601,12 +614,12 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   <title> goes next", said once). An item of PR Watch's WORK.md with no `Queued:` line gets one at the sort, the
   time its title first came into the file in git (`runner/gitstamp.py`; the maintainer, 2026-10-21: "Items already
   queued get their stamp once, from git"; "  groomed: stamped from git: <title>", the commit's "Queued stamps from
-  git: N"). The board and /progress read the same order from the item files of `dev/queue/<lane>/` once a lane has them (the lists until then; part 2 of "The queue is a folder of item files" makes the folders): `devboard/hooks/reader/order.ts`, groom.py's same order (`test_order_parity.py` checks both). A runner that starts an item moves its list's turn on (`groom.py turn`). At every apply (each pass of each runner's loop) the runner puts its
+  git: N"). The board and /progress read the same order from the item files of `dev/queue/<lane>/` once a lane has them (the lists until then; the tools lane has its folder since part 2 of "The queue is a folder of item files", the other lanes get theirs in part 3): `devboard/hooks/reader/order.ts`, groom.py's same order (`test_order_parity.py` checks both). A runner that starts an item moves its list's turn on (`groom.py turn`). At every apply (each pass of each runner's loop) the runner puts its
   list in that order in the same commit as the inbox's items ("WORK.md: queued …; groomed: N moved by the queue
   rule"), each move a queue.log line ("  groomed: 7 → 3 <title>", then "  groomed: turn M, 4 moved"); an item written as a bullet ("- **title** …") is
   numbered first ("  groomed: numbered (it was a bullet): <title>"); the tools runner does the tools' own work.md
-  (with its inbox, `inbox/tools/`, in a worktree at main, pushed alone). `queue-add.py` places a new item by the
-  same order. Each time a pass adds an item (the maintainer, 2026-10-19: "groom the queues every time a new item is
+  (its queue is the folder `dev/queue/tools/`: nothing to apply, the runner takes the first file by the same order).
+  `queue-add.py` places a new item by the same order. Each time a pass adds an item (the maintainer, 2026-10-19: "groom the queues every time a new item is
   added, build and bugs go together, tools are another thing, groom it only when a tool item is added to the queue"),
   one short `groom` session starts, once the change is on main. Two scopes: the Queue, the Bugs and Waiting for the
   maintainer (the feature and bug runners share one session at a time) and the tools' queue (the tools runner's own).
@@ -616,11 +629,12 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   held lock keeps the wants for the holder or the next pass, and so does a session cut by the usage limit or the network. A removal or a reorder adds nothing, and a groom's own
   drops start no groom. The session reads the new items first and checks every item against DECISIONS.md and the
   newest decisions (the tools': README.md and specs/), and each new item against the others. It drops only what it
-  proves shipped or duplicated (`groom.py drop`: through each runner's inbox, the tools' `inbox/tools/` too), and
+  proves shipped or duplicated (`groom.py drop`: through each runner's inbox; the tools': its file deleted on the `queue`
+  branch), and
   asks you about the rest, a decision against it, two items to merge, or an item whose code a queued spec's later step
   rewrites anyway, never dropped (`groom.py ask`). It also carries out three rules itself (2026-10-20, the
   maintainer: "make sure what we did now with the queue becomes part of the grooming session"), with a removal file
-  and `queue-add.py <name> <file> --force` (the tools': `inbox/tools/`), the merged item keeping every part's facts and
+  and `queue-add.py <name> <file> --force` (the tools': `--lane tools`, each part dropped with `groom.py drop tools`), the merged item keeping every part's facts and
   every maintainer line, the only place it changes an item's words: two or more S · docs items fold into one docs
   item; two or more small refactor items ("Move-out:", S or M) fold into an open wave of at most 6 parts, or a new
   wave (L and XL stay alone); a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved, the
@@ -641,8 +655,9 @@ READY (`runner/ts/appcloud.ts`); the usage gate does not hold a cloud build, in 
   S · docs, M over 4 pages), a bullet per page with its drifts ("It still says <old>; it is <new> since vX.Y.Z") and
   every picture of that page listed for re-shooting at its size with the README-pictures tooling, never by hand.
   When a sweep item of that lane still waits (its queue or inbox), the new pages fold into it: a removal file for the
-  waiting one (its inbox file deleted when not applied yet) and one new item holding both. PR Watch's pages go through `queue-add.py`, the tools'
-  (`dev/`) through `inbox/tools/`; a page a waiting sweep item names (its queue, its inbox, Waiting for the
+  waiting one (its inbox file deleted when not applied yet; the tools': its file deleted) and one new item holding both.
+  PR Watch's pages go through `queue-add.py`, the tools' (`dev/`) through `queue-add.py --lane tools`; a page a waiting
+  sweep item names (its queue, its inbox, Waiting for the
   maintainer) is left. One queue.log line ("docs sweep: 2
   queued: README.md, …", "nothing drifted"), `state/docsweep.json`, and the dev board's Waiting on the side ("Docs
   2 queued · last 07:10").

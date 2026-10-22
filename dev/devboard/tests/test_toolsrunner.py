@@ -274,7 +274,7 @@ class ToolsHome(Home):
         self.t = os.path.join(self.repo, "dev")
         self.wt = os.path.join(self.home, "Workspace", "pr-watch-work", "tools")
         shutil.copytree(made, self.t, ignore=shutil.ignore_patterns(".git"))
-        write(os.path.join(self.t, ".gitignore"), "state/\nsessions/\ninbox/\n")
+        write(os.path.join(self.t, ".gitignore"), "state/\nsessions/\ninbox/\n/queue/\n")
         write(os.path.join(self.repo, "WORK.md"), "# pr-watch\n")                     # pr-watch's own file
         git(self.repo, "init", "-q", "-b", "main")
         git(self.repo, "add", "-A")
@@ -294,6 +294,21 @@ class ToolsHome(Home):
 
     def main_work(self):
         return git(self.origin, "show", "main:dev/work.md")
+
+    def queued(self, lane="tools"):
+        """The item files in the queue folder (dev/queue/<lane>/), by name."""
+        folder = os.path.join(self.t, "queue", lane)
+        return sorted(os.listdir(folder)) if os.path.isdir(folder) else []
+
+    def in_queue(self, name, text):
+        """An item file written by hand in the queue folder (made first): the runner commits it and takes it."""
+        subprocess.run(["/usr/bin/python3", os.path.join(self.t, "runner", "queuedir.py"), "ensure"], env=self.env, check=True,
+                       capture_output=True)
+        write(os.path.join(self.t, "queue", "tools", name), text)
+
+    def done_file(self, name):
+        with open(os.path.join(self.t, "queue", "done", "tools", name)) as f:
+            return f.read()
 
     def main_log(self, n, ref="main"):
         return git(self.origin, "log", "--format=%s", f"-{n}", ref).splitlines()
@@ -325,12 +340,15 @@ class Built(Loop):
         self.plan("build devboard/x.ts")
         self.loop()
         built = self.short("main~1")
-        self.assertEqual(self.main_log(3), [f"work.md: First item. done ({built})", "The item", "start"])   # on GitHub
+        self.assertEqual(self.main_log(3), [f"work.md: First item. done ({built})", "The item",
+                                            "work.md: the Queue moved to dev/queue/tools/"])                  # on GitHub
         self.assertEqual(git(self.repo, "rev-parse", "main"), git(self.origin, "rev-parse", "main"))   # the clone took it
         work = self.main_work()
-        self.assertNotIn("**First item.**", work.split("## Done")[0])
-        self.assertIn("1. **Second item.**", work)
+        self.assertNotIn("Queue (in order)", work)                                           # the queue is the folder now
         self.assertTrue(work.endswith(f"- **First item.** *(S · feature)* {built}: What it did, in *plain* words."))   # its trailer left out
+        self.assertEqual(self.queued(), ["second-item.item"])                                # the built one moved to done/
+        self.assertTrue(self.done_file("first-item.item").endswith(f"Done: {built}\n"))
+        self.assertEqual(git(self.origin, "log", "-1", "--format=%s", "queue"), f"done: First item. ({built})")
         self.assertFalse(os.path.exists(self.wt))                                           # the worktree and branch gone
         self.assertEqual(git(self.repo, "branch", "--list", "tools/*"), "")
         call = self.calls()[0]
@@ -338,11 +356,12 @@ class Built(Loop):
         prompt = after_charter(call["argv"][1])
         self.assertTrue(prompt.startswith("You are the tools runner's build session"))       # never "a fresh pr-watch" (the
         self.assertIn("on branch tools/first-item", prompt)                                  # feature runner's build reader)
-        self.assertTrue(task(prompt).endswith("Your item: First item."))
+        self.assertIn(f"Your item: First item. Your item's text: {self.t}/queue/tools/first-item.item (read only); to change it",
+                      task(prompt))
         f = self.flight()
         self.assertEqual((f["stage"], f["note"], f["by"], f["item"]), ("done", "the board reloads by itself", "runner", "First item."))
         log = self.log()
-        for line in ("[tools] started: work.md's queue, one item at a time", "[tools] start: First item.",
+        for line in ("[tools] started: the queue folder, one item at a time", "[tools] start: First item.",
                      "[tools]   build session: READY", "[tools]   check passed (ALL BOARD CHECKS PASSED (fake))",
                      f"[tools]   pushed {built} to main"):
             self.assertIn(line, log)
@@ -390,7 +409,8 @@ class Built(Loop):
         self.plan("moves devboard/z.ts notes.md")
         self.loop()
         self.assertIn("[tools]   rebased on main", self.log())
-        self.assertEqual(self.main_log(4), [f"work.md: First item. done ({self.short('main~1')})", "The item", "Main moved", "start"])
+        self.assertEqual(self.main_log(4), [f"work.md: First item. done ({self.short('main~1')})", "The item", "Main moved",
+                                            "work.md: the Queue moved to dev/queue/tools/"])
 
     def test_main_gaining_only_work_md_after_the_check_passed_lands_with_no_new_check(self):
         self.plan("build devboard/x.ts")
@@ -483,7 +503,8 @@ class Parked(Loop):
         self.loop()
         work = self.main_work()
         queue, waiting = work.split("## Waiting for the maintainer")
-        self.assertNotIn("First item", queue.split("## Queue")[1])
+        self.assertEqual(self.queued(), ["second-item.item"])                                # its file left the queue folder
+        self.assertEqual(git(self.origin, "log", "-1", "--format=%s", "queue"), "parked: First item.")
         self.assertIn("## Done", waiting)                                                    # made after the Queue
         self.assertIn("- **First item.** *(S · feature)* Parked by the tools runner on ", waiting)
         self.assertIn("devboard/check.sh failed (tests) after a fix session", " ".join(waiting.split()))
@@ -522,54 +543,57 @@ class Pass(Loop):
         self.loop()
         self.assertRegex(self.log(), r"\[tools\] started: .*\n.*\[tools\] stopped \(STOP-tools file\)\n$")
 
-    def test_the_first_item_is_read_from_mains_work_md_a_wrapped_title_whole(self):
-        self.pushed({"work.md": "## Queue (in order)\n\n1. **A title that runs\n   onto its next line.** *(S · bug)* x\n"}, "edit")
+    def test_the_first_item_is_read_from_the_queue_folder_a_wrapped_title_whole(self):
+        self.in_queue("wrapped.item", "**A title that runs\n   onto its next line.** *(S · bug)* x\n")
         self.plan("park not now")
         self.loop()
         self.assertIn("[tools] start: A title that runs onto its next line.\n", self.log())
 
-    def test_the_queue_is_mains_on_github_never_a_commit_only_the_clone_has(self):
-        write(os.path.join(self.t, "work.md"), "## Queue (in order)\n\n1. **Not pushed.** *(S · bug)* x\n")
-        git(self.repo, "commit", "-qam", "not pushed")
+    def test_the_queue_is_one_file_per_item_in_the_queue_rules_order_not_work_mds_list(self):
+        self.in_queue("big.item", "**Big.** *(M · feature)* x\nConfirmed: the maintainer, 2026-10-22: \"yes\".\n")
+        self.in_queue("small.item", "**Small.** *(S · bug)* x\n")
         self.plan("park not now")
         self.loop()
-        self.assertIn("[tools] start: First item.\n", self.log())
-        self.assertNotIn("Not pushed", self.log())
+        self.assertIn("[tools] start: Small.\n", self.log())                                 # S first, whatever the file names
+        self.assertNotIn("First item", self.log())                                           # work.md's own Queue is not read
+        self.assertNotIn("the Queue moved", self.log())                                      # a folder with files: not moved again
 
-    def test_work_md_is_groomed_and_pushed_before_its_first_item_is_built(self):
-        self.pushed({"work.md": "## Queue (in order)\n\n1. **Big.** *(M · feature)* x\n2. **Small.** *(S · bug)* x\n"}, "unsorted")
+    def test_a_file_written_by_hand_is_committed_on_the_queue_branch_and_built(self):
+        self.in_queue("by-hand.item", "**By hand.** *(S · bug)* x\n")
         self.plan("park not now")
         self.loop()
-        self.assertEqual(self.main_log(2), ["work.md: parked Small.", "work.md: groomed: 1 moved by the queue rule"])
-        self.assertIn("[tools]   groomed: 2 → 1 Small.", self.log())
-        self.assertIn("[tools] start: Small.", self.log())
+        self.assertIn("[tools] start: By hand.\n", self.log())
+        self.assertIn("queue: added by hand: by-hand.item", git(self.origin, "log", "--format=%s", "queue"))
+        self.assertEqual(git(self.origin, "log", "-1", "--format=%s", "queue"), "parked: By hand.")
 
-    def test_the_tools_inbox_is_put_in_work_md_pushed_and_its_file_done(self):
+    def test_work_mds_queue_and_the_tools_inbox_move_into_the_folder_once_at_the_start_main_gets_one_commit(self):
         write(os.path.join(self.t, "inbox", "tools", "01-new.item"), "**New one.** *(S · bug)* From the inbox.\n")
+        write(os.path.join(self.t, "inbox", "tools", "remove-second.txt"), "Second item\n")
         self.plan("park not now")
         self.loop()
-        self.assertEqual(self.main_log(2)[1], "work.md: queued New one.")
-        self.assertIn("[tools] start: New one.", self.log())                                  # S · bug: first by the rule
-        self.assertEqual(os.listdir(os.path.join(self.t, "inbox", "tools", "done")), ["01-new.item"])
+        self.assertIn("[tools] the tools' queue moved from work.md to dev/queue/tools/\n", self.log())
+        self.assertEqual(self.main_log(2)[1], "work.md: the Queue moved to dev/queue/tools/")
+        self.assertNotIn("Queue (in order)", self.main_work())
+        self.assertIn("[tools] start: New one.\n", self.log())                                # S · bug: first by the rule
+        self.assertEqual(self.queued(), ["first-item.item"])                                  # New one. parked, Second removed
+        self.assertEqual(sorted(os.listdir(os.path.join(self.t, "inbox", "tools", "done"))), ["01-new.item", "remove-second.txt"])
 
-    def test_a_queue_of_two_bullet_items_is_numbered_by_the_groom_and_its_first_one_built(self):
+    def test_a_queue_of_two_bullet_items_is_moved_as_two_files_and_its_first_one_built(self):
         self.pushed({"work.md": "## Queue (in order)\n\n- **First bullet.** *(S · bug)* x\n  more.\n"
                                 "- **Second bullet.** *(S · bug)* y\n\n## Done\n"}, "bullets")
         self.plan("park not now")
         self.loop()
-        self.assertIn("[tools]   groomed: numbered (it was a bullet): First bullet.\n", self.log())
-        self.assertIn("[tools]   groomed: numbered (it was a bullet): Second bullet.\n", self.log())
-        self.assertIn("## Queue (in order)\n\n1. **First bullet.** *(S · bug)* x\n   more.\n2. **Second bullet.** *(S · bug)* y\n",
-                      git(self.origin, "show", "main~1:dev/work.md"))                     # the groom's commit
+        self.assertIn("[tools] the tools' queue moved from work.md to dev/queue/tools/\n", self.log())
         self.assertIn("[tools] start: First bullet.\n", self.log())
+        self.assertEqual(self.queued(), ["second-bullet.item"])
         self.assertNotIn("is empty", self.log())
 
-    def test_a_queue_line_it_cannot_read_is_said_never_empty(self):
-        self.pushed({"work.md": "## Queue (in order)\n\n**No number.** *(S · bug)* x\n\n## Done\n"}, "unreadable")
+    def test_a_file_it_cannot_read_is_said_never_empty(self):
+        self.in_queue("unreadable.item", "**No number.** *(S · bug)* x\n**Never closes *(S · bug)* y\n")
+        self.in_queue("broken.item", "**No end *(S · bug)* x\n")
         self.loop(GATE_STOP=self.env["STOP_FILE"])
-        self.assertIn("[tools] the tools' queue has a line it cannot read as an item (one begins \"1. **<title>**\"): "
-                      "**No number.** *(S · bug)* x\n", self.log())
-        self.assertIn("[tools] the tools' queue holds no item it can read: waiting for one\n", self.log())
+        self.assertIn("[tools] the tools' queue has a file it cannot read as an item (its first line begins \"**<title>**\"): "
+                      "broken.item\n", self.log())
         self.assertNotIn("is empty", self.log())
 
     def test_an_empty_queue_waits_said_once(self):
@@ -617,10 +641,47 @@ class Work(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertRegex(text, r"## Queue \(in order\)\n\n1\. \*\*First item\.\*\*[^#]*\n\n## Waiting for the maintainer\n\n- \*\*Second item\.\*\* "
                                r"\*\(M · feature\)\* Parked by the tools runner on [0-9-]+ [0-9:]+: a clash\. Nothing was committed\.\s+"
-                               r"Back\s+into the Queue by hand once settled\. The item: Text\.\n\n## Done")
+                               r"Back\s+into the queue \(runner/queue-add\.py --lane tools\) once settled\. The item: Text\.\n\n## Done")
         rc, again = self.run_tool("park", "First item.", "no answer", "tools/first-item", text=text)
         self.assertEqual(again.count("Parked by the tools runner"), 2)
         self.assertIn("## Queue (in order)\n\n## Waiting", again)
+
+    def test_unqueue_takes_the_queue_section_out_whole_and_keeps_the_other_sections(self):
+        rc, text = self.run_tool("unqueue")
+        self.assertEqual(rc, 0)
+        self.assertNotIn("Queue (in order)", text)
+        self.assertNotIn("Second item", text)
+        self.assertIn("## Done\n", text)
+        self.assertEqual(self.run_tool("unqueue", text=text)[1], text)                # again: nothing left to take
+
+    def test_done_with_no_queue_at_all_writes_its_done_line_and_succeeds_the_queue_being_a_folder(self):
+        _, bare = self.run_tool("unqueue")
+        rc, text = self.run_tool("done", "First item.", "abc1234", "It works now.", text=bare)
+        self.assertEqual(rc, 0)
+        self.assertTrue(text.rstrip().endswith("- **First item.** abc1234: It works now."), text)
+
+    def test_done_takes_the_title_and_tag_from_the_items_file_when_the_queue_has_no_such_item(self):
+        _, bare = self.run_tool("unqueue")
+        with tempfile.TemporaryDirectory() as d:
+            item = os.path.join(d, "x.item")
+            write(item, "**A `quoted` title.** *(M · feature)* Its words.\n")
+            rc, text = self.run_tool("done", "A quoted title", "abc1234", "Built.", item, text=bare)
+        self.assertEqual(rc, 0)
+        self.assertTrue(text.rstrip().endswith("- **A `quoted` title.** *(M · feature)* abc1234: Built."), text)
+
+    def test_park_takes_the_items_words_from_its_file_when_no_queue_item_has_the_title(self):
+        _, bare = self.run_tool("unqueue")
+        with tempfile.TemporaryDirectory() as d:
+            item = os.path.join(d, "x.item")
+            write(item, "**A queued file.** *(M · feature)* Its words.\n   More words.\n   Queued: 2026-10-22 10:00\n")
+            rc, text = self.run_tool("park", "A queued file.", "a clash", "tools/a-queued-file", item, text=bare)
+        self.assertEqual(rc, 0)
+        self.assertRegex(" ".join(text.split()), r"## Waiting for the maintainer - \*\*A queued file\.\*\* \*\(M · feature\)\* Parked by the "
+                                                 r"tools runner on [0-9-]+ [0-9:]+: a clash\. Its branch: tools/a-queued-file .* The item: Its words\. "
+                                                 r"More words\. Queued: 2026-10-22 10:00")
+        rc, nothing = self.run_tool("park", "Not anywhere", "why", "none", "/no/such/file", text=bare)
+        self.assertEqual((rc, nothing), (1, bare))                                    # no title, no file: nothing written
+        self.assertLess(text.index("## Waiting for the maintainer"), text.index("## Done"))   # no Queue to follow: before Done
 
     def said(self, how, text):
         return subprocess.run([sys.executable, WORK_TOOL, how, "-"], input=text, capture_output=True, text=True).stdout

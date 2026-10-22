@@ -1,0 +1,32 @@
+// A lane's queue as a folder of item files (dev/queue/<lane>/, runner/queuedir.py): which file goes first, which one
+// the runner cannot read, which are new. The order is the board's (reader/order.ts), the same code for the runner's pick
+// and the board's list. Pure: the world reads the files.
+import { inboxItem } from '../../devboard/hooks/reader/items.ts'
+import { order } from '../../devboard/hooks/reader/order.ts'
+import { BOLD } from '../../devboard/hooks/reader/text.ts'
+
+export type ItemFile = { name: string; text: string }   // a file's name and its text
+export type First = { name: string; title: string; text: string }
+
+const words = (text: string) => text.split(/\s+/).filter(Boolean).join(' ')
+
+// An item file's bold title as written (its full stop and marks kept, one that runs onto its next line read whole), the
+// title the runner names the item by and the commits carry; '' when it never closes
+export const titleOf = (text: string) =>
+  new RegExp('^' + BOLD).exec(words(text).replace(/^(- |\d+\. )/, ''))?.[1] ?? ''
+
+// The first file by the queue rule (<turn>: the lane's saved slot of the six, <now> for the 3-day jump), with its title
+// and its whole text on one line (what the runner counts its builds by); a file it cannot read is passed over; null
+// when no file can be read
+export function firstOf(files: ItemFile[], turn: number, now: Date): First | null {
+  const readable = files.filter((f) => inboxItem(f.text))
+  const [at] = order(readable.map((f) => f.text.split('\n')), turn, now)
+  const file = at === undefined ? undefined : readable[at]
+  return file ? { name: file.name, title: titleOf(file.text), text: words(file.text) } : null
+}
+
+// The name of the first file whose bold title never closes (the runner cannot read it); '' when each reads
+export const unreadable = (files: ItemFile[]) => files.find((f) => !inboxItem(f.text))?.name ?? ''
+
+// The files not in <seen>: the items added since the last look
+export const added = (files: ItemFile[], seen: string[]) => files.filter((f) => !seen.includes(f.name))

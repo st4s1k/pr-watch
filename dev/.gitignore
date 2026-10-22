@@ -6,6 +6,9 @@ sessions/
 inbox/
 parked/
 
+# The queue's item files: the worktree of the branch `queue`, never in main (runner/queuedir.py)
+/queue/
+
 # This Mac's real names, for the mockups' neutral words (pictures/neutral.py)
 pictures/neutral-words.local.txt
 

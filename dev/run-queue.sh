@@ -90,4 +90,5 @@ T=$(cd "$(dirname "$0")" && pwd)    # the tools root: the runner in runner/ts/, 
 # 2026-10-07). Updated by hand: npx @puppeteer/browsers install chrome-headless-shell@stable (see its wrapper).
 [ -x "$HOME/.cache/chrome-headless-shell/current" ] && export CHROME="$HOME/.cache/chrome-headless-shell/current"
 [ $# = 0 ] && { sed -n '2,24p' "$0"; exit 2; }   # what it does: the lines above
+case "$1" in start|boot) /usr/bin/python3 "$T/runner/queuedir.py" ensure >/dev/null 2>&1 || true ;; esac   # the queue folder is there before the runners read it
 run_node "$@"

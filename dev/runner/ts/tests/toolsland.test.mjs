@@ -24,7 +24,7 @@ test('it passes: its Done line on it, both pushed under the land lock and the sh
   await land(w, ITEM, BRANCH)
   assert.deepEqual(w.steps, [`checkout ${BRANCH}`, 'check', 'hold',
     `tools-work done · ${ITEM} · wthead0 · What it did, in *plain* words.`, `commit work.md: ${ITEM} done (wthead0)`,
-    'hold ship', 'push', 'let go ship', `drop tree ${BRANCH}`, 'take main', 'let go'])
+    'hold ship', 'push', 'let go ship', `queue done ${ITEM} wthead0`, `drop tree ${BRANCH}`, 'take main', 'let go'])
   assert.deepEqual(w.flights, ["check --note the runner's own check", 'merge --note onto main, pushed',
     'done --note the board reloads by itself'])
   assert.deepEqual(w.said, ['  check passed (ALL BOARD CHECKS PASSED (fake))', '  pushed wthead0 to main'])
@@ -340,4 +340,52 @@ test('a tell that did not go is tried again at the next pass', () => {
   settleLive(w)
   settleLive(w)
   assert.equal(w.told.length, 2)
+})
+
+test('the queue folder: a landed item\'s file goes to done; a part built (a new text in its part file) replaces the file', async () => {
+  const done = toolsKit()
+  await land(done, ITEM, BRANCH)
+  assert.ok(done.steps.includes(`queue done ${ITEM} wthead0`))
+  const part = toolsKit()
+  part.part = `**${ITEM}** *(S · bug)* Part 1 built.`
+  await land(part, ITEM, BRANCH)
+  assert.ok(part.steps.includes(`queue part ${ITEM} /t/state/items/tools-x.item`))
+  assert.ok(!part.steps.some((s) => s.startsWith('queue done')))
+  assert.equal(part.part, '')                       // the part file is gone once used
+})
+
+test('the Done line takes the item\'s title and tag from its file in the queue folder', async () => {
+  const w = toolsKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.steps.includes(`tools-work done · ${ITEM} · wthead0 · What it did, in *plain* words. · /t/queue/tools/first-item.item`),
+    w.steps.join(' / '))
+})
+
+test('a queue folder that does not take the change is said, the landing goes on', async () => {
+  const w = toolsKit()
+  w.queueSaves = false
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.said.includes(`  the queue folder did not take "${ITEM}" (see queue.log): it stays queued`))
+  assert.ok(w.steps.includes('take main'))
+})
+
+test('a parked item: its file goes to Waiting with it, and leaves the queue folder once the park is on main', async () => {
+  const w = toolsKit()
+  w.itemFile = '/t/queue/tools/first-item.item'
+  w.checks = [false]
+  w.sessions = [{ result: 'PARKED not now' }]
+  await land(w, ITEM, BRANCH)
+  const park = w.steps.findIndex((s) => s.startsWith('tools-work park'))
+  assert.ok(w.steps[park].endsWith(` · ${BRANCH} · /t/queue/tools/first-item.item`), w.steps[park])
+  assert.equal(w.steps[w.steps.indexOf('push', park) + 2], `queue parked ${ITEM}`)   // after the push and the lock let go
+})
+
+test('a park with no file in the queue folder (an old item): the text comes from work.md, nothing to remove', async () => {
+  const w = toolsKit()
+  w.checks = [false]
+  w.sessions = [{ result: 'PARKED not now' }]
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.steps.some((s) => s.endsWith(` · ${BRANCH}`)))
+  assert.ok(!w.steps.some((s) => s.startsWith('queue parked')))
 })

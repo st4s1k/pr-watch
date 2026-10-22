@@ -20,15 +20,17 @@ WORK.md with none gets it from git at the sort: runner/gitstamp.py).
                                             "stamped from git: <title>"; a line "turn <S|M|L>" (the next turn) for
                                             each list that moved, and "waited 3 days: <title> goes next" once for
                                             each item that crossed 3 days
-  groom.py turn <file> <queue|bugs> <title> a runner started that item: its list's turn moves on past it (not for
-                                            a pinned or 3-day item)
+  groom.py turn <file|folder> <queue|bugs> <title>   a runner started that item: its list's turn moves on past it (not
+                                            for a pinned or 3-day item); a folder (dev/queue/tools): its .item files
+                                            are the list, its name the turn's key
   groom.py begin <queues|tools>             a groom session starts (after an item is added): that scope's part of
                                             state/groom.json afresh, the other scope's kept. queues: queue, bugs and
                                             waiting; tools: tools
   groom.py drop <list> <title start> <why>  that session drops an item it proved shipped or duplicated: queue, bugs
-                                            and waiting (PR Watch's WORK.md) and tools (dev/work.md) through the
-                                            runners' inboxes, a remove-groom-*.txt the runner applies at its next
-                                            look (a name taken gets a number; the tools': inbox/tools/)
+                                            and waiting (PR Watch's WORK.md) through the runners' inboxes, a
+                                            remove-groom-*.txt the runner applies at its next look (a name taken
+                                            gets a number); tools: its file in dev/queue/tools/ deleted and the
+                                            deletion committed on the `queue` branch
   groom.py ask <list> <title start> <why>   one it could not prove: a question for the maintainer, on the dev board
   groom.py summary <queues|tools>           what that scope's session did, in one line for queue.log
 
@@ -46,11 +48,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gitstamp  # noqa: E402
 import paths  # noqa: E402
+import queuedir  # noqa: E402
 import queuefile  # noqa: E402
 import records  # noqa: E402
 
 RECORD = paths.state("groom.json")
-WORK_MD = os.path.join(paths.ROOT, "work.md")
 REPO = paths.REPO
 LISTS = ("queue", "bugs", "waiting", "tools")
 SCOPES = {"queues": ("queue", "bugs", "waiting"), "tools": ("tools",)}   # the lists one groom session looks at
@@ -63,8 +65,7 @@ JUMP = datetime.timedelta(hours=72)                     # an item queued longer 
 PIN = re.compile(r"Pinned:\s*(\w*)")
 AFTER = re.compile(r'Pinned:\s*(?:right\s+)?after\s+["“]([^"”]+)["”]', re.I)
 INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(paths.ROOT, "inbox"),
-         "bugs": os.path.join(paths.ROOT, "inbox", "bugs"), "tools": os.path.join(paths.ROOT, "inbox", "tools"),
-         "testfix": os.path.join(paths.ROOT, "inbox", "tests")}
+         "bugs": os.path.join(paths.ROOT, "inbox", "bugs"), "testfix": os.path.join(paths.ROOT, "inbox", "tests")}
 
 
 def rank(text):
@@ -192,9 +193,15 @@ def groomed(items, turn=0, now=None):
 
 
 def turn_key(path, lane):
-    """Whose turn it is in state/queue-turns.json: the tools' work.md and the tests runner's tests-work.md have their
-    own, else the lane's."""
-    return {"work.md": "tools", "tests-work.md": "testfix"}.get(os.path.basename(path), lane)
+    """Whose turn it is in state/queue-turns.json: the tools' queue (its folder, or its work.md) and the tests runner's
+    (its folder, or its tests-work.md) have their own, else the lane's."""
+    return {"work.md": "tools", "tools": "tools", "tests-work.md": "testfix", "tests": "testfix"}.get(
+        os.path.basename(path), lane)
+
+
+def folder_blocks(folder):
+    """The item files of a queue folder as blocks of lines, by file name."""
+    return [text.strip().split("\n") for _, text in queuedir.items_in(folder)]
 
 
 def turns():
@@ -252,11 +259,11 @@ def sort(path, lanes):
 def turn(path, lane, title):
     """The list's turn moved on past <title>, an item a runner started: each item of its size before it took a slot too.
     No change for a pinned or 3-day item, or one not in the list."""
-    blocks = queuefile.read(open(path).read(), lane)[2]
+    blocks = folder_blocks(path) if os.path.isdir(path) else queuefile.read(open(path).read(), lane)[2]
     key, free = turn_key(path, lane), plain(blocks)
     at = turns().get(key, 0)
     turned = laid(blocks, free, at, datetime.datetime.now())[1]
-    k = next((n for n, i in enumerate(turned) if (queuefile.readable(blocks[i]) or "").rstrip(".") == title.rstrip(".")), None)
+    k = next((n for n, i in enumerate(turned) if queuedir.title_of("\n".join(blocks[i])).rstrip(".") == title.rstrip(".")), None)
     if k is not None:
         records.update(TURNS, EMPTY_TURNS, lambda r: r.update({key: (at + k + 1) % len(CYCLE)}))
 
@@ -273,16 +280,15 @@ def save(record):
 
 
 def text_of(lane):
-    """Where <lane> is, on origin/main: the tools' work.md (the file here when git has none), else PR Watch's WORK.md."""
-    if lane == "tools":
-        shown = subprocess.run(["git", "-C", os.path.dirname(WORK_MD), "show", "origin/main:./work.md"], capture_output=True,
-                               text=True)
-        return shown.stdout if shown.returncode == 0 else open(WORK_MD).read()
+    """Where <lane> is, on origin/main: PR Watch's WORK.md (the tools' queue is a folder: queuedir.items)."""
     return subprocess.run(["git", "-C", REPO, "show", "origin/main:WORK.md"], capture_output=True, text=True).stdout
 
 
 def find(lane, start):
     """The full title of the item of <lane> whose title starts so; None when none does."""
+    if lane == "tools":
+        name = queuedir.find("tools", start)
+        return queuedir.title_in("tools", name) if name else None
     text, at = text_of(lane), "queue" if lane == "tools" else lane
     if queuefile.MARK[at] not in text:
         return None
@@ -294,7 +300,12 @@ def drop(lane, start, why):
     title = find(lane, start)
     if not title:
         sys.exit(f"groom.py drop: no item of {lane} starts with {start!r}")
-    removal(INBOX[lane], title)                         # each runner applies it at its next look, the tools' too
+    if lane == "tools":                                 # its file deleted, the deletion on the `queue` branch
+        with queuedir.locked():
+            queuedir.remove("tools", queuedir.find("tools", start))
+            queuedir.save(f"dropped: {title}")
+    else:
+        removal(INBOX[lane], title)                     # each runner applies it at its next look
     note("dropped", lane, title, why)
     print(f"dropped from {lane}: {title}")
 

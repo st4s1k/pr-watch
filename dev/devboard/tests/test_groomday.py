@@ -1,7 +1,7 @@
 """The groom after an add: the part groom <queues|tools> (node runner/ts/cli.mjs) runs what is wanted (runner/ts/groom.ts,
 the real world in groomworld.mjs; the loops run it after an add, runner/ts/buildloop.ts and toolsloop.ts): one groom
 session in ../pr-watch, state/.groomed, its two queue.log lines with what it dropped and asked (runner/groom.py,
-state/groom.json), a tools item it dropped left to the tools runner's inbox (inbox/tools/; nothing committed here); nothing
+state/groom.json), a tools item it dropped has its file in the queue folder (dev/queue/tools/) deleted; nothing
 wanted, no session; the wants taken out, the lock let go. The part itself, on a made-up world:
 runner/ts/tests/groom.test.mjs. Everything in a temp HOME (test_toolsrunner.Home), a fake claude that drops and asks
 through the real groom.py; never the live state/ or work.md.
@@ -10,9 +10,10 @@ through the real groom.py; never the live state/ or work.md.
 """
 import json
 import os
+import subprocess
 import unittest
 
-from test_toolsrunner import Home, git, write
+from test_toolsrunner import ToolsHome, git, write
 
 # The fake claude: its call (cwd, argv) in $CALLS; unless $GROOM is "none", it asks about one of the Queue through
 # groom.py, and with $GROOM "tools" drops the tools' second item; it answers READY groom
@@ -31,7 +32,7 @@ print(json.dumps({"type": "result", "result": "READY groom", "session_id": "s1"}
 SAID = r"(?m)^\d{4}-\d\d-\d\d \d\d:\d\d "              # say's stamp, at a line's start
 
 
-class GroomDay(Home):
+class GroomDay(ToolsHome):
     def setUp(self):
         super().setUp()
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
@@ -74,13 +75,16 @@ class GroomDay(Home):
         with open(os.path.join(self.t, "state", "groom.json")) as f:
             self.assertEqual([d["title"] for d in json.load(f)["asks"]], ["Maybe twice"])
 
-    def test_the_tools_groom_drops_through_their_inbox_and_has_its_own_wants_file(self):
+    def test_the_tools_groom_drops_by_deleting_the_items_file_and_has_its_own_wants_file(self):
+        subprocess.run(["/usr/bin/python3", os.path.join(self.t, "runner", "queuedir.py"), "ensure"], env=self.env, check=True)
+        write(os.path.join(self.t, "queue", "tools", "second-item.item"), "**Second item.** *(M · feature)* Text.\n")
+        write(os.path.join(self.t, "queue", "tools", "kept-item.item"), "**Kept item.** *(M · feature)* Text.\n")
         write(self.wanted, "Queue\tNot this one\n")
         write(self.wanted + "-tools", "tools\tA tool item\n")
         self.groom("tools", GROOM="tools")
         self.assertRegex(self.log(), SAID + r"groom: 1 added to the tools' queue\n")
-        with open(os.path.join(self.t, "inbox", "tools", "remove-groom-second-item.txt")) as f:
-            self.assertEqual(f.read(), "Second item\n")                                 # the tools runner drops it
+        self.assertEqual(os.listdir(os.path.join(self.t, "queue", "tools")), ["kept-item.item"])   # dropped: its file is gone
+        self.assertEqual(git(self.origin, "log", "-1", "--format=%s", "queue"), "dropped: Second item.")
         self.assertEqual(self.read(self.wanted), "Queue\tNot this one\n")             # the queues' wants stay
 
     def test_nothing_wanted_no_session(self):

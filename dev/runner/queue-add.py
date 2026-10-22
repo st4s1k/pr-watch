@@ -1,6 +1,10 @@
 #!/usr/bin/python3
-"""queue-add.py <name> <item file> [--dry-run] [--force] [--lane tests]: puts a new queue item in the inbox at the place the
-queue rule gives it. --lane tests: the tests runner's queue (inbox/tests/, dev/tests-work.md), for a failing test.
+"""queue-add.py <name> <item file> [--dry-run] [--force] [--lane app|bugs|tools|tests]: puts a new queue item in its
+queue at the place the queue rule gives it. --lane tools: the dev tools' queue, a file in dev/queue/tools/ (runner/queuedir.py:
+committed and pushed on the `queue` branch, main never moves), for an item of the runners, the board or the usage code;
+it needs the size tag, gets a Queued: line, and an item with its title already there is refused. --lane tests: the tests
+runner's queue (inbox/tests/, dev/tests-work.md), for a failing test. Another lane is refused (exit 2). The app's
+lanes still use the inbox until the queue folder takes them (work.md: the queue is a folder of item files).
 
 The item file holds the item's text as in WORK.md, no number (bold title first, then "*(<size> · <kind>)*", the
 maintainer's words, Spec: ...); one the runner's apply could not read is refused with why. The place is counted
@@ -8,6 +12,7 @@ on the queue as the runner will see it at its next look: WORK.md of the build in
 the item being built, with the inbox's pending removals and items applied.
 The order is runner/groom.py's, the one the runner keeps the list in (Pinned items, then the rule: by turns over
 size, S S S M M L, from the list's saved turn). A fold by remove+add keeps the oldest part's Queued: line. Writes inbox/<NN>-<name>.item and prints the place and its neighbours."""
+import datetime
 import glob
 import os
 import re
@@ -18,6 +23,7 @@ T = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(T, "runner"))
 import groom  # noqa: E402   the list's order: the runner's and this, one function
 import paths  # noqa: E402
+import queuedir  # noqa: E402
 import queuefile  # noqa: E402
 import stringscrub  # noqa: E402
 DEV = paths.work("dev")
@@ -28,7 +34,7 @@ def title(text):
 
 
 TESTS = "testfix"                                         # the tests runner's lane (--lane tests): tmux, folders, turn
-NOUN = {"bugs": "bugs ", TESTS: "tests "}                  # what the place line says before "place", by lane
+NOUN = {"bugs": "bugs ", TESTS: "tests ", "tools": "tools "}                  # what the place line says before "place", by lane
 TAGS = ("[bugs] ", "[testfix] ")                          # the other lanes' queue.log prefixes the feature runner's leaves out
 
 
@@ -99,16 +105,51 @@ def with_record(name, text):
     return text + f"\nError record: {m.group(1)}."
 
 
+def lane_flag(argv):
+    """(argv without --lane and its value, the lane named or ''): a lane that is none of the four exits 2 naming them."""
+    if "--lane" not in argv:
+        return argv, ""
+    at = argv.index("--lane")
+    lane = argv[at + 1] if at + 1 < len(argv) else ""
+    if lane not in queuedir.LANES:
+        print(f"queue-add.py: --lane {lane!r} is none of {', '.join(queuedir.LANES)}", file=sys.stderr)
+        sys.exit(2)
+    return argv[:at] + argv[at + 2:], lane
+
+
+def add_tools(name, text, dry):
+    """The dev tools' item as a file in dev/queue/tools/: its Queued: line written, its place counted on the files as
+    the runner will read them (the saved turn), committed and pushed on the `queue` branch; the place printed."""
+    if not groom.queued(text):
+        text += f"\nQueued: {datetime.datetime.now():%Y-%m-%d %H:%M}"
+    if not queuedir.ensure():
+        sys.exit("not queued: the queue folder dev/queue is not there (see queue.log)")
+    found = queuedir.items("tools")
+    same = next((n for n, t in found if queuedir.title_of(t).rstrip(".") == title(text).rstrip(".")), None)
+    if same:
+        sys.exit(f"not queued: already queued as {same}.item")
+    turn = groom.turns().get("tools", 0)
+    now_order = groom.order([t.split("\n") for _, t in found], turn)
+    place, items = groom.place([found[i][1].strip() for i in now_order], text, turn)
+    before = title(items[place - 2]) if place > 1 else "(top)"
+    after = title(items[place - 1]) if place <= len(items) else "(end)"
+    print(f"{NOUN['tools']}place {place} of {len(items) + 1}: after {before!r}, before {after!r}")
+    if dry:
+        return
+    with queuedir.locked():
+        got = queuedir.add("tools", name, text)
+        queuedir.save(f"added: {title(text)}")
+    print("wrote", os.path.join("dev", "queue", "tools", got + ".item"))
+
+
 def main():
-    argv = sys.argv[1:]
-    tests = "--lane" in argv and argv[argv.index("--lane"):][1:2] == ["tests"]
-    if "--lane" in argv:                               # the flag and its value are no names
-        at = argv.index("--lane")
-        argv = argv[:at] + argv[at + 2:]
+    argv, lane = lane_flag(sys.argv[1:])
+    tests = lane == "tests"
     args = [a for a in argv if a not in ("--dry-run", "--force")]
     if len(args) != 2:
         sys.exit(__doc__)
-    name, text = args[0], open(args[1]).read().strip()
+    with open(args[1]) as f:
+        name, text = args[0], queuefile.unbulleted(f.read().strip())     # a "- " before the bold title is dropped
     why = queuefile.unreadable(text)                   # read as the runner's apply will read it (2026-10-07)
     if why:
         sys.exit(f"not queued: {why}")
@@ -122,10 +163,12 @@ def main():
     if name.startswith("flaky-") and flakes_parked():
         print("parked: named in flaky.log, not queued, until the in-place writes item and the suite's set-up item are on main")
         return
-    lane = TESTS if tests else queuefile.lane_of(text)
-    inbox = lane_paths(lane)[1]
     if groom.rank(text) is None:
         sys.exit(f"no *(size · kind)* tag in: {text[:80]}")
+    if lane == "tools":
+        return add_tools(name, text, "--dry-run" in sys.argv)
+    lane = TESTS if tests else queuefile.lane_of(text)
+    inbox = lane_paths(lane)[1]
     place, items = groom.place(queue(lane), text, groom.turns().get(lane, 0))   # the list as the runner keeps it, from its turn
     before = title(items[place - 2]) if place > 1 else "(top)"
     after = title(items[place - 1]) if place <= len(items) else "(end)"

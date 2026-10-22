@@ -8,6 +8,7 @@
 #         .noindex), pr-watch-work a link to it (PR_WATCH_WORK names another place), each a
 #         worktree of this clone at origin/main: dev, bugs, testfix, fix, bugfix, testfix-fix, park, park-bugs,
 #         park-testfix, queue, queue-bugs, queue-testfix, release, ship, test. The tools runner makes pr-watch-work/tools afresh for each of its items.
+#         And dev/queue, the queue's item files: the worktree of the branch `queue` (runner/queuedir.py ensure).
 # state   dev/state/ given the defaults in dev/defaults/ (gate.json, sessions.json, .test-later) where it has none. A
 #         Mac whose runner never ran also gets STOPPED: its runner waits for Start on the dev board, since another Mac
 #         may run the queue now and the two take no turns yet.
@@ -39,6 +40,7 @@ need() { missing="$missing$1"$'\n'; }
 [ -d "$REPO/.git" ] || { echo "setup.sh: $REPO is not a clone's own folder (its .git is no folder): run it in the clone, not a worktree"; exit 2; }
 for part in "$@"; do case " $PARTS " in *" $part "*) ;; *) sed -n '2,25p' "$0"; exit 2 ;; esac; done
 picked=${*:-$PARTS}
+[ -e "$T/state/queue.log" ] && ran_before=1 || ran_before=""     # before the work folders: ensuring dev/queue may write to it
 
 # Spotlight indexed the builds' and tests' files (2026-10-19: disk at 590 MB/s): the folders live in <WORK>.noindex, WORK
 # is a link to it. A real WORK folder is moved once, while no runner builds (STOPPED, or a Mac that never ran them).
@@ -76,13 +78,16 @@ work() {
     if git -C "$REPO" worktree add -q --detach "$dir" origin/main 2>/dev/null; then say "$name: made"
     else say "$name: not made (git worktree add failed); the runner makes it when it first needs it"; fi
   done
+  [ -f "$T/runner/queuedir.py" ] || return 0
+  if /usr/bin/python3 "$T/runner/queuedir.py" ensure 2>/dev/null; then say "dev/queue: the worktree of branch queue"
+  else say "dev/queue: not made (git could not; see state/queue.log); the runner makes it when it first needs it"; fi
 }
 
 state() {
   echo "Runner state, in $T/state"
   mkdir -p "$T/state"
   local fresh="" name
-  [ -e "$T/state/queue.log" ] || fresh=1          # this Mac's runner never ran
+  [ -n "$ran_before" ] || fresh=1                 # this Mac's runner never ran
   for name in gate.json sessions.json .test-later; do
     if [ -e "$T/state/$name" ]; then say "$name: there"; else cp "$T/defaults/$name" "$T/state/$name"; say "$name: the default"; fi
   done

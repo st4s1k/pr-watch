@@ -6,11 +6,12 @@
 // when main gained only words or pr-watch's own files: never the tools' code); one fix session when it fails; then
 // under the land lock (Stop now lets it finish) the item under work.md's Done with its commit and the commit's
 // paragraph, both pushed to main under the ship lock the other runners push with; a change only under dev/ makes no
-// release. Then the clone takes it: a fast-forward of the live folder, which waits while the clone is off main, has
+// release; its file in the queue folder (dev/queue/tools/, branch `queue`: runner/queuedir.py) moves to done/ after
+// the push (a part built: its new text replaces the file). Then the clone takes it: a fast-forward of the live folder, which waits while the clone is off main, has
 // commits of its own or edits in the way; runner files changed: the runners restart; the board reloads by itself.
 // Still failing, a clash with main (one in the board's version line alone settles itself: versionclash.ts) or a
-// session that asks: the item goes under work.md's "Waiting for the maintainer" (pushed too), its branch kept for a
-// look. Each stage in state/tools-flight.json (runner/tools-flight.py), for the dev board's Tools In flight. Pure: the
+// session that asks: the item goes under work.md's "Waiting for the maintainer" (pushed too, its file leaves the queue
+// folder), its branch kept for a look. Each stage in state/tools-flight.json (runner/tools-flight.py), for the dev board's Tools In flight. Pure: the
 // runner's world comes in as a LandWorld, the real one in toolsworld.mjs.
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { short } from './names.ts'
@@ -66,6 +67,13 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
                                                     // false when it exits 1
   commitWork(message: string): boolean              // the worktree's work.md committed alone
   dropTop(): void                                   // the worktree's top commit taken back (a Done line main overtook)
+  itemPath(item: string): string                    // the item's file in the queue folder, '' when it is not there
+  partPath(item: string): string                    // where a build writes its item's whole new text (a part built)
+  dropPart(item: string): void                      // that file removed
+  queueDone(item: string, sha: string): boolean     // the item's file moved to done/ on the `queue` branch; false when
+                                                    // it could not (said in queue.log)
+  queuePart(item: string, file: string): boolean    // the item's file replaced by <file>'s text: a part built
+  queueParked(item: string): boolean                // the item's file deleted: its text is under Waiting now
   changedSince(sha: string): string[] | null        // the tools' files the worktree's HEAD changes from <sha>, a file
                                                     // moved: both its names; null when git fails
   firstAfter(from: string, to: string): string      // the first commit of <from>..<to>, '' when none
@@ -191,12 +199,24 @@ export function landMain(w: LandWorld, item: string): string {
   const top = w.head(w.wt)
   const sha = short(top)
   const first = w.firstAfter(before, top) || top
-  if (!editWork(w, `work.md: ${item} done (${sha})`, ['done', item, sha, summaryOf(w.body(first), w.subject(first))])) {
+  const file = w.itemPath(item)                     // the queue folder's file: its title and tag for the Done line
+  const args = ['done', item, sha, summaryOf(w.body(first), w.subject(first)), ...(file ? [file] : [])]
+  if (!editWork(w, `work.md: ${item} done (${sha})`, args)) {
     w.say(`  work.md: no Queue item "${item}": its Done line is there all the same`)
   }
   if (pushTools(w)) return sha
   if (w.head(w.wt) !== top) w.dropTop()
   return ''
+}
+
+// The pushed item leaves the queue folder: its file to done/ with its commit, or (a part built: the build wrote the new
+// text to its part file) replaced by that text. A save that fails is said, never a stop: the item is picked again
+export function queueAfter(w: LandWorld, item: string, sha: string) {
+  const part = w.partPath(item)
+  const replaced = !!w.read(part)
+  const ok = replaced ? w.queuePart(item, part) : w.queueDone(item, sha)
+  w.dropPart(item)
+  if (!ok) w.say(`  the queue folder did not take "${item}" (see queue.log): it stays queued`)
 }
 
 // What waits before a landed item is live: runner files, every runner's restart after its item (in a tmux session of
@@ -247,8 +267,9 @@ export function settleLive(w: LandWorld) {
   if (!w.restarting()) w.flight(['done', '--if', 'live', '--note', 'the runners restarted on it'])
 }
 
-// The item under work.md's "Waiting for the maintainer" with <why>, pushed to main; its branch kept for a look (what
-// the session left uncommitted committed on it first), the worktree gone
+// The item under work.md's "Waiting for the maintainer" with <why>, pushed to main, its file out of the queue folder
+// once it is there; its branch kept for a look (what the session left uncommitted committed on it first), the
+// worktree gone
 export function parkItem(w: LandWorld, item: string, branch: string, why: string) {
   w.keepLeft()
   w.dropTree('')
@@ -259,14 +280,19 @@ export function parkItem(w: LandWorld, item: string, branch: string, why: string
   }
   w.say(`  parked "${item}": ${why}${kept === 'none' ? '' : ` (its branch: ${kept})`}`)
   w.flight(['clear'])
+  const file = w.itemPath(item)                     // its text, for Waiting
   for (let tries = 0; tries < 3; tries++) {         // main moved under the park: made again on it
     if (!w.workTree()) break
-    if (!editWork(w, `work.md: parked ${item}`, ['park', item, why, kept])) {
-      w.say(`  park: no Queue item "${item}" in work.md`)
+    if (!editWork(w, `work.md: parked ${item}`, ['park', item, why, kept, ...(file ? [file] : [])])) {
+      w.say(`  park: no item "${item}" in the queue folder or work.md`)
       break
     }
-    if (pushTools(w)) break
+    if (pushTools(w)) {
+      if (file && !w.queueParked(item)) w.say(`  the queue folder did not take "${item}" out (see queue.log)`)
+      break
+    }
   }
+  w.dropPart(item)
   w.dropTree('')
 }
 
@@ -288,6 +314,7 @@ export async function land(w: LandWorld, item: string, branch: string) {
         continue
       }
       w.say(`  pushed ${sha} to main`)
+      queueAfter(w, item, sha)
       w.dropTree(branch)
       goesLive(w)
       w.letGo()

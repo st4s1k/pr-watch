@@ -2,8 +2,8 @@
 // fresh worktree of the repo at main on its own branch, then landed (toolsland.ts); a parked item's branch name never taken again; a
 // session that asks or did not finish parks; one cut off is built afresh later, not a try; no worktree stops; an empty
 // queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move, one
-// built in parts; the tools' inbox put in work.md and work.md groomed before each item, pushed alone; a STOP-tools while paused ends it before its item; a live item
-// settled before STOP-tools ends it. The bash side:
+// built in parts; the queue moved out of work.md once at the start (pushed alone), the groom told of the files added
+// since the last look; a STOP-tools while paused ends it before its item; a live item settled before STOP-tools ends it. The bash side:
 // devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -11,8 +11,8 @@ import { test } from 'node:test'
 import { GATE_WAIT, IDLE_WAIT, LOCK_WAIT } from '../pass.ts'
 import { POLL } from '../macwait.ts'
 import { planNote } from '../plan.ts'
-import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, groomTools, planPrompt, slugOf, toolsLoop, unreadSaid }
-  from '../toolsloop.ts'
+import { AGAIN_WAIT, buildItem, buildPrompt, freeBranch, itemNote, migrateTools, planPrompt, slugOf, toolsLoop,
+  unreadSaid } from '../toolsloop.ts'
 import { WAITS } from './mackit.mjs'
 import { toolsKit, WT } from './toolskit.mjs'
 
@@ -23,7 +23,7 @@ test('STOP-tools ends the loop at its top, the file gone, a live item settled fi
   const w = toolsKit()
   w.stopping = true
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.said, ["started: work.md's queue, one item at a time", 'stopped (STOP-tools file)'])
+  assert.deepEqual(w.said, ['started: the queue folder, one item at a time', 'stopped (STOP-tools file)'])
   assert.deepEqual(w.steps, ['take main', 'unstop'])                                   // the clone takes main first
   assert.deepEqual(w.flights, ['done --if live --note the runners restarted on it'])   // stopped, it settles no more
 })
@@ -33,14 +33,15 @@ test('an item built in a fresh worktree on its branch by one session, then lande
   w.items = [ITEM]
   w.sessions = [{ result: 'READY abc First item.' }]
   assert.equal(await toolsLoop(w), 'stopped')
-  assert.deepEqual(w.steps.slice(0, 5), ['take main', 'queue tree main000000', 'drop tree', 'fresh tree tools/first-item',
-    'session build'])
+  assert.deepEqual(w.steps.slice(0, 4), ['take main', 'migrate', 'fresh tree tools/first-item', 'session build'])
   assert.deepEqual(w.flights.slice(0, 2), ['done --if live --note the runners restarted on it',   // each pass
     `build --item ${ITEM} --branch tools/first-item --by runner`])
   assert.ok(w.said.includes(`start: ${ITEM}`))
-  assert.equal(w.tasks[0], buildPrompt('PROMPT\n', WT, 'tools/first-item', 'wthead0000', ITEM))
+  const note = itemNote(w.t, 'x.item', '/t/state/items/tools-x.item')
+  assert.equal(w.tasks[0], buildPrompt('PROMPT\n', WT, 'tools/first-item', 'wthead0000', ITEM, note))
   assert.equal(w.tasks[0], `PROMPT\n\nRUNNER NOTE: your folder is ${WT}, on branch tools/first-item, made from main ` +
-    `at wthead0. Your item: ${ITEM}`)
+    `at wthead0. Your item: ${ITEM} Your item's text: /c/pr-watch/dev/queue/tools/x.item (read only); to change it (a ` +
+    'part built, a new title) write its whole new text to /t/state/items/tools-x.item.')
   assert.ok(w.steps.includes('push'))
 })
 
@@ -142,11 +143,11 @@ test('the usage gate gave a room time: the tools runner looks again a minute aft
 test('a line it cannot read: said once while it stays, the idle words never "empty"; gone, "empty" again', async () => {
   const w = toolsKit()
   w.items = ['', '', '']
-  w.unread = ['**No number.** x', '**No number.** x', '']
+  w.unread = ['no-number.item', 'no-number.item', '']
   w.idling = true                                    // "empty" said before the line came
   assert.equal(await toolsLoop(w), 'stopped')
   assert.deepEqual(w.said.slice(1, 4), [
-    'the tools\' queue has a line it cannot read as an item (one begins "1. **<title>**"): **No number.** x',
+    'the tools\' queue has a file it cannot read as an item (its first line begins "**<title>**"): no-number.item',
     "the tools' queue holds no item it can read: waiting for one",
     "the tools' queue is empty: waiting for an item"])
   assert.equal(w.said.length, 5)
@@ -156,11 +157,11 @@ test('a line it cannot read beside an item it can: said, the item built', async 
   const w = toolsKit()
   assert.equal(unreadSaid(w, ''), '')
   assert.deepEqual(w.said, [])
-  w.unread = ['- **No end']
+  w.unread = ['no-end.item']
   w.items = [ITEM]
   w.sessions = [{ result: 'READY abc First item.' }]
   await toolsLoop(w)
-  assert.ok(w.said[1].endsWith('cannot read as an item (one begins "1. **<title>**"): - **No end'))
+  assert.ok(w.said[1].endsWith('cannot read as an item (its first line begins "**<title>**"): no-end.item'))
   assert.equal(w.said[2], `start: ${ITEM}`)
 })
 
@@ -181,23 +182,32 @@ test('an item built in parts: its title the same, its text changed at each build
   assert.ok(!w.said.some((l) => l.startsWith('no progress')))
 })
 
-test("the tools' inbox put in work.md and the queue groomed, in a tree at main, pushed alone; then its files done", () => {
+test("the queue moves out of work.md once at the start: Queue taken out in a tree at main, pushed alone; nothing when it moved", () => {
   const w = toolsKit()
-  w.inbox = { ok: true, out: 'Small.\t01-small.item\nnot queued: 02-bad.item: no bold title first\n' }
-  w.sorted = ['2 → 1 Small.']
-  assert.deepEqual(groomTools(w), ['Small.'])      // pushed: the titles added
-  assert.deepEqual(w.said, ['  not queued: 02-bad.item: no bold title first', '  groomed: 2 → 1 Small.'])
-  assert.deepEqual(w.steps, ['queue tree main000000', 'commit work.md: queued Small.; groomed: 1 moved by the queue rule',
-    'hold ship', 'push', 'let go ship', 'take 01-small.item', 'drop tree'])
-  const none = toolsKit()
-  assert.deepEqual(groomTools(none), [])
-  assert.deepEqual([none.said, none.steps], [[], ['queue tree main000000', 'drop tree']])
-  const moved = toolsKit()
-  moved.sorted = ['2 → 1 Small.']
-  moved.mains = [false]
-  assert.deepEqual(groomTools(moved), [])           // the push lost: nothing to groom yet
-  assert.equal(moved.said.at(-1), "  the tools' queue change waits: main moved under it; again at the next pass")
-  assert.ok(!moved.steps.some((s) => s.startsWith('take')))
+  w.moves = 3
+  migrateTools(w)
+  assert.deepEqual(w.steps, ['migrate', 'work tree', 'tools-work unqueue', 'commit work.md: the Queue moved to dev/queue/tools/',
+    'hold ship', 'push', 'let go ship', 'drop tree'])
+  assert.deepEqual(w.said, ["the tools' queue moved from work.md to dev/queue/tools/"])
+  const done = toolsKit()
+  migrateTools(done)                                // already moved: queue-migrate.py says so, nothing else happens
+  assert.deepEqual([done.steps, done.said], [['migrate'], []])
+  const lost = toolsKit()
+  lost.moves = 3
+  lost.mains = [false, true]                        // main moved under the push: made again on the new main
+  migrateTools(lost)
+  assert.equal(lost.steps.filter((s) => s === 'work tree').length, 2)
+  assert.equal(lost.steps.filter((s) => s === 'push').length, 1)
+})
+
+test('the loop migrates once at its start, before the first item, and not again at the next pass', async () => {
+  const w = toolsKit()
+  w.moves = 2
+  w.items = [ITEM, ITEM]
+  w.sessions = [{ result: 'PARKED x' }, { result: 'READY abc First item.' }]
+  await toolsLoop(w)
+  assert.equal(w.steps.filter((s) => s === 'migrate').length, 1)
+  assert.ok(w.steps.indexOf('migrate') < w.steps.indexOf('fresh tree tools/first-item'))
 })
 
 test('paused before its item: a STOP-tools meanwhile ends the loop, no session started', async () => {
@@ -239,13 +249,28 @@ test('a build that parks on a cheaper model gets one more in a fresh worktree, o
   assert.equal(opus.opts.length, 1)
 })
 
-test('the loop grooms after the inbox, with the titles added once pushed', async () => {
+test('the loop grooms with the titles of the files added since the last look, before it picks the first', async () => {
   const w = toolsKit()
   w.items = [ITEM]
-  w.inbox = { ok: true, out: 'Small.\t01-small.item\n' }
+  w.news = [['Small.']]
   w.sessions = [{ result: 'PARKED x' }]
   await toolsLoop(w)
   assert.deepEqual(w.grooms[0], ['Small.'])
+})
+
+test('the build and plan sessions are told where the item\'s words are; a part file is cleared before the build', async () => {
+  const w = toolsKit()
+  w.part = 'a part left by a build cut short'
+  w.sessions = [{ result: 'READY abc First item.' }]
+  await buildItem(w, ITEM, SMALL, 'first-item.item')
+  assert.ok(w.tasks[0].endsWith(' Your item\'s text: /c/pr-watch/dev/queue/tools/first-item.item (read only); to change it ' +
+    '(a part built, a new title) write its whole new text to /t/state/items/tools-x.item.'))
+  assert.equal(w.part, '')
+  const m = toolsKit()
+  const file = '/t/state/plans/tools-first-item.md'
+  m.sessions = [{ result: `READY ${file}` }, { result: 'READY abc First item.' }]
+  await buildItem(m, ITEM, `**${ITEM}** *(M · feature)* Text.`, 'first-item.item')
+  assert.ok(m.tasks[0].endsWith(` Your item: ${ITEM} Your item's text: /c/pr-watch/dev/queue/tools/first-item.item (read only).`))
 })
 
 test('a ticket session waits for the Mac: no item starts and no check lands until it ends, said once', async () => {

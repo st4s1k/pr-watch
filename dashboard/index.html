@@ -1214,7 +1214,7 @@ function queueLineText(q, queue = "mine") {              // "Queued · 2nd": whe
     : q.folderBusy ? `Queued · after ${q.folderBusy.replace("#", " #")} (one at a time in its own folder)`
     : q.place > Math.max(free, 1) ? `Queued · ${ordinal(q.place)}${atOnceNote(queue)}` : "Queued · starts next") + (q.front ? " · you sent it to the front" : "");
 }
-const mineFold = {}, foldKind = (s, pr) => (w => w.kind + " " + w.word.replace(/ · stuck \d+ min$/, ""))(pr && mineMove.row(pr, s) || s) + (s.needs ? " needs" : "");   // "api#199": {kind, open}: your click, kept until its row's word changes (not its minutes stuck)
+const mineFold = scrollHold.kept("mineFold"), foldKind = (s, pr) => (w => w.kind + " " + w.word.replace(/ · stuck \d+ min$/, ""))(pr && mineMove.row(pr, s) || s) + (s.needs ? " needs" : "");   // "api#199": {kind, open}: your click, kept until its row's word changes (not its minutes stuck)
 function mineOpen(pr, s) {                              // what needs you is open, the rest folded, unless you clicked
   const key = `${pr.repo}#${pr.number}`, choice = mineFold[key], kind = foldKind(s, pr);
   if (choice && choice.kind !== kind) delete mineFold[key];   // a new state word: the rule again
@@ -1544,11 +1544,11 @@ function renderPager(view) {                           // Recent's: ‹ 1 2 › 
 function render() {
   if (!state) return;
   const saved = remember();                             // a re-render must not drop the keyboard focus
-  renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when, (state.autoReview || {}).enabled !== false)); renderTimeline(); mineSwitches.bind();
+  scrollHold.keep(() => { renderHeader(); renderTabs(); renderPrs(); renderLine(); store.put("repos", repoList.slice(state.repos || [], tab === "all" || tab === MINE_TAB ? null : tab, when, (state.autoReview || {}).enabled !== false)); renderTimeline(); mineSwitches.bind();
   renderCover(); if (tourShown()) tourExample();
   store.put("sessions", state.sessions || {});          // ui/sessions/: the Sessions link's and the panel row's count
   if (termNow) termNewer();
-  keepFocus(saved); pageStarted();                     // drawn once: the start guard is done
+  keepFocus(saved); pageStarted(); });                 // drawn once: the start guard is done
 }
 
 function pageError(failure) {                         // render() threw with the server up: say so, and leave a record in Errors
@@ -1577,8 +1577,8 @@ async function load() {
     if (state.configured === false) { location.href = "/setup" + Q; return; }
     const local = state.update && state.update.local;       // new code on disk (an update): reload
     if (local && !firstLocal) firstLocal = local;
-    else if (local && local !== firstLocal && !dialogBusy && !$("dialog").classList.contains("open")
-             && !$("settings").classList.contains("open") && !errorsOpen() && !logSheet.shown() && !sessionSheet.shown() && !tourShown()) { location.reload(); return; }
+    else if (local && local !== firstLocal) scrollHold.reloadWhenStill(() => !dialogBusy && !$("dialog").classList.contains("open")   // when you are still; back where you were
+             && !$("settings").classList.contains("open") && !errorsOpen() && !logSheet.shown() && !sessionSheet.shown() && !tourShown() && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.nodeName), {mineFold});
     render();
     toastNotices();
     noteVersion();
@@ -2231,8 +2231,7 @@ dropdown.filter($("errSeverity"), logSheet.SEVERITIES); dropdown.filter($("errSo
 $("errorsPanel").addEventListener("click", e => { if (e.target.id === "errorsPanel") closeErrors(); });
 if (location.hash === "#errors") openErrors();
 
-whileShown(() => {                                    // keep the ages and the countdown moving between refreshes
-  if (!state || asleep()) return;
+whileShown(() => !state || asleep() || scrollHold.keep(() => {   // keep the ages and the countdown moving between refreshes
   renderChip(); renderCover();
   document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));
   document.querySelectorAll(".ptime .age[data-age]").forEach(el => {   // a row's time; a review's: since its last step, never old
@@ -2245,7 +2244,7 @@ whileShown(() => {                                    // keep the ages and the c
     const text = mineQuietText(el.dataset.minequiet);
     el.textContent = el.hasAttribute("data-short") ? text.replace(/^Queued · /, "") : text;
   });
-}, 1000);
+}), 1000);
 // ---------- the server's events: a kind with a slice patches it, others read ----------
 const HEARD = {
   session: live => {
@@ -2258,7 +2257,7 @@ const HEARD = {
       pr.lock = card.lock; pr.reason = card.reason; moved = true;
     }));
     moved = cardSteps.follow(state.myPrs || [], live.cards) || moved;   // your private reviews' steps too
-    if (moved) { patchedAt = Date.now(); const saved = remember(); renderPrs(); renderLine(); keepFocus(saved); }
+    if (moved) { patchedAt = Date.now(); const saved = remember(); scrollHold.keep(renderPrs); renderLine(); keepFocus(saved); }
   },
   errors: e => {
     Object.assign(state, {errors: e.errors, notices: e.notices}); PANEL ? renderPanel() : renderErrorsBtn(); toastNotices();

@@ -3438,7 +3438,9 @@ shipped is in `CHANGELOG.md`.
   `ui/textwidth/` stays for the Groups' names column): the app's WebKit drew the system's list as wide as its field,
   and the maintainer: "dropdowns for the rules cut off names", then "don't rely on macos". And by about 6 KB when the
   page's other lists moved onto it (its box, menu and filter, their gallery states). And by about 1.4 KB when the
-  time fields moved onto it (`ui/timefield/`, its gallery states).
+  time fields moved onto it (`ui/timefield/`, its gallery states). And by about 10 KB for Your scroll stays yours
+  (`ui/inplace/`, `ui/scrollhold/`): the maintainer, 2026-10-22: "I want my scroll to be mine and nothing else to
+  affect it."; every redraw runs through them.
   Why: the maintainer: "performance is important, quick updates, callbacks, no heavy libraries and bloat".
 - **Push, not poll: the pages and the app hear each change from one event stream.** `GET /api/stream` (Server-Sent
   Events, stdlib, the token as every API call) sends one small event per change the server sees: it stats the files

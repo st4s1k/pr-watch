@@ -237,6 +237,7 @@ export type BoardData = {
   now: string
   runner: Runner
   watchdog: Watchdog
+  api_credit?: boolean          // the runners' sessions run on the API credit (state/api-key.on), not on the subscription
   inbox: string[]
   released?: Release[]          // the board: new since you last looked; /progress: today's (or since --since, --all)
   releases?: Release[]          // every release, newest first

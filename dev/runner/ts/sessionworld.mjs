@@ -6,7 +6,8 @@ import { spawn } from 'node:child_process'
 import { appendFileSync, closeSync, mkdirSync, openSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
-import { withApiKey } from './apikey.mjs'
+import { creditUsedUp, withApiKey } from './apikey.mjs'
+import { tellSession } from './flowworld.mjs'
 import { guardSettings } from './screen.ts'
 import { session, settingsOf } from './session.ts'
 import { waitsWorld } from './waitsworld.mjs'
@@ -55,6 +56,12 @@ export function sessionWorld(given, dir, got) {
     write: (path, text) => writeFileSync(path, text),
     read: readText,
     claude: (answer, label, args) => runClaude(f, dir, answer, label, args),
+    creditUsedUp: () => {                           // said once: only the runner that took the flag off tells it
+      if (!creditUsedUp(f.s)) return
+      const line = 'API credit used up: back on the subscription'
+      appendFileSync(f.log, `${ymdhm(new Date())} ${f.tag}${line}\n`)
+      tellSession('pr-watch-dev', line, f.s)
+    },
     usage: (sids) => sids.length ? python(join(f.t, 'usage', 'usage.py'), '--session', ...sids).out : '0.00 M units (0 replies)',
   }
 }

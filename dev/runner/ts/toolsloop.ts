@@ -150,7 +150,7 @@ export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise
     w.dropTree(branch)
     w.flight(['clear'])
     return 'again'
-  } else if (end.limited || end.offline) {          // nothing kept: built afresh
+  } else if (end.limited || end.offline || end.credit) {          // nothing kept: built afresh
     w.say(end.limited ? `  the account's usage limit: the same item ${end.limitWait.again}`
       : '  the network, the API or the login is down: the same item again in 30 min')
     w.dropTree(branch)

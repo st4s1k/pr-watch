@@ -29,7 +29,7 @@ const title = (card: Node) => said(inFlow(card)[0])
 const SAYS: Record<string, [string, RegExp | null]> = {
   flight: ['IN FLIGHT', /\S/], queue: ['QUEUE', /building|waiting/], 'bug-flight': ['BUGS IN FLIGHT', /\S/], bugs: ['BUGS', /\S/],
   'tools-flight': ['IN FLIGHT', /\S/], tools: ['QUEUE', /\S/], 'watch-card': ['WATCH · RUNNER', /session|no Claude/], 'watch-card-bugs': ['WATCH · BUG RUNNER', /session|no Claude/],
-  done: ['DONE', /new/], runners: ['RUNNERS', null], now: ['NOW', null], settings: ['SETTINGS', null], tests: ['TESTS JOB', /\S/],
+  done: ['DONE', /new/], runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null], tests: ['TESTS JOB', /\S/],
   usage: ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
   errors: ['ERRORS', /came back|handled today|in progress/], notify: ['NOTIFICATIONS', /1 new/], sessions: ['SESSIONS', /busy/],
   log: ['RUNNER LOG', /\S/], devtools: ['DEV TOOLS', /done|waiting|parked/],

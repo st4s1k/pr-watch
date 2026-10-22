@@ -14,7 +14,7 @@ import { test } from 'node:test'
 import { SCREEN_RULE } from '../screen.ts'
 import { NO_RESET } from '../limitwait.ts'
 import { waitsWorld } from '../waitsworld.mjs'
-import { BACKGROUND_PROMPT, backgroundStopped, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
+import { BACKGROUND_PROMPT, backgroundStopped, creditGone, claudeArgs, cutOffPrompt, endLines, limited, limitLine, NO_WAKEUPS, sessionName,
   offline, resultOf, session, settingsOf, stageOf, WORKFLOWS_NOTE } from '../session.ts'
 import { asked } from './mackit.mjs'
 import { tempDir } from './tempdir.mjs'
@@ -44,6 +44,7 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
       files.set(answer + '.sid', run.sid ?? '')
       if (run.model) files.set(answer + '.model', run.model + '\n')     // live.py: the model Claude Code started on
     },
+    creditUsedUp: () => w.said.push('credit flag off'),
     usage: (sids) => `$0.42 of [${sids}]`,
     stopped: () => '',
     paused,
@@ -66,7 +67,7 @@ test("a session runs on its lane's settings and says its result, its cost and wh
   assert.equal(w.files.get(ANSWER + '.how'), 'build · opus · max · workflows off\ntools\ntools\n')   // its Pause's name last
   assert.deepEqual(w.begun, [ANSWER])
   assert.deepEqual(w.said, ['  build session: READY abc1234 build · $0.42 of [] · opus · max · workflows off'])
-  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false,
+  assert.deepEqual(end, { result: 'READY abc1234 build', answer: ANSWER, limited: false, offline: false, credit: false,
     limitWait: NO_RESET, model: 'opus', stopped: false })
 })
 
@@ -180,7 +181,7 @@ test('at most 6 times on; no session id, or not cut off by the network or a Paus
   const w = world({ runs: Array(9).fill(cut) })
   const end = await session(w, 'x', 'build')
   assert.equal(w.calls.length, 7)
-  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, limitWait: NO_RESET, model: 'opus', stopped: false })
+  assert.deepEqual(end, { result: '', answer: ANSWER, limited: false, offline: true, credit: false, limitWait: NO_RESET, model: 'opus', stopped: false })
   assert.match(w.said.at(-1), new RegExp(`^  build session: no result line \\(see ${ANSWER}\\) · `))
   const noSid = world({ runs: [{ err: 'getaddrinfo ENOTFOUND api.anthropic.com' }] })
   await session(noSid, 'x', 'build')
@@ -353,4 +354,31 @@ test('a STOP already there does not hold back a session that starts at once', as
   w.came = (file) => file !== ''
   const end = await session(w, 'Do it.', 'fix', { ends: '/s/STOP' })
   assert.deepEqual([end.stopped, end.result, w.calls.length], [false, 'READY abc1234 build', 1])
+})
+
+test('the API credit running out: the flag off once, the same session goes on at once, no cut counted', async () => {
+  const w = world({ runs: [{ answer: 'Credit balance is too low\n', sid: 'sid-1\n' }, { answer: 'READY abc1234 build\n' }] })
+  const end = await session(w, 'do it', 'build')
+  assert.equal(end.result, 'READY abc1234 build')
+  assert.equal(w.calls.length, 2)
+  assert.equal(w.calls[1].args[w.calls[1].args.indexOf('--resume') + 1], 'sid-1')
+  assert.equal(w.said.filter((l) => l === 'credit flag off').length, 1)
+  assert.deepEqual(w.slept, [])
+})
+
+test('the API credit running out with no session id: the item is built afresh, once only', async () => {
+  const w = world({ runs: [{ answer: '', err: 'Your credit balance is too low to access the Anthropic API.\n' },
+    { answer: 'Credit balance is too low\n' }] })
+  const end = await session(w, 'do it', 'build')
+  assert.equal(w.calls.length, 2)
+  assert.ok(!w.calls[1].args.includes('--resume'))
+  assert.equal(end.credit, true)                     // still refused on the subscription: not a third go
+  assert.equal(w.said.filter((l) => l === 'credit flag off').length, 1)
+})
+
+test('credit words are read; a usage limit or a network error is not a credit end', () => {
+  assert.ok(creditGone('Credit balance is too low', ''))
+  assert.ok(creditGone('', 'error: billing_error'))
+  assert.ok(!creditGone('You hit your usage limit', 'ENOTFOUND'))
+  assert.match(endLines({ answer: 'a', result: '', limited: false, offline: false, credit: true }), /credit/)
 })

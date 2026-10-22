@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed a failing test of the layers
+
+- **Fixed** Nothing changes for you, only a test. `test_the_code_keeps_the_layers` failed because
+  `bin/tickets/tests/test_decisions.py` reached into the insides of My PRs. It now goes through `myprs.api`, which
+  gives `decision_fields` for it.
+
 ### Fixed the component tests
 
 - **Fixed** A click on an opened card's row folds it to a line again. Since v1.235.1 the line opened it right back.

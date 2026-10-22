@@ -17,6 +17,21 @@ test('main did not move: pushed, its sha the last shipped, then released, all un
   assert.deepEqual(w.holds, [{ what: 'push and release of item', then: 'pushes item and releases' }])   // in the lock
 })
 
+test('a push 1 h after the last tag cuts nothing and says when the next release is', async () => {
+  const w = shipKit()
+  w.tagTime = w.now - 3600
+  assert.equal(await pushAndRelease(w, 'item'), true)
+  assert.ok(!w.steps.some((s) => s.startsWith('cut')))
+  assert.match(w.said.at(-1), /^ {2}release waits: next at \d\d:\d\d$/)
+})
+
+test('a push 3 h after the last tag cuts', async () => {
+  const w = shipKit()
+  w.tagTime = w.now - 3 * 3600
+  assert.equal(await pushAndRelease(w, 'item'), true)
+  assert.ok(w.steps.includes('cut v1.3.0 at main0'))
+})
+
 test('a release cut again holds the ship lock for that, in its words', () => {
   const w = shipKit()
   releaseAgain(w)

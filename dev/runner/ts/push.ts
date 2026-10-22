@@ -7,7 +7,7 @@
 import type { Doing } from './hold.ts'
 import { short } from './names.ts'
 import { replay, type RebaseWorld } from './rebase.ts'
-import { releaseCut, type ReleaseWorld } from './release.ts'
+import { releaseCut, releaseWait, type ReleaseWorld } from './release.ts'
 
 export const MAIN = 'origin/main'
 
@@ -91,8 +91,11 @@ export async function pushAndRelease(w: PushWorld, sha: string): Promise<boolean
   w.hold({ what: `push and release of ${short(sha)}`, then: `pushes ${short(sha)} and releases` })
   try {
     const pushed = await pushOnly(w, sha)
-    if (pushed) releaseCut(w)
-    return pushed
+    if (!pushed) return false
+    const next = releaseWait(w)                       // pushes stay per item, a release comes at most every 3 h
+    if (next) w.say(`  release waits: next at ${next}`)
+    else releaseCut(w)
+    return true
   } finally {
     w.letGo()
   }

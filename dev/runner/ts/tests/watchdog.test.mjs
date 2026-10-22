@@ -440,3 +440,22 @@ test('every Claude session silent as long as the stuck one: said once, no doctor
   assert.equal(await lookOnce(w), true)
   assert.deepEqual(w.tasks, ['doctor'])
 })
+
+test('unreleased commits: cut when the tag is 3 h old, also at 21:30 when the last was yesterday; not at 1 h, not twice in an hour', async () => {
+  const at = (h) => new Date(2026, 9, 23, h, 30).getTime() / 1000
+  const run = async (now, tagAt, unreleased) => {
+    const w = watchWorld({ stopAt: 2 })
+    w.seconds = () => now
+    w.tagTime = tagAt
+    w.unreleasedNow = unreleased
+    await watch(w)
+    return w
+  }
+  assert.equal((await run(at(14), at(14) - 3600, true)).started.length, 0)       // 1 h old
+  assert.equal((await run(at(14), at(14) - 3 * 3600, false)).started.length, 0)  // nothing after the tag
+  assert.equal((await run(at(21), at(21) - 24 * 3600, true)).started.length, 1)  // 21:30, none today yet
+  assert.equal((await run(at(21), at(21) - 1800, true)).started.length, 0)       // 21:30, one came today
+  const w = await run(at(14), at(14) - 3 * 3600, true)
+  assert.deepEqual(w.started, ['pr-watch-release-again LANE= /t/run-queue.sh release'])
+  assert.equal(w.said.at(-1), 'watchdog: unreleased commits on main: release cut')
+})

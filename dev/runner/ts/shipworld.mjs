@@ -15,6 +15,7 @@ import { PARSE_SECONDS, parseFile } from './parsefile.mjs'
 import { keepFailed, releaseLog } from './releaselog.mjs'
 import { session } from './session.ts'
 import { sessionWorld } from './sessionworld.mjs'
+import { releaseClock } from './releasetime.mjs'
 import { sleep } from './waitsworld.mjs'
 import { fillPrompt, git, gitOk as ok, gitOut as out, gitWithin, isDir, ownEnv, quietGit, runInto, runTests,
   sayer } from './world.mjs'
@@ -100,6 +101,7 @@ export function shipWorld(f, end = '') {
     push: (sha) => quietGit(f.repo, 'push', '-q', 'origin', `${sha}:main`),
     shipped: (sha) => writeFileSync(f.shipped, sha + '\n'),
     mainHead: () => out(f.repo, 'rev-parse', 'origin/main'),
+    ...releaseClock(f.repo),
     newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
     changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
     cut: (version, sha) => {                         // release.sh's tests: only that its head is <sha>

@@ -12,6 +12,7 @@ import { codeStamp, mtime } from './codestamp.mjs'
 import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { flowWorld } from './flowworld.mjs'
+import { releaseClock } from './releasetime.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { loopWorld, waitsWorld } from './waitsworld.mjs'
 import { clocksSlept, darkWake, noRunner, readText } from './world.mjs'
@@ -43,9 +44,9 @@ export function watchWorld(given) {
   return {
     ...controlWorld(f),
     ...flowWorld(f),
+    ...releaseClock(f.repo),
     stopped: loop.stopped,
     lines: () => splitLines(readText(f.log)),
-    seconds: () => Math.floor(Date.now() / 1000),
     nap: loop.nap,
     // the doctor's lines are the watchdog's, no lane's; a lock its push holds says "a doctor"
     session: sessionIn({ ...f, tag: 'watchdog: ', who: 'a doctor' }, f.repo),

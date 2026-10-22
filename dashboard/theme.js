@@ -6,7 +6,9 @@
    every read and write is wrapped, and the page works without it.
    The themes come in families: a family has a theme for each mode it has (Light, Dark), and Auto when it has both
    (its Light by day, its Dark by night, as macOS is set). <html data-theme> is the theme painted: an Auto's Light or
-   Dark, set again when macOS switches. */
+   Dark, set again when macOS switches.
+   ui.json keeps the motion too (Reduce animations): <html data-motion="reduce"|"full">, below the theme. Not set, it
+   is macOS's Reduce motion; a choice, On or Off, wins over macOS. */
 
 const UI_SAVED = /*{{UI}}*/null;                        // {"theme": "cosmic"} from the server, or {} / null
 const THEME_FAMILIES = [                                // the pickers' order; a new family is one more row
@@ -66,7 +68,7 @@ function themeFromUrl() {                               // ?theme=cosmic shows t
   catch (e) { return null; }
 }
 let themeKept = UI_SAVED && themeKnown(UI_SAVED.theme) ? UI_SAVED.theme : null;   // pr-watch's, as last read
-let themeSend = null;                                   // the page's way to keep a choice with pr-watch: id => promise
+let themeSend = null;                                   // the page's way to keep a choice with pr-watch: keys => promise
 let themePickedAt = 0;                                  // a choice seen here: an answer asked before it does not undo it
 let themeApplied = "auto";                              // the theme the page is in (an Auto: painted by macOS's mode)
 function themeLocal() {
@@ -79,12 +81,14 @@ function applyTheme(id) {
   themeApplied = themeKnown(id) ? id : "auto";
   try { document.documentElement.setAttribute("data-theme", themeShown(themeApplied)); } catch (e) { /* no DOM */ }
 }
+function themeKeep(keys) {                              // pr-watch keeps what the page picked ({theme} or {motion}): true once kept
+  return themeSend ? Promise.resolve().then(() => themeSend(keys)).then(a => !!(a && a.ok), () => false) : Promise.resolve(false);
+}
 function setTheme(id) {                                 // the picker's choice: shown now, kept by pr-watch and this browser
   if (!themeKnown(id)) return false;
   applyTheme(id);
   themeKept = id; themePickedAt = Date.now();
-  const sent = themeSend ? Promise.resolve().then(() => themeSend(id)).then(a => !!(a && a.ok), () => false)
-    : Promise.resolve(false);
+  const sent = themeKeep({theme: id});
   try {
     if (themeFromUrl()) {                               // the link's ?theme= no longer wins
       const url = new URL(location.href); url.searchParams.delete("theme");
@@ -105,7 +109,7 @@ function themeFollow(ui, asked) {                       // an answer of the serv
 function themeStart(send) {                             // the page can post now: a theme kept only in this browser
   themeSend = send;                                     // (from before pr-watch kept it) moves to pr-watch, once
   const local = themeLocal();
-  if (UI_SAVED && !themeKept && local) { themeKept = local; Promise.resolve().then(() => send(local)).catch(() => {}); }
+  if (UI_SAVED && !themeKept && local) { themeKept = local; Promise.resolve().then(() => send({theme: local})).catch(() => {}); }
   else if (themeKept) { try { localStorage.setItem(THEME_KEY, themeKept); } catch (e) { /* the copy only */ } }
 }
 applyTheme(themeChoice());
@@ -119,3 +123,32 @@ try {                                                   // another tab picked a 
     if (!themeFromUrl()) applyTheme(e.newValue);
   });
 } catch (e) { /* no window events */ }
+
+// ---------- the motion: Reduce animations, macOS's until the user sets it ----------
+const MOTION_MAC = "(prefers-reduced-motion: reduce)";
+const motionOf = ui => ui && /^(reduce|full)$/.test(ui.motion) ? ui.motion : null;   // the kept motion of a ui.json, if it has one
+let motionKept = motionOf(UI_SAVED);                    // pr-watch's, as last read
+let motionPickedAt = 0;                                 // a choice seen here: an answer asked before it does not undo it
+function motionMac() {
+  try { return matchMedia(MOTION_MAC).matches; } catch (e) { return false; }
+}
+function motionReduced() { return motionKept ? motionKept === "reduce" : motionMac(); }
+function applyMotion() {                                // common.css stills everything under data-motion="reduce"
+  try {
+    document.documentElement.setAttribute("data-motion", motionReduced() ? "reduce" : "full");
+    document.dispatchEvent(new Event("motionchange"));  // the Settings switch draws itself again
+  } catch (e) { /* no DOM */ }
+}
+function setMotion(reduce) {                            // the switch: shown now, kept by pr-watch; true once kept
+  motionKept = reduce ? "reduce" : "full"; motionPickedAt = Date.now();
+  applyMotion();
+  return themeKeep({motion: motionKept});
+}
+function motionFollow(ui, asked) {                      // an answer of the server asked at `asked`: a choice made in another page
+  const kept = motionOf(ui);
+  if (!kept || kept === motionKept || !(asked > motionPickedAt)) return false;
+  motionKept = kept; applyMotion();
+  return true;
+}
+applyMotion();
+try { matchMedia(MOTION_MAC).addEventListener("change", applyMotion); } catch (e) { /* no media queries */ }

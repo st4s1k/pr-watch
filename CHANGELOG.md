@@ -8,6 +8,14 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Reduce animations
+
+- **Added** A switch "Reduce animations" in Settings › General, under Theme. On, the page is still: nothing pulses,
+  sweeps or spins, and a spinner is a still "…". Not set, it follows macOS's Reduce motion. The clocks still tick.
+- **Changed** The review's moving light and the step line's drifting dashes are drawn by the graphics chip, so
+  scrolling stays smooth while they run. They look the same.
+- **Changed** The page's clock writes an age only when its text changed.
+
 ### A story's card says one thing, and a delivered story leaves My PRs
 - **Fixed** A story whose subtask PRs all merged now leaves My PRs. Its session ends once nothing is asked and no
   delivery is owed, and its row on My tickets says "3 PRs merged".

@@ -20,11 +20,8 @@ const ownerUi = (() => {
   const ONIT = /\bon it( ·)? (\d+ (?:s|min|h|d|w))\b/;   // the words of an owner's clock, in a line
   const clock = (since, text) => `<span data-tick="${esc(since)}">${text}</span>`;
   const ticking = (escaped, since) => since ? escaped.replace(ONIT, (all, dot, time) => all.replace(time, clock(since, time))) : escaped;
-  function tick(root = document, v = PAGE()) {          // each clock's time, from its start; the text only, and only when it differs
-    root.querySelectorAll("[data-tick]").forEach(el => {
-      const text = v.span(v.seconds(el.dataset.tick));
-      if (el.textContent !== text) el.textContent = text;
-    });
+  function tick(root = document, v = PAGE()) {          // each clock's time, from its start; the text only (textTo: only when it differs)
+    root.querySelectorAll("[data-tick]").forEach(el => textTo(el, v.span(v.seconds(el.dataset.tick))));
   }
   const nudged = (v, o) => o.nudged ? ` · nudged at ${v.when(o.nudged)}` : "";
   const WORDS = {                                       // each owner kind: its words and its tone

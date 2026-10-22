@@ -19,8 +19,8 @@ Test bugs last in Bugs (the maintainer, 2026-10-22: "make sure tests stay last i
 **How to apply:** new items go into dev/inbox/<pos>-<name>.item with a spec in specs/ (README there: "Adding to the queue while the runner works"); find <pos> by this rule instead of putting new items on top; the maintainer's own "important"/"not important" shifts the kind. Related: [[autonomous-queue-work]], [[usage-conservative]].
 
 Grooming is the runner's job, not the maintainer's (2026-10-06: "groom the queue, I'd rather not ask you to do it
-randomly, but you do it yourself somehow"): runner/groom.py sorts by this rule at every inbox apply; an item the
+randomly, but you do it yourself somehow"): the groom (run-queue.sh groom sort) sorts by this rule at every inbox apply; an item the
 maintainer placed by hand carries "Pinned: …" and keeps its place; a weekly session drops only what is proven
 shipped or duplicated and asks about the rest.
 
-No pins to the bottom, any queue (the maintainer, 2026-10-22: "I'd rather you not pin stuff to the bottom of the queue (any queue) but just move it there, so that if it stays too long our priority algo saves it from starvation"). A "Pinned: last" item never takes the 72 h jump, so it can starve. Low items (polish the maintainer wants last) get the bottom placement that still ages (queued in tools 2026-10-22); until it ships, no new "Pinned: last" lines.
+No pins to the bottom, any queue (the maintainer, 2026-10-22: "I'd rather you not pin stuff to the bottom of the queue (any queue) but just move it there, so that if it stays too long our priority algo saves it from starvation"). Low items (polish the maintainer wants last) get "Placed: last": the bottom of the list, where the 72 h jump still lifts them (shipped 2026-10-23; an old "Pinned: last" reads the same).

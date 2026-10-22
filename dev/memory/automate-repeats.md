@@ -10,8 +10,8 @@ with configurable variables, then it can be code instead of ai, saving the token
 
 **Why:** usage is the limit ([[usage-conservative]]); a repeated manual step costs tokens every time, a script once.
 
-**How to apply:** "how's the progress?" → run `dev/board/progress.py` and pass its lines on. A new
-queue item → `runner/queue-add.py <name> <item file>` (it computes the place). A mockup → `pictures/mock.py <folder>` (body.html +
+**How to apply:** "how's the progress?" → run `dev/run-queue.sh progress` and pass its lines on. A new
+queue item → `dev/run-queue.sh queue-add <name> <item file>` (it computes the place). A mockup → `pictures/mock.py <folder>` (body.html +
 extra.css). When a step repeats a second time, write the script first; inside review passes, the same rule made
 `start-pass` / `end-pass`. See the tools README.
 

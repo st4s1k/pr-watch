@@ -9,6 +9,6 @@ When a pr-watch session grows big, suggest /clear, but always save progress firs
 
 **Why:** the maintainer (2026-10-04): "remind me to clear the chat ... from time to time, have a limit of some kind when you start suggesting to clear the session, but before suggesting always save progress somewhere, so that info isn't lost". Long sessions reread their whole transcript at every reply (this one reached 23 MB).
 
-**How to apply:** the UserPromptSubmit hook `dev/hooks/session-size-reminder.py` (in this repo's `.claude/settings.local.json`) adds the reminder at 15 MB, then every 5 MB more. Act on it in that reply. See [[usage-conservative]].
+**How to apply:** the UserPromptSubmit hook `dev/run-queue.sh session-size-reminder` (in this repo's `.claude/settings.local.json`) adds the reminder at 15 MB, then every 5 MB more. Act on it in that reply. See [[usage-conservative]].
 
-After /clear the SessionStart hook `dev/hooks/resume-after-clear.py` (matcher "clear", pr-watch-dev only) sends "resume" and hands over that block: the maintainer types only /clear (2026-10-20, "I see a repetitive pattern, with /clear -> resume"). Session crons survive /clear; do not redo their checks on resume.
+After /clear the SessionStart hook `dev/run-queue.sh resume-after-clear` (matcher "clear", pr-watch-dev only) sends "resume" and hands over that block: the maintainer types only /clear (2026-10-20, "I see a repetitive pattern, with /clear -> resume"). Session crons survive /clear; do not redo their checks on resume.

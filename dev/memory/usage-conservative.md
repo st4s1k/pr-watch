@@ -9,7 +9,7 @@ metadata:
 ---
 
 Keep usage conservative on pr-watch work:
-- The pacing gate (`usage/usage.py --gate`, shipped 2026-10-07 4fa9e78; `state/gate.json` {"on": true, "points": 0}
+- The pacing gate (`run-queue.sh usage --gate`, was usage/usage.py, shipped 2026-10-07 4fa9e78; `state/gate.json` {"on": true, "points": 0}
   since 17:40 that day, the maintainer: "yes, set the gate on with points 0"; the file read {"points": 21} at
   2026-10-09 01:37, set from the board's ▲▼ box; always read the file, never this note, for the current points.
   Mistake 2026-10-09: I told the maintainer builds broke the gate from this note's old 0; they hadn't. The switch
@@ -22,7 +22,7 @@ Keep usage conservative on pr-watch work:
   23-26 % a day, so the runners can have about 40 % of a week. Measured 2026-10-15 from 6 weeks of logs: the maintainer's job work
   (implement, review, PR Watch's sessions) 37-46 % a full week, 7.6 % a work day on average, 15 % at most; they pay
   the plan themselves, so the numbers are for their own budgeting. The one-time Full reset was used 2026-10-07 17:36.
-  Report each shipped build's cost with `usage/buildcost.py <stamp>`.
+  Report each shipped build's cost with `run-queue.sh buildcost <stamp>`.
 - The maintainer's reserve: about 20 % of a week for their own work, counted per work day left before the weekly
   reset (Mon 07:59), from their real daily use (8-9 %), not per calendar day: weekends need none. The maintainer
   2026-10-15: "depends on daily usage, 20 % for work days ... decide and apply". That Thursday 16:17 at 79 %: 12 %
@@ -33,7 +33,7 @@ Keep usage conservative on pr-watch work:
 - Say every usage number in %, never bare "points" or "3 ahead". The maintainer 2026-10-05: "6 ahead is unclear in
   what units, let it say 6% if it is percent ... I hoped we operate with the same units of measure".
 - Report the week only, never the 5-hour window. The maintainer 2026-10-04: "I don't even care about session limits
-  anymore, they never get used up, weekly is too low". The weekly limit is the one that binds; progress.py prints
+  anymore, they never get used up, weekly is too low". The weekly limit is the one that binds; run-queue.sh progress prints
   only it. On Max 20x (upgraded from 5x, which was "more balanced"): a full 5-hour window is about 18 % of the week.
 - Before a limit or a pause, WORK.md's In progress says exactly where things are. `autoContinueAtUsageLimit` is on in
   ~/.claude/settings.json, so a session that hits a limit continues after the reset.
@@ -42,5 +42,5 @@ Keep usage conservative on pr-watch work:
 "automatically ... to optimize work to last and not be wasteful". /usage showed 50 % of the week from workflow
 subagents, 83 % from sessions open 8+ hours, 57 % at >150k context; pr-watch development was 33 % of a week.
 
-**How to apply:** Claude Code exposes no usage numbers to the agent; usage.py is the meter (recalibrate when the
+**How to apply:** Claude Code exposes no usage numbers to the agent; run-queue.sh usage is the meter (recalibrate when the
 maintainer pastes /usage). See [[machine-load-limits]] and [[autonomous-queue-work]].

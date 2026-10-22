@@ -6,13 +6,13 @@ metadata:
 ---
 
 The maintainer, 2026-10-13: "grooming the queue means checking that all items agree with the latest decisions, some
-may be deleted, some may be merged". Ordering is not grooming: runner/groom.py keeps the order by itself.
+may be deleted, some may be merged". Ordering is not grooming: the groom (run-queue.sh groom) keeps the order by itself.
 
 **Why:** a day of decisions (Jira moves, auto mode, no points cap, ticket wins) leaves older items describing the old
 behaviour; a builder then builds the wrong thing.
 
 **How to apply:** read every item in the runner's WORK.md copies (../pr-watch-dev, ../pr-watch-bugs) and the inbox
-against DECISIONS.md and the day's yeses; drop with `inbox/remove-<name>.txt`, re-add a changed one with queue-add.py
+against DECISIONS.md and the day's yeses; drop with `inbox/remove-<name>.txt`, re-add a changed one with run-queue.sh queue-add
 within 10 minutes of its removal (applied both or neither). Do it after a day of decisions, unasked. Related:
 [[queue-order]], [[settle-before-queue]].
 

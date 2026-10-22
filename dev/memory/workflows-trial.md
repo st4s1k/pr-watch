@@ -15,9 +15,9 @@ those workflows, tell me how they perform". First trial build: "Auto-fix pushes 
 
 **Why:** the maintainer turned workflows on to speed builds up; the trial decides whether it stays on.
 
-**How to apply:** run `dev/usage/buildcost.py <stamp>` (each build's own time and cost); never
+**How to apply:** run `dev/run-queue.sh buildcost <stamp>` (each build's own time and cost); never
 queue.log's "M units since" (that counts every session on the Mac). It reads the session's transcript `~/.claude/projects/<the clone's path, each / a ->/<sid>.jsonl` (sid in
-`sessions/<answer>.sid`) plus `<sid>/**/*.jsonl` (subagents, workflow agents), units by usage/usage.py's `replies()`;
+`sessions/<answer>.sid`) plus `<sid>/**/*.jsonl` (subagents, workflow agents), units by usage/logs.ts's replies;
 time from first to last reply. Report minutes, units, and whether the review found more (fewer fix rounds, fewer
 tests-job bugs from that release). Baselines, workflows off, own cost: Channels retire 80 min 20.4 M; plugin
 foundation 46 min 6.7 M; settle findings 45 min 5.8 M; Thread not talk 27 min 4.0 M; git steps refused 38 min 3.6 M;

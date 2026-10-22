@@ -3,7 +3,9 @@
 // beside the builds, one at a time (a newer tag waits; the tags in between are covered by it): the tests of the files
 // changed since the last one tested, and once a night the full suite (testpick.ts); what still fails in the rerun
 // becomes an S · bug item (bugitems.ts). A release that cannot be checked out stays untested: the next look tries
-// again. Its state in tests-job.json, for the board. Pure: the runner's world comes in as a TestsJobWorld, the real
+// again. Its code changed (a tools ship): it starts again on the new files after the look, as the watchdog does, so a
+// run under way finishes first (2026-10-22: a job started on 2026-10-20 still queued its failures in the Bugs after
+// the tests runner shipped, since restart starts it only when it is gone). Its state in tests-job.json, for the board. Pure: the runner's world comes in as a TestsJobWorld, the real
 // one in testsworld.mjs.
 import { queueBugs } from './bugitems.ts'
 import { checkout, type CheckoutWorld } from './checkout.ts'
@@ -22,7 +24,11 @@ export type TestsJobWorld = SuiteWorld & CheckoutWorld & LoopWorld & PickWorld &
   counted(tag: string): void
   nightRan(): Date | null                           // state/.night-ran: when the last night's run ended
   ranTheNight(at: Date): void
+  code(): string                                    // its code as one stamp: it changes when a file does (codestamp.mjs)
+  again(): void                                     // the job started again on the new files, in its own pane
 }
+
+export const NEW_CODE = 'tests: its code changed: it starts again on the new files'
 
 // One look: 'stopped' after Stop (the job ends), 'again' after a run the Mac slept through (the same tag at once),
 // 'hold' while a ticket session waits for the Mac (no run starts, a run that goes is stopped: the same tag runs again
@@ -83,13 +89,18 @@ export async function testsLook(w: TestsJobWorld, told = new Set<string>(), hold
   return 'nap'
 }
 
-// The tests job, until Stop
+// The tests job, until Stop, or until its code changed (it starts again on the new files)
 export async function testsJob(w: TestsJobWorld) {
   const told = new Set<string>()
   const hold: Hold = { said: '' }
+  const code = w.code()
   for (;;) {
     const next = await testsLook(w, told, hold)
     if (next === 'stopped') return
+    if (w.code() !== code) {                        // between two looks: never mid-run
+      w.say(NEW_CODE)
+      return w.again()
+    }
     if (next === 'nap') w.nap(NAP)
     if (next === 'hold') w.nap(POLL)
   }

@@ -4157,7 +4157,8 @@ shipped is in `CHANGELOG.md`.
   content is rounded, the title is a rectangle", then "yes" (specs/ticket-redesign-accepted.png).
 - **PR Watch is a pet project: keep the process light.** Three rules (2026-10-22). (1) Builds still land on main one
   by one, but a release is cut a few times a day, not per item, so the README pictures and the tests job run a few
-  times, not 56. (2) An item is short, about 10 lines: what you'll see, then the smallest build that does it; no spec
+  times, not 56. Before each cut the suite (no page tests) runs on main; red means no release until the tests runner
+  has fixed it, then the cut ("fast changes, efficient, then check what breaks, fix, go next", 2026-10-23). (2) An item is short, about 10 lines: what you'll see, then the smallest build that does it; no spec
   essays, no XL (split it). Tests are written where a break would hurt the user (PR Watch's pushes, merges, replies,
   state), not for the dev board or the runner's own looks. (3) Of the dev side's move to TypeScript, only the queue
   code is ported now; the rest moves file by file as builds touch it (the ratchet and the boy-scout port in "The dev

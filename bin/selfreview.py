@@ -18,6 +18,7 @@ Files, per PR, in <state_dir>/self-review/<repo>/:
                     "verdict", "file", "line", "test"}]}; `watch-prs.py self-end` reads it into <pr>.json, removes it
     <pr>.json       the record the My PRs page shows: {"repo", "pr", "head" (the head reviewed), "text" (the hash of
                     the title and description it read; none in a record from before: unchanged), "reviewedAt",
+                    "passStartedAt" (when its pass began: a reply sent after it may name a fix the pass did not read),
                     "summary", "findings": [{"id", "file", "line", "where", "title", "problem", "fix", "link" (the
                     line on GitHub at that head; the PR for one about its description), "since": "new"|"earlier",
                     "severity":
@@ -348,7 +349,8 @@ def end(config, repo, number, none=False, who="", more=None, what=None):
                                     "text", "branch", "title", "baseHead", "noTicket", "ticket", "over", selfrecheck.KEY,
                                     myprs.TICKET_READ, myprs.TICKET_REREAD, myprs.REFS_ONLY, myprs.REFS_TO)})
                                 if isinstance(found, dict) else found,
-                                prwatch.clock().strftime(prwatch.STAMP), text_only, reads), **(more or {}))
+                                prwatch.clock().strftime(prwatch.STAMP), text_only, reads),
+                          **({"passStartedAt": begun["startedAt"]} if begun.get("startedAt") else {}), **(more or {}))
         except ValueError as failure:
             return 1, f"{draft}: {failure} (fix it and run self-end again)"
         prwatch.write_json(path, record)

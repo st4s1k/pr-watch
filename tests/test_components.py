@@ -456,50 +456,61 @@ class Components(ReadOnly):
     def test_a_running_review_s_large_step_has_a_light_sweeping_across_its_words(self):
         """Item: a band of pale blue light sweeps across the large step's words, left to right, every 2.6 s without
         stopping (mockups/bigstep-motion, A), on Reviewing now's card and under a My PRs row whose review runs. A slow,
-        paused or stuck review's line stays still in the title colour, as its bar. The test browser asks for reduced
-        motion, which stops every animation (common.css): the rule is read from the style sheets."""
+        paused or stuck review's line stays still in the title colour, as its bar. The light is a window over a second
+        copy of the words that moves by transform ("A Reduce animations switch, and the two costly animations drawn
+        cheaply"). The test browser asks for reduced motion, which stops every animation: the page is set to full
+        motion here, and the rule is read from the style sheets."""
         page = self.page("/gallery?only=repos", "typeof reviewRail === 'object'")
+        page.js("document.documentElement.dataset.motion = 'full'; 0")
         drawn = page.js("""(() => {
           const flat = list => [...list].flatMap(r => r.cssRules ? [r, ...flat(r.cssRules)] : [r]);
           const rules = [...document.styleSheets].flatMap(s => { try { return flat(s.cssRules); } catch (e) { return []; } });
-          const sweeps = rules.filter(r => r.selectorText && r.style.animationName === 'stepsweep');
-          const frames = rules.find(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === 'stepsweep');
+          const frames = name => rules.find(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === name);
           const line = reviewRail.html(null, {detail: "review · checking the description's claims against the code"});
           const boxes = [['lockbox', 'ok'], ['lockbox', 'slow'], ['lockbox', 'paused'], ['lockbox', 'stuck'],
                          ['minerail', ''], ['minerail', 'slow'], ['minerail', 'paused']].map(([kind, level]) => {
             const box = document.body.appendChild(document.createElement('div'));
             box.className = (kind + ' ' + level).trim(); box.innerHTML = line;
-            const big = box.querySelector('.bigstep'), style = getComputedStyle(big);
-            return [box.className, big.textContent, sweeps.some(r => big.matches(r.selectorText)),
-                    style.backgroundClip === 'text' && style.color === 'rgba(0, 0, 0, 0)'
-                    && style.backgroundImage.startsWith('linear-gradient(100deg')]; });
-          const sweep = (sweeps[0] || {}).style;
-          return [boxes, sweep && [sweep.animationDuration, sweep.animationTimingFunction, sweep.animationIterationCount],
-                  frames && [...frames.cssRules].map(f => [f.keyText, f.style.backgroundPositionX])];
+            const big = box.querySelector('.bigstep'), sweep = box.querySelector('.sweep'), style = getComputedStyle(sweep);
+            return [box.className, big.textContent, style.display === 'block' && style.animationName,
+                    getComputedStyle(sweep, '::before').animationName,
+                    getComputedStyle(big).backgroundImage]; });
+          const sweep = getComputedStyle(document.querySelector('.lockbox.ok .sweep'));
+          const words = getComputedStyle(document.querySelector('.lockbox.ok .sweep'), '::before');
+          return [boxes, [sweep.animationDuration, sweep.animationTimingFunction, sweep.animationIterationCount,
+                          sweep.maskImage || sweep.webkitMaskImage],
+                  [words.animationDuration, words.animationTimingFunction, words.animationIterationCount],
+                  ['stepsweep', 'stepsweep-words'].map(n => [...frames(n).cssRules].map(f => [f.keyText, f.style.transform]))];
         })()""")
         words = "Checking the description's claims against the code"
-        self.assertEqual(drawn[0], [["lockbox ok", words, True, True], ["lockbox slow", words, False, False],
-                                    ["lockbox paused", words, False, False], ["lockbox stuck", words, False, False],
-                                    ["minerail", words, True, True], ["minerail slow", words, False, False],
-                                    ["minerail paused", words, False, False]],
-                         "running: the words drawn by the gradient; slow, paused or stuck: still, the words unchanged")
-        self.assertEqual(drawn[1:], [["2.6s", "linear", "infinite"], [["0%", "100%"], ["100%", "-150%"]]],
-                         "the band comes in at the left edge and goes out past the right, at one speed, without stopping")
+        self.assertEqual([box[:4] for box in drawn[0]],
+                         [["lockbox ok", words, "stepsweep", "stepsweep-words"], ["lockbox slow", words, False, "none"],
+                          ["lockbox paused", words, False, "none"], ["lockbox stuck", words, False, "none"],
+                          ["minerail", words, "stepsweep", "stepsweep-words"], ["minerail slow", words, False, "none"],
+                          ["minerail paused", words, False, "none"]],
+                         "running: the light moves; slow, paused or stuck: still, the words unchanged and drawn once")
+        self.assertEqual({box[4] for box in drawn[0]}, {"none"}, "the words are plain text: no gradient painted on them")
+        self.assertEqual(drawn[1][:3], ["2.6s", "linear", "infinite"])
+        self.assertIn("linear-gradient(100deg", drawn[1][3])
+        self.assertEqual(drawn[2], ["2.6s", "linear", "infinite"], "the words move back at the window's own pace, else they drift")
+        self.assertEqual(drawn[3], [[["0%", "translateX(-75%)"], ["100%", "translateX(300%)"]],
+                                    [["0%", "translateX(75%)"], ["100%", "translateX(-300%)"]]],
+                         "the window comes in at the left edge and goes out past the right, at one speed; the words move back")
         self.assertEqual(page.errors(), [])
 
     def test_a_redrawn_step_line_carries_on_its_sweep(self):
         """Review: a running review's card is drawn again at each step and tool call, and its new step line started the
         sweep from the left edge, mid-pass. Each sweep is set on the page's clock as it starts (ui/reviewrail/
-        stepsweep.js): two lines drawn apart sweep in step. The test browser's reduced motion stops the rule's
-        animation (common.css), so each line runs it from its own style here."""
+        stepsweep.js), the window and the words in it together: two lines drawn apart sweep in step. The test
+        browser's reduced motion is lifted here."""
         page = self.page("/gallery?only=repos", "typeof reviewRail === 'object'")
-        page.js("window.lines = []; window.line = () => { const box = document.body.appendChild(document.createElement('div'));"
-                " box.className = 'lockbox ok'; box.innerHTML = reviewRail.html(null, {detail: 'review · reading the code'});"
-                " const big = box.querySelector('.bigstep'); lines.push(big);"
-                " big.style.setProperty('animation', 'stepsweep 2.6s linear infinite', 'important'); };"
+        page.js("document.documentElement.dataset.motion = 'full';"
+                " window.lines = []; window.line = () => { const box = document.body.appendChild(document.createElement('div'));"
+                " box.className = 'lockbox ok'; box.innerHTML = reviewRail.html(null, {detail: 'review \u00b7 reading the code'});"
+                " lines.push(box.querySelector('.sweep')); };"
                 " line(); setTimeout(line, 400); 0")
-        page.wait("lines.length === 2 && lines.every(l => l.getAnimations().length === 1)")
-        page.wait("lines.every(l => l.getAnimations()[0].startTime === 0)")   # without it: each from when it was drawn
+        page.wait("lines.length === 2 && lines.every(l => l.getAnimations({subtree: true}).length === 2)")
+        page.wait("lines.every(l => l.getAnimations({subtree: true}).every(a => a.startTime === 0))")   # without it: each from when it was drawn
         self.assertEqual(page.errors(), [])
 
     def test_the_cover_says_why_only_when_something_is_wrong(self):
@@ -3978,12 +3989,41 @@ class Components(ReadOnly):
           const flat = list => [...list].flatMap(r => r.cssRules ? [r, ...flat(r.cssRules)] : [r]);
           const all = [...document.styleSheets].flatMap(s => { try { return flat(s.cssRules); } catch (e) { return []; } });
           const of = text => (all.find(r => r.selectorText === text) || {style: {}}).style;
-          const ring = of('.mstage.active .mdot::after'), drift = of('.mstage.active + .mstage::before');
+          const ring = of('.mstage.active .mdot::after'), drift = of('.mdrift::before');
           return [[ring.animationName, ring.animationDuration, ring.animationIterationCount],
                   [drift.animationName, drift.animationDuration, drift.animationIterationCount, drift.animationTimingFunction],
                   all.some(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === 'mbreathe'),
                   all.some(r => r.type === CSSRule.KEYFRAMES_RULE && r.name === 'mdrift')]; })()""")
         self.assertEqual(rules, [["mbreathe", "1.6s", "infinite"], ["mdrift", "1.1s", "infinite", "linear"], True, True])
+        self.assertEqual(page.errors(), [])
+
+    def test_reduce_animations_stills_all_and_the_sweep_and_drift_move_by_transform(self):
+        """Item: "A Reduce animations switch, and the two costly animations drawn cheaply". The sweep and the drift
+        animated background-position, which repaints on every frame (70-80 ms a second each); now a moving
+        pseudo-element changes only transform, and <html data-motion="reduce"> stops every animation. The test browser
+        asks for reduced motion, so the test sets the attribute itself."""
+        page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
+        page.js(self.ACTIVE)
+        page.js("draw({" + self.ON_IT % "true" + "}); 0")
+        page.js("window.box = document.body.appendChild(document.createElement('div')); box.className = 'lockbox ok';"
+                " box.innerHTML = reviewRail.html(null, {detail: 'review \u00b7 reading the code'});"
+                " document.documentElement.dataset.motion = 'full'; 0")
+        page.wait("document.getAnimations().length > 0")
+        names = page.js("[...new Set(document.getAnimations({subtree: true}).map(a => a.animationName))].sort()")
+        self.assertEqual(names, ["mbreathe", "mdrift", "stepsweep", "stepsweep-words"])
+        moved = page.js("""document.getAnimations().filter(a => /^(stepsweep|mdrift)/.test(a.animationName)).map(a =>
+          [a.animationName, [...new Set(a.effect.getKeyframes().flatMap(k => Object.keys(k)
+            .filter(p => !['offset', 'easing', 'composite', 'computedOffset'].includes(p))))].sort().join()])""")
+        for name, properties in moved:
+            self.assertEqual(properties, "transform", f"{name} changes only transform: the GPU draws it, nothing repaints")
+        self.assertEqual(page.js("box.querySelector('.bigstep').textContent"), "Reading the code",
+                         "the words once: the sweep's copy is an attribute")
+        page.js("window.spin = box.appendChild(document.createElement('span')); spin.className = 'spin'; 0")
+        self.assertEqual(page.js("getComputedStyle(spin).animationName"), "spin")
+        page.js("document.documentElement.dataset.motion = 'reduce'; 0")
+        self.assertEqual(page.js("document.getAnimations({subtree: true}).length"), 0, "nothing moves")
+        self.assertEqual(page.js("getComputedStyle(spin).animationName"), "none", "a spinner is still")
+        self.assertEqual(page.js("getComputedStyle(box.querySelector('.sweep')).display"), "none")
         self.assertEqual(page.errors(), [])
 
     def test_a_step_that_waits_on_a_person_is_a_still_hollow_dot(self):
@@ -4047,14 +4087,14 @@ class Components(ReadOnly):
     def test_under_reduced_motion_the_active_dot_is_still_and_its_clock_ticks(self):
         """Item: "A My PRs card shows its fix session at work". The test browser asks for reduced motion: the active
         step's ring and the line's drift have no animation (common.css stops ::before and ::after too), the ring is
-        hidden, and the clock still ticks."""
+        hidden, and the clock still ticks. Reduce animations is the page's data-motion, set from macOS's Reduce motion."""
         page = self.page("/gallery?only=minestrip", "document.querySelectorAll('.gstate').length > 0")
         page.js(self.ACTIVE)
         page.js("draw({" + self.ON_IT % "true" + "}); 0")
-        self.assertEqual(page.js("matchMedia('(prefers-reduced-motion: reduce)').matches"), True)
+        self.assertEqual(page.js("document.documentElement.dataset.motion"), "reduce")
         self.assertEqual(page.js("d.getAnimations({subtree: true}).length"), 0, "nothing moves, ::before and ::after included")
         self.assertEqual(page.js("[getComputedStyle(d.children[1].querySelector('.mdot'), '::after').opacity,"
-                                 " getComputedStyle(d.children[2], '::before').animationName]"), ["0", "none"])
+                                 " getComputedStyle(d.children[2].querySelector('.mdrift'), '::before').animationName]"), ["0", "none"])
         page.js("ownerUi.tick(d, {seconds: () => 300, span: s => s + ' s'}); 0")
         self.assertEqual(page.js("d.querySelector('.mdoing').textContent"), "running tests \u00b7 300 s")
         self.assertEqual(page.errors(), [])

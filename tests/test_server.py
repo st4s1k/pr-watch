@@ -1717,6 +1717,19 @@ class UiKept(unittest.TestCase):
                 self.assertIn('const UI_SAVED = {"theme": "cosmic"};', html, path)
                 self.assertLess(html.index("UI_SAVED"), html.index("<body"), "before the page paints")
 
+    def test_reduce_animations_is_kept_in_ui_json_beside_the_theme(self):
+        with Sandbox() as box:
+            box.install()
+            proc, base, token = box.start_server(env={"FAKE_LAUNCHCTL_NO_RUN": "1"})
+            api = Client(base, token)
+            code, answer = api.call("/api/ui", {"motion": "fast"})
+            self.assertEqual((code, answer["ok"]), (400, False))
+            self.assertEqual(api.call("/api/ui", {"theme": "cosmic"})[0], 200)
+            self.assertEqual(api.call("/api/ui", {"motion": "full"}),
+                             (200, {"ok": True, "ui": {"theme": "cosmic", "motion": "full"}}))
+            for path in ("/", "/panel", "/setup"):
+                self.assertIn('"motion": "full"', api.call(path)[1], path)
+
     def test_a_start_takes_its_saved_port_back_once_it_frees_up(self):
         with Sandbox() as box:
             box.install()

@@ -5,6 +5,9 @@
 function esc(text) {                                    // text as HTML, also inside an attribute: every page's, the components'
   return String(text ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 }
+function textTo(el, text) {                             // a text written only when it changed: a clock's tick rewrites nothing else
+  if (el.textContent !== text) el.textContent = text;
+}
 const EXT_ICON = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h4v4M13 3L7 9M11 10v3H3V5h3"/></svg>';   // a link out: the page's ICON.ext
 const RULE_SWITCH_WORDS = /*{{RULE_SWITCH_WORDS}}*/{};   // a rule's switch: [on, off] words (bin/settings/), as served
 

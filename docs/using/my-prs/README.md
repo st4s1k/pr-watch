@@ -21,7 +21,7 @@ row, its name after its switch; every phone keeps the row.
 ## Grouped by ticket
 
 Under the flow, your PRs are grouped by ticket. A group has a title line, *"[ABC-12] Void a market"*, the ticket's
-Jira link (*"ABC-12 ↗"*) and, at the right, how many PRs it holds. Under the line comes its state sentence: the first
+Jira link (*"ABC-12 ↗"*) and, at the right, how many PRs it holds. Under the title comes its state sentence: the first
 card's state word, then **Yours to answer.** (amber) when a card needs you, else **Nothing for you.** The cards are the
 ones below, in their order, so the group that needs you is first. A PR counts under the first ticket key its branch
 or title names.
@@ -127,19 +127,19 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   the next review confirms"*, grey: it is nobody's move.
 - The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
   min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
-  is a menu: pick another session there, or **Stop telling**. A session PR Watch started has **Open terminal** on the line that names it, on this Mac's page only. With nobody's move, it says the state: *"Approved,
+  is a menu: pick another session there, or **Stop telling**. A session PR Watch started has **Open terminal** on the sentence that names it, on this Mac's page only. With nobody's move, it says the state: *"Approved,
   nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue only while something runs on it, amber while it waits (on you, on a teammate, on checks); a hollow ring is ahead. While
-  a session works on a step, its dot breathes and the line to the next step drifts; under the fact a muted line says
+  a session works on a step, its dot breathes and the connector to the next step drifts; under the fact a muted line says
   what it does now (*"running tests · 2 min"*, *"waits for a build slot"*, *"pushing"*, *"rebasing"*, *"editing
   notes.md"*, *"reading the code"*). A session that is idle leaves the step still. A step that waits on a teammate
   (an approval, changes asked) is a still hollow amber dot. The "on it" times tick each second, with no redraw. With
   reduced motion on, nothing moves and the times still tick. On a
   phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
   A step's fact is never cut with "…": it wraps. While the card is **Not ready**, **Merge** is amber and names the
-  first open point (*"after #109"*, then *"an approval"* once #109 has merged); the line at the card's top names every
+  first open point (*"after #109"*, then *"an approval"* once #109 has merged); **Not ready** at the card's top names every
   open point in the checklist's order (*"Waits for #109 to merge, then a teammate's approval"*).
 - **Open** and **Settled** span the card and have no name beside them; both are left out when empty.
   - **Open · nothing that blocks** (or *"2 that block"*): every open item, one row each, grouped by who has it

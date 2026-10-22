@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Background reviews start again
+
+- **Fixed** Since v1.244.0 no background review started: each said "not started" in the Errors panel. They start again.
+
+### Move-out: 38 files into their plugins
+
+- **Changed** Nothing changes for you. 38 files of the code moved into the plugins they belong to: Activity, cards,
+  the dev session, skills and the terminal are plugins of their own now. ARCHITECTURE.md says what is left and why.
+
 ## v1.244.1 · 2026-10-23
 
 ### Fixed Stop staying greyed after a refusal, and the My tickets tests

@@ -158,22 +158,24 @@ class TheAppsHost(unittest.TestCase):
 
     def test_the_errors_feature_is_plugged_in(self):
         self.assertEqual(sorted(prwatch.HOST.routes()), [
-            ("GET", "/api/errors"), ("GET", "/api/whatsnew"), ("POST", "/api/errors/acknowledge"),
+            ("GET", "/api/errors"), ("GET", "/api/usage"), ("GET", "/api/whatsnew"), ("POST", "/api/errors/acknowledge"),
             ("POST", "/api/merged/branch"), ("POST", "/api/merged/branches"), ("POST", "/api/merged/clear"),
             ("POST", "/api/merged/remove"), ("POST", "/api/page-error"), ("POST", "/api/rules/check"),
-            ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post"), ("POST", "/api/waits/clear"),
-            ("POST", "/api/waits/set")],
+            ("POST", "/api/teamcomments/mark"), ("POST", "/api/teamcomments/post"), ("POST", "/api/usage/mine"),
+            ("POST", "/api/waits/after/clear"), ("POST", "/api/waits/clear"), ("POST", "/api/waits/set")],
             "each feature's addresses: the errors feature's (a page that could not start too), What's new, Merged's, "
-            "the rules' check, team comments' and wait marks'")
+            "the rules' check, usage's, team comments' and wait marks'")
         self.assertEqual(prwatch.HOST.settings(), {
             "errors": {"still_failing_minutes": 30}, "auto_merge": {"on": False, "method": "squash"},
+            "usage": {"read": False, "week": None, "window": None, "stop_week": None, "stop_window": None,
+                      "resume": False, "gap": None},
             "tickets": {"auto_plan": False, "auto_build": False, "at_once": 1,
                         "testing_statuses": "", "ask_reviewers": True, "finish_in_jira": True,
                         "jira_moves": {"start": {"status": "In Progress", "how": "auto"},
                                        "pr": {"status": "Pending", "how": "auto"},
                                        "merge": {"status": "Closed", "how": "auto"},
                                        "story": {"status": "Ready to Test", "how": "ask"}}}},
-            "each feature's block of config.json: the errors feature's, Merge's and My tickets' flow")
+            "each feature's block of config.json: the errors feature's, Merge's, the usage gate's and My tickets' flow")
         self.assertEqual(prwatch.report, prwatch.HOST.report, "prwatch.report goes through the errors point")
         self.assertIs(github.KEPT, prwatch.kept_answers)
         self.assertIs(prwatch.gh_run, github.gh_run, "one place starts gh")

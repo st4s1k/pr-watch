@@ -59,10 +59,13 @@ def change(state_dir, key, thread_id, edit):
 
 def say(state_dir, key, thread_id, state, why, reply, at, head=None, seen=0, folder="", diff=None):
     """Your session's word on one thread, having seen the teammates' comments up to the id `seen`, with where its fix
-    is (folder, or diff: "" and None for none); the draft's post kept only while its text is the same."""
+    is (folder, or diff: "" and None for none); the draft's post kept only while its text is the same. A fixed word
+    with no place for a fix, on the head its last word was pushed at, is that push's fix again: still pushed."""
     def edit(last):
         same = reply and last.get("reply") == reply
         kept = {name: last.get(name) for name in POST_FIELDS} if same else {}
+        if state == FIXED and not (folder or diff) and head and last.get("pushed") == head:
+            kept["pushed"] = head
         return {name: value for name, value in {"state": state, "why": why, "reply": reply or "", "at": at,
                                                 "head": head, "seen": seen, "folder": folder or None,
                                                 "diff": diff or None, **kept}.items() if value is not None}

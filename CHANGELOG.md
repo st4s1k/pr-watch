@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the features' addresses and settings
+
+- **Fixed** Nothing changes for you, only a test. `test_the_errors_feature_is_plugged_in` failed since v1.205.1
+  because it did not list the usage feature's addresses and settings block. It now lists them.
+
 ## v1.242.3 · 2026-10-22
 
 ### Closed a failing test of the page's size that already passes

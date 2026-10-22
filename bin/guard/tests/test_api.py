@@ -179,6 +179,9 @@ class Settings(unittest.TestCase):
         self.assertEqual(settings["attribution"], {"commit": "", "pr": "", "sessionUrl": False},
                          "no Claude trailer in a commit, no 'Generated with Claude Code' line in a PR")
 
+    def test_the_settings_turn_claude_codes_suggested_prompts_off(self):
+        self.assertIs(json.loads(api.settings(api.limits([WORK])))["promptSuggestionEnabled"], False)
+
     def test_the_matcher_takes_each_tool_that_runs_or_writes_something(self):
         for tool in ("Bash", "Monitor", "Edit", "Write", "MultiEdit", "NotebookEdit", "mcp__github__merge_pull_request",
                      "mcp__atlassian__createJiraIssue"):

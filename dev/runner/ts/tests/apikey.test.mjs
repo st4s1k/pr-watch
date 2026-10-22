@@ -2,10 +2,10 @@
 // exists, a failed or empty keychain read leaves the subscription with one line, and no line ever holds the key.
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
-import { withApiKey } from '../apikey.mjs'
+import { creditUsedUp, withApiKey } from '../apikey.mjs'
 import { tempDir } from './tempdir.mjs'
 
 const KEY = 'sk-ant-secret-123'
@@ -39,4 +39,12 @@ test('with api-key.on but an empty or failing keychain: the subscription, one li
     assert.match(got.line, /subscription/)
     assert.ok(!got.line.includes(KEY))
   }
+})
+
+test('the credit running out takes the flag off once: true for the first, false for the next', (it) => {
+  const s = tempDir(it, 'apikey')
+  writeFileSync(join(s, 'api-key.on'), 'x')
+  assert.equal(creditUsedUp(s), true)
+  assert.equal(existsSync(join(s, 'api-key.on')), false)
+  assert.equal(creditUsedUp(s), false)
 })

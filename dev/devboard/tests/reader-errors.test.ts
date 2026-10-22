@@ -1,4 +1,4 @@
-// The board's Errors card from a made-up state/errors.json and queue.log lines (the board's part of test_errorwatch.py):
+// The board's Errors card from a made-up state/errors.json and queue.log lines (the board's part; the runner's: runner/ts/tests/errorwatch.test.mjs):
 // how far a bug the triage queued got, which rows are finished, newest first with this Mac's times, and the counts.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
@@ -10,7 +10,7 @@ const NOW = new Date(2026, 9, 6, 21, 0)
 const TAKEN = '2026-10-06T21:00:00'
 const TITLE = 'Background reviews may run git log.'
 
-// A record as the runner's errors loop keeps it (runner/errorstore.py): taken at TAKEN, failing since 17:00 UTC
+// A record as the runner's errors loop keeps it (runner/ts/errorstore.ts): taken at TAKEN, failing since 17:00 UTC
 const entry = (id: string, more: Record<string, unknown> = {}) => ({ id, severity: 'warning', source: 'background reviews',
   message: 'record ' + id, detail: 'd', link: null, failingSince: '2026-10-06T17:00:00Z', taken: TAKEN, untaken: null, outcome: null, ...more })
 // What the triage decided: its kind and words (a bug's or an already queued one's words are the item's title)
@@ -105,7 +105,7 @@ test('a drop and its same-named item: the record follows the new title to its re
   expect(await follows([dropped(NEW), ...ship(OLD)], done)).toEqual(['queued', false, NEW.slice(0, -1)])   // the old title no more
 })
 
-test('a drop and an item of another name written in the same moment, as inbox-apply.py pairs them', async () => {
+test('a drop and an item of another name written in the same moment, as inbox-apply pairs them', async () => {
   const at = new Date(2026, 9, 6, 21, 27).getTime()
   const done = { [DONE + '/remove-worktree-read.txt']: OLD.slice(0, -1), [DONE + '/08-fix-sent.item']: `**${NEW}** *(M · bug)* x`,
     [DONE + '/01-later.item']: '**Another bug.** *(S · bug)* x' }

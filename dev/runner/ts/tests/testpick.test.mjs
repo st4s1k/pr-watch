@@ -1,6 +1,6 @@
 // What the tests job runs on a release (runner/ts/testpick.ts): when the night's run is due, a release's names from
 // tests/changed.py's (ALL: every test), test_pages's Pictures left out, and the plan of a run. The loop that uses them:
-// testsloop.test.mjs; the real world (git, tests/changed.py): devboard/tests/test_testsjob.py. Run by node's own test
+// testsloop.test.mjs; the real world (git, tests/changed.py): testsreal.test.mjs. Run by node's own test
 // runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

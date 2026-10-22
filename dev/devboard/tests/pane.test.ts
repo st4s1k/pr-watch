@@ -189,8 +189,8 @@ test('a runner session opens in a Ghostty window: a click on its name in Session
   const ui = await opened($, 140)
   // one window in the Ghostty that runs (its AppleScript): `open -na` started a second Ghostty, which brought back the
   // saved tabs (3 tabs a click) and asked before running the command (the maintainer, 2026-10-13)
-  const open = ['/usr/bin/osascript', '-e', 'tell application "Ghostty" to new window with configuration {command:"/usr/bin/python3 ' +
-    TOOLS + "/runner/follow.py 99104 'build'\"}"]
+  const open = ['/usr/bin/osascript', '-e', 'tell application "Ghostty" to new window with configuration {command:"' +
+    TOOLS + "/run-queue.sh follow 99104 'build'\"}"]
   const opens = () => calls.runs.filter((argv) => argv[0] === '/usr/bin/osascript')
   await ui.press({ key: 'session-queue' })
   expect(opens()).toEqual([open])

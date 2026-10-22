@@ -90,7 +90,7 @@ test("the bug runner's ship is its own lane's: its tag taken off", () => {
 })
 
 test('a build past three times its usual time is stuck, beside a ship that waits for GitHub too; not while held', () => {
-  const build = [proc('101', '100', 200, 'node cli.mjs loop'), proc('102', '101', 120, 'python3 /t/runner/live.py /t/s/1-build.txt build'),
+  const build = [proc('101', '100', 200, 'node cli.mjs loop'), proc('102', '101', 120, 'node --no-warnings /t/runner/ts/cli.mjs live /t/s/1-build.txt build'),
     proc('103', '101', 120, 'claude -p # Who does what')]
   const lines = [ago(400, 'start: A.'), ago(390, '  build session: READY abc1234 A.'), ago(120, 'start: B.')]
   assert.equal(stuckIn(lane('runner'), look('runner', lines, { procs: build }))?.stage, 'Build')
@@ -111,7 +111,7 @@ test('the tests job, the errors triage and the health check stuck', () => {
   assert.equal(stuckIn(lane('errors'), look('errors', triage))?.stage, 'triage')
   assert.equal(stuckIn(lane('errors'), look('errors', [...triage, ago(50, 'errors:   triage session: READY')])), null)
   const health = (minutes) => [proc('101', '100', 600, 'node cli.mjs health'),
-    proc('102', '101', minutes, '/usr/bin/python3 /t/runner/health.py')]
+    proc('102', '101', minutes, '/opt/homebrew/bin/node --no-warnings /t/runner/ts/cli.mjs health-check')]
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11) }))?.stage, 'health check')
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(1) })), null)
   assert.equal(stuckIn(lane('health'), look('health', [], { procs: health(11).slice(0, 1) })), null)   // between two checks
@@ -140,7 +140,7 @@ test("a suite 60 min old (usually 15) whose report file grew 1 min ago is not st
 })
 
 test("a build 18 min old (usually 6) with a step 1 min ago is not stuck; its last step 18 min old, it is", () => {
-  const build = [proc('101', '100', 200, 'node cli.mjs loop'), proc('102', '101', 18, 'python3 /t/runner/live.py /t/s/2-build.txt build'),
+  const build = [proc('101', '100', 200, 'node cli.mjs loop'), proc('102', '101', 18, 'node --no-warnings /t/runner/ts/cli.mjs live /t/s/2-build.txt build'),
     proc('103', '101', 18, 'claude -p # Who does what')]
   const lines = [ago(400, 'start: A.'), ago(394, '  build session: READY abc1234 A.'), ago(18, 'start: B.')]
   const at = (minutes) => look('runner', lines, { procs: build, steps: new Map([['build', stepAgo(minutes)]]) })

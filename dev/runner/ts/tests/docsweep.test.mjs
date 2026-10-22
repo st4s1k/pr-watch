@@ -1,7 +1,7 @@
 // The daily docs sweep (runner/ts/docsweep.ts) on a made-up world: the feature runner only, once a day, every page once
 // a week, marked as begun before its session, its record afresh, its two queue.log lines (even when the session did not
 // finish), no session when nothing was released since the last sweep; its task names the pages, the releases and the
-// one last line. The bash side: devboard/tests/test_docsday.py; the items it queues: devboard/tests/test_docsweep.py.
+// one last line. The item it queues: docsitem.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -96,11 +96,11 @@ test("the sweep's task names the releases, the pages, how to note a drift and a 
   const task = sweepPrompt('/t', '/r', false, { from: 'v1.2.0', upto: 'v1.3.1' })
   assert.match(task, /the releases after v1\.2\.0 up to v1\.3\.1, CHANGELOG\.md's sections above "## v1\.2\.0"/)
   assert.match(task, /git -C \/r log --oneline v1\.2\.0\.\.origin\/main/)
-  for (const page of ['README.md', 'docs/', 'tourchapters.js', 'How it works', 'plugins/ticketboard/README.md',
-    'dev/devboard/README.md', 'dev/specs/devboard'])
+  for (const page of ['README.md', 'docs/', 'tourchapters.js', 'How it works', 'plugins/ticketboard/README.md'])
     assert.ok(task.includes(page), page)
-  assert.match(task, /\/t\/runner\/docsweep\.py drift <page> "<what it still says, a few words>" "<what is true now/)
-  assert.match(task, /\/t\/runner\/docsweep\.py picture <page> /)
+  assert.ok(!task.includes('dev/devboard/README.md') && !task.includes('dev/specs/'))   // dev/ is never swept
+  assert.match(task, /\/t\/run-queue\.sh docsweep drift <page> "<what it still says, a few words>" "<what is true now/)
+  assert.match(task, /\/t\/run-queue\.sh docsweep picture <page> /)
   assert.match(task, /never edit a file, commit, push or queue/)
   assert.match(task, /End with exactly one last line: READY docs, or FAILED docs · <why>\.$/)
 })

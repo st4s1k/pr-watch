@@ -103,7 +103,7 @@ test("the watchdog's unstuck line, for an hour; times in hours and minutes", () 
 
 test('a lane past its time is stuck, unless the runners hold for a ticket session that waits for the Mac', () => {
   const health = LANES.find((l) => l.key === 'health')!
-  const check = { pid: '700', ppid: '1', secs: 3600, command: 'python3 runner/health.py' }   // runs for an hour
+  const check = { pid: '700', ppid: '1', secs: 3600, command: 'node --no-warnings /t/runner/ts/cli.mjs health-check' }   // runs for an hour
   const seen = { log: [], own: {}, table: [check], held: false, now: NOW, pid: '', lock: '', asleep: [] }
   const look = (yields?: boolean) => lookOf(health, { ...seen, yields }, () => new Set(['700']), () => '')
   expect(stuckIn(health, look())?.stage).toBe('health check')

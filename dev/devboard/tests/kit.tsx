@@ -112,8 +112,8 @@ export function stubs(on: On, answers: Answers, opts: Options = {}) {
       const live = String(argv[4]).split(',').filter((p) => !(opts.gone || []).includes(Number(p)))
       return ok(live.map((p) => '  ' + p + '\n').join(''), live.length ? 0 : 1)
     }
-    if (String(argv[1]).endsWith('/errorwatch.py')) return ok(opts.clear ? '' : '1', opts.clear ? 1 : 0, opts.clear || '')   // --clear, --clear-done
-    if (String(argv[1]).endsWith('/endsession.py')) return ok(opts.ends ?? '')   // what it printed: ended <pid>, gone <pid>
+    if (argv[2] === 'errorwatch') return ok(opts.clear ? '' : '1', opts.clear ? 1 : 0, opts.clear || '')   // --clear-shown
+    if (argv[2] === 'endsession') return ok(opts.ends ?? '')   // what it printed: ended <pid>, gone <pid>
     if (argv[0] === '/bin/mv') return opts.slowMv ? clock.sleep(opts.slowMv).then(() => ok('')) : ok('', opts.mv ? 1 : 0, opts.mv || '')
     if (argv.includes('rev-list')) return opts.suite === undefined ? ok('', 128, 'unknown revision') : ok(SUITE_SHA + '\n')
     return ok(opts.world?.runs?.(argv) ?? '')       // any other command: it ran and printed what the world says

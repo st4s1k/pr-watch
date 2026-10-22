@@ -4,7 +4,7 @@
 // not replay; WAITING, the usage limit, the network, a build that did not finish; a commit shipped first; the build
 // prompt word for word; the queue change on main before its build, after the item being shipped, its inbox files taken
 // only then; what the build folder has uncommitted kept on a branch before each build.
-// The bash side: devboard/tests/test_buildloop.py. Run by node's own test runner (devboard/check.sh runner):
+// The bash side: buildreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -28,12 +28,11 @@ const DEV = '/w/pr-watch-work/dev'
 // build found (none left: nothing to keep); a session with stop: true presses STOP as it ends. What it did in w.steps,
 // said in w.said, slept in w.slept (seconds in all), each keep in w.kept
 function world({ items = [], sessions = [], ships = [], gates = [], gateFiles = [], rooms = [], lane = '', inbox = [], queuePushes = [],
-  left = [], locks = [], loads = [10], moved = 'moved 3 test items from Bugs' } = {}) {
+  left = [], locks = [], loads = [10] } = {}) {
   const step = (s) => w.steps.push(s)
   const w = {
     lane, stop: STOP, dev: DEV, list: lane === 'bugs' ? 'Bugs' : 'Queue',
     queueFile: lane === 'testfix' ? 'tests-work.md' : 'WORK.md', commits: [],   // each queue commit's message
-    moveTests: () => (step('move tests'), moved),   // the tests runner's one move of the tests job's items
     load: () => loads[Math.min(w.loads++, loads.length - 1)], loadLimit: () => 20, loads: 0,   // the load average, per look
     size: 'S',                                       // every item's size: an S item has no plan session
     steps: [], said: [], turned: [], tasks: [], slept: 0, stopping: false, idling: false, shipped: '', replays: [], parks: true,
@@ -638,33 +637,25 @@ test("the tests runner's prompt runs one file, never the suite", () => {
     /You are the TESTS runner: your folder is \.\.\/pr-watch-work\/testfix .* never the full suite\. Read WORK\.md/)
 })
 
-test('the tests runner: the tests job items move once at the start, an empty queue waits for a test, its commits say tests-work.md', async () => {
+test('the tests runner: an empty queue waits for a test, its commits say tests-work.md', async () => {
   const w = world({ lane: 'testfix', items: ['', 'A test.', ''], sessions: [{ ...ready('t1'), stop: true }],
     inbox: ['x.a.A.test_b fails on v1.\t01-bug.item'] })
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.deepEqual(w.steps.slice(0, 2), ['dev tree', 'move tests'])
   assert.deepEqual(w.said.filter((l) => !l.includes('queued (')),
-    ['moved 3 test items from Bugs', 'no tests queued: waiting for one', 'start: A test.', 'stopped (STOP file)'])
+    ['no tests queued: waiting for one', 'start: A test.', 'stopped (STOP file)'])
   assert.equal(w.commits[0], 'tests-work.md: queued x.a.A.test_b fails on v1.')
   assert.equal(w.slept, IDLE_WAIT)
   assert.match(w.tasks[0], / You are the TESTS runner: /)
-  const done = world({ lane: 'testfix', items: [''], moved: '' })        // moved before: nothing said
-  done.stopping = true
-  await buildLoop(done, '')
-  assert.ok(!done.said.some((l) => l.startsWith('moved')))
-  const plain = world({ items: ['A.', ''], sessions: [ready('a')] })     // only the tests runner moves them
-  await buildLoop(plain, '')
-  assert.ok(!plain.steps.includes('move tests'))
 })
 
 test('the tests runner starts an item when the load is under its limit: load 25 waits, said once, load 10 starts it', async () => {
   const w = world({ lane: 'testfix', items: ['A test.'], sessions: [{ ...ready('t1'), stop: true }], loads: [25, 31, 10] })
   assert.equal(await buildLoop(w, ''), 'stopped')
-  assert.deepEqual(w.said.slice(1, 3), ['waiting: load 25', 'start: A test.'])
+  assert.deepEqual(w.said.slice(0, 2), ['waiting: load 25', 'start: A test.'])
   assert.equal(w.slept, 2 * LOAD_LOOK)
   const calm = world({ lane: 'testfix', items: ['A test.'], sessions: [{ ...ready('t1'), stop: true }], loads: [10] })
   await buildLoop(calm, '')
-  assert.deepEqual(calm.said.slice(1, 2), ['start: A test.'])
+  assert.deepEqual(calm.said.slice(0, 1), ['start: A test.'])
   assert.equal(calm.slept, 0)
 })
 

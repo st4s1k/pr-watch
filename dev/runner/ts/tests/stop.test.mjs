@@ -3,7 +3,7 @@
 // push or a tools merge under way, said once, then every loop ends and only the runners' sessions; After the current
 // items waits for each loop to end by itself; the queue a killed build took is pushed; a build's uncommitted work is
 // kept; the tools' In flight cleared; the lock on origin let go once every loop ended; Start lets an end that runs finish, then the stop and the STOP files go (every Pause stays).
-// The bash side: devboard/tests/test_stop.py.
+// The bash side: stopreal.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

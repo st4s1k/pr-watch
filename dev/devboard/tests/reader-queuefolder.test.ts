@@ -1,5 +1,5 @@
 // The queue as a folder of item files (reader/queuefolder.ts): the board and /progress read dev/queue/<lane>/ in
-// groom.py's order, each lane from its own folder, the lists (WORK.md, work.md) while a lane's folder has no item file.
+// the groom's order, each lane from its own folder, the lists (WORK.md, work.md) while a lane's folder has no item file.
 // A made-up world (world.ts); nothing real is read.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'

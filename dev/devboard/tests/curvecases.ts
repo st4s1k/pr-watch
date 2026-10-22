@@ -1,7 +1,7 @@
-// Numbers from the mockup's own functions (mockups/usage-buildcurve/body.html): hours from the week's start (Mon 08:00, a 168 h week); builds = the builds' line, pause and resume = the pause line with drop 0 and 5. Python (test_usagecurve.py) and the board (curve.test.ts) both check them.
-// Python reads it too (test_usagecurve.py): what follows the export line is plain JSON.
+// Numbers from the mockup's own functions (mockups/usage-buildcurve/body.html): hours from the week's start (Mon 08:00, a 168 h week); builds = the builds' line, pause and resume = the pause line with drop 0 and 5. usage/curve.ts (runner/ts/tests/usagecurve.test.mjs) and the board (curve.test.ts) both check them.
+// What follows the export line is plain JSON.
 export const CASES = {
-  "note": "Numbers from the mockup's own functions (mockups/usage-buildcurve/body.html): hours from the week's start (Mon 08:00, a 168 h week); builds = the builds' line, pause and resume = the pause line with drop 0 and 5. Python (test_usagecurve.py) and the board (curve.test.ts) both check them.",
+  "note": "Numbers from the mockup's own functions (mockups/usage-buildcurve/body.html): hours from the week's start (Mon 08:00, a 168 h week); builds = the builds' line, pause and resume = the pause line with drop 0 and 5. usage/curve.ts (runner/ts/tests/usagecurve.test.mjs) and the board (curve.test.ts) both check them.",
   "rule": {
     "start": 5,
     "under": 5,

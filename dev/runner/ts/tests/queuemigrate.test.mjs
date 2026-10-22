@@ -1,0 +1,101 @@
+// run-queue.sh queue-migrate tools (runner/ts/tools/queue-migrate.mjs): the tools' queue moves out of work.md and the
+// tools' inbox into dev/queue/tools/, once: one file per item, its words unchanged but the number, its Pinned and Queued
+// lines kept, a removal applied, an inbox item stamped when it has no Queued line; the counts said in queue.log; a count
+// that differs removes what it wrote. Made-up clones with a bare origin (queuekit.mjs). Run:
+//   node --test runner/ts/tests/queuemigrate.test.mjs
+import assert from 'node:assert/strict'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { git, item, queueClone } from './queuekit.mjs'
+
+const WORK_MD = `# Tools queue
+
+Intro words.
+
+## Queue (in order)
+
+1. **First item.** *(S · bug)* First words.
+   More of the first.
+   Queued: 2026-10-20 09:30
+2. **Pinned item.** *(M · feature)* Pinned words.
+   Pinned: first
+3. **Third item, to be removed.** *(S · polish)* Gone.
+4. **Fourth item.** *(L · behaviour)* Fourth words.
+
+## Waiting for the maintainer
+
+- **Waiting.** Not in the queue.
+
+## Done
+
+- **Old.** *(S · bug)* abc1234: before.
+`
+const MIGRATE = new URL('../tools/queue-migrate.mjs', import.meta.url).href
+
+// A clone whose work.md has <workMd>, and an inbox with one item and one removal
+function migrating(t, workMd = WORK_MD) {
+  const k = queueClone(t, workMd)
+  const inbox = join(k.tools, 'inbox', 'tools')
+  mkdirSync(inbox, { recursive: true })
+  writeFileSync(join(inbox, '01-from-inbox.item'), item('From the inbox.', 'S', 'docs'))
+  writeFileSync(join(inbox, 'remove-third.txt'), 'Third item, to be removed\n')
+  return { ...k, inbox }
+}
+const said = (ran) => [ran.status, ran.stdout.trim()]
+
+test('every item becomes a file with its words and pins, the removed one gone, the counts said', (t) => {
+  const k = migrating(t)
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 4'])
+  assert.deepEqual(k.folder(), ['first-item.item', 'fourth-item.item', 'from-the-inbox.item', 'pinned-item.item'])
+  assert.equal(k.read(k.tools, 'queue', 'tools', 'first-item.item'),
+    '**First item.** *(S · bug)* First words.\n   More of the first.\n   Queued: 2026-10-20 09:30\n')
+  assert.ok(k.read(k.tools, 'queue', 'tools', 'pinned-item.item').includes('Pinned: first'))
+  assert.match(k.read(k.tools, 'queue', 'tools', 'from-the-inbox.item'), /\nQueued: \d{4}-\d\d-\d\d \d\d:\d\d\n$/)   // it had none
+  assert.ok(k.log().includes("migration of the tools' queue: 4 planned, 4 written"))
+  assert.deepEqual(k.onOrigin(), k.folder())        // pushed on `queue`
+  assert.deepEqual(readdirSync(k.inbox).sort(), ['done'])   // the inbox files used
+  assert.deepEqual(readdirSync(join(k.inbox, 'done')).sort(), ['01-from-inbox.item', 'remove-third.txt'])
+})
+
+test('run again it writes nothing twice, and says "already moved" once work.md has no Queue', (t) => {
+  const k = migrating(t)
+  k.run('queue-migrate', ['tools'])
+  const before = k.onOrigin()
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 0'])   // the Queue is still in work.md: to take out
+  assert.deepEqual(k.onOrigin(), before)
+  assert.equal(k.run('tools-work', ['unqueue', join(k.tools, 'work.md')]).status, 0)
+  git(k.clone, 'commit', '-qam', 'the Queue moved')
+  git(k.clone, 'push', '-q', 'origin', 'main')
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'already moved'])
+  assert.deepEqual(k.onOrigin(), before)
+})
+
+test('a file added before the move does not stop it: the others still move', (t) => {
+  const k = migrating(t)
+  k.run('queuedir', ['ensure'])
+  k.add('early', item('Added early.'))
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 4'])
+  assert.equal(k.folder().length, 5)
+})
+
+test('a count that differs removes what was written and leaves work.md and the inbox alone', (t) => {
+  const k = migrating(t)
+  const lost = `import * as m from '${MIGRATE}'
+import { unlinkSync } from 'node:fs'
+q.ensure()
+const lossy = (lane, name, text) => { const got = q.add(lane, name, text); unlinkSync(q.pathOf(lane, name)); return got }
+console.log(JSON.stringify(m.migrate(${JSON.stringify(WORK_MD)}, lossy)))`
+  assert.equal(k.node(lost), '[[],4]')              // one file lost on the way: the folder has 3 of 4
+  assert.deepEqual(k.folder(), [])
+  assert.ok(k.log().includes('the counts differ: nothing moved'))
+  assert.equal(k.read(k.tools, 'work.md'), WORK_MD)
+  assert.deepEqual(readdirSync(k.inbox).sort(), ['01-from-inbox.item', 'remove-third.txt'])
+})
+
+test('items written as bullets are moved too, the dash gone', (t) => {
+  const k = queueClone(t, '## Queue (in order)\n\n- **First bullet.** *(S · bug)* x\n  more.\n- **Second bullet.** *(S · bug)* y\n\n## Done\n')
+  assert.deepEqual(said(k.run('queue-migrate', ['tools'])), [0, 'moved 2'])
+  assert.deepEqual(k.folder(), ['first-bullet.item', 'second-bullet.item'])
+  assert.equal(k.read(k.tools, 'queue', 'tools', 'first-bullet.item'), '**First bullet.** *(S · bug)* x\n   more.\n')
+})

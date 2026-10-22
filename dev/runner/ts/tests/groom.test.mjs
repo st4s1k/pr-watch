@@ -1,7 +1,8 @@
 // The groom after an add (runner/ts/groom.ts) on a made-up world with its wants and lock in memory: one session per
 // add (two adds in one call, one session), none when nothing is wanted or the lock is held (the wants kept), one more
 // for an add made during the session, never two at once; its record afresh and its two queue.log lines even when the
-// session did not finish; the task of each scope names its own lists. The bash side: devboard/tests/test_groomday.py.
+// session did not finish; the task of each scope names its own lists. The tool groom itself (its sort, turns, drops,
+// asks and record): groomtool.test.mjs.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -128,7 +129,7 @@ test("the tools' groom: says its own list, and its task names the queue folder a
   const task = w.tasks[0]
   assert.match(task, /the item files in \/t\/queue\/tools\//)
   assert.ok(!task.includes('inbox') && !task.includes('work.md'))
-  assert.match(task, /groom\.py drop tools /)
+  assert.match(task, /run-queue\.sh groom drop tools /)
   assert.ok(!task.includes('WORK.md'))
 })
 
@@ -138,7 +139,7 @@ test("the queues' task names the lists, the decisions, the new titles and the on
   assert.match(task, /git -C \/r show origin\/main:WORK\.md\) and the inbox's pending items \(\/t\/inbox\/\*\.item, /)
   assert.match(task, /against DECISIONS\.md \(git -C \/r show origin\/main:DECISIONS\.md/)
   assert.match(task, /git -C \/r log -5 -p origin\/main -- DECISIONS\.md/)
-  assert.match(task, /proven: \/t\/runner\/groom\.py drop <queue\|bugs\|waiting> /)
+  assert.match(task, /proven: \/t\/run-queue\.sh groom drop <queue\|bugs\|waiting> /)
   assert.ok(!task.includes('Once a day'))
   assert.match(task, /End with exactly one last line: READY groom, or FAILED groom · <why>\.$/)
 })
@@ -149,7 +150,7 @@ test('both scopes carry the fold rules, the pin rule and the ask for an item a s
     assert.match(task, /\(a\) two or more S · docs items fold into one docs item/)
     assert.match(task, /\(b\) two or more small refactor items \(title starting "Move-out:", S or M\) fold into an open wave of at most 6 parts, or a new wave; L and XL stay alone/)
     assert.match(task, /\(c\) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved/)
-    assert.match(task, /AFTER takes a title without inner quotes: pick one/)
+    assert.match(task, /pin the chain's head right after the last such item \(Pinned: right after "<title>"\)\. /)
     assert.match(task, /code a queued spec's later step rewrites anyway is asked about/)
     assert.match(task, /never dropped/)
     assert.match(task, /To fold: /)
@@ -161,9 +162,9 @@ test('both scopes carry the fold rules, the pin rule and the ask for an item a s
   assert.match(q, /without its final period/)
   assert.match(q, /\/t\/inbox\/remove-<name>\.txt/)
   assert.match(q, /\/t\/inbox\/bugs\/remove-<name>\.txt/)
-  assert.match(q, /\/t\/runner\/queue-add\.py <name> <file> --force/)
-  assert.match(q, /\/t\/runner\/groom\.py ask <queue\|bugs\|waiting> /)
+  assert.match(q, /\/t\/run-queue\.sh queue-add <name> <file> --force/)
+  assert.match(q, /\/t\/run-queue\.sh groom ask <queue\|bugs\|waiting> /)
   const tools = groomPrompt('/t', '/r', 'tools', ['N.'])
-  assert.match(tools, /\/t\/runner\/queue-add\.py <name> <file> --lane tools --force, then for each part \/t\/runner\/groom\.py drop tools /)
+  assert.match(tools, /\/t\/run-queue\.sh queue-add <name> <file> --lane tools --force, then for each part \/t\/run-queue\.sh groom drop tools /)
   assert.ok(!tools.includes('remove-<name>'))
 })

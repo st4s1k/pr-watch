@@ -2,7 +2,8 @@
 // and open on these as well", "expand that and see all session, inspect them, end them if eneded, or ask you to end
 // them, clean-up", then "Yes, build it"): your sessions' names open them in a Ghostty window, a blue › line lists the
 // other Claude sessions on this Mac, End on each asks first, Clean up ends the idle ones whose name was not given by
-// hand. The pid is ended by runner/endsession.py, which checks it is still that session (tests/test_endsession.py)
+// hand. The pid is ended by run-queue.sh endsession, which checks it is still that session (runner/ts/tests/
+// endsession.test.mjs)
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData, OtherSession } from '../hooks/model.ts'
@@ -26,9 +27,9 @@ const AWAY = [{ name: 'review ABC-20', folder: '~/w/service-orders', state: 'idl
 const MANY: BoardData = { ...RUNNING, sessions: { runner: RUNNING.sessions!.runner, other: OTHER, elsewhere: 2, away: AWAY } }
 
 const opens = (runs: string[][]) => runs.filter((argv) => argv[0] === '/usr/bin/osascript').map((argv) => argv[2])
-const ends = (runs: string[][]) => runs.filter((argv) => String(argv[1]).endsWith('/endsession.py'))
+const ends = (runs: string[][]) => runs.filter((argv) => argv[2] === 'endsession')
 const follow = (pid: string, label: string) =>
-  'tell application "Ghostty" to new window with configuration {command:"/usr/bin/python3 ' + TOOLS + '/runner/follow.py ' + pid + " '" + label + "'\"}"
+  'tell application "Ghostty" to new window with configuration {command:"' + TOOLS + '/run-queue.sh follow ' + pid + " '" + label + "'\"}"
 
 test('each of your sessions lights under the pointer and opens in a Ghostty window, as a runner\'s does', async ($, on) => {
   const { calls } = stubs(on, [MANY])
@@ -68,17 +69,17 @@ test('End on your session asks first; Keep it running ends nothing', async ($, o
   expect(ends(calls.runs)).toEqual([])
 })
 
-test('End it ends that pid through endsession.py with its session id, which ends it only while it is still that session', async ($, on) => {
+test('End it ends that pid through endsession with its session id, which ends it only while it is still that session', async ($, on) => {
   const { calls } = stubs(on, [MANY], { ask: 'End it', ends: 'ended 7001\n' })
   const ui = await opened($, 140)
   await clickTitle(ui, 'sessions')
   await ui.press({ key: 'away' })
   await ui.press({ key: 'end-o-7001' })
-  expect(ends(calls.runs)).toEqual([['/usr/bin/python3', TOOLS + '/runner/endsession.py', '7001', 's7001']])
+  expect(ends(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'endsession', '7001', 's7001']])
   expect(calls.toasts).toEqual(['Ended 1 session.'])
 })
 
-test('End on a session no longer that one: endsession.py leaves it alone and the toast says so', async ($, on) => {
+test('End on a session no longer that one: endsession leaves it alone and the toast says so', async ($, on) => {
   const { calls } = stubs(on, [MANY], { ask: 'End it', ends: 'gone 5181\n' })
   const ui = await opened($, 140)
   await clickTitle(ui, 'sessions')
@@ -103,7 +104,7 @@ test('Clean up lists only the idle sessions whose name was made up, never a busy
   await clickTitle(ui, 'sessions')
   await ui.press({ key: 'cleanup' })
   expect(calls.asked).toEqual(['End 1 idle session whose name Claude Code made up? Its transcript stays.\n  Fix the flaky tests in the gate · ~/code/pr-watch · idle 2 h'])
-  expect(ends(calls.runs)).toEqual([['/usr/bin/python3', TOOLS + '/runner/endsession.py', '5182', 's5182']])
+  expect(ends(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'endsession', '5182', 's5182']])
   expect(calls.toasts).toEqual(['Ended 1 session.'])
 })
 

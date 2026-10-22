@@ -82,7 +82,7 @@ test('a failed run has its tests, their errors, what it queued and what was queu
   expect(job.size).toBe(FAILED.length)
 })
 
-test('a test queue-add.py refused, or that broke it, is not queued', () => {
+test('a test queue-add refused, or that broke it, is not queued', () => {
   const refused = ["2026-10-06 02:05   tests v1.77.1: test_pages.Pages.test_one: not queued: its bold title has no closing **",
     '2026-10-06 02:05   tests v1.77.1: test_x.A.test_two: Traceback (most recent call last):',
     '2026-10-06 02:05   tests v1.77.1: test_x.A.test_three: scrubbed 1 personal or company string (tests/run.sh\'s check)',

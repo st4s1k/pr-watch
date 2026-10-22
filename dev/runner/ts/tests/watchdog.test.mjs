@@ -9,8 +9,7 @@
 // is no try; a step by hand holds the doctor back; a lane gone with no word
 // starts again (never one turned off, nor one the maintainer stopped, whatever came after); its code changing starts
 // the watchdog again; Stop ends it; a runner paused by you (its own Pause or the header's) gets no doctor until
-// Resume. What a lane's trouble is: trouble.test.mjs. The bash side:
-// devboard/tests/test_restart.py. Run by node's own test runner (devboard/check.sh runner):
+// Resume. What a lane's trouble is: trouble.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -330,7 +329,7 @@ test("the doctor's task names the trouble, the log's end, the runner's code, whe
   assert.ok(task.startsWith('Trouble in pr-watch\'s development flow: the runner stopped; its last word: "stopping: x". ' +
     "The log (/t/state/queue.log), its last 40 lines:\na\nb\n\nYou are a fresh pr-watch session"))
   assert.ok(task.includes('Read /t/README.md, /t/run-queue.sh (its commands run in node: /t/runner/ts/)'))
-  assert.ok(task.includes('/t/runner/queue-add.py --force doctor-<name>') && task.includes('/t/runner/queue-add.py --force --lane tools doctor-<name>'))
+  assert.ok(task.includes('/t/run-queue.sh queue-add --force doctor-<name>') && task.includes('/t/run-queue.sh queue-add --force --lane tools doctor-<name>'))
   assert.ok(task.includes('its bold title first, then *(S · bug)*, then what went wrong; it lands in the tools\' queue folder'))
   assert.ok(task.endsWith('or FAILED doctor · <why, for the maintainer>.'))
 })
@@ -339,7 +338,7 @@ test("a build whose session's steps go on is no hang, though its lane wrote no l
   async () => {
     const building = { alive: ['pr-watch-queue'], panes: { 'pr-watch-queue': ['100'] },
       procs: [proc('100', '1', 600, 'bash /t/run-queue.sh loop'), proc('101', '100', 600, 'node /t/runner/ts/cli.mjs loop'),
-        proc('102', '101', 18, '/usr/bin/python3 /t/runner/live.py /t/sessions/1-build.txt build'),
+        proc('102', '101', 18, 'node --no-warnings /t/runner/ts/cli.mjs live /t/sessions/1-build.txt build'),
         proc('103', '101', 18, 'claude -p # Who does what')],
       lines: [ago(400, 'start: A.'), ago(394, '  build session: READY abc1234 A.'), ago(18, 'start: B.')] }
     const live = (minutes) => ({ '/t/sessions/1-build.txt': `${step(18, 'start  build session')}\n${step(minutes, 'agent  Review')}\n` })
@@ -354,7 +353,7 @@ test("a build whose session's steps go on is no hang, though its lane wrote no l
 test('a build whose steps went on after its doctor gets a doctor again when they stop again; never a restart', async () => {
   const building = { alive: ['pr-watch-queue'], panes: { 'pr-watch-queue': ['100'] },
     procs: [proc('100', '1', 600, 'bash /t/run-queue.sh loop'), proc('101', '100', 600, 'node /t/runner/ts/cli.mjs loop'),
-      proc('102', '101', 40, '/usr/bin/python3 /t/runner/live.py /t/sessions/1-build.txt build'),
+      proc('102', '101', 40, 'node --no-warnings /t/runner/ts/cli.mjs live /t/sessions/1-build.txt build'),
       proc('103', '101', 40, 'claude -p # Who does what')],
     lines: [ago(400, 'start: A.'), ago(394, '  build session: READY abc1234 A.'), ago(40, 'start: B.')] }
   const live = (minutes) => ({ '/t/sessions/1-build.txt': `${step(40, 'start  build session')}\n${step(minutes, 'run    tests')}\n` })

@@ -1,4 +1,4 @@
-// Usage against the gate (usage.py's line and its times, kept a minute or until gate.json changes; gate.json, 0 points
+// Usage against the gate (run-queue.sh usage's line and its times, kept a minute or until gate.json changes; gate.json, 0 points
 // when there is none; the pace line's start and end), the runners' pause
 // (by you, by the health check, a stale health check saying nothing), the fetch of main at most once a minute, and
 // Python's round.
@@ -13,9 +13,9 @@ import { fakeIo, STATE, TOOLS } from './world.ts'
 const NOW = new Date(2026, 9, 7, 12, 0)
 const LINE = '18 % of this 5 h window (resets 14:20) · 76 % of the week (resets Mon 12 08:00) · calendar 27 %, 49 points ahead, '
   + 'on pace again about Thu 14:20, no pause from Sun 20:00 (live, from Anthropic)'
-const usagePy = (line = LINE) => (argv: string[]) => (argv[0] === '/usr/bin/python3' ? 'last 5 h 1.0 M\n' + line + '\n' : '')
+const usagePy = (line = LINE) => (argv: string[]) => (argv[0] === TOOLS + '/run-queue.sh' && argv[1] === 'usage' ? 'last 5 h 1.0 M\n' + line + '\n' : '')
 
-test("usage.py's line in numbers, with the gate's points and times; 0 points when gate.json is not there", async () => {
+test("usage's line in numbers, with the gate's points and times; 0 points when gate.json is not there", async () => {
   const io = fakeIo({ now: NOW, runs: usagePy(), files: { [STATE + '/gate.json']: '{"points": 22, "on": false}' } })
   expect(await usage(io, filesOf(io))).toEqual({ window: 18, window_resets: '14:20', week: 76, week_resets: 'Mon 12 08:00', calendar: 27,
     pace: '49 points ahead', gate_points: 22, gate_mode: 'whole', gate_on: false, gate_keep_day: 8, gate_keep_set: 20, gate_rate: 5,
@@ -68,7 +68,7 @@ test("the share kept for your own work: workdays a work day left, share its own 
   expect(await read('{"mode": "budget", "keep": 20}')).toEqual([undefined])
 })
 
-test("the live week's tenths as the gate reads them, when usage.py says them; the week shown stays whole", async () => {
+test("the live week's tenths as the gate reads them, when usage says them; the week shown stays whole", async () => {
   const tenths = LINE.replace(' (live', ", 76.4 % with this Mac's use since it reached 76 % (live")
   const io = fakeIo({ now: NOW, runs: usagePy(tenths) })
   expect(await usage(io, filesOf(io))).toMatchObject({ week: 76, week_used: 76.4, gate_opens: 'Sun 20:00', estimated: false })
@@ -76,7 +76,7 @@ test("the live week's tenths as the gate reads them, when usage.py says them; th
   expect((await usage(whole, filesOf(whole)))?.week_used).toBeUndefined()
 })
 
-test('the reader takes PR Watch\'s use as a course and as an older usage.py\'s one number', async () => {
+test('the reader takes PR Watch\'s use as a course and as an older usage\'s one number', async () => {
   const take = async (prwatch: unknown) => {
     const series = { points: [[0, 0], [31.7, 67.9]], prwatch, from: 0, opens: 92.86, days: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] }
     const io = fakeIo({ now: NOW, runs: (argv: string[]) => (argv.includes('--series') ? JSON.stringify(series) : usagePy()(argv)) })
@@ -87,7 +87,7 @@ test('the reader takes PR Watch\'s use as a course and as an older usage.py\'s o
   expect(await take('x')).toBeUndefined()
 })
 
-test("the builds' budget from gate.json, their use from usage.py's words, their course and PR Watch's from the series", async () => {
+test("the builds' budget from gate.json, their use from usage's words, their course and PR Watch's from the series", async () => {
   const words = LINE.replace(', on pace again', ', builds 36.6 % of their 40 %, on pace again')
   const series = { points: [[0, 0], [31.7, 67.9]], builds: [[0, 0], [31.7, 36.6]], prwatch: [[0, 0], [31.7, 8]], from: 0, opens: 92.86, days: ['Mon', 'Tue',
     'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], start: '2026-10-12T07:59' }
@@ -148,7 +148,7 @@ test("with a calibration, the pace line: from the week's start, or a refill of t
   expect((await usage(none, filesOf(none)))?.pace_line).toBeUndefined()
 })
 
-test("usage.py runs at most once a minute: a younger line is kept, an older one or one older than gate.json read again", async () => {
+test("usage runs at most once a minute: a younger line is kept, an older one or one older than gate.json read again", async () => {
   const kept = STATE + '/.progress-usage'
   const young = fakeIo({ now: NOW, runs: usagePy(), files: { [kept]: '1 % of this 5 h window · 2 % of the week' }, mtimes: { [kept]: NOW.getTime() - 30000 } })
   expect((await usage(young, filesOf(young)))?.week).toBe(2)

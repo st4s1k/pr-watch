@@ -1,7 +1,7 @@
 // The parse check before a push (runner/ts/syntax.ts) on a made-up world: which files are read and by what, a removed
 // file passed over, the log of what the parsers said, its queue.log line, a parser that timed out tried once more and
-// a second timeout ending the check. The real parsers: parsefile.test.mjs; the bash side: devboard/tests/
-// test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
+// a second timeout ending the check. The real parsers: parsefile.test.mjs; the bash side: shipreal.test.mjs.
+// Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

@@ -1,7 +1,7 @@
 // The errors loop (runner/ts/errorsloop.ts) on a made-up world: what a stopped loop took given back first, Stop ending
 // it at its top, Pause or a red health check taking nothing, a batch said and triaged by one session whose task holds
 // the records, READY settling the batch, a triage that did not finish giving it back, records that do not read, a nap
-// between looks. The bash side: devboard/tests/test_errorsloop.py. Run by node's own test runner (devboard/check.sh
+// between looks. The records themselves: errorwatch.test.mjs. Run by node's own test runner (devboard/check.sh
 // runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
@@ -12,7 +12,7 @@ import { NAP } from '../waits.ts'
 const TWO = JSON.stringify([{ id: 'e1', message: '  GitHub\n  said   no ' }, { id: 'e2', message: 'x'.repeat(100) }])
 
 // A made-up world: the batches --take gives one after another (none left: '[]'), the triage's result line, Pause, the
-// health check, Stop pressed after <stopAfter> naps; what it said, the calls to errorwatch.py, the sessions, the naps
+// health check, Stop pressed after <stopAfter> naps; what it said, the calls to errorwatch, the sessions, the naps
 function world({ batches = [TWO], result = 'READY triage', paused = false, red = null, stopped = false, stopAfter = 1 } = {}) {
   const w = {
     t: '/t', repo: '/r', said: [], calls: [], sessions: [], naps: [],
@@ -50,8 +50,8 @@ test('a batch is said, triaged by one session with the records under its task, a
 test("the triage's task names the runner's folders and asks for one last line", () => {
   const task = triagePrompt('/t', '/r', '[]')
   assert.match(task, /git -C \/r show origin\/main:WORK\.md\) and \/t\/inbox\/bugs\/\*\.item/)
-  assert.match(task, /run \/t\/runner\/queue-add\.py --force error-<id> \/t\/sessions\/error-<id>\.item/)
-  assert.match(task, /Record each with \/t\/runner\/errorwatch\.py --outcome <id> <kind> "<text>"/)
+  assert.match(task, /run \/t\/run-queue\.sh queue-add --force error-<id> \/t\/sessions\/error-<id>\.item/)
+  assert.match(task, /Record each with \/t\/run-queue\.sh errorwatch --outcome <id> <kind> "<text>"/)
   assert.match(task, /End with exactly one last line: READY triage, or FAILED triage · <why>\.\n/)
 })
 
@@ -59,7 +59,7 @@ test("the triage's task looks for a fix that shipped already, and queues one tha
   const task = triagePrompt('/t', '/r', '[]')
   assert.match(task, /git -C \/r show origin\/main:CHANGELOG\.md: each "### <title>" under its "## vX\.Y\.Z"/)
   assert.match(task, /its commit \(the one that added its note: git -C \/r log origin\/main --format=%H -1 -S "### <its title>" -- CHANGELOG\.md\)/)
-  assert.match(task, /run \/t\/runner\/errorwatch\.py --back <id> \/t\/sessions\/error-<id>\.item <its vX\.Y\.Z> <its commit> "<its title>"/)
+  assert.match(task, /run \/t\/run-queue\.sh errorwatch --back <id> \/t\/sessions\/error-<id>\.item <its vX\.Y\.Z> <its commit> "<its title>"/)
   assert.match(task, /when it says "not back" \(the record is from before the fix\), nothing is queued: record kind already or known/)
 })
 

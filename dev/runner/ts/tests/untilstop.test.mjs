@@ -1,8 +1,8 @@
 // A loop in node when node fails in it (runner/ts/untilstop.ts) and the fix session by hand (fix.ts), on made-up
 // worlds: the tests job and the errors loop say a failure once and try again after a nap, Stop meanwhile ending them
 // with their words; a build loop that fails stops, said; its end as an exit status; a fix session that finishes ships
-// its commit and the loop goes on, one that does not stops. The bash side: devboard/tests/test_testsjob.py and
-// test_buildloop.py. Run by node's own test runner (devboard/check.sh runner):
+// its commit and the loop goes on, one that does not stops. The bash side: testsreal.test.mjs and
+// buildreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

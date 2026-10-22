@@ -1,7 +1,7 @@
 // The release after a push (runner/ts/release.ts) on a made-up world: minor with an **Added** in the Unreleased
 // section, else patch, nothing without that section on top; its queue.log line; cut again when main moved under a cut
-// that failed; a failed cut's log kept (releaselog.mjs, in a temp folder). The bash side: devboard/tests/
-// test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
+// that failed; a failed cut's log kept (releaselog.mjs, in a temp folder). The bash side: shipreal.test.mjs.
+// Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'

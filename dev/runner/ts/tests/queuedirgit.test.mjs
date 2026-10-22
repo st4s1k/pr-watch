@@ -1,0 +1,145 @@
+// The queue as a folder of item files on a branch of its own (runner/ts/queuedir.mjs; dev/queue, branch `queue`): the
+// branch is made empty and pushed, main never moves, two Macs adding at once both land, a finished item moves to
+// done/<lane>/ with its line. Made-up clones with a bare origin (queuekit.mjs). Run:
+//   node --test runner/ts/tests/queuedirgit.test.mjs
+import assert from 'node:assert/strict'
+import { mkdirSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { test } from 'node:test'
+import { git, item, queueClone } from './queuekit.mjs'
+
+const ok = (ran) => assert.equal(ran.status, 0, ran.stderr)
+const last = (k) => git(k.origin, 'log', '-1', '--format=%s', 'queue')
+
+test('ensure makes an empty branch, pushes it and leaves main where it was', (t) => {
+  const k = queueClone(t)
+  const before = git(k.clone, 'rev-parse', 'main')
+  ok(k.run('queuedir', ['ensure']))
+  assert.equal(git(join(k.tools, 'queue'), 'rev-parse', '--abbrev-ref', 'HEAD'), 'queue')   // the worktree of branch queue
+  assert.equal(git(k.origin, 'rev-parse', '--verify', 'queue'), git(k.clone, 'rev-parse', 'queue'))
+  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), '')   // nothing in it yet
+  assert.equal(git(k.clone, 'rev-parse', 'main'), before)
+  assert.equal(git(k.origin, 'rev-parse', 'main'), before)
+  assert.ok(!git(k.clone, 'status', '--porcelain', 'dev').includes('queue'))   // main ignores dev/queue
+  ok(k.run('queuedir', ['ensure']))                 // again: nothing to do
+})
+
+test("ensure takes origin's branch when it has one", (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('first', item('First one.'))
+  const other = k.secondClone()
+  ok(k.run('queuedir', ['ensure'], other))
+  assert.deepEqual(k.folder('tools', other), ['first.item'])
+})
+
+test('two adds from two clones both land by a rebase, and main never moves', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  const other = k.secondClone()
+  k.run('queuedir', ['ensure'], other)
+  const before = git(k.origin, 'rev-parse', 'main')
+  k.add('from-a', item('From A.'))
+  k.add('from-b', item('From B.'), other)           // its branch is behind: the push loses, the rebase goes
+  assert.deepEqual(k.onOrigin(), ['from-a.item', 'from-b.item'])
+  k.run('queuedir', ['sync'])
+  assert.deepEqual(k.folder(), ['from-a.item', 'from-b.item'])   // the first clone has the second's file now
+  assert.equal(git(k.origin, 'rev-parse', 'main'), before)
+})
+
+test('a finished item moves to done with its line, in one commit', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('one', item('One thing.'))
+  ok(k.run('queuedir', ['done', 'tools', 'One thing.', 'abc1234']))
+  assert.deepEqual(k.folder(), [])
+  assert.ok(k.read(k.tools, 'queue', 'done', 'tools', 'one.item').endsWith('Done: abc1234\n'))
+  assert.equal(last(k), 'done: One thing. (abc1234)')
+  assert.equal(git(k.origin, 'ls-tree', '-r', '--name-only', 'queue'), 'done/tools/one.item')
+})
+
+test('remove and replace commit on the branch with the words given', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('one', item('One thing.'))
+  k.add('two', item('Two things.'))
+  ok(k.run('queuedir', ['remove', 'tools', 'Two', 'parked']))
+  assert.equal(last(k), 'parked: Two things.')
+  const fresh = k.write('new.item', item('One thing, new title.'))
+  ok(k.run('queuedir', ['replace', 'tools', 'one.item', fresh]))
+  assert.equal(last(k), 'part: One thing.')
+  assert.deepEqual(k.folder(), ['one.item'])
+  assert.ok(k.read(k.tools, 'queue', 'tools', 'one.item').includes('One thing, new title.'))
+})
+
+test('a file written by hand is committed and pushed by the next sync', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })
+  writeFileSync(join(k.tools, 'queue', 'tools', 'by-hand.item'), item('By hand.'))
+  ok(k.run('queuedir', ['sync']))
+  assert.equal(last(k), 'queue: added by hand: by-hand.item')
+  assert.deepEqual(k.onOrigin(), ['by-hand.item'])
+})
+
+test('a name taken gets a number; an unknown item is said, and the lock is let go', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('same', item('Same.'))
+  k.add('same', item('Same, but another.'))
+  assert.deepEqual(k.folder(), ['same-2.item', 'same.item'])
+  const ran = k.run('queuedir', ['done', 'tools', 'Not there', 'abc1234'])
+  assert.notEqual(ran.status, 0)
+  assert.ok(ran.stderr.includes("no tools item 'Not there'"), ran.stderr)
+  assert.ok(!readdirSync(join(k.tools, 'state')).some((n) => n.startsWith('queue-folder.lock')))   // never held 2 min
+})
+
+test('find prefers the whole title, so a fold drops the part and not the merged item', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('docs-sweep', item('Docs sweep: README.md.'))
+  k.add('docs-sweep', item('Docs sweep: specs/x.md.'))
+  k.add('docs-sweep', item('Docs sweep: README.md, specs/x.md.'))   // docs-sweep-3: sorts before docs-sweep.item
+  ok(k.run('queuedir', ['remove', 'tools', 'Docs sweep: README.md.', 'dropped']))
+  assert.deepEqual(k.folder(), ['docs-sweep-2.item', 'docs-sweep-3.item'])
+})
+
+test('a finished item never writes over an earlier record of the same name', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  for (const sha of ['aaa1111', 'bbb2222']) {
+    k.add('docs-sweep', item('Docs sweep.'))
+    ok(k.run('queuedir', ['done', 'tools', 'docs-sweep', sha]))
+  }
+  assert.deepEqual(readdirSync(join(k.tools, 'queue', 'done', 'tools')).sort(), ['docs-sweep-2.item', 'docs-sweep.item'])
+  assert.ok(k.read(k.tools, 'queue', 'done', 'tools', 'docs-sweep.item').includes('Done: aaa1111'))
+})
+
+test('with no queue worktree, git is never run in the clone around it', (t) => {
+  const k = queueClone(t)
+  mkdirSync(join(k.tools, 'queue', 'tools'), { recursive: true })   // a plain folder where the worktree should be
+  writeFileSync(join(k.clone, 'dirty.txt'), 'not for the queue')
+  git(k.clone, 'add', 'dirty.txt')
+  const before = git(k.clone, 'rev-parse', 'main')
+  assert.equal(k.node("console.log(q.save('x'))"), 'false')
+  assert.equal(git(k.clone, 'rev-parse', 'main'), before)   // nothing committed on main
+})
+
+test('an item is written whole in one step, and a half-made file is no item', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  k.add('whole', item('Whole.'))
+  const folder = join(k.tools, 'queue', 'tools')
+  writeFileSync(join(folder, '.half.item.tmp'), '**Half')
+  assert.deepEqual(readdirSync(folder).sort(), ['.half.item.tmp', 'whole.item'])
+  assert.equal(k.node("console.log(JSON.stringify(q.items('tools').map((i) => i.name)))"), '["whole"]')
+})
+
+test('a push that cannot go is said in queue.log three times, and the commit stays', (t) => {
+  const k = queueClone(t)
+  k.run('queuedir', ['ensure'])
+  git(k.clone, 'remote', 'set-url', 'origin', join(k.tmp, 'nowhere.git'))
+  k.add('lonely', item('Lonely.'))
+  assert.equal(k.log().split('queue folder: pull failed').length - 1, 3)
+  assert.equal(git(join(k.tools, 'queue'), 'log', '-1', '--format=%s'), 'added: lonely')
+})

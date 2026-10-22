@@ -4,7 +4,7 @@
 // queue waits; a Queue line it cannot read is said, never "empty"; the usage gate; an item that does not move, one
 // built in parts; the queue moved out of work.md once at the start (pushed alone), the groom told of the files added
 // since the last look; a STOP-tools while paused ends it before its item; a live item settled before STOP-tools ends it. The bash side:
-// devboard/tests/test_toolsrunner.py. Run by node's own test runner (devboard/check.sh runner):
+// toolsreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -190,7 +190,7 @@ test("the queue moves out of work.md once at the start: Queue taken out in a tre
     'hold ship', 'push', 'let go ship', 'drop tree'])
   assert.deepEqual(w.said, ["the tools' queue moved from work.md to dev/queue/tools/"])
   const done = toolsKit()
-  migrateTools(done)                                // already moved: queue-migrate.py says so, nothing else happens
+  migrateTools(done)                                // already moved: queue-migrate says so, nothing else happens
   assert.deepEqual([done.steps, done.said], [['migrate'], []])
   const lost = toolsKit()
   lost.moves = 3

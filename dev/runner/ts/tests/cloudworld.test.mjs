@@ -1,28 +1,25 @@
-// The cloud build's real world (runner/ts/cloudworld.mjs) in a temp folder: the lane's cloud setting read by
-// runner/settings.py, a made-up claude first on PATH for `claude --cloud` (what it was given, what it printed), and git
+// The cloud build's real world (runner/ts/cloudworld.mjs) in a temp folder: the lane's cloud setting read from its
+// state/sessions.json, a made-up claude first on PATH for `claude --cloud` (what it was given, what it printed), and git
 // against a bare origin of its own: the branch looked for with ls-remote, taken into the item's worktree, deleted from
 // origin. Nothing real starts. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { chmodSync, copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
-import { fileURLToPath } from 'node:url'
 import { cloudWorld } from '../cloudworld.mjs'
 import { tempDir } from './tempdir.mjs'
 
-const RUNNER = join(dirname(fileURLToPath(import.meta.url)), '..', '..')   // the tools' runner/
 const LINK = 'https://claude.ai/code/session_01abc'
 const git = (folder, ...args) => spawnSync('git', ['-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
   { encoding: 'utf8' })
 
-// A tools root with the settings' two files, a bare origin, the clone and the item's worktree on tools/x
+// A tools root with the cloud prompts, a bare origin, the clone and the item's worktree on tools/x
 function world(it) {
   const home = tempDir(it, 'cloudworld')
   const t = join(home, 'tools')
   mkdirSync(join(t, 'runner'), { recursive: true })
-  for (const name of ['settings.py', 'paths.py']) copyFileSync(join(RUNNER, name), join(t, 'runner', name))
   writeFileSync(join(t, 'runner', 'prompt-cloud.md'), 'CLOUD {BRANCH}\n')
   writeFileSync(join(t, 'runner', 'prompt-cloud-app.md'), 'CLOUD APP {BRANCH}\n')
   const origin = join(home, 'origin.git')

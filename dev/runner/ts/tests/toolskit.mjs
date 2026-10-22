@@ -21,7 +21,7 @@ export function toolsKit() {
                                                      // title alone: its text too); none left: STOP comes
     unread: [],                                      // the file it cannot read at each look; none left: none
     news: [],                                        // the titles of the files added at each look; none left: none
-    moves: 0,                                        // the items queue-migrate.py moves at the loop's start
+    moves: 0,                                        // the items queue-migrate moves at the loop's start
     part: '',                                        // the new text a build left in its part file ('' none)
     queueSaves: true,                                // the queue folder takes a change (queue.log says when it did not)
     itemFile: '',                                    // the item's file in the queue folder, '' when it is not there

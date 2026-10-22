@@ -1,7 +1,7 @@
 // The tests job's suite (runner/ts/suite.ts) on a made-up world: passed with its minutes, a changed run's own tests (none:
 // passed, nothing run), a run or a rerun the Mac slept through, a failed check, the failed tests rerun 4 at a time by
 // name or by module, a rerun that passed (the flakes), one that ran nothing, one that failed too. The checkout before it:
-// checkout.test.mjs. The bash side, node, git and a fake tests/run.sh: devboard/tests/test_testsjob.py. Run by node's
+// checkout.test.mjs. The bash side, node, git and a fake tests/run.sh: testsreal.test.mjs. Run by node's
 // own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

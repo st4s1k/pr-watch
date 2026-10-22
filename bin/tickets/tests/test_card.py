@@ -39,53 +39,78 @@ class Sentence(unittest.TestCase):
 
     def test_each_state_says_where_it_is_and_whose_move_it_is(self):
         cases = [
-            (of(dict(STARTED, state="starting")), "PR Watch starts its session in api.", "Its move.", "run"),
-            (of(step="read"), "It reads the ticket and writes the plan.", "Its move.", "run"),
-            (of(step="plan"), "It writes the plan.", "Its move.", "run"),
-            (of(step="plan", question="Voided only?"), "It asks you one question before it plans the build.",
-             "Yours to answer.", "you"),
-            (of(step="build", question="Which table?"), "It asks you one question while it builds.", "Yours to answer.",
-             "you"),
-            (of(step="plan", asked="Voided only?", answer="Both"), "It has your answer and goes on.", "Its move.", "run"),
+            (of(dict(STARTED, state="starting")), "PR Watch starts its session in api.", "Nothing for you now:", "run"),
+            (of(step="read"), "it reads the ticket and writes the plan.", "Nothing for you now:", "run"),
+            (of(step="plan"), "it writes the plan.", "Nothing for you now:", "run"),
+            (of(step="plan", question="Voided only?"), "answer its question before it plans the build.", "You:", "you"),
+            (of(step="planned", question="Voided only?"), "answer its question before the build.", "You:", "you"),
+            (of(step="build", question="Which table?"), "answer its question while it builds.", "You:", "you"),
+            (of(step="plan", asked="Voided only?", answer="Both"), "it has your answer and goes on.",
+             "Nothing for you now:", "run"),
             (of(step="plan", asked="Voided only?", answer="Both", answerHeld="held"),
-             "Your answer waits for your approval in its session.", "Yours to approve.", "you"),
-            (of(step="planned"), "Its plan is ready: 3 criteria. Build it starts the build.", "Yours to decide.", "you"),
-            (of(dict(STARTED, held="notice"), step="planned"), "Build it waits for your approval in its session.",
-             "Yours to approve.", "you"),
-            (of(dict(STARTED, build="at"), step="planned"), "It starts the build.", "Its move.", "run"),
-            (of(step="build"), "It builds the change, 1 of 3 criteria.", "Its move.", "run"),
-            (of(step="test"), "It runs the repo's tests.", "Its move.", "run"),
-            (of(step="pr"), "It opens the PR.", "Its move.", "run"),
-            (of(step="pr", pr=PR), "Its draft PR #201 is open: the private review runs on My PRs.", "Its move.", "run"),
-            (of(step="pr", pr=dict(PR, draft=False)), "PR #201 is open, on My PRs.", "Its move.", "run"),
+             "approve your answer in its session.", "You:", "you"),
+            (of(step="planned"), "its plan is ready, 3 criteria. Build it starts the build.", "You:", "you"),
+            (of(dict(STARTED, held="notice"), step="planned"), "approve Build it in its session.", "You:", "you"),
+            (of(dict(STARTED, build="at"), step="planned"), "it starts the build.", "Nothing for you now:", "run"),
+            (of(dict(STARTED, buildWait={"kind": "waits"}), step="planned"),
+             "its plan is ready, 3 criteria; PR Watch builds it.", "Nothing for you now:", "run"),
+            (of(dict(STARTED, buildWait={"kind": "asks", "text": "Build by itself has waited 42 min, longer than usual."}),
+                step="planned"), "Build by itself has waited 42 min, longer than usual.", "You:", "you"),
+            (of(step="build"), "it builds the change, 1 of 3 criteria.", "Nothing for you now:", "run"),
+            (of(step="test"), "it runs the repo's tests.", "Nothing for you now:", "run"),
+            (of(step="pr"), "it opens the PR.", "Nothing for you now:", "run"),
+            (of(step="pr", pr=PR), "its draft PR #201 is open: the private review runs on My PRs.",
+             "Nothing for you now:", "run"),
+            (of(step="pr", pr=dict(PR, draft=False)), "PR #201 is open, on My PRs.", "Nothing for you now:", "run"),
             (of(step="pr", pr=PR, asked="Squash it?", answer="Yes"),
-             "Its draft PR #201 is open: the private review runs on My PRs.", "Its move.", "run"),
-            (of(step="pr", merged=199), "PR #199 merged: its session finishes the delivery in Jira.", "Its move.", "run"),
-            (of(step="done"), "The delivery is done.", "", ""),
+             "its draft PR #201 is open: the private review runs on My PRs.", "Nothing for you now:", "run"),
+            (of(step="pr", merged=199), "PR #199 merged; its session finishes the delivery in Jira.",
+             "Nothing for you now:", "run"),
+            (of(step="done"), "the delivery is done.", "Nothing for you now:", ""),
             (of(step="test", stopped="reassigned to Ana"),
-             "It stopped before the push: reassigned to Ana. Its branch, worktree and plan stay.", "Yours to decide.", "you"),
-            (of(dict(STARTED, state="failed", error="tmux is not installed.")), "It could not start: tmux is not installed.",
-             "Yours to start again.", "you"),
+             "it stopped before the push (reassigned to Ana). Its branch, worktree and plan stay.", "You:", "you"),
+            (of(dict(STARTED, state="failed", error="tmux is not installed.")),
+             "it could not start (tmux is not installed). Start tries again.", "You:", "you"),
             (of(dict(STARTED, state="ended", error="exit 1")),
-             "Its session ended: exit 1. Its branch, worktree and plan stay.", "Yours to resume.", "you"),
+             "its session ended (exit 1). Resume goes on from its plan.", "You:", "you"),
             (of(dict(STARTED, state="ended", error="you pressed Stop on My tickets", byYou=True)),
-             "You stopped it. Its branch, worktree and plan stay.", "Yours to resume.", "you"),
+             "you stopped it. Resume goes on from its plan.", "You:", "you"),
         ]
         for got, say, owner, tone in cases:
             with self.subTest(say=say):
                 self.assertEqual((got["say"], got["owner"], got["tone"]), (say, owner, tone))
 
+    def test_every_situation_has_one_owner_line_you_or_nothing_for_you_now(self):
+        """The owner line, the label and the words joined: one line, never the old "Its move."."""
+        seen = set()
+        for step in ("read", "plan", "planned", "build", "test", "pr", "done"):
+            for extra in ({}, {"question": "Which?"}, {"stopped": "gone"}, {"merged": 199}, {"blocking": [{"role": "x"}]},
+                          {"answer": "Both"}, {"answer": "Both", "answerHeld": "held"}):
+                for record in (STARTED, dict(STARTED, state="starting"), dict(STARTED, state="failed", error="e"),
+                               dict(STARTED, state="ended", error="e"), dict(STARTED, dialog=DIALOG),
+                               dict(STARTED, held="n"), dict(STARTED, prompt=True), dict(STARTED, delivered=True)):
+                    for pr in (None, PR):
+                        base = dict(plan=PLAN, step=step, **extra)
+                        told = card.sentence(record, base, pr)
+                        seen.add(told["name"])
+                        with self.subTest(name=told["name"], step=step):
+                            line = f"{told['owner']} {told['say']}"
+                            self.assertTrue(line.startswith(("You: ", "Nothing for you now: ")), line)
+                            self.assertNotIn("Its move.", line)
+                            self.assertLessEqual(len(line), 100, line)
+        self.assertEqual(seen, set(situation.NAMES), "every situation was reached")
+
     def test_done_is_nobodys_move_and_has_no_word(self):
         """Bug (2026-10-22): a delivered story's card said "The delivery is done. Its move." and "PR Watch works"."""
         got = of(step="done")
-        self.assertEqual((got["say"], got["owner"], got["tone"], got["word"]), ("The delivery is done.", "", "", ""))
+        self.assertEqual((got["say"], got["owner"], got["tone"], got["word"]), ("the delivery is done.", "Nothing for you now:", "", ""))
         self.assertEqual([state for _, state in steps(got)], ["done"] * 5)
 
     def test_a_delivered_story_s_card_is_done_for_nobody_not_a_session_to_resume(self):
         got = of(dict(STARTED, state="ended", delivered=True, error="its PRs #1, #2 merged"), step="pr",
                  plan=dict(PLAN, criteria=[]), every=list(PLAN["criteria"]))
         self.assertEqual((got["say"], got["owner"], got["tone"], got["word"], got["empty"]),
-                         ("The delivery is done.", "", "", "", ""))
+                         ("the delivery is done.", "Nothing for you now:", "", "", ""))
         self.assertEqual(len(got["criteria"]), 3, "the story's own Plan")
 
     def test_the_word_is_said_only_while_its_session_works(self):
@@ -107,7 +132,7 @@ class Sentence(unittest.TestCase):
     def test_a_pr_without_draft_in_its_facts_is_not_a_draft(self):
         bare = {"repo": "api", "number": 201}
         self.assertEqual(of(step="pr", pr=bare)["say"], "PR #201 is open, on My PRs.")
-        self.assertEqual(own.line(STARTED, {"step": "pr", "plan": PLAN}, bare)["text"], "PR #201 \u00b7 on My PRs")
+        self.assertEqual(own.line(STARTED, {"step": "pr", "plan": PLAN}, bare)["text"], "PR #201 is open, on My PRs.")
 
 
 class OneTable(unittest.TestCase):
@@ -116,7 +141,7 @@ class OneTable(unittest.TestCase):
         self.assertEqual(set(card.SAY), set(situation.NAMES))
         self.assertEqual(set(own.WORDS), set(situation.NAMES))
 
-    def test_the_row_and_the_card_agree_on_whose_move_it_is(self):
+    def test_the_row_says_the_cards_owner_line_and_is_amber_exactly_when_it_is_yours(self):
         said = [{"step": step} for step in (None, "read", "plan", "planned", "build", "test", "pr")] + [
             {"step": "plan", "question": "q"}, {"step": "plan", "answer": "a"}, {"step": "plan", "answer": "a",
                                                                                "answerHeld": "h"},
@@ -127,7 +152,9 @@ class OneTable(unittest.TestCase):
             for one in said:
                 for pr in (None, PR):
                     with self.subTest(record=record, said=one, pr=pr):
-                        self.assertEqual(of(record, pr, **one)["tone"], own.line(record, dict(one, plan=PLAN), pr)["tone"])
+                        told, row = of(record, pr, **one), own.line(record, dict(one, plan=PLAN), pr)
+                        self.assertEqual((told["owner"], told["say"].rstrip(".")), (row["label"], row["text"].rstrip(".")))
+                        self.assertEqual(told["tone"] == "you", row["tone"] == "you")
 
 
 class Parts(unittest.TestCase):
@@ -148,7 +175,7 @@ class Parts(unittest.TestCase):
     def test_claude_codes_dialog_in_its_window_with_its_choices_while_it_runs(self):
         got = of(dict(STARTED, dialog=DIALOG), step="build")
         self.assertEqual((got["say"], got["owner"], got["tone"], got["dialog"]),
-                         ("It asks you in its window: pick an answer.", "Yours to answer.", "you", DIALOG))
+                         ("pick an answer in its window.", "You:", "you", DIALOG))
         self.assertIsNone(of(step="build")["dialog"])
         self.assertIsNone(of(dict(STARTED, state="ended", dialog=DIALOG), step="build")["dialog"], "no window: none")
 
@@ -226,7 +253,7 @@ class TheRowsCard(unittest.TestCase):
         row = {"key": "ABC-11", "title": "t", "url": "u", "status": "To Do", "category": "new", "type": "Sub-task",
                "subtask": True, "priority": "", "parent": None, "points": None, "sprint": None}
         line = view.line(row, None, NOW, got["ABC-11"])
-        self.assertEqual((line["card"]["owner"], "card" in line["now"]), ("Yours to answer.", False),
+        self.assertEqual((line["card"]["owner"], "card" in line["now"]), ("You:", False),
                          "the row's card, out of what it says now")
         self.assertIsNone(view.line(row, None, NOW)["card"], "no session of PR Watch's on it: a click opens Jira")
 

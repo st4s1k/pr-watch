@@ -54,8 +54,8 @@ def line(record: dict, said: dict, now: datetime) -> dict:
     """The row's words, own.py's shape: "waiting since", or amber once it waited LATE."""
     took = waited(record, said, now)
     if took is not None and took >= LATE:
-        return {"kind": "asks", "text": f"Builds by itself · waiting {int(took.total_seconds() // 60)} min, longer "
-                "than usual", "title": record.get(WHY) or ""}
+        return {"kind": "asks", "text": f"Build by itself has waited {int(took.total_seconds() // 60)} min, longer "
+                "than usual.", "title": record.get(WHY) or ""}
     since = local(said.get("stepAt"))
     return {"kind": "waits", "text": "Builds by itself · waiting" + (f" since {since}" if since else ""),
             "title": "Build by itself is on: PR Watch says Build it for you"}

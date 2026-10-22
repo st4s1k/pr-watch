@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 from tickets import groups  # noqa: E402
 
 SITE = "https://acme.example"
-CARD = {"say": "It asks you one question before it builds.", "owner": "Yours to answer.", "tone": "you", "steps": []}
+CARD = {"say": "answer its question before the build.", "owner": "You:", "tone": "you", "steps": []}
 
 
 def row(key, title, card=None, subtasks=None):

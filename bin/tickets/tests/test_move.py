@@ -97,7 +97,7 @@ class Moves(Setup):
         move.follow(kit, self.state)
         self.assertEqual(self.posted(), [("ABC-8", "41")], "to Pending by its name, not Blocked")
         self.assertEqual(move.kept(self.state)["ABC-8:pr"]["state"], "done")
-        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"], {"text": "Moved to Pending", "ask": None})
+        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"], {"text": "Moved to Pending", "ask": None, "failed": False})
         self.assertEqual(kit.lines, ["ABC-8: moved to Pending in Jira, its PR opened"])
         asked = len(self.jira.calls)
         move.follow(kit, self.state)
@@ -110,12 +110,12 @@ class Moves(Setup):
         move.follow(kit, self.state)
         self.assertEqual(self.jira.calls, [], "nothing asked of Jira, nothing moved")
         self.assertEqual(move.said(self.state, kit.clock())["ABC-8"],
-                         {"text": "Its PR opened. Move ABC-8 to Pending in Jira?", "ask": {"point": "pr"}})
+                         {"text": "its PR opened. Move it to Pending?", "ask": {"point": "pr"}, "failed": False})
         move.follow(kit, self.state)
         self.assertEqual(self.jira.calls, [], "asked once")
         self.assertEqual(move.answer(kit, self.state, "ABC-8", "pr", True)[1]["ok"], True)
         self.assertEqual(self.posted(), [("ABC-8", "41")])
-        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"], {"text": "Moved to Pending", "ask": None})
+        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"], {"text": "Moved to Pending", "ask": None, "failed": False})
 
     def jira_lines(self):
         with open(os.path.join(self.state, statemachine.LOG)) as source:
@@ -128,7 +128,7 @@ class Moves(Setup):
         move.follow(kit, self.state)
         move.follow(kit, self.state)
         self.assertEqual(self.jira_lines(), [
-            "jira ABC-8: none → asked by check v1 · Its PR opened: Its PR opened. Move ABC-8 to Pending in Jira?"])
+            "jira ABC-8: none → asked by check v1 · Its PR opened: its PR opened. Move it to Pending?"])
         move.answer(kit, self.state, "ABC-8", "pr", True)
         self.assertEqual(self.jira_lines()[1:], ["jira ABC-8: asked → pr by you v2 · Its PR opened: Moved to Pending"])
         move.follow(kit, self.state)
@@ -168,6 +168,7 @@ class Moves(Setup):
         self.assertEqual(move.kept(self.state)["ABC-8:pr"]["state"], "unreachable")
         self.assertEqual(move.said(self.state, kit.clock())["ABC-8"]["text"],
                          "Not moved: no way from In Review to Pending; Jira offers Blocked")
+        self.assertTrue(move.said(self.state, kit.clock())["ABC-8"]["failed"], "the row shows a move that could not be done")
         asked = len(self.jira.calls)
         move.follow(kit, self.state)
         self.assertEqual(len(self.jira.calls), asked, "final for that point")
@@ -256,8 +257,8 @@ class Moves(Setup):
         move.follow(kit, self.state)
         self.assertEqual(self.posted(), [("ABC-8", "51")], "the merge row: Closed, by itself")
         self.assertEqual(move.said(self.state, kit.clock())["ABC-1"],
-                         {"text": "Its last subtask merged. Move ABC-1 to Ready to Test in Jira?",
-                          "ask": {"point": "story"}})
+                         {"text": "its last subtask merged. Move it to Ready to Test?",
+                          "ask": {"point": "story"}, "failed": False})
 
     def test_a_story_with_a_subtask_still_open_is_not_asked(self):
         open_one = row("ABC-9", "In Progress", "indeterminate", **SUB)
@@ -297,7 +298,7 @@ class Moves(Setup):
         files.write_json(finish.path(self.state), self.opened(merged={"number": 7, "sha": "", "at": "2026-10-06T09:59:00Z"}))
         kit.clock.move(minutes=1)
         move.follow(kit, self.state)
-        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"], {"text": "Moved to Ready to Test", "ask": None})
+        self.assertEqual(move.said(self.state, kit.clock())["ABC-8"], {"text": "Moved to Ready to Test", "ask": None, "failed": False})
         self.assertEqual(move.answer(kit, self.state, "ABC-8", "pr", True)[1]["ok"], False, "nothing left to move")
         self.assertEqual(self.posted(), [("ABC-8", "61")])
 

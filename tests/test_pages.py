@@ -476,36 +476,37 @@ class Pages(unittest.TestCase):
 
     def test_my_tickets_row_asks_jira_move_and_move_posts(self):
         """Item "Settings › Tickets › Jira moves" (mockups/jira-moves, C): a row whose move is asked says the question
-        with Move (primary) and Not now under it; each press posts "jiramove" with the point and the answer; a row
-        with a move done says its words, muted, with no button. The gallery's rows, the presses caught."""
+        as the row's owner line with Move (primary) and Not now at its right; each press posts "jiramove" with the point
+        and the answer; a row with a move done says nothing about it and has no button. The gallery's rows, the presses caught."""
         page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
         page.js("window.done = []; myTickets.draw(document.querySelector('.tickets-frame'), {answer: {login: true,"
                 " note: '', stale: false, refused: false, count: 2, points: true, flow: {}, groups: [{"
                 " id: 'open', title: '', note: '', fold: false, rows: [{key: 'API-9', title: 'T', url: '#', status: 'In Review',"
                 " tone: 'rev', points: '1 pt', priority: '↓ Low', ptone: '', hover: '', now: null, button: null, menu: [],"
-                " jira: {text: 'Its last subtask merged. Move API-9 to Ready to Test in Jira?', ask: {point: 'story'}}},"
+                " jira: {text: 'its last subtask merged. Move it to Ready to Test?', ask: {point: 'story'}}},"
                 " {key: 'API-8', title: 'U', url: '#', status: 'Pending', tone: 'prog', points: '1 pt', priority: '↓ Low',"
                 " ptone: '', hover: '', now: null, button: null, menu: [], jira: {text: 'Moved to Pending', ask: null}}]}]},"
                 " local: true, onAct: async (key, act, more) => { done.push([key, act, more]); return {ok: true}; }}); 0")
-        line = ".tickets-frame .tkrow[data-key='API-9'] .tkjira"
-        self.assertEqual(page.js(f"document.querySelector(\"{line}\").firstChild.textContent.trim()"),
-                         "Its last subtask merged. Move API-9 to Ready to Test in Jira?")
-        self.assertEqual(page.js(f"[...document.querySelectorAll(\"{line} button\")].map(b => [b.textContent, b.classList.contains('primary')])"),
+        row = ".tickets-frame .tkrow[data-key='API-9']"
+        self.assertEqual(page.js(f"document.querySelector(\"{row} .tkown\").textContent.trim()"),
+                         "You: its last subtask merged. Move it to Ready to Test?", "a move asked is the owner line")
+        self.assertEqual(page.js(f"[...document.querySelectorAll(\"{row} .tkact button\")].map(b => [b.textContent, b.classList.contains('primary')])"),
                          [["Move", True], ["Not now", False]])
-        page.click(f"{line} button.primary")
+        page.click(f"{row} .tkact button.primary")
         page.wait("done.length === 1")
-        page.click(f"{line} button:not(.primary)")
+        page.click(f"{row} .tkact button:not(.primary)")
         page.wait("done.length === 2")
         self.assertEqual(page.js("done"), [["API-9", "jiramove", {"point": "story", "yes": True}],
                                           ["API-9", "jiramove", {"point": "story", "yes": False}]])
-        said = ".tickets-frame .tkrow[data-key='API-8'] .tkjira"
-        self.assertEqual(page.js(f"[document.querySelector(\"{said}\").textContent, document.querySelectorAll(\"{said} button\").length]"),
-                         ["Moved to Pending", 0])
+        said = ".tickets-frame .tkrow[data-key='API-8']"
+        self.assertEqual(page.js(f"[document.querySelector(\"{said} .tkown\").textContent.trim(), document.querySelector(\"{said} .tkjira\"),"
+                                 f" document.querySelectorAll(\"{said} .tkact button\").length]"),
+                         ["No session on it", None, 0], "a move done says nothing under the row: the status line shows where it is")
         self.assertEqual(page.errors(), [])
 
     def test_my_tickets_in_progress_row_says_on_my_prs_and_its_card_has_no_answer_box(self):
-        """Item "My PRs groups PRs by ticket…", part 4: a ticket whose session runs has no button and "On My PRs ›" (a
-        link to its group) in its row; a click on the row opens a short card: Fully automatic, the Jira comments and
+        """Item "My PRs groups PRs by ticket…", part 4: a ticket whose session runs has no button in its row; a click on
+        the row opens a short card: "On My PRs ›" (a link to its group), Flow (Fully automatic), the Jira comments and
         Open in Jira, with no question box, steps, Stop or plan (those are on its My PRs card)."""
         page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
         page.js("myTickets.draw(document.querySelector('.tickets-frame'), {answer: {login: true,"
@@ -516,15 +517,17 @@ class Pages(unittest.TestCase):
                 " onPrs: '#my-prs/ticket/API-9', card: ticketCard.samples.asks}]}]}, local: true,"
                 " readComments: async () => ({ok: true, rows: []})}); 0")
         row = ".tickets-frame .tkrow[data-key='API-9']"
-        self.assertEqual(page.js(f"document.querySelector(\"{row} .tkonprs\").getAttribute('href')"), "#my-prs/ticket/API-9")
-        self.assertEqual(page.js(f"document.querySelector(\"{row} .tkonprs\").textContent"), "On My PRs ›")
-        self.assertEqual(page.js(f"document.querySelectorAll(\"{row} .tstate button\").length"), 0, "no Build it, no Resume")
+        self.assertEqual(page.js(f"document.querySelectorAll(\"{row} .tkonprs, {row} .tkact button\").length"), 0,
+                         "no link in the row, no Build it, no Resume")
         page.click(f"{row} .otitle")
         page.wait("!!document.querySelector(\".tkcard[data-key='API-9']\")")
         card = ".tkcard[data-key='API-9']"
+        self.assertEqual(page.js(f"[document.querySelector(\"{card} .tkonprs\").getAttribute('href'),"
+                                 f" document.querySelector(\"{card} .tkonprs\").textContent]"),
+                         ["#my-prs/ticket/API-9", "On My PRs ›"], "the card has the link: a ticket with no subtasks")
         self.assertEqual(page.js(f"document.querySelectorAll(\"{card} .answerbox, {card} textarea, {card} .danger, {card} .tsteps, {card} .tqs\").length"), 0)
         self.assertEqual(page.js(f"[...document.querySelectorAll(\"{card} .tpart b\")].map(e => e.textContent)"),
-                         ["Its PRs", "Jira comments"])
+                         ["Flow", "Jira comments"])
         self.assertEqual(page.js(f"document.querySelectorAll(\"{card} input[aria-label='Fully automatic']\").length"), 1)
         self.assertEqual(page.js(f"[...document.querySelectorAll(\"{card} .tbtns button\")].map(e => e.textContent)"), ["Open in Jira"])
         self.assertEqual(page.errors(), [])
@@ -558,40 +561,57 @@ class Pages(unittest.TestCase):
 
     def test_my_tickets_colours_each_status_by_its_kind_and_each_priority_by_its_arrow(self):
         """Item "My tickets colours each status by its kind and each priority by Jira's arrow, a dot before the
-        status" (mockups/ticket-colors, C): a ● before the status, both in its colour: To Do grey, started blue, In
-        Review purple, Blocked red, Done green with its title muted (500); the priority's colour: Highest red, High
-        amber, Medium the text's, Low and Lowest grey. A row of someone else's stays grey. The gallery's tab."""
+        status" (mockups/ticket-colors, C), after "My tickets is calmer" (2026-10-22): a row's status is muted in its
+        second line, "<status> in Jira"; the ● and the kind's colour are on the subtask lines of an opened story: To Do
+        grey, started blue, In Review purple, Blocked red, Done green, someone else's grey. The priority keeps its
+        arrow and colour on the row: Highest red, High amber, Medium the text's, Low and Lowest grey; a Done row's
+        title is muted (500). The gallery's tab."""
         page = self.page(self.url.replace("/?", "/gallery?only=mytickets&"), ready="typeof myTickets !== 'undefined'")
         rows = [("API-1", "To Do", "todo", "⇈ Highest", "highest", False), ("API-2", "In Progress", "prog", "↑ High",
                  "high", False), ("API-3", "In Review", "rev", "= Medium", "medium", False),
                 ("API-4", "Blocked", "block", "↓ Low", "", False), ("API-5", "Closed", "done", "⇊ Lowest", "", False),
                 ("API-6", "In Review", "rev", "⇈ Highest", "highest", True)]
-        page.js(f"myTickets.draw(document.querySelector('.tickets-frame'), {{answer: {{login: true, note: '',"
-                " stale: false, refused: false, count: 6, points: true, flow: {}, groups: [{id: 'open', title: '',"
-                f" note: '', fold: false, rows: {json.dumps(rows)}"
-                ".map(([key, status, tone, priority, ptone, theirs]) =>"
+        page.js(f"const one = ([key, status, tone, priority, ptone, theirs]) =>"
                 " ({key, title: 'T', url: '#', status, tone, points: '1 pt', priority, ptone, theirs, hover: '',"
-                " now: null, button: null, menu: []}))}]}}); 0")
+                " now: null, button: null, menu: []});"
+                f" const rows = {json.dumps(rows)}.map(one);"
+                " const frame = document.body.insertBefore(Object.assign(document.createElement('div'), {id: 'colours',"
+                " className: 'band tickets'}), document.body.firstChild);"
+                " myTickets.draw(frame, {opened: ['API-9'], answer: {login: true, note: '',"
+                " stale: false, refused: false, count: 7, points: true, flow: {}, groups: [{id: 'open', title: '',"
+                " note: '', fold: false, rows: [Object.assign(one(['API-9', 'In Progress', 'prog', '= Medium', 'medium', false]),"
+                " {subtasks: rows.map(r => Object.assign({}, r, {key: r.key + '1'}))}), ...rows]}]}}); 0")
+        page.wait("!!document.querySelector('#colours .tksubs .s2st')")
         tokens = {name: page.colour(name) for name in ("--muted", "--blue", "--merged", "--red", "--green", "--amber",
                                                        "--text", "--title")}
-        got = page.js("[...document.querySelector('.tickets-frame').querySelectorAll('.tkrow')]"
-                      ".map(r => (([s, p, t]) => [r.dataset.key, s.textContent, getComputedStyle(s).color,"
-                      " getComputedStyle(s, '::before').content, getComputedStyle(s, '::before').color,"
-                      " p.textContent, getComputedStyle(p).color,"
-                      " getComputedStyle(t).color, getComputedStyle(t).fontWeight])"
-                      "([r.querySelector('.tst'), r.querySelector('.tm:not(.num)'), r.querySelector('.otitle')]))")
-        muted, title = tokens["--muted"], tokens["--title"]
+        green = page.js("(e => { document.body.append(e); e.style.color = 'color-mix(in srgb, var(--green) 80%, var(--text))';"
+                        " const c = getComputedStyle(e).color; e.remove(); return c; })(document.createElement('i'))")
+        got = page.js("[...document.querySelectorAll('#colours .tksubs .s2')]"
+                      ".map(r => (s => [r.dataset.key, s.textContent, getComputedStyle(s).color,"
+                      " getComputedStyle(s, '::before').content, getComputedStyle(s, '::before').color])"
+                      "(r.querySelector('.s2st')))")
+        muted = tokens["--muted"]
         self.assertEqual(got, [
-            ["API-1", "To Do", muted, '"●"', muted, "⇈ Highest", tokens["--red"], title, "600"],
-            ["API-2", "In Progress", tokens["--blue"], '"●"', tokens["--blue"], "↑ High", tokens["--amber"], title,
-             "600"],
-            ["API-3", "In Review", tokens["--merged"], '"●"', tokens["--merged"], "= Medium", tokens["--text"], title,
-             "600"],
-            ["API-4", "Blocked", tokens["--red"], '"●"', tokens["--red"], "↓ Low", muted, title, "600"],
-            ["API-5", "Closed", tokens["--green"], '"●"', tokens["--green"], "⇊ Lowest", muted, muted, "500"],
-            ["API-6", "In Review", muted, '"●"', muted, "⇈ Highest", muted, muted, "500"]])
-        self.assertEqual(len({tokens[name] for name in ("--muted", "--blue", "--merged", "--red", "--green")}), 5,
-                         "the theme tells the five kinds apart")
+            ["API-11", "To Do", muted, '"●"', muted],
+            ["API-21", "In Progress", tokens["--blue"], '"●"', tokens["--blue"]],
+            ["API-31", "In Review", tokens["--merged"], '"●"', tokens["--merged"]],
+            ["API-41", "Blocked", tokens["--red"], '"●"', tokens["--red"]],
+            ["API-51", "Closed", green, '"●"', green],
+            ["API-61", "In Review", muted, '"●"', muted]])
+        self.assertEqual(len({tokens[name] for name in ("--muted", "--blue", "--merged", "--red")}), 4,
+                         "the theme tells the kinds apart")
+        top = page.js("[...document.querySelectorAll('#colours .tkrow')].slice(1)"
+                      ".map(r => (([s, p, t]) => [r.dataset.key, s.textContent, p.textContent, getComputedStyle(p).color,"
+                      " getComputedStyle(t).color, getComputedStyle(t).fontWeight])"
+                      "([r.querySelector('.tkstat'), r.querySelector('.tkprio'), r.querySelector('.otitle')]))")
+        title = tokens["--title"]
+        self.assertEqual(top, [
+            ["API-1", "To Do in Jira \u00b7 1 pt \u00b7 ⇈ Highest", "⇈ Highest", tokens["--red"], title, "600"],
+            ["API-2", "In Progress in Jira \u00b7 1 pt \u00b7 ↑ High", "↑ High", tokens["--amber"], title, "600"],
+            ["API-3", "In Review in Jira \u00b7 1 pt \u00b7 = Medium", "= Medium", tokens["--text"], title, "600"],
+            ["API-4", "Blocked in Jira \u00b7 1 pt \u00b7 ↓ Low", "↓ Low", muted, title, "600"],
+            ["API-5", "Closed in Jira \u00b7 1 pt \u00b7 ⇊ Lowest", "⇊ Lowest", muted, muted, "500"],
+            ["API-6", "In Review in Jira \u00b7 1 pt \u00b7 ⇈ Highest", "⇈ Highest", muted, muted, "500"]])
         self.assertEqual(page.errors(), [])
 
     def test_a_config_that_does_not_parse_is_said_with_undo_last_save(self):
@@ -1154,8 +1174,8 @@ class Pages(unittest.TestCase):
                          ["[API-9] Void a market", "API-9 ↗", "2 PRs"])
         self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tglink')].map(a => [a.getAttribute('href'), a.target])"),
                          [["https://acme.example/browse/API-9", "_blank"]])
-        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgsay').textContent.trim()"), "Nothing found Nothing for you.")
-        self.assertIn("Yours to answer.", page.js("document.querySelector('#ticket-API-4 .tgsay').textContent"))
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgsay').textContent.trim()"), "Nothing for you now: Nothing found")
+        self.assertIn("You:", page.js("document.querySelector('#ticket-API-4 .tgsay').textContent"))
         self.assertEqual(page.errors(), [])
 
     def test_my_prs_story_groups_subtasks_prs(self):
@@ -1185,14 +1205,14 @@ class Pages(unittest.TestCase):
     def test_my_prs_started_ticket_without_pr_has_group(self):
         """A ticket whose PR Watch session runs has its group before any PR: its card's sentence and whose move it is,
         "No PR yet"; one that waits for you comes before the groups that need you."""
-        card = {"say": "It asks you one question before it builds.", "owner": "Yours to answer.", "tone": "you", "steps": []}
+        card = {"say": "answer its question before the build.", "owner": "You:", "tone": "you", "steps": []}
         page = self.groups_page([{"number": 41, "ticket": "API-9", "findings": 1}],
                                 {"API-9": self.ticket("API-9", "Void a market"),
                                  "API-6": self.ticket("API-6", "Close the check", running=True, card=card)})
         page.wait("document.querySelectorAll('.tgroup').length === 2")
         self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => g.dataset.ticket)"), ["API-6", "API-9"])
         self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgsay').textContent.trim()"),
-                         "It asks you one question before it builds. Yours to answer.")
+                         "You: answer its question before the build.")
         self.assertEqual(page.js("document.querySelector('#ticket-API-6 .tgcount').textContent"), "No PR yet")
         self.assertEqual(page.errors(), [])
 
@@ -1204,7 +1224,7 @@ class Pages(unittest.TestCase):
         steps = [{"name": name, "state": state, "words": words} for name, state, words in
                  [("Read", "done", "done"), ("Plan", "done", "2 criteria"), ("Build", "done", "done"),
                   ("Test", "done", "done"), ("PR", "run", "working")]]
-        card = {"say": "Both PRs are open.", "owner": "Its move.", "tone": "run", "word": "PR Watch works", "steps": steps,
+        card = {"say": "its PRs are open, on My PRs.", "owner": "Nothing for you now:", "tone": "run", "word": "PR Watch works", "steps": steps,
                 "repo": {"name": "api", "why": "", "needs": ""}, "prs": {"full": True, "line": ""},
                 "criteria": [{"text": "A void settles its bets", "status": "done"}, {"text": "A void shows in history", "status": ""}],
                 "empty": "", "dialog": None, "term": True, "stop": True}
@@ -1215,7 +1235,7 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tgtitle > *')].map(e => e.textContent)"),
                          ["[API-9] Void a market", "API-9 ↗", "PR Watch works"])
         self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgmeta').textContent"), "api · 2 PRs · fully automatic")
-        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgsay').textContent.trim()"), "Both PRs are open. Its move.")
+        self.assertEqual(page.js("document.querySelector('#ticket-API-9 .tgsay').textContent.trim()"), "Nothing for you now: its PRs are open, on My PRs.")
         self.assertEqual(page.js("[...document.querySelectorAll('#ticket-API-9 .tgrail li')].map(e => [e.className, e.textContent])"),
                          [["done", "Readdone"], ["done", "Plan2 criteria"], ["done", "Builddone"], ["done", "Testdone"],
                           ["now run", "PRworking"]])
@@ -1231,7 +1251,7 @@ class Pages(unittest.TestCase):
 
     def test_my_prs_ticket_link_opens_my_prs_at_that_group(self):
         """My tickets' "On My PRs ›" is #my-prs/ticket/<KEY>: the page shows My PRs and lights that ticket's group."""
-        card = {"say": "It builds.", "owner": "Its move.", "tone": "run", "word": "PR Watch works", "steps": [],
+        card = {"say": "it builds the change.", "owner": "Nothing for you now:", "tone": "run", "word": "PR Watch works", "steps": [],
                 "repo": {"name": "api", "why": "", "needs": ""}, "prs": {"full": False, "line": ""}, "criteria": [],
                 "empty": "", "dialog": None, "term": True, "stop": True}
         page = self.groups_page([{"number": 11, "ticket": "API-4"}],
@@ -1250,7 +1270,7 @@ class Pages(unittest.TestCase):
         """A Stop the server refuses (the ticket moved since the page read it) shows the reason in a toast and the card's
         Stop is there again; a card with no repo, steps or criteria draws its words and no rail, and Claude Code's
         question shows in its own row, answered in its window."""
-        card = {"say": "It asks you in its window: pick an answer.", "owner": "Yours to answer.", "tone": "you", "steps": [],
+        card = {"say": "pick an answer in its window.", "owner": "You:", "tone": "you", "steps": [],
                 "dialog": {"text": "Which base?", "choices": ["main", "dev"]}, "stop": True}
         page = self.groups_page([{"number": 41, "ticket": "API-4"}],
                                 {"API-4": self.ticket("API-4", "Close the check"),
@@ -1294,7 +1314,7 @@ class Pages(unittest.TestCase):
     def chat_group(self, state="started", line=QUESTION, waits=True):
         """My PRs with one PR of ticket API-9 and a ticket group whose session runs (or not), the Ticket chat's calls faked."""
         fake = self.CHAT_FAKE % {"state": json.dumps(state), "line": json.dumps(line), "waits": json.dumps(waits)}
-        card = {"say": "It asks you one question before it builds.", "owner": "Yours to answer.", "tone": "you", "steps": []}
+        card = {"say": "answer its question before the build.", "owner": "You:", "tone": "you", "steps": []}
         page = self.groups_page([{"number": 41, "ticket": "API-9"}],
                                 {"API-9": self.ticket("API-9", "Void a market", running=state == "started", card=card)}, before=fake)
         page.wait("!!document.querySelector('#ticket-API-9 .tgchat .tgchat-row')")

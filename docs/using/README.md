@@ -20,22 +20,29 @@ From the top:
 
 A notification link like `#api/209` opens that card; `#my-prs/api/199` opens your own PR's card.
 
-**My tickets** (`#my-tickets`) lists your Jira tickets, done ones too, one line each: key, title, status, points,
-priority, and who is on it. That is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder. It
-can also be a teammate's PR, or a branch on origin with the key. It takes both columns. A dot before the status shows
-its kind: grey to do, blue started, purple in review, red blocked, green done. The priority has Jira's arrow, red for
-Highest and amber for High. Each active sprint has a heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its
-Done tickets in a fold under it. Then *"Started, no
-sprint"*: the tickets outside an active sprint whose work began. Then, each in a closed fold: the next sprints, soonest
-first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A story's subtasks sit
-under it, indented, behind the caret before its title: open in an active sprint, folded elsewhere. A story or a subtask
-someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira; a click elsewhere on a
-story's line shows or folds its subtasks; *"PR #194 · on My PRs"* opens that PR's card. A line PR Watch's session holds also has a small line
-under it: working or idle, what the session waits for, and its runs (*"Implementing · idle · waits for Fixing
-#108's test run"*). While PR Watch's session on a ticket runs, its line says what happens now and
+**My tickets** (`#my-tickets`) lists your Jira tickets, done ones too, in two lines each. The first line has the key,
+the title and, at the right, the row's button. The second is the **owner line**: a dot, then *"You:"* in amber when
+the ticket waits for you, else *"Nothing for you now:"*, and what is going on (*"You: answer its question before it
+plans the build."*, *"Nothing for you now: it builds the change, 1 of 3 criteria."*). The muted status line beside it
+is the ticket's own status in Jira, its points and priority: *"To Do in Jira · 3 pts · ↑ High"*. A story's status is
+the story's own, never a subtask's. The priority has Jira's arrow, red for Highest and amber for High. Who is on a
+ticket without a PR Watch session is your PR, your Claude session, your claim or your `WORK.md` in the tickets folder,
+a teammate's PR or a branch on origin with the key; a ticket with none says *"No session on it"*. Each active sprint
+has a heading, such as *"Sprint 42 · ends Wed 14 Oct · 9"*, with its Done tickets in a fold under it. Then *"Started,
+outside this sprint"*: the tickets outside an active sprint whose work began. Then, each in a closed fold: the next
+sprints, soonest first, the **Backlog**, your Done tickets by past sprint, newest first, and *"Done, no sprint"*. A
+ticket someone else has is grey and says whose it is. The key, *"API-7 ↗"*, opens the ticket in Jira. A click anywhere
+else on a row, Enter or Space too, opens its one **card** under it; a second click folds it. The row is the top of the
+card, one rounded surface. A story's subtasks are in its card, never under its row. A line PR Watch's session holds
+also has a small line under the owner line: working or idle, what the session waits for, and its runs
+(*"Implementing · idle · waits for Fixing #108's test run"*). While PR Watch's session on a ticket runs, its card has
 **On My PRs ›**, which opens the ticket's card on My PRs: the question, the plan with **Build it**, the steps and
-**Stop** are there. A click on its row opens a short card here: **Fully automatic**, **Jira comments** and **Open in
-Jira**. **Start** and **Resume** stay on My tickets. The card on My PRs shows the question
+**Stop** are there. Its short card here is **Subtasks**, **Flow** (**Fully automatic**), **Jira comments** and **Open
+in Jira**. **Start** and **Resume** stay on My tickets. The card of a ticket without a session of PR Watch's has its
+subtasks, **Jira comments** and **Open in Jira**.
+The part **Subtasks · N** has a head line, *"6 closed, 1 not yours · 5 PRs merged · On My PRs ›"*, then a line per
+subtask: its key, title, status and who acts. A click on a line opens its detail in place, on one small surface: where it
+is, and *"PR #107 on My PRs ›"* when it has a PR. The card on My PRs shows the question
 with an answer box and **Send** (from the phone too). A question that names a draft, such as a
 `jira-comment-*.md` in the ticket's folder, names it by its file name and shows it in a fold under it, *"Draft ·
 <name>"*: open, its text and **Copy**. The box takes a pasted Slack or Jira thread, and ⌘Return sends
@@ -43,10 +50,10 @@ it. Your answer then shows in the box's place, *"sending…"* until its session 
 again, then typed into the session's window, and an answer the session already has is never sent twice. If it did
 not go, the box comes back with your words, after a reload too, and the reason. A session that is gone says to press
 **Resume**. A story's session that works its subtasks asks under each subtask's key: the
-card shows each question under its key with its own box, and the row says *"Waits for you · 2"* in amber. Its row
-also says the newest step among them, *"ABC-12 · Plan"*. When the session asks in Claude Code's own question dialog,
+card shows each question under its key with its own box, and the row says *"You: answer its 2 questions."* in amber. When
+the session asks in Claude Code's own question dialog,
 in its window, the card shows that question with a button per choice, and a click answers it there. The card also
-shows the steps, the repo and why, and the criteria.
+shows the steps, the repo and why, and the criteria; each part has its name as a small muted heading above it.
 The part **Jira comments · N**, closed at first, lists each comment you posted in Jira on the story or one of its
 subtasks, newest first: its time, the ticket's key, its first line and ↗ to the comment in Jira. A changed comment adds
 *"edited 17:31"*. With none, it says *"No comments posted yet."*; when Jira cannot be read, *"Can't read Jira
@@ -106,7 +113,7 @@ it makes the PR not ready, and asks the architect here which holds.
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
 for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first
 push. The dialog opens on the choice you made last; a ticket Plan starts by itself takes it. The row says *"· fully
-automatic"*, and the opened ticket's **Its PRs** switch changes it later, for the PRs it has open too. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
+automatic"*, and the opened ticket's **Flow** switch changes it later, for the PRs it has open too. There is one per story, in PR Watch's own clone, never your checkout. It follows PR Watch's skill `pr-implement`:
 it reads the ticket and the reference repos, checks the repo and plans one test per acceptance criterion. PR Watch
 picks the repo where the parent's other PRs are. Without those, it takes the repo the title's `[Tag]` or the Jira
 component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. Else your first repo,
@@ -115,12 +122,12 @@ the ticket's folder for you to post: PR Watch writes nothing to Jira but its mov
 Watch watches in your answer, and the session moves there. When the plan needs a change in a second repo PR Watch
 watches (its `Also in:` line), PR Watch starts its own session there too, same ticket, named *"ABC-12 · Implementing ·
 web"*; Build it, Stop and Resume act on both. PR Watch ends
-it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
+it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Nothing for you now: it writes the plan."*, *"You: answer its question before it plans the build."* in amber, then *"You: its plan is ready, 4 criteria. Build it starts the build."* with
 **Build it**. PR Watch moves the ticket in Jira at each point Settings › Tickets › **Jira moves** names (its session started, its PR
-opened, its PR merged, a story's last subtask merged), by itself or asked first: a move asked says *"Its last subtask
-merged. Move ABC-9 to Ready to Test in Jira?"* under the row, with **Move** and **Not now**. Build it tells the session to build. It picks its
+opened, its PR merged, a story's last subtask merged), by itself or asked first: a move asked is the row's owner line, *"You: its last subtask
+merged. Move it to Ready to Test?"*, with **Move** and **Not now** at its right. Build it tells the session to build. It picks its
 base itself, never asking you: an open PR's branch whose code the work needs, else main. The session then opens its
-PR, *"PR #201 · on My PRs"*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
+PR, *"Nothing for you now: PR #201 is open, on My PRs."*, so the repo's reviewers are asked at once, and My PRs takes over. One that could
 not start says why, with Start; one whose session ended has **Resume**. Its model is Settings › Reviews › Model per
 review, **Planning a ticket**; at Build it it goes on in the same conversation on **Building a ticket**'s model
 (its window starts again when the two differ). It runs in Claude Code's auto mode, so it does not stop to ask at each step. When a

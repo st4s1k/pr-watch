@@ -1185,7 +1185,7 @@ class Components(ReadOnly):
         return cut; })"""
     # the words after the mark q finds, made too long for their column: [their text-overflow, cut, inside the column]
     LONG_WORDS = """(q => { const words = document.querySelector(q).parentElement.querySelector(':scope > :not(.mk)');
-        words.textContent = 'Reviewing · step 2 of 6 · reads every changed file at the PR head, then every comment';
+        words.textContent = 'Reviewing · step 2 of 6 · reads every changed file at the PR head, then every comment. '.repeat(4);
         return [getComputedStyle(words).textOverflow, words.scrollWidth > words.clientWidth,
           words.getBoundingClientRect().right <= words.closest('.pstate').getBoundingClientRect().right + 0.5]; })"""
 
@@ -5145,7 +5145,7 @@ class Components(ReadOnly):
         state = lambda name, what: page.js(f"(f => {what})(document.querySelector('.gstate[data-state={json.dumps(name)}]'))")
         self.assertEqual(state("a ticket with two PRs", "[...f.querySelectorAll('.tgtitle > *')].map(e => e.textContent)"),
                          ["[API-7] Void a market", "API-7 ↗", "2 PRs"])
-        self.assertEqual(state("a ticket with two PRs", "f.querySelector('.tgsay').textContent.trim()"), "2 findings Yours to answer.")
+        self.assertEqual(state("a ticket with two PRs", "f.querySelector('.tgsay').textContent.trim()"), "You: 2 findings")
         self.assertEqual(state("a story and its subtasks", "[...f.querySelectorAll('.tgsub')].map(e => e.textContent.trim())"),
                          ["API-8 ↗ · Settle its bets", "API-9 ↗ · Tell its users"])
         self.assertEqual(state("a session without a PR", "[...f.querySelectorAll('.tgroup')].map(g => g.dataset.ticket)"), ["API-6", "API-7"])
@@ -5154,7 +5154,9 @@ class Components(ReadOnly):
                          page.js("(e => { const x = document.createElement('i'); x.style.color = 'color-mix(in srgb, var(--amber) 62%, var(--text))';"
                                  " document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })()"))
         self.assertEqual(state("a story card with a PR that waits for you", "[f.querySelector('.tgown').textContent, f.querySelector('.tgown').className]"),
-                         ["Yours: 2 findings", "tgown you"], "a PR row that waits for you speaks for the card, amber")
+                         ["You:", "tgown you"], "a PR row that waits for you speaks for the card, amber")
+        self.assertEqual(state("a story card with a PR that waits for you", "f.querySelector('.tgsay').textContent.trim()"),
+                         "You: 2 findings")
         self.assertEqual(state("a story with merged PRs", "f.querySelector('.tgcount').textContent"), "1 open \u00b7 2 merged")
         self.assertEqual(state("no ticket", "[...f.querySelectorAll('.tgroup')].map(g => g.id)"), ["ticket-API-7", "ticket-none"])
         self.assertEqual(state("no ticket", "f.querySelector('#ticket-none .tgsay')"), None, "no sentence: it has no ticket")

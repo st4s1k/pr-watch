@@ -118,6 +118,14 @@ test('a failed release gets a doctor and is cut again, in its own lane and its o
   assert.deepEqual(bugs.started, ['pr-watch-release-again LANE=bugs /t/run-queue.sh release'])
 })
 
+test("a release doctor's commit is pushed (and so released) before any new cut", async () => {
+  const w = watchWorld({ results: [{ result: 'READY 69faa9160000000000000000000000000000abcd doctor · picture fixed' }],
+    alive: ['pr-watch-queue'], lines: [ago(1, '  release v1.80.0 failed (see x)')] })
+  await lookOnce(w)
+  assert.deepEqual(w.started, ['pr-watch-release-again LANE= /t/run-queue.sh push 69faa9160000000000000000000000000000abcd'])
+  assert.ok(w.said.includes("watchdog: the runner release v1.80.0 failed: picture fixed; the doctor's 69faa91 pushed, cut again"))
+})
+
 // The bug runner shipping 3cf1224 since 4 h, its parse check silent: its ship's node under its tmux pane
 const HUNG = {
   alive: ['pr-watch-bugs'],

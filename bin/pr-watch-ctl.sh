@@ -132,7 +132,9 @@ status() {
     set -- $down
     echo "Watcher: off since $(hhmm "$2"): no PR checks, no reviews, no updates ($0 power-on)"
   elif loaded && manual; then echo "Watcher: on, manual (checks only when you press Check now, or: $0 run$(looks && echo "; updates still run"))"
-  elif loaded; then echo "Watcher: running (checks $(cfg check_interval) s after the end of the last check)"
+  elif loaded; then
+    from=$("$PY" "$HERE/prwatch.py" watcher-from)
+    echo "Watcher: running (checks $(cfg check_interval) s after the end of the last check)${from:+ · from $from}"
   else echo "Watcher: stopped (./install.sh or: $0 power-on)"; fi
   last=$("$PY" "$HERE/prwatch.py" last-end)
   if [ -n "$last" ]; then

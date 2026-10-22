@@ -80,7 +80,6 @@ import fcntl
 import functools
 import json
 import os
-import plistlib
 import re
 import shutil
 import signal
@@ -103,6 +102,7 @@ from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh,
                          gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach, remote_address)
 from core.host import Host  # noqa: E402
 from core.installed import APP, APP_PART, APP_SUPPORT, REPO_DIR, app_of  # noqa: E402,F401
+from core.watcherjob import agents_dir, job_of  # noqa: E402,F401
 from core.log import SETTINGS_LOG, log_action, one_line, short_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
                              is_lock)
@@ -228,28 +228,6 @@ def launchctl(*args):
 
 def agent_loaded(label):
     return launchctl("print", f"gui/{os.getuid()}/{label}").returncode == 0
-
-
-def agents_dir():
-    return os.path.join(os.path.expanduser("~"), "Library", "LaunchAgents")
-
-
-def job_of(plist):
-    """What a pr-watch LaunchAgent plist runs: {label, repoDir, where (the app, or the folder), config, stateDir},
-    or None (no such file, or not a pr-watch watcher)."""
-    try:
-        with open(plist, "rb") as source:
-            job = plistlib.load(source)
-        script = str(job["ProgramArguments"][-1])
-    except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, plistlib.InvalidFileException):
-        return None
-    if not script.endswith("/bin/pr-watchd.py"):
-        return None
-    folder = os.path.dirname(os.path.dirname(script))
-    out = job.get("StandardOutPath")
-    return {"label": job.get("Label"), "repoDir": folder, "where": app_of(folder) or folder,
-            "config": (job.get("EnvironmentVariables") or {}).get("PR_WATCH_CONFIG"),
-            "stateDir": os.path.dirname(out) if out else None}
 
 
 def watcher_elsewhere(config):
@@ -1744,6 +1722,9 @@ def main():
                 print(item)
         else:
             print(json.dumps(value) if isinstance(value, (list, dict, bool)) else value)
+    elif action == "watcher-from":                     # where the watcher runs, when it is another copy than this one
+        away = watcher_elsewhere(config)
+        print(away["where"] if away else "")
     elif action == "services":
         for repo in config["repos"]:
             print(repo["repo"].split("/")[-1])

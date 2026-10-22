@@ -1,0 +1,13 @@
+/* Item words (ui/itemwords/itemwords.js): the line of what a session fixes, a blue fold as every fold in a card
+   (ui/minemove/'s .mmalso), its › after the words; one row per item under it (under the sentence), its first line
+   cut with "…" at the row's width, the whole text in the row's own fold, muted; an id only as a small muted suffix.
+   Flat selectors: no CSS nesting before Safari 16.5 */
+@layer components {
+  button.linkbtn.iwopen { display: inline; padding: 0; font: inherit; font-weight: 600; color: var(--blue); text-align: left; }
+  .iwopen > .fcaret { vertical-align: -3px; }
+  .iwrows { margin: 0 0 var(--space-xs); }
+  button.iwfirst { display: block; max-width: 100%; padding: 0 2px 0 0; border: 0; background: none; font: inherit; font-size: var(--text-s);
+    color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+  .iwfull { margin: 0 0 var(--space-xs); font-size: var(--text-s); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .iwid { color: var(--faint); }   /* inside .iwfirst: its small size */
+}

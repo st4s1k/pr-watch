@@ -209,7 +209,8 @@ class ThePush(Base):
         entry = fixpush.of(self.config["state_dir"], "api", 199)["pushed"]
         self.assertEqual((entry["sha"], entry["ids"], entry["from"]), (sha, ["f1"], self.head))
         card = pushfixes.card(self.config, "api", 199, record, sha)
-        self.assertEqual(card["line"], {"text": f"pushed {sha[:7]} · fixes f1", "needs": False})
+        self.assertEqual(card["line"], {"text": f"pushed {sha[:7]}", "needs": False, "sha": sha, "ids": ["f1"]},
+                         "the page names what it fixed in words (dashboard/ui/itemwords/), never the ids")
 
     def test_the_same_force_push_with_one_more_changed_line_is_a_recheck(self):
         self.settle_all()
@@ -232,7 +233,7 @@ class ThePush(Base):
         self.assertTrue(self.seen(sha))
         self.assertEqual(self.record()["head"], sha)
         self.assertEqual(pushfixes.card(self.config, "api", 199, self.record(), sha)["line"]["text"],
-                         f"pushed {sha[:7]} · fixes f1")
+                         f"pushed {sha[:7]}")
 
     def test_a_push_your_session_was_not_told_to_make_moves_only_the_review(self):
         fixpush.put(self.config["state_dir"], "api", 199, False, "test", lambda line: None)
@@ -1135,6 +1136,13 @@ class Handed(Base):
 
 
 class Words(unittest.TestCase):
+
+    def test_the_push_line_sends_its_sha_and_ids_for_the_page_to_name_in_words(self):
+        """The maintainer, 2026-10-22: "those hashes don't tell me anything": the line is "pushed <sha>", and the page
+        names the ids in words (dashboard/ui/itemwords/)."""
+        sha = "aa8e194" + "0" * 33
+        line = fixpush.shown({"pushed": {"sha": sha, "ids": ["f1", "h1"]}}, {}, sha)
+        self.assertEqual(line, {"text": "pushed aa8e194", "needs": False, "sha": sha, "ids": ["f1", "h1"]})
 
     def test_your_session_hears_who_pushes(self):
         self.assertTrue(findingwords.ask(True).endswith("leave the push to your user. " + fixpush.ONE_COMMIT))

@@ -4,7 +4,7 @@
 // (bin/promptwait.py), red when stuck (no answer in 20 min: bin/answerclock.py). The first item of a kind that asks
 // something carries the card's moves: approval: Open terminal (a session PR Watch started); stuck: Open its window
 // (a session PR Watch started), and its line ends "switch the session above" (its name in the card's sentence,
-// ui/minemove/) while another session runs; not mine: a box of the sessions and "Send f1, f5 there"; nobody: a box, "Give #199 to it" and "Start
+// ui/minemove/) while another session runs; not mine: a box of the sessions and "Send these 2 there"; nobody: a box, "Give #199 to it" and "Start
 // a new one" (only while nobody is on it); boxes are ui/dropdown/'s. A check judged flaky also says PR Watch's re-run
 // (bin/checktell.py). candidates() is also the session's name menu (ui/telling/), the one place to switch the
 // session; a switch there sends the items stuck (stuckIds()) to the session picked at once. An item stuck turns the
@@ -56,7 +56,7 @@ const ownerUi = (() => {
     stuck: (pr, o) => started(tellOf(pr)) ? link("term", pr, o.ids, "Open its window", "Its window here: see why it does not answer") : "",
     "not mine": (pr, o) => {
       const choose = pick(pr, o.ids, "The session they go to");
-      return choose ? choose + link("give", pr, o.ids, `Send ${o.ids.join(", ")} there`, "That session runs the PR from now on, and gets these now") : "";
+      return choose ? choose + link("give", pr, o.ids, o.ids.length === 1 ? "Send it there" : `Send these ${o.ids.length} there`, "That session runs the PR from now on, and gets these now") : "";
     },
     nobody: (pr, o) => {
       const choose = pick(pr, o.ids, "The session to give it to");

@@ -22,9 +22,10 @@ TALK = ("api", "-X", "POST", "repos/acme/api/issues/12/comments")   # a post in 
 NOTE = "Small comment, it was this way before, just without the wait for the event."   # an approval's note
 
 
-def said(number, by, text):
+def said(number, by, text, name=None):
+    author = dict({"login": by}, **({"name": name} if name else {}))   # name: the GitHub name, when they set one
     return {"databaseId": number, "url": f"https://github.com/acme/api/pull/12#discussion_r{number}",
-            "createdAt": "2026-10-07T14:05:00Z", "body": text, "author": {"login": by}}
+            "createdAt": "2026-10-07T14:05:00Z", "body": text, "author": author}
 
 
 def thread(id_, *comments, resolved=False, outdated=False, path="src/db.py", line=42):

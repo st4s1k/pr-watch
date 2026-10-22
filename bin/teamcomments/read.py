@@ -10,9 +10,9 @@ keep(); the check's write keeps that for a PR it did not read now):
                               "threads": [thread, …] in GitHub's order, then the comments on no line, oldest first}}
 
     thread:  {"id" (GitHub's node id), "path", "line", "outdated", "url" (its first comment), "by" (who opened it),
-              "answered" (your reply is its last), "resolved" (GitHub has it resolved), "comments": [{"id", "by",
-              "at", "text", "url", "mine"}, …]}; a comment on no line has its "kind" too, and your replies that answer
-              it (conversation.py, named.py)
+              "name" (their GitHub name, or None), "answered" (your reply is its last), "resolved" (GitHub has it
+              resolved), "comments": [{"id", "by", "name", "at", "text", "url", "mine"}, …]}; a comment on no line
+              has its "kind" too, and your replies that answer it (conversation.py, named.py)
 
 Your PRs come from the cards the check read (<state_dir>/dashboard-cards.json, bin/cardread.py): read at every check,
 all of them, one query per AT_ONCE PRs (the check's interval is the only timer: core/checkround.py), so a resolve or a
@@ -34,7 +34,7 @@ CARDS = "dashboard-cards.json"                         # the cards the check rea
 PAGES = 10                                             # of 100 threads: a PR's 1000 threads at most
 TEXT = authors.TEXT                                    # characters kept of a comment in a thread
 THREAD = """id isResolved isOutdated path line originalLine
-        comments(first: 50) { nodes { databaseId url createdAt body author { login } } }"""   # thread()'s fields
+        comments(first: 50) { nodes { databaseId url createdAt body author { login ... on User { name } } } }"""   # thread()'s fields
 THREADS = "pageInfo { hasNextPage endCursor } nodes { " + THREAD + " }"   # one page of review threads
 QUERY = """query($owner: String!, $name: String!, $number: Int!, $after: String) {
   repository(owner: $owner, name: $name) { pullRequest(number: $number) {
@@ -97,7 +97,7 @@ def thread(node, me):
         return None
     return {"id": node.get("id"), "path": node.get("path"), "line": node.get("line") or node.get("originalLine"),
             "outdated": bool(node.get("isOutdated")), "url": comments[0]["url"], "by": comments[0]["by"],
-            "answered": comments[-1]["mine"], "resolved": bool(node.get("isResolved")), "comments": comments}
+            "name": comments[0]["name"], "answered": comments[-1]["mine"], "resolved": bool(node.get("isResolved")), "comments": comments}
 
 
 def unresolved(thread):

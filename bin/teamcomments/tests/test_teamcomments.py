@@ -27,6 +27,16 @@ class TeamComments(Fixture, unittest.TestCase):
                          [("lena", "Wrap it in a transaction.", "https://github.com/acme/api/pull/12#discussion_r1")])
         self.assertIn("pr12: pullRequest(number: 12)", self.reads(kit)[0][3])
 
+    def test_a_thread_keeps_its_authors_github_name(self):
+        """The card says who in words ("6 comments from Lena"): the GitHub name, None when they set none."""
+        kit = self.kit(pr(thread("T1", said(1, "lena-park", "Rename it.", name="Lena Park")),
+                          thread("T2", said(2, "ana", "Why?"))))
+        self.cards(kit)
+        self.check(kit)
+        self.assertEqual([(t["by"], t["name"]) for t in self.card(kit)["threads"]],
+                         [("lena-park", "Lena Park"), ("ana", None)])
+        self.assertIn("... on User { name }", self.reads(kit)[0][3])
+
     def test_one_you_opened_does_not_show_and_one_resolved_shows_resolved(self):
         """Item: "a resolved thread shows as resolved": muted (answered), not counted, told to nobody."""
         kit = self.kit(pr(thread("T1", said(1, "me", "Note to self")),

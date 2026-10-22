@@ -131,7 +131,7 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
 - The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
   min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
   is a menu: pick another session there, or **Stop telling**. A session PR Watch started has **Open terminal** on the sentence that names it, on this Mac's page only. With nobody's move, it says the state: *"Approved,
-  nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
+  nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›"*, the › lists each one).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
   a halo: red when stuck, blue only while something runs on it, amber while it waits (on you, on a teammate, on checks); a hollow ring is ahead. While
@@ -472,7 +472,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   runs only the words pr-fix answers with, such as `ack`, `reply` and `report`: a comment cannot make it turn on
   Auto-merge.
 - **Not mine.** The session's words go on its items in amber: *"API-12 says not mine, 12:39: "#199 is API-7's
-  PR""*. Under the first one, a list of your sessions and **Send f1, f5 there**; nothing more goes to the session that said no, and
+  PR""*. Under the first one, a list of your sessions and **Send these 2 there**; nothing more goes to the session that said no, and
   PR Watch never picks it for the PR again.
 - **Nobody claimed it.** The card's sentence says *"Your move: 2 findings wait for a session ⌄"*, each open finding
   *"Waits for a session"*, and under the first one a list of your sessions, **Give #199 to it** and **Start a new
@@ -578,7 +578,7 @@ to each other: nothing to copy, nothing to join, nobody watches a file.
   you, unless what is staged is not what the review read, or a test fails.
   PR Watch never commits or pushes. A push whose change over the head reviewed is the change the review read counts
   as reviewed: a new commit on top, or the PR's commit amended and force-pushed. Any other push is a recheck. Under
-  the card's sentence: *"pushed 4a1b2c3 · fixes f1, f3"*, or why your session was not told: your checkout is off the PR's
+  the card's sentence: *"pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›"*, or why your session was not told: your checkout is off the PR's
   branch, or has changes the review did not read (put them away and your session is told). After the push, your
   session posts its replies to the comments it fixed and settles their threads by its own rules. Off: the fixes stay
   staged for your push, into the PR's one commit.

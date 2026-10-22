@@ -20,7 +20,7 @@ answer or turns red, and every open item has an owner." Mockup: `mockups/session
      started), Send to another session, and one notification.
    The same clock runs on the review's side: your session's question with no answer from the review.
 4. **Not mine.** `not-mine` puts the session's words on its items in amber. The first item gets a select of the
-   other sessions and "Send f1, f5, f6 there". Nothing more goes to the session that said no.
+   other sessions and "Send these 3 there". Nothing more goes to the session that said no.
 5. **Nobody claimed.** "No session has claimed #N". The first item: "Waits for a session", a select, "Give #N to it"
    and "Start a new one". A note gives the claim command. With Auto-fix on and no session for 10 min, PR Watch
    starts one (bin/devstart.py).

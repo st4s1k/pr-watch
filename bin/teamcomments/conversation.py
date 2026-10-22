@@ -24,7 +24,7 @@ from teamcomments import authors, named  # noqa: E402
 KINDS = {"conversation": "in the conversation", "review": "in a review"}   # where one is, as the card says it
 FEW = {"COMMENTED": 4, "CHANGES_REQUESTED": 4, "APPROVED": 8}   # by a submitted review's state: its text this short
 TEXT = 20000                                           # characters kept: its text whole (GitHub keeps 65536 at most)
-AUTHOR = "author { login __typename }"
+AUTHOR = "author { login __typename ... on User { name } }"
 COMMENT = "id databaseId url createdAt body isMinimized " + AUTHOR      # a conversation comment's fields
 REVIEW = "id databaseId url state body submittedAt createdAt " + AUTHOR  # a review's fields
 COMMENTS = "comments(last: 100) { nodes { " + COMMENT + " } }"          # the PR's conversation, newest 100
@@ -49,7 +49,7 @@ def replies(conversation, me):
 def shown(node, kind, at, me):
     said = dict(authors.comment(node, me, TEXT), at=at)
     return {"id": node.get("id"), "kind": kind, "path": None, "line": None, "outdated": False,
-            "url": node.get("url"), "by": said["by"], "answered": False, "resolved": False, "comments": [said]}
+            "url": node.get("url"), "by": said["by"], "name": said["name"], "answered": False, "resolved": False, "comments": [said]}
 
 
 def of_comment(node, me):

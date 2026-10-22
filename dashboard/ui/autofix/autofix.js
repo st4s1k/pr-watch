@@ -6,7 +6,8 @@
 // that, so you read a wave and mark what you do not want first. Beside it Auto-push (bin/pushfixes.py; off for a
 // new PR unless its ticket is Fully automatic), greyed while the PR's Auto-fix is off: once every finding is settled
 // the session is told to push them in the PR's one commit, and pushLine() says the push under the card's sentence
-// ("pushed 4a1b2c3 · fixes f1, f3", or why not); off, the fixes stay staged for your push. Push, after Fix in the flow
+// ("pushed 4a1b2c3 · fixed “Rename the amount field” and 1 handed change ›", in words: ui/itemwords/, drawn by drawPush();
+// or why not); off, the fixes stay staged for your push. Push, after Fix in the flow
 // (auto_push.on, on by default, greyed while Fix is off): off,
 // no card shows its Auto-push and the fixes stay staged; on again, each PR's is as it was left. A card's bar leaves
 // an empty span from slot(). The page's state, act and esc.
@@ -32,8 +33,16 @@ const autofixUi = (() => {
   const slot = (pr, local) => local && pr.autoFix ? `<span class="fixslot" data-autofix-card="${esc(keyOf(pr))}"></span>` : "";
   const pushLine = pr => {                             // under the card's sentence: the push made, or what held it
     const line = (pr.fixPush || {}).line;
-    return line ? `<div class="pushline${line.needs ? " needs" : ""}">${esc(line.text)}</div>` : "";
+    if (!line) return "";
+    return (line.ids || []).length ? `<div class="pushline" data-pushline="${esc(keyOf(pr))}"></div>`   // drawPush() fills it
+      : `<div class="pushline${line.needs ? " needs" : ""}">${esc(line.text)}</div>`;
   };
+  function drawPush(root, prs) {                        // each push line's "· fixed" and what, in words
+    root.querySelectorAll("[data-pushline]").forEach(el => {
+      const pr = prs.find(p => keyOf(p) === el.dataset.pushline), line = pr && (pr.fixPush || {}).line;
+      if (line) render(html`${line.text} · fixed <${itemWords.Items} pr=${pr} ids=${line.ids} k=${keyOf(pr) + " pushed"}/>`, el);
+    });
+  }
 
   function mount(root) {                                // each card's
     const pushes = (state.autoPush || {}).on !== false;   // Push off: no card shows its Auto-push
@@ -54,5 +63,5 @@ const autofixUi = (() => {
     "a PR's, both off": {on: false, pr: "api#199", onFlip: none, push: false, onPush: none},
     "a PR's, on": {on: true, pr: "api#199", onFlip: none, push: true, onPush: none},
     "a PR's, on, staged only": {on: true, pr: "api#199", onFlip: none, push: false, onPush: none},
-  }}), {mount, slot, pushLine});
+  }}), {mount, slot, pushLine, drawPush});
 })();

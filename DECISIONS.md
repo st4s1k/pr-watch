@@ -813,7 +813,7 @@ shipped is in `CHANGELOG.md`.
   to the session picked at once.
   Each item gets its reminder and its notification once per telling; an answer brings none back. The same clock
   runs for the review: your session's question it has not answered. Not mine puts the session's words on its items
-  in amber, with a select and "Send f1, f5, f6 there" under the first; nothing more goes to that session. Nobody on
+  in amber, with a select and "Send these 3 there" under the first; nothing more goes to that session. Nobody on
   the ticket: "2 findings wait for a session ▾", each open item "Waits for a session", a select, "Give #90 to it" and
   "Start a new one" (only then) under the first, and a note with the claim command. Under every open finding and failing check
   its owner (bin/owners.py): "Sent to API-12 at 14:52", "API-12 is on it · 3 min", "Waits for a session". A reply
@@ -965,7 +965,7 @@ shipped is in `CHANGELOG.md`.
   head reviewed is not the read one: the card says why under the findings ("not pushed: changes the review did not
   read are in src/db.py …"), a call; cleared, your session is told. A commit of your session's after it was told holds
   nothing. Done, once the watcher or the card's read sees the push of a work your session was told to push: "pushed
-  4a1b2c3 · fixes f1, f3" (bin/pushseen.py). Off: staged, "all agreed · ready to push", as before. A call is
+  4a1b2c3 · fixed" and what, in words (bin/pushseen.py; "A card names items in words"). Off: staged, "all agreed · ready to push", as before. A call is
   anything that waits for your decision (a finding gone to you, a push held by what only you can clear;
   bin/needsyou.py): the card's first line ends with an amber "needs your call" (· 2 for more), the card opens and
   comes first in My PRs, the page's header shows "Needs you · 2" (a click opens the first), the menu-bar panel the
@@ -2953,6 +2953,14 @@ shipped is in `CHANGELOG.md`.
   touching it: "consistency and congruency is key, take from ticket workflow the inspiration and make it automated",
   then "if session has to ask me something, it should be rare, because most of the cases it asks can be robust good
   practice rules".
+- **A card names items in words, never an id alone.** What a session fixes and what a push fixed are counted by kind
+  in the card's order and name who: "is fixing 6 comments from Lena ›", "pushed 4a1b2c3 · fixed “Rename the amount
+  field” and 1 handed change ›". The first kind with one item says its first words. The › lists each item's first
+  line, the whole on hover and in its own fold. One helper turns ids into these words (`dashboard/ui/itemwords/`); the
+  owner's button says "Send these 2 there". An id shows only as a small muted suffix of a row the card no longer has.
+  What the session is sent, Copy as prompt and actions.log keep ids: the session replies by them. The page's
+  always-loaded size was raised for the helper (`tests/architecture.json`). Why: the maintainer, 2026-10-22, on a line
+  that read "is fixing c15190, c15191, …": "those hashes don't tell me anything".
 
 ## How we build
 

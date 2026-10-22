@@ -41,12 +41,13 @@ const END = 'Never end your reply while something of yours runs. End with exactl
 
 // The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what
 // we did now with the queue becomes part of the grooming session"): three folds, a pin that is moved, one ask. How a
-// fold is done differs by scope: the queues' through queue-add.py, the tools' through their own inbox
+// fold is done differs by scope: the queues' through their inbox and queue-add.py, the tools' through queue-add.py
+// --lane tools and groom.py drop (their queue is the folder dev/queue/tools/)
 function foldRules(t: string, scope: Scope): string {
   const how = scope === 'tools'
-    ? `To fold: write ${t}/inbox/tools/remove-<name>.txt for each part still in work.md (its first line the exact bold ` +
-      'title without its final period; a part still pending in the inbox: delete its file instead), then write the ' +
-      `merged item as ${t}/inbox/tools/99-<name>.item.`
+    ? 'To fold: put the merged item in a file and run ' +
+      `${t}/runner/queue-add.py <name> <file> --lane tools --force, then for each part ${t}/runner/groom.py drop ` +
+      'tools "<part title start>" "folded into <the merged title>".'
     : `To fold: write ${t}/inbox/remove-<name>.txt for each part still in the Queue (Bugs: ${t}/inbox/bugs/remove-<name>.txt; ` +
       'its first line the exact bold title without its final period; a part still pending in the inbox: delete its ' +
       `file instead), then put the merged item in a file and run ${t}/runner/queue-add.py <name> <file> --force.`
@@ -72,9 +73,9 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
   const folds = foldRules(t, scope)
   if (scope === 'tools') {
     return 'An item was added to the pr-watch dev tools\' own queue, and the runner grooms it; you are that short ' +
-      `session, started by the runner; nobody is watching. ${news} The list: work.md's "## Queue (in order)" ` +
-      `(git -C ${t} fetch -q origin, then git -C ${t} show origin/main:./work.md) and the inbox's pending items ` +
-      `(${t}/inbox/tools/*.item). Read the new items first. Check every item against ${t}/README.md and ${t}/specs/, ` +
+      `session, started by the runner; nobody is watching. ${news} The list: the item files in ${t}/queue/tools/ ` +
+      '(one file per item; the runner reads them in the queue rule\'s order). Read the new items first. ' +
+      `Check every item against ${t}/README.md and ${t}/specs/, ` +
       'and each new item against every other item. Shipped (what it asks is on main already: its code and tests, ' +
       `git -C ${t} log and the files in ${t}) or duplicated (another item asks the same; keep the one with the ` +
       "maintainer's words or the fuller spec), and proven: " +

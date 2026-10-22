@@ -1,12 +1,13 @@
 // The tools runner's world (runner/ts/toolsloop.ts and toolsland.ts), read and written for real: git in the pr-watch
 // repo, whose dev/ the tools are (the live folder: the clone the runners run from) and the item's worktree of it
-// (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; runner/tools-work.py,
-// tools-flight.py, inbox-apply.py and groom.py; usage.py's gate; dev/devboard/check.sh; the land lock; a Claude session
+// (../pr-watch-work/tools); main as GitHub has it (origin/main), pushed to under the ship lock; the queue, the item
+// files of dev/queue/tools/ (runner/queuedir.py: its own branch, main never moves); runner/tools-work.py,
+// tools-flight.py, queue-migrate.py and groom.py; usage.py's gate; dev/devboard/check.sh; the land lock; a Claude session
 // in the worktree; run-queue.sh restart; the rebase on main (clashworld.mjs); a cloud build (cloudworld.mjs). Its
 // folders: world.mjs's folders(). Every git path it hands the pure parts is the tools' own, from the tools root (git's
 // --relative): files outside dev/ are pr-watch's, never the tools'.
 import { spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { clashWorld } from './clashworld.mjs'
@@ -15,11 +16,12 @@ import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
 import { tellSession } from './flowworld.mjs'
 import { hold } from './hold.ts'
-import { nowNamed } from './inbox.ts'
 import { liveWaitWorld } from './livewait.mjs'
 import { lockWorld } from './lockworld.mjs'
+import { slugOf } from './names.ts'
 import { notesToMain } from './notesworld.mjs'
 import { planWorld } from './planworld.mjs'
+import { added, firstOf, titleOf, unreadable } from './queuedir.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
 import { passWorld } from './waitsworld.mjs'
@@ -39,7 +41,8 @@ export function toolsWorld(f) {
   const inTree = (...p) => join(wt, sub, ...p)       // a tools file in the worktree
   const land = join(f.s, '.tools-land.lock')        // held from the Done line to the clone taking it: Stop now lets it
   const ship = join(f.s, '.ship.lock')              // finish; the ship lock: every runner's pushes take turns
-  const inbox = join(t, 'inbox', 'tools')
+  const queue = join(t, 'queue', 'tools')            // the queue: one .item file per item
+  const seenFile = join(f.s, 'queue-seen-tools.json')   // the files the groom has looked at
   const holdShipLock = () => hold(lockWorld(f), ship, String(process.pid), { who: f.who, what: 'push of a tools change',
     then: 'pushes a tools change' })
   const letGoShipLock = () => rmSync(ship, { recursive: true, force: true })
@@ -60,14 +63,31 @@ export function toolsWorld(f) {
     mkdirSync(dirname(wt), { recursive: true })
     return logged(repo, 'worktree', 'add', '-q', ...(branch.length ? ['-b', branch[0]] : ['--detach']), wt, sha)
   }
-  const mainWork = () => git(t, 'show', `${MAIN}:./work.md`).stdout ?? ''   // never an edit in progress
-  const readWork = (how, work) => {                 // tools-work.py <how> on that work.md
-    const said = spawnSync('/usr/bin/python3', [join(t, 'runner', 'tools-work.py'), how, '-'],
-      { input: work, encoding: 'utf8', stdio: ['pipe', 'pipe', 1] })
-    return (said.stdout ?? '').trim()
-  }
   const fetch = () => {
     quietGit(repo, 'fetch', '-q', 'origin')
+  }
+  const files = (sync = false) => {                 // the queue's files as read now (sync: hand-written ones committed, the
+    if (sync) runner('queuedir.py', 'sync')          // branch pulled and pushed first)
+    return (isDir(queue) ? readdirSync(queue) : []).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
+      .map((name) => ({ name, text: readText(join(queue, name)) }))
+  }
+  const fileOf = (item) => files().find((x) => titleOf(x.text) === item)   // the item's file, by the title the runner has
+  const inQueue = (item, how) => {                  // <how>(the item's file name) on the queue folder; false when it fails
+    const file = fileOf(item)
+    if (!file) pass.say(`  no file for "${item}" in the queue folder`)
+    return !!file && how(file.name).ok
+  }
+  const json = (file, empty) => {                   // a state file's record; <empty> when it is not there or not JSON
+    try {
+      return JSON.parse(readText(file)) ?? empty
+    } catch {
+      return empty
+    }
+  }
+  const turnNow = () => Number(json(join(f.s, 'queue-turns.json'), {}).tools) || 0   // the lane's slot of the six
+  const partPath = (item) => {                      // where a build writes its item's new text (a part built)
+    mkdirSync(join(f.s, 'items'), { recursive: true })
+    return join(f.s, 'items', `tools-${slugOf(item)}.item`)
   }
   return {
     ...pass,
@@ -85,32 +105,32 @@ export function toolsWorld(f) {
     head: (dir) => gitOut(dir, 'rev-parse', 'HEAD'),
     fetch,
     mainSha: () => gitOut(repo, 'rev-parse', MAIN),
-    // the queue: work.md on main, its inbox (inbox/tools/) put in it in a worktree at main (inbox.ts's InboxWorld)
+    // the queue: the item files of dev/queue/tools/, the first by the queue rule
     firstItem: () => {
-      fetch()
-      const work = mainWork()
-      return { title: readWork('first', work), text: readWork('text', work) }
+      const first = firstOf(files(), turnNow(), new Date())
+      return first ?? { name: '', title: '', text: '' }
     },
-    unreadLine: () => readWork('unread', mainWork()),
+    unreadLine: () => unreadable(files()),
     groom: (added) => groomOn(groomWorld(f, 'tools'), 'tools', added),
-    queueTree: (commit) => treeAt(commit),
-    applyInbox: () => (isDir(inbox) ? runner('inbox-apply.py', inTree('work.md'), inbox, 'queue') : { ok: true, out: '' }),
+    migrate: () => /^moved /m.test(runner('queue-migrate.py', 'tools').out),   // the tools' queue out of work.md and the inbox
+    newItems: () => {                               // the titles of the files added since the last look
+      const all = files(true)
+      const seen = json(seenFile, null)
+      writeFileSync(seenFile, JSON.stringify(all.map((x) => x.name)))
+      return seen ? added(all, seen).map((x) => titleOf(x.text)) : []   // the first look only notes the files there are
+    },
     turn: (item) => {
-      runner('groom.py', 'turn', inTree('work.md'), 'queue', item)
+      runner('groom.py', 'turn', queue, 'queue', item)
     },
-    sortList: () => {
-      const sorted = runner('groom.py', 'sort', inTree('work.md'), 'queue')
-      return sorted.ok ? splitLines(sorted.out).filter(Boolean) : []
+    itemPath: (item) => {                           // the item's file in the queue, '' when it is not there
+      const file = fileOf(item)
+      return file ? join(queue, file.name) : ''
     },
-    commitQueue: (message) => (logged(wt, 'commit', '-q', '-m', message, '--', join(own, 'work.md'))
-      ? gitOut(wt, 'rev-parse', 'HEAD') : ''),
-    takeInbox: (files) => {                          // each by the name it has now; one gone meanwhile is left
-      mkdirSync(join(inbox, 'done'), { recursive: true })
-      for (const file of files) {
-        const name = nowNamed(file, readdirSync(inbox))
-        if (name) renameSync(join(inbox, name), join(inbox, 'done', name))
-      }
-    },
+    partPath,
+    dropPart: (item) => rmSync(partPath(item), { force: true }),
+    queueDone: (item, sha) => inQueue(item, (name) => runner('queuedir.py', 'done', 'tools', name, sha)),   // to done/tools/
+    queuePart: (item, file) => inQueue(item, (name) => runner('queuedir.py', 'replace', 'tools', name, file)),   // new text
+    queueParked: (item) => inQueue(item, (name) => runner('queuedir.py', 'remove', 'tools', name, 'parked')),
     // work.md in the worktree
     workEdited,
     workTree: () => treeAt(MAIN),

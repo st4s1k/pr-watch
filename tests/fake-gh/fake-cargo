@@ -1,0 +1,28 @@
+#!/usr/bin/python3
+"""A stub cargo for the tests: records the call in $HOME/.fake-gh/cargo.log and, for `build`, writes a small script
+at <$CARGO_TARGET_DIR or target>/[<triple>/]release/prw in place of PR Watch's own command (bin/build-app.sh
+and bin/release.sh build it with cargo).
+It is named fake-cargo, not cargo: tests/fake-gh is first on the sandbox PATH, and bin/updates/prwbinary.py would then
+build with it in every install. A test passes it as CARGO=<this file>.
+tests/test_app.py and tests/test_libfile.py build with the real cargo."""
+import json
+import os
+import sys
+
+ROOT = os.environ.get("FAKE_GH_DIR") or os.path.join(os.path.expanduser("~"), ".fake-gh")
+
+if not os.path.isdir(ROOT):
+    sys.exit(f"fake cargo: no {ROOT}: run it through tests/sandbox.py or tests/run.sh")
+args = sys.argv[1:]
+with open(os.path.join(ROOT, "cargo.log"), "a") as out:
+    out.write(json.dumps(args) + "\n")
+if args[:1] == ["build"]:
+    folder = os.environ.get("CARGO_TARGET_DIR") or "target"
+    if "--target" in args:
+        folder = os.path.join(folder, args[args.index("--target") + 1])
+    folder = os.path.join(folder, "release")
+    os.makedirs(folder, exist_ok=True)
+    target = os.path.join(folder, "prw")
+    with open(target, "w") as out:
+        out.write("#!/bin/sh\necho prw\n")
+    os.chmod(target, 0o755)

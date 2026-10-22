@@ -19,7 +19,7 @@ from reviews import api, ready, startstep, usagehold  # noqa: E402
 from core import statemachine  # noqa: E402
 from kit import Kit  # noqa: E402
 from reviews.tests.test_sessionfiles import Top  # noqa: E402
-from shortpasses import api as shortpasses, shortpass  # noqa: E402
+from shortpasses import api as shortpasses  # noqa: E402
 
 NOW = datetime(2026, 10, 15, 9, 0, tzinfo=timezone.utc)
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "octo-reviewer"}
@@ -80,7 +80,7 @@ class QueueAndStarts(unittest.TestCase):
         due = {"value": ""}
         stub = mock.Mock(NOUN="stub pass", GONE="nothing left to do", still_due=lambda config, repo, entry: due["value"])
         shortpasses.register_kind("stubpass", "stubQueued", "stub", lambda: stub)
-        self.addCleanup(shortpass.TABLE.pop, "stubpass", None)
+        self.addCleanup(shortpasses.TABLE.pop, "stubpass", None)
         files.write_json(api.home(self.config, "queue.json"), [
             {"repo": "api", "pr": 7, "lines": 3, "why": "auto", "at": "2026-10-15T08:00:00Z", "stubpass": {"head": "a"}}])
         files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})   # a review's window is open
@@ -98,7 +98,7 @@ class QueueAndStarts(unittest.TestCase):
         due = {"value": "line"}
         stub = mock.Mock(NOUN="stub pass", GONE="nothing left to do", still_due=lambda config, repo, entry: due["value"])
         shortpasses.register_kind("stubpass", "stubQueued", "stub", lambda: stub)
-        self.addCleanup(shortpass.TABLE.pop, "stubpass", None)
+        self.addCleanup(shortpasses.TABLE.pop, "stubpass", None)
         top = self.top(live_claims={}, working_hours={"active": True}, queue_of="prs", at_once=2,
                        pr_key=lambda name, number: f"{name}#{number}", reread_repo=lambda config, repo: (config, repo),
                        start_round=lambda *given: mock.Mock(end=lambda: []))
@@ -129,7 +129,7 @@ class QueueAndStarts(unittest.TestCase):
     def test_a_short_pass_whose_work_is_gone_logs_dropped(self):
         stub = mock.Mock(NOUN="stub pass", GONE="nothing left to do", still_due=lambda config, repo, entry: None)
         shortpasses.register_kind("stubpass", "stubQueued", "stub", lambda: stub)
-        self.addCleanup(shortpass.TABLE.pop, "stubpass", None)
+        self.addCleanup(shortpasses.TABLE.pop, "stubpass", None)
         top = self.top(live_claims={}, working_hours={"active": True})
         api.put_in_line(top, self.config, API, 7, 3, "auto", short_pass={"stubpass": {"head": "a"}})
         files.write_json(api.home(self.config, "sessions.json"), {"pr-watch-api-7": {}})

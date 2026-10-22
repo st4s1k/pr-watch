@@ -15,7 +15,7 @@ import typing
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
                      jobwait, keepgoing, launch, lockbody, lockqa, memory, messages, models, passcard, passend, passloop,
-                     passmark, passstates, queue, queueorder, readsnow, ready, records, rogue, runs, sessionend, startpick, startsoon,
+                     passmark, passstates, privaterecord, projectfolder, queue, queueorder, readsnow, ready, records, rogue, runs, sessionend, startpick, startsoon,
                      startstep, steps, stepsfile, storyfooter, switchoff, turn, usagehold, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
@@ -140,6 +140,10 @@ checkout, own_copy, drop_copy, exclude_claude, trust_folder = (folders.checkout,
 # one session's start: Claude Code in tmux with its prompt, its list and its hook
 start_session, prompt_of, spelled, pane_path, session_env = (launch.start, launch.prompt_of, launch.spelled,
                                                              launch.pane_path, launch.session_env)
+tool_results, background_running = keepgoing.tool_results, keepgoing.background   # a transcript's reading for a stop hook
+project_flags = projectfolder.flags                    # a session's project folder: the flags Claude Code is started with
+private_folder = privaterecord.folder   # a private review's records (bin/selfreview.py)
+private_record, private_record_path = privaterecord.read, privaterecord.path
 REVIEW_PROMPT = launch.PROMPT
 # the start step: the sessions' turn, then the next queued PRs while a queue has a free worker
 tick, slots, folder_of, start_next = startstep.tick, startstep.slots, startstep.folder_of, startstep.start_next

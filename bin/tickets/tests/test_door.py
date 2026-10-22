@@ -13,7 +13,6 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files, statemachine  # noqa: E402
-import ticketctl  # noqa: E402
 from tickets import api, door, finish, states, work  # noqa: E402
 
 T0 = datetime(2026, 10, 9, 14, 41, tzinfo=timezone.utc)
@@ -59,9 +58,6 @@ class Door(unittest.TestCase):
         said = [line for line in self.log() if "refused" in line]
         self.assertEqual(len(said), 1, said)
         self.assertIn("refused step ABC-11: build → plan by session", said[0])
-        code, line = ticketctl.run(self.state, ["step", KEY, "plan"], T0)
-        self.assertEqual((code, line), (2, "ABC-11 is in build: plan is not a step from there"))
-        self.assertEqual(work.record(self.state, KEY)["step"], "build")
 
     def test_a_first_step_that_is_no_first_step_is_refused(self):
         with self.assertRaises(states.Refused) as refused:

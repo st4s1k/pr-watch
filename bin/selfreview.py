@@ -74,7 +74,6 @@ from core.files import locked  # noqa: E402
 from settle import api as settle  # noqa: E402
 from thread import api as thread  # noqa: E402
 
-FOLDER = "self-review"
 LOCALLY = "fixed locally"                              # read in your checkout, not pushed (bin/localreview.py)
 LEFT = settle.LEFT                                     # a fallback taken: settled, never fixed (bin/settle/)
 MARKS = ("", "done", "not relevant", LOCALLY, LEFT)
@@ -184,12 +183,7 @@ def update_same(config, name, number, record, change):
     return True
 
 
-def folder(config, repo_name):
-    return os.path.join(config["state_dir"], FOLDER, repo_name)
-
-
-def record_path(config, repo_name, number):
-    return os.path.join(folder(config, repo_name), f"{int(number)}.json")
+folder, record_path = reviews.private_folder, reviews.private_record_path   # where a PR's record is (bin/reviews/privaterecord.py)
 
 
 def draft_path(config, repo_name, number, who=""):
@@ -202,14 +196,7 @@ def start_path(config, repo_name, number, who=""):
     return os.path.join(folder(config, repo_name), f"{int(number)}{'.' + who if who else ''}.start.json")
 
 
-def read(config, repo_name, number):
-    """A PR's record, or None (never reviewed here, or a file that does not read)."""
-    try:
-        with open(record_path(config, repo_name, number)) as source:
-            data = json.load(source)
-    except (OSError, ValueError):
-        return None
-    return data if isinstance(data, dict) else None
+read = reviews.private_record                          # a PR's record, or None (never reviewed here, or a file that does not read)
 
 
 def records(config, repo_name):

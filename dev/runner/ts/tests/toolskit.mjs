@@ -17,9 +17,14 @@ export function toolsKit() {
     t: T, wt: WT, stop: STOP,
     steps: [], said: [], turned: [], grooms: [], flights: [], tasks: [], opts: [], slept: 0,
     plan: 'THE PLAN',                                // what a plan file holds when read
-    items: [],                                       // the first item at each look, its title or { title, text } (a
+    items: [],                                       // the first item at each look, its title or { title, text, name } (a
                                                      // title alone: its text too); none left: STOP comes
-    unread: [],                                      // the line it cannot read at each look; none left: none
+    unread: [],                                      // the file it cannot read at each look; none left: none
+    news: [],                                        // the titles of the files added at each look; none left: none
+    moves: 0,                                        // the items queue-migrate.py moves at the loop's start
+    part: '',                                        // the new text a build left in its part file ('' none)
+    queueSaves: true,                                // the queue folder takes a change (queue.log says when it did not)
+    itemFile: '',                                    // the item's file in the queue folder, '' when it is not there
     sessions: [],                                    // each session's end ({ result, limited, offline, stop })
     checks: [],                                      // each check: true passed; none left: passed
     passed: true,                                    // the last check's
@@ -47,9 +52,6 @@ export function toolsKit() {
                                                      // git failed
     editLooks: 0,                                    // looks while someone edits work.md in the worktree
     written: false, writes: true, found: true, committed: true,
-    inbox: { ok: true, out: '' },                    // inbox-apply.py's answer
-    sorted: [],                                      // the groom's moves
-    queueCommit: 'queue00000',                       // the queue's commit; '' it failed
     restartMarks: false, stopping: false, idling: false,
     restartSaid: '',                                 // run-queue.sh restart's line
     cloud: false,                                    // the lane's cloud setting
@@ -88,7 +90,7 @@ export function toolsKit() {
     prompt: () => 'PROMPT\n',
     planFile: (slug) => `/t/state/plans/tools-${slug}.md`,
     planPrompt: () => 'PLANPROMPT\n',
-    read: (path) => path.endsWith('.md') ? w.plan : (w.passed ? 'ok    tests\nALL BOARD CHECKS PASSED (fake)\n' : 'FAIL  tests\nFAILED: tests types\n'),
+    read: (path) => path.endsWith('.item') ? w.part : path.endsWith('.md') ? w.plan : (w.passed ? 'ok    tests\nALL BOARD CHECKS PASSED (fake)\n' : 'FAIL  tests\nFAILED: tests types\n'),
     head: (dir) => (dir === WT ? (w.done ? 'done000000' : 'wthead0000') : 'main000000'),
     fetch: () => {},
     mainSha: () => 'main000000',
@@ -101,15 +103,21 @@ export function toolsKit() {
     firstItem: () => {
       const item = w.items.shift()
       if (item === undefined) w.stopping = true
-      return typeof item === 'object' ? item : { title: item ?? '', text: item ? `1. **${item}** *(S · bug)*` : '' }
+      return typeof item === 'object' ? { name: 'x.item', ...item }
+        : { name: item ? 'x.item' : '', title: item ?? '', text: item ? `**${item}** *(S · bug)*` : '' }
     },
     unreadLine: () => w.unread.shift() ?? '',
-    queueTree: (commit) => (step(`queue tree ${commit}`), w.trees),
-    applyInbox: () => w.inbox,
+    newItems: () => w.news.shift() ?? [],
+    migrate: () => (step('migrate'), w.moves > 0),
     turn: (item) => w.turned.push(item),
-    sortList: () => w.sorted,
-    commitQueue: (message) => (step(`commit ${message}`), w.queueCommit),
-    takeInbox: (files) => step(`take ${files.join(' ')}`),
+    itemPath: () => w.itemFile,
+    partPath: () => '/t/state/items/tools-x.item',
+    dropPart: () => {
+      w.part = ''
+    },
+    queueDone: (item, sha) => (step(`queue done ${item} ${sha}`), w.queueSaves),
+    queuePart: (item, file) => (step(`queue part ${item} ${file}`), w.queueSaves),
+    queueParked: (item) => (step(`queue parked ${item}`), w.queueSaves),
     // work.md in the worktree
     workEdited: () => (w.editLooks > 0 ? (w.editLooks--, true) : w.written),
     workTree: () => (step('work tree'), w.trees),

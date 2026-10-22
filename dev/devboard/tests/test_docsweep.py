@@ -1,6 +1,6 @@
 """The daily docs sweep's items (runner/docsweep.py): a release that renamed a button queues one S · docs item for the
 page that still names it, through the real queue-add.py; the pictures of that page listed for re-shooting at their
-size; one item per page, its drifts bundled; a page of the tools (dev/) through their inbox; a page whose sweep item
+size; one item per page, its drifts bundled; a page of the tools (dev/) through the tools' queue folder (dev/queue/tools/); a page whose sweep item
 still waits is left; nothing queued when nothing drifted; begin starts from the release the last sweep saw. The session
 around it: test_docsday.py and runner/ts/tests/docsweep.test.mjs. Everything in temp folders (a copy of runner/, a
 made-up clone and build folder), never the live inbox, state/ or WORK.md.
@@ -69,6 +69,9 @@ def repo(folder, files):
     git(folder, "init", "-q", "-b", "main")
     git(folder, "add", "-A")
     git(folder, "commit", "-q", "-m", "start")
+
+
+TOOLS_QUEUE = os.path.join("queue", "tools")      # the tools' queue: item files (runner/queuedir.py)
 
 
 class Sweep(unittest.TestCase):
@@ -216,27 +219,24 @@ class Sweep(unittest.TestCase):
         self.assertTrue(text.startswith(f"**Docs sweep: README.md, {CARDS_PAGE}.**"), text)
         self.assertIn("\n- README.md\n  - It still says Check; it is Check now since v1.3.1.\n", text)
 
-    def test_the_tools_sweep_item_in_work_md_folds_through_the_tools_inbox(self):
-        put(os.path.join(self.t, "work.md"), "# Tools queue\n\n## Queue (in order)\n\n1. **Docs sweep: dev/devboard/README.md."
-            "** *(S · docs)*\n   - dev/devboard/README.md\n     - It still says the Gate box; it is the Gate room since v1.3.1.\n")
+    def test_the_tools_sweep_item_in_the_queue_folder_folds_into_the_new_one_and_its_file_goes(self):
+        put(os.path.join(self.t, "queue", "tools", "old-sweep.item"), "**Docs sweep: dev/devboard/README.md.** *(S · docs)*\n"
+            "   - dev/devboard/README.md\n     - It still says the Gate box; it is the Gate room since v1.3.1.\n")
         self.sweep("begin")
         self.sweep("drift", "dev/runner/README.md", "a", "b", "v1.3.1")
         self.sweep("queue")
-        [removal] = glob.glob(os.path.join(self.t, "inbox", "tools", "remove-*.txt"))
-        with open(removal) as f:
-            self.assertEqual(f.read(), "Docs sweep: dev/devboard/README.md\n")
-        [(name, text)] = self.items(os.path.join("inbox", "tools")).items()
-        self.assertEqual(name, "99-docs-sweep.item")
+        [(name, text)] = self.items(TOOLS_QUEUE).items()                                  # the old file is gone
+        self.assertEqual(name, "docs-sweep.item")
         self.assertTrue(text.startswith("**Docs sweep: dev/devboard/README.md, dev/runner/README.md.**"), text)
         self.assertIn("the Gate room", text)
 
-    def test_a_page_of_the_tools_goes_to_their_inbox(self):
+    def test_a_page_of_the_tools_goes_to_their_queue_folder(self):
         self.sweep("begin")
         self.sweep("drift", "dev/devboard/README.md", "the Gate box", "the Gate room", "v1.3.1")
         self.sweep("queue")
         self.assertEqual(self.items(), {})
-        [(name, text)] = self.items(os.path.join("inbox", "tools")).items()
-        self.assertEqual(name, "99-docs-sweep.item")
+        [(name, text)] = self.items(TOOLS_QUEUE).items()
+        self.assertEqual(name, "docs-sweep.item")
         self.assertTrue(text.startswith("**Docs sweep: dev/devboard/README.md.** *(S · docs)*\n"))
         self.assertIn("- Re-shoot dev/devboard/board.png: with dev/pictures/shoot.py, at its size (20 × 10 px), never "
                       "by hand.\n", text)
@@ -252,8 +252,8 @@ class Sweep(unittest.TestCase):
             self.assertEqual(self.sweep("queue"), f"0 queued · 1 already queued: {CARDS_PAGE}", where)
             self.assertEqual(list(self.items()), ["02-docs-cards.item"] if where == "inbox" else [], where)
 
-    def test_a_tools_page_whose_sweep_item_waits_in_work_md_is_left(self):
-        put(os.path.join(self.t, "work.md"), "# Tools queue\n\n## Queue (in order)\n\n1. **dev/devboard/README.md "
+    def test_a_tools_page_whose_sweep_item_waits_in_the_queue_folder_is_left(self):
+        put(os.path.join(self.t, "queue", "tools", "sweep.item"), "**dev/devboard/README.md "
             "still says the Gate box; it is the Gate room since v1.3.1.** *(S · docs)* x\n")
         self.sweep("begin")
         self.sweep("drift", "dev/devboard/README.md", "the Gate box", "the Gate room", "v1.3.1")
@@ -265,7 +265,7 @@ class Sweep(unittest.TestCase):
         self.sweep("picture", f"{self.repo}/README.md", "./docs/using/dashboard.png", "v1.3.1")
         self.sweep("drift", "README.md", "Check", "Check now", "v1.3.1")
         self.assertEqual(self.sweep("queue"), "2 queued: dev/devboard/README.md, README.md")
-        self.assertEqual(list(self.items(os.path.join("inbox", "tools"))), ["99-docs-sweep.item"])
+        self.assertEqual(list(self.items(TOOLS_QUEUE)), ["docs-sweep.item"])
         [readme] = self.items().values()
         self.assertEqual(readme.count("Re-shoot docs/using/dashboard.png"), 1)
 

@@ -54,9 +54,9 @@ export const doctorPrompt = (t: string, log: string, said: string, tail: string[
   "itself next time: a fault in PR Watch's scripts as an S · bug item for the bug runner (its text in " +
   `${t}/sessions/doctor-<name>.item: its bold title, then *(S · bug)*, then what went wrong; then run ` +
   `${t}/runner/queue-add.py --force doctor-<name> ${t}/sessions/doctor-<name>.item); a fault in the tools (the ` +
-  `runners, the watchdog, the dev board) as a tools item: ${t}/inbox/tools/99-doctor-<name>.item, its bold title ` +
-  'first, then *(S · bug)*, then what went wrong; the tools runner puts it in work.md by its rule at its next pass ' +
-  '(never edit work.md yourself). Never edit the ' +
+  `runners, the watchdog, the dev board) as a tools item the same way, with --lane tools (${t}/runner/queue-add.py ` +
+  `--force --lane tools doctor-<name> ${t}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then ` +
+  'what went wrong; it lands in the tools\' queue folder at its place by the rule; never edit work.md yourself). Never edit the ' +
   "tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, " +
   'its LaunchAgent, ' +
   "real GitHub (beyond main through the runner) or ../pr-watch-work/dev; do not start a runner or a loop (the watchdog " +

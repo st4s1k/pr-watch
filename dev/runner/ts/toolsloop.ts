@@ -1,9 +1,9 @@
 // The tools runner (it was runner/tools-runner.sh; tmux pr-watch-tools-runner, LANE=tools; the maintainer, 2026-10-07:
-// "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (dev/work.md, as main has
-// it on GitHub) built by itself, one item at a time, beside the feature and bug runners. Each pass: the clone takes
-// main when it can (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the tools' inbox
-// (inbox/tools/: items and removals, a groom's drop, a doctor's item) put in work.md and work.md put in order
-// (runner/groom.py), pushed to main alone, then the groom after an add (groom.ts); then its first item: a fresh
+// "I hoped it would be automated", then a third runner, "tool runner"): the tools' own queue (the item files of
+// dev/queue/tools/, runner/queuedir.py) built by itself, one item at a time, beside the feature and bug runners. At its
+// start the queue moves out of work.md once (queue-migrate.py). Each pass: the clone takes main when it can
+// (toolsland.ts's settleLive), STOP-tools, the usage gate, the lock on origin, the groom after an add (groom.ts: the
+// files that came since the last look); then its first file by the queue rule: a fresh
 // worktree of the repo at main on branch tools/<slug> (../pr-watch-work/tools),
 // a plan session for an item of size M or larger, then one build session there (runner/prompt-tools.md, the lane's
 // settings; plan.ts), then toolsland.ts's check, landing or park. With the lane's cloud setting on, a cloud session
@@ -11,24 +11,27 @@
 // An empty queue waits, never ends. Its queue.log lines start "[tools] ". Pure: the runner's world comes in as a
 // ToolsWorld, the real one in toolsworld.mjs.
 import { inCloud, cloudPrompt, parkedSays, type CloudWorld } from './cloud.ts'
-import { applyInbox, type InboxWorld } from './inbox.ts'
 import { holdWhile } from './macwait.ts'
 import { freeName, short, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, sizeOf, type PlanWorld } from './plan.ts'
-import { land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
+import { editWork, land, parkItem, pushTools, settleLive, type LandWorld } from './toolsland.ts'
 import { nap, ready } from './waits.ts'
 
 export const AGAIN_WAIT = 1800                      // seconds before the same item again after the network
 
-export type ToolsWorld = LandWorld & PassWorld & InboxWorld & Pick<PlanWorld, 'planFile'> & CloudWorld & {
+export type ToolsWorld = LandWorld & PassWorld & Pick<PlanWorld, 'planFile'> & CloudWorld & {
   groom(added: string[]): Promise<unknown>          // the groom after an add to the tools' queue (groom.ts)
   turn(item: string): void                          // groom.py turn: the queue's turn moves on past the item started
-  firstItem(): { title: string; text: string }      // the first item of work.md's Queue on main (fetched first): its
-                                                    // title and its whole text (tools-work.py first, text); both ''
+  firstItem(): { name: string; title: string; text: string }   // the first file of the queue folder by the queue rule: its
+                                                    // name, bold title and whole text (queuedir.ts); all '' when none
+  unreadLine(): string                              // the first file of the queue it cannot read as an item, ''
                                                     // when none
-  unreadLine(): string                              // the first line of that Queue it cannot read as an item, ''
-                                                    // when none
+  newItems(): string[]                              // the titles of the files added since the last look (hand-written
+                                                    // ones committed first); the groom looks at them
+  migrate(): boolean                                // queue-migrate.py tools: the items moved out of work.md and the
+                                                    // inbox (true: work.md's Queue is still there to take out), false
+                                                    // when it was all moved already
   branchExists(branch: string): boolean
   freshTree(branch: string): boolean                // a new worktree of the repo at main on <branch>, the board's types
                                                     // copied in (Claude Code writes them where it loads the board)
@@ -46,47 +49,49 @@ export const freeBranch = (w: Pick<ToolsWorld, 'branchExists'>, title: string) =
   freeName('tools', title, (b) => w.branchExists(b))
 
 // The build session's task: runner/prompt-tools.md, then the runner's note
-export const buildPrompt = (prompt: string, wt: string, branch: string, head: string, item: string) =>
+export const buildPrompt = (prompt: string, wt: string, branch: string, head: string, item: string, text = '') =>
   `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: your folder is ${wt}, on branch ${branch}, made from main ` +
-  `at ${short(head)}. Your item: ${item}`
+  `at ${short(head)}. Your item: ${item}${text}`
+
+// Where the item's words are: its file in the queue folder (read only); the build changes them (a part built, a new
+// title) only by writing the whole new text to <part>, which the runner puts in the file after the merge. '' for an
+// item with no file (a test's, an old one)
+export const itemNote = (t: string, name: string, part = '') => !name ? '' :
+  ` Your item's text: ${t}/queue/tools/${name} (read only)` +
+  (part ? `; to change it (a part built, a new title) write its whole new text to ${part}.` : '.')
 
 // The plan session's task: runner/prompt-plan.md, then the runner's note (its folder, the plan's file, the build's words
 // when it found the last plan wrong)
 export const planPrompt = (prompt: string, wt: string, branch: string, head: string, file: string, wrong: string,
-  item: string) => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the ` +
+  item: string, text = '') => `${prompt.replace(/\n+$/, '')}\n\nRUNNER NOTE: you plan for the tools runner: the tools are the ` +
   `pr-watch repo's dev/ folder; your folder is ${wt}, on branch ${branch}, made from main at ${short(head)} (read in ` +
-  'it; edit and commit nothing). In place of WORK.md and DECISIONS.md read README.md, work.md (its intro and your item\'s ' +
-  'own text) and specs/ for your item. Never touch the live folder, its state/ or sessions/ (the plan file below ' +
-  'is the one thing you write there). Write the plan to ' +
-  `${file}.${wrong ? ` The build found your last plan wrong: ${wrong}. Correct the plan.` : ''} Your item: ${item}`
+  'it; edit and commit nothing). In place of WORK.md and DECISIONS.md read README.md, work.md (its intro) and specs/ for ' +
+  'your item; the item\'s own text is in its file in the queue folder (named below; read it, never change it). Never ' +
+  'touch the live folder, its state/ or sessions/ (the plan file below is the one thing you write there). ' +
+  'Write the plan to ' +
+  `${file}.${wrong ? ` The build found your last plan wrong: ${wrong}. Correct the plan.` : ''} Your item: ${item}${text}`
 
-// The tools' inbox put in work.md and work.md kept in the queue rule's order, in a worktree at main, as the feature
-// runner does its WORK.md (inbox.ts); the change pushed to main alone, its inbox files moved to done once it is there.
-// A push that main overtook: tried again at the next pass. The titles added, once they are on main (the groom looks at
-// them); none when nothing changed or the push lost
-export function groomTools(w: ToolsWorld): string[] {
+// The queue moves out of work.md once (the first start after the switch): its items are files now, and work.md's
+// Queue goes, pushed to main alone. Main moved under the push: made again on it
+export function migrateTools(w: ToolsWorld) {
   w.fetch()
-  const base = w.mainSha()
-  const taken = applyInbox(w, base, 'work.md')
-  let added: string[] = []
-  if (taken.commit !== base) {
-    if (pushTools(w)) {
-      w.takeInbox(taken.files)
-      added = taken.added
-    } else w.say("  the tools' queue change waits: main moved under it; again at the next pass")
+  if (!w.migrate()) return
+  w.say("the tools' queue moved from work.md to dev/queue/tools/")
+  for (let tries = 0; tries < 3; tries++) {
+    if (!w.workTree()) break
+    if (!editWork(w, "work.md: the Queue moved to dev/queue/tools/", ['unqueue'])) break
+    if (pushTools(w)) break
   }
   w.dropTree('')
-  return added
 }
 
-// A line of work.md's Queue the runner cannot read as an item, said once while it stays (never "empty" while one is
-// there; 2026-10-08: six items written as bullets waited six hours). <heard>: the one said last. The idle words are
-// said again when it changes. Returns the one there now.
+// A file of the queue the runner cannot read as an item, said once while it stays (never "empty" while one is there;
+// 2026-10-08: six items written as bullets waited six hours). <heard>: the one said last. The idle words are said
+// again when it changes. Returns the one there now.
 export function unreadSaid(w: ToolsWorld, heard: string) {
   const line = w.unreadLine()
   if (line === heard) return line
-  if (line) w.say("the tools' queue has a line it cannot read as an item (one begins \"1. **<title>**\"): " +
-    line.slice(0, 90))
+  if (line) w.say(`the tools' queue has a file it cannot read as an item (its first line begins "**<title>**"): ${line}`)
   w.setIdle(false)
   return line
 }
@@ -114,8 +119,9 @@ export async function fromCloud(w: ToolsWorld, item: string, branch: string): Pr
 }
 
 // One item, from a fresh worktree to merged or parked
-export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise<Built> {
+export async function buildItem(w: ToolsWorld, item: string, text = '', name = ''): Promise<Built> {
   const branch = freeBranch(w, item)
+  w.dropPart(item)                                  // a new text left by a build cut short is no part of this one
   if (!w.freshTree(branch)) {
     w.say(`stopping: no worktree at ${w.wt} for ${branch} (see queue.log)`)
     return 'stopping'
@@ -129,8 +135,9 @@ export async function buildItem(w: ToolsWorld, item: string, text = ''): Promise
   }
   const end = await planAndBuild(w, {
     slug: slugOf(item), size: sizeOf(text),
-    planTask: (file, wrong) => planPrompt(w.planPrompt(), w.wt, branch, w.head(w.wt), file, wrong, item),
-    buildTask: (plan) => buildPrompt(w.prompt(), w.wt, branch, w.head(w.wt), item) + (plan ? planNote(plan, 'PARKED ') : ''),
+    planTask: (file, wrong) => planPrompt(w.planPrompt(), w.wt, branch, w.head(w.wt), file, wrong, item, itemNote(w.t, name)),
+    buildTask: (plan) => buildPrompt(w.prompt(), w.wt, branch, w.head(w.wt), item, itemNote(w.t, name, w.partPath(item))) +
+      (plan ? planNote(plan, 'PARKED ') : ''),
     fresh: (first) => {                              // a retry or a second build starts in a worktree of its own
       if (first) return true
       w.dropTree(branch)
@@ -166,7 +173,8 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
   const built = tries()
   const lock = lockGate()
   let heard = ''
-  w.say("started: work.md's queue, one item at a time")
+  let moved = false                                 // the queue moved out of work.md at this start
+  w.say("started: the queue folder, one item at a time")
   for (;;) {
     settleLive(w)                                   // first: stopped, this runner settles it no more
     if (w.came(w.stop)) return stopped(w, 'stopped (STOP-tools file)')
@@ -178,8 +186,12 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       lock.wait(w)
       continue
     }
-    await w.groom(groomTools(w))                    // an item added: the groom looks at the queue
-    const { title: item, text } = w.firstItem()
+    if (!moved) {
+      moved = true
+      migrateTools(w)
+    }
+    await w.groom(w.newItems())                     // an item added: the groom looks at the queue
+    const { name, title: item, text } = w.firstItem()
     heard = unreadSaid(w, heard)
     if (!item) {
       idleWait(w, heard ? "the tools' queue holds no item it can read: waiting for one" :
@@ -192,7 +204,7 @@ export async function toolsLoop(w: ToolsWorld): Promise<LoopEnd> {
       return 'stopping'
     }
     if (w.pauseHere(item) || !ready(w, w.stop, '')) continue   // its "pause here", paused, or the health check red
-    const done = await buildItem(w, item, text)
+    const done = await buildItem(w, item, text, name)
     if (done === 'stopping') return 'stopping'
     if (done === 'again') built.again()
     nap(w, BETWEEN, w.stop)

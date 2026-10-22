@@ -6,7 +6,7 @@
 // clean folder; none when it ran on Opus already. An S item has no plan session: its queue text names its files and
 // tests. Both build loops (buildloop.ts, toolsloop.ts) run an item through planAndBuild. Pure: the lane's own parts come
 // in as a Run.
-import { blocks, itemOf, NUMBERED } from '../../devboard/hooks/reader/items.ts'
+import { inboxItem } from '../../devboard/hooks/reader/items.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
 export type PlanWorld = {
   say(line: string): void
@@ -31,9 +31,9 @@ export const planNote = (plan: string, end: string) => '\n\nPLAN NOTE (the maint
   'and read only what it names. A step that cannot work as written (a file or function that is not there, a test that ' +
   `cannot fail first, a change that breaks another test): end ${end}plan wrong: <why, in one line>. The plan:\n\n${plan}`
 
-// An item's size from its text, "1. **Title** *(L · behaviour)* …" (the title may run onto more lines): '' when it has
-// none
-export const sizeOf = (text: string) => blocks(text, NUMBERED).map(itemOf)[0]?.size ?? ''
+// An item's size from its text, "**Title** *(L · behaviour)* …" (a file of the queue folder) or numbered, "1. **Title**
+// …" (the title may run onto more lines): '' when it has none
+export const sizeOf = (text: string) => inboxItem(text.replace(/^\d+\. /, ''))?.size ?? ''
 
 const PLAN_WRONG = /plan wrong:\s*(.*)$/i
 export const wrongPlan = (result: string) => PLAN_WRONG.exec(result)?.[1]?.trim() || ''

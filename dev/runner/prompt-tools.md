@@ -9,12 +9,14 @@ never start anything with run_in_background.
 Where you work: the tools are the pr-watch repo's dev/ folder. Your folder (the RUNNER NOTE below names it) is a
 fresh worktree of the repo on your branch, made from main; your working directory is its dev/, so every path here is
 from there. Change only files under it: the rest is pr-watch itself, which the other runners build. Never touch
-{TOOLS} itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/;
+{TOOLS} itself (the live folder: the running runners and the dev board read it), its state/, sessions/ or inbox/ (but
+the files the RUNNER NOTE names: your item's file to read, and the one file for its new text);
 never start, stop, signal or restart a runner or a tmux session; never run run-queue.sh, or board/progress.py or
 devboard/progress.mjs without --peek; never push, never add a remote, never merge into main.
 
-1. Read README.md, work.md (its intro and your item's own text) and specs/ for your item, if it has one. Your item is
-   the first of work.md's "## Queue (in order)"; its title is at the end of this task.
+1. Read README.md, work.md (its intro) and specs/ for your item, if it has one. Your item is the first file of the tools'
+   queue folder (dev/queue/tools/, one file per item); its title and the path of its file are at the end of this task.
+   Read that file for its text; never edit anything in dev/queue/ (the live queue, on the branch `queue`).
 2. Build it, with the house rules:
    - Plain short words in comments and docs (the maintainer reads them aloud): what it does, not how clever it is; the
      maintainer's words quoted with their date where a choice came from them. run-queue.sh's style: a short plain
@@ -43,7 +45,9 @@ devboard/progress.mjs without --peek; never push, never add a remote, never merg
    blank line, one paragraph in plain words of what changed, what the maintainer sees and what waits ("live at the
    runners' restart"; the board reloads by itself). That paragraph becomes the item's line under work.md's Done, with
    the commit: do not edit work.md for your item yourself (the runner moves it after the merge), unless your item is
-   about work.md itself.
+   about work.md itself. An item built in parts, or whose title changes: its file stays in the queue with new words, so
+   write its whole new text (title, tag, body, Pinned and Queued lines) to the file the RUNNER NOTE names for that;
+   the runner puts it in the queue after the merge. A finished item: write no such file.
 6. A blocker only the maintainer can settle (a look not settled, a choice the item leaves open, something unsafe):
    do not guess; end with PARKED and the question in one line. The runner puts the item under "Waiting for the
    maintainer" with your words and keeps your branch.

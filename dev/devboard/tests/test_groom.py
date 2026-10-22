@@ -350,6 +350,19 @@ class Turns(unittest.TestCase):
         self.assertEqual(self.saved()["queue"], 3)
         self.assertEqual(self.saved()["tools"], 1)
 
+    def test_a_queue_folder_has_its_own_turn_by_its_name_and_its_files_are_the_list(self):
+        os.makedirs(os.path.dirname(self.turns), exist_ok=True)
+        json.dump({"queue": 3, "tools": 0}, open(self.turns, "w"))
+        folder = os.path.join(self.d, "q", "tools")
+        os.makedirs(folder)
+        for name, text in (("a.item", "**S one** *(S · bug)* x\n"), ("b.item", "**M one** *(M · bug)* x\n")):
+            with open(os.path.join(folder, name), "w") as f:
+                f.write(text)
+        self.groom("turn", folder, "queue", "S one")
+        self.assertEqual((self.saved()["queue"], self.saved()["tools"]), (3, 1))
+        self.groom("turn", folder, "queue", "M one")                      # S one is still in the folder: its slot, then M one's own
+        self.assertEqual(self.saved()["tools"], 3)
+
 
 class Inbox(unittest.TestCase):
     def setUp(self):
@@ -488,23 +501,29 @@ class Inbox(unittest.TestCase):
 class Daily(unittest.TestCase):
     def setUp(self):
         self.d = cleanup.temp_folder(self)
-        self.saved = (G.WORK_MD, G.RECORD, G.INBOX, G.text_of)
+        self.saved = (G.RECORD, G.INBOX, G.text_of, G.queuedir.ROOT, G.queuedir.save)
         G.RECORD = os.path.join(self.d, "groom.json")
-        G.INBOX = {k: os.path.join(self.d, "inbox", *([k] if k in ("bugs", "tools") else [])) for k in ("queue", "bugs", "waiting", "tools")}
-        tools = os.path.join(self.d, "tools")
-        repo(tools, {"work.md": "# Tools queue\n\n## Queue (in order)\n\n1. **Shipped one.** *(S · polish)* x\n"
-                                "2. **Kept one.** *(M · feature)* x\n"})
-        G.WORK_MD = os.path.join(tools, "work.md")
+        G.INBOX = {k: os.path.join(self.d, "inbox", *([k] if k == "bugs" else [])) for k in ("queue", "bugs", "waiting")}
+        G.queuedir.ROOT = os.path.join(self.d, "queue")                      # the tools' queue: item files in a folder
+        self.tools = os.path.join(G.queuedir.ROOT, "tools")
+        os.makedirs(self.tools)
+        for name, text in (("shipped-one", "**Shipped one.** *(S · polish)* x\n"), ("kept-one", "**Kept one.** *(M · feature)* x\n")):
+            with open(os.path.join(self.tools, name + ".item"), "w") as f:
+                f.write(text)
+        self.commits = []
+        G.queuedir.save = lambda message: self.commits.append(message) or True    # no git here: the message is the check
         G.main(["begin", "queues"])
 
     def tearDown(self):
-        G.WORK_MD, G.RECORD, G.INBOX, G.text_of = self.saved
+        G.RECORD, G.INBOX, G.text_of, G.queuedir.ROOT, G.queuedir.save = self.saved
 
-    def test_a_tools_item_proved_shipped_leaves_through_the_tools_inbox_and_the_record_says_why(self):
+    def test_a_tools_item_proved_shipped_has_its_file_deleted_and_the_record_says_why(self):
         G.main(["drop", "tools", "Shipped", "in abc1234"])
-        self.assertEqual(open(os.path.join(G.INBOX["tools"], "remove-groom-shipped-one.txt")).read(), "Shipped one\n")
-        self.assertIn("Shipped one", open(G.WORK_MD).read())                                  # the tools runner drops it
+        self.assertEqual(os.listdir(self.tools), ["kept-one.item"])                           # no inbox, no runner step
+        self.assertEqual(self.commits, ["dropped: Shipped one."])
         self.assertEqual(json.load(open(G.RECORD))["dropped"], [{"list": "tools", "title": "Shipped one", "why": "in abc1234"}])
+        with self.assertRaises(SystemExit):
+            G.main(["drop", "tools", "Shipped", "again"])                                     # gone: nothing to drop
 
     def test_the_next_groom_clears_the_last_ones_questions(self):
         G.main(["ask", "tools", "Kept", "maybe in abc1234"])

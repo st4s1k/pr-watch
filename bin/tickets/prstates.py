@@ -17,6 +17,9 @@ SIDE = ("Held", "Behind main", "Conflicts with main", "Check failing", "Your cal
         "Merge refused")                               # the states a PR is in on the side: never on the way to Merged
 
 
+ANY = ("Draft", "Merging", *OPEN, *(state for state in SIDE if state not in OPEN))   # every state but Merged, Closed
+
+
 def _back(frm: str, words: str) -> list:
     """Rows from `frm` to each open state: back to where it was."""
     return [Row((frm,), state, (), words) for state in OPEN]
@@ -28,6 +31,9 @@ PR = Table(
      Row(("In review",), "Fixing", words="findings"),
      Row(("Waits for GitHub",), "Fixing", words="a comment"),
      Row(("Fixing",), "Staged", words="fixes staged"),
+     Row(("Fixing",), "Pushing", words="fixes staged, Auto-push on"),
+     Row(("Pushing",), "Staged", words="a newer fix to read"),
+     Row(("Fixing",), "In review", words="pushed"),
      Row(("Fixing",), "Your call"),
      Row(("Your call",), "Fixing"),
      Row(("Staged",), "Pushing", words="push word"),
@@ -47,7 +53,9 @@ PR = Table(
      Row(("Waits for GitHub",), "Merging", words="approved and green"),
      Row(("Merging",), "Merged", words="squash"),
      Row(("Merging",), "Merge refused", words="refused"),
-     Row(("Merge refused",), "Merging", words="once more")],
+     Row(("Merge refused",), "Merging", words="once more"),
+     Row(ANY, "Merged", ("check",), "merged on GitHub", drawn=False),
+     Row(ANY, "Closed", ("check",), "closed on GitHub", drawn=False)],
     {"In review": ("review session · reads it", "session"), "Fixing": ("your session first", "session"),
      "Waits for GitHub": ("CI, teammates · approve", "github"), "Pushing": ("app · one commit", "app"),
      "Staged": ("app · waits", "app"), "Your call": ("you · 3 rounds, no deal", "you"),

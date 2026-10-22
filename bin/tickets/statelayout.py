@@ -50,11 +50,13 @@ PR = Layout(
      "Closed": _pr(20, 673, 180, 70, "from any state, not merged", "its jobs end", dashed=True),
      "Merge refused": _pr(520, 563, 180, 70, "after one more try"),
      "Merging": _pr(780, 563, 180, 70, "holds for a chat change"),
-     "Merged": _pr(780, 670, 180, 56, end=True)},
+     "Merged": _pr(780, 670, 180, 70, "from any state, on GitHub", end=True)},
     {"OPEN": Group("OPEN", 230, 110 + UP, 760, 290, prstates.OPEN)},
     routes={("In review", "Waits for GitHub"): [(350, 698), (350, 676), (870, 676), (870, 696)],
             ("Waits for GitHub", "Merging"): [(960, 726), (1030, 726), (1030, 1146), (962, 1146)],
-            ("Reworking", "Pushing"): [(200, 1018), (238, 1018), (238, 893), (260, 893)]},
+            ("Reworking", "Pushing"): [(200, 1018), (238, 1018), (238, 893), (260, 893)],
+            ("Fixing", "Pushing"): [(560, 761), (560, 828), (410, 828), (410, 848)],
+            ("Pushing", "Staged"): [(330, 904), (330, 926), (610, 926), (610, 904)]},
     sides={("Reworking", "Pushing"): -1})
 
 PARTS = [("session", states.SESSION, SESSION), ("step", states.STEP, STEP), ("pr", prstates.PR, PR)]

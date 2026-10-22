@@ -1,0 +1,49 @@
+"""The PR table's moves a check really sees (prstates.py): Fixing to Pushing, Pushing back to Staged, Fixing to In
+review, a merge or close from any state (read at a check only, never drawn as an arrow), and the moves still refused.
+No files; seconds."""
+import os
+import sys
+import unittest
+
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+sys.path.insert(0, os.path.join(REPO, "bin"))
+from core import statemachine  # noqa: E402
+from tickets import prstates  # noqa: E402
+
+PR = prstates.PR
+
+
+class Moves(unittest.TestCase):
+
+    def test_a_check_sees_the_quick_moves(self):
+        for frm, to in [("Fixing", "Pushing"), ("Pushing", "Staged"), ("Fixing", "In review")]:
+            self.assertIsNotNone(statemachine.allowed(PR, frm, to, "check"), f"{frm} to {to}")
+
+    def test_the_quick_moves_are_drawn(self):
+        drawn = {(frm, to) for frm, to, _ in statemachine.moves(PR)}
+        self.assertLessEqual({("Fixing", "Pushing"), ("Pushing", "Staged"), ("Fixing", "In review")}, drawn)
+
+    def test_a_check_sees_a_merge_or_close_from_every_other_state(self):
+        for state in [name for name in statemachine.states(PR) if name not in ("Merged", "Closed")]:
+            for to in ("Merged", "Closed"):
+                self.assertIsNotNone(statemachine.allowed(PR, state, to, "check"), f"{state} to {to}")
+
+    def test_only_a_check_sends_a_merge_or_close_from_any_state(self):
+        for by in ("session", "app", "you"):
+            self.assertIsNone(statemachine.allowed(PR, "Fixing", "Closed", by))
+            self.assertIsNone(statemachine.allowed(PR, "Fixing", "Merged", by))
+
+    def test_a_merge_or_close_is_no_arrow_and_no_way(self):
+        drawn = {(frm, to) for frm, to, _ in statemachine.moves(PR)}
+        self.assertNotIn(("Fixing", "Merged"), drawn)
+        self.assertFalse([pair for pair in drawn if pair[1] == "Closed"])
+        self.assertEqual(statemachine.way(PR, "Fixing", "Merged", prstates.SIDE)[-3:], ["Waits for GitHub", "Merging",
+                                                                                         "Merged"])
+
+    def test_other_moves_by_a_check_are_still_refused(self):
+        self.assertIsNone(statemachine.allowed(PR, "Fixing", "Merging", "check"))
+
+
+if __name__ == "__main__":
+    unittest.main()

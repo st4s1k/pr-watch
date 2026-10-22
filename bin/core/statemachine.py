@@ -31,11 +31,13 @@ CHECK = "check"                                        # the sender of a fact re
 @dataclass(frozen=True)
 class Row:
     """One move the table has: from any state of `frm` (None: no state yet) to `to`, sent by one of `by`
-    ("session", "app", "you", "check"); `words` label its arrow in the diagram."""
+    ("session", "app", "you", "check"); `words` label its arrow in the diagram; `drawn` False: no arrow and no way
+    (moves()), only allowed()."""
     frm: tuple
     to: str
     by: tuple = ()
     words: str = ""
+    drawn: bool = True
 
 
 @dataclass(frozen=True)
@@ -162,7 +164,7 @@ def moves(table: Table) -> list:
     """[(from, to, words)] of the table, one per pair, in the order of its rows; from None: the state it starts in."""
     found: dict = {}
     for row in table.rows:
-        for frm in row.frm:
+        for frm in row.frm if row.drawn else ():
             if frm != row.to:
                 found.setdefault((frm, row.to), row.words)
     return [(frm, to, words) for (frm, to), words in found.items()]

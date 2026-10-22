@@ -156,6 +156,12 @@ class Reading(unittest.TestCase):
         self.assertEqual(statemachine.states(table), ["a", "b", "c"])
         self.assertEqual(statemachine.label(table, "a"), "A")
 
+    def test_a_row_not_drawn_still_lets_its_move_but_is_no_arrow_and_no_way(self):
+        table = Table("t", [Row(("a",), "b", ("session",)), Row(("a", "b"), "c", ("check",), "x", drawn=False)])
+        self.assertIsNotNone(statemachine.allowed(table, "a", "c", "check"))
+        self.assertEqual(statemachine.moves(table), [("a", "b", "")])
+        self.assertEqual(statemachine.way(table, "a", "c"), [])
+
     def test_way_is_the_shortest_by_row_order(self):
         table = Table("t", [Row(("a",), "b"), Row(("a",), "c"), Row(("b",), "d"), Row(("c",), "d"), Row(("d",), "e")])
         self.assertEqual(statemachine.way(table, "a", "e"), ["b", "d", "e"], "a tie goes to the first row")

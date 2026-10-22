@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files, statemachine  # noqa: E402
 from reviews import api, passend, passloop, passstates, records  # noqa: E402
-from shortpasses import api as shortpasses, shortpass  # noqa: E402
+from shortpasses import api as shortpasses  # noqa: E402
 
 HEAD = "9c5502d1e2f3a4"
 
@@ -59,7 +59,7 @@ class Lines(unittest.TestCase):
     def test_a_short_pass_stopped_or_ended_logs_its_own_table(self):
         stub = mock.Mock(NOUN="stub pass", GONE="gone")
         shortpasses.register_kind("stubpass", "stubQueued", "stub", lambda: stub)
-        self.addCleanup(shortpass.TABLE.pop, "stubpass", None)
+        self.addCleanup(shortpasses.TABLE.pop, "stubpass", None)
         passstates.short(self.folder, "api", 7, "stubpass", "queued", "app")
         passstates.short(self.folder, "api", 7, "stubpass", "running", "app")
         with mock.patch.object(passloop, "stop"):

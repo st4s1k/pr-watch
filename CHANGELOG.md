@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed the layers test: each feature is reached only through its api
+
+- **Fixed** Nothing changes for you, only the code's layout. `test_the_code_keeps_the_layers` failed because 20 imports
+  reached into a feature's insides, or a feature's code imported the top.
+- **Changed** The top now takes what it needs through each feature's `api.py`. The private review's record path
+  and reader moved into `bin/reviews/privaterecord.py`. Tests that need the top's commands moved to `tests/`.
+
+### Fixed the layers test: each feature is reached only through its api
+
+- **Fixed** Nothing changes for you, only the code's layout. `test_the_code_keeps_the_layers` failed because 20 imports
+  reached into a feature's insides, or a feature's code imported the top.
+- **Changed** The top now takes what it needs through each feature's `api.py`. The private review's record path
+  and reader moved into `bin/reviews/privaterecord.py`. Tests that need the top's commands moved to `tests/`.
+
 ## v1.240.0 · 2026-10-22
 
 ### A ticket that needs a second repo gets PR Watch's own session there

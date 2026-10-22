@@ -25,3 +25,4 @@ command_of, run_command = shortcommands.command_of, shortcommands.main
 wanted, decide = shortevent.wanted, shortevent.decide
 # the looks, a step of the watcher's check: run_looks(host, top, config, reads, background_on, ran_ok, full_list, …)
 run_looks = shortlooks.run
+TABLE = shortpass.TABLE                                # the kinds of short pass, by key: a test adds its own

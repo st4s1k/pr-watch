@@ -13,7 +13,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import clock  # noqa: E402
-from newticket import clean, draft, needed  # noqa: E402
+from newticket import api as newticket  # noqa: E402
 import prwatch  # noqa: E402
 import ticketchatmirror  # noqa: E402
 from tickets import api as tickets  # noqa: E402
@@ -28,7 +28,7 @@ def notes_of(state_dir: str, key: str) -> str:
     """The last TAIL characters of the ticket's notes, a pasted secret cut; "" with none."""
     try:
         with open(os.path.join(tickets.folder(state_dir, key), "notes.md"), encoding="utf-8", errors="replace") as source:
-            return clean.clean(source.read()[-TAIL:])[0]
+            return newticket.clean_notes(source.read()[-TAIL:])[0]
     except OSError:
         return ""
 
@@ -36,11 +36,11 @@ def notes_of(state_dir: str, key: str) -> str:
 def run(state_dir: str, args: list, environ, at: str, show=ticketchatmirror.show) -> tuple:
     """(exit code, what to print) for `<KEY> --what <line> --why <line>`; `show` puts the ask in the ticket's chat too."""
     given = dict(zip(args[1::2], args[2::2]))
-    if len(args) != 5 or sorted(given) != ["--what", "--why"] or not draft.KEY.fullmatch(args[0]):
+    if len(args) != 5 or sorted(given) != ["--what", "--why"] or not newticket.KEY.fullmatch(args[0]):
         return 2, USAGE
     key = args[0]
     try:
-        found, again = needed.ask(state_dir, key, tickets.story_of(state_dir, key) or key, given["--what"], given["--why"],
+        found, again = newticket.ask(state_dir, key, tickets.story_of(state_dir, key) or key, given["--what"], given["--why"],
                                             environ.get("CLAUDE_CODE_SESSION_ID", ""), notes_of(state_dir, key), at)
     except ValueError as wrong:
         return 2, f"{wrong}\n{USAGE}"

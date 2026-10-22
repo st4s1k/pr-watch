@@ -25,7 +25,7 @@ import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from core.files import locked  # noqa: E402
-from myprs import criteria  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 WORDS = {"done": "done", "not relevant": "not relevant", selfreview.LOCALLY: selfreview.LOCALLY,
@@ -49,7 +49,7 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False, ac=No
         yours = settle.calls([found], settle.of(config["state_dir"], repo_name, number))
         if not by_hand and value and finding in yours:
             return False, f"{repo_name} #{number}: {finding} went to the person (your call): they mark it on the card"
-        if ac is not None and ac not in criteria.VERDICTS[:3]:
+        if ac is not None and ac not in myprs.VERDICTS[:3]:
             return False, f"{repo_name} #{number}: not a verdict: {ac!r} (met, partly or missed)"
         if not by_hand and ac is None and value in ("done", selfreview.LOCALLY) and found.get("ac"):
             return False, (f"{repo_name} #{number}: {finding} is about AC {found['ac']}: give its verdict again from "
@@ -58,7 +58,7 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False, ac=No
             return False, (f"{repo_name} #{number}: {finding}: fixed locally only after a read of the local work: "
                            f"localreview.py read {repo_name} {number}")
         if ac and found.get("ac"):
-            criteria.set_verdict(record.get("acs") or [], found["ac"], ac)
+            myprs.set_verdict(record.get("acs") or [], found["ac"], ac)
         found["mark"] = value
         found.pop("why", None)
         found.pop("markBy", None)

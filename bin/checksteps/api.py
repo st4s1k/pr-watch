@@ -11,7 +11,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from checksteps import acts, changes, reads, steps  # noqa: E402
 from core import jira  # noqa: E402
-from tickets import read as tickets  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 FILE = steps.FILE
 Line = Dict[str, Any]
@@ -70,7 +70,7 @@ def _ended(host: Any, config: Dict[str, Any], state_dir: str, at: str) -> None:
     steps.end(state_dir, at)
     site = jira.site_of(config)
     if host.jira is not None and host.jira.login(site):
-        claimed = (tickets.kept(state_dir).get("reading") or "") >= (steps.started(state_dir) or at)
+        claimed = (tickets.kept_read(state_dir).get("reading") or "") >= (steps.started(state_dir) or at)
         steps.jira_row(state_dir, at, *(("running", "") if claimed else ("skipped", "kept the last read")))
     else:
         steps.jira_row(state_dir, at, "skipped", "not set up")

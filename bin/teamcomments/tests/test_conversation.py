@@ -13,7 +13,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from fixpush import words  # noqa: E402
+from fixpush import api as fixpush  # noqa: E402
 from teamcomments import api  # noqa: E402
 from teamcomments.tests.fixtures import (READ, TALK, Fixture, no_line_on_github, pr, read_before, review,  # noqa: E402
                                          talk)
@@ -93,10 +93,10 @@ class Conversation(Fixture, unittest.TestCase):
         self.assertEqual(api.take(kit.state_dir, "api", 12), [], "nothing told")
 
     def test_a_push_note_names_nobody_and_answers_nothing(self):
-        """The bug's shape: the fix session's push note (words.PUSH_NOTE first) came after a teammate's comment and,
+        """The bug's shape: the fix session's push note (fixpush.PUSH_NOTE first) came after a teammate's comment and,
         naming nobody, was read as the answer to it. A plain comment of yours that names nothing still answers."""
         lena = talk(7, "lena", "Rename the flag: it reads as a count.", at="2026-10-07T14:05:00Z")
-        note = talk(8, "me", words.PUSH_NOTE + "\n1. The flag is renamed.\nTests: ran FlagTest.",
+        note = talk(8, "me", fixpush.PUSH_NOTE + "\n1. The flag is renamed.\nTests: ran FlagTest.",
                     at="2026-10-07T14:10:00Z")
         kit = self.kit(pr(comments=[lena, note]))
         self.cards(kit)
@@ -104,7 +104,7 @@ class Conversation(Fixture, unittest.TestCase):
         [shown] = self.card(kit)["threads"]
         self.assertFalse(shown["answered"], "the push note answers nothing")
         with open(os.path.join(REPO, "skills", "pr-fix", "SKILL.md")) as skill:
-            self.assertIn(words.PUSH_NOTE, skill.read(), "the skill's step 5 tells the session to start the note so")
+            self.assertIn(fixpush.PUSH_NOTE, skill.read(), "the skill's step 5 tells the session to start the note so")
         plain = talk(8, "me", "Done, see the push.", at="2026-10-07T14:10:00Z")
         kit = self.kit(pr(comments=[lena, plain]))
         self.cards(kit)

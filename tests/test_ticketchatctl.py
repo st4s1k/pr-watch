@@ -1,4 +1,4 @@
-"""The Ticket chat (bin/ticketchat/): the chat of a ticket's group on My PRs, which borrows the ticket's PR Watch session.
+"""The Ticket chat (bin/ticketchat/) through the top's commands (bin/ticketctl.py, bin/ticketneededctl.py): the chat of a ticket's group on My PRs, which borrows the ticket's PR Watch session.
 An answer typed in it goes as My tickets' card sends it, any other message in the chat's words; the session's ask, plan,
 ticket-needed and PR show in its thread through its own commands; the summary gives the closed row's line. On the test kit
 with fake acts: no tmux, no Claude Code, no Jira; seconds."""
@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from unittest import mock
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
-REPO = os.path.dirname(os.path.dirname(os.path.dirname(TESTS)))
+REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))

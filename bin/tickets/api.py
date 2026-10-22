@@ -27,12 +27,12 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
-from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
-                     dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, flowtables,
-                     groups, instructionroutes, jiracomments, jiramoves, keys, left, mergedend, move, mysession, own,
-                     parts, pick, plan, prkeep, prs, prstates, questions, read, repomove, reviewers, rules, search,
-                     shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, view, who,
-                     work as ticketwork)
+from tickets import (answer as answers, architectask, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
+                     decisions, dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow,
+                     flowtables, groups, instructionroutes, jiracomments, jiramoves, keys, left, mergedend, move,
+                     mysession, own, parts, pick, plan, prkeep, prs, prstates, questions, read, repomove, reviewers,
+                     rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, view,
+                     who, work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
 TABLES = (states.SESSION, states.STEP, prstates.PR, flowtables.QUESTION, flowtables.JIRA)   # its state tables
@@ -46,6 +46,7 @@ START, BUILD = "/api/tickets/start", "/api/tickets/build"
 AUTO = "/api/tickets/auto"                             # the card's Fully automatic switch (autoswitch.py)
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
 QUESTION = "/api/tickets/question"                     # Send under a question for others (questions.py)
+DECISION = "/api/tickets/decision"                     # Add a decision: an agreement with its link (decisions.py)
 CHOOSE = "/api/tickets/choose"                         # the card's choice of Claude Code's question dialog
 MINE = "/api/tickets/mine"                             # a row's Start in my session
 GROUPS = "/api/tickets/groups"                         # My PRs' ticket groups (groups.py)
@@ -128,6 +129,8 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
     STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key),
     QUESTION: lambda host, state_dir, on, acts, key, asked: questions.answer(
         host, state_dir, acts, key, str(asked.get("id") or ""), str(asked.get("text") or ""), str(asked.get("link") or "")),
+    DECISION: lambda host, state_dir, on, acts, key, asked: decisions.press(
+        host, state_dir, key, str(asked.get("text") or ""), str(asked.get("link") or "")),
     CHOOSE: lambda host, state_dir, on, acts, key, asked: dialogpick.choose(host, state_dir, acts, key, asked),
     MINE: lambda host, state_dir, on, acts, key, asked: mysession.start(host, state_dir, on, acts, key),
     jiramoves.MOVE: lambda host, state_dir, on, acts, key, asked: move.answer(
@@ -156,6 +159,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)
         POST /api/tickets/question  Send under a question for others on {"key", "id", "text", "link"}: their answer,
                                   with the link to where it was decided, to the session that asked (questions.py)
+        POST /api/tickets/decision  Add a decision on {"key", "text", "link"}: kept as the story's (decisions.py)
         POST /api/tickets/choose  a choice on {"key", "id", "question", "choice"}: Claude Code's question dialog
                                   answered in its session's window (dialogpick.py)
         POST /api/tickets/mine    Start in my session on {"key"}: your own session on it (mysession.py)
@@ -361,6 +365,8 @@ def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
 
 question, decided = questions.asked, questions.read   # a session's question for others, and what it read of the answer
 blocking_questions, questions_listed = questions.blocking, questions.listed   # the ones that stop a ticket; every one
+decision_lines, decisions_print = decisions.lines, decisions.print_of   # a story's decisions, for its PRs' reviews
+decisions_against = architectask.against               # a review's "against" verdicts asked of the architect
 
 
 def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:

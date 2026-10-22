@@ -89,8 +89,9 @@ def ticket_of(pr):
 
 
 def deciders(state_dir, key):
-    """Who decides each question for others that blocks the PR's ticket (My PRs' Ready point 5); none with no ticket."""
-    return [one["role"] for one in tickets.blocking_questions(state_dir, key)] if key else []
+    """Who decides each question for others that blocks the PR's ticket (My PRs' Ready point 5); none with no ticket.
+    The review's own (an architecture against a decision) counts there already, from its verdict."""
+    return [one["role"] for one in tickets.blocking_questions(state_dir, key) if one.get("by") != "review"] if key else []
 
 
 def cards(config, repos, sessions, past):

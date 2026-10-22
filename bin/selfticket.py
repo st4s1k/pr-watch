@@ -2,7 +2,9 @@
 PR of yours whose private review read a ticket, Jira's print of it and of its story now, compared with the print the
 review kept (bin/myprs/ticketchange.py). A change marks the review out of date ("ABC-123 edited"): the card says so,
 and the next check queues one recheck (bin/selfnews.py). Edited back as it was: the mark goes. A review from before
-this check kept no print: it takes the ticket as it is now, with no mark. One Jira search for every key; a failure
+this check kept no print: it takes the ticket as it is now, with no mark. A decision added to the story since the
+review (bin/tickets/decisions.py) marks it the same way ("ABC-123 decision added"), and each decision the review
+found the newer architecture against becomes a question for the architect. One Jira search for every key; a failure
 goes to the Errors panel (source "Jira") and marks nothing."""
 import sys
 
@@ -11,6 +13,7 @@ from core import jira, log  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 
 SOURCE, FAILED = "Jira", "The check of your PRs' tickets failed"
 AGAIN = "Your PRs keep their private reviews as they are; the next check reads Jira again."
@@ -44,7 +47,8 @@ def mark(host, config, site, name, number, record, now):
             selfreview.update_same(config, name, number, record,
                                    lambda fresh: fresh.setdefault(myprs.TICKET_READ, taken))
         return
-    say = myprs.ticket_changes(read, now)
+    say = ", ".join(part for part in (myprs.ticket_changes(read, now), decided(config, record, read)) if part)
+    ask_architect(host, config, name, number, record)
     if myprs.ticket_spent(record):                        # its recheck ended with no new print: queue another one
         selfreview.update_same(config, name, number, record,
                                lambda fresh: (fresh.get(myprs.TICKET_CHANGED) or {}).pop("queued", None))
@@ -54,6 +58,22 @@ def mark(host, config, site, name, number, record, now):
     if selfreview.update_same(config, name, number, record, lambda fresh: changed(host, fresh, say)) and say:
         host.log(config["state_dir"], f"{name} PR {number}: {say} since its private review: a recheck goes in line "
                                       "at the next check")
+
+
+def decided(config, record, read):
+    """"<KEY> decision added" while the story's decisions (bin/tickets/decisions.py) are not the ones the review
+    read; "" when they are."""
+    now = tickets.decisions_print(config["state_dir"], record["ticket"])
+    return f"{record['ticket']} decision added" if now and now != read.get("decisions") else ""
+
+
+def ask_architect(host, config, name, number, record):
+    """Each decision the review found the newer architecture against: a question for the architect, once."""
+    try:
+        tickets.decisions_against(config["state_dir"], record["ticket"], name, number, record.get("decisions"),
+                                  host.clock())
+    except ValueError as wrong:                           # its words broke a rule: the review's verdict still says it
+        host.log(config["state_dir"], f"{name} PR {number}: no question for the architect: {wrong}")
 
 
 def changed(host, record, say):

@@ -1,10 +1,11 @@
 """The ticket a private review read, and what changed in Jira since: the review keeps a print of its ticket and the
-ticket's story (record READ: {"at", "keys": {key: print}}), each print a short hash of the text (summary and
-description), one of the comments (how many, and each one's id and last edit) and the count, PR Watch's own
-comments left out (the story's status comment of your account, and the ids its sessions recorded in core/jira.py's OWN); each check's Jira read
-of your PRs' tickets (bin/selfticket.py) compares it with Jira now, and a change marks the review out of date (record
-KEY: {"say": "ABC-123 edited", "at", "queued"}). The next check queues one recheck (bin/selfnews.py), which reads the
-ticket again first (bin/selfstart.py: REREAD in its start file) and keeps a new print; its end drops the mark.
+ticket's story (record READ: {"at", "keys": {key: print}, "decisions": the print of the story's decisions,
+bin/tickets/decisions.py}), each print a short hash of the text (summary and description), one of the comments (how
+many, and each one's id and last edit) and the count, PR Watch's own comments left out (the story's status comment of
+your account, and the ids its sessions recorded in core/jira.py's OWN); each check's Jira read of your PRs' tickets
+(bin/selfticket.py) compares it with Jira now, and a change marks the review out of date (record KEY: {"say":
+"ABC-123 edited", "at", "queued"}). The next check queues one recheck (bin/selfnews.py), which reads the ticket again
+first (bin/selfstart.py: REREAD in its start file) and keeps a new print; its end drops the mark.
 
 Jira's search may list only part of a ticket's comments: the count still catches a new one, but an edit of an older
 comment it does not list can be missed.
@@ -22,7 +23,7 @@ from typing import Any, Dict, List, Optional
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import jira  # noqa: E402
 from core.host import Host  # noqa: E402
-from myprs import criteria  # noqa: E402
+from myprs import criteria, decisioncheck  # noqa: E402
 
 KEY = "ticketChanged"                                  # the record's mark: {"say", "at", "queued"}
 READ = "ticketRead"                                    # the record's print of its ticket: {"at", "keys"}
@@ -168,11 +169,11 @@ def unqueued(record: Optional[Dict[str, Any]]) -> bool:
 def fields(old: Dict[str, Any], draft: Dict[str, Any]) -> Dict[str, Any]:
     """The record's READ and KEY after a pass: the print this pass took (draft: its start file's), else the earlier
     one of the same ticket, and the earlier mark while no new print was taken (a recheck under a change that could not
-    read Jira stays out of date)."""
+    read Jira stays out of date); and the review's verdicts on the story's decisions (decisioncheck.py)."""
     same = criteria.same_ticket(old, draft)
     read = draft.get(READ) or (old.get(READ) if same else None)
     mark = old.get(KEY) if same and not draft.get(READ) else None
-    return {**({READ: read} if read else {}), **({KEY: mark} if mark else {})}
+    return {**({READ: read} if read else {}), **({KEY: mark} if mark else {}), **decisioncheck.fields(old, draft, same)}
 
 
 def reads(old: Dict[str, Any], key: str, again: bool) -> bool:

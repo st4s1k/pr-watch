@@ -24,6 +24,7 @@ import selfreview  # noqa: E402
 import selfstart  # noqa: E402
 import selfticket  # noqa: E402
 from kit import Kit  # noqa: E402
+from tickets import decisions  # noqa: E402
 
 SEARCH = "/rest/api/3/search/jql"
 SITE, HEAD, TEXT = "https://jira.example.com", "1990000aaaa", "texthash0001"
@@ -112,6 +113,18 @@ class Check(unittest.TestCase):
         selfticket.check(self.kit, self.config)
         self.assertEqual(myprs.ticket_words(self.record()), "API-4816 new comment")
         self.assertEqual([self.news(), self.news()], ["ticket", None])
+
+    def test_new_decision_marks_review_stale(self):
+        """A decision added to the story (an answer to a question for others, or an agreement with its link) marks
+        the review out of date, as a ticket edit does; a recheck reads it, and its print takes the mark away."""
+        self.reviewed()
+        selfticket.check(self.kit, self.config)
+        self.assertFalse(myprs.ticket_marked(self.record()), "no decision yet")
+        decisions.add(self.config["state_dir"], "API-4816", "Refund the price and the fee.",
+                      "https://example.slack.com/archives/C01/p1", prwatch.clock())
+        selfticket.check(self.kit, self.config)
+        self.assertEqual(myprs.ticket_words(self.record()), "API-4816 decision added")
+        self.assertEqual([self.news(), self.news()], ["ticket", None], "one recheck")
 
     def test_nothing_changed_queues_none(self):
         self.reviewed()

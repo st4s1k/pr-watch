@@ -187,6 +187,9 @@ class Words(unittest.TestCase):
         got = own.lines(state, {})["ABC-11"]
         self.assertEqual((got["kind"], got["tone"], got["text"], got["title"]),
                          ("asks", "you", "Waits for a decision · architect", "Refund the price, or keep the fee?"))
+        work.step(state, "ABC-11", "planned", NOW)
+        self.assertEqual(own.lines(state, {})["ABC-11"]["text"], "Plan ready · 0 criteria",
+                         "your own step first: Build it builds what the question does not block")
 
     def test_a_prompt_in_its_window_asks_you_to_approve_it_there_and_its_card_has_open_terminal(self):
         """Bug (2026-10-13): PR Watch's session on a ticket runs in auto mode, which still falls back to a prompt

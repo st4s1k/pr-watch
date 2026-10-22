@@ -3989,3 +3989,12 @@ shipped is in `CHANGELOG.md`.
   for it. `dashboard_bytes` raised by the tour's stop. Why: the maintainer, 2026-10-13: "there may be discrepancies
   found, inconsistencies, or missed stuff, clarifications for implementation, those allow the flow to stop and need a
   place to easily view them and copy them for people who make the architectural or design decisions to decide".
+- **A story keeps its decisions, and the review reads them: the newest wins.** Each answer to a question for others,
+  and each agreement added on My tickets with its link (Add a decision), is kept on the story
+  (`bin/tickets/decisions.py`). The private review reads them as it reads the ticket; their print rides with the
+  ticket's, so a new one marks the review out of date and queues a recheck. Its findings file gives each a verdict:
+  `agree`, nothing to do; `doc lag` (the decision is newer than the architecture), ready with a heads-up
+  "architecture not yet updated for X"; `against` (the architecture changed after it and says otherwise), not ready
+  at point 5, and a question for the architect on My tickets, settled by its answer. `dashboard_bytes` raised by
+  the heads-up line. Why: the maintainer, 2026-10-19: "merge Decisions into item 10", then "yes, queue it with that
+  rule".

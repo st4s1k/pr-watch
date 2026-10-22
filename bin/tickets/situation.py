@@ -1,13 +1,13 @@
-"""Where PR Watch's own session on a ticket is, as one name: the row's words (own.py) and the card's (card.py) are
-each a table of these names, so the two always tell the same state. RULES in the order they win: its start
-("starting", "failed", "ended"); then, while it runs, a ticket that left you before the push ("left"),
-Claude Code's own question dialog open in its window ("dialog": the record's, own.lines()), a question for you, on
-the ticket or, for a story built as itself, on one of its subtasks ("asks": storywork.py's "told"), a question for
-someone else that blocks it ("decision": own.lines()' "decisions", questions.blocking()), your answer Claude
-Code holds for your approval ("answer held"), Build it held the same way ("build held"), any other prompt in its window
-that waits for you ("prompt": the record's "prompt", own.lines()), a plan that waits for Build it ("plan ready"), its PR
-open ("pr": its link stays), its merge seen ("finishing", delivery.py) or its delivery finished ("done"), your answer
-told ("answered"), then its step: "planning" or "building"."""
+"""Where PR Watch's own session on a ticket is, as one name: the row's words (own.py) and the card's (card.py) are each
+a table of these names, so the two always tell the same state. RULES in the order they win: its start ("starting",
+"failed", "ended"); then, while it runs, a ticket that left you before the push ("left"), Claude Code's own question
+dialog open in its window ("dialog": the record's, own.lines()), a question for you, on the ticket or, for a story
+built as itself, on one of its subtasks ("asks": storywork.py's "told"), your answer Claude Code holds for your
+approval ("answer held"), Build it held the same way ("build held"), any other prompt in its window that waits for
+you ("prompt": the record's "prompt", own.lines()), a plan that waits for Build it ("plan ready"), its delivery
+finished ("done"), its merge seen ("finishing", delivery.py), its PR open ("pr": its link stays), a question for
+someone else that blocks it ("blocked": own.lines()' "blocking", questions.blocking(); after your own steps, so it
+never hides Build it), your answer told ("answered"), then its step: "planning" or "building"."""
 from __future__ import annotations
 
 PLANNING = (None, "read", "plan")                      # the steps before its plan is written
@@ -19,7 +19,6 @@ RULES = (   # (name, holds(record, said, pr)): the first that holds names it
     ("dialog", lambda record, said, pr: bool(record.get("dialog"))),
     ("asks", lambda record, said, pr: bool(said.get("question")) or any(one.get("question")
                                                                         for one in said.get("told") or [])),
-    ("decision", lambda record, said, pr: bool(said.get("decisions"))),
     ("answer held", lambda record, said, pr: bool(held_answer(said))),
     ("build held", lambda record, said, pr: said.get("step") == "planned" and bool(record.get("held"))),
     ("prompt", lambda record, said, pr: bool(record.get("prompt"))),
@@ -27,6 +26,7 @@ RULES = (   # (name, holds(record, said, pr)): the first that holds names it
     ("done", lambda record, said, pr: said.get("step") == "done"),
     ("finishing", lambda record, said, pr: said.get("step") == "pr" and bool(said.get("merged"))),
     ("pr", lambda record, said, pr: said.get("step") == "pr" and bool(pr)),
+    ("blocked", lambda record, said, pr: bool(said.get("blocking"))),
     ("answered", lambda record, said, pr: bool(said.get("answer"))),
     ("planning", lambda record, said, pr: said.get("step") in PLANNING),
     ("building", lambda record, said, pr: True),

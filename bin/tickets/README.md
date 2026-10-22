@@ -67,6 +67,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 | `question(state_dir, key, role, blocks, parts, at, by, repo, pr)` | a session's question for someone else, in parts (`pr-watch-ctl.sh question`): its id. Each part plain, each sentence 25 words at most, at least one rule with its link and two choices, else `ValueError` with why; one that blocks waits as an ask does (`questions.py`) |
 | `decided(state_dir, key, id, said, at)` | the session says what it read of that question's answer (`pr-watch-ctl.sh decided`), shown as "Decided: …" |
 | `blocking_questions(state_dir, key)`, `questions_listed(state_dir, now, site)` | the open questions for others that stop a ticket (its row's "Waits for a decision", My PRs' Ready point 5); every one, newest first, with its two copies, for My tickets |
+| `decision_lines(state_dir, key)`, `decisions_print(state_dir, key)`, `decisions_against(state_dir, key, repo, pr, verdicts, at)` | the private review's start lines for the story's decisions, their print kept with the ticket's (a new one marks the review out of date: `bin/selfticket.py`), and each "against" verdict asked of the architect on the story, once per decision; its answer settles that decision (`decisions.py`, `architectask.py`) |
 | `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
 | `move_repo(host, state_dir, acts, key, repo)` | your user named another watched repo for the ticket: its session's start turns `starting` in that repo, why "you named <repo>", the old session's in `from`; its plan, step and question go, its notes stay; then `acts.launch` (`repomove.py`; `pr-watch-ctl.sh repo`, `bin/ticketctl.py`). `ValueError` with why for a repo not watched, the same repo, an open draft PR or no session; `Claimed` for a ticket you claimed |
 | `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
@@ -141,6 +142,9 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   `questions.json`, `{questions: [{id, key, role, blocks, by, repo, pr, at, parts, answer: {text, link, at}, read:
   {said, at}}]}`: its questions for others (`questions.py`); POST `/api/tickets/question` `{key, id, text, link}` sends
   their answer, with the link to where it was decided, to the session that asked.
+  `decisions.json` (in the story's folder), `{decisions: [{id, text, link, at, question, settles}]}`, and each one's whole text
+  in `decision-<id>.md`: the story's decisions, an answered question's or one you added (`decisions.py`; POST
+  `/api/tickets/decision` `{key, text, link}`). Its PRs' private reviews read them and keep their print.
   `plan.md`, the session's plan, read by `plan.py`: the lines `Repo:`, `Why this repo:`, `Also needs:`, `Tests not
   run here:`, then one `- [planned|test written|done] <criterion>` with `  Test: <its test>` right under it.
   `notes.md` is the session's alone. A key that is no Jira key names no folder. A ticket you claimed keeps neither a

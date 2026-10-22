@@ -160,6 +160,9 @@ class Commands(unittest.TestCase):
             "today": "Thirty seconds.", "choices": ["Ten.", "Thirty."], "pick": "a", "pickWhy": "the rule is newer.",
             "checked": "The notes."}, T0)
         self.assertEqual(ticketctl.run(self.state, ["decided", "ABC-7", asked, "ten seconds"], T0)[0], 2, "no answer yet")
+        code, said = ticketctl.run(self.state, ["decided", "ABC-7", asked], T0)
+        self.assertEqual(code, 2, "what it read is missing")
+        self.assertIn("decided <KEY> <id>", said)
         where = os.path.join(self.state, "tickets", "ABC-7", "questions.json")
         with open(where) as source:
             kept = json.load(source)

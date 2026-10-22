@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.235.4 · 2026-10-22
 
 ### Fixed a failing test of the Everyone rule's note on a phone
 - **Fixed** On a phone, the note of the Everyone rule ("Automatic review switch · Settings › Reviews") ran past the row's right edge. It now wraps under the sentence. `test_on_a_phone_every_part_of_each_rule_row_ends_inside_the_row` failed since v1.182.0 because of it.

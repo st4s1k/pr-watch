@@ -25,7 +25,7 @@ const questionsUi = (() => {
     rich.catch(plain).then(done, () => {});
   };
 
-  function Parts({q}) {                                 // the question's parts as label and value rows
+  const Parts = ({q}) => {                                 // the question's parts as label and value rows
     const p = q.parts;
     const choices = [...p.choices, "Something else"].map((c, n) => html`<div>${"abcdefghijklmnopqrstuvwxyz"[n]}) ${c}</div>`);
     return html`<div class="qparts">
@@ -38,10 +38,10 @@ const questionsUi = (() => {
       <div class="qpart"><b>Blocks</b><span>${q.blocks || "Nothing: built as the ticket says."}</span></div>
       <div class="qsearch">Searched first: ${p.checked}</div>
     </div>`;
-  }
+  };
 
   // q: one of the server's questions; onSend(text, link): the press, its answer {ok, message}
-  function Opened({q, onSend, refused = ""}) {
+  const Opened = ({q, onSend, refused = ""}) => {
     const [copied, setCopied] = useState(""), [link, setLink] = useState(""), [why, setWhy] = useState(refused);
     const [busy, setBusy] = useState(false), [again, setAgain] = useState(!q.answer);
     const copyAs = which => () => copy(q.copies[which], () => { setCopied(which); setTimeout(() => setCopied(""), 2000); });
@@ -67,14 +67,14 @@ const questionsUi = (() => {
           <a href=${q.answer.link} target="_blank" rel="noopener">${host(q.answer.link)}</a>
           <button class="qagain" onClick=${() => setAgain(true)}>Not right? Answer again</button></div>`}
     </div>`;
-  }
+  };
 
   // the link's field inside the answer box: needed before Send
   const LinkField = ({link, setLink}) => html`<label class="qlink"><span>Link to where it was decided</span><input type="url"
     value=${link} placeholder="https://…" onInput=${event => setLink(event.currentTarget.value)}/></label>`;
 
   // Add a decision: a story's key, the agreement and its link; onDecide(key, text, link): the press, its answer
-  function AddDecision({onDecide, story = "", adding = false}) {
+  const AddDecision = ({onDecide, story = "", adding = false}) => {
     const [open, setOpen] = useState(adding), [key, setKey] = useState(story), [link, setLink] = useState("");
     const [why, setWhy] = useState(""), [busy, setBusy] = useState(false), [kept, setKept] = useState("");
     if (!open) return html`<div class="qadd"><button class="qagain" onClick=${() => setOpen(true)}>Add a decision</button>${
@@ -94,7 +94,7 @@ const questionsUi = (() => {
       <${answerBox.AnswerBox} why=${why} busy=${busy} hint=${HINT} sendLabel="Keep the decision" onSend=${send}>
         <${LinkField} link=${link} setLink=${setLink}/><//>
     </div>`;
-  }
+  };
 
   // questions: GET /api/tickets' "questions"; onSend(q, text, link): POST /api/tickets/question, its answer; onDecide(key,
   // text, link): POST /api/tickets/decision; open: the "<key>/<id>" shown opened at first; refused: a why the opened

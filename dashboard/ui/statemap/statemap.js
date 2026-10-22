@@ -19,8 +19,11 @@ const stateMap = (() => {
     const [repo] = map.pr.split("#");
     return [map.ticket && (map.story && map.story !== map.ticket ? `${map.ticket} · subtask of ${map.story}` : map.ticket), repo].filter(Boolean).join(" · ");
   };
-  const Pick = ({map, onPick}) => html`<span class="sm-pickwrap"><select class="sm-pick" aria-label="Which PR" value=${map.pr}
-    onChange=${e => onPick(e.target.value)}>${map.prs.map(key => html`<option value=${key} selected=${key === map.pr}>PR #${key.split("#")[1]}</option>`)}</select><span aria-hidden="true">⌄</span></span>`;
+  const Pick = ({map, onPick}) => {                     // our own list (ui/dropdown/), never the system's
+    const rows = map.prs.map(key => ({value: key, label: `PR #${key.split("#")[1]}`}));
+    return html`<button type="button" class="ddbox plain sm-pick" value=${map.pr} ...${dropdown.props(rows)} aria-label="Which PR"
+      onChange=${e => onPick(e.target.value)}>PR #${map.pr.split("#")[1]}</button>`;
+  };
 
   // map: the answer of /api/map, or null (nothing kept, or failed: it says which); pr: the card's PR, for its open points
   function Panel({map, pr, view, failed = false, onPick = () => {}, onClose = () => {}}) {

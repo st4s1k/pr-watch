@@ -1,12 +1,14 @@
 """A PR's branch that another worktree of PR Watch's clone still has checked out.
 
 git lets a branch be checked out in one worktree only, so Auto-fix cannot make the PR's own worktree while the story's
-implementing session still stands on the branch (API-4950, 2026-10-21). free() steps a clean worktree of a session
+implementing session still stands on the branch (2026-10-21). free() steps a clean worktree of a session
 (under checkouts/.dev/) off it, detached, work kept; a dirty one, or your own checkout, is never touched: the refusal
 names who must step off."""
 import os
+import sys
 
-from core import log
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import log  # noqa: E402
 
 DEV = ".dev"                                           # checkouts/<DEV>/: the sessions' worktrees (bin/devhands.py)
 

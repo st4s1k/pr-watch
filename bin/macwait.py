@@ -3,7 +3,7 @@
 tools that start work hold for it: <state_dir>/macwait/<pid>.json {"pid", "since" (a stamp), "folder", "key" (the
 ticket key the folder names, or null)}. A mark whose process is gone counts as none.
 
-    macwait.py list [--json]     one line per live mark: "API-4817 waits for the Mac since 13:17 (pid 75681)"
+    macwait.py list [--json]     one line per live mark: "ABC-123 waits for the Mac since 13:17 (pid 75681)"
     macwait.py hold              returns once no mark is live, or after 20 min; says once who it waits for (tests/run.sh)
 
 Why: the maintainer, 2026-10-21: a ticket session waited 60 min on the dev pipeline's own test run, and nothing told

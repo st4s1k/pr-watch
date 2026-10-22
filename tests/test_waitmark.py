@@ -209,6 +209,14 @@ class WaitMark(unittest.TestCase):
         self.assertEqual(waitmark.forget(self.config, read(merged)), [], "the story still has open PRs")
         self.assertEqual(self.waits_for("api", 195), "Lena")
 
+    def test_a_pr_no_longer_open_waits_for_no_other_pr_with_no_wait_mark_set(self):
+        waits.after_keep(self.config["state_dir"], "api#300", "web#45", "API-3937", "2026-10-12T14:00:00Z")
+        read = lambda mine: [{"name": name, "mine": prs} for name, prs in mine.items()]  # noqa: E731
+        self.assertEqual(waitmark.forget(self.config, read(self.mine)), [])
+        self.assertIsNotNone(waits.after_of(self.config["state_dir"], "api#300"), "still open")
+        waitmark.forget(self.config, read(dict(self.mine, api=[pr for pr in self.mine["api"] if pr["number"] != 300])))
+        self.assertIsNone(waits.after_of(self.config["state_dir"], "api#300"))
+
     def test_the_command_line(self):
         self.assertEqual(waitmark.parsed(["wait", "api", "196", "Lena", "is it?", "--link", "https://x.io"]),
                          ("wait", "api", 196, {"who": "Lena", "what": "is it?", "link": "https://x.io", "story": False}))

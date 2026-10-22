@@ -29,9 +29,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
                      dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, flowtables,
-                     groups, instructions, jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick,
-                     plan, prkeep, prs, prstates, read, repomove, reviewers, rules, search, shadow, skillload, start,
-                     starts, statemap, states, stop, storystart, subtasks, view, who,
+                     groups, instructions, jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, parts,
+                     pick, plan, prkeep, prs, prstates, read, repomove, reviewers, rules, search, shadow, skillload,
+                     start, starts, statemap, states, stop, storystart, subtasks, view, who,
                      work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
@@ -235,8 +235,8 @@ def folder(state_dir: str, key: str) -> str:
 
 def start_record(state_dir: str, story: str) -> dict:
     """The story's start as kept: its "state" ("starting" once Start claimed it, "started", "failed", "ended") and the
-    ticket it works on ("key"); {} with none (starts.py)."""
-    return starts.kept(state_dir).get(story) or {}
+    ticket it works on ("key"); {} with none (starts.py). `story` may be a part's "<STORY>@<repo>" (parts.py)."""
+    return starts.every(state_dir).get(story) or {}
 
 
 def builds_by_itself(config: dict, story: str | None) -> bool:
@@ -259,15 +259,12 @@ def started(state_dir: str) -> dict:
             if isinstance(record, dict) and record.get("state") == "started"}
 
 
-def settle_start(state_dir: str, story: str, was: dict, value: dict | None) -> bool:
-    """The story's start set to `value` (None: none) while it is still `was`; True when it was, False when it was
-    given up or changed meanwhile."""
-    return starts.settle(state_dir, story, was, value)
-
-
 INLINE = answers.INLINE                                # characters an answer may have to go in the message itself
 send_answer = answers.answer                           # (host, state_dir, acts, key, text) -> (status, answer): Send on a card (answer.py)
 story_of = read.story_of                               # (state_dir, key) -> the story of a subtask in the kept read, else None
+split_part = starts.split                              # ("ABC-1@web") -> ("ABC-1", "web"); ("ABC-1") -> ("ABC-1", None)
+settle_start = starts.settle                           # (state_dir, story, was, value) -> True once the story's start
+                                                       # is `value` (None: none) while still `was`; False: changed
 
 
 def session_of(state_dir: str, key: str) -> dict | None:
@@ -312,8 +309,9 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     the delivery in Jira (finish.py, first, so the next subtask waits for it), then the sessions of PR Watch's that
     ended (start.sweep()), then each story whose ticket is over (its PR merged or closed, or it left you) starts the
     next subtask that waits for it, or, inside the working hours, one of an active sprint assigned to you since
-    (subtasks.py), then each session whose ticket's PR merged ends after the stay-open time (mergedend.py), then each
-    point of a ticket's work reached moves it in Jira, or asks (move.follow(), also outside the working hours). Then My tickets' flow, each step while its
+    (subtasks.py), then each session whose ticket's PR merged ends after the stay-open time (mergedend.py), then
+    each ticket's sessions in the other watched repos its plan names start, end and keep their PRs' order (parts.py),
+    then each point of a ticket's work reached moves it in Jira, or asks (move.follow(), also outside the working hours). Then My tickets' flow, each step while its
     switch is on and inside the working hours: Build (autobuild.py), Ask for reviewers (reviewers.py), then Plan (autoplan.py). on,
     acts: as answer()'s; facts: Facts. Never raises: each step that breaks goes to the Errors panel on its own, and
     the others still run."""
@@ -329,6 +327,7 @@ def follow(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     for what, step in ((FINISH, lambda: finish.follow(host, state_dir, on, acts, reads)),
                        (FOLLOW, lambda: subtasks.follow(host, state_dir, on, acts, working, reads)),
                        (MERGED, lambda: mergedend.end(host, state_dir, acts, reads)),
+                       (parts.BROKE, lambda: parts.follow(host, state_dir, acts, reads)),
                        (MOVE, lambda: move.follow(host, state_dir)),
                        (BROKE.format(step="Build"), lambda: autobuild.build(host, state_dir, acts, working)),
                        (BROKE.format(step="Ask for reviewers"), lambda: reviewers.ask_all(host, state_dir, on, working)),

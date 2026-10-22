@@ -15,7 +15,11 @@ their steps and questions under their own keys (holding()); "theirs": those that
 on them (an infra owner's, say), kept across Resumes: before the push their assignee is not asked, the story's is
 (left.py). "from": while a start moves the session to the repo your
 user named, the old session's {repo, tmux, where, session}, which that start ends (repomove.py). The state machine
-(states.py) sees the state of each story's session."""
+(states.py) sees the state of each story's session.
+A part, PR Watch's session in another watched repo the story's plan names (parts.py), has a record of its own under
+"<STORY>@<repo>" (unit()): "part" True, "change" (its part of the work), "first" ({repo, name} of the story's
+session), "since" (when it was first claimed: its PR is one opened after). kept() leaves the parts out, so each loop
+over the stories stays as it is; every() and parts() have them."""
 from __future__ import annotations
 
 import os
@@ -27,20 +31,44 @@ from tickets import fields, states  # noqa: E402
 
 FILE = "starts.json"
 RUNNING = ("starting", "started")                      # a start that holds its story: no second one
+PART = "@"                                             # "<STORY>@<repo>": a part's record (parts.py)
 
 
 def path(state_dir: str) -> str:
     return os.path.join(state_dir, fields.FOLDER, FILE)
 
 
-def kept(state_dir: str) -> dict:
-    """{STORY: record} as kept, {} before the first start."""
+def unit(story: str, repo: str) -> str:
+    """A part's key in the file: "ABC-1@web"."""
+    return f"{story}{PART}{repo}"
+
+
+def split(key: str) -> tuple:
+    """(story, repo) of a part's key; (story, None) of a story's."""
+    story, _, repo = key.partition(PART)
+    return story, repo or None
+
+
+def every(state_dir: str) -> dict:
+    """{STORY or "<STORY>@<repo>": record} as kept, the parts too; {} before the first start."""
     return files.read_json(path(state_dir))
 
 
+def kept(state_dir: str) -> dict:
+    """{STORY: record} as kept, the stories only (no part), {} before the first start."""
+    return {key: record for key, record in every(state_dir).items() if PART not in key}
+
+
+def parts(state_dir: str, story: str) -> dict:
+    """{repo: record} of the story's parts."""
+    return {split(key)[1]: record for key, record in every(state_dir).items()
+            if PART in key and split(key)[0] == story}
+
+
 def working_in(state_dir: str, repo: str) -> list:
-    """The stories whose session starts or runs in that repo now (RUNNING): in worktrees of PR Watch's clone of it."""
-    return sorted(story for story, record in kept(state_dir).items()
+    """The stories whose session (or part) starts or runs in that repo now (RUNNING): in worktrees of PR Watch's clone
+    of it."""
+    return sorted(split(key)[0] for key, record in every(state_dir).items()
                   if isinstance(record, dict) and record.get("repo") == repo and record.get("state") in RUNNING)
 
 

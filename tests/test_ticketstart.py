@@ -28,6 +28,7 @@ from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketsession  # noqa: E402
+import ticketprompt  # noqa: E402
 import ticketstart  # noqa: E402
 from tickets import extraprompt, instructions, plan, skillload, starts, work  # noqa: E402
 
@@ -245,6 +246,31 @@ class Run(unittest.TestCase):
                      work.folder(self.config["state_dir"], "ABC-11"), ticketstart.PLAN_NOW):
             self.assertIn(said, text)
 
+    def test_a_part_starts_in_its_repo_worktree_named_for_its_repo(self):
+        self.config["repos"].append({"name": "web", "repo": "acme/web", "host": "github.com"})
+        files.write_json(starts.path(self.config["state_dir"]), {
+            "ABC-1": dict(HELD, state="started", name="ABC-1 · Implementing"),
+            "ABC-1@web": dict(HELD, repo="web", part=True, change="the Cancel button", since=HELD["at"],
+                              first={"repo": "api", "name": "ABC-1 · Implementing"})})
+        hands = FakeHands(children=["ABC-11"])
+        self.assertEqual(ticketstart.run(self.config, "ABC-1@web", T0, hands), (True, "started ABC-11's session"))
+        launched = hands.launched[0]
+        where = os.path.join(self.config["state_dir"], "checkouts", ".dev", "web-ABC-1")
+        self.assertEqual((launched["window"], launched["where"], launched["name"]),
+                         ("pr-watch+dev-web-ABC-1", where, "ABC-1 · Implementing · web"))
+        self.assertEqual(hands.asked, ["ABC-1"], "the real story's subtasks")
+        text = launched["text"]
+        for said in ("You build one part of ABC-11 in web: the Cancel button.", '"ABC-1 · Implementing" in api',
+                     "never write it, never run `$CTL step`", "$WORK/notes-web.md", ticketprompt.WAIT):
+            self.assertIn(said, text)
+        self.assertNotIn("Go on from where they stop", text)
+        self.assertNotIn(ticketstart.PLAN_NOW, text)
+        kept = starts.every(self.config["state_dir"])
+        self.assertEqual((kept["ABC-1@web"]["state"], kept["ABC-1@web"]["tmux"], kept["ABC-1"]["state"]),
+                         ("started", "pr-watch+dev-web-ABC-1", "started"), "the part's own record")
+        self.assertEqual(ticketsession.read(self.config)["ABC-1 in web"]["name"], "ABC-1 · Implementing · web",
+                         "the ticket's dev session in its repo")
+
     def test_first_prompt_says_finish_in_jira(self):
         hands = FakeHands()
         ticketstart.run(self.config, "ABC-1", T0, hands)
@@ -275,7 +301,7 @@ class Run(unittest.TestCase):
         ticketstart.run(self.config, "ABC-1", T0, hands)
         text = hands.launched[0]["text"]
         self.assertIn("pressed Resume", text)
-        self.assertIn(ticketstart.GO_ON + ticketstart.BUILT, text)
+        self.assertIn(ticketstart.GO_ON + ticketprompt.BUILT, text)
         self.assertNotIn(ticketstart.PLAN_NOW, text)
 
     def test_a_start_of_my_tickets_flow_says_its_plan_switch_started_it(self):
@@ -393,7 +419,7 @@ class Run(unittest.TestCase):
                          (os.path.join(self.config["state_dir"], "checkouts", ".dev", "api-ABC-12"),
                           "pr-watch+dev-api-ABC-1", "ABC-1 · Implementing"),
                          "the PR before may still be open in the story's worktree; one session per story")
-        self.assertIn(ticketstart.PLAN_NOW + ticketstart.AFTER.format(after="ABC-11"), launched["text"])
+        self.assertIn(ticketstart.PLAN_NOW + ticketprompt.AFTER.format(after="ABC-11"), launched["text"])
         self.assertIn("implement ABC-12", launched["text"])
         self.assertNotIn("--base", launched["text"], "the PR before is no longer open: main")
 
@@ -403,7 +429,7 @@ class Run(unittest.TestCase):
         hands = FakeHands()
         ticketstart.run(self.config, "ABC-1", T0, hands)
         text = hands.launched[0]["text"]
-        self.assertIn(ticketstart.AFTER.format(after="ABC-11") + ticketstart.STACKED.format(
+        self.assertIn(ticketprompt.AFTER.format(after="ABC-11") + ticketprompt.STACKED.format(
             after="ABC-11", key="ABC-12", number=107, branch="feature/ABC-11-void"), text)
         self.assertIn("`--base feature/ABC-11-void`", text)
 
@@ -413,7 +439,7 @@ class Run(unittest.TestCase):
         hands = FakeHands()
         ticketstart.run(self.config, "ABC-1", T0, hands)
         text = hands.launched[0]["text"]
-        self.assertIn(ticketstart.MAY_STACK.format(after="ABC-11", number=107, branch="feature/ABC-11-void"), text)
+        self.assertIn(ticketprompt.MAY_STACK.format(after="ABC-11", number=107, branch="feature/ABC-11-void"), text)
         self.assertNotIn("Jira says", text)
 
     def test_a_move_ends_the_old_session_leaves_its_worktree_and_says_resume_in_the_repo_you_named(self):

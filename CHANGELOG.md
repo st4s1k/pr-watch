@@ -6,6 +6,21 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A ticket that needs a second repo gets PR Watch's own session there
+- **Changed** When a ticket's plan needs a change in a second repo PR Watch watches, PR Watch starts its own session
+  there. Before, the session asked for a new ticket and sent the work to your own session.
+- **Added** The plan names the repo in an `Also in: <repo>: <change>` line. At the planned step, a session named
+  `ABC-12 · Implementing · web` starts in that repo, for the same ticket.
+- **Added** Build it, Stop and Resume act on both sessions. The second one ends with the first, or once its own PR
+  merged.
+- **Added** With `Merges first: <repo>`, the other PR waits for that repo's PR. My PRs says "Waits for web #45 to
+  merge", and Merge holds it.
+- **Added** The wait goes by itself at the check that sees #45 merged. If #45 closes unmerged, the card says so and
+  has **Clear**.
+- **Changed** A repo PR Watch does not watch still goes in `Also needs:`, with a ticket asked for.
+
 ## v1.239.9 · 2026-10-22
 
 ### Fixed a failing test of the words PR Watch's fixer may run

@@ -26,6 +26,9 @@ card's state word, then **Yours to answer.** (amber) when a card needs you, else
 ones below, in their order, so the group that needs you is first. A PR counts under the first ticket key its branch
 or title names.
 
+- A ticket's PRs in two repos (its plan's `Also in:`, each built by a session of PR Watch's) are one group. When the
+  plan says one merges first (`Merges first:`), the other's card says *"Waits for web #45 to merge"*, and the wait
+  goes by itself once #45 merges ([Merge](#merge)).
 - A story groups its subtasks' PRs under its one title line. Each subtask is a muted line, *"ABC-13 ↗ · Settle its
   bets"*, with its PRs' cards under it.
 - A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's sentence and
@@ -759,6 +762,9 @@ uses `--admin` or GitHub's own auto-merge: the repo's branch rules still decide.
   A push that only rebased loses nothing.
 - **Held.** While its story waits for someone ([above](#waits-for-someone)), the card says *"held: waits for
   Lena"*, in amber, before anything else.
+- **After another PR.** A PR of a ticket whose plan says another repo's PR merges first says *"held: waits for web #45
+  to merge"*, and merges at a check after #45 merged. #45 closed unmerged: *"held: web #45 closed unmerged"*, and
+  the card's **Waits** part has **Clear**.
 - **Blocked by GitHub.** When GitHub blocks the merge while nothing on the card holds it, the card says why, in
   amber, and PR Watch does not try it. An open PR into the same base ran checks this one never ran: *"GitHub blocks
   the merge: test, Code Quality never ran on this PR"*. This happens to a PR opened into a feature branch and moved

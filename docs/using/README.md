@@ -72,8 +72,8 @@ in a paste is cut and the chat says so. A ticket made here is not started by My 
 
 ![New ticket: the chat, and the preview above its box](new-ticket.png)
 
-**A ticket is needed** shows under a story's row when its session finds work outside the ticket's criteria, or in
-another repo. The session only says so (`pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
+**A ticket is needed** shows under a story's row when its session finds work outside the ticket's criteria, or in a
+repo PR Watch does not watch. The session only says so (`pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"`) and goes on
 with its own work; it never drafts or opens a ticket. **Open a ticket…** opens the New ticket chat, which drafts at
 once. **Chat about it** opens the same chat, which talks first and drafts when you say. Either way the draft is a
 subtask of the story, assigned to you; change any of it in the chat. A second press reaches the chat that is open
@@ -93,7 +93,9 @@ picks the repo where the parent's other PRs are. Without those, it takes the rep
 component names. Then the one repo holding a file the title names, such as `OrderServiceTest`. Else your first repo,
 and the session asks. Your answer steers it. A PR comment your answer asks for, it posts. A Jira comment, it writes to
 the ticket's folder for you to post: PR Watch writes nothing to Jira but its moves. Name another repo PR
-Watch watches in your answer, and the session moves there. PR Watch ends
+Watch watches in your answer, and the session moves there. When the plan needs a change in a second repo PR Watch
+watches (its `Also in:` line), PR Watch starts its own session there too, same ticket, named *"ABC-12 · Implementing ·
+web"*; Build it, Stop and Resume act on both. PR Watch ends
 it and starts a new one in that repo, with its notes; the card's repo says *"you named web"*. Its row says where it is: *"Planning · writing the plan"*, *"Asks you: …"* in amber, then *"Plan ready · 4 criteria"* with
 **Build it**. PR Watch moves the ticket in Jira at each point Settings › Tickets › **Jira moves** names (its session started, its PR
 opened, its PR merged, a story's last subtask merged), by itself or asked first: a move asked says *"Its last subtask

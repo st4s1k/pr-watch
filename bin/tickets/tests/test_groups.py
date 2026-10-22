@@ -30,6 +30,13 @@ class Groups(unittest.TestCase):
         self.assertEqual((found["ABC-1"]["title"], found["ABC-1"]["url"], found["ABC-1"]["story"],
                           found["ABC-1"]["running"]), ("Void a market", f"{SITE}/browse/ABC-1", "ABC-1", False))
 
+    def test_one_key_in_two_repos_one_group(self):
+        """The PRs of one ticket in two repos (team-repo #118 and web #45, PR Watch's session in each) are one group."""
+        cards = [{"repo": "team-repo", "number": 118, "ticket": "ABC-1"}, {"repo": "web", "number": 45, "ticket": "ABC-1"}]
+        found = groups.groups(answer(row("ABC-1", "Void a market")), {"ABC-1": {"key": "ABC-1", "state": "started"}},
+                              [card["ticket"] for card in cards], SITE)
+        self.assertEqual((list(found), found["ABC-1"]["running"]), (["ABC-1"], True))
+
     def test_subtask_prs_group_under_story(self):
         """A subtask's group names its story; the story's row and its subtask's both read, Done folds too."""
         tree = answer(row("ABC-1", "Void a market", subtasks=[row("ABC-2", "Settle bets"), row("ABC-3", "Tell users")]))

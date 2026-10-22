@@ -7,8 +7,8 @@
 // "· approve it in its session" while Claude Code holds it); one refused brings the box back with your words and the
 // reason under it, red (ui/mytickets/ keeps both while the card folds). Steps: done green with ✓, the current one
 // amber or blue; Its PRs: the Fully automatic switch Start's dialog set (c.prs; flipped, it presses "auto"), its
-// line under it; Repo: the repo and why, and what else it needs; Acceptance: each criterion of its plan with its
-// status; Jira comments: what your account posted for the story and its subtasks (ui/jiracomments/), closed;
+// line under it; Repo: the repo and why, what else it needs, and its session in each other repo (c.parts);
+// Acceptance: each criterion of its plan with its status; Jira comments: what your account posted for the story and its subtasks (ui/jiracomments/), closed;
 // then the buttons: Stop while it runs, and in its place (first, the same width) the row's Resume once it ended; the
 // row's Build it (on a phone, where the row has no room for it), Open terminal (on the Mac, while its session
 // runs), Open in Jira. A ticket whose session runs (r.onPrs, the link to its card on My PRs) has only a short card
@@ -70,7 +70,8 @@ const ticketCard = (() => {
       ${named("Steps", html`<div class="tsteps">${c.steps.map(step)}${c.untested && html`<span class="tdim">${c.untested}</span>`}</div>`)}
       ${c.prs && itsPrs(c.prs, busy, onAct)}
       ${named("Repo", html`<div>${c.repo.name} ${c.repo.why && html`<span class="tdim">· ${c.repo.why}</span>`}${
-        c.repo.needs && html`<div class="tdim">${c.repo.needs}</div>`}</div>`)}
+        c.repo.needs && html`<div class="tdim">${c.repo.needs}</div>`}${(c.parts || []).map(p =>
+        html`<div class="tdim">${p.repo} · its session ${p.state === "started" ? "runs" : p.why || p.state}</div>`)}</div>`)}
       ${named("Acceptance", c.criteria.length ? html`<div class="tac">${c.criteria.map((one, n) => html`<div>${n + 1}. ${
         one.text}${one.status && html` <span class="tdim">· ${one.status}</span>`}</div>`)}</div>` : html`<div class="tdim">${c.empty}</div>`)}
       <${jiraComments.JiraComments} k=${r.key} stamp=${stamp} read=${readComments}/>
@@ -114,7 +115,8 @@ const ticketCard = (() => {
         answer: "Your answer: Both, Voided and Cancelled · approve it in its session"}], criteria: criteria("", "", "")}),
     building: card({say: "It runs the repo's tests.", owner: "Its move.", tone: "run", steps: steps(3, "run"),
       prs: {full: true, line: "From the dialog at Start. Off: its PRs wait for you in My PRs."},
-      repo: {name: "payments", why: "from the parent's PRs", needs: "Also needs: a PR in platform"},
+      repo: {name: "payments", why: "from the parent's PRs", needs: ""},
+      parts: [{repo: "platform", state: "started", why: ""}],
       criteria: criteria("done", "done", "done", "test written")}),
     subtasks: card({say: "It asks you 2 questions.", owner: "Yours to answer.", tone: "you", steps: steps(1, "you"),
       questions: [{key: "API-191", text: "Lock timeout: keep 30 s (A) or make it a setting (B)?", answer: null},

@@ -277,6 +277,49 @@ class PassCommands(unittest.TestCase):
         self.assertIn(f"nothing to fix{said} · finished ", final["fields"]["body"].split("\n", 1)[0],
                       "the card says what the lock says")
 
+    def pass_with(self, during):
+        """A pass from 10:00 to 10:02 on #215; `during(data)` changes the fake GitHub at 10:01. Returns the mark and
+        what the next check says (at 10:03)."""
+        self.assertEqual(self.watch("start-pass", "api", "215", "session-a").returncode, 0)
+        self.box.repo("acme/api", during)
+        ended = self.box.run(WATCH + ["end-pass", "api", "215", "session-a", HEAD, "--verdict", "approve"], env=at(2))
+        self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
+        mark = json.loads(self.box.state_file("review/api.json"))["215"]
+        return mark, self.box.run(WATCH + ["check", "api", "215"], env=at(3)).stdout
+
+    def test_a_comment_written_while_a_pass_runs_is_news_after_it(self):
+        """Seen 2026-10-22: a recheck ran 11:35-11:37, a comment at 11:36 was never rechecked. The mark took the pass's
+        end, so what landed during the pass was older than it."""
+        mark, check = self.pass_with(lambda data: data["issue_comments"].update({"215": [
+            {"id": 811, "user": {"login": "mia"}, "created_at": "2026-09-25T10:01:00Z", "body": "One more case."}]}))
+        self.assertEqual(mark["at"], "2026-09-25T10:00:00Z", "the pass's start")
+        self.assertEqual(check, "PR 215 (2 lines): new replies or reviews from mia\n")
+
+    def test_a_change_request_written_while_a_pass_runs_is_news_after_it(self):
+        mark, check = self.pass_with(lambda data: data["reviews"].update({"215": [
+            {"id": 812, "user": {"login": "mia"}, "state": "CHANGES_REQUESTED", "body": "Not yet.",
+             "submitted_at": "2026-09-25T10:01:00Z"}]}))
+        self.assertEqual(mark["at"], "2026-09-25T10:00:00Z")
+        self.assertEqual(check, "PR 215 (2 lines): new replies or reviews from mia\n")
+
+    def test_a_thread_resolved_while_a_pass_runs_is_news_after_it(self):
+        self.box.repo("acme/api", lambda data: data.setdefault("review_threads", {}).update({"215": [
+            {"id": "T1", "isResolved": False, "resolvedBy": None, "path": "src/app.py",
+             "comments": {"nodes": [{"author": {"login": "octo-reviewer"}, "body": "Rename it."}]}}]}))
+
+        def resolve(data):
+            data["review_threads"]["215"][0].update(isResolved=True, resolvedBy={"login": "lena"})
+        mark, check = self.pass_with(resolve)
+        self.assertEqual(mark["at"], "2026-09-25T10:00:00Z")
+        self.assertEqual(check, "PR 215 (2 lines): lena resolved your comment on src/app.py\n")
+
+    def test_a_pass_with_nothing_written_during_it_marks_its_end(self):
+        mark, check = self.pass_with(lambda data: data["issue_comments"].update({"215": [
+            {"id": 813, "user": {"login": "octo-reviewer"}, "created_at": "2026-09-25T10:01:00Z",
+             "body": "**Triage — head `2150000`.** Nothing to fix."}]}))      # ours: never news
+        self.assertEqual(mark["at"], "2026-09-25T10:02:00Z", "the pass's end")
+        self.assertEqual(check, "")
+
     def lock_bodies(self, marker):
         return [m["fields"]["body"] for m in self.posted()
                 if m["method"] == "PUT" and m["path"] == f"repos/acme/api/pulls/215/reviews/{marker}"]

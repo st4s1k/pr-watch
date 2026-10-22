@@ -39,9 +39,10 @@ RULES = ("Each automatic move names its switch, such as Plan, Build, Auto-fix or
          "One job holds the branch at a time, in this order: conflict, rebase, fixes, check, push.")
 
 
-def picture() -> str:
-    """The picture, drawn from the tables and their places (statelayout.py)."""
-    return statedraw.svg(statelayout.PARTS, statelayout.SIZE, ALT, (780, 100, statelayout.KEY))
+def picture(page: bool = True) -> str:
+    """The picture, drawn from the tables and their places (statelayout.py). page False: for a page that colours it
+    itself (a card's map): no style of its own and no key of owner colours."""
+    return statedraw.svg(statelayout.PARTS, statelayout.SIZE, ALT, (780, 100, statelayout.KEY) if page else None, style=page)
 
 
 def _owners() -> list:

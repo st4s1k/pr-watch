@@ -10,7 +10,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import background  # noqa: E402
-import fullreview  # noqa: E402
+from reviews import fullreview  # noqa: E402
 
 CONFIG = {"tickets_dir": "/t", "auto_review": {"session_minutes": 30, "stay_open_minutes": 30}}
 API = {"name": "api", "repo": "acme/api", "host": "github.com"}

@@ -14,7 +14,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import minechecks  # noqa: E402
-import minecommits  # noqa: E402
+from cards import minecommits  # noqa: E402
 import repocards  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}

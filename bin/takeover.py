@@ -2,7 +2,7 @@
 """PR Watch's own session takes a PR from yours. With a PR's Auto-fix on and work open (work(): its open findings, or
 a teammate's comment that waits for a session), Auto-fix starts its own session for the PR's ticket (bin/devstart.py)
 when nobody is on the ticket (as before), when the ticket's session, one of yours, was seen gone, both after WAIT in
-which a session may claim it (bin/claimwait.py), or when it has not answered an item told to it since it has the
+which a session may claim it (bin/devsession/claimwait.py), or when it has not answered an item told to it since it has the
 ticket, open now, for WAIT (no reply, ack or not-mine: bin/answerclock.py's clock, whose reminder it replaces then);
 never while a prompt in its window holds it (bin/promptwait.py): it waits for you.
 A PR of a story that builds by itself (bin/fixsession.py) gets its own fix session at once, with no wait for a claim.
@@ -33,7 +33,7 @@ from myprs import api as myprs  # noqa: E402
 import answerclock  # noqa: E402
 import checktell  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs.api import findingwords  # noqa: E402
 import owners  # noqa: E402
 import promptwait  # noqa: E402
 import prwatch  # noqa: E402
@@ -116,7 +116,7 @@ def owes(config, repo_name, number, own, now, found=None):
 
 def need(config, repo_name, number, review, chosen, ticket, started, now, found=None):
     """Why the PR's ticket wants PR Watch's own session now, or None: {"why": the card's words, "said": a session's,
-    "wait": a session may claim it first (bin/claimwait.py), "takes": it takes the ticket from a session of yours}. The
+    "wait": a session may claim it first (bin/devsession/claimwait.py), "takes": it takes the ticket from a session of yours}. The
     PR's Auto-fix is on (the caller's). chosen: ticketsession.chosen(); ticket: its key; started: the ticket's record
     in bin/devstart.py; found: the turn's Claude Code session list, read when None."""
     own = ticketsession.read(config).get(ticket) or {}

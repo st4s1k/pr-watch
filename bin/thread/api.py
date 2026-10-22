@@ -22,3 +22,8 @@ drop = record.drop
 ACK, NOT_MINE = answers.ACK, answers.NOT_MINE          # what your session answers per item
 answer, answers_of, owed = answers.answer, answers.answers, answers.owed
 check_id, is_check = answers.check_id, answers.is_check
+
+# ---------- the modules moved in whole (core/moved.py): `from thread.api import replytext` ----------
+from core import moved  # noqa: E402
+MODULES = ("replytext",)
+__getattr__ = moved.reach(__name__, MODULES)

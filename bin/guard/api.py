@@ -91,7 +91,7 @@ def _joined(launched: Optional[Sequence[str]], given: Sequence[object]) -> list:
 def settings(limits: Dict, state_dir: str = "") -> str:
     """--settings for a session's launch: the guard as its PreToolUse hook, with `limits`, and Claude Code's attribution
     off (core/claudesettings.py). With `state_dir`, a Stop hook too: a turn that ends with background runs going and no
-    `now` line set is sent back once (bin/nowhook.py)."""
+    `now` line set is sent back once (bin/devsession/nowhook.py)."""
     hook = {"type": "command", "command": f"{shlex.quote(HOOK)} {shlex.quote(json.dumps(limits))}"}
     hooks: Dict = {"PreToolUse": [{"matcher": MATCHER, "hooks": [hook]}]}
     if state_dir:
@@ -155,3 +155,8 @@ def _host(site: str) -> str:
     """The Jira site's host: "https://acme.atlassian.net/" → "acme.atlassian.net"."""
     site = site.strip().split("://", 1)[-1]
     return site.split("/", 1)[0]
+
+# ---------- the modules moved in whole (core/moved.py): `from guard.api import buildcommands` ----------
+from core import moved  # noqa: E402
+MODULES = ("buildcommands", "buildprocs", "ghbrowser")
+__getattr__ = moved.reach(__name__, MODULES)

@@ -119,7 +119,7 @@ class PrivateReview(unittest.TestCase):
     def test_no_step_opens_a_page_in_your_browser(self):
         """Found by the review of "A private pass may not list a repo's CI runs with gh run list" (2026-10-09): gh pr
         view and gh run view were on the list and no --web was refused. --web and -w, also bundled (-cw), are refused
-        on each gh read that has them (bin/ghbrowser.py); in gh run list, -w is --workflow, a read."""
+        on each gh read that has them (bin/guard/ghbrowser.py); in gh run list, -w is --workflow, a read."""
         for command in ("gh pr view 7 --web", "gh pr view 7 -cw", "gh run view 4242 -w", "gh pr view -w 7",
                         "gh pr view 7 -R acme/api '--web'", "gh run view 4242 -vw --log-failed", "gh pr diff 7 -w",
                         "gh pr checks 7 --web", "gh pr list -R acme/api -dw"):
@@ -262,7 +262,7 @@ class FullReview(unittest.TestCase):
         """Found by the review of "A private pass may open a page in your browser" (2026-10-09): the full review's list
         allows every gh command (Bash(gh *)) and refused none. gh browse is refused, and so are --web and -w, also
         bundled (-cw), on gh's PR, run, repo and issue reads, and gh's short names pr ls and issue ls
-        (bin/ghbrowser.py); in gh run list, -w is --workflow, a read."""
+        (bin/guard/ghbrowser.py); in gh run list, -w is --workflow, a read."""
         for command in ("gh pr view 7 --web", "gh pr view -w 7", "gh pr view 7 -cw", "gh pr list -R acme/api -dw",
                         "gh pr ls -w", "gh pr diff 7 -w", "gh pr checks 7 --web", "gh run view 4242 -vw --log-failed",
                         "gh browse", "gh browse 7 -R acme/api", "gh browse src/app.py:12",

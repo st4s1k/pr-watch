@@ -99,6 +99,7 @@ from core.checkstate import STALE_MAIN  # noqa: E402,F401
 from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,F401
 from core.commands import outside  # noqa: E402,F401
 from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_text  # noqa: E402,F401
+from core.git import session_repo  # noqa: E402,F401
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
                          gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach, remote_address)
 from core.host import Host  # noqa: E402
@@ -118,7 +119,6 @@ import merged.api as merged_api, netpause.api as netpause_api, teamcomments.api 
 import reviews.api as reviews_api, updates.api as updates_api, waits.api as waits_api, planusage.api as planusage_api, checksteps.api as checksteps_api, heldmine  # noqa: E402,E401
 from errors.api import (ERRORS_FILE, SCRIPTS_GONE, error_key, error_text, errors_path, errors_summary,  # noqa: E402,F401
                         notice_text, notices, read_errors, redact, resolved)
-
 
 
 AT_ONCE_FILE = "at-once.json"                          # in the state folder: when a raise asks again (raise_quiet)
@@ -192,23 +192,6 @@ def repo_folders(config):
         name = os.path.basename(os.path.normpath(path))
         found.append((name[len(shared):] if shared and name.startswith(shared) and name != shared else name, path))
     return found
-
-
-def session_repo(config, folder):
-    """The watched repo whose clone `folder` is in (any subfolder or worktree of it counts: its origin names the
-    repo), when "Show waiting PRs when you start Claude" (session_list) is on; else None. One git call, no network."""
-    if not config.get("session_list") or not folder:
-        return None
-    try:
-        url = subprocess.run(["git", "-C", folder, "remote", "get-url", "origin"], capture_output=True, text=True,
-                             timeout=5).stdout
-    except (OSError, subprocess.SubprocessError):
-        return None
-    address = remote_address(url) if url.strip() else None
-    for repo in config["repos"] if address else []:
-        if (repo["host"].lower(), repo["repo"].lower()) == address:
-            return repo
-    return None
 
 
 def find_repo(config, key):

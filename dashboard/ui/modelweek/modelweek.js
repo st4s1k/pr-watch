@@ -1,4 +1,4 @@
-// ---------- Activity's numbers of the week: a line per kind of session and model (dashboard/modelweek.py) ----------
+// ---------- Activity's numbers of the week: a line per kind of session and model (bin/activity/modelweek.py) ----------
 // Over Activity's list, from its answer's "models": each kind and model that ran in the last 7 days, its passes, new
 // findings a pass (your private reviews only), the findings later passes raised on code it had read, and its use, so
 // a trial of a cheaper model (Settings → Reviews, "Model per review") can be judged. esc: common.js.

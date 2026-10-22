@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import messenger  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import devcheckouts  # noqa: E402
-import devsession  # noqa: E402
+from devsession.api import devsession  # noqa: E402
 import devtell  # noqa: E402
 from thread import api as thread  # noqa: E402
 

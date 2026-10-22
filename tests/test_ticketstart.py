@@ -28,7 +28,7 @@ from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import ticketsession  # noqa: E402
-import ticketprompt  # noqa: E402
+from tickets import ticketprompt  # noqa: E402
 import ticketstart  # noqa: E402
 from tickets import extraprompt, instructions, plan, skillload, starts, work  # noqa: E402
 

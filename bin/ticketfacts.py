@@ -1,7 +1,7 @@
 """Who is on each ticket from PR Watch's side, {key: {kind: what}} (bin/tickets/who.py picks what the row says): your PR
 that names the ticket's key, in its branch or its title (the cards the check read, bin/cardread.py; the keys as
-bin/ticketkey.py finds them), the lowest number first, whether it is a draft, its base, the repo's default branch and its checks' state; a Claude session of yours whose
-branch or name names the key (bin/devsession.py); your WORK.md for it in the tickets folder (bin/ticketlabels.py: the
+bin/cards/ticketkey.py finds them), the lowest number first, whether it is a draft, its base, the repo's default branch and its checks' state; a Claude session of yours whose
+branch or name names the key (bin/devsession/devsession.py); your WORK.md for it in the tickets folder (bin/ticketlabels.py: the
 folder named after the key); a teammate's open PR whose title names it. The tab asks it (dashboard/mytickets.py), and so
 does the watcher's turn after a check, before a story's next subtask starts (bin/ticketstart.py)."""
 import os
@@ -10,9 +10,9 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cardread  # noqa: E402
-import devsession  # noqa: E402
+from devsession.api import devsession  # noqa: E402
 from health import api as health  # noqa: E402
-import ticketkey  # noqa: E402
+from cards.api import ticketkey  # noqa: E402
 import ticketlabels  # noqa: E402
 
 

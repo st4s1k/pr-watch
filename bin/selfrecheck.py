@@ -5,7 +5,7 @@ raises a new finding outside the changed lines only for a real defect; one marke
 again. The first review of a PR stays a full one, and three ways lead back to one: Review now on the card (a
 press's queue entry: kind()), and by itself when SHARE % or more of the PR's lines changed since its last full review
 (decide(): GitHub's compare when the head only added commits since; after a rebase or a rewrite, the lines that
-differ between the PR's diff then and now: bin/interdiff.py) or a merge commit came since the last review. The record
+differ between the PR's diff then and now: bin/myprs/interdiff.py) or a merge commit came since the last review. The record
 keeps "fullHead" (the head of the last full review) and "recheck" (true after a recheck: the card says "recheck since
 <previousHead>"): fields().
 
@@ -15,8 +15,8 @@ what the last one did not look at (one PR went 2 → 3 → 2 → 0 → 2 new →
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import fullreview  # noqa: E402
-import interdiff  # noqa: E402
+from reviews.api import fullreview  # noqa: E402
+from myprs.api import interdiff  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase.api import RANGE_PAIRED  # noqa: E402
 
@@ -44,7 +44,7 @@ KIND = {                                               # its prompt's own parts 
 
 def kind(record, entry):
     """What a private pass reads (selfreview.KINDS), for its queue entry: only the title and description; a recheck
-    after a first review; all of it on a first review and on Review now (bin/fullreview.py pressed(), also its retry
+    after a first review; all of it on a first review and on Review now (bin/reviews/fullreview.py pressed(), also its retry
     and Go first on it after). Go first alone only moves a pass ahead: a recheck still, its retry too."""
     if fullreview.pressed(entry):                     # Review now, also over a short pass on the text in line
         return "full"

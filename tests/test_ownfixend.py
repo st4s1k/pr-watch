@@ -1,4 +1,4 @@
-"""PR Watch's own session, its hold, its push and its end (bin/fixhold.py, bin/pullnote.py, bin/devend.py): it holds,
+"""PR Watch's own session, its hold, its push and its end (bin/devsession/fixhold.py, bin/pullnote.py, bin/devend.py): it holds,
 as a call on the card, while your checkout has work on the PR's branch not on GitHub; a session of yours that opens on
 the branch after its push is told once to pull; it ends once its push is seen and its replies are posted, or once you
 give the PR back on the card (it is told, and its claim is refused). The maintainer (2026-10-09): "go with your pick"

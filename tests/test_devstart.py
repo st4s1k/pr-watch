@@ -26,7 +26,7 @@ from tickets import starts  # noqa: E402
 from guard import api as guard  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
-import claimwait  # noqa: E402
+from devsession import claimwait  # noqa: E402
 import devhands  # noqa: E402
 import devstart  # noqa: E402
 import permrules  # noqa: E402

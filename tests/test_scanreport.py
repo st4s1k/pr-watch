@@ -1,4 +1,4 @@
-"""checks-artifact lists a Trivy report's findings (bin/scanreport.py, bin/checkread.py). Errors 69f845310dc7
+"""checks-artifact lists a Trivy report's findings (bin/failingchecks/scanreport.py, bin/failingchecks/checkread.py). Errors 69f845310dc7
 (2026-10-12): checks-artifact gave a Trivy report's path and size only, so a failing-check pass wrote its own python3
 to list the findings and was refused; python3 stays off its list. No sandbox: the artifact's files in a temporary
 folder, gh answered here (nothing reaches GitHub). Seconds."""
@@ -15,8 +15,9 @@ REPO = os.path.dirname(TESTS)
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import checkpass  # noqa: E402
-import checkread  # noqa: E402
+from failingchecks import checkread  # noqa: E402
 import prwatch  # noqa: E402
+import ghfake  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}
 TRIVY = {"SchemaVersion": 2, "ArtifactName": "api", "Results": [
@@ -47,7 +48,7 @@ class Artifact(unittest.TestCase):
         return path
 
     def read(self):
-        with mock.patch.object(prwatch, "gh_text", return_value="") as gh:
+        with ghfake.gh("gh_text", return_value="") as gh:
             said = checkread.READS["checks-artifact"](API, ["407195", "trivy_result"], self.own)
         self.assertEqual(gh.call_args.args, ("github.com", "run", "download", "407195", "-R", "acme/api", "-n",
                                              "trivy_result", "-D", self.folder))

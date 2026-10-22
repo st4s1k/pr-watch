@@ -18,7 +18,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import background  # noqa: E402
-import fullreview  # noqa: E402
+from reviews import fullreview  # noqa: E402
 import jobfiles  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402

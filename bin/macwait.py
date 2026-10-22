@@ -18,7 +18,7 @@ import time
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import ticketkey  # noqa: E402
+from cards.api import ticketkey  # noqa: E402
 from core import clock, files  # noqa: E402
 
 FOLDER = "macwait"                                     # in the state folder

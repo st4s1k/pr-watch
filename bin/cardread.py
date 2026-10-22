@@ -18,13 +18,13 @@ from datetime import timedelta
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import authors  # noqa: E402
+from cards.api import authors  # noqa: E402
 from automerge import api as automerge  # noqa: E402  (the commits a person approved, for Merge)
 from reviewask import api as reviewask  # noqa: E402  (the reviews a push can lose, for Ask again)
 from mainred import api as mainred  # noqa: E402  (main's own CI: the Repos list's dot, main's notifications)
 from myprs import api as myprs  # noqa: E402
 import minechecks  # noqa: E402
-import minecommits  # noqa: E402
+from cards.api import minecommits  # noqa: E402
 import prwatch  # noqa: E402
 import storystatus  # noqa: E402
 import storywake  # noqa: E402
@@ -43,7 +43,7 @@ PR_CHECKS = """    pr{n}: pullRequest(number: {n}) {{ commits(last: 1) {{ totalC
         ... on StatusContext {{ context state description targetUrl createdAt isRequired(pullRequestNumber: {n}) }}
       }} }} }} }} }} }} }}
 """                                                     # one PR's part of CHECKS, under the alias pr<number>, with
-                                                        # its commits' count (bin/minecommits.py)
+                                                        # its commits' count (bin/cards/minecommits.py)
 CHECKS_AT_ONCE = 10                                    # PRs per CHECKS query, not one each; GitHub stops one at ~10 s
 REVIEWS_LINE, CHECKS_LINE = "# reviews ", "# checks "  # a look's lines with a PR's reviews, and its checks' part
 STEP_NAMES = "|".join(name for name, _ in passes.REVIEW_STEPS)

@@ -21,7 +21,7 @@ from core import caller  # noqa: E402
 from handed import api as handed  # noqa: E402
 from health import api as health  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs.api import findingwords  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import ticketsession  # noqa: E402

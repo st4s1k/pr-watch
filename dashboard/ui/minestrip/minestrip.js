@@ -12,7 +12,7 @@
 // items (ui/findings/, ui/teamcomments/) and who has them (their owners, ui/owner/, and the session told, as the
 // sentence says it), your calls (ui/needsyou/), the staged fixes (pr.fixPush), the checks (pr.ci), the approval, the
 // branch and Merge's line (pr.merge, bin/automerge/). A step whose session works is "active" (its dot breathes, the line
-// to the next drifts, a muted line under it says what the session does: pr.live, bin/sessiondoing.py); a step that waits
+// to the next drifts, a muted line under it says what the session does: pr.live, bin/devsession/sessiondoing.py); a step that waits
 // on a person (Merge: a teammate's approval, changes asked) is "waiting", a still hollow dot. life() says which, for the
 // Map link (the maintainer, 2026-10-21: "I don't see anything moving, is it doing anything?"). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
 const mineStrip = (() => {

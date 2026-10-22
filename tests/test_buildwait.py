@@ -1,4 +1,4 @@
-"""PR Watch tells a build of any tool is running (bin/buildprocs.py, a table of each tool's processes) and a session
+"""PR Watch tells a build of any tool is running (bin/guard/buildprocs.py, a table of each tool's processes) and a session
 waits for one with bin/buildwait.py, which never counts itself or its caller. Errors / the maintainer, 2026-10-19: the
 lock's heartbeat saw only Maven, and a session's own `while pgrep -f plexus.classworlds` loop matched its own shell and
 waited 40 min for no build. No sandbox: the ps listing is given."""
@@ -17,7 +17,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 BIN = os.path.join(REPO, "bin")
 sys.path.insert(0, BIN)
-import buildprocs  # noqa: E402
+from guard import buildprocs  # noqa: E402
 import buildwait  # noqa: E402
 import macwait  # noqa: E402
 

@@ -38,7 +38,7 @@ answer or turns red, and every open item has an owner." Mockup: `mockups/session
 - `bin/answerclock.py`: the 10 and 20 min clock, both sides.
 - `bin/owners.py`: the owner line of each item for the card.
 - `bin/checktell.py`: a failing check of your PR: re-run once when flaky, else told to the session.
-- `bin/claimwait.py`: how long a ticket has had no session (Auto-fix waits 10 min).
+- `bin/devsession/claimwait.py`: how long a ticket has had no session (Auto-fix waits 10 min).
 - `dashboard/ui/owner/`: the owner line and its actions; `dashboard/ui/telling/`: the who row.
 
 ## Tests

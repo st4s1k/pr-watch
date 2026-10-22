@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Waits until no build of any tool runs on this Mac (bin/buildprocs.py), for a session that starts a repo's full test
+"""Waits until no build of any tool runs on this Mac (bin/guard/buildprocs.py), for a session that starts a repo's full test
 run and must not share the machine with another build. It never counts itself or the shell that calls it, and it
 gives up after a limit: it cannot hang.
 
@@ -17,7 +17,7 @@ import time
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import buildprocs  # noqa: E402
+from guard.api import buildprocs  # noqa: E402
 import macwait  # noqa: E402
 
 LIMIT = 1200

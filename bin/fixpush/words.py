@@ -2,7 +2,7 @@
 PR's one commit, without asking your user: the switch is their yes), what it tells it once that push is seen (post the
 replies of the comments it fixed, then settle the threads by your session's own rules), and the card's line under the
 findings ("pushed 4a1b2c3", the page naming what it fixed in words, or why your session was not told). ONE_COMMIT
-and THREADS are said wherever a message speaks of a push or of a teammate's thread (bin/findingwords.py,
+and THREADS are said wherever a message speaks of a push or of a teammate's thread (bin/myprs/findingwords.py,
 bin/devtell.py): pr-watch itself never commits, pushes or resolves a thread."""
 
 ONE_COMMIT = ("A fix is folded into the PR's one commit and force-pushed with a lease on the old head, not added as a "

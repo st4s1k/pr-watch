@@ -60,7 +60,7 @@ keeps it up while someone looks at it.
                            released, its lock dismissed), Close closes a finished pass's window now (DRY_RUN=1:
                            says it would), or
                            {"action": "review-now", "repo": "<short name>", "pr": <number>}: Review now, that PR in
-                           line for a full review (bin/fullreview.py), also with nothing new since its last pass, at
+                           line for a full review (bin/reviews/fullreview.py), also with nothing new since its last pass, at
                            any hour (the working hours never hold it; over the size or the daily limit
                            it does not start: the message says so), and started at once when its queue has a free slot
                            and the watcher is not shut down; a PR in line already is sent to the front (Go first);
@@ -190,7 +190,7 @@ keeps it up while someone looks at it.
                            POST /api/terminal/input {"id", "data"}: keys typed;
                            /api/terminal/resize {"id", "cols", "rows"}; /api/terminal/close {"id"}: detaches (the
                            session goes on). /api/terminal/export {"repo", "pr", "session"}: that session's log as
-                           Markdown in <state_dir>/exports/ (bin/sessionlog.py), shown in Finder. Only on the Mac
+                           Markdown in <state_dir>/exports/ (bin/activity/sessionlog.py), shown in Finder. Only on the Mac
                            itself, and every one only from the page's own Origin.
     GET  /vendor/<file>    xterm.js, its fit addon and its style (dashboard/vendor/, MIT), when a terminal opens;
                            GET /fonts/<file>: the page's fonts, the one address without the token (fontfiles.py)
@@ -256,12 +256,12 @@ REPO_DIR = os.path.dirname(HERE)
 BIN = os.path.join(REPO_DIR, "bin")
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, BIN)
-import authors  # noqa: E402
+from cards.api import authors  # noqa: E402
 import autohandled  # noqa: E402
 import background  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
-import reviewmarks  # noqa: E402
+from reviews.api import reviewmarks  # noqa: E402
 import sessionend  # noqa: E402
 import shortpass  # noqa: E402
 import settings.api as settings_api  # noqa: E402
@@ -277,7 +277,7 @@ import looks  # noqa: E402
 import recency  # noqa: E402
 import mine  # noqa: E402
 import workerask  # noqa: E402
-import modelweek  # noqa: E402
+from activity.api import modelweek  # noqa: E402
 import minethread, checkrerun  # noqa: E402,E401
 import needsyou  # noqa: E402
 import newcode  # noqa: E402
@@ -288,12 +288,12 @@ import reviewpress  # noqa: E402
 from core import runlocks  # noqa: E402
 import configundo  # noqa: E402
 import settingsread  # noqa: E402
-import extras, setup, skillsteps  # noqa: E402,E401
-import intervals  # noqa: E402
-import skillsync  # noqa: E402
-import stream  # noqa: E402
+import extras, setup  # noqa: E402,E401
+from skills.api import skillsteps  # noqa: E402
+from settings.api import intervals  # noqa: E402
+import skillsync, stream  # noqa: E402,E401
 import sessionsheet  # noqa: E402
-import terminal  # noqa: E402
+from terminal.api import terminal  # noqa: E402
 import termsession  # noqa: E402
 import updaterestart, updatetop, updates.api as updates  # noqa: E402,E401
 import watched  # noqa: E402
@@ -717,7 +717,7 @@ def event_lines(count=4000):
 
 
 def marks_of(name, whole=False):
-    """{PR number (str): when the last review pass on it was marked} (bin/reviewmarks.py). whole: {PR number: the
+    """{PR number (str): when the last review pass on it was marked} (bin/reviews/reviewmarks.py). whole: {PR number: the
     mark} ({"head", "at", "ready", ...})."""
     marks = reviewmarks.read(WATCH_DIR, name)
     return marks if whole else {number: mark.get("at") for number, mark in marks.items()}

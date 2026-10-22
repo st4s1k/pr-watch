@@ -11,7 +11,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import prwatch  # noqa: E402
-import reviewmarks  # noqa: E402
+from reviews.api import reviewmarks  # noqa: E402
 
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 OFFERS = ("ready", "dropped")                          # the marks a pass leaves that offer Approve at their head

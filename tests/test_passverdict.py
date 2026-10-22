@@ -1,12 +1,12 @@
-"""bin/passverdict.py: the "verdict:" line start-pass prints says what a pass of the PR's level may end with."""
+"""bin/reviews/passverdict.py: the "verdict:" line start-pass prints says what a pass of the PR's level may end with."""
 import os
 import sys
 import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import passverdict  # noqa: E402
-import triagenote  # noqa: E402
+from reviews import passverdict  # noqa: E402
+from reviews import triagenote  # noqa: E402
 
 
 def settings(level="full", approve=True):

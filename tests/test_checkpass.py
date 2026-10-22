@@ -1,4 +1,4 @@
-"""A failing check gets a short pass that investigates it and suggests a fix (bin/checkpass.py, bin/checkread.py,
+"""A failing check gets a short pass that investigates it and suggests a fix (bin/checkpass.py, bin/failingchecks/checkread.py,
 bin/shortpass.py). The maintainer: "if tests fail, comment with an investigation result and fix suggestion". Its
 look queues one pass per (head, check) from the cards' read; on others' PRs the findings are a section of the triage
 note (one comment while there is none), gone when the checks turn green; yours stay on the card. No sandbox: plain
@@ -20,14 +20,15 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
 import checkpass  # noqa: E402
-import checkread  # noqa: E402
-import ghbrowser  # noqa: E402
+from failingchecks import checkread  # noqa: E402
+from guard import ghbrowser  # noqa: E402
 from guard import api as guard  # noqa: E402
 import launches  # noqa: E402
 from reviews import records  # noqa: E402
 import passfolder  # noqa: E402
 import permrules  # noqa: E402
 import prwatch  # noqa: E402
+import ghfake  # noqa: E402
 from reviews import api as reviews  # noqa: E402
 import reviewstop  # noqa: E402
 import selfreview  # noqa: E402
@@ -90,7 +91,7 @@ class Base(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         self.github = GitHub()
-        patcher = mock.patch.object(prwatch, "gh", side_effect=lambda *a, **k: self.github(*a, **k))
+        patcher = ghfake.gh("gh", side_effect=lambda *a, **k: self.github(*a, **k))
         patcher.start()
         self.addCleanup(patcher.stop)
 
@@ -165,7 +166,7 @@ class Look(Base):
         self.github = lambda host, *args, **kw: {"headRefOid": HEAD, "baseRefName": "main", "files": []}
         given = mock.Mock(side_effect=lambda repo, one, branch, mine=False: [f"=== {one['name']} read"])
         out = io.StringIO()
-        with mock.patch.object(prwatch, "gh_text", return_value="main"), \
+        with ghfake.gh("gh_text", return_value="main"), \
                 mock.patch.object(checkread, "check_text", given), contextlib.redirect_stdout(out):
             self.assertEqual(checkpass.start_info(self.config, API, 12, folder, folder), 0)
         self.assertIn("=== test read", out.getvalue())
@@ -316,7 +317,7 @@ class Start(Base):
 
         self.github = lambda host, *args, **kw: {"headRefOid": HEAD, "baseRefName": "main", "files": []}
         out = io.StringIO()
-        with mock.patch.object(prwatch, "gh_text", return_value="main"), \
+        with ghfake.gh("gh_text", return_value="main"), \
                 mock.patch.object(checkread, "check_text", side_effect=text), contextlib.redirect_stdout(out):
             code = checkpass.start_info(self.config, API, 12, folder, folder)
         self.assertEqual(code, 0)
@@ -465,7 +466,7 @@ class Due(Base):
         own = self.read_by_a_pass(text=YOURS)          # its file; checks-start gives the reading
         self.github = lambda host, *args, **kw: {"headRefOid": HEAD, "baseRefName": "main", "files": []}
         given = mock.Mock(return_value=["=== test read"])
-        with mock.patch.object(prwatch, "gh_text", return_value="main"), \
+        with ghfake.gh("gh_text", return_value="main"), \
                 mock.patch.object(checkread, "check_text", given), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(checkpass.start_info(self.config, API, 12, own, own), 0)
         self.assertEqual(given.call_args.kwargs, {"mine": True}, "checks-start reads it as yours")
@@ -508,14 +509,14 @@ class Reads(unittest.TestCase):
         }
         log = "test\tRun tests\t2026-10-07T08:00:01.0Z [ERROR] ContainerLaunch Container startup failed\n" \
               "test\tRun tests\t2026-10-07T08:00:02.0Z BUILD FAILURE"
-        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])), \
-                mock.patch.object(prwatch, "gh_text", return_value=log):
+        with ghfake.gh("gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])), \
+                ghfake.gh("gh_text", return_value=log):
             said = "\n".join(checkread.check_text(API, check(), "main"))
         self.assertIn("attempts on this commit: 1 success, 2 failure", said)
         self.assertIn("workflow CI (ci.yml) · run 402246", said, "the name checks-runs takes")
         self.assertIn("a flaky check, not the PR. Say so; no code change.", said)
-        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])), \
-                mock.patch.object(prwatch, "gh_text", return_value=log):
+        with ghfake.gh("gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])), \
+                ghfake.gh("gh_text", return_value=log):
             yours = "\n".join(checkread.check_text(API, check(), "main", mine=True))
         self.assertIn("a flaky test, still yours to fix: name the fix", yours)
         self.assertNotIn("not the PR", yours, "your PR: never not the PR")
@@ -540,7 +541,7 @@ class Reads(unittest.TestCase):
             "repos/acme/api/actions/runs/405537/attempts/2": {"id": 405537, "run_attempt": 2, "status": "completed",
                                                               "conclusion": "failure"},
         }
-        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
+        with ghfake.gh("gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
             said = checkread.main_runs(API, 7, "main")
         self.assertEqual(said, ["  run 405537 · 2026-10-08 · 4055370 · attempt 1 failure, attempt 2 failure, "
                                 "attempt 3 queued",
@@ -557,7 +558,7 @@ class Reads(unittest.TestCase):
         logs = {"--log-failed": "", "--log": whole}
         own = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, own, True)
-        with mock.patch.object(prwatch, "gh_text", side_effect=lambda host, *args, **kw: logs[args[-1]]) as gh:
+        with ghfake.gh("gh_text", side_effect=lambda host, *args, **kw: logs[args[-1]]) as gh:
             said = checkread.READS["checks-log"](API, ["405400", "--whole"], own)
         path = os.path.join(own, "logs", "run-405400.log")
         self.assertEqual(said, f"run 405400 has no failed log: its whole log (2 lines) is in {path}: Read and grep it "
@@ -566,7 +567,7 @@ class Reads(unittest.TestCase):
             self.assertIn("checkout_p99_ms=850", saved.read())
         self.assertEqual([call.args[-1] for call in gh.call_args_list], ["--log-failed", "--log"],
                          "its failed log first: a red run's stays its failed log")
-        with mock.patch.object(prwatch, "gh_text", side_effect=lambda host, *args, **kw: logs[args[-1]]):
+        with ghfake.gh("gh_text", side_effect=lambda host, *args, **kw: logs[args[-1]]):
             short = checkread.READS["checks-log"](API, ["405400"], own)
         self.assertTrue(short.startswith("--- run 405400 has no failed log: its whole log, short\n"), short)
         self.assertIn("checkout_p99_ms=850", short)
@@ -578,14 +579,14 @@ class Reads(unittest.TestCase):
               "test\tRun tests\t2026-10-08T08:00:02.0Z [ERROR] p99 3766 ms over 2000"
         own = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, own, True)
-        with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
+        with ghfake.gh("gh_text", return_value=log) as gh:
             said = checkread.READS["checks-log"](API, ["405537", "--attempt", "2", "--whole"], own)
         path = os.path.join(own, "logs", "run-405537-attempt-2.log")
         self.assertEqual(said, f"run 405537 attempt 2's whole failed log (2 lines) is in {path}: Read and grep it "
                                "there.")
         self.assertEqual(gh.call_args.args, ("github.com", "run", "view", "405537", "-R", "acme/api", "--attempt",
                                              "2", "--log-failed"))
-        with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
+        with ghfake.gh("gh_text", return_value=log) as gh:
             short = checkread.READS["checks-log"](API, ["405537", "--attempt", "1"], own)
         self.assertIn("checkout_p99_ms=3766", short)
         self.assertIn("--attempt", gh.call_args.args)
@@ -601,7 +602,7 @@ class Reads(unittest.TestCase):
                                                                          {"name": "lint", "conclusion": "failure"}]},
         }
         run = {"id": 402246, "workflow_id": 7, "event": "pull_request", "head_sha": HEAD}
-        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
+        with ghfake.gh("gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
             self.assertEqual(checkread.same_commit(API, run, "test"), [(2, "success")])
         self.assertNotIn("repos/acme/api/actions/runs/1/jobs?per_page=100", [call.args[-1] for call in gh.call_args_list],
                          "a push run tests the branch alone: not read")
@@ -614,14 +615,14 @@ class Reads(unittest.TestCase):
               "test\tRun tests\t2026-10-08T08:00:09.0Z [ERROR] OrderNfrTest.p95 took 2.4 s"
         own = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, own, True)
-        with mock.patch.object(prwatch, "gh_text", return_value=log) as gh:
+        with ghfake.gh("gh_text", return_value=log) as gh:
             said = checkread.READS["checks-log"](API, ["405552", "--whole"], own)
         path = os.path.join(own, "logs", "run-405552.log")
         self.assertEqual(said, f"run 405552's whole failed log (2 lines) is in {path}: Read and grep it there.")
         with open(path, encoding="utf-8") as saved:
             self.assertEqual(saved.read(), log + "\n", "the whole log as gh prints it: its time stamps too")
         self.assertEqual(gh.call_args.args, ("github.com", "run", "view", "405552", "-R", "acme/api", "--log-failed"))
-        with mock.patch.object(prwatch, "gh_text", return_value=log):
+        with ghfake.gh("gh_text", return_value=log):
             short = checkread.READS["checks-log"](API, ["405553"], own)
         self.assertIn("--- its error lines (2 of 2)", short)
         self.assertNotIn("2026-10-08T08:00:09", short, "the short view drops the time stamps")
@@ -636,7 +637,7 @@ class Reads(unittest.TestCase):
             {"id": 405001, "created_at": "2026-10-06T09:00:00Z", "head_branch": "feature/x", "event": "pull_request",
              "head_sha": "1234567bb", "conclusion": "success", "run_attempt": 2}]},
                    "repos/acme/api/actions/runs/405001/attempts/1": {"id": 405001, "conclusion": "failure"}}
-        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])):
+        with ghfake.gh("gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])):
             said = checkread.READS["checks-runs"](API, ["code-quality.yml"], "/s/own")
         self.assertEqual(said.splitlines(), [
             "code-quality.yml: its last 2 runs on every branch, newest first",
@@ -663,7 +664,7 @@ class Reads(unittest.TestCase):
                 {"annotation_level": "failure", "path": "src/Order.java", "start_line": 42,
                  "message": "Line is longer than 120 characters"}],
         }
-        with mock.patch.object(prwatch, "gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
+        with ghfake.gh("gh", side_effect=lambda host, *args, **kw: answers.get(args[-1])) as gh:
             said = checkread.READS["checks-summary"](API, ["405077"], "/s/own")
         self.assertEqual(said.splitlines(), [
             "workflow Code Quality (code-quality.yml)",

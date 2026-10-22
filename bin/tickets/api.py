@@ -438,3 +438,8 @@ def register(host: Host) -> None:
     host.on("check", lambda config, state_dir, at: read.at_check(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: branches.fresh(host, config, state_dir))
     host.on("check", lambda config, state_dir, at: prkeep.merged(state_dir))
+
+# ---------- the modules moved in whole (core/moved.py): `from tickets.api import ticketauto` ----------
+from core import moved  # noqa: E402
+MODULES = ("ticketauto", "ticketprompt")
+__getattr__ = moved.reach(__name__, MODULES)

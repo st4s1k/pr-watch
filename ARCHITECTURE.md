@@ -16,12 +16,12 @@ is tested alone on a test kit, in seconds. Three layers, calls go down only. The
          ---------------- features ---------------
    errors · merged · teamcomments · automerge · mainred · thread · settle · fixpush · failingchecks · health
              · myprs · tickets · guard · rebase · updates · settings · reviews · waits · phone · refs · reviewask · handed
-             · checksteps · chat · (the rest)
+             · checksteps · chat · cards · devsession · skills · activity · terminal · (the rest)
                            |
          ----------------- core -------------------
    clock · commands · files · runlocks · log · github · callnames · ghreads · git · jira · installed · reviewbody · words
      · sidebyside · checkstate · reviewdecision · sessionfile · caller · tools · tmux · sessionenv · dockerenv · paneinput
-     · messenger · ownmodes · host · fakes
+     · messenger · ownmodes · moved · host · fakes
 ```
 
 | Layer | Where | May import |
@@ -63,6 +63,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `caller.py` | the Claude session that runs a pr-watch command, found by its process (`who`); Claude Code's session list comes in as an argument (`Sessions`: `bin/health/`'s api) | none: a test gives its own process table and session list |
 | `installed.py` | where this copy is: its folder (`REPO_DIR`), the app it sits in (`APP`), what no copy of it holds (`NOT_IN_COPY`) | none: plain values |
 | `home.py` | where the config file and the state folder are: `~/.pr-watch`, or the file `PR_WATCH_CONFIG` names (`override`); the one reader of that variable | none: a test sets `HOME` or `PR_WATCH_CONFIG` |
+| `moved.py` | a plugin's modules moved in whole, reached by name through its api (`reach`: the api's `__getattr__`) until the api narrows | none: plain modules |
 | `movehome.py` | where an install not yet moved kept its config and state (the loaded watcher's config, Application Support, the checkout's `config.json`); the only file that names them | none: a test gives its own home and a fake `launchctl` |
 | `host.py` | the hook points and the services a feature uses | `tests/kit.py` |
 | `fakes.py` | the stand-ins above | |
@@ -229,66 +230,52 @@ Next: the move-outs in "Where each file goes", below. Every step: no visible cha
 ## Where each file goes
 
 Each Python file at the top of `bin/` and `dashboard/` has a row: its part, and the move-out that takes it there.
-On 2026-10-13 they were 159 in `bin/` and 26 in `dashboard/`. A part is `bin/core/`, a plugin's folder, or the host. The host is the watcher,
-the server, the pages and the app shell: they stay at the top and only wire. The new folders are `bin/cards/` (wave 2
-makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `bin/refs/`, `bin/terminal/` and
-`bin/activity/`. A move-out takes its files' rows out. A new file goes into its plugin, or gets a row here.
-`tests/test_architecture.py` fails a file with no row, and a row with no file.
+On 2026-10-13 they were 159 in `bin/` and 26 in `dashboard/`; on 2026-10-23, after the move below, 163 and 25. A
+part is `bin/core/`, a plugin's folder, or the host. The host is the watcher, the server, the pages and the app shell:
+they stay at the top and only wire. A move-out takes its files' rows out. A new file goes into its plugin, or gets a
+row here. `tests/test_architecture.py` fails a file with no row, and a row with no file.
 
 | File | Part | Move-out |
 |---|---|---|
 | `bin/answerclock.py` | `bin/devsession/` | the dev session |
 | `bin/answers.py` | `bin/devsession/` | the dev session |
-| `bin/authors.py` | `bin/cards/` | wave 2 (cards) |
+| `bin/autoagain.py` | `bin/reviews/` | reviews, the rest |
 | `bin/autohandled.py` | `bin/reviews/` | reviews, the rest |
 | `bin/autotakes.py` | `bin/reviews/` | reviews, the rest |
 | `bin/background.py` | `bin/reviews/` | reviews into a plugin, part 2 |
-| `bin/branchholder.py` | `bin/devsession/` | the dev session |
-| `bin/buildcommands.py` | `bin/guard/` | the guard, the rest |
-| `bin/buildprocs.py` | `bin/guard/` | the guard, the rest |
 | `bin/buildwait.py` | `bin/guard/` | the guard, the rest |
 | `bin/busyfront.py` | `bin/reviews/` | reviews, the rest |
 | `bin/cardread.py` | `bin/cards/` | wave 2 (cards) |
-| `bin/channelsgone.py` | `bin/skills/` | skills, the rest |
 | `bin/chatctl.py` | the host | none: it stays (the top of `bin/chat/`'s command) |
 | `bin/chatstart.py` | the host | none: it stays (the top of `bin/chat/`: what its session does outside) |
 | `bin/chatuses.py` | the host | none: it stays (the list of the chat's uses and their specs) |
 | `bin/checkpass.py` | `bin/failingchecks/` | failing checks, the rest |
-| `bin/checkread.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/checktell.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/claims.py` | `bin/devsession/` | the dev session |
-| `bin/claimwait.py` | `bin/devsession/` | the dev session |
 | `bin/claudeupdate.py` | `bin/devsession/` | the dev session |
 | `bin/clonetidy.py` | `bin/reviews/` | reviews, the rest |
 | `bin/closedpr.py` | `bin/devsession/` | the dev session |
 | `bin/codeswap.py` | the host | none: it stays |
-| `bin/commentfooter.py` | `bin/reviews/` | reviews, the rest |
 | `bin/commentreport.py` | `bin/teamcomments/` | team comments, the rest |
 | `bin/devcheckouts.py` | `bin/devsession/` | the dev session |
 | `bin/devend.py` | `bin/devsession/` | the dev session |
 | `bin/devhands.py` | `bin/devsession/` | the dev session |
 | `bin/devintro.py` | `bin/devsession/` | the dev session |
-| `bin/devsession.py` | `bin/devsession/` | the dev session |
 | `bin/devstart.py` | `bin/devsession/` | the dev session |
 | `bin/devtell.py` | `bin/devsession/` | the dev session |
-| `bin/difflines.py` | `bin/myprs/` | wave 2 (My PRs) |
+| `bin/duringpass.py` | `bin/reviews/` | reviews, the rest |
 | `bin/errorsctl.py` | the host | none: it stays |
 | `bin/eventnews.py` | the host | wave 3 (the watcher) |
 | `bin/extras.py` | `bin/skills/` | skills, the rest |
-| `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
-| `bin/fixhold.py` | `bin/devsession/` | the dev session |
 | `bin/fixmove.py` | `bin/devsession/` | the dev session |
 | `bin/fixplace.py` | `bin/thread/` | the threads, the rest |
 | `bin/fixsession.py` | `bin/devsession/` | the dev session |
 | `bin/fixtools.py` | `bin/guard/` | the guard, the rest |
 | `bin/follow.py` | the host | wave 3 (the watcher) |
-| `bin/fullreview.py` | `bin/reviews/` | reviews, the rest |
-| `bin/ghbrowser.py` | `bin/guard/` | the guard, the rest |
 | `bin/handchange.py` | `bin/handed/` | handed changes, the rest |
 | `bin/handgrants.py` | `bin/handed/` | handed changes, the rest |
 | `bin/heldmine.py` | `bin/planusage/` | plan usage, the rest |
-| `bin/interdiff.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/jobfiles.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/jobwait.py` | the host | none: its command line stays, an older install runs it by its path |
 | `bin/limitsaid.py` | `bin/reviews/` | reviews, the rest |
@@ -297,7 +284,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/macwait.py` | `bin/guard/` | the guard, the rest |
 | `bin/mergefacts.py` | `bin/automerge/` | Merge, the rest |
 | `bin/minechecks.py` | `bin/cards/` | cards, the rest |
-| `bin/minecommits.py` | `bin/cards/` | cards, the rest |
 | `bin/mineevent.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/minereview.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/minesteps.py` | `bin/myprs/` | My PRs, the rest |
@@ -305,8 +291,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/needsyou.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/netpasses.py` | `bin/netpause/` | the network pause, the rest |
 | `bin/newerreview.py` | `bin/reviews/` | reviews, the rest |
-| `bin/nowhook.py` | `bin/devsession/` | the dev session |
-| `bin/nowlines.py` | `bin/devsession/` | the dev session |
+| `bin/nowhook.py` | the host | none: it stays (the old path of `bin/devsession/nowhook.py`: the Stop hook in the launch settings of sessions started before the move) |
 | `bin/openlist.py` | `bin/thread/` | the threads, the rest |
 | `bin/ownerclash.py` | `bin/tickets/` | the ticket state machine, step 1: its owner rules |
 | `bin/owners.py` | `bin/myprs/` | My PRs, the rest |
@@ -315,7 +300,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/passfound.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/passnotes.py` | `bin/reviews/` | reviews, the rest |
 | `bin/passstop.py` | `bin/reviews/` | reviews, the rest |
-| `bin/passverdict.py` | `bin/reviews/` | reviews, the rest |
 | `bin/pausedstart.py` | `bin/netpause/` | the network pause, the rest |
 | `bin/pausepass.py` | `bin/reviews/` | reviews, the rest |
 | `bin/phonectl.py` | the host | none: it stays |
@@ -342,17 +326,13 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/reporead.py` | the host | wave 3 (the watcher) |
 | `bin/reporttell.py` | `bin/devsession/` | the dev session |
 | `bin/resolvedby.py` | `bin/reviews/` | reviews, the rest |
-| `bin/review-plan.py` | `bin/reviews/` | reviews, the rest |
+| `bin/review-plan.py` | the host | none: its command line stays (review sessions run it by its path; the work is `bin/reviews/lockqa.py`) |
 | `bin/review-status.py` | `bin/reviews/` | reviews into a plugin, part 2 |
-| `bin/reviewmarks.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewowes.py` | `bin/thread/` | the threads, the rest |
-| `bin/reviewqueues.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewsave.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewstop.py` | the host | none: it stays |
-| `bin/reviewthreads.py` | `bin/reviews/` | reviews, the rest |
 | `bin/reviewtools.py` | `bin/guard/` | the guard, the rest |
 | `bin/rogue.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
-| `bin/scanreport.py` | `bin/failingchecks/` | failing checks, the rest |
 | `bin/selfcarry.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfmark.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selfnews.py` | `bin/myprs/` | My PRs, the rest |
@@ -362,23 +342,17 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/selfstart.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/selfticket.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/selftools.py` | `bin/myprs/` | wave 2 (My PRs) |
-| `bin/sessiondoing.py` | `bin/devsession/` | the dev session |
 | `bin/sessionend.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |
 | `bin/sessiongrants.py` | `bin/devsession/` | the dev session |
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
 | `bin/sessionlive.py` | `bin/devsession/` | the dev session |
-| `bin/sessionlog.py` | `bin/activity/` | Activity, Logs and Sessions |
 | `bin/sessionnow.py` | `bin/devsession/` | the dev session |
 | `bin/settlefinding.py` | `bin/settle/` | settle, the rest |
 | `bin/setup.py` | the host | none: it stays |
 | `bin/shortpass.py` | the host | its failing-check kind with failing checks, the rest; its old names with reviews into a plugin, part 2 |
 | `bin/shorttop.py` | the host | none: it stays |
-| `bin/skillauthor.py` | `bin/skills/` | skills, the rest |
 | `bin/skillclash.py` | `bin/skills/` | skills, the rest |
-| `bin/skillfiles.py` | `bin/skills/` | skills, the rest |
-| `bin/skillold.py` | `bin/skills/` | skills, the rest |
-| `bin/skillsteps.py` | `bin/skills/` | skills, the rest |
 | `bin/skillsync.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltaken.py` | `bin/skills/` | skills, the rest |
 | `bin/skilltalk.py` | `bin/skills/` | skills, the rest |
@@ -396,7 +370,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/takeover.py` | `bin/devsession/` | the dev session |
 | `bin/teamcarry.py` | `bin/teamcomments/` | team comments, the rest |
 | `bin/tellcard.py` | `bin/devsession/` | the dev session |
-| `bin/terminal.py` | `bin/terminal/` | the terminal |
 | `bin/threadcarry.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadhint.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadread.py` | `bin/thread/` | the threads, the rest |
@@ -404,8 +377,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/threadreview.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadsays.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadsender.py` | `bin/thread/` | the threads, the rest |
-| `bin/ticketauto.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketboard.py` | `bin/skills/` | skills, the rest |
 | `bin/ticketchatmirror.py` | the host | none: it stays (puts what a ticket's session says in its chat: `bin/ticketchat/`) |
 | `bin/ticketclaim.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketctl.py` | `bin/tickets/` | tickets, the rest |
@@ -413,10 +384,8 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/ticketfacts.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketflow.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketgoon.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketkey.py` | `bin/cards/` | wave 2 (cards) |
 | `bin/ticketlabels.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketmine.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketprompt.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketnames.py` | `bin/devsession/` | the dev session |
 | `bin/ticketneededctl.py` | `bin/newticket/` | New ticket, the rest |
 | `bin/ticketread.py` | `bin/tickets/` | tickets, the rest |
@@ -425,7 +394,6 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/ticketsession.py` | `bin/devsession/` | the dev session |
 | `bin/ticketstart.py` | `bin/tickets/` | tickets, the rest |
 | `bin/tiekey.py` | `bin/devsession/` | the dev session |
-| `bin/triagenote.py` | `bin/reviews/` | reviews, the rest |
 | `bin/update.py` | the host | none: it stays |
 | `bin/updaterestart.py` | the host | none: it stays |
 | `bin/updatestep.py` | `bin/updates/` | wave 3 (the watcher) |
@@ -437,18 +405,15 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `dashboard/checkrerun.py` | `bin/failingchecks/` | failing checks, the rest |
 | `dashboard/configundo.py` | `bin/settings/` | settings, the rest |
 | `dashboard/fontfiles.py` | the host | none: it stays |
-| `dashboard/intervals.py` | `bin/settings/` | settings, the rest |
 | `dashboard/logread.py` | `bin/activity/` | Activity, Logs and Sessions |
 | `dashboard/looks.py` | the host | none: it stays |
 | `dashboard/mine.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `dashboard/minethread.py` | `bin/thread/` | the threads, the rest |
-| `dashboard/modelweek.py` | `bin/activity/` | Activity, Logs and Sessions |
 | `dashboard/mytickets.py` | `bin/tickets/` | tickets, the rest |
 | `dashboard/newcode.py` | the host | none: it stays |
 | `dashboard/newticketroutes.py` | the host | none: it stays (wires `bin/newticket/`'s addresses) |
 | `dashboard/pages.py` | the host | none: it stays |
 | `dashboard/recency.py` | `bin/cards/` | cards, the rest |
-| `dashboard/replytext.py` | `bin/thread/` | the threads, the rest |
 | `dashboard/reviewpress.py` | `bin/reviews/` | reviews, the rest |
 | `dashboard/server.py` | the host | wave 3 (the server's routes) |
 | `dashboard/sessionsheet.py` | `bin/activity/` | Activity, Logs and Sessions |
@@ -463,20 +428,17 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 
 ### The move-outs left to do
 
-Each is a queue item: "Move-out: " and the name in the table. Its size, and what it waits for (its "Pinned: after"):
+The move of 2026-10-23 took in, in one go, every loose file whose imports let it: into `bin/activity/`, `bin/cards/`,
+`bin/devsession/`, `bin/skills/` and `bin/terminal/` (new) and into `bin/failingchecks/`, `bin/guard/`, `bin/myprs/`,
+`bin/reviews/`, `bin/settings/`, `bin/thread/` and `bin/tickets/`. A script moved them with git and rewrote every
+import and path; each plugin's `api.py` names them (`bin/core/moved.py`) until it narrows to the few names they give.
+The rows above are the files left, each for one of two reasons:
 
-- reviews into a plugin, part 2 (L), queued: built in 5 parts, parts 1 (Claude in core), 2 (Save and Claude Code's
-  defaults), 3 (the sessions' files) and 4 (the queue and the starts) built.
-- wave 2 (My PRs and cards) and wave 3 (the watcher, the server's routes, the pages), both L, queued.
-- rebase, the rest (S).
-- After reviews part 2: reviews, the rest (XL, 2 parts); then the network pause, the rest (S).
-- After reviews part 2 too: the guard, the rest (M); skills, the rest (M); settings, the rest (S); Activity, Logs and
-  Sessions (M).
-- After wave 2: My PRs, the rest (M), then Merge, the rest (S); cards, the rest (S); the dev session (XL, 3 parts).
-- After the dev session: the threads, the rest (L, 2 parts); then settle, the rest (S) and team comments, the rest
-  (S).
-- After the dev session too: Auto-push, the rest (M); failing checks, the rest (M); waits, the rest (S).
-- After the dev session too: tickets, the rest (L); then the terminal (M).
+- it takes what only the app's host has from `bin/prwatch.py` (`report`, `recovered`, `load`, `HOST`) or a function of
+  prwatch's own: its move-out passes the host in (a function that needs it takes it first), or first moves that
+  function into core or its plugin (as `session_repo` went to `core/git.py`);
+- it imports a module bound for another plugin that imports its own plugin back (the knot below): its move-out turns
+  one of the two imports into a hook point.
 
 Core imports only core. Where a file bound for core read a plugin (`messenger.py` read `bin/health/`'s session
 list), its move-out passes that in as an argument, as `core/caller.py` and `core/messenger.py` take it.

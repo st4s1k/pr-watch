@@ -28,7 +28,7 @@ Every part of today's channel box and the channel words elsewhere on the card, a
 - The channel box goes: its title ("Channel platform-358 open · joined by review"), the sides line ("review: idle ·
   platform: busy"), the join line (`/open-channel join …`) with its Copy, and Close.
 - The telling stays, as one line where the box was: "Telling <session> (busy) · told 22:32 · Stop telling", with the
-  session pick as today (bin/devsession.py, bin/devtell.py): it is already session to session.
+  session pick as today (bin/devsession/devsession.py, bin/devtell.py): it is already session to session.
 - "pr-watch → <repo>: no answer from review since 22:27 …" goes: the review is no side any more. When your session's
   reply waits for the review's answer, that finding's own thread says "waiting for the review's answer since 22:27"
   (and "the review's session runs but did not answer (busy): Open terminal shows it" when that is why).

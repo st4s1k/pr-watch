@@ -1,5 +1,5 @@
 """The skill edits PR Watch took in, and a clash settled with the session that made it (bin/skilltaken.py,
-bin/skillclash.py, bin/skilltalk.py, bin/skillauthor.py, through bin/skillsync.py). A folder stands in for the release
+bin/skillclash.py, bin/skilltalk.py, bin/skills/skillauthor.py, through bin/skillsync.py). A folder stands in for the release
 (prwatch.REPO_DIR), another for HOME (~/.claude: the skills' links and Claude Code's logs of its sessions). The Errors
 panel, the notifications and the messenger are recorded here: nothing is shown or sent."""
 import glob
@@ -19,7 +19,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 import prwatch  # noqa: E402
-import skillauthor  # noqa: E402
+from skills import skillauthor  # noqa: E402
 import skillclash  # noqa: E402
 import skillsync  # noqa: E402
 import skilltaken  # noqa: E402

@@ -1,5 +1,5 @@
 """Review and dev sessions follow one protocol (bin/core/caller.py, bin/claims.py, bin/answers.py, bin/answerclock.py,
-bin/owners.py, bin/checktell.py, bin/claimwait.py, bin/teamcomments/ told.waiting()): a session claims its PR, every
+bin/owners.py, bin/checktell.py, bin/devsession/claimwait.py, bin/teamcomments/ told.waiting()): a session claims its PR, every
 message gets an answer or turns red, and every open item has an owner. The maintainer (2026-10-08): "I see yellow and
 red, and I don't see anybody fixing it", "I don't see a robust communication protocol between review and dev
 sessions", then "ok" to the mockup mockups/session-protocol (4 states, 10 min nudge, 20 min red). No sandbox:
@@ -23,7 +23,7 @@ from myprs import api as myprs  # noqa: E402
 import checkpass  # noqa: E402
 import checktell  # noqa: E402
 import claims  # noqa: E402
-import claimwait  # noqa: E402
+from devsession import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
 from core import caller, messenger  # noqa: E402

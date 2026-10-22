@@ -31,7 +31,7 @@ import cardread  # noqa: E402
 import commentreport  # noqa: E402
 import devhands  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs import findingwords  # noqa: E402
 import fixplace  # noqa: E402
 import handchange  # noqa: E402
 import localreview  # noqa: E402

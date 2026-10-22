@@ -1,5 +1,5 @@
 """Auto-fix's worktree for a PR when another worktree of PR Watch's clone still has the PR's branch checked out
-(bin/branchholder.py, called by devhands.Hands.worktree). Real git in temporary folders, no network: a clean worktree
+(bin/devsession/branchholder.py, called by devhands.Hands.worktree). Real git in temporary folders, no network: a clean worktree
 of a session under checkouts/.dev/ is stepped off the branch; your own checkout or a dirty worktree is left as it is
 and the refusal names who must step off."""
 import os

@@ -20,7 +20,7 @@ from myprs import api as myprs  # noqa: E402
 from myprs import ready  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
-import difflines  # noqa: E402
+from myprs import difflines  # noqa: E402
 import localreview  # noqa: E402
 import mineevent  # noqa: E402
 import prwatch  # noqa: E402

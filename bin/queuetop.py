@@ -8,7 +8,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import fullreview  # noqa: E402
+from reviews.api import fullreview  # noqa: E402
 import minereview  # noqa: E402
 import preparing  # noqa: E402
 import prwatch  # noqa: E402
@@ -291,7 +291,7 @@ def take_off_lock(config, repo, number, why):
 
 
 def queue_of(entry):
-    import reviewqueues
+    from reviews.api import reviewqueues
     return reviewqueues.queue_of(entry)
 
 

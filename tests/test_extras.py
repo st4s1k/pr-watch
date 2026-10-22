@@ -134,11 +134,11 @@ class SkillSync(unittest.TestCase):
 
 
 class Board(unittest.TestCase):
-    """bin/ticketboard.py: the ticket board is a Claude Code plugin from the marketplace in the repo's root. A fake
+    """bin/skills/ticketboard.py: the ticket board is a Claude Code plugin from the marketplace in the repo's root. A fake
     `claude` records its arguments; the real one is never run."""
 
     def setUp(self):
-        import ticketboard
+        from skills import ticketboard
         self.board = ticketboard
         self.root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.root)

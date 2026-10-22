@@ -10,7 +10,7 @@ import subprocess
 
 SHIPPED = ("bin", "dashboard", "launchd", "skills", "docs", "rust", "app", "install.sh", "uninstall.sh",
            "config.example.json", "README.md", "ARCHITECTURE.md")
-TABLES = ("bin/buildcommands.py", "bin/buildprocs.py", "bin/ticketkey.py",   # ticketkey: words that are no ticket
+TABLES = ("bin/guard/buildcommands.py", "bin/guard/buildprocs.py", "bin/cards/ticketkey.py",   # ticketkey: words that are no ticket
           "rust/prw/src/libfile/caches.rs")
 SKIPPED = ("dashboard/vendor/", "skills/writing-std/references/")
 JVM = r"\b(?:java|kotlin|groovy|maven|mvnw?|gradlew?|surefire|junit|kafka)\b|\.(?:java|kt)\b|\bpom\.xml\b"

@@ -656,7 +656,7 @@ class PassCommands(unittest.TestCase):
         self.assertIn("released api PR 215", stopped.stdout)
 
     def test_start_pass_full_is_review_now_s_full_review_at_a_head_reviewed(self):
-        """Item: Review now runs a full review, also at a head reviewed with nothing new since (bin/fullreview.py):
+        """Item: Review now runs a full review, also at a head reviewed with nothing new since (bin/reviews/fullreview.py):
         start-pass --full says so in place of since:, and keeps the rules for the earlier comments."""
         os.makedirs(os.path.join(self.box.state, "review"), exist_ok=True)
         with open(os.path.join(self.box.state, "review", "api.json"), "w") as out:
@@ -5540,10 +5540,10 @@ class ThreadWithTheReview(unittest.TestCase):
 
 
 class SessionExport(unittest.TestCase):
-    """Export: a review session's Claude Code log as Markdown, in code (bin/sessionlog.py). No sandbox."""
+    """Export: a review session's Claude Code log as Markdown, in code (bin/activity/sessionlog.py). No sandbox."""
 
     def test_a_sample_log_becomes_the_expected_markdown(self):
-        import sessionlog
+        from activity import sessionlog
         lines = [
             {"type": "user", "timestamp": "2026-09-25T10:00:00Z", "message": {"role": "user", "content": "Review PR 7"}},
             {"type": "assistant", "timestamp": "2026-09-25T10:00:05Z", "message": {"role": "assistant", "content": [
@@ -5561,7 +5561,7 @@ class SessionExport(unittest.TestCase):
         path = os.path.join(self.tmp(), "s.jsonl")
         with open(path, "w") as out:
             out.write("\n".join(json.dumps(line) for line in lines) + "\nnot json\n")
-        with mock.patch.object(sessionlog.prwatch, "when", lambda at, now=None: at[11:16]):
+        with mock.patch.object(sessionlog.clock, "when", lambda at, now=None: at[11:16]):
             text = sessionlog.markdown(path, "Review session: api #7", [("PR", "https://x/7"), ("Reviewed head", "1a2b3c4"),
                                                                         ("Empty", "")])
         self.assertEqual(text, "\n".join([

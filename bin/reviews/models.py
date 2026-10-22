@@ -197,7 +197,7 @@ def kind_of(short: Optional[str], private_kind: Optional[str], earlier: Any, pre
     a review); your private review's (private_kind: selfrecheck.kind(), None for someone else's PR); else a review of
     someone else's PR, a recheck when a pass of this Mac read it to its end before (earlier: its latest, latest(); one
     stopped at its time limit has no end: its retry is a full review still) and you did not ask for a full one
-    (pressed: Review now, bin/fullreview.py pressed()), else a full review."""
+    (pressed: Review now, bin/reviews/fullreview.py pressed()), else a full review."""
     if short:                                          # a short pass: its kind is its row
         return short
     if private_kind:

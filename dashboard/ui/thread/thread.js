@@ -1,5 +1,5 @@
 // ---------- Thread: the replies on a finding, under it on its My PRs card ----------
-// Per reply "<who> · <time> · " and its text as written (dashboard/replytext.py): its lines, its lists, its code as
+// Per reply "<who> · <time> · " and its text as written (bin/thread/replytext.py): its lines, its lists, its code as
 // code blocks, a diff as one line "staged diff · 2 files, +6 −0 · Show"; one past 6 lines folds with Show all
 // (foldUi). Newest last; past 3 the older ones fold behind words: "2 earlier replies". A finding whose last word is
 // your session's question says "waiting for the review's answer since 22:27", and why once late

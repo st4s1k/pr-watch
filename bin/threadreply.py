@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 from core import caller  # noqa: E402
 import closedpr  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs.api import findingwords  # noqa: E402
 import fixplace  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402

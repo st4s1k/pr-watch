@@ -66,7 +66,7 @@ def sample(sessions: MutableMapping[str, Any], windows: Callable[[], Optional[Ma
 
 
 def per_review(config: Mapping[str, Any], kinds: Collection[str]) -> Optional[Dict[str, int]]:
-    """{"mb": the average peak of the last LAST passes of these kinds (a queue's: bin/reviewqueues.py KINDS) that
+    """{"mb": the average peak of the last LAST passes of these kinds (a queue's: bin/reviews/reviewqueues.py KINDS) that
     ended with one, "reviews": how many}, or None with fewer than LEAST. A pass counts once: a session reopened later
     has its pass's id."""
     passes = history.each_once(row for row in history.book(config) if row.get("kind") in kinds)

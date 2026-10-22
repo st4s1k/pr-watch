@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 from myprs import api as myprs  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs import findingwords  # noqa: E402
 import mine  # noqa: E402
 import prwatch  # noqa: E402
 import selfmark  # noqa: E402

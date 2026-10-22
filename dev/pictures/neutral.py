@@ -89,7 +89,7 @@ def configured(path=CONFIG):
 
 def people(data):
     """authors.json's logins, each with its display name (None when it has none), a login once in any case:
-    {"names": {"<host>/<login>": {"name"}}, "prs": [["<repo>#<n>", login]]} (bin/authors.py)."""
+    {"names": {"<host>/<login>": {"name"}}, "prs": [["<repo>#<n>", login]]} (bin/cards/authors.py)."""
     found, seen = {}, set()
 
     def add(login, name):

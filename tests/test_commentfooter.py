@@ -1,11 +1,11 @@
-"""bin/commentfooter.py: the last line of a review comment shows only where the pass may approve."""
+"""bin/reviews/commentfooter.py: the last line of a review comment shows only where the pass may approve."""
 import os
 import sys
 import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import commentfooter  # noqa: E402
+from reviews import commentfooter  # noqa: E402
 
 
 def fails():

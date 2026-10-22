@@ -33,7 +33,7 @@ and keeps the fixes staged, each PR's own kept for when it is on again.
 | `on`, `put` | the PR's Auto-push (on unless turned off), and its switch set with a settings.log line |
 | `offered` | your session is told the push of one work read once (two turns at once tell it once) |
 | `offer`, `replies`, `READY` | the words to your session (push, the switch as your yes; post the replies), the card's line while it pushes |
-| `ONE_COMMIT`, `THREADS` | how a fix is pushed (into the PR's one commit), and what your session does with the threads after the push: every message about a push or a teammate's comment says them (`bin/findingwords.py`, `bin/devtell.py`) |
+| `ONE_COMMIT`, `THREADS` | how a fix is pushed (into the PR's one commit), and what your session does with the threads after the push: every message about a push or a teammate's comment says them (`bin/myprs/findingwords.py`, `bin/devtell.py`) |
 | `pushed`, `held`, `shown` | the card's line: the push seen at the PR's head, or why your session was not told |
 
 ## The file it owns

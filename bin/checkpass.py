@@ -14,7 +14,7 @@ reviewed: no event either). Another's draft is not looked at. Its first look at 
 The pass (a session with pr-watch's commands, `gh run view <run> --log-failed`, the PR's base, head and checks by
 `gh pr view` (PR_READ), Read, grep, rg, find, git's reads in its folder (bin/guard/gitreads.py), in pr-watch's own clone at
 the PR's head, never your folder; its launch refuses what denied_tools() names): `watch-prs.py checks-start` prints per
-check what bin/checkread.py reads, and checks-log (--whole: into a file of its own folder), checks-runs and
+check what bin/failingchecks/checkread.py reads, and checks-log (--whole: into a file of its own folder), checks-runs and
 checks-summary read more on its asking; the session writes per check a verdict line and the details into one file;
 `checks-end` keeps them and prints the section as it now reads on GitHub (posted_text()): the session has no gh read of
 the PR's comments to check it.
@@ -32,14 +32,14 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import checkread  # noqa: E402
+from failingchecks.api import checkread  # noqa: E402
 import checktell  # noqa: E402
-import ghbrowser  # noqa: E402
+from guard.api import ghbrowser  # noqa: E402
 from guard import api as guard  # noqa: E402
 import passfolder  # noqa: E402
 import prwatch  # noqa: E402
 import shorttop  # noqa: E402
-import triagenote  # noqa: E402
+from reviews.api import triagenote  # noqa: E402
 from core import git  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -276,13 +276,13 @@ def allowed_tools(own, spelled, here):
 def denied_tools(spelled):
     """What it may never run, also after an allowed start: git's, grep's, rg's and find's options that run a command or
     write a file (bin/guard/searchreads.py), and gh's --web (-w), which opens a browser on the person's screen
-    (bin/ghbrowser.py)."""
+    (bin/guard/ghbrowser.py)."""
     return guard.git_reads_refused() + ghbrowser.denied() + guard.searches_refused()
 
 
 def command(config, action, args, repo, number, session, own):
     """Its commands, as bin/shortpasses/ runs them: checks-start prints what the session needs, a read what it read
-    (bin/checkread.py), checks-end keeps the verdicts and posts them. (exit code, what to print)."""
+    (bin/failingchecks/checkread.py), checks-end keeps the verdicts and posts them. (exit code, what to print)."""
     try:
         if action == "checks-start":
             os.makedirs(own, exist_ok=True)
@@ -298,7 +298,7 @@ def command(config, action, args, repo, number, session, own):
 
 def start_info(config, repo, number, own, folder):
     """checks-start: the PR's head checked out in the session's `folder` (pr-watch's own), then per check to read what
-    bin/checkread.py reads, printed. 0, or 3 when nothing is left to read."""
+    bin/failingchecks/checkread.py reads, printed. 0, or 3 when nothing is left to read."""
     kept = failingchecks.of(config["state_dir"], repo["name"], number)
     checks = unread(kept)
     if not checks:

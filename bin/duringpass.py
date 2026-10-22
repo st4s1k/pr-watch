@@ -9,7 +9,8 @@ import cardread  # noqa: E402
 import prwatch  # noqa: E402
 from resolvedby import resolved_since  # noqa: E402
 from reviews import api as passes  # noqa: E402
-from reviewthreads import my_threads, thread_marks  # noqa: E402
+from reviews.api import reviewthreads as _reviewthreads  # noqa: E402
+my_threads, thread_marks = _reviewthreads.my_threads, _reviewthreads.thread_marks
 
 
 def threads_at_start(repo, number):

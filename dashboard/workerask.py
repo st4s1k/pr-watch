@@ -9,7 +9,8 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
 import prwatch  # noqa: E402
-from reviewqueues import KINDS, WORKER  # noqa: E402
+from reviews.api import reviewqueues as _reviewqueues  # noqa: E402
+KINDS, WORKER = _reviewqueues.KINDS, _reviewqueues.WORKER
 from reviews import api as reviews  # noqa: E402
 
 ALWAYS_PAST = 4                                        # a raise to more workers than this always asks, with the cost

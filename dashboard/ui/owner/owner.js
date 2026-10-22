@@ -38,7 +38,7 @@ const ownerUi = (() => {
   const checkId = c => CHECK + c.name;                  // also the check's word under it (ui/ci/)
   const isCheck = id => id.startsWith(CHECK);
   const tellOf = pr => (pr.thread || {}).tell || {};
-  const candidates = t => (t.menu || []).filter(one => one.session && one.session !== t.session);   // the sessions an item may go to: yours in the repo's clones (bin/devsession.py switchable())
+  const candidates = t => (t.menu || []).filter(one => one.session && one.session !== t.session);   // the sessions an item may go to: yours in the repo's clones (bin/devsession/devsession.py switchable())
   const sessions = list => list.map(one => ({value: one.session, label: one.name}));
   const owned = (pr, ids, label) => `data-owner-pick="${esc(keyOf(pr))}" data-ids="${esc(ids.join(","))}" aria-label="${esc(label)}"`;
   const pick = (pr, ids, label) => {                    // a box of the candidates; none: nothing to pick

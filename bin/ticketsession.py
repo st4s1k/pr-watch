@@ -1,11 +1,11 @@
 #!/usr/bin/python3
 """One dev session per ticket and repo: every PR of a ticket in a repo tells the same Claude session, chosen once
 (bin/devtell.py tells it); a story with PRs in several repos has one session per repo (bin/tiekey.py). The PR's ticket
-is the story of the key it names (its review's, else its branch's or title's: bin/ticketkey.py; a subtask's story:
+is the story of the key it names (its review's, else its branch's or title's: bin/cards/ticketkey.py; a subtask's story:
 bin/ticketroot.py); a PR that names none is its own ticket ("<repo>#<PR>"). The ticket's sessions: yours that run on
 the PR's branch, on a branch of the ticket (a key in it whose story is the ticket), or whose name carries the ticket's
 key, its story's label (bin/ticketlabels.py) or the PR's own key; the most recent discussion first
-(bin/devsession.py). One named for another story is none of them. The first one seen, one in a clone of the PR's repo
+(bin/devsession/devsession.py). One named for another story is none of them. The first one seen, one in a clone of the PR's repo
 before the others, then one named for the ticket, becomes the ticket's session in that repo and keeps it, also on
 another branch, until you pick another (Change session on a card); another on the ticket gets nothing. The first choice
 after an update keeps the session the PR told before.
@@ -39,14 +39,14 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import devsession  # noqa: E402
+from devsession.api import devsession  # noqa: E402
 import devtell  # noqa: E402
 import fixsession  # noqa: E402
 import ticketnames  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-import ticketkey  # noqa: E402
+from cards.api import ticketkey  # noqa: E402
 import ticketroot  # noqa: E402
 import tiekey  # noqa: E402
 from core import files  # noqa: E402

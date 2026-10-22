@@ -57,9 +57,9 @@ from reviews import api as reviews  # noqa: E402
 import reviewsave  # noqa: E402
 from core import runlocks, tools  # noqa: E402
 import settings.api as settings_api  # noqa: E402
-from skillfiles import WHY as SKILL_WHY  # noqa: E402
-import skillsync  # noqa: E402
-import extras  # noqa: E402
+from skills.api import skillfiles as _skillfiles  # noqa: E402
+SKILL_WHY = _skillfiles.WHY
+import skillsync, extras  # noqa: E402,E401
 from updates import api as update  # noqa: E402  (its old name: the settings' lines that use it move out next)
 
 REPO_DIR = prwatch.REPO_DIR

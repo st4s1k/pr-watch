@@ -3,7 +3,7 @@
 A pass's status file says the step it is on: line 1 "<step number> <what is happening>", line 2, optional, what it
 waits for. <status>.skipped.json names the steps the pass skips from its start, each with why, in a few words and in
 full: {"2": {"short": "no ticket", "why": "no ticket named in the branch, title or description"}} (begin(), by
-start-pass: bin/ticketkey.py; a private review skips Lock, Comments and Verdict: PRIVATE). review-status.py makes the
+start-pass: bin/cards/ticketkey.py; a private review skips Lock, Comments and Verdict: PRIVATE). review-status.py makes the
 lock of them (lockbody.py: its line of words and its stepper, headline() and finished_head()), passcard.py the
 reviewing card (card_steps(), finished_card())."""
 from __future__ import annotations

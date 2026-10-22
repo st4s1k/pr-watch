@@ -12,10 +12,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 from myprs import api as myprs  # noqa: E402
 import background  # noqa: E402
 import checktell  # noqa: E402
-import claimwait  # noqa: E402
+from devsession.api import claimwait  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs.api import findingwords  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
@@ -201,7 +201,7 @@ def give(config, name, number, request):
 
 def start_now(config, name, number, request):
     """"Start a new one" and "Start a new fix session": Auto-fix starts the ticket's session at its next turn, without
-    the 10 min wait for a claim (bin/claimwait.py); only while nobody is on the ticket. One that ended is let go: its
+    the 10 min wait for a claim (bin/devsession/claimwait.py); only while nobody is on the ticket. One that ended is let go: its
     records go, and the new session takes up the PR's worktree, staged work and all."""
     review = selfreview.read(config, name, number)
     ticket = ticketsession.of_pr(config, name, number, review)

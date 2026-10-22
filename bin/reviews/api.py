@@ -155,3 +155,8 @@ claims_of, end_pass, repo_of, pass_ended, pass_begun = (passend.claims_of, passe
 # the sessions' turn: the time limit, a session that died, a window that closes, the refused steps, a recheck
 settle, settle_one, refused, recheck_ended = turn.settle, turn.settle_one, turn.refused, turn.recheck_ended
 ASK_MINUTES = turn.ASK_MINUTES
+
+# ---------- the modules moved in whole (core/moved.py): `from reviews.api import commentfooter` ----------
+from core import moved  # noqa: E402
+MODULES = ("commentfooter", "fullreview", "passverdict", "reviewmarks", "reviewqueues", "reviewthreads", "triagenote")
+__getattr__ = moved.reach(__name__, MODULES)

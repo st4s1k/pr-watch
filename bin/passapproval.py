@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 from core import reviewdecision  # noqa: E402
-import reviewmarks  # noqa: E402
+from reviews.api import reviewmarks  # noqa: E402
 
 ALREADY = "already approved at this head"
 BACK_HINT = "Your approval from before the review no longer counts: approve the PR again (the link)."

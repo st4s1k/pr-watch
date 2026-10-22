@@ -13,7 +13,7 @@ sys.path.insert(0, TESTS)
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 import test_ticketsession as ticket_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 import devintro  # noqa: E402
-import devsession  # noqa: E402
+from devsession import devsession  # noqa: E402
 import devtell  # noqa: E402
 import tellcard  # noqa: E402
 import ticketsession  # noqa: E402

@@ -53,14 +53,14 @@ read through the feature; patch `prwatch.settings_or_defaults` to reach `config(
 |---|---|---|
 | `register(host)` | the rules' check for the form as edited, on the routes point | `bin/prwatch.py` (`FEATURES`) |
 | `DEFAULTS`, `AUTO_DEFAULTS` | config.json's keys and automatic review's, each with its default | prwatch (kept), `bin/setup.py`, `bin/reviewsave.py`, `bin/background.py`, … |
-| `AT_ONCE_MOST`, `AT_ONCE_QUEUES` | the most passes at once per queue, and the queues | prwatch (kept): `bin/busyfront.py`, `bin/reviewqueues.py`, `dashboard/server.py` |
+| `AT_ONCE_MOST`, `AT_ONCE_QUEUES` | the most passes at once per queue, and the queues | prwatch (kept): `bin/busyfront.py`, `bin/reviews/reviewqueues.py`, `dashboard/server.py` |
 | `config_path()`, `read_raw()`, `SETUP_HINT` | where config.json is, config.json as saved, what to do when there is none | prwatch (kept): `bin/setup.py`, `dashboard/server.py`, `dashboard/configundo.py`, … |
 | `load(host, allow_missing)`, `last_good(host)`, `settings_or_defaults(host)` | the config filled in; the version before the last save while config.json does not read; the one or the other | the host's `config()`; prwatch (kept): nearly every part of the top |
 | `config_broken(host)` | what keeps config.json from being read, in one line, or None | prwatch (kept): `bin/setup.py`, `dashboard/server.py`, `dashboard/settingsread.py`, … |
 | `expand(host, raw)`, `repo_entry(config, entry)` | a raw config filled in; one repo's entry filled in | prwatch (kept): `bin/minereview.py`, … |
 | `reread(host, config, repo)` | the switches read again during a check, the rest as the check began | prwatch (kept): `bin/pr-watchd.py`, `bin/background.py`, …; `bin/shortpasses/` |
 | `HOURS_RULE`, `hhmm`, `hours_of`, `hours_on`, `hours_moved` | the working hours as saved, and the rule of a time of day | prwatch (kept): `dashboard/server.py`, `dashboard/settingsread.py`, prwatch's hours |
-| `FIELDS`, `broken(key, value)` | the rules of the settings' own fields; the rule a value breaks | `bin/setup.py` (`RULES`), `dashboard/intervals.py`, `dashboard/server.py` (presets) |
+| `FIELDS`, `broken(key, value)` | the rules of the settings' own fields; the rule a value breaks | `bin/setup.py` (`RULES`), `bin/settings/intervals.py`, `dashboard/server.py` (presets) |
 | `SaveParts`, `validate(host, parts, raw, remote)` | Save's check of every field: the errors by field, and the config as Save writes it | `bin/setup.py` `validate()`, with the top's parts |
 | `save_config(host, raw, backup, by)` | config.json written, each change in `settings.log` with who made it, then the `save.done` point | prwatch (kept): `dashboard/server.py`, `bin/setup.py`, `bin/phone/` (its `Top`), … |
 | `config_changes(host, old, new, values)`, `change_text(key, old, new)` | the keys a save changes, as the features read them; one change in words | prwatch (kept): `dashboard/configundo.py` (Undo last save's preview) |

@@ -1,7 +1,7 @@
 """Model and effort per kind of review (bin/reviews/models.py; each kind's choice, its defaults, claude's flags and the
 kind of a pass: bin/reviews/tests/test_models.py): Settings' rules and Save; what a private pass found and what the
 pass before it missed (bin/passfound.py, sessions.log's "found" lines); Activity's numbers of the week
-(dashboard/modelweek.py), a pass's card and the Sessions sheet's model. No sandbox: a temporary state folder, git and
+(bin/activity/modelweek.py), a pass's card and the Sessions sheet's model. No sandbox: a temporary state folder, git and
 the session logs given, the clock fixed."""
 import json
 import os
@@ -17,7 +17,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "dashboard"))
 import background  # noqa: E402
-import modelweek  # noqa: E402
+from activity import modelweek  # noqa: E402
 import passfound  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews, jobwait, startsoon  # noqa: E402

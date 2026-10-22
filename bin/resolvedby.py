@@ -4,7 +4,8 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import prwatch  # noqa: E402
-from reviewthreads import my_threads, thread_marks  # noqa: E402
+from reviews.api import reviewthreads as _reviewthreads  # noqa: E402
+my_threads, thread_marks = _reviewthreads.my_threads, _reviewthreads.thread_marks
 
 
 def resolved_since(repo, number, seen, reviews, baselines):

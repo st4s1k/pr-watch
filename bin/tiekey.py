@@ -21,7 +21,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import devsession  # noqa: E402
+from devsession.api import devsession  # noqa: E402
 from core import files  # noqa: E402
 from health import api as health  # noqa: E402
 from thread import api as thread  # noqa: E402

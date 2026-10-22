@@ -12,7 +12,7 @@ import unittest
 TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import devsession  # noqa: E402
+from devsession import devsession  # noqa: E402
 from core import sessionfile  # noqa: E402
 
 REPLY = "/Applications/PR Watch.app/Contents/Resources/pr-watch/bin/threadreply.py api 199 f1 \"read it\""

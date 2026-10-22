@@ -74,7 +74,7 @@ At the end of each cycle, and after a repo's look when its queue has a free work
     been denied"): each one goes to errors.log once, as a warning with the command, so a gap in the list below is seen;
   - before a queued PR starts, its line is checked again (`watch-prs.py check <repo> <pr>`): a PR marked meanwhile
     at the same head with nothing new since (a pass that ended just after a check read the marks) does not start
-    ("already reviewed at 7a39580", once in actions.log) and leaves the queue (not a Review now: bin/fullreview.py);
+    ("already reviewed at 7a39580", once in actions.log) and leaves the queue (not a Review now: bin/reviews/fullreview.py);
   - a push to the head a pass of that PR that runs now reads (its claim's head; a private review's, from its
     self-start; the answering review's, bin/readsnow.py) is never shown in the queue: "pushed 3404c3e: the running
     review already reads it". It stays in queue.json, so it runs after that pass only if that pass ends by itself
@@ -173,9 +173,9 @@ import queueplace  # noqa: E402
 import readsnow  # noqa: E402
 import refusals  # noqa: E402
 import reviewowes  # noqa: E402
-import reviewstop  # noqa: E402
-import reviewtools  # noqa: E402
-from reviewqueues import queue_of  # noqa: E402
+import reviewstop, reviewtools  # noqa: E402,E401
+from reviews.api import reviewqueues as _reviewqueues  # noqa: E402
+queue_of = _reviewqueues.queue_of
 from reviews import api as reviews  # noqa: E402
 import selfreview  # noqa: E402
 import selftools  # noqa: E402
@@ -584,7 +584,7 @@ def end(config, repo_name, number, by="the dashboard"):
 
 def review_now(config, repo, number, by="the dashboard", turn=None):
     """Review now (a card's button, `pr-watch-ctl.sh review-now`): one PR put in line for a full review
-    (bin/fullreview.py; Comments only on a Not reviewed one: start-pass --full lowers it), ahead of the PRs that
+    (bin/reviews/fullreview.py; Comments only on a Not reviewed one: start-pass --full lowers it), ahead of the PRs that
     only came in (several asks in press order), also at a head reviewed before with nothing new since, within the
     size and daily limits (counted then). The
     working hours never hold it: you pressed it, so it starts now; one of its events that waits for them is taken
@@ -659,7 +659,7 @@ def reviewed_at(config, repo, number, pr):
 def review_mine(config, repo, number, by="the dashboard", turn=None):
     """Review now on the My PRs page (`pr-watch-ctl.sh review-mine`): a private review of your own PR put in line
     (bin/selfreview.py: nothing goes to GitHub), as Review now puts another's: ahead of your PRs that only came in, in
-    the My PRs queue (its own slots: slots()), a full review (bin/fullreview.py) also of a head reviewed before, within
+    the My PRs queue (its own slots: slots()), a full review (bin/reviews/fullreview.py) also of a head reviewed before, within
     the size and daily limits (counted then); the working hours never hold it. One in line already and not asked for (Go
     first on its card) is sent to the front of your private reviews. Returns (ok, message, start), as review_now()."""
     turn = turn or contextlib.nullcontext()

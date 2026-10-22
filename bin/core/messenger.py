@@ -38,7 +38,7 @@ PROMPT = ("You are pr-watch's messenger. Do only this. Send exactly the message 
           "-----\n{message}\n-----")
 Session = Dict[str, Any]                               # one row of Claude Code's session list
 NAME = "PR Watch · to {to}"                            # its run's name
-KEY = re.compile(r"(?<![A-Za-z0-9])[A-Z][A-Z0-9_]+-\d+(?![A-Za-z0-9])")   # a Jira key, as bin/ticketkey.py's
+KEY = re.compile(r"(?<![A-Za-z0-9])[A-Z][A-Z0-9_]+-\d+(?![A-Za-z0-9])")   # a Jira key, as bin/cards/ticketkey.py's
 
 
 class Sessions(Protocol):

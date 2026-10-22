@@ -1,7 +1,7 @@
 """The one live line of each PR Watch session (a fix session, a review, Implementing) on its PR's opened card and its
 My tickets row, built by code each check from what is there to read, never guessed: Claude Code's session list (busy
 or idle, a prompt in its window), the session's log (its background runs, how long each has run) and the line the
-session set (`pr-watch-ctl.sh now`, bin/sessionnow.py, bin/nowlines.py). "Fixing #107 · working · 2 runs going";
+session set (`pr-watch-ctl.sh now`, bin/sessionnow.py, bin/devsession/nowlines.py). "Fixing #107 · working · 2 runs going";
 "Implementing · idle · waits for Fixing #108's test run · since 13:45". No line set says only what code reads.
 
 A session of your own gets no line. A run ends with its task-notification (a message with its `<tool-use-id>` and a
@@ -21,12 +21,12 @@ from typing import Any, Callable, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import nowhook  # noqa: E402
-import nowlines  # noqa: E402
+from devsession.api import nowhook  # noqa: E402
+from devsession.api import nowlines  # noqa: E402
 from core import clock  # noqa: E402
 from health import api as health  # noqa: E402
 from reviews import api as reviews  # noqa: E402
-import sessiondoing  # noqa: E402
+from devsession.api import sessiondoing  # noqa: E402
 import shortpass  # noqa: E402
 
 LOGS: Dict[str, tuple] = {}                            # {log path: ((mtime_ns, size), (runs, when the turn began, the open call))}
@@ -65,7 +65,7 @@ def open_call(block: Dict[str, Any], at: Any) -> Dict[str, Any]:
 
 def read_log(transcript: str) -> tuple:
     """([the runs of the log not ended, oldest first], when its latest message in came, the open foreground call
-    {tool, command, file, at}: the newest tool_use with no result yet that has words (bin/sessiondoing.py), or None); ([], None, None) when it cannot be
+    {tool, command, file, at}: the newest tool_use with no result yet that has words (bin/devsession/sessiondoing.py), or None); ([], None, None) when it cannot be
     read. A run ends with its notification, or with TaskStop (by the id its start result gave)."""
     going: Dict[Any, Dict[str, Any]] = {}
     calls: Dict[Any, Dict[str, Any]] = {}              # {tool_use id: its call}, until its tool_result comes
@@ -138,7 +138,7 @@ def role(name: Optional[str]) -> str:
 
 
 def kept_line(state_dir: str, session: Optional[str], began: Optional[datetime] = None) -> Optional[Dict[str, Any]]:
-    """The newest line (bin/nowlines.py) the session set, or None. One set before the session's latest message in
+    """The newest line (bin/devsession/nowlines.py) the session set, or None. One set before the session's latest message in
     (`began`) is over: nothing clears it, and a session that went on has not said it again."""
     lines = [one for one in nowlines.read(state_dir).values() if session and one.get("session") == session
              and not (began and (nowhook.stamp(one.get("at")) or began) < began)]
@@ -157,7 +157,7 @@ def words(row: Dict[str, Any], name: Optional[str], kept: Optional[Dict[str, Any
           now: datetime, call: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """{text, title, name, doing, waits, on, busy, now, nowSince} of one session: its role, working or idle (or a
     prompt waiting in its window), what its line says it waits for or does and since when, and its runs; busy: working
-    or a run going; now, nowSince: what its open call or newest run does (bin/sessiondoing.py) and since when, only
+    or a run going; now, nowSince: what its open call or newest run does (bin/devsession/sessiondoing.py) and since when, only
     while busy. row: health.newest(); kept: kept_line(); going: runs(); call: call()."""
     stamp = (kept or {}).get("at")
     parts = [role(name), state_of(row)]

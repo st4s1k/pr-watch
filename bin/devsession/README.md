@@ -1,0 +1,20 @@
+# devsession
+
+Your Claude sessions and PR Watch's own session on a ticket or a PR: the session list, a branch another worktree holds,
+the wait for a claim, the hold over your own work, the line a session keeps and its Stop hook. It hooks nothing: the
+top uses its modules.
+
+- `devsession.py`: your Claude sessions, from Claude Code's own list: each one's repo, branch and last request.
+- `branchholder.py`: a PR's branch that another worktree of PR Watch's clone has checked out.
+- `claimwait.py`: nobody claimed it: the wait before PR Watch starts its own session.
+- `fixhold.py`: PR Watch's own session never fixes over work of yours.
+- `nowlines.py`: the line each PR Watch session keeps about itself.
+- `nowhook.py`: the Stop hook of a PR Watch session's launch (its old path at the top of bin/ stays, for the sessions
+  started before the move).
+- `sessiondoing.py`: what a session does right now, read from its log.
+
+The top reaches a module by its name through `api.py` (`from devsession.api import devsession`; `bin/core/moved.py`)
+until the api narrows to the few names they give.
+
+The rest of the dev session (`bin/devstart.py`, `bin/devhands.py`, `bin/takeover.py` …) follows: it imports the threads
+and My PRs, which import it, a circle the move-out turns into hook points.

@@ -121,7 +121,7 @@ A git checkout gets the same window and menu bar, built on your Mac.
 
 ### Moving from a checkout to the app
 
-The app's first setup offers **Import its settings**: the checkout's repos, switches and state folder, so its review
+The app's first setup offers **Import its settings**: the checkout's repos and switches; its state folder is the same `~/.pr-watch`, so its review
 marks, logs and your own team presets go on. The last step, **Install**, then moves the watcher to the app.
 
 A dashboard whose watcher runs another copy says so on top, with **Run it from here**. Only these two move the

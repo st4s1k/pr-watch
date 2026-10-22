@@ -374,6 +374,30 @@ class Installer(unittest.TestCase):
             self.assertNotIn("Stale-main guard", result.stdout)
             self.assertEqual(box.mutations(), [])
 
+    def test_a_new_install_keeps_its_settings_and_state_in_the_home_folder_and_a_purge_removes_it(self):
+        """No PR_WATCH_CONFIG: the setup's first save, the plist's logs and the state are all in ~/.pr-watch (core/home.py),
+        the plist names no config, and no Application Support folder is made; uninstall --purge removes the folder."""
+        with Sandbox(config=False) as box:
+            own = {"PR_WATCH_CONFIG": "", "FAKE_LAUNCHCTL_NO_RUN": "1"}
+            home = os.path.join(box.home, ".pr-watch")
+            made = box.run(["/usr/bin/python3", "bin/setup.py", "init"], stdin="\n\nacme/api, acme/web\n", env=own)
+            self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+            with open(os.path.join(home, "config.json")) as saved:
+                config = json.load(saved)
+            self.assertNotIn("state_dir", config)
+            done = box.run(["./install.sh", "--no-app", "--no-wait"], env=own)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            job = os.path.join(box.home, "Library", "LaunchAgents", config.get("label", "local.pr-watch") + ".plist")
+            with open(job, "rb") as source:
+                text = source.read().decode()
+            self.assertNotIn("PR_WATCH_CONFIG", text)
+            self.assertIn(f"<string>{home}/pr-watchd.out</string>", text)
+            self.assertTrue(os.path.isdir(home))
+            self.assertFalse(os.path.exists(os.path.join(box.home, "Library", "Application Support", "PR Watch")))
+            gone = box.run(["./uninstall.sh", "--purge"], env=own)
+            self.assertEqual(gone.returncode, 0, gone.stdout + gone.stderr)
+            self.assertFalse(os.path.exists(home), "the settings and the state are removed together")
+
     def test_ctl_has_no_guard_left(self):
         with Sandbox() as box:
             result = box.run(["bin/pr-watch-ctl.sh", "nonsense"])

@@ -164,7 +164,7 @@ class ReadsTheLocalWork(Base):
     def test_the_read_runs_as_the_session_runs_it_a_command_not_python3(self):
         self.fix_locally()                     # without its run bit it does not start (a session gets exit 126)
         self.name_the_fix()
-        path = os.path.join(self.tmp, "config.json")
+        path = os.path.join(self.config["state_dir"], "config.json")   # the state folder is the config's own
         prwatch.write_json(path, self.config)
         done = subprocess.run([os.path.join(REPO, "bin", "localreview.py"), "read", "api", "199"], capture_output=True,
                               text=True, env=dict(os.environ, PR_WATCH_CONFIG=path))

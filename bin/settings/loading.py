@@ -1,7 +1,5 @@
-"""config.json read: where it is, as saved, and with the defaults filled in. The config file is $PR_WATCH_CONFIG, or
-config.json next to this repo's bin/ folder; in the desktop app it is ~/Library/Application Support/PR Watch/
-config.json (core/installed.py). The host's config() is wired to settings_or_defaults() (prwatch.HOST): every feature
-reads the config through it. The functions that fill in the defaults take the host first: each feature's block
+"""config.json read: where it is (core/home.py), as saved, and with the defaults filled in. The host's config() is wired to settings_or_defaults()
+(prwatch.HOST): every feature reads the config through it. The functions that fill in the defaults take the host first: each feature's block
 comes from the host's settings point."""
 from __future__ import annotations
 
@@ -13,47 +11,20 @@ from typing import Any, Dict, Optional, Tuple, Union
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from core.log import one_line  # noqa: E402
-from core.watcherjob import loaded_job_writing  # noqa: E402
-from core.installed import APP, APP_SUPPORT, REPO_DIR  # noqa: E402
+from core import home  # noqa: E402
+from core.installed import APP  # noqa: E402
 from settings.defaults import AUTO_DEFAULTS, DEFAULTS  # noqa: E402
 from settings.hours import hhmm, hours_of, hours_on  # noqa: E402
 from settings.rules import RULE_KEYS  # noqa: E402
 
-PATH_KEYS = ("state_dir", "tickets_dir")
+PATH_KEYS = ("tickets_dir",)
 SETUP_HINT = ("open PR Watch: its setup page writes it" if APP else
               "double-click \"Install PR Watch.command\", or ./install.sh in a terminal")
 
 
 def config_path() -> str:
-    """The config file this copy reads (also before it exists): $PR_WATCH_CONFIG; else, for a checkout with no
-    watcher of its own, the config of the loaded watcher that writes the state folder its own config names (so
-    status and switches say what runs); else its default."""
-    named = os.environ.get("PR_WATCH_CONFIG")
-    if named:
-        return os.path.expanduser(named)
-    default = os.path.join(APP_SUPPORT if APP else REPO_DIR, "config.json")
-    return watching_config(default) or default
-
-
-_watching: Dict[str, Optional[str]] = {}
-
-
-def watching_config(own: str) -> Optional[str]:
-    """The config of the loaded watcher that writes the state folder of the config at `own`, when that copy has no
-    watcher of its own; None for the app, or no such watcher. Asked once per process."""
-    if APP:
-        return None
-    if own not in _watching:
-        found = None
-        try:
-            with open(own) as source:
-                raw = json.load(source)
-            job = loaded_job_writing(raw.get("state_dir") or DEFAULTS["state_dir"], raw.get("label") or DEFAULTS["label"])
-            found = os.path.expanduser(job["config"]) if job else None
-        except (OSError, ValueError, AttributeError):
-            pass
-        _watching[own] = found
-    return _watching[own]
+    """The config file this copy reads (also before it exists), the same for an app and a checkout: core/home.py."""
+    return home.config_path()
 
 
 def read_raw() -> Any:
@@ -133,6 +104,7 @@ def expand(host: Host, raw: Dict[str, Any]) -> Dict[str, Any]:
     config = dict(DEFAULTS, **raw)
     for key in PATH_KEYS:
         config[key] = os.path.expanduser(config[key])
+    config["state_dir"] = home.state_dir()              # not a setting: a state_dir in config.json is ignored
     config["reference_repos"] = [os.path.expanduser(path) for path in config["reference_repos"]]
     review = {key: value for key, value in (config["auto_review"] or {}).items()
               if value is not None and key != "hours"}  # the working hours before they were the whole checker's

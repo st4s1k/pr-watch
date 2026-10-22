@@ -1,5 +1,5 @@
 """GET /api/config: what Settings draws as it opens. config.json as written (None while it does not read: Settings
-says why, with Undo last save), every key's default, the rules Save applies, with each "Default" choice of Model per
+says why, with Undo last save), the state folder (core/home.py: no setting), every key's default, the rules Save applies, with each "Default" choice of Model per
 review saying what it is (bin/reviews/claudedefaults.py), and what config.json breaks of them, marked red at once.
 """
 import os
@@ -37,6 +37,6 @@ def answer(config):
     path, broken = prwatch.config_path(), prwatch.config_broken()   # broken: a typo by hand
     raw = prwatch.read_raw() if os.path.exists(path) and not broken else None
     return {"config": prwatch.hours_moved(raw), "broken": broken, "path": path, "home": os.path.expanduser("~"),
-            "hasBackup": os.path.exists(path + ".bak"), "defaults": setup.page_defaults(raw),
+            "stateDir": config["state_dir"], "hasBackup": os.path.exists(path + ".bak"), "defaults": setup.page_defaults(raw),
             "rules": dict(setup.RULES, **reviews.model_rules(settings_api.one_of, own(config))),
             "rowRules": settings_api.ROW_RULES, "permissionRules": setup.rules(config), "errors": problems(raw)}

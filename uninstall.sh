@@ -19,10 +19,10 @@ for arg in "$@"; do
 done
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 run() { if [ $DRY = 1 ]; then echo "  would run: $*"; else "$@"; fi; }
-export PR_WATCH_CONFIG=${PR_WATCH_CONFIG:-$(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py" config-path)}
+CONFIG=$(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py" config-path)   # ~/.pr-watch/config.json, or $PR_WATCH_CONFIG
 export PR_WATCH_ANY_CONFIG=1   # a config.json that does not parse: the version before the last save, else the defaults
 APP=0; case "$REPO_DIR" in *.app/Contents/Resources/pr-watch) APP=1 ;; esac   # the desktop app runs this itself
-[ -f "$PR_WATCH_CONFIG" ] || { echo "no config at $PR_WATCH_CONFIG: nothing to uninstall"; exit 0; }
+[ -f "$CONFIG" ] || { echo "no config at $CONFIG: nothing to uninstall"; exit 0; }
 PRWATCH=(/usr/bin/python3 "$REPO_DIR/bin/prwatch.py")
 cfg() { "${PRWATCH[@]}" get "$1"; }
 LABEL=$(cfg label); TITLE=$(cfg title); STATE=$(cfg state_dir); STATE=${STATE%/}
@@ -68,14 +68,15 @@ run /usr/bin/python3 "$REPO_DIR/bin/phonectl.py" off | sed 's/^/  /' || echo "  
 # the check, before a purge takes the files it reads: nothing of pr-watch may still run
 [ $DRY = 1 ] || "${PRWATCH[@]}" still-running ${BY[@]+"${BY[@]}"} || true
 if [ $PURGE = 1 ]; then                                    # everything pr-watch wrote: settings, state, the app's logs
+  case "$STATE" in ""|/|"$HOME") echo "  not purging: the state folder is $STATE"; exit 1 ;; esac
   BUNDLE=$TITLE                                            # the app's logs: ~/Library/Logs/<its CFBundleName>
   if [ $APP = 1 ]; then
     APPDIR=${REPO_DIR%/Contents/Resources/pr-watch}
     BUNDLE=$(plutil -extract CFBundleName raw -o - "$APPDIR/Contents/Info.plist" 2>/dev/null) || BUNDLE=$(basename "$APPDIR" .app)
   fi
   run rm -rf "$STATE" "$HOME/Library/Logs/$BUNDLE"
-  run rm -f "$PR_WATCH_CONFIG" "$PR_WATCH_CONFIG.bak"
-  if [ $APP = 1 ]; then run rm -rf "$HOME/Library/Application Support/PR Watch"; fi
+  run rm -f "$CONFIG" "$CONFIG.bak"
+  [ $DRY = 1 ] || rmdir "$(dirname "$CONFIG")" 2>/dev/null || true       # ~/.pr-watch itself, once nothing is left in it
 fi
 if [ $DRY = 1 ]; then
   echo "Dry run: nothing was removed."

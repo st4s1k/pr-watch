@@ -66,9 +66,8 @@ def validate(host: Host, parts: SaveParts, raw: Dict[str, Any], remote: bool = T
     for switch in ("notifications", "auto_update", "update_beta", "update_show_whats_new", "session_list",
                    "phone_access"):
         clean[switch] = bool(given(switch))
-    for key in ("state_dir", "tickets_dir"):
-        if not creatable(text(key)):
-            errors[key] = "cannot be created here"
+    if not creatable(text("tickets_dir")):
+        errors["tickets_dir"] = "cannot be created here"
     site = text("jira_site").rstrip("/")
     clean["jira_site"] = site
     check("jira_site", site)

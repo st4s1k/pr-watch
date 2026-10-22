@@ -18,7 +18,7 @@
     <key>PATH</key><string>__PATH__</string>
     <key>HOME</key><string>__HOME__</string>
     <key>USER</key><string>__USER__</string>
-    <key>PR_WATCH_CONFIG</key><string>__CONFIG__</string>
+    __CONFIG_ENV__
     <key>PR_WATCH_TICK</key><string>1</string>
     <key>PYTHONDONTWRITEBYTECODE</key><string>1</string>
   </dict>

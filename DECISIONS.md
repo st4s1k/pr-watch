@@ -2083,12 +2083,22 @@ shipped is in `CHANGELOG.md`.
   interval, the hours), from any page on this Mac, and with any other change (the server's event stream); the 30 s
   read stays while the stream is down. Why: the maintainer: "the menu
   button still shows paused after unpause".
-- **Uninstall leaves nothing of PR Watch running, and keeps your settings unless you untick Keep my settings.** It
+- **Uninstall leaves nothing of PR Watch running, and keeps your settings (~/.pr-watch) unless you untick Keep my settings.** It
   stops the watcher, the review sessions, every dashboard of this install and the app, removes the login item, and
   ends by checking that nothing still runs (or says what does, and why). Only the app's own dialog moves the app to
   the Trash; an uninstall run elsewhere tells a running app (SIGUSR1/SIGUSR2) to remove its login item and quit.
   Why: the maintainer: "all I care is that those agents and other apps and processes are stopped"; uninstall.sh may
   run from inside the app, so the app must not leave while it runs.
+- **PR Watch keeps its settings and its state in ~/.pr-watch, one folder, named by one resolver (bin/core/home.py);
+  PR_WATCH_CONFIG only overrides it.** An update moves an existing install there once, by a rename on the same disk;
+  two folders are never merged (the move is part 2; until then an install not yet moved runs on its old places,
+  named only in bin/core/movehome.py). `state_dir` is no setting: a key of that name in config.json is ignored and
+  dropped at its next save. The "your settings" of the Uninstall entry are ~/.pr-watch. Tickets stay where
+  `tickets_dir` says. Why: no space in the path, as build tools of unknown repos run in its checkouts
+  (dev/memory/tech-agnostic.md); the Unix habit for CLI tools; the tickets folder keeps only tickets. The maintainer,
+  2026-10-22: "why not HOME", then "yes queue it, move config too", then "make sure the app knows where to access this
+  folder", then "always ~/.pr-watch, env var is fine" (no state-folder setting; PR_WATCH_CONFIG is the one override,
+  for a second copy on one Mac).
 - **PR Watch feels like a Mac app, not a web page in a window.** A real menu bar (PR Watch, Edit with Find…, View:
   Dashboard ⌘1, Logs ⌘L, Errors; PR: Check Now ⌘R and the interval, Manual first; Window); the window comes up
   painted in the theme; no web context menu in the app; only content selects (PR titles, findings, errors, logs,

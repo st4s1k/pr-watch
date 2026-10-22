@@ -32,17 +32,13 @@ The states a ticket goes through, and who owns each: [A ticket's states](ticket-
 
 ## Where things live
 
-**The app:**
+**The app and a git checkout, the same:**
 
-- Settings: `~/Library/Application Support/PR Watch/config.json`.
-- State: `~/Library/Application Support/PR Watch/state/`.
+- Settings: `~/.pr-watch/config.json`.
+- State: `~/.pr-watch/`, next to the settings. It is no setting.
+- A second copy on one Mac: set `PR_WATCH_CONFIG` to its own `config.json`; its folder is then that copy's state.
 - The app's own log: `~/Library/Logs/PR Watch`. A dashboard that does not start: the app shows its error and **Open the
   Log**.
-
-**A git checkout:**
-
-- Settings: `config.json` in the checkout (git-ignored).
-- State: `~/.pr-watch/` (`state_dir`).
 
 **In the state folder:**
 

@@ -11,7 +11,7 @@
 #       the checkouts that have no cargo (bin/updates/prwbinary.py). No cargo: the build stops (install Rust from https://rustup.rs).
 #   bin/build-app.sh --link <path>.app
 #       the app of this git checkout (install.sh puts it on the Desktop, bin/reapply.py rebuilds it): it runs the
-#       checkout's own files with its config ($PR_WATCH_CONFIG, or config.json here). This Mac's CPU only, no DMG, no
+#       checkout's own files with its config (~/.pr-watch/config.json, or $PR_WATCH_CONFIG). This Mac's CPU only, no DMG, no
 #       bin/prw of its own (the checkout's: install.sh); the old app is swapped out only once the new one is built.
 # Signing: PR_WATCH_SIGN_IDENTITY (a "Developer ID Application: ..." identity in the keychain) signs the app with the
 # hardened runtime, and the DMG; without it the app is signed ad hoc (macOS then asks once: Open Anyway).
@@ -84,9 +84,11 @@ fi
 sed -e "s|__NAME__|$TITLE|g" -e "s|__ID__|$BUNDLE_ID|g" -e "s|__SHORT_VERSION__|$SHORT|g" -e "s|__VERSION__|$SHORT|g" \
   "$REPO_DIR/app/Info.plist.template" > "$APP/Contents/Info.plist"
 if [ -n "$LINK" ]; then
-  CONFIG=${PR_WATCH_CONFIG:-$("$PY" -B "$REPO_DIR/bin/prwatch.py" config-path)}
   plutil -insert PRWatchHome -string "$REPO_DIR" "$APP/Contents/Info.plist"
-  plutil -insert PRWatchConfig -string "$CONFIG" "$APP/Contents/Info.plist"
+  CONFIG=$("$PY" -B "$REPO_DIR/bin/prwatch.py" config-path)
+  if [ "$CONFIG" != "$HOME/.pr-watch/config.json" ]; then   # only another one: the app finds ~/.pr-watch by itself
+    plutil -insert PRWatchConfig -string "$CONFIG" "$APP/Contents/Info.plist"
+  fi
 fi
 plutil -lint -s "$APP/Contents/Info.plist"
 

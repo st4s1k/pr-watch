@@ -2535,11 +2535,10 @@ const FIELDS = [
   ["update_beta", "Beta updates", "checkbox", "Get each new version as soon as it is built, before its full tests have run. You may meet a bug first; it is fixed in a later version. Off: only versions whose full tests passed. Update and What's new say beta next to such a version.", "updates"],
   ["update_show_whats_new", "Show What's new after an update", "checkbox", "Opens the list of changes once after each update. Off: a short note instead.", "updates"],
   ["update_check_interval", "Look for updates every", "time", "How often the watcher looks for a new release of this tool (also in Manual); the dashboard also looks once when it starts. Off turns both off (Check for updates still works). Default 6 h; a value saved in config.json stays until you change it.", "updates"],
-  ["state_dir", "State folder", "text", "Change it only to keep pr-watch's logs and review state somewhere else. A new folder starts empty; the watcher reloads.", "advanced"],
   ["label", "LaunchAgent name", "text", "Change it only to run a second copy of pr-watch next to this one: macOS runs the watcher under this name. The watcher reloads.", "advanced"],
   ["update_branch", "Update from branch", "text", "Change it only to install releases (tags like v1.2.0) from another branch, e.g. main or origin/main. Empty: the branch this copy tracks.", "advanced"],
 ];
-let cfgLoaded = null, cfgHome = "", cfgDefaults = {}, cfgRules = {}, cfgRowRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
+let cfgLoaded = null, cfgHome = "", cfgState = "", cfgDefaults = {}, cfgRules = {}, cfgRowRules = {}, cfgPermissions = [], cfgDrawn = "", saving = false, settingsReturn = null;
 let cfgErrors = {};                                     // what the server found wrong in config.json as Settings opened
 let cfgBroken = "";                                     // config.json does not read (a typo by hand): no form, Undo last save
 function openSettings() {                               // at General (a phone: the list of sections); #settings/<section or key>: there
@@ -2576,7 +2575,7 @@ async function loadConfig(at) {                         // at: a section or a fi
   const answer = await fetch("/api/config" + Q, {cache: "no-store"});
   const data = await answer.json();
   yourRepos = {};                                       // the repo search reads GitHub's list again
-  cfgLoaded = data.config || {}; cfgHome = data.home || ""; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgRowRules = data.rowRules || {}; cfgPermissions = data.permissionRules || [];
+  cfgLoaded = data.config || {}; cfgHome = data.home || ""; cfgState = data.stateDir || ""; cfgDefaults = data.defaults || {}; cfgRules = data.rules || {}; cfgRowRules = data.rowRules || {}; cfgPermissions = data.permissionRules || [];
   $("cfgPath").textContent = data.path;
   configUndo.refresh($("cfgUndo"));
   loadRefs();
@@ -2952,7 +2951,6 @@ $("cfgForm").addEventListener("input", e => {
   const other = e.target.id && $("d_" + e.target.id);
   if (other) { other.innerHTML = otherThan(e.target.dataset.key, e.target.value.trim()); other.hidden = !other.innerHTML; }
   else if (e.target.closest(".rline")) nameLine(e.target.closest(".rline"));
-  if (e.target.id === "f_state_dir") document.querySelectorAll("#repoRows .rline").forEach(nameLine);   // the folders' default follows
   if (e.target.closest("#repoRows") && $("repoField").classList.contains("bad") && readForm().repos.length) {   // "add at least one repo": done
     $("repoField").classList.remove("bad"); $("repoField").querySelector(":scope > .err").remove();
   }
@@ -3248,8 +3246,7 @@ function lineField(err) {                               // the detail a server's
   return /^short name/.test(err) ? "name" : /^host/.test(err) ? "host" : /^local folder/.test(err) ? "folder" : "";
 }
 function folderDefault(name) {                          // where a repo without a local folder is reviewed (background.repo_folder)
-  const field = $("f_state_dir"), state = (field ? field.value.trim() : inForce(cfgLoaded || {}, "state_dir")) || getKey(cfgDefaults, "state_dir") || "";   // empty: the default, as Save stores it
-  const home = cfgHome && state.startsWith(cfgHome + "/") ? "~" + state.slice(cfgHome.length) : state;
+  const home = cfgHome && cfgState.startsWith(cfgHome + "/") ? "~" + cfgState.slice(cfgHome.length) : cfgState;
   return `a copy pr-watch keeps in ${home.replace(/\/$/, "")}/checkouts/${name}`;
 }
 function defaultHost() { return ($("f_github_host") && $("f_github_host").value.trim()) || getKey(cfgDefaults, "github_host") || "github.com"; }
@@ -3377,10 +3374,10 @@ async function sendConfig(check) {
   if (bad.length) { $("cfgNote").textContent = ""; showProblems(); return; }   // nothing is sent: no half save
   const cfg = readForm();
   const manualNow = c => Number(inForce(c, "check_interval")) === 0;   // a new interval alone needs no reload
-  const restarts = cfgLoaded && (["label", "state_dir"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)))
+  const restarts = cfgLoaded && (["label"].some(key => String(inForce(cfg, key)) !== String(inForce(cfgLoaded, key)))
     || manualNow(cfg) !== manualNow(cfgLoaded));
   if (!check && restarts) {
-    const choice = await ask({title: "Reload the watcher?", sub: "Manual was switched on or off, or the state folder or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
+    const choice = await ask({title: "Reload the watcher?", sub: "Manual was switched on or off, or the LaunchAgent name changed, so the watcher restarts (a few seconds).",
       buttons: [{label: "Cancel", value: "cancel"}, {label: "Save and reload", value: "go", primary: true}], focus: "cancel"});
     if (choice !== "go") return;
   }

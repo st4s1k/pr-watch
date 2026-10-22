@@ -306,7 +306,7 @@ AGE_OLD = 3 * 3600                                   # a card's age turns amber 
 ACTIONS = {action: action for action in ("run", "shutdown", "power-on") + tuple(
     f"{switch}-{way}" for switch in settings_api.PAGE_SWITCHES for way in ("on", "off"))}   # notify-on, …
 REPO_ACTIONS = {f"repo-{action}": action for action in ("auto-review-on", "auto-review-off")}   # Auto-rebase: one switch
-PLIST_KEYS = ("label", "state_dir", "check_interval")   # the settings the watcher's plist is made of (render_plist)
+PLIST_KEYS = ("label", "check_interval")   # the settings the watcher's plist is made of (render_plist)
 SUPPORT_FILE = os.environ.get("PR_WATCH_SUPPORT") or os.path.join(REPO_DIR, "support.json")
 PRESETS_FILE = os.environ.get("PR_WATCH_PRESETS") or os.path.join(REPO_DIR, "presets", "default-presets.json")
 LOG_PR = re.compile(r"^(\S+) (\S+) PR (\d+)\b")
@@ -314,7 +314,6 @@ LOG_LINE = logread.LOG_LINE                             # a log entry (logread.p
 
 # The caller's PATH first (their gh wins); Homebrew's usual places only as a fallback for a bare launchd env.
 os.environ["PATH"] = os.environ.get("PATH", "/usr/bin:/bin:/usr/sbin:/sbin") + ":/opt/homebrew/bin:/usr/local/bin"
-os.environ["PR_WATCH_CONFIG"] = prwatch.config_path()     # the helper scripts read the same config
 
 SETTINGS = LABEL = WATCH_DIR = PLIST = RUNFILE = None
 
@@ -367,7 +366,7 @@ UPDATE_JOBS = ("ask", "wait", "finish", "stop")         # POST /api/update: when
 LOCAL_ONLY = ("/setup", "/api/setup/", "/api/update",   # never from the phone: the setup, uninstall and update,
               "/api/terminal/", "/api/config/rollback", "/api/config/undo",   # a review session's terminal, Undo,
               "/gallery", *merged_api.LOCAL, *mytickets.LOCAL)   # the gallery, Delete branches, your instructions
-RISKY = ("github_host", "me", "label", "state_dir", "tickets_dir", "reference_repos", "jira_site", "update_branch",
+RISKY = ("github_host", "me", "label", "tickets_dir", "reference_repos", "jira_site", "update_branch",
          "auto_update", "session_list")                # a Settings save from the phone may not change these
 VENDOR = {"xterm.js": "text/javascript; charset=utf-8", "addon-fit.js": "text/javascript; charset=utf-8",
           "xterm.css": "text/css; charset=utf-8"}      # dashboard/vendor/: the terminal's xterm.js (MIT), read by the page
@@ -1469,7 +1468,7 @@ def team_presets():
 
 
 def local_path():
-    """Your own presets, in the state folder (the app's: ~/Library/Application Support/PR Watch/state): an update
+    """Your own presets, in the state folder (~/.pr-watch): an update
     never touches it (it is outside this checkout, so git never counts it as a local change either; the app's update
     swaps only the app), and an uninstall keeps it unless --purge. The app's Import keeps the checkout's state
     folder, so the checkout's presets are the app's (setup_import); both copies' servers write it under one lock."""
@@ -1845,8 +1844,8 @@ def setup_state():
 
 def setup_import():
     """The desktop app's first setup, next to a copy that runs now (a git checkout): its config.json becomes the
-    app's, with the same state folder, so the review marks, the logs, the error records and your own team presets
-    (presets.json) go on. The Install step then moves the watcher to the app. A failure also goes to the Errors
+    app's. The state folder is ~/.pr-watch for both (core/home.py), so while the checkout kept its state there, the
+    review marks, the logs, the error records and your own team presets (presets.json) go on. The Install step then moves the watcher to the app. A failure also goes to the Errors
     panel; nothing is imported then."""
     job = prwatch.other_install() if prwatch.APP and not config_exists() else None
     if not job:
@@ -1865,8 +1864,6 @@ def setup_import():
                traceback.format_exc(), f"Nothing was imported. Save ⚙ Settings once in the dashboard of "
                                        f"{job['where']}, then press Import again; or answer the next steps yourself.")
         return {"ok": False, "message": f"not imported: {job['config']} could not be read ({str(failure)[:160]})"}
-    if not raw.get("state_dir") and job["stateDir"]:
-        raw["state_dir"] = job["stateDir"]
     if DRY_RUN:
         return {"ok": True, "message": f"would import {job['config']}"}
     try:
@@ -1933,7 +1930,9 @@ def install_job(options, config_file, first_lines=()):
     SETUP["job"] = job
 
     def work():
-        env = dict(os.environ, PR_WATCH_CONFIG=config_file, PR_WATCH_NONINTERACTIVE="1")
+        env = dict(os.environ, PR_WATCH_NONINTERACTIVE="1")
+        if config_file != prwatch.config_path():        # a dry run installs from a copy of the config
+            env["PR_WATCH_CONFIG"] = config_file
         proc = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env,
                                 stdin=subprocess.DEVNULL, cwd=REPO_DIR)
         for line in proc.stdout:
@@ -2012,8 +2011,7 @@ def setup_uninstall(purge=False, in_app=False):
     command = [os.path.join(REPO_DIR, "uninstall.sh")] + (["--dry-run"] if DRY_RUN else []) \
         + (["--purge"] if purge else []) + (["--leave-app"] if in_app else [])
     done = subprocess.run(command, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
-                          env=dict(os.environ, PR_WATCH_CONFIG=prwatch.config_path(),
-                                   PR_WATCH_UNINSTALL_BY=str(os.getpid())))
+                          env=dict(os.environ, PR_WATCH_UNINSTALL_BY=str(os.getpid())))
     raw = [line for line in (done.stdout + done.stderr).splitlines() if line.strip()]
     lines = [line.strip() for line in raw]
     if done.returncode != 0:

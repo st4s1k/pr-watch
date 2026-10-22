@@ -87,6 +87,12 @@ def current(record):
     return bool(local.get("patch")) and local.get("head") == (record or {}).get("head")
 
 
+def stale(config, repo_name, number, record):
+    """True when a reply of your session sent a diff or folder after the review's read: the read is of older work."""
+    read_at = str((record or {}).get("local", {}).get("at") or "")
+    return any(str(message.get("at") or "") > read_at for message in sent(config, repo_name, number, record))
+
+
 def note_answer(record, finding, by_review):
     """`finding` was just marked, raised or given a verdict in `record`: while a read is current, the review's word is
     its answer after that read; the person's mark on the card takes that answer back. True when `record` changed."""

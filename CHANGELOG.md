@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A second fix on the same head gets its own push word
+
+- **Fixed** A second fix your session sent after the review's read got no push word. The review took the first read as enough. It now refuses "fixed locally" until it reads again, and the new read gets its own push word.
+
 ## v1.243.0 · 2026-10-22
 
 ### My tickets is calmer, part 1: one click opens one card, the story's, with its subtasks inside

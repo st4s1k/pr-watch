@@ -5599,14 +5599,14 @@ class Pages(unittest.TestCase):
                          [f"Panels and menus · 1 of {p}", "Working hours.", False, True])
         page.js("tourAt = tourSteps.length - 1; showTourStep(); 0")
         page.wait(self.TOUR_READY)
-        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["One error.", "Done", "Next: Settings"])
+        self.assertEqual(page.js(self.TOUR_NOW)[2:5], ["Earlier runs.", "Done", "Next: Settings"])
         page.click("#tourNextChapter")                     # a click outside the sheet: the tour's; the next stop closes it
         s = page.js("TOUR.find(c => c.id === 'settings').stops.filter(tourHas).length")
         self.assertEqual(page.js("[$('tourCount').textContent, $('tourTitle').textContent, $('everyMenu').hidden, errorsOpen()]"),
                          [f"Settings · 1 of {s}", "Settings.", True, False])
         page.click("#tourBack")
         page.wait(self.TOUR_READY)
-        self.assertEqual(page.js("[$('tourTitle').textContent, errorsOpen()]"), ["One error.", True], "back: open again")
+        self.assertEqual(page.js("[$('tourTitle').textContent, didPanel.shown()]"), ["Earlier runs.", True], "back: open again")
         page.js("tourBegin(TOUR.findIndex(c => c.id === 'settings'), true); 0")
         page.wait("cfgDrawn !== ''")
         self.assertEqual(page.js(self.TOUR_NOW), [False, f"Settings · {s} of {s}", "Save.", "Done", "", False],
@@ -5756,7 +5756,7 @@ class Pages(unittest.TestCase):
 
     MAIN_STOPS = ["The title.", "The status.", "Check steps.", "Check now.", "Time between checks.", "Update.", "What's new.", "Support.",
                   "Themes.", "Notifications.", "Shut down.", "The tabs.", "My tickets.", "Logs.", "Check for updates.", "Activity.", "Sessions.", "Errors.",
-                  "My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
+                  "My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "The card's buttons.", "Reviewing now.",
                   "Author's turn.", "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Automatic review.", "Repos.",
                   "Main's CI.", "Recent."]
     BANDS = ["Your turn", "Ready for your approval", "Reviewing now", "Author's turn", "Quiet", "Not reviewed"]
@@ -5789,8 +5789,8 @@ class Pages(unittest.TestCase):
         self.assertEqual([s["band"] for s in stops if s["band"]], self.BANDS, "a stop per band, in the bands' order")
         self.assertEqual([s["title"] for s in stops if s["band"]], ["Your turn.", "Ready for your approval.", "Reviewing now.",
                                                                     "Author's turn.", "Quiet.", "Not reviewed."])
-        self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "Approve again.", "Merged today."],
-                         "real bands: no example but My tickets' flow's, above them, Approve again's (no card has it) and the merged list's")
+        self.assertEqual([s["title"] for s in stops if s["example"]], ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Approve again.", "Merged today."],
+                         "real bands: no example but those of My tickets, above them, Approve again's (no card has it) and the merged list's")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"]):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
@@ -5839,9 +5839,9 @@ class Pages(unittest.TestCase):
     OPEN_ALL = ("document.querySelectorAll('.minecard .mofold, .minecard details.mrfold').forEach(d => d.open = true);"
                 " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.",
-                  "Who has it.", "Settled.", "Its parts.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.", "Who has it.", "Settled.", "Its parts.", "Review.",
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "Grouped by ticket.", "A ticket's chat.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.",
+                  "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
+    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.", "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review.",
                   "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
@@ -5865,6 +5865,19 @@ class Pages(unittest.TestCase):
                                 " said: $('tourEx').hidden ? null : $('tourEx').textContent}))(tourTargets(tourSteps[tourAt]))"))
             stops.append(stop)
         return stops
+
+    def test_an_opened_card_whose_fix_session_is_at_work_draws(self):
+        """A My PRs card opened with a fix session at work (its line has nowSince) drew its stages without a view and threw
+        "Cannot read properties of undefined (reading 'span')": the card showed nothing."""
+        page = self.page()
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("load = async () => {}; chooseTab('api'); 0")
+        page.js(self.MINE_PR)
+        page.js("Object.assign(state.myPrs[0], {thread: {owners: {f1: {kind: 'on it', who: 'PAY-1', since: new Date(Date.now() - 180e3).toISOString()}}},"
+                " live: [{fix: true, busy: true, now: 'running tests', nowSince: new Date(Date.now() - 120e3).toISOString()}]});"
+                " chooseTab(MINE_TAB); render(); 0")
+        self.assertIn("running tests", page.js("(document.querySelector('.minecard.open .mstrip .mdoing') || {}).textContent"))
+        self.assertEqual(page.errors(), [])
 
     def test_the_my_prs_chapter_walks_a_pr_of_yours_from_top_to_bottom(self):
         """Item: "The tour's My PRs chapter walks a PR of yours from top to bottom." The maintainer: "doesn't cover the
@@ -5905,7 +5918,7 @@ class Pages(unittest.TestCase):
         page.js(self.MINE_PR)                             # a PR of yours with an open finding: every stop on it, no example
         stops = self.walk_mine(page)
         page.js("endTour(); 0")
-        self.assertEqual([s["title"] for s in stops], self.MINE_STOPS)
+        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t != "Sessions."], "MINE_PR has no session line: no Sessions part")
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "real data wins")
         parts = {s["title"]: s["parts"] for s in stops}
         self.assertEqual([parts[t] for t in ("A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.")],
@@ -5928,7 +5941,7 @@ class Pages(unittest.TestCase):
         page.js("state.myPrs[0].autoFix = null; render(); 0")   # Fix off: no Auto-fix on the card, so no stop, no example
         stops = self.walk_mine(page)
         page.js("endTour(); 0")
-        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t != "Auto-fix."])
+        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in ("Auto-fix.", "Sessions.")])
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "one card, never the example beside it")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"], fix=False):
@@ -5936,14 +5949,14 @@ class Pages(unittest.TestCase):
         page.js("state.myPrs[0].review.findings = state.myPrs[0].review.findings.filter(f => !f.mark); render(); 0")
         stops = self.walk_mine(page)                      # nothing settled: no Settled. stop, never the example beside it
         page.js("endTour(); 0")
-        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in ("Auto-fix.", "Settled.")])
+        self.assertEqual([s["title"] for s in stops], [t for t in self.MINE_STOPS if t not in ("Auto-fix.", "Settled.", "Sessions.")])
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], [], "one card, never the example beside it")
 
         page.js("state.myPrs = []; render(); 0")          # none of yours: an Example row with findings in its place
         stops = self.walk_mine(page)
         self.assertEqual([s["title"] for s in stops], self.MINE_STOPS)
         self.assertEqual([s["title"] for s in stops if s["example"] and s["title"] in self.CARD_STOPS], self.CARD_STOPS)
-        self.assertEqual(stops[3]["said"], "An example: you have no open PR right now.")
+        self.assertEqual(stops[self.MINE_STOPS.index("A PR of yours.")]["said"], "An example: you have no open PR right now.")
         for before, now in zip(stops, stops[1:]):
             with self.subTest(stop=now["title"], none=True):
                 self.assertTrue(self.reads_after(before, now) or self.takes_its_place(before, now), (before, now))
@@ -6170,6 +6183,11 @@ class Pages(unittest.TestCase):
         page.js("startTour('main')")
         self.assertTrue(page.js("TOUR[0].stops.filter(s => s.example).every(s => tourSteps.includes(s))"), "every stop with an example is shown, also A PR.")
         examples = {"My tickets' flow.": "An example: the flow at the top of My tickets.",
+                    "New ticket.": "An example: the New ticket button on My tickets.",
+                    "A ticket is needed.": "An example: a session's ask for a ticket.",
+                    "Jira comments.": "An example: the Jira comments part of a story's card.",
+                    "Grouped by ticket.": "An example: no PR of yours names a ticket right now.",
+                    "A ticket's chat.": "An example: no PR of yours names a ticket right now.",
                     "Your turn.": "An example: your turn is empty right now.",
                     "A PR.": "An example: a PR waiting for you.",
                     "The card's buttons.": "An example: nothing waits for you right now.",
@@ -6193,16 +6211,17 @@ class Pages(unittest.TestCase):
         seen = []
         for part in range(page.js("TOUR.length")):
             page.js(f"tourBegin({part})")
+            shows = {title: said for title, said in examples.items() if page.js(f"TOUR[{part}].id") == "mine" or title != "Sessions."}   # Main page's Sessions. is the header's link, no card part
             for at in range(page.js("tourShown() ? tourSteps.length : 0")):
                 page.js(f"tourAt = {at}; showTourStep()")
                 page.wait(self.TOUR_READY)
                 now = page.js(self.TOUR_EXAMPLE)
                 with self.subTest(step=now["title"]):
                     self.assertTrue(now["lit"], "lit, its example with it")
-                    if now["title"] in examples:
+                    if now["title"] in shows:
                         seen.append(now["title"])
                         self.assertEqual([now["said"], now["n"], now["tag"], now["inert"], now["leads"]],
-                                         [examples[now["title"]], 1, ["Example"], True, 0])
+                                         [shows[now["title"]], 1, ["Example"], True, 0])
                     else:
                         self.assertEqual([now["said"], now["n"]], [None, 0], "no example where the page has its own")
                 if now["title"] == "Reviewing now.":      # its card draws the review's stages, its Review part in steps
@@ -6225,9 +6244,9 @@ class Pages(unittest.TestCase):
                                                 "(document.querySelector('.tourex .extag'))")
                         with self.subTest(theme=theme):
                             self.assertGreaterEqual(contrast(hexed(colour), hexed(under)), 4.5, (colour, under))
-        self.assertEqual(seen, ["My tickets' flow.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
+        self.assertEqual(seen, ["My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Your turn.", "A PR.", "The card's buttons.", "Ready for your approval.", "Reviewing now.", "Author's turn.",
                                 "Approve again.", "Quiet.", "Not reviewed.", "Merged today.", "The review queue.", "Recent.",
-                                "A PR of yours.", *self.CARD_STOPS[1:], "Your merged PRs.", "One event.", "One action.", "Live sessions.", "One session.", "One error."])
+                                "Grouped by ticket.", "A ticket's chat.", "A PR of yours.", *self.CARD_STOPS[1:], "Your merged PRs.", "One event.", "One action.", "Live sessions.", "One session.", "One error."])
         page.key("Escape", 27)
         self.assertEqual(page.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden, [...$('lineList').querySelectorAll('.lnone')].map(e => e.textContent).join(' / '),"
                                  " getComputedStyle(document.querySelector('.band.me .clear')).display,"
@@ -6246,9 +6265,10 @@ class Pages(unittest.TestCase):
             for at in range(real.js("tourShown() ? tourSteps.length : 0")):
                 real.js(f"tourAt = {at}; showTourStep()")
                 real.wait(self.TOUR_READY)
-                title = real.js("$('tourTitle').textContent")   # the tickets' flow is on My tickets only, and no card here
+                title = real.js("$('tourTitle').textContent")   # My tickets' parts are on My tickets only, no PR of yours names a ticket, and no card here
                 self.assertEqual(real.js("[document.querySelectorAll('.tourex').length, $('tourEx').hidden]"),   # lost its approval
-                                 [1, False] if title in ("My tickets' flow.", "Approve again.") else [0, True], title)
+                                 [1, False] if title in ("My tickets' flow.", "New ticket.", "A ticket is needed.", "Jira comments.", "Grouped by ticket.",
+                                                                                  "A ticket's chat.", "Approve again.") else [0, True], title)
         self.assertEqual(real.errors(), [])
 
         other = self.page()                               # Your turn empty, PRs in the other bands: its heading is never bare
@@ -6292,10 +6312,10 @@ class Pages(unittest.TestCase):
 
     PANEL_STOPS = ["Working hours.", "How often.", "After hours.", "What's new.", "Last update check.", "Theme families.", "Light, Dark, Auto.",
                    "Notifications on or off.", "Power.", "Three logs.", "Filter the events.", "One event.", "Check for updates.",
-                   "Kind and repo.", "One action.", "Live sessions.", "One session.", "Health.", "Severity and source.", "One error."]
+                   "Kind and repo.", "One action.", "Live sessions.", "One session.", "Health.", "Severity and source.", "One error.", "Earlier runs."]
     OPEN_NOW = ("[!$('everyMenu').hidden && 'every', $('dialog').classList.contains('open') && $('dlgTitle').textContent,"
                 " !$('themeMenu').hidden && 'theme', logSheet.shown() && 'logs: ' + logSheet.tab(), sessionSheet.shown() && 'sessions',"
-                " errorsOpen() && 'errors'].filter(Boolean)")
+                " errorsOpen() && 'errors', didPanel.shown() && 'did'].filter(Boolean)")
 
     def test_the_panels_chapter_opens_each_one_walks_it_and_closes_it(self):
         """Item: "The tour's Panels and menus chapter opens each one, walks it and closes it." The maintainer:
@@ -6314,9 +6334,9 @@ class Pages(unittest.TestCase):
         split = page.js("!!$('pmAfter')")                   # During and After hours apart: a stop of their own
         self.assertEqual(page.js("tourSteps.map(s => s.title)"), [t for t in self.PANEL_STOPS if split or t != "After hours."])
         roots = {"every": "#everyMenu", "whatsnew": "#dialog", "theme": "#themeMenu", "logs": "#logsPanel", "activity": "#logsPanel",
-                 "sessions": "#sessionsPanel", "errors": "#errorsPanel"}
+                 "sessions": "#sessionsPanel", "errors": "#errorsPanel", "did": "#didPanel"}
         opens = {"every": ["every"], "whatsnew": ["What's new"], "theme": ["theme"], "logs": ["logs: events"],
-                 "activity": ["logs: activity"], "sessions": ["sessions"], "errors": ["errors"], None: []}
+                 "activity": ["logs: activity"], "sessions": ["sessions"], "errors": ["errors"], "did": ["did"], None: []}
         walked = []
         for at in range(page.js("tourSteps.length")):
             if at:
@@ -6339,7 +6359,7 @@ class Pages(unittest.TestCase):
                     self.assertEqual(page.js(f"[...document.querySelector({root}).querySelectorAll('.errempty')]"
                                              ".filter(e => e.getClientRects().length).map(e => e.textContent)"), [], "its empty line hidden")
         self.assertEqual([p for i, p in enumerate(walked) if p and p != (walked[i - 1] if i else None)],
-                         ["every", "whatsnew", "theme", "logs", "activity", "sessions", "errors"],
+                         ["every", "whatsnew", "theme", "logs", "activity", "sessions", "errors", "did"],
                          "each opened once: the header's, then the link row's")
         self.assertEqual(page.js(self.TOUR_NOW)[3:5], ["Done", "Next: Settings"])
         page.click("#tourNext")                           # Done: what the tour opened closes

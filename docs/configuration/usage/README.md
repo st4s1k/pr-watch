@@ -49,7 +49,7 @@ Keys `usage.window`, `usage.week`, `usage.stop_window`, `usage.stop_week`, defau
 
 Under the lists: "resume 18 % · gap [switch] 1 %". The switch picks the way the week's share holds. Off: a pass starts if one
 more of its kind fits under the budget line. On: passes stop at the budget line and go on only once PR Watch's use is under
-the resume line, the gap below the budget line, with no pass cost counted. The default gap is what the line climbs in about
+the resume line, the gap below the budget line, with no pass cost counted. The default gap is what the budget line climbs in about
 8 hours. Keys `usage.resume`, default `false`, and `usage.gap`, default the budget's.
 
 ### The chart
@@ -68,10 +68,10 @@ line").
 
 ### A held pass
 
-A queued review a limit holds stays in line. Its card says which limit and until when ("Waits: week budget · Tue 23:30"),
+A queued review a limit holds stays in the queue. Its card says which limit and until when ("Waits: week budget · Tue 23:30"),
 and Review now and Build it wait for it too. Auto-fix starts at the next check once the limit lifts. PR Watch notifies once
 a day that it waits. The tab's head says it too.
 
-A held pass offers two buttons. **Copy as prompt** copies the line that starts the review in a session of yours ("Use the
+A held pass offers two buttons. **Copy as prompt** copies the prompt that starts the review in a session of yours ("Use the
 pr-review skill on web PR 77"). **Open in my session** opens your own Claude session on the PR, in your folder of the
-repo, started with that line, so you can carry on yourself. The PR stays in the queue: stop it there if you do.
+repo, started with that prompt, so you can carry on yourself. The PR stays in the queue: stop it there if you do.

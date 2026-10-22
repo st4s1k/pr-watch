@@ -7,7 +7,7 @@
 // it (ui/tourpanel/); example: what it draws while its part is empty (ui/tourexample/), put: where, when not first in
 // its `in`; tile: the menu-bar panel's tile it picks while it shows (ui/tourtile/). A chapter's tab: the page's tab it
 // walks, opened while it shows (ui/tourtab/); where "panel": walked in the menu-bar panel only (ui/tourplace/). The page walks them
-// (index.html: startTour, tourExample); the examples use the page's cardOf, mineCard, quietRow, cardBar,
+// (index.html: startTour, tourExample); the examples use the page's cardOf, mineCard, quietRow, cardBar, ticketNeeded, ticketGroups,
 // approveButton, locks, queueRow, lineEntries, timelineItem, autofixUi, mergedList, bandFold (ui/bandfold/), nextRound
 // (ui/nextround/), logRow, activityTab, sessionSheet, errorRow and mineFlow (My tickets' flow, ui/mineflow/).
 
@@ -76,6 +76,13 @@ const TOUR = (() => {
   const openCard = `${cards} > .minecard.open:not(.minecard.open ~ .minecard.open)`;   // the first opened: one card
   const afterYours = el => { const into = document.querySelector(mineBand); into.insertBefore(el, into.querySelector(":scope > .clear, :scope > .mergedlist")); };
   const mine = (say, empty) => ({say, in: mineBand, draw: mineSample, put: afterYours, empty});
+  // a ticket's group above your PRs (ui/ticketgroups/), drawn plain while My tickets' parts are not loaded yet
+  const grouped = {say: "no PR of yours names a ticket right now.", in: mineBand, draw() {
+    if (typeof ticketGroups === "undefined") return fromHtml('<section class="tgroup"><div class="tghead"><div class="tgtitle"><b>[PAY-12] Add a retry to the payment call</b><span class="tgcount">1 PR</span></div></div></section>');
+    return fromHtml(ticketGroups.html([{pr: Object.assign(tourPr(), {ticket: "PAY-12"}), s: {word: "2 findings", colour: "amber", needs: true}}],
+      {"PAY-12": {key: "PAY-12", story: "PAY-12", title: "Add a retry to the payment call", url: "#", card: null, running: false}}, () => "", LOCAL_PAGE));
+  }, put: el => { const into = document.querySelector(mineBand);
+    into.insertBefore(el, into.querySelector(":scope > .minecard, :scope > .tgroup, :scope > .clear, :scope > .mergedlist")); }};
   const noneOpened = () => !real(openCard);             // a part your opened card lacks: no stop, never the example beside it
   const partOf = kind => `${openCard} > .mparts > .mpart[data-part="${kind}"]`;   // a part, by its name (ui/mineparts/)
   const opened = mine("no PR of yours is opened right now.", noneOpened);
@@ -111,7 +118,7 @@ const TOUR = (() => {
       {at: "#updBtn", title: "Update.", text: "A new release shows this button. It asks first, then installs and restarts."},
       {at: "#versionBtn", title: "What's new.", text: "The version you run. Click it to see what changed."},
       {at: "#coffeeBtn", title: "Support.", text: "How to thank the person who builds PR Watch."},
-      {at: "#themeBtn", title: "Themes.", text: "A sun, moon or half moon shows the mode. Pick a family, then Light, Dark or Auto."},
+      {at: "#themeBtn", title: "Themes.", text: "A sun, moon or half moon shows the mode. Pick a family, then a mode."},
       {at: "#bellBtn", title: "Notifications.", text: "A Mac notification for each new PR event. Click the bell to turn them off."},
       {at: "#powerBtn", title: "Shut down.", text: "It stops every check, review and update, after it asks. Click again to power on."},
       // the tabs, and the links on their row (under them on a phone)
@@ -125,14 +132,19 @@ const TOUR = (() => {
       {at: "#prs .tkflow", title: "My tickets' flow.", text: "Plan and Build run by themselves while on. With Build on, Build it hides.",
         example: {say: "the flow at the top of My tickets.", in: "#prs", draw: () => mineFlow.ticketsSample({plan: true}),
           put: el => $("prs").prepend(el)}},                // above the bands, as the tab draws it
-      {at: "#prs .tknew", title: "New ticket.", text: "Paste anything; its chat drafts a Jira ticket. Created only when you press."},
+      {at: "#prs .tknew", title: "New ticket.", text: "Paste anything; its chat drafts a Jira ticket. Created only when you press.",
+        example: {say: "the New ticket button on My tickets.", in: "#prs", put: el => $("prs").prepend(el),
+          draw: () => fromHtml('<div><button class="small primary tknew">New ticket</button></div>')}},
       {at: "#prs .tkneed", title: "A ticket is needed.", text: "A session asks for a ticket. Open one, chat about it, or say no.",
         example: {say: "a session's ask for a ticket.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
           const box = document.createElement("div");   // My tickets' part loads with its tab: before it, a plain line
-          typeof ticketNeeded === "undefined" ? box.textContent = "A ticket is needed" : ticketNeeded.draw(box, ticketNeeded.sample());
+          if (typeof ticketNeeded === "undefined") { box.className = "tkneed"; box.textContent = "A ticket is needed"; }
+          else ticketNeeded.draw(box, ticketNeeded.sample());
           return box;
         }}},
-      {at: "#prs .tkcard .jcpart", title: "Jira comments.", text: "What was posted to Jira for this story, with links."},
+      {at: "#prs .tkcard .jcpart", title: "Jira comments.", text: "What was posted to Jira for this story, with links.",
+        example: {say: "the Jira comments part of a story's card.", in: "#prs", put: el => $("prs").prepend(el),
+          draw: () => fromHtml('<div class="tkcard"><details class="tpart jcpart"><summary><b>Jira comments \u00b7 2</b></summary></details></div>')}},
       // the PR column, top to bottom: each band, and in Your turn one card and its buttons
       {at: ["#prs .band.me > h2", "#prs .band.me > .tourex"], title: "Your turn.", example: yourTurn,
         text: "PRs waiting for you, newest first. Click a heading to fold its band."},
@@ -177,9 +189,9 @@ const TOUR = (() => {
       {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those that need you."},
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
-      {at: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "Grouped by ticket.", text: "Each ticket's PRs under one line; a running ticket is a card."},
+      {at: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "Grouped by ticket.", text: "Each ticket's PRs under one line; a running ticket is a card.", example: grouped},
       {at: `${mineBand} .tgchat:not(:empty)`, or: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "A ticket's chat.",
-        text: "Ask its session anything; its questions and plan show here."},
+        text: "Ask its session anything; its questions and plan show here.", example: grouped},
       {at: `${openCard} > .top`, or: `${cards} > .minecard > .top`, title: "A PR of yours.",
         text: "Ready, or the first thing missing and who acts. Click to open.", example: mine("you have no open PR right now.")},
       {at: `${openCard} > .mready`, title: "Ready or not.", text: "Ready or not, then each point: green done, amber to act, ring waiting.",
@@ -190,7 +202,7 @@ const TOUR = (() => {
         example: opened},
       {at: `${openCard} .mmap`, title: "Where it is.", text: "Map shows each state this PR passed, where it waits, and what comes next.", example: opened},
       {at: `${partOf("open")} > .mpbody > .mohead`, title: "Open.", text: "What is still open, one row each. Grey is not required.", example: opened},
-      {at: `${partOf("open")} > .mpbody > .mogroup:first-child > .mogh`, title: "Who has it.",   // ui/mineopen/
+      {at: `${partOf("open")} > .mpbody > .mohead + .mogroup > .mogh`, title: "Who has it.",   // ui/mineopen/
         text: "One group per owner: a session, the review or you. Red means stuck.", example: opened},
       {at: `${partOf("settled")} .mosettled > summary`, title: "Settled.",
         text: "Every finding, comment and change settled. Click to see each.", example: opened},

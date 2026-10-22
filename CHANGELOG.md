@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card whose fix session is at work opens again, and the tour shows My tickets' new parts
+
+- **Fixed** An opened My PRs card whose fix session is at work no longer fails to draw. Its stages
+  threw "reading 'span'" and the card stayed empty.
+- **Fixed** The tour's "Who has it." stop lights again. It pointed at a group that is never first on its card.
+- **Changed** The tour shows an example for New ticket, a session's ask for a ticket and Jira comments.
+  It shows one for the ticket groups and a ticket's chat too.
+- **Changed** The "Themes." stop is shorter. Three docs pages no longer say "line" for a queue, a prompt or a title.
+
 ## v1.239.3 · 2026-10-22
 
 ### A failed release keeps the whole log of its README pictures

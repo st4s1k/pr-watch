@@ -1,5 +1,5 @@
 // The runners' session settings (specs/session-settings.md, specs/plan-build-split.md): per runner (the runner, the bug
-// runner, the tools runner) two lines, plan and build, each with its sessions' model (/model's five rows with their
+// runner, the tests runner, the tools runner) two lines, plan and build, each with its sessions' model (/model's five rows with their
 // version and line, models.ts) and effort (default, by size, low to max), and workflows (on or off, the build line's);
 // the tools runner's build line has cloud too (on or off: its builds in a cloud session, runner/ts/cloud.ts).
 // A pick from the board's model or effort dropdown of either line, or a press on workflows or cloud, shows at
@@ -8,8 +8,8 @@
 import type { BoardData, SessionSetting, Settings, RunStage, StageSetting } from './model.ts'
 import { rowsOf, type Versions } from './models.ts'
 
-export type Lane = '' | 'bugs' | 'tools'
-export const LANES: Lane[] = ['', 'bugs', 'tools']
+export type Lane = '' | 'bugs' | 'testfix' | 'tools'
+export const LANES: Lane[] = ['', 'bugs', 'testfix', 'tools']
 export const STAGES: RunStage[] = ['plan', 'build']
 export type Part = 'plan.model' | 'plan.effort' | 'build.model' | 'build.effort' | 'workflows' | 'cloud'
 
@@ -25,7 +25,8 @@ export const SETTINGS_MS = 300
 
 // What the board shows: the read's settings, else the defaults
 export const shown = (d: BoardData | null): Settings =>
-  ({ '': d?.settings?.[''] || DEFAULT, bugs: d?.settings?.bugs || DEFAULT, tools: d?.settings?.tools || DEFAULT })
+  ({ '': d?.settings?.[''] || DEFAULT, bugs: d?.settings?.bugs || DEFAULT, testfix: d?.settings?.testfix || DEFAULT,
+    tools: d?.settings?.tools || DEFAULT })
 
 // A dropdown's options: the model /model's five rows with each one's version and line (models.ts; the shut face says
 // "Opus 5.5"), the effort default to max, the one set kept first when the list lacks it (a hand-set value shows

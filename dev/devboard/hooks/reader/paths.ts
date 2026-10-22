@@ -29,10 +29,12 @@ export function filesOf(io: Io, given: { log?: string; work?: string; testsJob?:
     stopped: state + '/STOPPED',                    // the board's Stop (runner/ts/stop.ts)
     stop: state + '/STOP',                          // the feature runner stops after its item
     stopBugs: state + '/STOP-bugs',
+    stopTestfix: state + '/STOP-testfix',          // the tests runner's
     stopTools: state + '/STOP-tools',
     answers: io.tools + '/sessions',                // each session's answer and logs
     inbox: io.tools + '/inbox',
     bugsInbox: io.tools + '/inbox/bugs',            // the bug runner's inbox, its files applied in done/
+    testsInbox: io.tools + '/inbox/tests',          // the tests runner's
     workMd: io.tools + '/work.md',                  // the tools' own queue
     usagePy: io.tools + '/usage/usage.py',
     ws,

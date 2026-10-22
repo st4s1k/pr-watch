@@ -1,12 +1,12 @@
-// The lists that scroll (Queue, Bugs, Tools, Released, the tools' Done), each drawn by the one list card (ui/List.tsx):
+// The lists that scroll (Queue, Bugs, Tests, Tools, Released, the tools' Done), each drawn by the one list card (ui/List.tsx):
 // their items, how many show at once, their ▲ ▼ buttons, their dropdown's picks. Pure, no $.
 import { cuts, type Cuts } from './forecast.ts'
 import type { BoardData, QueueItem, Release, ToolsDone } from './model.ts'
 import { heldByYou } from './reader/watchlanes.ts'
 
-export type ListKey = 'queue' | 'bugs' | 'tools' | 'released' | 'done'
+export type ListKey = 'queue' | 'bugs' | 'testfix' | 'tools' | 'released' | 'done'
 export type QueueKey = Exclude<ListKey, 'released' | 'done'>
-export const isQueue = (key: ListKey): key is QueueKey => key === 'queue' || key === 'bugs' || key === 'tools'
+export const isQueue = (key: ListKey): key is QueueKey => (QUEUES as string[]).includes(key)
 // `lines`: an item's lines on the card, when more than one (Released: its tag, then its titles)
 type List<T> = { items: (d: BoardData | null) => T[]; rows: number; up: string; down: string; lines?: number }
 
@@ -22,9 +22,11 @@ export function page<T>(all: T[], top: number, rows: number) {
   return { from, shown, scrolls, range: scrolls ? (from + 1) + '–' + (from + shown.length) + ' of ' + all.length : '' }
 }
 
-export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; tools: List<QueueItem>; released: List<Release>; done: List<ToolsDone> } = {
+export const LISTS: { queue: List<QueueItem>; bugs: List<QueueItem>; testfix: List<QueueItem>; tools: List<QueueItem>;
+  released: List<Release>; done: List<ToolsDone> } = {
   queue: { items: (d) => d?.queue?.next || [], rows: QUEUE_ROWS, up: 'q-up', down: 'q-down' },
   bugs: { items: (d) => d?.bugs?.queue?.next || [], rows: QUEUE_ROWS, up: 'b-up', down: 'b-down' },
+  testfix: { items: (d) => d?.testfix?.queue?.next || [], rows: QUEUE_ROWS, up: 'ts-up', down: 'ts-down' },   // the tests runner's
   tools: { items: (d) => d?.tools?.queue?.next || [], rows: QUEUE_ROWS, up: 't-up', down: 't-down' },
   released: { items: (d) => d?.releases || [], rows: 3, up: 'r-up', down: 'r-down', lines: 2 },   // the least: wide, it fills its room (fit.ts)
   done: { items: (d) => d?.tools?.done || [], rows: QUEUE_ROWS, up: 'dn-up', down: 'dn-down' },   // the tools' items gone live since Mark all as seen
@@ -48,8 +50,8 @@ export function listOf(layer: string): ListKey | null {
 export type Picks = Record<ListKey, string>
 export const ALL = 'all'
 export const FILL = ''
-export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', tools: '4', released: FILL, done: '4' }
-export const QUEUES: QueueKey[] = ['queue', 'bugs', 'tools']
+export const FIRST_PICKS: Picks = { queue: '4', bugs: '4', testfix: '4', tools: '4', released: FILL, done: '4' }
+export const QUEUES: QueueKey[] = ['queue', 'bugs', 'testfix', 'tools']
 export const CHOICES = ['4', '6', '8', '10', ALL]
 
 // The rows a pick shows of `n` items; a pick that is none of the choices (Released's FILL) shows `fill`
@@ -77,7 +79,8 @@ const placeOf = (d: BoardData | null, key: QueueKey, title?: string) =>
 // Each queue's items its runner takes in turn: none for a runner stopped, off or paused by you, and none from its pause
 // here on (the maintainer, 2026-10-14: "manual pauses should affect that estimate"): the other queues get the room
 export function turnLists(d: BoardData | null): Record<QueueKey, QueueItem[]> {
-  const running = { queue: d?.runner?.running, bugs: d?.bugs?.runner?.running, tools: d?.tools?.runner?.running }
+  const running = { queue: d?.runner?.running, bugs: d?.bugs?.runner?.running, testfix: d?.testfix?.runner?.running,
+    tools: d?.tools?.runner?.running }
   const takes = (k: QueueKey) => !!d && !!running[k] && !heldByYou(d, k)
   const upTo = (k: QueueKey) => {
     const at = placeOf(d, k, d?.pause_at?.[k])
@@ -95,7 +98,7 @@ export const queueCuts = (d: BoardData | null, previews: Previews = {}): Cuts =>
 // gate's note gave room, in place of a line further down worked out from the week. The maintainer, 2026-10-20: "builds
 // pause here · go on ≈ Tue 13:40" under item 3 while the feature runner was held before item 1 (room about 12:43)
 function withHeld(all: Cuts, d: BoardData | null): Cuts {
-  const runner = { queue: d?.runner, bugs: d?.bugs?.runner, tools: d?.tools?.runner }
+  const runner = { queue: d?.runner, bugs: d?.bugs?.runner, testfix: d?.testfix?.runner, tools: d?.tools?.runner }
   for (const key of QUEUES) {
     const held = runner[key]?.paused
     if (!d || !held || !runner[key]?.running || heldByYou(d, key) || !LISTS[key].items(d).length) continue
@@ -113,7 +116,7 @@ export type Previews = Partial<Record<QueueKey, string>>
 // its own that fades nothing (the maintainer, 2026-10-14: "insert the preview as a new row in the queue"); before the
 // item a pause stands before already, the pointer is on that pause's ‖: it says what a click does
 function withPauses(all: Cuts, d: BoardData | null, previews: Previews): Cuts {
-  for (const key of ['queue', 'bugs', 'tools'] as const) {
+  for (const key of QUEUES) {
     const at = placeOf(d, key, d?.pause_at?.[key])
     const before = placeOf(d, key, previews[key])
     if (!all[key]) continue

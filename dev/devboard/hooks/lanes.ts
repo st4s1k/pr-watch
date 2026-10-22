@@ -1,5 +1,5 @@
-// The board's lanes: the runner's (build), the bug runner's (bugs) and the tools runner's (tools), each its In flight
-// card over its queue (the maintainer, 2026-10-09: "reuse the views for the inflight and queue for build, bugs and
+// The board's lanes: the runner's (build), the bug runner's (bugs), the tests runner's (lanes-tests.ts) and the tools
+// runner's (tools), each its In flight card over its queue (the maintainer, 2026-10-09: "reuse the views for the inflight and queue for build, bugs and
 // tools"). A lane is one definition: its title, its stages (stages.ts), its reader of what its card says now, its edge,
 // its Pause, its Watch and its queue. components/Lane.tsx draws any definition the same way ("the stages can be
 // configurable for that common in flight component, template design pattern or something like that"): a new lane is a
@@ -7,12 +7,13 @@
 import type { BoardData, Flight, Tone, ToolsFlight } from './model.ts'
 import { pageLink, releaseLink } from './links.ts'
 import type { QueueKey } from './lists.ts'
-import { heldByYou, type PauseLane } from './reader/watchlanes.ts'
-import { buildWait, gateSaid, lockSaid, NOTHING, toolsWait } from './runnerwait.ts'
+import type { PauseLane } from './reader/watchlanes.ts'
+import { buildWait, toolsWait } from './runnerwait.ts'
 import type { Toggle } from './state.ts'
-import { pad, type Seg, type TextSeg } from './text.ts'
+import type { Seg, TextSeg } from './text.ts'
 import { BUILD_STAGES, TOOLS_STAGES, type StageDef } from './stages.ts'
-import { startWith } from './ui/segs.ts'
+import { readWaiter } from './lanes-waiter.ts'
+import { TESTS_LANE } from './lanes-tests.ts'
 import { bugEdge, runnerEdge, toolsEdge, type FlightEdge } from './working.ts'
 
 // A line a card says, keyed under the card's own short key ("why": "bf-why"); `end` said after it whole, the segs cut
@@ -38,7 +39,7 @@ export type LaneDef = {
   read: (d: BoardData) => LaneState | null        // null: not read yet
   edge: (d: BoardData) => FlightEdge
   pause: PauseLane                                // its own Pause (switches.ts)
-  watch?: { toggle: Toggle; lane: '' | 'bugs' }   // what opens its Watch card, and whose sessions it shows; none: no Watch
+  watch?: { toggle: Toggle; lane: '' | 'bugs' | 'testfix' }   // what opens its Watch card, and whose sessions it shows; none: no Watch
   queue: { list: QueueKey; title: string; empty: string }
 }
 
@@ -54,47 +55,9 @@ export const BUILD_LANE: LaneDef = {
   queue: { list: 'queue', title: 'Queue', empty: 'The queue is empty.' },
 }
 
-const BUG_STATE: Record<string, [string, Tone?]> = {
-  building: ['building'], shipping: ['shipping'], running: ['running'], waiting: ['waiting for a bug'],
-  paused: ['waits for room', 'warning'], stopping: ['stops after this bug', 'warning'],
-  stopped: ['stopped', 'error'], off: ['not running', 'warning'], restarting: ['restarts after this bug'],
-}
-// The bug runner's state in words, and its tone where it is not a calm one
-export const bugState = (state: string) => {
-  const [word, tone] = BUG_STATE[state] || [state]
-  return { word, tone }
-}
-
-// The bug runner's: its state beside its title, "paused" while you hold it (its loop still runs: the maintainer,
-// 2026-10-15, over "running" and "Paused by you": "so running or paused"); stopped, why, on what and how to start it
-// again; with nothing in flight, what it waits for at the ship lock (runnerwait.ts)
-function readBugs(d: BoardData): LaneState | null {
-  const b = d.bugs
-  if (!b) return null
-  const r = b.runner
-  const s = r.stopped || {}
-  const stopped = r.state === 'stopped'
-  const held = heldByYou(d, 'bugs') && !stopped && r.state !== 'off'
-  const gate = r.state === 'paused' && r.paused && !held ? r.paused : null          // said as on the other cards
-  const { word, tone } = held ? { word: 'paused', tone: 'warning' as Tone } : gate ? { word: '', tone: undefined } : bugState(r.state)
-  const say = (key: string, name: string, segs: Seg[]): Said => ({ key, segs: [{ t: pad(name, 6), c: 'inactive' }, ...segs] })
-  const notes = [
-    ...(stopped && s.why ? [say('why', 'why', [{ t: s.why, c: 'error' }])] : []),
-    ...(stopped && s.item ? [say('on', 'on', [{ t: s.item }])] : []),
-    ...(stopped && s.said ? [say('said', 'said', [{ t: s.said, d: true }])] : []),
-    ...(stopped || r.state === 'off' ? [{ key: 'start', segs: startWith(stopped ? 'Start it again' : 'Start it') }] : []),
-    ...(gate ? gateSaid(gate) : []),
-  ]
-  const quiet = stopped || r.state === 'off' || (r.state === 'paused' && !!r.paused)   // its notes say it all
-  const idle = quiet ? [] : r.waits ? lockSaid(r.waits)
-    : r.state === 'waiting' ? [{ key: 'wait', segs: [{ t: 'No bug queued. It looks at main every 5 min.', d: true }] }] : [NOTHING]
-  return { flight: b.flight || null, word: word + (stopped && s.time ? ' at ' + s.time : ''), tone, notes, idle, unstuck: r.unstuck,
-    web: d.web }
-}
-
 export const BUGS_LANE: LaneDef = {
   title: 'Bugs in flight', keys: { card: 'bug-flight', short: 'bf', stage: 'bug-', journey: 'journey-bugs' }, stages: BUILD_STAGES,
-  noun: 'bug', read: readBugs, edge: bugEdge, pause: 'bugs', watch: { toggle: 'watchBugs', lane: 'bugs' },
+  noun: 'bug', read: (d) => readWaiter(d, d.bugs, 'bugs', 'bug'), edge: bugEdge, pause: 'bugs', watch: { toggle: 'watchBugs', lane: 'bugs' },
   queue: { list: 'bugs', title: 'Bugs', empty: 'No bugs queued.' },
 }
 
@@ -141,5 +104,7 @@ export const TOOLS_LANE: LaneDef = {
   noun: 'tools item', read: readTools, edge: toolsEdge, pause: 'tools', queue: { list: 'tools', title: 'Queue', empty: "work.md's queue is empty." },
 }
 
+export { bugState } from './lanes-waiter.ts'
+
 // The main column's lanes, top to bottom; the tools' is in the Dev tools fold (components/ToolsFold.tsx)
-export const MAIN_LANES = [BUILD_LANE, BUGS_LANE]
+export const MAIN_LANES = [BUILD_LANE, BUGS_LANE, TESTS_LANE]

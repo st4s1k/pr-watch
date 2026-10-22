@@ -4,9 +4,13 @@
 // devboard/tests/test_bugitems.py. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import { failedLines } from '../../../devboard/hooks/reader/failedtests.ts'
 import { failedOf, flakyDays, inQueue, namesATest, queueBugs, queueFlakes } from '../bugitems.ts'
+import { bugWorld } from '../world.mjs'
+import { tempDir } from './tempdir.mjs'
 
 const AT = new Date(2026, 9, 7, 14, 41)
 const D = '-'.repeat(70)
@@ -219,4 +223,16 @@ test('the days a test was flaky before: each once, oldest first, that test only'
     '2026-10-05 10:00 3333333 a.A.test_x\n2026-10-06 10:00 4444444 a.A.test_xy\n\n'
   assert.deepEqual(flakyDays(log, 'a.A.test_x'), ['2026-09-30', '2026-10-05'])
   assert.deepEqual(flakyDays('', 'a.A.test_x'), [])
+})
+
+test('a failure is queued in the tests queue, not in Bugs', (it) => {
+  const t = tempDir(it, 'bugitems')                   // a made-up tools root: a queue-add.py that says what it was given
+  mkdirSync(join(t, 'runner'))
+  const fake = join(t, 'runner', 'queue-add.py')
+  writeFileSync(fake, `#!/bin/bash\necho "$@" > "${t}/args"\necho "tests place 1 of 1"\n`)
+  chmodSync(fake, 0o755)
+  const w = bugWorld({ t, s: join(t, 'state'), log: join(t, 'queue.log'), tag: '', dev: t, repo: t })
+  const item = { name: 'bug-x', title: 'x fails on v1.', text: '**x fails on v1.** *(S · bug)* Found by the tests job.\n' }
+  assert.deepEqual(w.add(item), { ok: true, said: 'tests place 1 of 1' })
+  assert.equal(readFileSync(join(t, 'args'), 'utf8'), `bug-x ${join(t, 'sessions', 'bug-x.item')} --lane tests\n`)
 })

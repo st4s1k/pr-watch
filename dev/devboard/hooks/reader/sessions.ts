@@ -44,7 +44,7 @@ export async function related(io: Io, f: Pick<Files, 'repo' | 'ws'>, cwd: string
   return inside(cwd) || inside(await io.real(cwd || '/'))
 }
 
-export type Trees = { bugs: Set<string>; tools: Set<string> }
+export type Trees = { bugs: Set<string>; testfix: Set<string>; tools: Set<string> }
 
 // Claude Code's session records (<config>/sessions/<pid>.json) of live sessions, the agreed live rule: a claude
 // process runs by that pid and started no later than the record, which says when (a crashed session leaves its
@@ -78,7 +78,8 @@ async function shown(io: Io, config: string, a: Record<string, unknown>): Promis
 // The runners' sessions; with <others>, the other sessions in the development folders and how many elsewhere
 export async function sessions(io: Io, f: Files, table: Proc[], trees: Trees, costs: Costs, others: boolean) {
   const named = labels(table)
-  const lane = (pid: string, label: string) => (trees.bugs.has(pid) ? 'bugs' : trees.tools.has(pid) ? 'tools' : label === 'triage' ? 'errors' : '')
+  const lane = (pid: string, label: string) => (trees.bugs.has(pid) ? 'bugs' : trees.testfix.has(pid) ? 'testfix'
+    : trees.tools.has(pid) ? 'tools' : label === 'triage' ? 'errors' : '')
   const byPid = await answers(io, f.answers)
   const own: RunnerSession[] = []
   for (const p of table) {

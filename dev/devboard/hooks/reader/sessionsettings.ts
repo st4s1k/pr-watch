@@ -14,6 +14,10 @@ function stage(got: unknown, name: RunStage): StageSetting {
     effort: typeof one.effort === 'string' && EFFORTS.includes(one.effort) ? one.effort : DEFAULT_STAGE[name].effort }
 }
 
+// The tests runner's load limit as runner/settings.py reads it: a whole number from 1 to 200; none else is kept
+const loadOf = (got: Record<string, unknown>) =>
+  typeof got.load === 'number' && Number.isInteger(got.load) && got.load >= 1 && got.load <= 200 ? { load: got.load } : {}
+
 function lane(settings: unknown, name: string): SessionSetting {
   const got = asRecord(asRecord(settings)[name])
   if (!('plan' in got) && !('build' in got) && ('model' in got || 'effort' in got)) {
@@ -22,7 +26,7 @@ function lane(settings: unknown, name: string): SessionSetting {
       workflows: got.workflows === true, cloud: got.cloud === true }
   }
   return { plan: stage(got.plan, 'plan'), build: stage(got.build, 'build'), workflows: got.workflows === true,
-    cloud: got.cloud === true }
+    cloud: got.cloud === true, ...(name === 'testfix' ? loadOf(got) : {}) }
 }
 
 export async function readSettings(io: Io, path: string): Promise<Settings> {

@@ -13,10 +13,11 @@ import { blocks, board, clickTitle, edgeOf, find, fits, has, isCard, keyOf, labe
 // A row's or a column's blocks: their keys, widths, and whether they grow
 const shape = (n: Node) => blocks(n).map((c) => [keyOf(c), c.props?.width, !!c.props?.flexGrow])
 
-test('wide: In flight, Queue, Bugs in flight, Bugs, beside the Tests job over Usage over Released; Waiting across', () => {
+test('wide: In flight, Queue, Bugs in flight, Bugs, Tests in flight, Tests, beside the Tests job over Usage over Released; Waiting across', () => {
   const b = board(SHIPPING, 140)
   expect(shape(must(b, 'row-top')).map(([k, w]) => [k, w])).toEqual([['main', 92], ['side', 47]])
-  expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['queue', 92, false], ['bug-flight', 92, false], ['bugs', 92, false]])
+  expect(shape(must(b, 'main'))).toEqual([['flight', 92, false], ['queue', 92, false], ['bug-flight', 92, false], ['bugs', 92, false],
+    ['test-flight', 92, false], ['testfix', 92, false]])
   expect(shape(must(b, 'side'))).toEqual([['tests', 47, false], ['usage', 47, false], ['released', 47, false]])   // each its own height
   const order = blocks(b).map((c) => [keyOf(c), c.props?.width])
   const top = order.findIndex(([k]) => k === 'row-top')
@@ -38,7 +39,7 @@ test('narrow: one column, the same order, a stage per line and the calm week in 
   const b = board(SHIPPING, 95)
   expect(find(b, 'row-top')).toBeUndefined()
   expect(blocks(b).filter((c) => isCard(blocks(c)[0])).map((c) => [keyOf(c), c.props?.width]))
-    .toEqual([['runners', 95], ['flight', 95], ['queue', 95], ['bug-flight', 95], ['bugs', 95], ['tests', 95], ['released', 95], ['waiting', 95], ['sessions', 95],
+    .toEqual([['runners', 95], ['flight', 95], ['queue', 95], ['bug-flight', 95], ['bugs', 95], ['test-flight', 95], ['testfix', 95], ['tests', 95], ['released', 95], ['waiting', 95], ['sessions', 95],
       ['devtools', 95]])
   expect(said(must(b, 'st-Build'))).toBe('✓ Build   43 min          10:32 – 11:15 · ready')
   expect(said(must(b, 'st-Check'))).toBe('✓ Check   11:15           scripts parse')

@@ -18,7 +18,7 @@ export async function stop(io: Io, path: string): Promise<Stop | null> {
 
 // Stopped by you: each runner's own stop is no alarm, and one that ended says "off" (the board says the stop once)
 export function quiet(data: BoardData) {
-  for (const r of [data.runner, data.bugs?.runner, data.tools?.runner]) {
+  for (const r of [data.runner, data.bugs?.runner, data.testfix?.runner, data.tools?.runner]) {
     if (!r) continue
     r.stopped = null
     if ('state' in r && r.state === 'stopped') r.state = 'off'

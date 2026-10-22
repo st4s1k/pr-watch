@@ -3063,12 +3063,23 @@ shipped is in `CHANGELOG.md`.
   faster, and then run all the tests?", then "tests can be a separate parallel job on the release tag or something,
   and you can add bugfixes to the queue later": the full run grew from 13 min (500 tests) to 44 min (1,160) and set
   the runner's pace. The cost, accepted: a release can carry a bug until the tests job's run on it, and its fix item.
-- **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the tests
-  job's failures, flaky tests, the maintainer's bug reports); a second runner works it beside the feature runner, in
-  its own folders, and the two take turns to push and release. An empty Bugs list waits for the next bug.
+- **Bugs have their own list and their own runner.** WORK.md's "Bugs (in order)" holds every item tagged bug (the
+  maintainer's bug reports, the errors triage's defects; the tests job's failures no longer: they have their own queue,
+  below); a second runner works it beside the feature runner, in its own folders, and the two take turns to push and
+  release. An empty Bugs list waits for the next bug.
   Why: the maintainer (2026-10-06): "I want a separate queue for the bugs, given that we have a separate runner for
   them", then picked a second runner over one runner taking bugs first (features never wait for bug fixes; builders
   run no tests, so two builds at once are light on the Mac; usage burns faster, the gate still holds both).
+- **The tests job's failures have their own queue and runner.** Each test that fails in a release and again in its
+  rerun, and each flaky test, is queued in `dev/tests-work.md` (`queue-add.py --lane tests`, `inbox/tests/`), not in the
+  Bugs; a fourth runner, the tests runner (tmux pr-watch-testfix, LANE=testfix), works it with the bug runner's loop, in
+  its own folders. The items stay "S · bug". Four builds run at once (feature, bug, tests, tools) and one full suite;
+  the tests runner runs the failing test's file at most, never the full suite, and starts an item only while the load
+  average is under its limit (setting `testfix.load`, default 20). The items already in the Bugs move once
+  (`runner/tests-move.py`).
+  Why: the maintainer (2026-10-21): "I basically want to take the tests from the bug runner queue and put them in a
+  separate runner to run in parallel, and not pile up" (47 failing-test items sat among the bugs), yes to the mockup of
+  the Tests lane (dev/mockups/tests-lane/).
 - **The move-outs of the code the ticket state machine rewrites wait until its step 6, then are planned again whole.**
   The dev session, tickets' rest, and Auto-push, waits and the terminal (which import the dev session's code) are not
   in the queue: steps 4 to 6 of the ticket state machine (dev/specs/state-machine.md) rewrite that code, so moving it

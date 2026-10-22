@@ -13,17 +13,25 @@ const FILE = STATE + '/sessions.json'
 const ANSWER = TOOLS + '/sessions/20261007-0100-build.txt'
 
 test('what the board wrote, each part checked, the defaults otherwise', async () => {
-  expect(await readSettings(fakeIo(), FILE)).toEqual({ '': DEFAULT, bugs: DEFAULT, tools: DEFAULT })
+  expect(await readSettings(fakeIo(), FILE)).toEqual({ '': DEFAULT, bugs: DEFAULT, testfix: DEFAULT, tools: DEFAULT })
   const written = JSON.stringify({ '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true },
     bugs: { plan: { model: 'x; rm -rf /', effort: 'huge' }, build: { model: 5, effort: ['high'] }, workflows: 'yes' },
     tools: { build: { model: 'sonnet', effort: 'high' } } })
   expect(await readSettings(fakeIo({ files: { [FILE]: written } }), FILE)).toEqual({
     '': { plan: { model: 'opus[1m]', effort: 'max' }, build: { model: 'haiku', effort: 'low' }, workflows: true, cloud: false }, bugs: DEFAULT,
-    tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false, cloud: false } })
+    testfix: DEFAULT, tools: { plan: DEFAULT.plan, build: { model: 'sonnet', effort: 'high' }, workflows: false, cloud: false } })
   const cloud = JSON.stringify({ tools: { cloud: true }, bugs: { cloud: 'yes' } })            // on only when true
   const got = await readSettings(fakeIo({ files: { [FILE]: cloud } }), FILE)
   expect([got[''].cloud, got.bugs.cloud, got.tools.cloud]).toEqual([false, false, true])
   expect((await readSettings(fakeIo({ files: { [FILE]: 'not json' } }), FILE)).bugs).toEqual(DEFAULT)
+})
+
+test("the tests runner's load limit is read as settings.py reads it and kept: a whole number from 1 to 200, no other lane's", async () => {
+  const read = async (lanes: object) => await readSettings(fakeIo({ files: { [FILE]: JSON.stringify(lanes) } }), FILE)
+  expect((await read({ testfix: { load: 31 } })).testfix.load).toBe(31)
+  for (const load of [0, 201, 20.5, 'high', true, null]) expect('load' in (await read({ testfix: { load } })).testfix).toBe(false)
+  expect('load' in (await read({ bugs: { load: 31 } })).bugs).toBe(false)
+  expect('load' in (await read({})).testfix).toBe(false)                      // none written: settings.py's 20 stands
 })
 
 test('a lane from before the split (one model, one effort) reads as a plan on Opus and a build on its model, both by size', async () => {
@@ -44,7 +52,7 @@ test('a running session is found by its pid and says what it runs on', async () 
   const live = (ppid: string) => ({ pid: ppid + '1', ppid, secs: 60, command: `/usr/bin/python3 ${TOOLS}/runner/live.py ${ANSWER} build` })
   const table = [live('100'), { pid: '4242', ppid: '100', secs: 60, command: 'claude -p Do the task.' },
     live('200'), { pid: '1', ppid: '200', secs: 60, command: 'claude -p Another task.' }]           // no answer has its pid
-  const { own } = await sessions(io, filesOf(io), table, { bugs: new Set(), tools: new Set() }, { store: {}, read: new Set() }, false)
+  const { own } = await sessions(io, filesOf(io), table, { bugs: new Set(), testfix: new Set(), tools: new Set() }, { store: {}, read: new Set() }, false)
   expect(own.map((s) => [s.pid, s.how, s.steps])).toEqual([['4242', 'opus · max · workflows on', ['01:00 run    x', '01:01 edit   y']],
     ['1', '', []]])
 })

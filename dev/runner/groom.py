@@ -33,7 +33,7 @@ WORK.md with none gets it from git at the sort: runner/gitstamp.py).
   groom.py summary <queues|tools>           what that scope's session did, in one line for queue.log
 
 state/groom.json: {"at": ISO, "dropped": [{list, title, why}], "asks": [{list, title, why}]}.
-state/queue-turns.json: {"queue": 0, "bugs": 0, "tools": 0, "said": ["<file>: <title>"]}: each list's next slot of the
+state/queue-turns.json: {"queue": 0, "bugs": 0, "testfix": 0, "tools": 0, "said": ["<file>: <title>"]}: each list's next slot of the
 six (S S S M M L), and the 3-day items already said."""
 import copy
 import datetime
@@ -57,13 +57,14 @@ SCOPES = {"queues": ("queue", "bugs", "waiting"), "tools": ("tools",)}   # the l
 SIZES, KINDS = ["S", "M", "L", "XL"], ["bug", "behaviour", "feature", "docs", "polish"]
 CYCLE, NEXT = "SSSMML", {"S": "M", "M": "L", "L": "S"}   # the turns over size; a size with no item passes its turn on
 TURNS = paths.state("queue-turns.json")
-EMPTY_TURNS = {"queue": 0, "bugs": 0, "tools": 0, "said": []}
+EMPTY_TURNS = {"queue": 0, "bugs": 0, "testfix": 0, "tools": 0, "said": []}
 STAMP = queuefile.QUEUED                                # an item's "Queued: YYYY-MM-DD HH:MM" line
 JUMP = datetime.timedelta(hours=72)                     # an item queued longer ago goes next (the maintainer, 2026-10-21)
 PIN = re.compile(r"Pinned:\s*(\w*)")
 AFTER = re.compile(r'Pinned:\s*(?:right\s+)?after\s+["“]([^"”]+)["”]', re.I)
 INBOX = {"queue": os.path.join(paths.ROOT, "inbox"), "waiting": os.path.join(paths.ROOT, "inbox"),
-         "bugs": os.path.join(paths.ROOT, "inbox", "bugs"), "tools": os.path.join(paths.ROOT, "inbox", "tools")}
+         "bugs": os.path.join(paths.ROOT, "inbox", "bugs"), "tools": os.path.join(paths.ROOT, "inbox", "tools"),
+         "testfix": os.path.join(paths.ROOT, "inbox", "tests")}
 
 
 def rank(text):
@@ -191,8 +192,9 @@ def groomed(items, turn=0, now=None):
 
 
 def turn_key(path, lane):
-    """Whose turn it is in state/queue-turns.json: the tools' work.md has its own, else the lane's."""
-    return "tools" if os.path.basename(path) == "work.md" else lane
+    """Whose turn it is in state/queue-turns.json: the tools' work.md and the tests runner's tests-work.md have their
+    own, else the lane's."""
+    return {"work.md": "tools", "tests-work.md": "testfix"}.get(os.path.basename(path), lane)
 
 
 def turns():
@@ -224,8 +226,8 @@ def sort(path, lanes):
         text, loose = queuefile.numbered(text, lane)
         said += [f"numbered (it was a bullet): {t}" for t in loose]
         head, intro, items, tail = queuefile.read(text, lane)
-        if turn_key(path, lane) != "tools":             # PR Watch's WORK.md: an item with no Queued line, its time
-            items, stamps = gitstamp.stamped(path, items)  # from git (the tools' work.md had all theirs)
+        if turn_key(path, lane) not in ("tools", "testfix"):   # PR Watch's WORK.md: an item with no Queued line, its
+            items, stamps = gitstamp.stamped(path, items)      # time from git (the other files had all theirs)
             said += [f"stamped from git: {t}" for t in stamps]
         trail = queuefile.closing(items)                # the blank lines that end the list stay at its end
         at = record.get(turn_key(path, lane), 0)

@@ -19,7 +19,8 @@ import cleanup
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = os.path.dirname(os.path.dirname(HERE))
-WORK = ["bugfix", "bugs", "dev", "fix", "park", "park-bugs", "queue", "queue-bugs", "release", "ship", "test"]
+WORK = ["bugfix", "bugs", "dev", "fix", "park", "park-bugs", "park-testfix", "queue", "queue-bugs", "queue-testfix", "release",
+        "ship", "test", "testfix", "testfix-fix"]
 
 FAKE = """#!/bin/bash
 echo "$(basename "$0") $*" >> "$HOME/calls"

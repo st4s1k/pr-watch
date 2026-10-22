@@ -186,6 +186,28 @@ class ShipRemove(Worktree):
         self.assertIn("this item names a mockup (specs/panel-picker-accepted.png)", run.stderr)
         self.assertIn("**The first bug.**", self.read("WORK.md"))
 
+    def test_a_copy_in_both_is_taken_from_the_tests_file_and_the_bugs_copy_stays(self):
+        tests = "# Tests\n\n## Queue (in order)\n\n1. **The first bug.** *(S · bug)* One.\n\n"
+        os.makedirs(os.path.join(self.wt, "dev"))
+        self.write("dev/tests-work.md", tests)
+        run = self.run_ship("--remove", "The first bug.")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("The first bug", self.read("dev/tests-work.md"))
+        self.assertEqual(self.read("WORK.md"), WORK)
+
+    def test_a_title_in_the_tests_runners_queue_is_dropped_there_and_work_md_stays(self):
+        tests = "# Tests\n\n## Queue (in order)\n\n1. **tests.a.A.test_x fails on v1.** *(S · bug)* One.\n\n"
+        os.makedirs(os.path.join(self.wt, "dev"))
+        self.write("dev/tests-work.md", tests)
+        run = self.run_ship("--remove", "tests.a.A.test_x fails on v1.")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.read("WORK.md"), WORK)
+        self.assertNotIn("test_x", self.read("dev/tests-work.md"))
+        self.assertIn("## Queue (in order)", self.read("dev/tests-work.md"))
+        run = self.run_ship("--remove", "tests.a.A.test_x fails on v1.")       # in neither now
+        self.assertEqual(run.returncode, 1)
+        self.assertIn("not found", run.stderr)
+
 
 IN_PROGRESS = "## In progress\n\nNext: A feature.\nNext bug: The first bug.\n\n**Live install state:** on.\n"
 

@@ -31,13 +31,17 @@ export function buildMinutes(log: string[]) {
 // The bug runner's usual build: its own builds', else the feature runner's
 export const bugBuildMinutes = (bugLines: string[], items: string[]) => buildMinutes(bugLines) || buildMinutes(items)
 
-// The item's size and kind, from the WORK.md its commit was built on, else the build's own folder, else main's
+// The item's size and kind, from the WORK.md its commit was built on, else the build's own folder, else main's (then the
+// tests runner's file, the same way)
 export async function sizeKind(io: Io, item: string, sha = '', folder = 'pr-watch-dev'): Promise<[string, string]> {
   const f = filesOf(io)
   const texts = [
     () => (sha ? out(io, 'git', '-C', f.repo, 'show', sha + '~1:WORK.md') : Promise.resolve('')),   // the build takes it out
     async () => (await io.read(f.workDir(folder) + '/WORK.md')) ?? '',
     () => out(io, 'git', '-C', f.repo, 'show', 'origin/main:WORK.md'),
+    // the tests runner's items are in its own file (dev/tests-work.md)
+    async () => (await io.read(f.workDir(folder) + '/dev/tests-work.md')) ?? '',
+    () => out(io, 'git', '-C', f.repo, 'show', 'origin/main:dev/tests-work.md'),
   ]
   for (const text of texts) {
     const tag = tagOf(await text(), item)

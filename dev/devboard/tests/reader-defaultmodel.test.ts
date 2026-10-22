@@ -3,7 +3,7 @@
 // (settings.json under CLAUDE_CONFIG_DIR, ANTHROPIC_MODEL), else not known; and a model in words. Made-up files only.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
-import type { Settings } from '../hooks/model.ts'
+import type { Defaults, Settings } from '../hooks/model.ts'
 import { defaults, name, versions } from '../hooks/reader/defaultmodel.ts'
 import { DEFAULT } from '../hooks/settings.ts'
 import { fakeIo, HOME, TOOLS } from './world.ts'
@@ -23,14 +23,16 @@ function answer(files: Record<string, string>, stamp: string, how: string, lane:
 
 // The runners' settings: each lane's build model, "default" where not given
 const lane = (model: string | undefined) => ({ ...DEFAULT, build: { ...DEFAULT.build, model: model ?? 'default' } })
-const set = (models: Partial<Record<'' | 'bugs' | 'tools', string>> = {}): Settings =>
-  ({ '': lane(models['']), bugs: lane(models.bugs), tools: lane(models.tools) })
+const set = (models: Partial<Record<'' | 'bugs' | 'testfix' | 'tools', string>> = {}): Settings =>
+  ({ '': lane(models['']), bugs: lane(models.bugs), testfix: lane(models.testfix), tools: lane(models.tools) })
 
 // A world with Claude Code's folder at CLAUDE, and ANTHROPIC_MODEL when given
 const world = (files: Record<string, string>, model?: string) =>
   fakeIo({ files, env: { CLAUDE_CONFIG_DIR: CLAUDE, ...(model ? { ANTHROPIC_MODEL: model } : {}) } })
-const models = async (files: Record<string, string>, model?: string) => (await defaults(world(files, model), SESSIONS, set())).model
-const efforts = async (files: Record<string, string>, settings = set()) => (await defaults(world(files), SESSIONS, settings)).effort
+// The three older lanes' answers; the tests runner's own is tested beside them
+const without = (all: Defaults) => ({ '': all[''], bugs: all.bugs, tools: all.tools })
+const models = async (files: Record<string, string>, model?: string) => without((await defaults(world(files, model), SESSIONS, set())).model)
+const efforts = async (files: Record<string, string>, settings = set()) => without((await defaults(world(files), SESSIONS, settings)).effort)
 
 test('a model in words', () => {
   expect(['claude-opus-5-5', 'claude-fable-5-1', 'claude-sonnet-5-5', 'claude-haiku-4-5', 'claude-haiku-4-5-20251001',

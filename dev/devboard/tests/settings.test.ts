@@ -114,7 +114,8 @@ test('a press shows at once; state/sessions.json is written whole after the last
   await ui.press({ key: 'set-tools-cloud' })
   await clock.advance(400)
   expect(written(calls)).toEqual({ '': lane(['fable', 'by-size'], ['sonnet', 'by-size']),
-    bugs: lane(['opus', 'by-size'], ['sonnet', 'by-size'], true), tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, true) })
+    bugs: lane(['opus', 'by-size'], ['sonnet', 'by-size'], true), testfix: lane(['opus', 'by-size'], ['sonnet', 'by-size']),
+    tools: lane(['opus', 'by-size'], ['sonnet', 'high'], false, true) })
   expect(calls.writes.filter(([p]) => p === FILE + '.tmp')).toHaveLength(1)
   expect(calls.runs).toContainEqual(['/bin/mv', '-f', FILE + '.tmp', FILE])
 })

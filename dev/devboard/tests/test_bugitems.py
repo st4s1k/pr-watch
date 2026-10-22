@@ -1,6 +1,6 @@
 """The tests job's bug items from run-queue.sh queue-bugs and the part queue-flakes (node runner/ts/cli.mjs; the
 suite's own call is in runner/ts/suite.ts), run by node (runner/ts/bugitems.ts) with the real queue-add.py: each failed
-test an item in inbox/bugs/, its line in queue.log as the board reads it, tests-job.json, flaky.log, a test queued
+test an item in inbox/tests/ (the tests runner's queue, not the Bugs: 2026-10-21), its line in queue.log as the board reads it, tests-job.json, flaky.log, a test queued
 already, a refused item, a queue-add.py that cannot start, a lane's tag, a log that is not there. The part itself, on a
 made-up world: runner/ts/tests/bugitems.test.mjs. Everything in a temp HOME (test_toolsrunner.Home); never the live
 state/.
@@ -41,9 +41,9 @@ class BugItems(Home):
         write(self.suite, SUITE)
 
     def items(self):
-        return {os.path.basename(f): read(f) for f in glob.glob(os.path.join(self.t, "inbox", "bugs", "*.item"))}
+        return {os.path.basename(f): read(f) for f in glob.glob(os.path.join(self.t, "inbox", "tests", "*.item"))}
 
-    def test_each_failure_becomes_a_bug_item_in_the_inbox_and_its_line_in_queue_log(self):
+    def test_each_failure_becomes_an_item_in_the_tests_inbox_and_its_line_in_queue_log(self):
         r = self.ok(self.run_queue("queue-bugs", "v1.2.0", self.suite))
         items = self.items()
         self.assertEqual(sorted(items), ["01-bug-test_x-A-test_a.item", "02-bug-test_y-C-setUpClass.item",
@@ -51,8 +51,8 @@ class BugItems(Home):
         self.assertTrue(items["01-bug-test_x-A-test_a.item"].startswith(
             "**test_x.A.test_a fails on v1.2.0.** *(S · bug)* Found by the tests job on release v1.2.0 ("))
         self.assertIn("First error: AssertionError: 1 != 2. Alone: `tests/run.sh test_x.A.test_a`.", items["01-bug-test_x-A-test_a.item"])
-        self.assertRegex(self.log(), SAID + r"  tests v1\.2\.0: test_x\.A\.test_a: bugs place 1 of 1: ")
-        self.assertIn("  tests v1.2.0: check.syntax: bugs place", r.stdout)            # on the tmux pane too
+        self.assertRegex(self.log(), SAID + r"  tests v1\.2\.0: test_x\.A\.test_a: tests place 1 of 1: ")
+        self.assertIn("  tests v1.2.0: check.syntax: tests place", r.stdout)            # on the tmux pane too
         job = json.loads(read(os.path.join(self.t, "state", "tests-job.json")))
         names = ["test_x.A.test_a", "test_y.C.setUpClass", "check.syntax"]
         self.assertEqual([job["state"], job["failed"], job["queued"]], ["failed", names, names])
@@ -71,7 +71,7 @@ class BugItems(Home):
         self.assertEqual(list(items), ["01-flaky-test_a.item"])
         self.assertTrue(items["01-flaky-test_a.item"].startswith("**test_a passes every time.** *(S · bug)* Flaky: it "
                                                                  "failed in the run of abc1234 on "))
-        self.assertRegex(self.log(), SAID + r"  flaky test_a: bugs place 1 of 1: ")
+        self.assertRegex(self.log(), SAID + r"  flaky test_a: tests place 1 of 1: ")
         self.ok(self.part("queue-flakes", "abc1234def", self.suite))
         self.assertRegex(self.log(), r"  flaky test_a: already queued")
         self.assertEqual(len(read(os.path.join(self.t, "state", "flaky.log")).splitlines()), 2)
@@ -80,6 +80,12 @@ class BugItems(Home):
         self.assertEqual(self.run_queue("queue-bugs", "v1.2.0", "/no/such.log").returncode, 1)
         self.assertRegex(self.log(), r"  queue-bugs failed in node: Error: ENOENT: no such file or directory")
         self.assertEqual(self.items(), {})
+
+    def test_nothing_goes_to_the_bug_runners_inbox(self):
+        self.ok(self.run_queue("queue-bugs", "v1.2.0", self.suite))
+        self.ok(self.part("queue-flakes", "abc1234def", self.suite))
+        self.assertEqual(glob.glob(os.path.join(self.t, "inbox", "bugs", "*.item")), [])
+        self.assertEqual(glob.glob(os.path.join(self.t, "inbox", "*.item")), [])
 
     def test_a_refused_item_is_said_with_why_and_not_marked_queued(self):
         write(os.path.join(self.t, "runner", "queue-add.py"), '#!/bin/sh\necho "not queued: no room" >&2\nexit 1\n', 0o755)
@@ -95,7 +101,7 @@ class BugItems(Home):
 
     def test_a_lanes_tag_starts_its_lines(self):
         self.ok(self.run_queue("queue-bugs", "v1.2.0", self.suite, LANE="bugs"))
-        self.assertRegex(self.log(), SAID + r"\[bugs\]   tests v1\.2\.0: test_x\.A\.test_a: bugs place 1 of 1: ")
+        self.assertRegex(self.log(), SAID + r"\[bugs\]   tests v1\.2\.0: test_x\.A\.test_a: tests place 1 of 1: ")
 
 
 

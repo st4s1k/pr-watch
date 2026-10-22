@@ -19,7 +19,7 @@ import unittest
 from test_toolsrunner import Home, git, write
 
 
-LOOPS = ["pr-watch-queue", "pr-watch-bugs", "pr-watch-tools-runner", "pr-watch-tests", "pr-watch-errors", "pr-watch-watchdog",
+LOOPS = ["pr-watch-queue", "pr-watch-bugs", "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-tests", "pr-watch-errors", "pr-watch-watchdog",
          "pr-watch-health"]
 SLOW = 60   # seconds a wait gets on a busy Mac: on 2026-10-15, at a load of 30, node took over 2 s to start
 

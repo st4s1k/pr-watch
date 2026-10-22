@@ -16,7 +16,7 @@ test('folded at first: one line at the very bottom, below Sessions and the log, 
   expect(said(must(b, 'devtools-h'))).toMatch(/^▸ DEV TOOLS  building since 00:14 · 12 min · 6 waiting$/)
   expect(labels(b, 'devtools-h')).toEqual([])
   expect([find(b, 'tools-flight'), find(b, 'tools')]).toEqual([undefined, undefined])
-  expect(blocks(must(b, 'main')).map(keyOf)).toEqual(['flight', 'queue', 'bug-flight', 'bugs'])
+  expect(blocks(must(b, 'main')).map(keyOf)).toEqual(['flight', 'queue', 'bug-flight', 'bugs', 'test-flight', 'testfix'])
   expect(said(must(board({ ...SHIPPING, tools: TOOLS_HELD }, 80), 'devtools-h'))).toMatch(/^▸ DEV TOOLS  waits to merge since .*6 waiting/)
   expect(said(must(board(SHIPPING, 95), 'devtools-h'))).toMatch(/^▸ DEV TOOLS  nothing builds$/)
 })

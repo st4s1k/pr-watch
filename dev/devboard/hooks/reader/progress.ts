@@ -10,7 +10,7 @@ import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from '
 import { costsOf } from './cost.ts'
 import { builds } from './buildcosts.ts'
 import { timed } from './buildtime.ts'
-import { building, bugRunner, inbox, planned, releasing, rerunning, suites, testing, testsJob } from './building.ts'
+import { building, inbox, laneRunner, planned, releasing, rerunning, suites, TESTS_FILES, testing, testsJob } from './building.ts'
 import { defaults, versions } from './defaultmodel.ts'
 import { doctors, down } from './doctors.ts'
 import { errors } from './errors.ts'
@@ -20,7 +20,7 @@ import { gaveUp, unstuck } from './hang.ts'
 import { originLock } from './originlock.ts'
 import { ownCosts } from './owncost.ts'
 import { exists, logLines, out, type Io } from './io.ts'
-import { failing, holds, lanes, notApplied, paused, stopped, tagged, TOOLS } from './lanes.ts'
+import { failing, holds, lanes, notApplied, paused, stopped, tagged, TESTFIX, TOOLS } from './lanes.ts'
 import { lockWait } from './lockwait.ts'
 import { after } from './text.ts'
 import { filesOf, type Files } from './paths.ts'
@@ -87,6 +87,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const log = await logLines(io, f.log)
   const { job } = parse(log)
   const { items, bugs: bugLines } = lanes(log, job)       // the feature runner's lines and the bug runner's, apart
+  const testLines = tagged(log, TESTFIX)                  // the tests runner's, its tag off
   const table = await ps(io)
   const tree = await treeOf(io, table, 'pr-watch-bugs')
   await fetch(io, f, opts.json)
@@ -98,20 +99,22 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const durations = [...items.join('\n').matchAll(/Ran \d+ tests in ([\d.]+)s/g)].map((m) => Number(m[1])).slice(-3)
   const { mine, jobs } = await suites(io, table)
   const { costs: spent, save } = await costsOf(io, f)
-  const trees = { bugs: tree, tools: await treeOf(io, table, 'pr-watch-tools-runner') }
+  const testTree = await treeOf(io, table, TESTS_FILES.tmux)
+  const trees = { bugs: tree, testfix: testTree, tools: await treeOf(io, table, 'pr-watch-tools-runner') }
+  const others = new Set([...trees.tools, ...testTree])       // the feature runner's own: none of the other runners'
   const queueTree = await treeOf(io, table, 'pr-watch-queue')
   const people = opts.json ? await sessions(io, f, table, trees, spent, true) : { own: [], other: [], elsewhere: 0, away: [] }
   const test = await testing(io, mine, durations)
-  const build = await building(io, items, table, people.own, tree, false, trees.tools)
+  const build = await building(io, items, table, people.own, tree, false, others)
   const tested = test ? (await out(io, 'git', '-C', f.test, 'rev-parse', 'HEAD')).slice(0, 7) : ''
-  const running = procs(table, new RegExp(QUEUE_RUNS)).some((p) => !tree.has(p.pid))   // a hand push or ship runs too
+  const running = procs(table, new RegExp(QUEUE_RUNS)).some((p) => !tree.has(p.pid) && !testTree.has(p.pid))   // a hand push or ship too
   const restarting = await planned(io, 'pr-watch-queue')    // run-queue.sh restart: stops after its item, starts at once
   const last = items[items.length - 1] || ''
   const data: BoardData = {
     now: hm(io.now),
     released: await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l) && told(l))),
     settled: items.filter((l) => stamp(l) && after_(l) && /  (parked "|flaky: )/.test(l)).map((l) => l.slice(16).trim()),
-    testing: test, rerunning: rerunning(mine), releasing: releasing(table, tree), building: build,
+    testing: test, rerunning: rerunning(mine), releasing: releasing(table, tree, false, testTree), building: build,
     waiting: builtWaiting(items, build, tested), inbox: await inbox(io, f.inbox),
     runner: { running: running || restarting, last: last.slice(11), paused: paused(items), holds: holds(items),
       restarting, stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items) },
@@ -122,11 +125,15 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     pause_at: await pauseAts(io, f),
   }
   data.runner.stopping = running && (await exists(io, f.stop)) && !restarting
-  const bugs: Bugs & { releasing?: unknown } = await bugRunner(io, bugLines, table, tree, people.own, items)
-  const { bugs: bugList, ...lists } = await queue(io, f, build?.item ?? null, bugs.building?.item ?? null)
+  const bugs: Bugs & { releasing?: unknown } = await laneRunner(io, bugLines, table, tree, people.own, items)
+  const testfix: Bugs & { releasing?: unknown } = await laneRunner(io, testLines, table, testTree, people.own, items, TESTS_FILES)
+  const { bugs: bugList, testfix: testList, ...lists } = await queue(io, f, build?.item ?? null, bugs.building?.item ?? null,
+    testfix.building?.item ?? null)
   data.queue = lists
   bugs.queue = { next: bugList, count: bugList.length }
+  testfix.queue = { next: testList, count: testList.length }
   data.bugs = bugs
+  data.testfix = testfix
   if (opts.json) {
     data.sessions = { runner: people.own, other: people.other, elsewhere: people.elsewhere, away: people.away }
     const app = (await releases(io, subjects, log.filter((l) => l.includes(' released v') && stamp(l)).slice(-10))).reverse()
@@ -160,15 +167,21 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
   const lock = ((await io.read(f.at('.ship.lock/pid'))) ?? '').trim()   // the other runner's turn to push and release
   data.flight = await flight(io, items, { ...data, ...watch, ...own('queue'), testing: test, building: build, ship: data.ship,
     rerunning: data.rerunning ?? null, releasing: data.releasing ?? null, waiting: data.waiting ?? null,
-    gaveUp: gaveUp(log, 'the runner'), theirLock: tree.has(lock) })
+    gaveUp: gaveUp(log, 'the runner'), theirLock: tree.has(lock) || testTree.has(lock) })
   bugs.flight = await flight(io, bugLines, { testing: null, rerunning: null, building: bugs.building ?? null, ship: bugs.ship ?? null,
     releasing: (bugs.releasing as never) ?? null, waiting: bugs.waiting ?? null, runner: bugs.runner, queue: bugs.queue,
     sessions: data.sessions ?? null, lane: 'bugs', folder: 'pr-watch-bugs', ...watch, ...own('bugs'), gaveUp: gaveUp(log, 'the bug runner'),
-    theirLock: queueTree.has(lock) })
+    theirLock: queueTree.has(lock) || testTree.has(lock) })
+  testfix.flight = await flight(io, testLines, { testing: null, rerunning: null, building: testfix.building ?? null, ship: testfix.ship ?? null,
+    releasing: (testfix.releasing as never) ?? null, waiting: testfix.waiting ?? null, runner: testfix.runner, queue: testfix.queue,
+    sessions: data.sessions ?? null, lane: 'testfix', folder: TESTS_FILES.tmux, ...watch, ...own('testfix'),
+    gaveUp: gaveUp(log, 'the tests runner'), theirLock: queueTree.has(lock) || tree.has(lock) })
   delete bugs.releasing
+  delete testfix.releasing
   await down(io, f, data, table, log, watch.asleep)        // each lane out of doctors: stopped or stuck now
   data.runner.unstuck = unstuck(log, 'the runner', io.now)  // for an hour after the watchdog unstuck a stage
   bugs.runner.unstuck = unstuck(log, 'the bug runner', io.now)
+  testfix.runner.unstuck = unstuck(log, 'the tests runner', io.now)
   if (opts.json) {
     const paid = await costs(io, items, f.repo)             // what each release shipped cost
     const paidBugs = await costs(io, bugLines, f.repo)      // each runner's own: a fix session follows its own lane's check
@@ -179,7 +192,8 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
     }
     data.stuck = stuck(data)
     price(data, built)                                     // what each queued item is expected to cost, for the fade
-    const usual = { queue: buildMinutes(items), bugs: bugBuildMinutes(bugLines, items), tools: buildMinutes(tagged(log, TOOLS)) }
+    const usual = { queue: buildMinutes(items), bugs: bugBuildMinutes(bugLines, items),
+      testfix: bugBuildMinutes(testLines, items), tools: buildMinutes(tagged(log, TOOLS)) }
     timed(data, usual, built)                              // and how long each takes to build, for the pause line
     const own = await shares(io, f)                        // each runner's use of the week, by its own sessions
     data.shares = own.shares

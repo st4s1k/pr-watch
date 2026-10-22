@@ -1,13 +1,14 @@
 // An item out of the queue (it was run-queue.sh's park): under WORK.md's "Waiting for the maintainer" (runner/park.py:
 // its text in parked/<slug>.item, its build at refs/parked/<slug>), so the queue goes on. The queue changes in the
 // item's base (the inbox, the groom, the skills) go to main with it; the last shipped sha is that main, so the next
-// item moves onto it. Done in its own folder (../pr-watch-work/park, the bug runner's ../pr-watch-work/park-bugs), its push under
-// the ship lock. Pure: the runner's world comes in as a ParkWorld, the real one in shipworld.mjs.
+// item moves onto it. Done in its own folder (../pr-watch-work/park, the bug runner's park-bugs, the tests runner's
+// park-testfix), its push under the ship lock. Pure: the runner's world comes in as a ParkWorld, the real one in shipworld.mjs.
 import type { PushWorld } from './push.ts'
 import { short } from './names.ts'
 
 // The commits of an item's base that go to main with its park, by their subject's start
-export const KEPT = ['WORK.md: queued', 'WORK.md: groomed', 'Skills: edits from other sessions']
+export const KEPT = ['WORK.md: queued', 'WORK.md: groomed', 'tests-work.md: queued', 'tests-work.md: groomed',
+  'Skills: edits from other sessions']
 
 export type Commit = { sha: string; subject: string }
 

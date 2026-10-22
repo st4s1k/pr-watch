@@ -4,7 +4,7 @@ import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { drawnRows, fitRows, releasedRows } from '../hooks/fit.ts'
 import { place, type Node } from '../hooks/layout.ts'
-import { FILLED, MANY_RELEASES, SHIPPING } from './fixtures.ts'
+import { FILLED, MANY_RELEASES, releases, SHIPPING } from './fixtures.ts'
 import { board, click, drawn, find, must, opened, said, stubs } from './kit.tsx'
 
 const box = (height: number): Node => ({ type: 'Box', props: { height } })
@@ -50,15 +50,15 @@ test('narrow: Released shows 3 in the one column, as before', () => {
 })
 
 test('its ▲ ▼ and keys move it by the rows it shows, and stop at its end', async ($, on) => {
-  stubs(on, [FILLED])
+  stubs(on, [{ ...FILLED, releases: releases(80) }])                  // more than two pages of the rows a tall board gives it
   const ui = await opened($, 140)
-  const rows = Number(/1–(\d+) of 40/.exec(await drawn(ui, 'released'))?.[1])
+  const rows = Number(/1–(\d+) of 80/.exec(await drawn(ui, 'released'))?.[1])
   expect(rows).toBeGreaterThan(3)
   await ui.press({ key: 'r-down' })                                  // a page: as many as it shows
-  expect(await drawn(ui, 'released')).toMatch(new RegExp((rows + 1) + '–' + 2 * rows + ' of 40'))
+  expect(await drawn(ui, 'released')).toMatch(new RegExp((rows + 1) + '–' + 2 * rows + ' of 80'))
   await click(ui, 'released')
   await ui.key({ key: 'up', in: 'hit-released' })
-  expect(await drawn(ui, 'released')).toMatch(new RegExp(rows + '–' + (2 * rows - 1) + ' of 40'))
-  for (let i = 0; i < 4; i++) await ui.key({ key: 'pagedown', in: 'hit-released' })
-  expect(await drawn(ui, 'released')).toMatch(new RegExp((41 - rows) + '–40 of 40'))   // its last page, full
+  expect(await drawn(ui, 'released')).toMatch(new RegExp(rows + '–' + (2 * rows - 1) + ' of 80'))
+  for (let i = 0; i < 8; i++) await ui.key({ key: 'pagedown', in: 'hit-released' })
+  expect(await drawn(ui, 'released')).toMatch(new RegExp((81 - rows) + '–80 of 80'))   // its last page, full
 })

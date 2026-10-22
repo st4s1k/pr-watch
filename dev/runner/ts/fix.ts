@@ -6,7 +6,7 @@ import type { SessionEnd } from './session.ts'
 import type { Shipped } from './ship.ts'
 
 export type FixWorld = {
-  fix: string                                       // the fix folder: ../pr-watch-work/fix (../pr-watch-work/bugfix)
+  fix: string                                       // the fix folder: ../pr-watch-work/fix (bugfix, testfix-fix)
   fixTree(sha: string): boolean                     // the fix folder clean at <sha>
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in ../pr-watch
   ship(sha: string): Promise<Shipped>               // ship.ts's

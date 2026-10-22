@@ -1,5 +1,6 @@
 #!/usr/bin/python3
-"""queue-add.py <name> <item file> [--dry-run]: puts a new queue item in the inbox at the place the queue rule gives it.
+"""queue-add.py <name> <item file> [--dry-run] [--force] [--lane tests]: puts a new queue item in the inbox at the place the
+queue rule gives it. --lane tests: the tests runner's queue (inbox/tests/, dev/tests-work.md), for a failing test.
 
 The item file holds the item's text as in WORK.md, no number (bold title first, then "*(<size> · <kind>)*", the
 maintainer's words, Spec: ...); one the runner's apply could not read is refused with why. The place is counted
@@ -26,23 +27,37 @@ def title(text):
     return re.match(queuefile.BOLD, " ".join(text.split())).group(1)      # one that runs onto its next lines too
 
 
+TESTS = "testfix"                                         # the tests runner's lane (--lane tests): tmux, folders, turn
+NOUN = {"bugs": "bugs ", TESTS: "tests "}                  # what the place line says before "place", by lane
+TAGS = ("[bugs] ", "[testfix] ")                          # the other lanes' queue.log prefixes the feature runner's leaves out
+
+
 def lane_paths(lane):
-    """(the build folder whose WORK.md counts, the inbox folder, the queue.log prefix of that lane's lines)."""
-    if lane == "bugs":
-        dev = paths.work("bugs")
-        return (dev if os.path.isdir(dev) else DEV), os.path.join(T, "inbox", "bugs"), "[bugs] "
+    """(the build folder whose queue file counts, the inbox folder, the queue.log prefix of that lane's lines)."""
+    if lane in ("bugs", TESTS):
+        dev = paths.work(lane)
+        inbox = os.path.join(T, "inbox", "bugs" if lane == "bugs" else "tests")
+        return (dev if os.path.isdir(dev) else DEV), inbox, f"[{lane}] "
     return DEV, os.path.join(T, "inbox"), ""
+
+
+def listed(dev, lane):
+    """The lane's list in its file at the build folder's HEAD (runner/queuefile.py: the Bugs, the Queue; the tests
+    runner's own file has its Queue only, none yet: empty)."""
+    if lane == TESTS:
+        shown = subprocess.run(["git", "-C", dev, "show", "HEAD:dev/tests-work.md"], capture_output=True, text=True)
+        return queuefile.read(shown.stdout, "queue")[2] if queuefile.MARK["queue"] in shown.stdout else []
+    work = subprocess.run(["git", "-C", dev, "show", "HEAD:WORK.md"], capture_output=True, text=True, check=True).stdout
+    return queuefile.read(queuefile.ensure_bugs(work), lane)[2]
 
 
 def queue(lane="queue"):
     """The lane's list as the runner will see it at its next look (runner/queuefile.py: the Bugs or the Queue)."""
     dev, inbox, prefix = lane_paths(lane)
-    work = subprocess.run(["git", "-C", dev, "show", "HEAD:WORK.md"], capture_output=True, text=True, check=True).stdout
-    work = queuefile.ensure_bugs(work)
-    items = [re.sub(r"^\d+\. ", "", "\n".join(b).strip()) for b in queuefile.read(work, lane)[2]]
+    items = [re.sub(r"^\d+\. ", "", "\n".join(b).strip()) for b in listed(dev, lane)]
     log = open(paths.QUEUE_LOG).read().splitlines()
     starts = [l.split("start: ", 1)[1].split(" (while")[0].rstrip(".") for l in log
-              if f" {prefix}start: " in l and (prefix or "[bugs] " not in l)]
+              if f" {prefix}start: " in l and (prefix or not any(t in l for t in TAGS))]
     building = starts[-1] if starts else None             # the item being built leaves the queue before the next look
     items = [i for i in items if not (building and title(i).rstrip(".") == building)]
     for f in sorted(glob.glob(os.path.join(inbox, "remove-*.txt"))):
@@ -64,7 +79,8 @@ def flakes_parked():
     texts = []
     for ref in ([DEV, "HEAD:WORK.md"], [paths.REPO, "origin/main:WORK.md"]):
         texts.append(subprocess.run(["git", "-C", ref[0], "show", ref[1]], capture_output=True, text=True).stdout)
-    texts += [open(f).read() for f in glob.glob(os.path.join(T, "inbox", "*.item")) + glob.glob(os.path.join(T, "inbox", "bugs", "*.item"))]
+    texts += [open(f).read() for f in glob.glob(os.path.join(T, "inbox", "*.item")) + glob.glob(os.path.join(T, "inbox", "bugs", "*.item")) +
+              glob.glob(os.path.join(T, "inbox", "tests", "*.item"))]
     return any("**" + t in x for t in PARK_UNTIL for x in texts)
 
 
@@ -84,7 +100,12 @@ def with_record(name, text):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if a not in ("--dry-run", "--force")]
+    argv = sys.argv[1:]
+    tests = "--lane" in argv and argv[argv.index("--lane"):][1:2] == ["tests"]
+    if "--lane" in argv:                               # the flag and its value are no names
+        at = argv.index("--lane")
+        argv = argv[:at] + argv[at + 2:]
+    args = [a for a in argv if a not in ("--dry-run", "--force")]
     if len(args) != 2:
         sys.exit(__doc__)
     name, text = args[0], open(args[1]).read().strip()
@@ -101,14 +122,14 @@ def main():
     if name.startswith("flaky-") and flakes_parked():
         print("parked: named in flaky.log, not queued, until the in-place writes item and the suite's set-up item are on main")
         return
-    lane = queuefile.lane_of(text)
+    lane = TESTS if tests else queuefile.lane_of(text)
     inbox = lane_paths(lane)[1]
     if groom.rank(text) is None:
         sys.exit(f"no *(size · kind)* tag in: {text[:80]}")
     place, items = groom.place(queue(lane), text, groom.turns().get(lane, 0))   # the list as the runner keeps it, from its turn
     before = title(items[place - 2]) if place > 1 else "(top)"
     after = title(items[place - 1]) if place <= len(items) else "(end)"
-    print(f"{'bugs ' if lane == 'bugs' else ''}place {place} of {len(items) + 1}: after {before!r}, before {after!r}")
+    print(f"{NOUN.get(lane, '')}place {place} of {len(items) + 1}: after {before!r}, before {after!r}")
     if "--dry-run" not in sys.argv:
         # pending items at or after this place move one down, so the runner (it applies them in file-name order,
         # each at its number) puts them where they were counted

@@ -186,14 +186,23 @@ const items = (folder) => {                          // the inbox's item files, 
   }
 }
 
+// What each lane (LANE: '' the feature runner, bugs, testfix the tests runner, tools) has of its own: its build and fix
+// folders, its Pause's name (state/PAUSED-<pauses>), the file of the last sha it shipped, its STOP file (a loop ends
+// after its item) and the start of its queue.log lines
+const LANES = {
+  '': { dev: 'dev', fix: 'fix', pauses: 'queue', shipped: '.shipped', stop: 'STOP', tag: '' },
+  bugs: { dev: 'bugs', fix: 'bugfix', pauses: 'bugs', shipped: '.shipped-bugs', stop: 'STOP-bugs', tag: '[bugs] ' },
+  testfix: { dev: 'testfix', fix: 'testfix-fix', pauses: 'testfix', shipped: '.shipped-testfix', stop: 'STOP-testfix',
+    tag: '[testfix] ' },
+  tools: { dev: 'dev', fix: 'fix', pauses: 'tools', shipped: '.shipped', stop: 'STOP-tools', tag: '[tools] ' },
+}
+
 // The runner's folders (they were run-queue.sh's first lines): the tools root T (this file's ../..: the clone's dev/),
 // its state/ and queue.log, the clone (T's parent, or PR_WATCH_REPO), its work folders (work(name): <w>/<name>, w the
 // folder pr-watch-work beside the clone unless PR_WATCH_WORK names another; the maintainer, 2026-10-13: "I want to be
-// able to continue development from any github host or machine", then "yes group them"), and what the lane (LANE: '' the feature runner, bugs, tools) has of its
-// own: its build and fix folders, the file of the last sha it shipped, its STOP file (a loop ends after its item), the
-// start of its queue.log lines, the name its own Pause goes by (state/PAUSED-<pauses>: queue, bugs or tools; '' for a
-// part no runner's Pause holds) and who it is in a lock it holds (hold.ts; WHO: a doctor's push says so); HELD: the
-// lock its caller holds
+// able to continue development from any github host or machine", then "yes group them"), and what the lane has of its
+// own (LANES above; '' for a part no runner's Pause holds: pauses) and who it is in a lock it holds (hold.ts; WHO: a
+// doctor's push says so); HELD: the lock its caller holds
 const T = fileURLToPath(new URL('../..', import.meta.url)).replace(/\/$/, '')
 export function folders(env = process.env) {
   const s = join(T, 'state')
@@ -202,13 +211,10 @@ export function folders(env = process.env) {
   const w = existsSync(w0) ? realpathSync(w0) : w0   // setup.sh's link to pr-watch-work.noindex: the real folder, always
   const work = (name) => join(w, name)               // every work folder: dev, bugs, fix, bugfix, ship, tools ...
   const lane = env.LANE ?? ''
-  const bugs = lane === 'bugs'
+  const own = LANES[lane] ?? LANES['']
   return { t: T, s, log: join(s, 'queue.log'), w, work, repo, test: work('test'),
-    dev: work(bugs ? 'bugs' : 'dev'), fix: work(bugs ? 'bugfix' : 'fix'),
-    shipped: join(s, bugs ? '.shipped-bugs' : '.shipped'), stop: join(s, bugs ? 'STOP-bugs' : lane === 'tools'
-      ? 'STOP-tools' : 'STOP'), tag: bugs ? '[bugs] ' : lane === 'tools' ? '[tools] ' : '', lane, held: env.HELD ?? '',
-    pauses: bugs ? 'bugs' : lane === 'tools' ? 'tools' : 'queue',
-    who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
+    dev: work(own.dev), fix: work(own.fix), shipped: join(s, own.shipped), stop: join(s, own.stop), tag: own.tag, lane,
+    held: env.HELD ?? '', pauses: own.pauses, who: env.WHO || RUNNERS[lane] || RUNNERS[''] }
 }
 
 // PR Watch's own state folder, as the installed app's settings name it (state_dir; none named: the app's own), where
@@ -246,18 +252,22 @@ export const sayer = (f) => (line) => {
   console.log(text)
 }
 
-// The World of runner/ts/bugitems.ts
+// The World of runner/ts/bugitems.ts (the tests job's items: they go to the tests runner's queue)
 export function bugWorld(f) {
   const flakyLog = join(f.s, 'flaky.log')
   return {
     now: () => new Date(),
-    queue: () => [gitShow(f.dev, 'HEAD:WORK.md'), gitShow(f.repo, 'origin/main:WORK.md'), ...items(join(f.t, 'inbox')),
-      ...items(join(f.t, 'inbox', 'bugs'))].join('\n'),
-    add: (item) => {                                 // the item file in sessions/, then queue-add.py on it
+    // what is queued: WORK.md as built and on main (the Bugs still have the tests job's old items), the tests runner's
+    // file (its build folder's and main's), and the inbox, the bug runner's and the tests runner's
+    queue: () => [gitShow(f.dev, 'HEAD:WORK.md'), gitShow(f.repo, 'origin/main:WORK.md'),
+      gitShow(f.work('testfix'), 'HEAD:dev/tests-work.md'), gitShow(f.repo, 'origin/main:dev/tests-work.md'),
+      ...items(join(f.t, 'inbox')), ...items(join(f.t, 'inbox', 'bugs')), ...items(join(f.t, 'inbox', 'tests'))]
+      .join('\n'),
+    add: (item) => {                                 // the item file in sessions/, then queue-add.py on it, in the tests queue
       const file = join(f.t, 'sessions', item.name + '.item')
       mkdirSync(dirname(file), { recursive: true })
       writeFileSync(file, item.text)
-      const ran = spawnSync(join(f.t, 'runner', 'queue-add.py'), [item.name, file], { encoding: 'utf8' })
+      const ran = spawnSync(join(f.t, 'runner', 'queue-add.py'), [item.name, file, '--lane', 'tests'], { encoding: 'utf8' })
       const said = firstLine(ran.stdout ?? '') || firstLine(ran.stderr ?? '') || String(ran.error ?? '')
       return { ok: ran.status === 0, said }
     },

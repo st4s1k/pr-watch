@@ -39,7 +39,7 @@ const f = folders()
 const control = () => controlWorld(f)
 const EXIT = { shipped: 0, parked: 2, unpushed: 1, stopping: 1 }   // ship's answer as its exit status
 
-// The runner's loop (LANE): the feature or the bug runner's (FIRST: a built commit shipped first while the next item
+// The runner's loop (LANE): the feature, bug or tests runner's (FIRST: a built commit shipped first while the next item
 // builds on it), or the tools runner's; 0 when it stopped or its queue is done, 1 when stopping
 const loop = () => loopExit(sayer(f), () => (f.lane === 'tools' ? toolsLoop(toolsWorld(f))
   : buildLoop(buildWorld(f), process.env.FIRST ?? '')))
@@ -69,14 +69,15 @@ export const COMMANDS = {
   'start-tests': by(() => startTests(control())),   // the board's Start on the Tests job card
   stop: by(() => stopAfter(control(), 'stop')),
   'stop-bugs': by(() => stopAfter(control(), 'stop-bugs')),
+  'stop-testfix': by(() => stopAfter(control(), 'stop-testfix')),
   'stop-tools': by(() => stopAfter(control(), 'stop-tools')),
   'stop-all': { args: '<now|after>', run: ([how]) => stopAll(stopWorld(f), how) },
   'stop-wait': by(() => stopWait(stopWorld(f))),
   restart: by(() => restart(control())),
   'restart-wait': by(() => restartWait(control())),
-  pause: { args: '[queue|bugs|tools|tests]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
-  resume: { args: '[queue|bugs|tools|tests]', run: ([lane = '']) => resume(control(), lane) },
-  'pause-at': { args: '<queue|bugs|tools> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
+  pause: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => pause(control(), lane) },   // no runner: all of them
+  resume: { args: '[queue|bugs|testfix|tools|tests]', run: ([lane = '']) => resume(control(), lane) },
+  'pause-at': { args: '<queue|bugs|testfix|tools> [<title>]', run: ([lane = '', ...title]) => pauseAt(control(), lane, title.join(' ')) },   // the board's ‖
   health: by(health),
   status: by(() => status(control())),
   // the answer file: the ship beside the next build (buildworld.mjs), so a session that started is not run again; the

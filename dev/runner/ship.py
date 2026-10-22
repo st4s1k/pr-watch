@@ -6,7 +6,8 @@
              or the section has a sentence over 25 words (writingcheck.py)
 --remove     drops the item whose bold title is exactly that, from the Bugs, the Queue or Waiting for the maintainer,
              and renumbers that list (queuefile.remove; on 2026-10-08 a bug runner's item was in the Bugs, not read
-             here); refuses, writing nothing, when no item has that title, or when the item names a mockup and the
+             here); a title in the tests runner's queue, dev/tests-work.md, is taken from there, else from WORK.md;
+             refuses, writing nothing, when no item has that title in either, or when the item names a mockup and the
              build has no side-by-side picture in tests/looks/, unless the item says "Nothing visible yet"
              (lookcheck.py)
 --in-progress sets only this runner's own line of "## In progress" to TEXT: "Next bug: TEXT" from ../pr-watch-work/bugs (the
@@ -15,6 +16,7 @@ Each run refuses, writing nothing, a build that adds `cursor: pointer` under das
 names its lines: a plain control has the arrow, as in a Mac app (handcheck.py); and a build whose tests/looks/ picture
 shows a real word (a team's ticket key, a listed word, a login or name from PR Watch's authors.json), naming the word
 and its half (namecheck.py)"""
+import os
 import re
 import sys
 
@@ -57,12 +59,21 @@ def main():
     opts = dict(zip(args[::2], args[1::2]))
     refused = [handcheck.refusal(wt), namecheck.refusal(wt)]   # the hand cursor, copied from a mockup; real names
     work = open(f'{wt}/WORK.md').read() if '--remove' in opts or '--in-progress' in opts else None
-    if '--remove' in opts:                              # a look item without its side-by-side picture
-        refused.append(lookcheck.refusal(wt, queuefile.find(work, opts['--remove'], exact=True)))
+    tests, tests_path = None, f'{wt}/dev/tests-work.md'   # the tests runner's queue: its items are not in WORK.md
+    if '--remove' in opts:
+        title = opts['--remove']
+        if os.path.exists(tests_path) and queuefile.find(open(tests_path).read(), title, exact=True):
+            tests = open(tests_path).read()      # the tests runner's own file first: a copy left in the Bugs goes by removal
+        item = queuefile.find(work if tests is None else tests, title, exact=True)
+        refused.append(lookcheck.refusal(wt, item))     # a look item without its side-by-side picture
         try:
-            work = queuefile.remove(work, [opts['--remove']], exact=True)
+            if tests is None:
+                work = queuefile.remove(work, [title], exact=True)
+            else:
+                tests = queuefile.remove(tests, [title], exact=True)
         except queuefile.NotApplied as e:               # no item, or more than one, has that title
-            refused.append(f'ship.py --remove: {e} (in WORK.md\'s Bugs, Queue and Waiting); nothing was written')
+            refused.append(f'ship.py --remove: {e} (in WORK.md\'s Bugs, Queue and Waiting, or dev/tests-work.md\'s Queue); '
+                           'nothing was written')
     if '--changelog' in opts:
         section = open(opts['--changelog']).read().strip()
         bad = untagged(section)
@@ -88,6 +99,8 @@ def main():
         if bad:
             sys.exit(FORMAT + '\n  '.join(bad) + '\n(already in CHANGELOG.md: fix them there; nothing was written)')
         open(path, 'w').write(text)
+    if tests is not None:
+        open(tests_path, 'w').write(tests)
     if work is not None:
         if '--in-progress' in opts:
             work = nextline.set_next(work, wt, opts['--in-progress'])

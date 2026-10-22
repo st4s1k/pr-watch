@@ -1,13 +1,13 @@
 // The two PR Watch runners' processes: the build session and its last note, the suites in ../pr-watch-work/test and the
-// release being cut, the tests job's process, a planned restart, and the bug runner as one block (tmux pr-watch-bugs,
-// LANE=bugs: WORK.md's Bugs list, beside the feature runner).
+// release being cut, the tests job's process, a planned restart, and the bug runner and the tests runner each as one
+// block (tmux pr-watch-bugs, LANE=bugs: WORK.md's Bugs list; tmux pr-watch-testfix, LANE=testfix: dev/tests-work.md).
 import type { Bugs, Building, FailedTest, Releasing, Rerun, RunnerSession, Testing, TestsJob } from '../model.ts'
 import { hm, plusMinutes, round } from './clock.ts'
 import { failures } from './failedtests.ts'
 import { exists, linesOf, out, readJson, type Io } from './io.ts'
 import { holds, paused, startItem, stopped } from './lanes.ts'
 import { lockWait } from './lockwait.ts'
-import { filesOf } from './paths.ts'
+import { filesOf, type Files } from './paths.ts'
 import { inFolder, labels, procs, shipRun, underJob, type Found, type Proc } from './procs.ts'
 import { bugBuildMinutes, builtWaiting, latestTag, shipping, sizeKind } from './shipping.ts'
 import { after, title } from './text.ts'
@@ -53,9 +53,10 @@ export function rerunning(mine: Found[]): Rerun | null {
   return { what: byName ? names.length + ' tests' : names.join(' '), minutes: Math.floor(rerun.secs / 60) }
 }
 
-// bin/release.sh cutting a release now for that runner (the two take turns)
-export function releasing(table: Proc[], tree: Set<string>, bugs = false): Releasing | null {
-  const found = procs(table, /bin\/release\.sh v\d/).filter((p) => tree.has(p.pid) === bugs)
+// bin/release.sh cutting a release now for that runner (they take turns): one of <tree>'s runner (<bugs>), or one of no
+// runner's but the feature runner's, not under <not> (the other runners' trees)
+export function releasing(table: Proc[], tree: Set<string>, bugs = false, not = new Set<string>()): Releasing | null {
+  const found = procs(table, /bin\/release\.sh v\d/).filter((p) => tree.has(p.pid) === bugs && !not.has(p.pid))
   if (!found.length) return null
   const m = /release\.sh (v\S+)/.exec(found[0]!.command)
   return { version: m ? m[1]! : '', minutes: Math.floor(found[0]!.secs / 60), seconds: found[0]!.secs }
@@ -98,39 +99,48 @@ export async function building(io: Io, log: string[], table: Proc[], own: Runner
     note: note || '', label: mine?.label || '', cost: mine?.cost ?? null }
 }
 
-// The bug runner: its state (building, shipping, waiting for a bug, paused, stopping, stopped, or off: never
-// started), its build and what it ships. <lines>: its own queue.log lines, "[bugs] " taken off
-export async function bugRunner(io: Io, lines: string[], table: Proc[], tree: Set<string>, own: RunnerSession[], items: string[]) {
+// What the two waiting runners (bug, tests) each have of their own: tmux session, STOP file, idle mark, inbox, the
+// words its log says with nothing queued
+export type LaneFiles = { tmux: string; stop: (f: Files) => string; idle: string; inbox: (f: Files) => string; empty: string }
+export const BUGS_FILES: LaneFiles = { tmux: 'pr-watch-bugs', stop: (f) => f.stopBugs, idle: '.bugs-idle', inbox: (f) => f.bugsInbox,
+  empty: 'no bugs queued' }
+export const TESTS_FILES: LaneFiles = { tmux: 'pr-watch-testfix', stop: (f) => f.stopTestfix, idle: '.testfix-idle',
+  inbox: (f) => f.testsInbox, empty: 'no tests queued' }
+
+// The bug runner's or the tests runner's: its state (building, shipping, waiting for an item, paused, stopping, stopped,
+// or off: never started), its build and what it ships. <lines>: its own queue.log lines, its tag taken off
+export async function laneRunner(io: Io, lines: string[], table: Proc[], tree: Set<string>, own: RunnerSession[], items: string[],
+  lane: LaneFiles = BUGS_FILES) {
   const f = filesOf(io)
   const alive = procs(table, /run-queue\.sh loop/).some((p) => tree.has(p.pid))
   const b = await building(io, lines, table, own, tree, true)
   if (b) {
     b.expected = bugBuildMinutes(lines, items)
-    ;[b.size, b.kind] = await sizeKind(io, b.item, '', 'pr-watch-bugs')
+    ;[b.size, b.kind] = await sizeKind(io, b.item, '', lane.tmux)
   }
   const rel = releasing(table, tree, true)
   const ship = await shipping(io, lines, '', rel, shipRun(table, tree))
   const shippingNow = !!(ship && !ship.parked && !(ship.check === 'done' && ship.push === 'done' && ship.release === 'done'))
   const last = lines[lines.length - 1] || ''
-  const restarting = await planned(io, 'pr-watch-bugs')    // a planned restart (run-queue.sh restart): no red stop, no amber
+  const restarting = await planned(io, lane.tmux)    // a planned restart (run-queue.sh restart): no red stop, no amber
   const stop = alive || restarting ? null : await stopped(io, lines)
-  const stopBugs = await exists(io, f.stopBugs)
+  const stopFile = await exists(io, lane.stop(f))
   const waits = lockWait(lines)
   let state: string
-  if (restarting && (!alive || stopBugs)) state = 'restarting'
+  if (restarting && (!alive || stopFile)) state = 'restarting'
   else if (!alive) state = stop ? 'stopped' : 'off'
-  else if (stopBugs) state = 'stopping'
+  else if (stopFile) state = 'stopping'
   else if (paused(lines)) state = 'paused'
   else if (b) state = 'building'
   else if (shippingNow) state = 'shipping'
-  else if (waits) state = 'running'                       // at the ship lock: not waiting for a bug
-  else state = last.includes('no bugs queued') || (await exists(io, f.at('.bugs-idle'))) ? 'waiting' : 'running'
-  const bugs: Bugs & { releasing: Releasing | null } = {
+  else if (waits) state = 'running'                       // at the ship lock: not waiting for an item
+  else state = last.includes(lane.empty) || (await exists(io, f.at(lane.idle))) ? 'waiting' : 'running'
+  const block: Bugs & { releasing: Releasing | null } = {
     runner: { running: alive, state, last: last.slice(11), stopped: stop, paused: paused(lines), holds: holds(lines),
       stopping: state === 'stopping', waits },
-    building: b, ship, releasing: rel, waiting: builtWaiting(lines, b), inbox: await inbox(io, f.inbox + '/bugs'),
+    building: b, ship, releasing: rel, waiting: builtWaiting(lines, b), inbox: await inbox(io, lane.inbox(f)),
   }
-  return bugs
+  return block
 }
 
 // The titles of a folder's *.item files, in name order

@@ -1,4 +1,4 @@
-// The NOW card's rows (components/Now.tsx): the runner, the bug runner and the tools runner, each its dot, its name,
+// The NOW card's rows (components/Now.tsx): the runner, the bug runner, the tests runner and the tools runner, each its dot, its name,
 // its state and its own use of the week, then the others' use; a runner the board does not show has no row. Laid in
 // columns, one row a line (the maintainer, 2026-10-13: "can the runners be stacked vertically? so that their
 // indicators line up, easier to make a quick visual evaluation"): the names padded to the longest, the states in one
@@ -48,13 +48,15 @@ const share = (d: BoardData, lane: keyof Shares) => (d.shares && weekShare(d.sha
 const row = (key: string, name: string, lane: PauseLane, s: RowState, used: string): RunnerRow =>
   ({ key, name, dot: s.tone || 'success', word: s.word, share: used, lane })
 
-// The rows the board shows, in order: the runner, the bug runner, the tools runner, the others
+// The rows the board shows, in order: the runner, the bug runner, the tests runner, the tools runner, the others
 export function runnerRows(d: BoardData): RunnerRow[] {
   const b = d.bugs?.runner
+  const t = d.testfix?.runner
   const tr = d.tools?.runner
   const others = share(d, 'others')
   return [row('runner', 'runner', 'queue', runner(d), share(d, 'runner')),
     ...(b ? [row('bugs', 'bug runner', 'bugs', byYou(d, 'bugs', bugState(b.state), DOWN.includes(b.state), b.holds), share(d, 'bugs'))] : []),
+    ...(t ? [row('testfix', 'tests runner', 'testfix', byYou(d, 'testfix', bugState(t.state, 'test'), DOWN.includes(t.state), t.holds), share(d, 'testfix'))] : []),
     ...(tr ? [row('tools', 'tools runner', 'tools', byYou(d, 'tools', toolsState(tr.state), DOWN.includes(tr.state), tr.holds), share(d, 'tools'))] : []),
     ...(others ? [{ key: 'others', name: 'others', word: '', share: others }] : [])]
 }

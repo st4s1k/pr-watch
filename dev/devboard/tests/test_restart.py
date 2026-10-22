@@ -1,4 +1,4 @@
-"""run-queue.sh with three runners (runner/ts/control.ts and restart.ts, the real world in controlworld.mjs): start
+"""run-queue.sh with four runners (runner/ts/control.ts and restart.ts, the real world in controlworld.mjs): start
 starts the tools runner beside the others, stop and stop-tools stop it after its item, restart stops each runner that
 runs after its item and restart-wait starts each again as soon as it ended (never one that did not run, never twice),
 then the watchdog, unless its doctor works; the watchdog starts a tools runner it saw running that ended with no word
@@ -28,7 +28,7 @@ class Runners(Home):
         self.assertIn("started", self.run_queue("start").stdout)
         names = [s.split()[0] for s in self.started()]
         self.assertEqual(names, ["pr-watch-watchdog", "pr-watch-health", "pr-watch-errors", "pr-watch-tests", "pr-watch-bugs",
-                                 "pr-watch-tools-runner", "pr-watch-queue"])
+                                 "pr-watch-testfix", "pr-watch-tools-runner", "pr-watch-queue"])
         tools = next(s for s in self.started() if s.startswith("pr-watch-tools-runner"))
         self.assertEqual(tools, f"pr-watch-tools-runner LANE=tools nice -n 10 caffeinate -i {self.t}/runner/tools-runner.sh loop")
         self.assertFalse(os.path.exists(self.state("STOP-tools")))
@@ -42,11 +42,14 @@ class Runners(Home):
         self.assertIn("started", self.run_queue("boot").stdout)
         self.assertEqual([s.split()[0] for s in self.started()][-1], "pr-watch-queue")
 
-    def test_stop_stops_the_three_and_stop_tools_the_tools_runner_alone(self):
+    def test_stop_stops_the_four_and_stop_tools_and_stop_testfix_one_runner_alone(self):
         self.run_queue("stop-tools")
         self.assertEqual(sorted(n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith("STOP")), ["STOP-tools"])
+        self.run_queue("stop-testfix")
+        self.assertEqual(sorted(n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith("STOP")), ["STOP-testfix", "STOP-tools"])
         self.run_queue("stop")
-        self.assertEqual(sorted(n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith("STOP")), ["STOP", "STOP-bugs", "STOP-tools"])
+        self.assertEqual(sorted(n for n in os.listdir(os.path.join(self.t, "state")) if n.startswith("STOP")),
+                         ["STOP", "STOP-bugs", "STOP-testfix", "STOP-tools"])
 
     def test_restart_stops_each_runner_that_runs_and_leaves_one_that_does_not(self):
         write(self.env["TMUX_ALIVE"], "pr-watch-tests\n")

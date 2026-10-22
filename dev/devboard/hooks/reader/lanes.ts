@@ -1,6 +1,6 @@
-// The runners' own lines in queue.log: whose each line is (the feature runner's, the bug runner's "[bugs] ", the tools
-// runner's "[tools] ", the errors loop's "errors: ", the tests job's), why a runner stopped, the tests that failed since
-// the last good suite, the inbox files not applied and the usage gate's pause.
+// The runners' own lines in queue.log: whose each line is (the feature runner's, the bug runner's "[bugs] ", the tests
+// runner's "[testfix] ", the tools runner's "[tools] ", the errors loop's "errors: ", the tests job's), why a runner
+// stopped, the tests that failed since the last good suite, the inbox files not applied and the usage gate's pause.
 import type { FailedTest, GatePause, NotApplied, Stopped } from '../model.ts'
 import { hm, plusMinutes, stamp } from './clock.ts'
 import { splitLines, type Io } from './io.ts'
@@ -8,13 +8,14 @@ import { after } from './text.ts'
 
 export const BUGS = '[bugs] '
 export const TOOLS = '[tools] '
+export const TESTFIX = '[testfix] '
 const ERRORS = 'errors: '
 const STOP = /stopping|left for the maintainer|stopped \(STOP|the queue is empty|no progress on/
 const SETTLED = /ALL CHECKS PASSED|  \w{7} parses|  pushed \w+ to main|  released v|  parked /   // failures before it are past
-const NOT_APPLIED = /^(\[bugs\] )?  ((not (queued|dropped)|inbox not applied): .+)$/
+const NOT_APPLIED = /^(\[bugs\] |\[testfix\] )?  ((not (queued|dropped)|inbox not applied): .+)$/
 
-// A line of another lane than the one read: the tools runner's, the bug runner's or the errors loop's
-export const otherLane = (line: string) => [TOOLS, BUGS, ERRORS].some((tag) => line.slice(17).startsWith(tag))
+// A line of another lane than the one read: the tools, bug or tests runner's or the errors loop's
+export const otherLane = (line: string) => [TOOLS, BUGS, TESTFIX, ERRORS].some((tag) => line.slice(17).startsWith(tag))
 
 // What a "start: " line builds
 export const startItem = (line: string) => after(line, 'start: ').split(' (while')[0]!
@@ -25,8 +26,8 @@ export const startItem = (line: string) => after(line, 'start: ').split(' (while
 const GATE_NOTE = /^Build (paused|waits for room):/
 const noteOf = (log: string[], i: number) => (GATE_NOTE.test(log[i]!) && stamp(log[i + 1] ?? '') ? log[i + 1]! : null)
 
-// The feature runner's lines and the bug runner's: the tests job's, the errors loop's and the tools runner's left out,
-// the bug runner's "[bugs] " taken off, so one reader serves both; each gate note with its runner's lines
+// The feature runner's lines and the bug runner's: the tests job's, the errors loop's, the tests runner's and the tools
+// runner's left out, the bug runner's "[bugs] " taken off, so one reader serves both; each gate note with its runner's lines
 export function lanes(log: string[], job: Set<number>) {
   const items: string[] = []
   const bugs: string[] = []
@@ -34,7 +35,7 @@ export function lanes(log: string[], job: Set<number>) {
     const note = noteOf(log, i)
     const line = note ?? l
     const text = line.slice(17)
-    if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS)) return
+    if (job.has(i) || text.startsWith(ERRORS) || text.startsWith(TOOLS) || text.startsWith(TESTFIX)) return
     if (text.startsWith(BUGS) && stamp(line)) bugs.push(note ? l : l.slice(0, 17) + text.slice(BUGS.length))
     else items.push(l)
   })
@@ -103,7 +104,7 @@ export function notApplied(log: string[], now: Date): NotApplied[] {
     if (!at || at.getTime() <= since) continue
     const m = NOT_APPLIED.exec(l.slice(17))
     if (!m) continue
-    const n = { time: l.slice(0, 16), lane: m[1] ? 'bugs' : '', text: m[2]! }
+    const n = { time: l.slice(0, 16), lane: m[1] ? (m[1].startsWith('[bugs]') ? 'bugs' : 'testfix') : '', text: m[2]! }
     const again = n.text.startsWith('inbox not applied') && out.some((o) => o.text === n.text && o.lane === n.lane)
     if (!again) out.push(n)
   }

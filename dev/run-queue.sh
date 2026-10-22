@@ -4,7 +4,8 @@
 #                             with a sha: test and ship that built commit first
 #   run-queue.sh boot         at login (the LaunchAgent local.pr-watch-runner, dev/setup.sh): start, unless you stopped
 #                             them (the dev board's Stop)
-#   run-queue.sh stop         stop the three runners after the item each runs now (stop-bugs, stop-tools: that one only)
+#   run-queue.sh stop         stop the four runners after the item each runs now (stop-bugs, stop-testfix, stop-tools: that
+#                             one only)
 #   run-queue.sh stop-all now|after   the dev board's Stop: every loop and runner session ends (runner/ts/stop.ts); start
 #                             starts them all again
 #   run-queue.sh restart      each runner that runs, unless you stopped it, restarts after its item (new runner scripts)
@@ -19,7 +20,7 @@
 #   run-queue.sh watch        the watchdog: every lane's trouble gets a doctor session (specs/watchdog.md)
 #   run-queue.sh start-tests  the tests job runs (the board's Start on its card)
 #   run-queue.sh stop-tests   end the tests job (start starts it; the watchdog leaves it off); state/tests-job.json
-#   run-queue.sh pause|resume [queue|bugs|tools]  Pause and Resume: the Claude sessions stop now, go on at Resume
+#   run-queue.sh pause|resume [queue|bugs|testfix|tools]  Pause and Resume: the Claude sessions stop now, go on at Resume
 #                             (that runner's only, its In flight card's Pause; none named: all of them)
 #   run-queue.sh pause|resume tests   the tests job's own: the suite running now ends, the newest release at Resume
 #   run-queue.sh health       the health loop (start starts it): state/health.json every 30 s
@@ -43,6 +44,13 @@
 # its queue.log lines start "[bugs] "; an empty Bugs list waits, never stops. queue-add.py puts an item tagged
 # *(<size> · bug)* in inbox/bugs/. The two take turns to push and release (.ship.lock), and each replays its item
 # over what the other pushed.
+# The tests runner (tmux pr-watch-testfix, LANE=testfix; the maintainer, 2026-10-21: "I basically want to take the tests
+# from the bug runner queue and put them in a separate runner to run in parallel, and not pile up"): the same loop on its
+# own queue, dev/tests-work.md, in its own folders (../pr-watch-work/testfix, testfix-fix, queue-testfix, park-testfix,
+# inbox/tests/, STOP-testfix, .shipped-testfix); its queue.log lines start "[testfix] "; an empty queue waits, never stops.
+# The tests job's failures go there (queue-add.py --lane tests), no longer to the Bugs; its first start moves the ones
+# already in the Bugs (runner/tests-move.py). It runs only the failing test's file, never the full suite, and starts an
+# item only while the load average is under its limit (state/sessions.json's testfix load, default 20; "waiting: load N").
 # The tools runner (tmux pr-watch-tools-runner, LANE=tools, runner/tools-runner.sh; the maintainer, 2026-10-07: "I
 # hoped it would be automated", then a third runner): the tools' own queue (work.md), one item at a time, in a worktree
 # of the tools, merged into the tools' main; its queue.log lines start "[tools] "; it shares the session and the waits

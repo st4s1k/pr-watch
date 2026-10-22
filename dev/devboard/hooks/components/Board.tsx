@@ -87,14 +87,14 @@ function placed(l: LaneDef, p: Parts, width: number, wide: boolean) {
     onPause: p.on.pause, onSession: p.on.session, list: { ...list(l.queue.list, p), preview: p.view.previews?.[l.queue.list], hover: p.view.hovers?.[l.queue.list] }, watchHere: !wide })
 }
 
-// The Watch cards open: wide, across the full width, both side by side
+// The Watch cards open: wide, across the full width, side by side (the last takes what the others leave)
 function watchRow({ data: d, width: cols, view }: Parts) {
   const sessions = d.sessions?.runner || []
   const open = MAIN_LANES.flatMap((l) => (l.watch && view.toggles[l.watch.toggle] ? [l.watch.lane] : []))
   if (open.length < 2) return open.map((w) => <Watch sessions={sessions} lane={w} width={cols} />)
-  const half = Math.floor((cols - 1) / 2)
+  const each = Math.floor((cols - (open.length - 1)) / open.length)
   return [<Beside key="row-watch" gap={1}>
-    {open.map((w, i) => <Watch sessions={sessions} lane={w} width={i ? cols - 1 - half : half} />)}
+    {open.map((w, i) => <Watch sessions={sessions} lane={w} width={i < open.length - 1 ? each : cols - (open.length - 1) * (each + 1)} />)}
   </Beside>]
 }
 

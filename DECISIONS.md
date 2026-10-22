@@ -1690,6 +1690,13 @@ shipped is in `CHANGELOG.md`.
   raised to 1059398.
   Why: the review of part 5 found #194's row "2 findings" in red, "waits for API-7", under the sentence "Your move:
   the check build failed"; the accepted picture shows it amber, "Your move · 1 failing check", "API-7 on 2 items".
+  Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 10) the Review part becomes
+  one row: "Review", the criteria count as the dropdown that opens the review, "What it did ›" at the right. The count
+  says only met and out of scope ("AC 8 of 10 met · 1 out of scope"): a partly or missed criterion is already a row in
+  the Not ready fold. It stays one line. Opened: the summary, then two lines per criterion, the file's name and line
+  only, the full path on hover. Chat, plan and Settled go in their own closed fold below, "Chat, plan and settled".
+  Why: the maintainer chose panel 3 of `mockups/review-row/compare.png`, 2026-10-22: "I like it btw, compare.png 3"
+  (`specs/review-row-accepted-*.png`); "1 partly" repeated the row above, and each thing appears once.
 - **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it

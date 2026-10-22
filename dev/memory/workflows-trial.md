@@ -35,3 +35,5 @@ cost of off-builds of their size, no faster; no sign of better reviews (v1.94.0 
 workflows off for the runner. Left on: the maintainer turned it on, the maintainer turns it off.
 Ended 2026-10-07 12:05: 15 builds, 109 M (49 M in the agents), M items 52-56 min vs ~45 off; the maintainer "ok" to
 turning it off; state/sessions.json workflows false for the runner. Turn on again only if the maintainer asks.
+
+Recorded in DECISIONS.md (2026-10-22).

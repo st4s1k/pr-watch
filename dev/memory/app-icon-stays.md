@@ -9,3 +9,5 @@ metadata:
 
 **Why:** the maintainer's choice; the icon is not the problem once the theme button stops using the same glyph.
 **How to apply:** do not reopen the app icon (app/Icon.swift) unless the maintainer asks.
+
+Recorded in DECISIONS.md (2026-10-22).

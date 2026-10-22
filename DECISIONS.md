@@ -596,6 +596,8 @@ shipped is in `CHANGELOG.md`.
   (2026-10-03) "only logic and flow stuff ... log format matches the ticket requested format, as well as metrics, but
   other namings/wordings, not as critical"; and (2026-10-10), on criteria the review had numbered or made up itself:
   "then maybe those aren't ACs, to not confuse them with ACs from actual ticket".
+  Then (2026-10-22): no shared label column; part names are small headings over full-width content ("Cards are calm:
+  each thing shows once, no label column, one click opens one thing", below).
 - **After the first private review, a pass on your PR is a recheck, as on others' PRs: it converges.** Self-start
   prints the head reviewed and the range since it (`git diff`, or `git range-diff` after a rebase); the pass reads the
   changed lines and the code they call and that calls them, checks each earlier finding (fixed, still there, no
@@ -2976,6 +2978,35 @@ shipped is in `CHANGELOG.md`.
   What the session is sent, Copy as prompt and actions.log keep ids: the session replies by them. The page's
   always-loaded size was raised for the helper (`tests/architecture.json`). Why: the maintainer, 2026-10-22, on a line
   that read "is fixing c15190, c15191, …": "those hashes don't tell me anything".
+- **Cards are calm: each thing shows once, no label column, one click opens one thing.** No repeat across a sentence,
+  a checklist and folds. Part names are small headings over full-width content. A status line never suggests one item
+  is all that's left. Green points go into one grey line; optional failures are grey. No link that repeats one already
+  there. PR Watch never hands the user a puzzle it can solve itself (Jira status paths). Every new card or screen
+  element is checked against this before its mockup.
+  Why: a colleague who saw PR Watch for the first time, 2026-10-22: the cards feel "crowded". The maintainer: "that's
+  a lot of unused space", "this column eats up a lot of horizontal space", "it becomes confusing", "why does it put it
+  on me to figure out how statuses work".
+- **Sizes, colours and spacing come only from shared tokens.** In the dashboard and the dev board: CSS variables per
+  theme and one type scale (title, body, small). A component never sets its own font size or grey. Mockups and queued
+  items name the tokens they use or add.
+  Why: the maintainer, 2026-10-22, after the ticket card's font sizes differed from the rest of the app and its grey
+  text was low contrast: "I like shared tokens and variables in design, easy to manage consistent changes".
+- **Every row of a list is shown, never "and N more".** A fold or a scroll holds the length, in mockups, specs, the
+  dashboard and the GitHub lock comment. A cut only where a hard limit forces it (GitHub's comment size), and the list
+  says so.
+  Why: the maintainer, 2026-10-09, on the What it did panel: "I wanna be able to see all the steps if I need to, no
+  more and N ... more"; then on the GitHub lock comment: "plus there are those 'and more ...'".
+- **A Jira comment about a subtask goes on its story, the subtask's key first.** It starts "API-4819 (the writer
+  role): …". For every Jira comment Claude writes or posts for the maintainer, and for PR Watch's sessions. Exception: a subtask
+  another team owns, with repo work and gitops work, stays assigned to its infra owner; the comment on what our PR
+  covers and what is left in gitops goes on the subtask itself, as its owner reads it.
+  Why: the maintainer, 2026-10-15: "comments should be posted in main ticket, not subtasks, nobody reads subtasks
+  except devs". The exception (2026-10-16, API-4819): "yes".
+- **PR Watch's app icon stays: the pull-request glyph on the blue-to-teal tile.** No new app icons are proposed unless
+  the maintainer asks. The clash with the GitHub theme's glyph is solved on the theme button instead (sun or moon by
+  mode).
+  Why: the maintainer, 2026-10-19, after two rounds of icon mockups (eye, owl, radar, stopwatch, lighthouse): "leave
+  pr watch app icon as is".
 
 ## How we build
 
@@ -4044,3 +4075,32 @@ shipped is in `CHANGELOG.md`.
   nobody raises the number. Reverses "The architecture counts follow what shipped" (2026-10-19). Why: the counts were
   raised twice (2026-10-19, 2026-10-22) after the growth had shipped, so the check never held. The maintainer,
   2026-10-22: "yes to both".
+- **The dev board shows only the development pipeline.** The runners, builds, tests, the queue, releases, usage and
+  Claude sessions in the pr-watch development folders. The installed PR Watch's own sessions (reviews, private
+  reviews, channels, its timer) and the maintainer's own work (service-repo sessions, the ticket board) stay off it,
+  or at most one count line. One board only: the /devboard pane, never a web board too.
+  Why: the maintainer, 2026-10-05 and 2026-10-06: "why do we track PR Watch (the app) sessions? it is not related to
+  the development pipeline", "devdashboard is only about PR watch"; one board, because two means drawing every change
+  twice.
+- **Each visible item names its docs page and pictures; a daily docs sweep catches drift.** A queued item that adds
+  something visible says in Expected where it goes in the docs (docs/using/…, README) and which pictures change; the
+  same for the dev board (its README, preview.txt) and plugins. Once a day a short docs sweep queues one S · docs item
+  per drifted page; it changes nothing itself.
+  Why: builders fix only their own item's docs, so pages, pictures and skill gists drift between items. The
+  maintainer, 2026-10-13: "and in docs, dont forget a docs sweep periodically to keep everything up to date, images
+  docs etc".
+- **Automated runs use only headless Chrome; no cloud builds and no workflows unless the maintainer asks.** Every
+  automated Chrome run (the runners, the tests job, release pictures, mockups) uses $CHROME, Chrome for Testing's
+  headless shell, never the branded Google Chrome. Every runner's cloud switch stays off; the cloud code stays for
+  others. Workflows stay off for the runners.
+  Why: the branded Chrome, started and killed dozens of times an hour, broke its own updater; the maintainer,
+  2026-10-07: "this popup appears multiple times in a row, there's no question, fix it". The $250 cloud credit was
+  one-time, all used 2026-10-17; the maintainer: not paying for extra usage, keep the code ("maybe someone will be
+  willing to spend cloud credits"). Workflows cost about twice as much and were not faster; the maintainer,
+  2026-10-07: "ok" to turning them off.
+- **On the dev board, "compact" means narrow.** The board is a sidebar that scrolls: lines stay within about 80
+  columns, and values stack under column heads rather than widen a line. A saved row is never a plus; a separator or a
+  row of its own that reads better wins.
+  Why: the maintainer, 2026-10-16: "I was thinking about horizontal space, cause in a sidebar it's limited, and we
+  have scroll"; 2026-10-20: "it's not about cramming stuff vertically, it's about readability, tight is needed only
+  for horizontal space saving".

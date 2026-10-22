@@ -21,3 +21,5 @@ by hand; Current -> 156, the wake job exits 0.
 **How to apply:** any new script that starts Chrome headless uses $CHROME or the wrapper, never
 /Applications/Google Chrome.app. If the popup returns, check `ls ~/Library/Application Support/Google/GoogleUpdater/Current/GoogleUpdater.app/Contents/MacOS`
 (empty = broken copy) before anything else.
+
+Recorded in DECISIONS.md (2026-10-22).

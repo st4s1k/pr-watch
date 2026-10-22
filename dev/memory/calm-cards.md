@@ -20,3 +20,5 @@ On 2026-10-22 a colleague who saw PR Watch for the first time said the cards fee
 **Why:** the colleague's "crowded"; the maintainer: "that's a lot of unused space", "it becomes confusing", "this column eats up a lot of horizontal space".
 
 **How to apply:** check every new card or screen element against this before mocking it up. See [[card-structure]], [[look-direction]], [[no-pills]].
+
+Recorded in DECISIONS.md (2026-10-22).

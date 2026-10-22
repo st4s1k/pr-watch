@@ -14,14 +14,16 @@ from typing import Any, Dict, List, Optional, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from automerge import api as automerge  # noqa: E402
-from core import files, statemachine  # noqa: E402
+from core import files, statedraw, statemachine  # noqa: E402
 from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
-from tickets import prkeep, prstates, read, states  # noqa: E402
+from tickets import prkeep, prstates, read, statelayout, statepage, states  # noqa: E402
 
 MAP = "/api/map"
+SCOPE = ".smap svg"                                    # where the page puts the picture
+DIAGRAM = "/api/map/diagram"                           # the ticket's picture, one for every PR, lit by the page
 RUNNING = ("session", "app")                           # the owner kinds that mean something works on it now
 FINISH = ("finishing", "done")                         # the ticket's steps after its PR merged
 SWITCH_NAMES = {"Merging": "Auto-merge", "Behind main": "Auto-rebase", "Staged": "Auto-push", "Pushing": "Auto-push",
@@ -65,9 +67,25 @@ def _who(host: Host, state_dir: str, repo: str, number: str, table: statemachine
     return (table.owners.get(state) or ("",))[0]
 
 
+def diagram_css() -> str:
+    """The picture's class rules, under `.smap svg` where the page inlines it and colours it (ui/statemap/mapdiagram.css)."""
+    return statedraw.scoped_rules(SCOPE)
+
+
+def diagram() -> str:
+    """The ticket's picture as statepage draws it for the docs, without its own style: the page colours it."""
+    return statepage.picture(page=False)
+
+
+def _taken(entries: List[Tuple[statemachine.Table, Dict[str, Any]]]) -> List[str]:
+    """The moves the PR and its ticket made, "<table>:<from>><to>", as an arrow of the picture names them."""
+    return sorted({f"{table.name}:{one['from'] or ''}>{one['to']}" for table, entry in entries
+                   for one in entry.get("moves") or []})
+
+
 def _now(table: statemachine.Table, entry: Dict[str, Any], who: str) -> Dict[str, Any]:
     state = entry["state"]
-    return {"state": state, "label": statemachine.label(table, state), "since": entry.get("at"),
+    return {"part": table.name, "state": state, "label": statemachine.label(table, state), "since": entry.get("at"),
             "words": ((entry.get("moves") or [{}])[-1]).get("why") or "",
             "running": _kind(table, state) in RUNNING and who != "you"}
 
@@ -95,6 +113,7 @@ def answer(host: Host, state_dir: str, repo: str, number: str) -> Tuple[int, Dic
     return 200, {"ok": True, "pr": key, "ticket": ticket, "story": read.story_of(state_dir, ticket) if ticket else None,
                  "prs": sorted(name for name, one in kept.items() if ticket and one.get("ticket") == ticket) or [key],
                  "done": _rows([(prstates.PR, entry), (states.STEP, step)], current), "now": now,
-                 "toGo": [{"state": state, "label": statemachine.label(table, state),
+                 "taken": _taken([(prstates.PR, entry), (states.STEP, step)]),
+                 "toGo": [{"part": table.name, "state": state, "label": statemachine.label(table, state),
                            "who": _who(host, state_dir, repo, number, table, state)} for table, state in ahead],
                  "keptFrom": min(moves) if moves else None, "partial": partial}

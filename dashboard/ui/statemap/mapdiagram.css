@@ -1,0 +1,54 @@
+/* The diagram beside "Where it is"'s list (ui/statemap/mapdiagram.js, maplit.js), the right half of mockups/statemap
+   (extra.css: .smap, .sm-legend and the .b/path rules). The picture's own colours are mapped to the theme's tokens here;
+   maplit.js adds only the classes: mb-d / mb-now / mb-go / mb-off on a box, me-d / me-go / me-off on an arrow, ml-* on its
+   words. Flat selectors: no CSS nesting before Safari 16.5. */
+@layer components {
+  .sm-body { display: grid; grid-template-columns: 330px minmax(0, 1fr); }
+  .sm-list { border-right: 1px solid var(--hair); padding-bottom: 12px; min-width: 0; }
+  .sm-diagram { display: flex; flex-direction: column; min-width: 0; }
+  .sm-sfold, .sm-dfold { align-self: flex-start; padding: 10px 16px 0; font-size: 13px; }
+  .sm-dfold { display: none; }
+  .sm-dframe { overflow: auto; padding: 6px 16px; }
+  .smap svg { width: 100%; min-width: 640px; max-width: 740px; height: auto; display: block; margin: 0 auto;
+    --surface: transparent; --fg: var(--text); --rule: color-mix(in srgb, var(--muted) 22%, transparent);
+    --line: color-mix(in srgb, var(--muted) 70%, transparent); --group: color-mix(in srgb, var(--muted) 5%, transparent);
+    --accent: var(--blue); --accent-soft: transparent; --code: var(--muted); --code-soft: transparent; --you: var(--muted); --you-soft: transparent;
+    --hold: var(--muted); --hold-soft: transparent; --stop: var(--muted); --stop-soft: transparent; }
+  .smap svg .s { fill: var(--muted); }
+  .smap svg .b.mb-off { opacity: .22; }
+  .smap svg .b.mb-go rect { fill: none; stroke: var(--muted); stroke-dasharray: 5 4; }
+  .smap svg .b.mb-d rect { fill: color-mix(in srgb, var(--green) 12%, transparent); stroke: var(--green); stroke-dasharray: none; }
+  .smap svg .b.mb-now rect { stroke-width: 3; stroke-dasharray: none; }
+  .smap svg .b.mb-now.waits rect { fill: color-mix(in srgb, var(--amber) 18%, transparent); stroke: var(--amber); }
+  .smap svg .b.mb-now.run rect { fill: color-mix(in srgb, var(--blue) 18%, transparent); stroke: var(--blue); }
+  .smap svg .sm-badge { font: 600 11.5px "Noto Sans", system-ui, sans-serif; fill: var(--green); }
+  .smap svg .sm-nowtag { font: 700 11.5px "Noto Sans", system-ui, sans-serif; fill: var(--amber); }
+  .smap svg .b.mb-now.run .sm-nowtag { fill: var(--blue); }
+  .smap svg .b[data-state] { cursor: default; }
+  .smap svg path.me-off { opacity: .14; }
+  .smap svg path.me-d { stroke: var(--green); stroke-width: 2.2; }
+  .smap svg path.me-go { stroke: var(--muted); stroke-dasharray: 6 5; stroke-width: 2; }
+  .smap svg .lbl { opacity: .3; }
+  .smap svg .lbl.ml-d, .smap svg .lbl.ml-go { opacity: 1; }
+
+  .sm-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 22px 14px; color: var(--muted); font-size: 12.5px; align-items: center;
+    border-top: 1px solid var(--hair); }
+  .sm-legend > span { display: inline-flex; gap: 6px; align-items: center; }
+  .sm-lok { color: var(--green); }
+  .sm-ldot, .sm-lring { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; }
+  .sm-ldot.waits { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 30%, transparent); }
+  .sm-ldot.run { background: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }
+  .sm-lring { border: 1.5px solid var(--muted); }
+  .sm-tip { color: var(--text); }
+
+  @media (max-width: 560px) {                           /* a phone: the list, then "› The diagram", a fold with its own sideways scroll */
+    .sm-body { display: block; }
+    .sm-list { border-right: 0; }
+    .sm-dfold { display: block; }
+    .sm-sfold, .sm-dframe, .sm-legend { display: none; }
+    .sm-diagram.open .sm-sfold { display: block; }
+    .sm-diagram.open .sm-dframe { display: block; }
+    .sm-diagram.open .sm-legend { display: flex; }
+    .sm-legend .sm-tip { display: none; }
+  }
+}

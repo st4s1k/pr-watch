@@ -151,6 +151,31 @@ class Map(unittest.TestCase):
         self.assertEqual((status, got["pr"], got["now"]["state"]), (200, KEY, "In review"))
         self.assertEqual(statemap.MAP, "/api/map")
 
+    def test_every_row_names_its_part_and_the_moves_taken_are_listed(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Fixing", "2026-10-22T09:01:00Z"),
+                ("Staged", "2026-10-22T09:02:00Z"), ("Pushing", "2026-10-22T09:03:00Z"),
+                ("Waits for GitHub", "2026-10-22T09:04:00Z"), ticket="ABC-1")
+        got = statemap.answer(kit, self.state, "api", "109")[1]
+        self.assertEqual(got["now"]["part"], "pr")
+        self.assertEqual([(row["part"], row["state"]) for row in got["toGo"]],
+                         [("pr", "Merging"), ("pr", "Merged"), ("step", "finishing"), ("step", "done")])
+        self.assertIn("pr:In review>Fixing", got["taken"])
+        self.assertIn("pr:Pushing>Waits for GitHub", got["taken"])
+        self.assertNotIn("pr:Waits for GitHub>Merging", got["taken"])
+
+    def test_the_diagram_is_statedraws_picture_without_its_own_style(self):
+        kit = self.kit().plug(api)
+        status, got = api.routes(kit, lambda config: {}, FakeActs())["GET", statemap.DIAGRAM]({}, self.state)
+        self.assertEqual((status, statemap.DIAGRAM), (200, "/api/map/diagram"))
+        self.assertTrue(got["svg"].startswith("<svg"))
+        self.assertNotIn("<style", got["svg"])
+        self.assertIn('data-state="pr:Waits for GitHub"', got["svg"])
+        self.assertEqual(got["svg"], statemap.diagram())
+        self.assertIn(".smap svg .b rect {", got["css"], "its class rules, under the page's own frame")
+        self.assertNotIn("--surface:", got["css"], "its colours are the page's")
+        self.assertNotIn("\n.", got["css"].replace("\n.smap svg ", ""), "every rule is scoped")
+
 
 if __name__ == "__main__":
     unittest.main()

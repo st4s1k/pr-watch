@@ -209,14 +209,15 @@ def label_box(label: tuple) -> tuple:
     return left, y - 10, left + width, y - 10 + height
 
 
-STYLE = """
+VARS = """
 svg { --surface: #ffffff; --fg: #17242c; --muted: #5a6b75; --rule: #d5dfe5; --line: #7f939f; --group: #f7fafc;
   --accent: #1673b8; --accent-soft: #e3f0fa; --code: #0f8a7e; --code-soft: #e0f4f1; --you: #b26a00; --you-soft: #fdf2e0;
   --hold: #6d7c86; --hold-soft: #eef2f4; --stop: #c0392b; --stop-soft: #fbe9e7; }
 @media (prefers-color-scheme: dark) { svg { --surface: #16222a; --fg: #e3ecf1; --muted: #93a6b1; --rule: #2a3a44;
   --line: #6f8794; --group: #131e25; --accent: #5fb0ec; --accent-soft: #15334a; --code: #4fd1c0; --code-soft: #12332f;
   --you: #f0b25a; --you-soft: #3a2a12; --hold: #9aabb5; --hold-soft: #22313a; --stop: #f07a6c; --stop-soft: #3d1e1b; } }
-.bg { fill: var(--surface); }
+"""
+RULES = """.bg { fill: var(--surface); }
 .b rect { stroke-width: 1.5; }
 .ses rect { fill: var(--accent-soft); stroke: var(--accent); }
 .code rect { fill: var(--code-soft); stroke: var(--code); }
@@ -236,6 +237,17 @@ svg { --surface: #ffffff; --fg: #17242c; --muted: #5a6b75; --rule: #d5dfe5; --li
 .e { fill: none; stroke: var(--line); stroke-width: 1.6; }
 .ah, .dot { fill: var(--line); }
 """
+STYLE = VARS + RULES
+
+
+def scoped_rules(scope: str) -> str:
+    """The picture's class rules (not its colours), each selector under `scope`, for a page that inlines the picture
+    drawn with style False and sets the colour variables itself."""
+    out = []
+    for line in RULES.strip().splitlines():
+        selectors, _, body = line.partition(" {")
+        out.append(", ".join(f"{scope} {one.strip()}" for one in selectors.split(",")) + " {" + body)
+    return "\n".join(out)
 
 
 def _num(value: float) -> str:
@@ -283,12 +295,13 @@ def _arrow(arrow: Arrow) -> str:
     return out
 
 
-def svg(parts: list, size: tuple, title: str, key: Optional[tuple] = None) -> str:
+def svg(parts: list, size: tuple, title: str, key: Optional[tuple] = None, style: bool = True) -> str:
     """The picture of `parts` ([(name, table, layout)]) on a surface of `size` (width, height), `title` for a screen
-    reader. key: (x, y, {kind: words}), the colours' meaning, one under the other."""
+    reader. key: (x, y, {kind: words}), the colours' meaning, one under the other. style False: no embedded <style>,
+    for a page that inlines the picture and colours its boxes and arrows itself."""
     width, height = size
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
-           f'role="img" aria-label="{_attr(title)}">', f"<title>{html.escape(title)}</title>", f"<style>{STYLE}</style>",
+           f'role="img" aria-label="{_attr(title)}">', f"<title>{html.escape(title)}</title>", *([f"<style>{STYLE}</style>"] if style else []),
            '<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
            'orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>',
            f'<rect class="bg" width="{width}" height="{height}"/>']

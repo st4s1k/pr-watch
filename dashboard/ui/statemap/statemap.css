@@ -1,4 +1,4 @@
-/* "Where it is" (ui/statemap/statemap.js), the list half of mockups/statemap (extra.css: .sm-head, .sm-sub, .sm-sum, .sm-sec,
+/* "Where it is" (ui/statemap/statemap.js), the list half of mockups/statemap (the diagram's: ui/statemap/mapdiagram.css) (extra.css: .sm-head, .sm-sub, .sm-sum, .sm-sec,
    .sm-row, .sm-now, .sm-go, .sm-ok, .sm-nowdot, .sm-ring), flat on the panel's surface, tokens only, no pills. The popover
    (#stateMap) is fixed under its link; the panel inside it (.sm) is what the gallery shows. Now is amber while it waits and
    blue while something runs on it (mineStrip.tone). Flat selectors: no CSS nesting before Safari 16.5. */
@@ -6,7 +6,7 @@
   #stateMap { position: fixed; z-index: 30; overflow: auto; box-sizing: border-box; border-radius: var(--r-surface);
     background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
   #stateMap[hidden], #stateMap:empty { display: none; }   /* nothing drawn before the answer */
-  .statemap-frame { width: 440px; max-width: 100%; border-radius: var(--r-surface); background: var(--panel); border: 1px solid var(--line); }
+  .statemap-frame { width: 1240px; max-width: 100%; border-radius: var(--r-surface); background: var(--panel); border: 1px solid var(--line); }
 
   .sm { color: var(--text); font-size: 14px; line-height: 1.45; padding-bottom: 12px; }
   .sm-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 22px 0; }

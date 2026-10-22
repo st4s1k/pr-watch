@@ -3850,3 +3850,9 @@ shipped is in `CHANGELOG.md`.
   otherwise for links and folds. The map says a state runs only when its owner is a session or the app and its
   Auto switch is on. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: yes to `mockups/statemap/statemap.png`,
   with a waiting "now" and the Merge step amber (amber = Not ready), never blue.
+- **"Where it is" lights the ticket's one diagram, with no second drawing.** `statedraw.svg(style=False)` gives the
+  picture without its own colours; `GET /api/map/diagram` returns it with its class rules scoped under `.smap svg`
+  (`statedraw.scoped_rules`), and `ui/statemap/maplit.js` only adds classes: done boxes and taken arrows green, the
+  now box amber while it waits (blue while it runs), to-go grey and dashed, the rest faint; `mapdiagram.css` maps them
+  to the theme's tokens. Under 560 px the picture sits in a fold. `dashboard_bytes` raised. Why: the maintainer,
+  2026-10-21: yes to `mockups/statemap/statemap.png`, amber instead of blue for a waiting now.

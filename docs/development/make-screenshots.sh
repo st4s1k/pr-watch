@@ -463,7 +463,7 @@ try:
 
         # A card's Map: "Where it is" for a PR that waits for GitHub, from the gallery
         fresh(f"{base}/gallery?t={token}&only=statemap&theme={THEME}")
-        shot("my-prs-map", 1240, None, "document.querySelectorAll('.gstate').length === 8",
+        shot("my-prs-map", 1240, None, "document.querySelectorAll('.gstate').length === 8 && document.querySelectorAll('.gstate svg g.b').length > 0",
              header=False, clip=part('.gstate[data-state="waits for GitHub"] .statemap-frame', pad=0))
 
         # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it

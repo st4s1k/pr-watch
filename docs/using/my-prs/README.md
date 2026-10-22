@@ -193,7 +193,7 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
 
 ## Where it is
 
-![A card's Map: Where it is, a PR that waits for GitHub, with what is done, where it waits now and what is still to go](my-prs-map.png)
+![A card's Map: Where it is, a PR that waits for GitHub, with what is done, where it waits now and what is still to go, and the ticket's diagram lit for it](my-prs-map.png)
 
 - **Map ›** at the top right of an opened card's four steps opens **Where it is**. **Close**, Esc or a click outside
   shuts it. The address `#my-prs/api/199/map` opens it too, for a link from a notification or a phone.
@@ -212,6 +212,13 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
 - *"Kept from Oct 22"* tops the list when PR Watch began keeping the PR's states after it was opened: nothing before
   that day is shown. A PR with no ticket says *"No PR Watch session: its steps are not kept"*. A PR with nothing kept
   yet says so: the next check keeps it.
+- Beside the list is the ticket's diagram, the same picture as [A ticket's states](../../how-it-works/ticket-states/README.md),
+  lit for this PR: the boxes it went through and the arrows it took are green with a ✓, the box it is in is amber with
+  *"now"* while it waits (blue while a session or PR Watch works on it), the boxes still to go and their arrows are
+  grey and dashed, and every other box and arrow is faint. Hover a box to read its when, who moved it and why (*"3
+  times"* when it came round again), or for a faint box its owner; click a box to open its row in the list.
+  **› The story's session** adds the session's own part above. A PR with no ticket shows only the PR's part. Under 560 px
+  the diagram sits in **› The diagram** under the list and scrolls sideways inside its own frame.
 - It is read when it opens and when you pick another PR, not on a timer.
 
 ## The private review

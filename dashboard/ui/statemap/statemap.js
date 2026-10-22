@@ -8,7 +8,7 @@
 // by a timer; a status read draws the card again, so bind() finds the link again. The page's api and floatMenu.
 const stateMap = (() => {
   const {html, render, useState} = htmPreact;
-  const PHONE = 560, WIDE = 440;                        // px: the window up to which the panel is the page's width; its width above
+  const PHONE = 560, WIDE = 1240;                        // px: the window up to which the panel is the page's width; its width above
 
   const Row = ({row, shown, toggle, mark}) => html`<button type="button" class="sm-row" aria-expanded=${!!shown[row.key]}
     onClick=${() => toggle(row.key)}>${mark}<span class="sm-name">${row.label}</span><span class="sm-words">${row.words}</span><span class="sm-t">${
@@ -25,6 +25,7 @@ const stateMap = (() => {
   function Panel({map, pr, view, failed = false, onPick = () => {}, onClose = () => {}}) {
     const [shown, setShown] = useState({});
     const toggle = key => setShown(was => Object.assign({}, was, {[key]: !was[key]}));
+    const open = (list, name) => { const row = [...list.done, list.now].find(one => one && one.ids.includes(name)); if (row) setShown(was => Object.assign({}, was, {[row.key]: true})); };   // a click on a box
     const head = html`<div class="sm-head"><b>Where it is</b><button type="button" class="linkbtn sm-close" onClick=${onClose}>Close</button></div>`;
     if (!map) return html`<div class="sm" role="dialog" aria-label="Where it is">${head}<p class="sm-note">${failed ? "Could not read it: try again." : "Nothing kept yet: the next check keeps its state."}</p></div>`;
     const list = mapRows.rows(map, pr, view), {line, now} = list, tone = now && mineStrip.tone(now.running);
@@ -35,12 +36,14 @@ const stateMap = (() => {
         : html`<b>${line.done}</b> done · merged`}</p>
       ${list.kept && html`<p class="sm-note sm-kept">${list.kept}</p>`}
       ${!map.ticket && html`<p class="sm-note">No PR Watch session: its steps are not kept</p>`}
+      <div class="sm-body"><div class="sm-list">
       ${list.done.length > 0 && html`<h3 class="sm-h">Done · ${list.done.length}</h3><div class="sm-done">${
         list.done.map(row => html`<${Row} key=${row.key} row=${row} shown=${shown} toggle=${toggle} mark=${mark}/>`)}</div>`}
       ${now && html`<h3 class=${"sm-h " + tone}>Now</h3><div class=${"sm-now " + tone}><${Row} row=${now} shown=${shown} toggle=${toggle}
         mark=${html`<span class="sm-dot" aria-hidden="true"></span>`}/></div>`}
       ${list.toGo.length > 0 && html`<h3 class="sm-h">To go · ${list.toGo.length}</h3><div class="sm-go">${list.toGo.map(one =>
         html`<div class="sm-row sm-ahead"><span class="sm-ring" aria-hidden="true"></span><span class="sm-name">${one.label}</span><span class="sm-words">${one.who}</span></div>`)}</div>`}
+      </div><${mapDiagram.Diagram} map=${map} tone=${tone || ""} view=${view} onBox=${name => open(list, name)}/></div>
     </div>`;
   }
 

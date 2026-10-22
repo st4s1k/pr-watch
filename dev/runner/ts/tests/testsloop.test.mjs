@@ -3,7 +3,8 @@
 // (one feature's, every test but the pictures, none), the night's full suite once, a release that passed or failed
 // (its failures queued, a newer release out or not), a run the Mac slept through again at once, a release not
 // checked out (untested, tried again) or checked out once a stale lock is gone, a step after the suite that fails, a
-// ticket session that waits for the Mac (no run starts, a run stopped runs again after), a nap between looks. The bash
+// ticket session that waits for the Mac (no run starts, a run stopped runs again after), a nap between looks, a start
+// again on new files once its code changed (never mid-run). The bash
 // side: devboard/tests/test_testsjob.py.
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
@@ -39,9 +40,9 @@ const PAGES = ['Colours', 'Pages', 'Pictures']
 // the release counted from now (from), the lock removed
 function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false, runs = [], slept = [], stopAfter = 0,
   gits = [], macs = [], lock = null, now = new Date(2026, 9, 7, 14, 41), night = NIGHT, files = ['bin/errors/model.py'],
-  mapped = ['errors.tests.test_plugin'], base = '' } = {}) {
+  mapped = ['errors.tests.test_plugin'], base = '', codes = ['c1'] } = {}) {
   const w = {
-    said: [], steps: [], kinds: [], ran: [], naps: [], added: [], done: tested, unlocked: false, night, from: base,
+    said: [], steps: [], kinds: [], ran: [], naps: [], added: [], done: tested, unlocked: false, night, from: base, agains: 0,
     now: () => now,
     queue: () => '',
     add: (item) => (w.added.push(item), { ok: true, said: 'bugs place 1 of 1' }),
@@ -79,6 +80,8 @@ function world({ tags = ['v1.2.0'], tested = '', paused = false, stopped = false
       w.naps.push(s)
       if (w.naps.length >= stopAfter) stopped = true
     },
+    code: () => (codes.length > 1 ? codes.shift() : codes[0]),   // the stamps one after another (the last stays)
+    again: () => { w.agains++ },
   }
   return w
 }
@@ -318,4 +321,24 @@ test('the job naps 10 s while it holds, and Stop ends it', async () => {
   await testsJob(w)
   assert.deepEqual(w.naps, [POLL, POLL])
   assert.deepEqual(w.ran, [])
+})
+
+test('its code changed: the job starts again on the new files after the look, said once, with no nap', async () => {
+  const w = world({ tested: 'v1.2.0', codes: ['c1', 'c1', 'c2'], stopAfter: 9 })
+  await testsJob(w)
+  assert.deepEqual([w.agains, w.naps], [1, [NAP]])
+  assert.deepEqual(w.said, ['tests: its code changed: it starts again on the new files'])
+})
+
+test('a suite that runs when the code changes finishes first: its bugs queued, then the start again', async () => {
+  const w = world({ runs: [FAILED, AGAIN], codes: ['c1', 'c2'], stopAfter: 9 })
+  await testsJob(w)
+  assert.deepEqual([w.done, w.added.length, w.agains, w.naps], ['v1.2.0', 1, 1, []])
+  assert.equal(w.said.at(-1), 'tests: its code changed: it starts again on the new files')
+})
+
+test('while it holds for a ticket session, new files start it again too', async () => {
+  const w = world({ macs: [[WAITS]], codes: ['c1', 'c2'], stopAfter: 9 })
+  await testsJob(w)
+  assert.deepEqual([w.agains, w.ran, w.naps], [1, [], []])
 })

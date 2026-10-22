@@ -468,7 +468,9 @@ try:
         queued = cards + " && document.querySelectorAll('#lineList [data-line]').length >= 3"
         shot("cards", 1240, None, queued, header=False, clip=part("#prs"))
         shot("review-queue", 1240, None, queued, header=False, clip=part("#lineBox"))
-        shot("phone", 390, 844, cards)
+        # a phone's column is narrow: the Queued band and the others show one line per PR, so no .card may be drawn
+        bands = "document.querySelectorAll('#prs .band').length && typeof state !== 'undefined' && state && state.update"
+        shot("phone", 390, 844, bands)
 
         # a gallery state drawn: its frame has content (never a count of the part's states, which grows as states are added)
         def drawn(state, frame):

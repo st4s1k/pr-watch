@@ -91,6 +91,8 @@ class Waits(unittest.TestCase):
         self.assertEqual(api.waits(ready(waitsFor="Lena", draft=True, findings=2, reviewDecision=None), "main"),
                          ("held", "held: waits for Lena"), "the mark is said first")
         self.assertEqual(api.waits(ready(waitsFor=None), "main"), ("ready", "merges when approved and green"))
+        self.assertEqual(api.waits(ready(waitsFor="you"), "main"), ("held", "held: your go"),
+                         "a mark on you: your move, never your own name")
 
     def test_a_pr_after_another_is_held_until_it_merges(self):
         self.assertEqual(api.waits(ready(after={"pr": "web #45", "closed": False}, draft=True), "main"),

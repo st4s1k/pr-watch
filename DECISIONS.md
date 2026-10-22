@@ -1417,6 +1417,12 @@ shipped is in `CHANGELOG.md`.
   stack mark also goes once the PR it names is not open. The form's choice grows the page 1 KB: `dashboard_bytes`
   raised to 1070453. Why: a wait on one PR's question held a green, approved PR of the same story that the question
   did not touch, and `unwait` was the only way out; the maintainer: "yes on the narrower wait".
+  2026-10-22: a mark on you is your move. Its who is "you", your login, your GitHub name or that name's first word
+  (bin/waits/, the names from the cards). The row, the Merge step and point 4 say "Your go"; point 4 is yours, its
+  what the move. What you do shows once: folded under the row, opened in the card's sentence "Yours: …". Merge says
+  "held: your go". The skills pass who "you" and what as the move: where, what to do, then what happens. The page
+  grows 0.6 KB: `dashboard_bytes` raised to 1258434. Why: the maintainer, on a card that showed their own name three
+  times and never their move: "what does it wait for … what should I do I DON'T UNDERSTAND".
 - **A private review never turns "this works once another service ships" into "Do not merge".** It says it once,
   as a heads-up in its summary: which service must ship what. Never as a finding: an open finding holds Merge. "Do
   not merge" stays for what the merge itself breaks: the build, data, a contract. A rule in the pr-review skill's

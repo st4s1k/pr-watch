@@ -22,7 +22,7 @@ FIXED = ("done", "fixed locally")                      # selfreview's marks of a
 ACTS = {"findings": "Send to my session", "gap": "Send to my session", "comments": "Send to my session",
         "local": "Push", "draft": "Mark it ready on GitHub", "failing": "Re-run", "conflict": "Rebase now",
         "behind": "Rebase now", "calls": "Answer it in its box",
-        "afterClosed": "Clear"}                        # what a point of yours asks you to do
+        "afterClosed": "Clear", "go": "Clear"}         # what a point of yours asks you to do; a wait on you: its what
 
 
 def plural(count: int, one: str, many: Optional[str] = None) -> str:
@@ -90,11 +90,14 @@ def criteria_gaps(facts: Facts, record: Optional[Dict[str, Any]], who: Dict[str,
 
 
 def waits(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]) -> List[Item]:
-    """Point 4: it is a draft, the story waits for someone (its wait mark), it merges after another PR of its ticket
-    ("after": bin/waits/after.py; that one closed unmerged: yours, to clear), or the PR is built on another PR of yours
-    not merged."""
+    """Point 4: it is a draft, the story waits for someone (its wait mark; on you, "you" by waits.waits_for(): your go,
+    its what, "waitsWhat", what you do), it merges after another PR of its ticket ("after": bin/waits/after.py; that
+    one closed unmerged: yours, to clear), or the PR is built on another PR of yours not merged."""
     found = [item(4, "draft", "It is a draft", YOU)] if facts.get("draft") else []
-    if facts.get("waitsFor"):
+    if facts.get("waitsFor") == YOU:
+        go = item(4, "go", "Your go", YOU, False)
+        found.append(dict(go, act=facts["waitsWhat"]) if facts.get("waitsWhat") else go)
+    elif facts.get("waitsFor"):
         found.append(item(4, "wait", f"Waits for {facts['waitsFor']}", str(facts["waitsFor"]), False))
     after = facts.get("after")
     if after:

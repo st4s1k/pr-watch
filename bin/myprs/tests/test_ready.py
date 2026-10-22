@@ -90,6 +90,14 @@ class TheSevenPoints(unittest.TestCase):
     def test_a_wait_mark(self):
         self.assertEqual(alone({"waitsFor": "Lena"}), ("wait", "Waits for Lena", "Lena"))
 
+    def test_a_wait_mark_on_you_is_your_go_and_its_what_is_your_move(self):
+        """The maintainer, 2026-10-22, on a card that waited for their own name: "what should I do I DON'T
+        UNDERSTAND". A mark on you (waits.waits_for() says "you") is yours: "Your go", and what you do is its what."""
+        move = "In session api-ops-77, say push. When that PR merges, press Clear."
+        found = of({"waitsFor": "you", "waitsWhat": move})["missing"]
+        self.assertEqual([(one["kind"], one["say"], one["owner"], one["act"]) for one in found],
+                         [("go", "Your go", "you", move)])
+
     def test_a_base_branch_not_merged_yet(self):
         stack = [{"number": 108, "branch": "feature/base"}, {"number": 107, "branch": "feature/a"}]
         self.assertEqual(alone({"base": "feature/base"}, stack=stack),

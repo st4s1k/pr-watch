@@ -28,6 +28,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
+import authors  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
@@ -65,17 +66,27 @@ def holding(config, marks, repo_name, number, keys):
     return found if held else None
 
 
+def you(config, repo_name, number):
+    """The names you go by: the repo's "me" (your login) and, the PR being yours, its author's login and GitHub name
+    as the cards keep them (bin/authors.py, no GitHub read). A mark on one of them is yours (waits.card())."""
+    repo = next((one for one in config["repos"] if one["name"] == repo_name), {})
+    author = authors.of_pr(config["state_dir"], repo_name, number, repo.get("host") or "") or {}
+    return tuple(name for name in (repo.get("me"), author.get("login"), author.get("name")) if name)
+
+
 def card(config, marks, repo_name, number, review):
-    """A My PRs card's "wait" (waits.card()): its ticket, and the mark holding it or None. marks: waits.read()."""
+    """A My PRs card's "wait" (waits.card()): its ticket, and the mark holding it or None, "yours" when it is on you.
+    marks: waits.read()."""
     key, keys = ticket(config, repo_name, number, review)
-    return waits.card(key, holding(config, marks, repo_name, number, keys))
+    found = holding(config, marks, repo_name, number, keys)
+    return waits.card(key, found, you(config, repo_name, number) if found else ())
 
 
 def who(config, repo_name, number, review):
-    """Who the PR waits for, or None: Merge's facts (bin/mergefacts.py). No mark at all: no ticket is looked up."""
+    """Who the PR waits for, "you" for a mark on you (waits.waits_for()), or None: Merge's facts (bin/mergefacts.py).
+    No mark at all: no ticket is looked up."""
     marks = waits.read(config["state_dir"])
-    found = marks and holding(config, marks, repo_name, number, ticket(config, repo_name, number, review)[1])
-    return found[1]["who"] if found else None
+    return waits.waits_for(marks and card(config, marks, repo_name, number, review)["mark"])
 
 
 def yours(config, repo_name, number):

@@ -14,7 +14,7 @@ const mineRowUi = (() => {
   // under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML
   function top(pr, s, {open, fact = "", call = "", time = ""}) {
     const sep = ' <span class="msep">·</span> ';
-    fact = s.line || fact;
+    fact = open && s.shut ? "" : s.line || fact;      // shut: folded only
     const state = prRow.why(`<span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span>`)
       + (fact ? `<div class="mwhen">${fact}</div>` : "") + call;
     const notes = `${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}${open && pr.head ? `${sep}pushed ${esc(pr.head.slice(0, 7))}` : ""}`;   // yours: no author

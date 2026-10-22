@@ -654,7 +654,7 @@ const KIND = {new: ["me", "plus"], push: ["me", "push"], reply: ["me", "reply"],
   released: ["green", "unlock"], failed: ["red", "error"], recovered: ["green", "check"], update: ["green", "update"], other: ["", "dot"]};
 logSheet.mount({remember, giveBack, syncLayers, top: topLayer, toast, local: LOCAL_PAGE, icons: ICON, kinds: KIND, ago,   // ui/logsheet/
   whenAgo, keepFocus, openRelease, openSettings, showWhatsNew, openErrors});
-didPanel.mount({remember, giveBack, syncLayers, top: topLayer});   // ui/didpanel/: a card's What it did
+didPanel.mount({remember, giveBack, syncLayers, top: topLayer}); stateMap.mount({syncLayers, top: topLayer});   // ui/didpanel/: a card's What it did; ui/statemap/: its Map ›, in the same frame
 let downSince = 0, downRetry = 0;                       // the page lost its server then; its next try, soon
 let state = null, busy = 0, acted = 0, readNo = 0, drawnRead = 0, dialogBusy = false, lastOk = 0, serverDown = false, cardWanted = null, firstLocal = null;
 let uninstalling = false;                               // Uninstall PR Watch… runs, or ran: the page reads nothing more (its server stops)
@@ -1672,14 +1672,14 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), texta
 function topLayer() {                                  // Team presets… opens over Settings
   return tourShown() ? $("tour") : $("dialog").classList.contains("open") ? $("dialog") : termShown() ? $("termPanel") : presetsOpen() ? $("presetsPanel")
     : $("settings").classList.contains("open") ? $("settings") : errorsOpen() ? $("errorsPanel")
-    : didPanel.layer() || logSheet.layer() || sessionSheet.layer();
+    : didPanel.layer() || stateMap.layer() || logSheet.layer() || sessionSheet.layer();
 }
 function syncLayers() {                                 // what is behind the top layer takes no focus and no clicks
   const top = topLayer();
   const inline = PANEL && top === $("dialog");          // the panel's question sits in the page: the rest answers a click with Cancel
   $("page").inert = !!top && !inline; $("toast").inert = !!top;
   $("settings").inert = top === $("dialog") || top === $("presetsPanel");
-  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel", "didPanel"].forEach(id => $(id).inert = top === $("dialog") || top === $("tour"));
+  ["errorsPanel", "logsPanel", "sessionsPanel", "presetsPanel", "termPanel", "didPanel", "stateMap"].forEach(id => $(id).inert = top === $("dialog") || top === $("tour"));
   $("dialog").inert = top === $("tour");                // what the tour opened is lit only: nothing in it takes a key
 }
 function focusables(layer) { return [...layer.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length && !el.closest("[inert]")); }

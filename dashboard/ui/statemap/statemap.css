@@ -1,14 +1,14 @@
 /* "Where it is" (ui/statemap/statemap.js), the list half of mockups/statemap (the diagram's: ui/statemap/mapdiagram.css) (extra.css: .sm-head, .sm-sub, .sm-sum, .sm-sec,
-   .sm-row, .sm-now, .sm-go, .sm-ok, .sm-nowdot, .sm-ring), flat on the panel's surface, tokens only, no pills. The popover
-   (#stateMap) is fixed under its link; the panel inside it (.sm) is what the gallery shows. Now is amber while it waits and
-   blue while something runs on it (mineStrip.tone). Flat selectors: no CSS nesting before Safari 16.5. */
+   .sm-row, .sm-now, .sm-go, .sm-ok, .sm-nowdot, .sm-ring), flat on the panel's surface, tokens only, no pills. The popup
+   (#stateMap) is the page's .modal with a .sheet in What it did's frame (ui/didpanel/didpanel.css); the panel inside it (.sm)
+   fills the sheet and is what the gallery shows. Now is amber while it waits and blue while something runs on it
+   (mineStrip.tone), green once merged. Flat selectors: no CSS nesting before Safari 16.5. */
 @layer components {
-  #stateMap { position: fixed; z-index: 30; overflow: auto; box-sizing: border-box; border-radius: var(--r-surface);
-    background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
-  #stateMap[hidden], #stateMap:empty { display: none; }   /* nothing drawn before the answer */
-  .statemap-frame { width: 1240px; max-width: 100%; border-radius: var(--r-surface); background: var(--panel); border: 1px solid var(--line); }
+  .modal > .sheet.didsheet.mapsheet { padding: 0; }     /* the panel has its own rows' padding */
+  .statemap-frame { display: flex; flex-direction: column; width: 864px; max-width: 100%; height: 720px; border-radius: var(--r-surface);
+    background: var(--panel); border: 1px solid var(--line); }   /* the sheet's width, so the gallery and the docs shot show the fitted diagram */
 
-  .sm { color: var(--text); font-size: 14px; line-height: 1.45; padding-bottom: 12px; }
+  .sm { display: flex; flex-direction: column; height: 100%; min-height: 0; color: var(--text); font-size: 14px; line-height: 1.45; }
   .sm-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 22px 0; }
   .sm-head b { font-family: var(--font-title); font-weight: 600; font-size: 16px; }
   .sm-close { font-size: 14px; }
@@ -21,6 +21,7 @@
   .sm-nowname { font-weight: 650; }
   .sm-nowname.waits, .sm-h.waits { color: var(--amber); }
   .sm-nowname.run, .sm-h.run { color: var(--blue); }
+  .sm-nowname.merged, .sm-h.merged, .sm-now.merged .sm-name { color: var(--green); }
   .sm-h { margin: 0; padding: 12px 22px 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
 
   .sm-row { display: grid; grid-template-columns: 16px 1fr max-content; column-gap: 10px; align-items: baseline; box-sizing: border-box;
@@ -37,6 +38,7 @@
   .sm-ring { border: 1.5px solid var(--muted); }
   .sm-now.waits { background: color-mix(in srgb, var(--amber) 12%, transparent); border-left: 2px solid var(--amber); }
   .sm-now.run { background: color-mix(in srgb, var(--blue) 12%, transparent); border-left: 2px solid var(--blue); }
+  .sm-now.merged { background: color-mix(in srgb, var(--green) 12%, transparent); border-left: 2px solid var(--green); }
   .sm-now .sm-row { padding-left: 20px; }
   .sm-now :is(.sm-words, .sm-t, .sm-why) { color: var(--text); }   /* on the tint the muted grey misses 4.5 in some themes */
   .sm-now.waits .sm-name { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
@@ -44,9 +46,11 @@
   .sm-now .sm-why { margin-left: 46px; }
   .sm-now.waits .sm-dot { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 30%, transparent); }
   .sm-now.run .sm-dot { background: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }
+  .sm-now.merged .sm-dot { background: var(--green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--green) 30%, transparent); }
 
   @media (max-width: 560px) {                           /* a phone: the list alone, the page's width */
-    .statemap-frame { width: 100%; }
+    .statemap-frame { width: 100%; height: auto; display: block; }
+    .sm { height: auto; }
     .sm-head, .sm-sub, .sm-line, .sm-note, .sm-h { padding-left: 16px; padding-right: 16px; }
     .sm-row { padding-left: 16px; padding-right: 16px; }
     .sm-now .sm-row { padding-left: 14px; }

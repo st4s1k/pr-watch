@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import statemachine  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, prkeep, prstates, states, statemap  # noqa: E402
+from tickets import api, prkeep, prstates, statelayout, states, statemap  # noqa: E402
 from tickets.tests.startfixtures import FakeActs  # noqa: E402
 
 KEY = "api#109"
@@ -41,8 +41,8 @@ class Map(unittest.TestCase):
         self.pr(("In review", "2026-10-22T09:00:00Z"), ("Waits for GitHub", "2026-10-22T09:10:00Z"),
                 ("Merging", "2026-10-22T09:20:00Z"), ("Merged", "2026-10-22T09:30:00Z", "merged by kim"))
         status, got = statemap.answer(kit, self.state, "api", "109")
-        self.assertEqual((status, got["toGo"], got["now"]), (200, [], None))
-        self.assertEqual([row["state"] for row in got["done"]], ["In review", "Waits for GitHub", "Merging", "Merged"])
+        self.assertEqual((status, got["toGo"], got["now"]["state"], got["now"]["running"]), (200, [], "Merged", False))
+        self.assertEqual([row["state"] for row in got["done"]], ["In review", "Waits for GitHub", "Merging"])
 
     def test_a_pr_with_no_ticket_has_no_ticket_rows(self):
         kit = self.kit()
@@ -110,26 +110,25 @@ class Map(unittest.TestCase):
         self.pr(("Draft", "2026-10-22T09:00:00Z"), ("In review", "2026-10-22T09:01:00Z"), key="web#7")
         self.assertFalse(statemap.answer(kit, self.state, "web", "7")[1]["partial"])
 
-    def test_a_ticket_adds_its_steps_and_the_finish_still_to_go(self):
+    def test_a_prs_map_has_no_ticket_step(self):
         kit = self.kit()
         self.pr(("In review", "2026-10-22T09:00:00Z"), ticket="ABC-1")
-        self.step(("read", "2026-10-22T07:00:00Z"), ("plan", "2026-10-22T07:10:00Z"), ("planned", "2026-10-22T07:20:00Z"),
-                  ("build", "2026-10-22T07:30:00Z"), ("test", "2026-10-22T08:00:00Z"), ("pr", "2026-10-22T08:30:00Z"))
+        self.step(("read", "2026-10-22T07:00:00Z"), ("plan", "2026-10-22T07:10:00Z"), ("pr", "2026-10-22T08:30:00Z"))
         got = statemap.answer(kit, self.state, "api", "109")[1]
         self.assertEqual((got["ticket"], got["prs"]), ("ABC-1", [KEY]))
-        self.assertEqual([row["state"] for row in got["done"] if row["table"] == "step"],
-                         ["read", "plan", "planned", "build", "test", "pr"])
-        self.assertEqual([row["state"] for row in got["toGo"]][-3:], ["Merged", "finishing", "done"])
-        self.assertEqual(got["keptFrom"], "2026-10-22T07:00:00Z")
+        self.assertEqual([row for row in got["done"] if row["table"] == "step"], [])
+        self.assertEqual([(row["part"], row["state"]) for row in got["toGo"] if row["part"] != "pr"], [])
+        self.assertEqual([row["state"] for row in got["toGo"]][-2:], ["Merging", "Merged"])
+        self.assertEqual(got["keptFrom"], "2026-10-22T09:00:00Z")
 
-    def test_a_merged_pr_whose_ticket_finishes_is_now_finishing(self):
+    def test_a_merged_prs_now_is_merged(self):
         kit = self.kit()
         self.pr(("Merging", "2026-10-22T09:00:00Z"), ("Merged", "2026-10-22T09:05:00Z"), ticket="ABC-1")
         self.step(("pr", "2026-10-22T08:30:00Z"), ("finishing", "2026-10-22T09:06:00Z"))
         got = statemap.answer(kit, self.state, "api", "109")[1]
-        self.assertEqual((got["now"]["state"], got["now"]["label"], got["now"]["running"]), ("finishing", "Finishing", True))
-        self.assertEqual([row["state"] for row in got["toGo"]], ["done"])
-        self.assertNotIn("finishing", [row["state"] for row in got["done"]])
+        self.assertEqual((got["now"]["state"], got["now"]["label"], got["now"]["part"]), ("Merged", "Merged", "pr"))
+        self.assertEqual(got["toGo"], [])
+        self.assertEqual([row["state"] for row in got["done"]], ["Merging"])
 
     def test_a_pr_with_other_prs_of_its_ticket_names_them(self):
         kit = self.kit()
@@ -159,22 +158,34 @@ class Map(unittest.TestCase):
         got = statemap.answer(kit, self.state, "api", "109")[1]
         self.assertEqual(got["now"]["part"], "pr")
         self.assertEqual([(row["part"], row["state"]) for row in got["toGo"]],
-                         [("pr", "Merging"), ("pr", "Merged"), ("step", "finishing"), ("step", "done")])
+                         [("pr", "Merging"), ("pr", "Merged")])
         self.assertIn("pr:In review>Fixing", got["taken"])
         self.assertIn("pr:Pushing>Waits for GitHub", got["taken"])
         self.assertNotIn("pr:Waits for GitHub>Merging", got["taken"])
 
-    def test_the_diagram_is_statedraws_picture_without_its_own_style(self):
+    def test_the_diagram_is_statedraws_pr_part_without_its_own_style(self):
         kit = self.kit().plug(api)
-        status, got = api.routes(kit, lambda config: {}, FakeActs())["GET", statemap.DIAGRAM]({}, self.state)
+        route = api.routes(kit, lambda config: {}, FakeActs())["GET", statemap.DIAGRAM]
+        status, got = route({"part": ["pr"]}, self.state)
         self.assertEqual((status, statemap.DIAGRAM), (200, "/api/map/diagram"))
         self.assertTrue(got["svg"].startswith("<svg"))
         self.assertNotIn("<style", got["svg"])
         self.assertIn('data-state="pr:Waits for GitHub"', got["svg"])
-        self.assertEqual(got["svg"], statemap.diagram())
+        self.assertNotIn('data-state="session:', got["svg"])
+        self.assertNotIn('data-state="step:', got["svg"])
+        self.assertEqual(got["svg"], statemap.diagram("pr"))
+        self.assertEqual(route({}, self.state)[1]["svg"], got["svg"], "the PR's part is the default")
         self.assertIn(".smap svg .b rect {", got["css"], "its class rules, under the page's own frame")
         self.assertNotIn("--surface:", got["css"], "its colours are the page's")
         self.assertNotIn("\n.", got["css"].replace("\n.smap svg ", ""), "every rule is scoped")
+        self.assertEqual(route({"part": ["moon"]}, self.state), (400, {"ok": False, "message": "No such part: moon"}))
+
+    def test_every_pr_box_sits_inside_its_view(self):
+        x, y, w, h = statelayout.VIEWS["pr"]
+        for state, box in statelayout.PR.boxes.items():
+            self.assertTrue(x <= box.x and box.x + box.w <= x + w and y <= box.y and box.y + box.h <= y + h,
+                            f"{state} is outside the PR's view")
+        self.assertIn(f'viewBox="{x} {y} {w} {h}"', statemap.diagram("pr"))
 
 
 if __name__ == "__main__":

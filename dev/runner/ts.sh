@@ -1,7 +1,6 @@
 # ts.sh: node for the runner, whose code is TypeScript (runner/ts/), run by node as it is: the first node that runs
 # .ts files (22.18 or newer), on PATH, else Homebrew's, else nvm's newest. Sourced by run-queue.sh and
-# runner/tools-runner.sh (run_node, which needs T) and devboard/check.sh (find_node); board/progress.py asks find_node
-# too (specs/runner-typescript.md).
+# runner/tools-runner.sh (run_node, which needs T) and devboard/check.sh (find_node) (specs/runner-typescript.md).
 # macOS /bin/bash 3.2: no associative arrays, no ${var,,}, no mapfile.
 
 runs_ts() {                         # runs_ts <node>: it runs .ts files as they are (node 22.18 and up)

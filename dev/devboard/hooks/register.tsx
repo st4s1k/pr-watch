@@ -145,12 +145,12 @@ async function endSession($: EngineInterface, s: RunnerSession) {
   await refresh($, true)
 }
 
-// A session followed live in a Ghostty window of its own (runner/follow.py: its words, each tool, each result);
+// A session followed live in a Ghostty window of its own (run-queue.sh follow: its words, each tool, each result);
 // the window says when the session ends and stays until Enter. One window in the Ghostty that runs, by its AppleScript:
 // `open -na Ghostty --args -e …` started a second Ghostty that opened each word as a file, a tab and an "Allow Ghostty
 // to execute" each (the maintainer, 2026-10-13: "why do 3 tabs open when I click on a session")
 export const sessionScript = (tools: string, s: Followed) => 'tell application "Ghostty" to new window with configuration ' +
-  '{command:"/usr/bin/python3 ' + tools + paths.follow + ' ' + s.pid.replace(/\D/g, '') + " '" + s.label.replace(/[^\w .-]/g, '') + "'\"}"
+  '{command:"' + tools + paths.queue + ' follow ' + s.pid.replace(/\D/g, '') + " '" + s.label.replace(/[^\w .-]/g, '') + "'\"}"
 
 async function openSession($: EngineInterface, s: Followed) {
   try {
@@ -161,7 +161,7 @@ async function openSession($: EngineInterface, s: Followed) {
   }
 }
 
-// × and Clear done on the Errors card (runner/errorwatch.py --clear-shown <the ids shown finished>): gone at once, then
+// × and Clear done on the Errors card (run-queue.sh errorwatch --clear-shown <the ids shown finished>): gone at once, then
 // read again. The ids, not --clear-done: the board also sees fixes landed from the cloud (reader/landed.ts), the store
 // does not, and its own check kept those ("Clear done" did nothing, the line came back: the maintainer, 2026-10-19)
 async function clearErrors($: EngineInterface, id: string) {
@@ -172,7 +172,7 @@ async function clearErrors($: EngineInterface, id: string) {
   changedByPress()
   $.ui.invalidate('ui.render')
   try {
-    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.errorwatch, '--clear-shown', ...ids],
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, 'errorwatch', '--clear-shown', ...ids],
       { cwd: board.tools, timeoutMs: 20000 })
     if (r.exitCode !== 0) throw new Error(r.stderr.trim() || 'exit ' + r.exitCode)
   } catch (err) {

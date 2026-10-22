@@ -1,6 +1,6 @@
 // Stop and Start's world (runner/ts/stop.ts), read and written for real: the switches' world (controlworld.mjs) with
 // its queue.log lines starting "stop: ", the processes alive, the runners' Claude sessions (ps), git in the build
-// folders (keepwork.mjs), the queue saved (inbox.ts), tests-job.json, runner/tools-flight.py and the lock on origin
+// folders (keepwork.mjs), the queue saved (inbox.ts), tests-job.json, the tool tools-flight and the lock on origin
 // (originlockworld.mjs).
 import { spawnSync } from 'node:child_process'
 import { rmSync, statSync } from 'node:fs'
@@ -12,7 +12,7 @@ import { saveQueue } from './inbox.ts'
 import { keepWork } from './keepwork.mjs'
 import { letGo } from './originlock.ts'
 import { originLockWorld } from './originlockworld.mjs'
-import { alive, python, readText, testsState } from './world.mjs'
+import { alive, readText, testsState, tool } from './world.mjs'
 
 // <file>'s pid is still the runner's session: a "claude -p" that started before the file was written (a pid used
 // again later is someone else's)
@@ -46,7 +46,7 @@ export function stopWorld(f) {
     },
     testsOff: () => testsState(join(f.s, 'tests-job.json'), 'off', '', ''),
     clearFlight: () => {
-      python(join(f.t, 'runner', 'tools-flight.py'), 'clear')
+      tool('tools-flight', 'clear')
     },
     freeOrigin: () => letGo(originLockWorld(f)),
   }

@@ -1,5 +1,5 @@
 // The cloud build's world (runner/ts/cloud.ts), read and written for real: the lane's cloud setting
-// (runner/settings.py <lane> --cloud), the lane's note (prompt-cloud.md for the tools, prompt-cloud-app.md for the app
+// (run-queue.sh settings <lane> --cloud, read in-process), the lane's note (prompt-cloud.md for the tools, prompt-cloud-app.md for the app
 // runners), `claude --cloud` in the clone, the cloud's branch on origin (git ls-remote), taken into the item's branch
 // and deleted from origin once landed or parked.
 import { spawnSync } from 'node:child_process'
@@ -7,7 +7,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { startedOf } from './cloud.ts'
-import { git, gitOk, ownEnv, python, quietGit, readText } from './world.mjs'
+import { settingsAt } from './tools/settings.mjs'
+import { git, gitOk, ownEnv, quietGit, readText } from './world.mjs'
 
 const START_WAIT = 300                              // seconds `claude --cloud` has to say its session
 const TMUX = ['-L', 'pr-watch-cloud']               // a tmux server of its own: its sessions get this env, not a user's
@@ -47,7 +48,7 @@ function claudeCloud(task, cwd, env) {
 // worktree
 export function cloudWorld(f, repo, wt) {
   return {
-    cloudOn: () => python(join(f.t, 'runner', 'settings.py'), f.lane, '--cloud').out.trim() === 'on',
+    cloudOn: () => settingsAt(f.t, [f.lane, '--cloud']) === 'on',
     cloudNote: () => readText(join(f.t, 'runner', f.lane === 'tools' ? 'prompt-cloud.md' : 'prompt-cloud-app.md')),
     startCloud: (task) => {
       const ran = claudeCloud(task, repo, ownEnv())

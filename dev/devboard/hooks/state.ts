@@ -18,10 +18,7 @@ export type Toggle = 'log' | 'watch' | 'watchBugs' | 'watchTests'   // what a bu
 
 // What the board runs and writes, under board.tools (the tools' README, Layout)
 export const paths = {
-  queue: '/run-queue.sh',
-  errorwatch: '/runner/errorwatch.py',
-  follow: '/runner/follow.py',
-  endsession: '/runner/endsession.py',
+  queue: '/run-queue.sh',             // its tools too: errorwatch, follow, endsession (runner/ts/tools/)
   sessions: '/state/sessions.json',
   gate: '/state/gate.json',
   doneSeen: '/state/' + SEEN,         // the tools' Done: when Mark all as seen was last pressed (reader/toolsdone.ts)

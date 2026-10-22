@@ -5,8 +5,8 @@
 // ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
 // after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending (the tests
-// runner's items are the tests job's, in dev/tests-work.md; before each it waits while the load is over its limit, and
-// the first time it moves the tests job's old items from Bugs: loadwait.ts, tests-move.py). A session stopped by the
+// runner's items are the tests job's, in dev/tests-work.md; before each it waits while the load is over its limit:
+// loadwait.ts). A session stopped by the
 // account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
 // took (the inbox, the list's order) is on main before its build starts, pushed alone once the item being shipped has
 // shipped or parked (2026-10-07: a build cut by the usage limit took five queue changes with it); its inbox files move
@@ -37,12 +37,10 @@ export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & Pa
   dev: string                                       // its build folder: ../pr-watch-work/dev (/bugs, /testfix)
   list: string                                      // its list: Queue (Bugs; the tests runner's own file's Queue)
   queueFile: string                                 // the first word of its queue commits: WORK.md (tests-work.md)
-  moveTests(): string                               // the tests job's items moved from Bugs once: its line, '' done
-                                                    // before (tests-move.py; the tests runner's start only)
   onMain(sha: string): boolean                      // the commit is already on origin/main (its item shipped)
   devTree(): void                                   // the build folder there (a worktree of ../pr-watch)
   groom(list: string, added: string[]): Promise<unknown>   // the groom after an add (groom.ts)
-  turn(item: string): void                          // groom.py turn: the list's turn moves on past the item started
+  turn(item: string): void                          // groom turn: the list's turn moves on past the item started
   docs(): Promise<unknown>                          // the daily docs sweep (docsweep.ts)
   subject(sha: string): string
   queueBase(sha: string): void                      // state/.queue-base[-<lane>]: Stop now's save (stop.ts)
@@ -72,7 +70,7 @@ const BUG_NOTE = ' You are the BUG runner: your build folder is ../pr-watch-work
 
 const TESTS_RUNNER_NOTE = ' You are the TESTS runner: your build folder is ../pr-watch-work/testfix wherever the ' +
   'steps say ../pr-watch-work/dev (never touch ../pr-watch-work/dev or /bugs: other runners build there), and your item is ' +
-  'the first of dev/tests-work.md\'s "## Queue (in order)", not WORK.md\'s: take it out with `ship.py ' +
+  'the first of dev/tests-work.md\'s "## Queue (in order)", not WORK.md\'s: take it out with `run-queue.sh ship-docs ' +
   '../pr-watch-work/testfix --changelog <file> --remove "<item title>"` as the steps say (it finds the item in ' +
   'dev/tests-work.md); no `--in-progress` (that file has no In progress). A test of the app is yours to fix; dev/ is ' +
   'otherwise not.'
@@ -180,10 +178,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
     return true
   }
   w.devTree()
-  if (w.lane === 'testfix') {                       // once: the tests job's items still in WORK.md's Bugs come here
-    const moved = w.moveTests()
-    if (moved) w.say(moved)
-  }
   if (first) {
     w.say(`shipping ${short(first)} first (the next item builds on it meanwhile)`)
     shipping = w.ship(first, '')

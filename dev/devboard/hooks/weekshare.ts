@@ -1,6 +1,6 @@
 // What a runner used of the week, or what a build cost, in % of the week as the Usage card counts it (the maintainer,
 // 2026-10-10: "I want token consumption percentages on all 3 runners"): its M units over the M units in 1 % of the
-// week (usage.py's calibration), "≈ " in front while the card's numbers are an estimate. Null when not calibrated.
+// week (usage.ts's calibration), "≈ " in front while the card's numbers are an estimate. Null when not calibrated.
 // Pure, no $.
 import type { Usage } from './model.ts'
 import { round } from './reader/clock.ts'

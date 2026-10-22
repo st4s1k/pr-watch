@@ -32,7 +32,7 @@ import { shownChart, weekRows } from './WeekChart.tsx'
 const grey = (t: string): TextSeg => ({ t, c: 'inactive' })
 
 // When builds go on after the wait that holds now: the zig-zag's time (in budget mode the next build's, budget.ts) and
-// how many hours from now where the week's hours were read (weekmarks.ts), else usage.py's time while builds wait; null
+// how many hours from now where the week's hours were read (weekmarks.ts), else usage.ts's time while builds wait; null
 // when they do not wait
 function goOnOf(u: Week): GoOn | null {
   const back = u.series ? goesOn(u.series, u) : null
@@ -140,7 +140,7 @@ export function Usage({ usage, width, chart = 'week', onChart, room = null, onGa
   if (!u) {
     return (
       <BoardCard key="usage" width={width} title="Usage" status={usageStatus(u)}>
-        <Line key="u-none" width={iw} segs={[{ t: 'usage.py gave no numbers yet.', c: 'warning' }]} />
+        <Line key="u-none" width={iw} segs={[{ t: 'usage gave no numbers yet.', c: 'warning' }]} />
       </BoardCard>
     )
   }

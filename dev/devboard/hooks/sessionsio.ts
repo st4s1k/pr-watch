@@ -1,7 +1,7 @@
 // The Sessions card's own presses on your sessions and the ones elsewhere on this Mac (the maintainer, 2026-10-15:
 // "expand that and see all session, inspect them, end them if eneded, or ask you to end them, clean-up", then "Yes,
 // build it"). End on a row ("end-o-<pid>") asks first, as a runner's End does; Clean up on the title ("cleanup") asks
-// once, naming each session it ends (cleanup.ts picks them). Both end a pid through runner/endsession.py, which ends it
+// once, naming each session it ends (cleanup.ts picks them). Both end a pid through run-queue.sh endsession, which ends it
 // only while it is still that session: its process runs, its record names it, it started no later than the record.
 // The blue › line ("away") folds and opens the sessions elsewhere, kept with the cards' folds (foldsio.ts). A press of
 // any lets a selected list go (Line's own onPress); this hook then acts. The next read shows what happened.
@@ -20,7 +20,7 @@ export const END_ALL = 'End them'
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
-// What the toast says of endsession.py's lines: how many ended, how many had already gone
+// What the toast says of endsession's lines: how many ended, how many had already gone
 function told(out: string, failed: string) {
   const lines = out.split('\n').filter(Boolean)
   const ended = lines.filter((l) => l.startsWith('ended ')).length
@@ -30,10 +30,10 @@ function told(out: string, failed: string) {
     .filter(Boolean).join(' ') || 'Nothing ended.'
 }
 
-// runner/endsession.py for these sessions, then a toast and a fresh read
+// run-queue.sh endsession for these sessions, then a toast and a fresh read
 async function endThese($: EngineInterface, list: OtherSession[]) {
   try {
-    const r = await $.process.run(['/usr/bin/python3', board.tools + paths.endsession, ...list.flatMap((o) => [o.pid, o.sid || ''])],
+    const r = await $.process.run(['/bin/bash', board.tools + paths.queue, 'endsession', ...list.flatMap((o) => [o.pid, o.sid || ''])],
       { cwd: board.tools, timeoutMs: 20000 })
     $.ui.toast(told(r.stdout, r.exitCode === 0 ? '' : r.stderr.trim() || r.stdout.split('\n').filter((l) => l.startsWith('failed ')).join(' ')))
   } catch (err) {

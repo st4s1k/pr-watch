@@ -1,6 +1,6 @@
 // The builds' own line on the board (the maintainer, 2026-10-14: "will builds still happen the whole week alongside
 // with my work?", then "A" to mockups/usage-builds-budget, with a 40 % budget; 2026-10-19: "controlling the rate of
-// change for the usage build line would be nice"; the gate itself: usage/budget.py). In budget and rate mode (gate.json's
+// change for the usage build line would be nice"; the gate itself: usage/budget.ts). In budget and rate mode (gate.json's
 // "mode") the builds have a line of their own, from a start point at a slope (gate.ts ownLine): the budget's runs from 0
 // where the pace line starts to the budget at the reset, the rate's from their use at the day's start by the rate over
 // the day, auto (daily)'s the same drawn in a piece for each recalculation (state/gate-pieces.json), auto's a curve from 0
@@ -23,14 +23,14 @@ const STEP = 0.5                                       // x, in % of the week's 
 
 export type Plan = {
   line: At[][]                                         // the builds' line, a path for each piece of it, from its start to the reset (a day line's: to its day's end)
-  builds: At[]                                         // their own use so far (usage.py --series)
+  builds: At[]                                         // their own use so far (usage --series)
   dot: At                                              // their use now
   path: At[]                                           // the week from now, the last point where it ends
   out: number | null                                   // where the week runs out; null when not before the reset, or out already
   waits: boolean                                       // the builds wait now: over their line
   back: At | null                                      // where they go on: where the next build's room comes (u.gate_next, dayroom.ts
   // nextOn), else where their line reaches their use; null when they do not wait, or not before the week's last 12 h
-  at: number | null                                    // that go-on in ms when the next build's room gave it, not rounded (usage.py's)
+  at: number | null                                    // that go-on in ms when the next build's room gave it, not rounded (usage.ts's)
   share: number | null                                 // their line there, % of the week; null when only the week's last 12 h let them
   free: boolean                                        // they go on only as the week's last 12 h start
   others: number                                       // you and PR Watch together, % of the week a day, at this week's pace
@@ -98,7 +98,7 @@ export function budgetPlan(s: WeekSeries, u: Usage): Plan | null {
   if (!own0 || !now) return null
   const [xn, total] = now
   const line = (x: number) => lineAt(own0, x)
-  const opens = own0.at || modeNow(u) === 'auto-daily' ? 100 : s.opens   // the autos hold to the reset (usage.py: no last-12-h exemption)
+  const opens = own0.at || modeNow(u) === 'auto-daily' ? 100 : s.opens   // the autos hold to the reset (usage.ts: no last-12-h exemption)
   const builds = (s.builds ?? []) as At[]
   const own = builds.length ? builds[builds.length - 1]![1] : buildsOf(u)
   const others = xn > s.from ? Math.max(0, total - own) / (xn - s.from) : 0   // % used per % of time
@@ -145,7 +145,7 @@ export function allowedAt(u: Usage, minutes: number): number | null {
   return at < l.to - FREE_MS ? lineAt(own, ((at - (l.to - WEEK_MS)) / WEEK_MS) * 100) : null
 }
 
-// When the builds' line reaches <used> %, in ms, not rounded, as usage.py's gate says a build's room comes; null when
+// When the builds' line reaches <used> %, in ms, not rounded, as usage.ts's gate says a build's room comes; null when
 // it does not before the week's last 12 h, or with no pace line read (a rate's, past its day's end: the next day's line
 // starts at their use, so what the next build needs climbs from there)
 export function reachesAt(u: Usage, used: number): number | null {

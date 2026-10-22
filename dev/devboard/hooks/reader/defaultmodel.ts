@@ -1,7 +1,7 @@
 // Which model and which effort "default" is for each runner's sessions, in words, for the board's session settings
 // ("default (Opus 5.5)", "default (xhigh)"; the maintainer: "devboard default should mention which default", then,
 // 2026-10-07: "why isn't the effort showing default as well?"). Known, not guessed:
-//   1. what the latest session of that lane run on the default ran on: runner/live.py keeps it from Claude Code's
+//   1. what the latest session of that lane run on the default ran on: tools/live.mjs keeps it from Claude Code's
 //      init event in <answer>.model and <answer>.effort; the runner's session (runner/ts/session.ts) writes
 //      <answer>.how, "<stage> · default · …" on its first line and the lane (runner, bugs, tools) on its second
 //   2. before any such session: Claude Code's own setting: ANTHROPIC_MODEL in settings.json's "env", then in the

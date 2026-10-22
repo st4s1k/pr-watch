@@ -1,11 +1,11 @@
 // The groom session's world (runner/ts/groom.ts), read and written for real: the scope's wants file (state/.groom-wanted,
 // the tools': .groom-wanted-tools) and lock (state/.groom.lock, .groom-tools.lock; its pid), state/.groomed (when the
-// last groom began), runner/groom.py (state/groom.json) and a Claude session in the clone; its drops reach each queue
+// last groom began), the tool groom (state/groom.json) and a Claude session in the clone; its drops reach each queue
 // through its runner's inbox. Its folders: world.mjs's folders().
 import { appendFileSync, closeSync, openSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { sessionIn } from './sessionworld.mjs'
-import { ageOf, alive, python, readText, sayer } from './world.mjs'
+import { ageOf, alive, readText, sayer, tool } from './world.mjs'
 
 const LONGEST = 2 * 3600                            // seconds a groom lock may be held: a longer one is stale
 
@@ -14,7 +14,6 @@ export function groomWorld(f, scope) {
   const tools = scope === 'tools'
   const wants = join(f.s, tools ? '.groom-wanted-tools' : '.groom-wanted')
   const lock = join(f.s, tools ? '.groom-tools.lock' : '.groom.lock')
-  const groom = join(f.t, 'runner', 'groom.py')
   const lines = () => readText(wants).split('\n').filter(Boolean)
   const rid = (path) => {
     try {
@@ -68,9 +67,9 @@ export function groomWorld(f, scope) {
     unlock: () => rid(lock),
     groomed: () => writeFileSync(join(f.s, '.groomed'), ''),
     begin: () => {
-      python(groom, 'begin', scope)
+      tool('groom', 'begin', scope)
     },
-    summary: () => python(groom, 'summary', scope).out,
+    summary: () => tool('groom', 'summary', scope).out,
     session: sessionIn(f, f.repo),
     say: sayer(f),
   }

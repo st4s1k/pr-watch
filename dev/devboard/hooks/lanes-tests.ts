@@ -9,7 +9,7 @@ import { readWaiter } from './lanes-waiter.ts'
 import { BUILD_STAGES } from './stages.ts'
 import { testEdge } from './working.ts'
 
-const LOAD = 20                                          // the limit when none is set (runner/settings.py's default)
+const LOAD = 20                                          // the limit when none is set (the settings tool's default)
 const WAITING = /^\d\d:\d\d waiting: load (\d+)$/               // the runner's last line while the load holds it
 
 // "Waiting: load 31 · starts under 20": its last line says the load, the settings say the limit

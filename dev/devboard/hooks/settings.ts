@@ -4,7 +4,7 @@
 // the tools runner's build line has cloud too (on or off: its builds in a cloud session, runner/ts/cloud.ts).
 // A pick from the board's model or effort dropdown of either line, or a press on workflows or cloud, shows at
 // once; settingsio.ts writes state/sessions.json SETTINGS_MS after the last of a run of presses, whole, the latest
-// last; runner/settings.py reads it as each session starts. Pure, no $.
+// last; run-queue.sh settings reads it as each session starts. Pure, no $.
 import type { BoardData, SessionSetting, Settings, RunStage, StageSetting } from './model.ts'
 import { rowsOf, type Versions } from './models.ts'
 

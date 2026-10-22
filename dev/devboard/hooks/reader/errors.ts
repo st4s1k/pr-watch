@@ -1,8 +1,8 @@
 // The board's Errors card: each PR Watch error record the runner's triage took (run-queue.sh errors; the store is
-// state/errors.json, runner/errorstore.py writes it), what it decided and how far that got, from the log lines the read
-// already holds and, for an item dropped and queued again, the bug runner's inbox (reader/requeued.ts); and how
-// many were handled today and are still in progress. The same following as errorstore.py's follow() and status(), which
-// errorwatch.py --list and --clear use (a change to one goes to the other, until the runner is TypeScript).
+// state/errors.json, runner/ts/errorstore.ts writes it), what it decided and how far that got, from the log lines the
+// read already holds and, for an item dropped and queued again, the bug runner's inbox (reader/requeued.ts); and how
+// many were handled today and are still in progress. Its follow() and status() are errorwatch's too (--list, --clear:
+// runner/ts/errorstore.ts), one following for both.
 import type { ErrorCounts, ErrorOutcome, ErrorRow } from '../model.ts'
 import { iso, stamp, when, ymd } from './clock.ts'
 import { asRecord, readJson, str, type Io } from './io.ts'
@@ -19,12 +19,12 @@ const outcomeOf = (e: Entry) => (e.outcome && typeof e.outcome === 'object' ? (e
 const matches = (name: string, t: string) => !!name && (name.startsWith(t) || t.startsWith(name))   // a title start or whole
 
 // Each followed title's state, and the title a dropped one was queued again as
-type Followed = { state: Map<string, string>; moved: Map<string, string>; want: Map<string, number> }
+export type Followed = { state: Map<string, string>; moved: Map<string, string>; want: Map<string, number> }
 
 // Each item a triage queued (a bug, or one that came back), where it is: queued, building, shipping, pushed, fixed in vX.Y.Z, parked
 // or dropped; one dropped and queued again in the same change under a new title is followed under that title from then
 // on; only the bug runner's lines after the record was taken count
-function follow(entries: Entry[], log: string[], requeued: Requeue[]): Followed {
+export function follow(entries: Entry[], log: string[], requeued: Requeue[]): Followed {
   const want = new Map<string, number>()
   for (const e of entries) {
     const o = outcomeOf(e) || {}
@@ -131,7 +131,7 @@ function recordsOf(entries: Entry[], moved: Map<string, string>): Map<string, st
 
 // Where it is, whether it is finished (× may clear it) and the title its item is queued under now, when it was dropped
 // and queued again under a new one ('' when not)
-function status(e: Entry, followed: Followed): [string, boolean, string] {
+export function status(e: Entry, followed: Followed): [string, boolean, string] {
   const o = outcomeOf(e)
   if (!o) return [e.untaken ? 'again in the next batch' : 'being looked at', false, '']
   if (!QUEUED.includes(str(o.kind))) return ['done', true, '']

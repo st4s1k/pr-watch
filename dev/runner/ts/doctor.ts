@@ -53,8 +53,8 @@ export const doctorPrompt = (t: string, log: string, said: string, tail: string[
   'suite but passes 3 of 3 alone is a flake: it does not block, name it. Fix the cause where it lies, so it fixes ' +
   "itself next time: a fault in PR Watch's scripts as an S · bug item for the bug runner (its text in " +
   `${t}/sessions/doctor-<name>.item: its bold title, then *(S · bug)*, then what went wrong; then run ` +
-  `${t}/runner/queue-add.py --force doctor-<name> ${t}/sessions/doctor-<name>.item); a fault in the tools (the ` +
-  `runners, the watchdog, the dev board) as a tools item the same way, with --lane tools (${t}/runner/queue-add.py ` +
+  `${t}/run-queue.sh queue-add --force doctor-<name> ${t}/sessions/doctor-<name>.item); a fault in the tools (the ` +
+  `runners, the watchdog, the dev board) as a tools item the same way, with --lane tools (${t}/run-queue.sh queue-add ` +
   `--force --lane tools doctor-<name> ${t}/sessions/doctor-<name>.item: its bold title first, then *(S · bug)*, then ` +
   'what went wrong; it lands in the tools\' queue folder at its place by the rule; never edit work.md yourself). Never edit the ' +
   "tools' scripts yourself, never push to main any other way, never force-push, never touch the installed app, " +

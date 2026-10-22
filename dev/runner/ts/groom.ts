@@ -1,6 +1,6 @@
 // The groom session (the maintainer, 2026-10-07: "you can even groom the queue"; then, 2026-10-19, once a day was
 // too slow: groom each time an item is added). After a pass applies items, one short session looks at the lists:
-// it drops what it proves shipped or duplicated and asks the maintainer about the rest (runner/groom.py drop and ask;
+// it drops what it proves shipped or duplicated and asks the maintainer about the rest (run-queue.sh groom drop and ask;
 // state/groom.json, the dev board's Waiting on the side). Two scopes: the queues (PR Watch's Queue, Bugs and Waiting;
 // the feature and bug runners share one) and the tools' queue (the tools runner's own). A groom's drops start no
 // groom: only an add does. What was added waits in a wants file until a session takes it; a lock keeps one session
@@ -21,8 +21,8 @@ export type GroomWorld = {
   lock(): boolean                                   // the scope's groom lock taken; one held by a dead pid is taken over
   unlock(): void
   groomed(): void                                   // state/.groomed: the last groom began now
-  begin(): void                                     // groom.py begin <scope>: that scope's record afresh
-  summary(): string                                 // groom.py summary <scope>: what the session did, in one line
+  begin(): void                                     // groom begin <scope>: that scope's record afresh
+  summary(): string                                 // groom summary <scope>: what the session did, in one line
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the clone
   say(line: string): void                           // a queue.log line
 }
@@ -41,27 +41,27 @@ const END = 'Never end your reply while something of yours runs. End with exactl
 
 // The rules the session carries out itself (the maintainer, 2026-10-20: the queue was grouped by hand, "make sure what
 // we did now with the queue becomes part of the grooming session"): three folds, a pin that is moved, one ask. How a
-// fold is done differs by scope: the queues' through their inbox and queue-add.py, the tools' through queue-add.py
-// --lane tools and groom.py drop (their queue is the folder dev/queue/tools/)
+// fold is done differs by scope: the queues' through their inbox and queue-add, the tools' through queue-add
+// --lane tools and groom drop (their queue is the folder dev/queue/tools/)
 function foldRules(t: string, scope: Scope): string {
   const how = scope === 'tools'
     ? 'To fold: put the merged item in a file and run ' +
-      `${t}/runner/queue-add.py <name> <file> --lane tools --force, then for each part ${t}/runner/groom.py drop ` +
+      `${t}/run-queue.sh queue-add <name> <file> --lane tools --force, then for each part ${t}/run-queue.sh groom drop ` +
       'tools "<part title start>" "folded into <the merged title>".'
     : `To fold: write ${t}/inbox/remove-<name>.txt for each part still in the Queue (Bugs: ${t}/inbox/bugs/remove-<name>.txt; ` +
       'its first line the exact bold title without its final period; a part still pending in the inbox: delete its ' +
-      `file instead), then put the merged item in a file and run ${t}/runner/queue-add.py <name> <file> --force.`
+      `file instead), then put the merged item in a file and run ${t}/run-queue.sh queue-add <name> <file> --force.`
   const ask = scope === 'tools' ? 'tools' : '<queue|bugs|waiting>'
   return 'Then carry out these rules yourself. ' +
     '(a) two or more S · docs items fold into one docs item. ' +
     '(b) two or more small refactor items (title starting "Move-out:", S or M) fold into an open wave of at most 6 ' +
     'parts, or a new wave; L and XL stay alone. ' +
     '(c) a pin that puts a refactor ahead of an unpinned fix, bug or visible item is moved: pin the chain\'s head ' +
-    'right after the last such item (Pinned: right after "<title>"; AFTER takes a title without inner quotes: pick ' +
-    'one). ' +
-    `${how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned) and the oldest ` +
+    'right after the last such item (Pinned: right after "<title>"). ' +
+    `${how} The merged item keeps every part's facts and every maintainer line (Confirmed, Spec, Pinned, Placed) and ` +
+    'the oldest ' +
     "part's Queued: line. " +
-    `An item whose code a queued spec's later step rewrites anyway is asked about (${t}/runner/groom.py ask ${ask} ` +
+    `An item whose code a queued spec's later step rewrites anyway is asked about (${t}/run-queue.sh groom ask ${ask} ` +
     '"<title start>" "<the spec and its step>"), never dropped.'
 }
 
@@ -79,8 +79,8 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
       'and each new item against every other item. Shipped (what it asks is on main already: its code and tests, ' +
       `git -C ${t} log and the files in ${t}) or duplicated (another item asks the same; keep the one with the ` +
       "maintainer's words or the fuller spec), and proven: " +
-      `${t}/runner/groom.py drop tools "<title start>" "<the proof in a few words: the commit or the other item>". ` +
-      `Against a spec, or two items to merge: ${t}/runner/groom.py ask tools "<title start>" "<the spec or the ` +
+      `${t}/run-queue.sh groom drop tools "<title start>" "<the proof in a few words: the commit or the other item>". ` +
+      `Against a spec, or two items to merge: ${t}/run-queue.sh groom ask tools "<title start>" "<the spec or the ` +
       `other item, in a few words>"; the maintainer answers it. ${folds} ${keep} ${END}`
   }
   return 'An item was added to the pr-watch queue, and the runner grooms its lists; you are that short session, ' +
@@ -92,9 +92,9 @@ export function groomPrompt(t: string, repo: string, scope: Scope, added: string
     'origin/main -- DECISIONS.md), and each new item against every other item. Shipped (what it asks is on main ' +
     'already: its code and tests, CHANGELOG.md, a release; git -C ' + repo + ' log --oneline -300, grep the code) ' +
     "or duplicated (another item asks the same; keep the one with the maintainer's words or the fuller spec), and " +
-    `proven: ${t}/runner/groom.py drop <queue|bugs|waiting> "<title start>" "<the proof in a few words: the commit, ` +
+    `proven: ${t}/run-queue.sh groom drop <queue|bugs|waiting> "<title start>" "<the proof in a few words: the commit, ` +
     'the release or the other item>". Against a decision, or two items to merge: ' +
-    `${t}/runner/groom.py ask <queue|bugs|waiting> "<title start>" "<the decision or the other item, in a few ` +
+    `${t}/run-queue.sh groom ask <queue|bugs|waiting> "<title start>" "<the decision or the other item, in a few ` +
     `words>"; the maintainer answers it. ${folds} ${keep} ${END}`
 }
 

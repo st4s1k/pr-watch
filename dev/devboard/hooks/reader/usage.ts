@@ -1,13 +1,13 @@
-// Usage against the gate, and the runners' pauses. The usage numbers are usage/usage.py's second line (the 5 h window,
-// the week, the pace line and the gate's times), run at most once a minute and kept in state/.progress-usage between:
-// its numbers move slower than the board reads; read again at once when gate.json changed after it (its times follow
-// the points). For Ghostty's chart, the week every 15 minutes (usage.py --series, kept so in state/.progress-series). The
-// gate is state/gate.json; a wait that holds until the resume line, state/gate-held.json (usage.py --gate writes it).
-// With gate.json's mode budget, rate, auto or auto-daily (the builds' own line, usage/budget.py) usage.py says the builds' use
+// Usage against the gate, and the runners' pauses. The usage numbers are run-queue.sh usage's second line (usage/usage.ts:
+// the 5 h window, the week, the pace line and the gate's times), run at most once a minute and kept in state/.progress-usage
+// between: its numbers move slower than the board reads; read again at once when gate.json changed after it (its times
+// follow the points). For Ghostty's chart, the week every 15 minutes (usage --series, kept so in state/.progress-series).
+// The gate is state/gate.json; a wait that holds until the resume line, state/gate-held.json (usage --gate writes it).
+// With gate.json's mode budget, rate, auto or auto-daily (the builds' own line, usage/budget.ts) usage says the builds' use
 // ("builds 36.6 % of their 40 %"; a rate: "builds 3.1 % of their 4.0 % today (from 2.0 % at 08:00)"; auto-daily: "... (from
 // 2.0 % at 08:00, 1.2 % a day), you about 7.6 % a work day"; auto: "builds 3.1 % of their 4.0 % (1.0 % under the calendar)")
 // and when their line reaches it ("on pace again about"), and the series their course beside the week's. Auto (daily)'s
-// pieces are state/gate-pieces.json (usage/pieces.py), this week's only. The mode and its numbers: gatemode.ts.
+// pieces are state/gate-pieces.json (usage/pieces.ts), this week's only. The mode and its numbers: gatemode.ts.
 import type { GatePiece, LanePauses, Pause, PauseAts, Usage, WeekSeries } from '../model.ts'
 import { hm, iso, isoSeconds } from './clock.ts'
 import { asRecord, readJson, replace, splitLines, str, type Io } from './io.ts'
@@ -17,8 +17,8 @@ import { DEFAULTS, dayLine, fieldsOf, keptOf, modeOf, numberOf } from './gatemod
 import { calibrationOf, paceLine, workdayOf } from './weekstart.ts'
 
 const KEEP_MS = 60000
-const SAME_RESET_MS = 3600000                          // the same weekly reset, give or take its seconds (usage/pieces.py)
-export const GAP = 5                                   // the resume line's gap when gate.json says none (usage.py's GAP)
+const SAME_RESET_MS = 3600000                          // the same weekly reset, give or take its seconds (usage/pieces.ts)
+export const GAP = 5                                   // the resume line's gap when gate.json says none (usage.ts's GAP)
 
 // The runners' pause (run-queue.sh ready): by the maintainer (PAUSED, the board's Pause; it waits for Resume) or by
 // the health check (health.json: GitHub, Claude's servers or Claude's login not answering; it goes on by itself once
@@ -53,8 +53,8 @@ export async function pauseAts(io: Io, f: Files): Promise<PauseAts> {
   return at
 }
 
-// What usage.py says with `args`, the part `pick` takes: the one kept in state/<name> when younger than a minute (and
-// than gate.json), else a new one, written whole (another session may read it)
+// What run-queue.sh usage says with `args`, the part `pick` takes: the one kept in state/<name> when younger than a
+// minute (and than gate.json), else a new one, written whole (another session may read it)
 async function keptRun(io: Io, f: Files, name: string, args: string[], pick: (out: string) => string) {
   const kept = f.at(name)
   const stat = await io.stat(kept)
@@ -63,12 +63,12 @@ async function keptRun(io: Io, f: Files, name: string, args: string[], pick: (ou
     const said = await io.read(kept)
     if (said) return said
   }
-  const said = pick((await io.run(['/usr/bin/python3', f.usagePy, ...args], 60000)).out.trim())
+  const said = pick((await io.run([f.runQueue, 'usage', ...args], 60000)).out.trim())
   if (said) await replace(io, kept, said)
   return said
 }
 
-// The week hour by hour; nothing when usage.py gave none or something else
+// The week hour by hour; nothing when usage.ts gave none or something else
 async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
   try {
     const s = JSON.parse(await keptRun(io, f, '.progress-series', ['--series'], (out) => out) || '{}') as Partial<WeekSeries>
@@ -83,8 +83,8 @@ async function seriesOf(io: Io, f: Files): Promise<Pick<Usage, 'series'>> {
   }
 }
 
-// The week (and its tenths when usage.py says them), the 5 h window and the pace line, with the gate's points (0 when
-// gate.json has none) and its times, and with `series` the week every 15 minutes; null when usage.py gave nothing. With a
+// The week (and its tenths when usage.ts says them), the 5 h window and the pace line, with the gate's points (0 when
+// gate.json has none) and its times, and with `series` the week every 15 minutes; null when usage.ts gave nothing. With a
 // calibration, where the pace line starts and ends, for the time builds go on again (gate.ts)
 export async function usage(io: Io, f: Files, series = false): Promise<Usage | null> {
   const line = await keptRun(io, f, '.progress-usage', [], (out) => splitLines(out)[1] || '')
@@ -129,7 +129,7 @@ function curveNumbers(rule: Record<string, unknown>): Pick<Usage, 'gate_start' |
     gate_free_day: numberOf(rule, 'free_day', DEFAULTS.freeDay, 7, 1), gate_free_hour: numberOf(rule, 'free_hour', DEFAULTS.freeHour, 23) }
 }
 
-// Auto (daily)'s pieces of this week (state/gate-pieces.json, usage/pieces.py), each slope in % a day; none of another week
+// Auto (daily)'s pieces of this week (state/gate-pieces.json, usage/pieces.ts), each slope in % a day; none of another week
 async function piecesOf(io: Io, f: Files, reset: Date | null, start: Date | null): Promise<Pick<Usage, 'gate_pieces'>> {
   const kept = asRecord(await readJson(io, f.at('gate-pieces.json')))
   const [week, from] = [iso(kept.week_reset), iso(kept.start)]    // of this week and this start of the line (a refill starts it again)
@@ -143,7 +143,7 @@ async function piecesOf(io: Io, f: Files, reset: Date | null, start: Date | null
   return pieces.length ? { gate_pieces: pieces } : {}
 }
 
-// M units in 1 % of the week and of the 5-hour window, from usage.py's calibration next to it (what /usage last said);
+// M units in 1 % of the week and of the 5-hour window, from usage.ts's calibration next to it (what /usage last said);
 // none when not calibrated
 async function unitsOf(io: Io, f: Files): Promise<Pick<Usage, 'week_unit' | 'window_unit'>> {
   const cal = asRecord(await readJson(io, calibrationOf(f)))

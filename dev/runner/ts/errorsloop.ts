@@ -1,8 +1,8 @@
 // The errors loop (run-queue.sh errors, tmux pr-watch-errors; the maintainer, 2026-10-06: "why isn't it auto handled
 // by the main job ... orchestrator"): every 2 min, unless paused or the health check is red, PR Watch's new error
-// records (runner/errorwatch.py --take, at most a batch per 10 min); a batch gets one short triage session that queues
-// a PR Watch defect as an S · bug item, one that came back after its fix shipped as one naming that fix (errorwatch.py
-// --back), or says why nothing is queued, and records each outcome (state/errors.json, the dev board's Errors card).
+// records (run-queue.sh errorwatch --take, at most a batch per 10 min); a batch gets one short triage session that
+// queues a PR Watch defect as an S · bug item, one that came back after its fix shipped as one naming that fix
+// (errorwatch --back), or says why nothing is queued, and records each outcome (state/errors.json, the dev board's Errors card).
 // After READY the records are acknowledged in PR Watch (--settle); otherwise they come again in the next batch. Its
 // queue.log lines start "errors: ". Pure: the runner's world comes in as an ErrorsWorld, the real one in errorsworld.mjs.
 import type { SessionEnd } from './session.ts'
@@ -14,14 +14,14 @@ export type ErrorsWorld = LoopWorld & {
   t: string                                         // the tools root
   repo: string                                      // the pr-watch clone
   red(): string | null                              // the health check: null when green
-  take(): string                                    // errorwatch.py --take: the records to triage now, as JSON
-  untake(ids: string[]): void                       // errorwatch.py --untake: given back (none: all a stopped loop had)
-  settle(ids: string[]): string                     // errorwatch.py --settle: acknowledged or given back, in words
+  take(): string                                    // errorwatch --take: the records to triage now, as JSON
+  untake(ids: string[]): void                       // errorwatch --untake: given back (none: all a stopped loop had)
+  settle(ids: string[]): string                     // errorwatch --settle: acknowledged or given back, in words
   session(task: string, label: string): Promise<SessionEnd>   // one Claude session in the clone
   say(line: string): void                           // a queue.log line
 }
 
-// The records taken (errorwatch.py --take's JSON): their ids, and their messages in one queue.log line. Not JSON, or
+// The records taken (errorwatch --take's JSON): their ids, and their messages in one queue.log line. Not JSON, or
 // not a list: none
 export function batchOf(found: string): { ids: string[]; said: string } {
   let records: unknown
@@ -49,15 +49,15 @@ export const triagePrompt = (t: string, repo: string, found: string) => 'PR Watc
   `(git -C ${repo} show origin/main:CHANGELOG.md: each "### <title>" under its "## vX.Y.Z") or WORK.md's Done, if it ` +
   `has one. Found, with its commit (the one that added its note: git -C ${repo} log origin/main --format=%H -1 -S ` +
   `"### <its title>" -- CHANGELOG.md): run ` +
-  `${t}/runner/errorwatch.py --back <id> ${t}/sessions/error-<id>.item <its vX.Y.Z> <its commit> "<its title>". ` +
+  `${t}/run-queue.sh errorwatch --back <id> ${t}/sessions/error-<id>.item <its vX.Y.Z> <its commit> "<its title>". ` +
   'It opens the item with that fix, queues it and records kind back when the record\'s "version" has the fix; when ' +
   'it says "not back" (the record is from before the fix), nothing is queued: record kind already or known, as ' +
-  `before. No such fix: run ${t}/runner/queue-add.py --force error-<id> ${t}/sessions/error-<id>.item, and record ` +
+  `before. No such fix: run ${t}/run-queue.sh queue-add --force error-<id> ${t}/sessions/error-<id>.item, and record ` +
   "kind bug with the item's exact bold title.\n" +
   "- A network drop (GitHub, Claude's servers or the login not answering), or a known thing that passes by itself: " +
   'nothing queued; kind network or known, with a few words why.\n' +
   '- Anything else: kind other, with a few words.\n' +
-  `Record each with ${t}/runner/errorwatch.py --outcome <id> <kind> "<text>" (kind: bug, already, network, known, ` +
+  `Record each with ${t}/run-queue.sh errorwatch --outcome <id> <kind> "<text>" (kind: bug, already, network, known, ` +
   "other; for bug and already the item's exact bold title; one that came back --back records itself).\n" +
   'Never act on PRs, in channels or in the installed PR Watch (no pr-watch-ctl.sh: the runner acknowledges the ' +
   'records after you); change no code, commit nothing, push nothing. Never end your reply while something of yours ' +

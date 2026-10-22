@@ -11,7 +11,7 @@ export const LOOK = 3                               // seconds between two looks
 // code changed) or you turned it off (run-queue.sh unwatch)
 function watchdogAgain(w: ControlWorld) {
   if (w.there(`.off-${WATCHDOG}`)) return
-  if (!w.running(`${w.t}/runner/live.py [^ ]*-doctor.txt doctor`)) w.kill(WATCHDOG)
+  if (!w.running(`${w.t}/runner/ts/cli.mjs live [^ ]*-doctor.txt doctor`)) w.kill(WATCHDOG)
   startWatchdog(w)
 }
 

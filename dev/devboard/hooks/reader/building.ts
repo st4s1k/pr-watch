@@ -83,7 +83,7 @@ export async function testsJob(io: Io, log: string[], table: Proc[], jobs: Found
 // the tools runner's processes (its build is no PR Watch item)
 export async function building(io: Io, log: string[], table: Proc[], own: RunnerSession[], tree: Set<string>, bugs = false,
   not = new Set<string>()): Promise<Building | null> {
-  const named = labels(table)                       // live.py beside it says build: its prompt opens with charter.md
+  const named = labels(table)                       // live beside it says build: its prompt opens with charter.md
   const every = table.filter((p) => p.command.startsWith('claude -p ')
     && (named.get(p.ppid) === 'build' || p.command.startsWith('claude -p You are a fresh pr-watch')))
   const found = every.filter((p) => tree.has(p.pid) === bugs && !not.has(p.pid))

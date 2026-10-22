@@ -1,0 +1,261 @@
+// The queue as a folder of item files, read and written for real (the maintainer, 2026-10-21: "queue as a folder, ok"):
+// dev/queue/<lane>/<name>.item, a finished one in dev/queue/done/<lane>/. The folder is the worktree of a branch of its
+// own, `queue` (no shared history with main, ignored by main: dev/.gitignore), so adding an item moves main never: no
+// release re-cuts or stops. One file per item: a push that lost rebases and goes again, no clash. Which file goes
+// first: queuedir.ts. By hand: run-queue.sh queuedir (tools/queuedir.mjs).
+//
+//   ensure                          the worktree there; made from origin's `queue`, else a new empty branch
+//   sync                            files written by hand committed ("queue: added by hand: <names>"), the branch
+//                                   pulled and pushed
+//   done <lane> <name> <sha>        the item's file to done/<lane>/ with its line (tools: "Done: <sha>")
+//   remove <lane> <name> <word>     the file deleted; <word> (parked, dropped) starts the commit's line
+//   replace <lane> <name> <file>    the file's whole text replaced by <file>'s (a part built)
+//
+// <name> is the file's name, with .item or not, or the item's title (its start). Every change is one commit on `queue`
+// pushed at once: 3 tries, each failure a line in queue.log.
+import { spawnSync } from 'node:child_process'
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync,
+  unlinkSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
+import { ymdhm } from '../../devboard/hooks/reader/clock.ts'
+import { titleOf } from './queuedir.ts'
+import { slug as slugOf } from './records.ts'
+import { withLock } from './records.mjs'
+import { folders } from './world.mjs'
+
+export const BRANCH = 'queue'
+export const LANES = ['app', 'bugs', 'tools', 'tests']
+const TRIES = 3                                     // a push that lost: pulled and pushed again this many times
+const DONE_WORD = { tools: 'Done' }                 // the line a finished item gets; the other lanes: "Shipped"
+
+const f = folders()
+export const ROOT = join(f.t, BRANCH)               // the worktree: dev/queue
+
+const isDir = (path) => {
+  try {
+    return statSync(path).isDirectory()
+  } catch {
+    return false
+  }
+}
+
+let held = false                                    // this process holds the lock already
+
+// <fn>() with one change of the folder at a time on this Mac: the runner's sync and an agent's queue-add share the
+// git index (a lock in state/; a change inside another keeps the one lock)
+export function locked(fn) {
+  if (held) return fn()
+  return withLock(join(f.s, 'queue-folder.lock.d'), () => {
+    held = true
+    try {
+      return fn()
+    } finally {
+      held = false
+    }
+  })
+}
+
+// git in <folder> (the queue worktree by default). Never in a folder that is no worktree of its own: git would go on
+// in the clone around it and commit its files on main
+export function git(args, folder = null) {
+  if (folder === null && !existsSync(join(ROOT, '.git'))) return { status: 1, stdout: '', stderr: `${ROOT} is no git worktree` }
+  const ran = spawnSync('git', ['-C', folder ?? ROOT, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
+  return { status: ran.status ?? 1, stdout: ran.stdout ?? '', stderr: ran.stderr ?? '' }
+}
+
+// One line in queue.log, as the runners write theirs
+export const say = (line) => appendFileSync(f.log, `${ymdhm(new Date())} queue folder: ${line}\n`)
+
+export const slug = (title) => slugOf(title) || 'item'
+
+export { titleOf }
+
+// The `queue` branch, new and empty: one commit on the empty tree, pushed. False when git said no
+function makeBranch() {
+  const tree = (spawnSync('git', ['-C', f.repo, 'hash-object', '-t', 'tree', '-w', '--stdin'], { input: '', encoding: 'utf8' })
+    .stdout ?? '').trim()                            // the empty tree
+  const made = spawnSync('git', ['-C', f.repo, 'commit-tree', tree, '-m', 'queue: the item files'], { encoding: 'utf8' })
+  if (made.status) {
+    say(`no new branch: ${(made.stderr ?? '').trim()}`)
+    return false
+  }
+  return git(['branch', BRANCH, (made.stdout ?? '').trim()], f.repo).status === 0
+}
+
+// The worktree dev/queue on branch `queue`: there, or made from origin's branch, or from a new one pushed to origin.
+// True when the folder works
+export function ensure() {
+  if (existsSync(join(ROOT, '.git'))) return true
+  git(['fetch', '-q', 'origin', BRANCH], f.repo)
+  const local = git(['rev-parse', '-q', '--verify', `refs/heads/${BRANCH}`], f.repo).status === 0
+  const remote = git(['rev-parse', '-q', '--verify', `refs/remotes/origin/${BRANCH}`], f.repo).status === 0
+  if (!local && remote) git(['branch', '--track', BRANCH, `origin/${BRANCH}`], f.repo)
+  else if (!local && !makeBranch()) return false
+  mkdirSync(dirname(ROOT), { recursive: true })
+  const aside = ROOT + '.before'                    // files written by hand before the worktree was there: put back after
+  if (isDir(ROOT)) renameSync(ROOT, aside)
+  const added = git(['worktree', 'add', '-q', ROOT, BRANCH], f.repo)
+  if (isDir(aside)) {
+    if (added.status) {
+      rmSync(ROOT, { recursive: true, force: true })
+      renameSync(aside, ROOT)
+    } else {
+      cpSync(aside, ROOT, { recursive: true })
+      rmSync(aside, { recursive: true, force: true })
+    }
+  }
+  if (added.status) {
+    say(`no worktree at ${ROOT}: ${added.stderr.trim()}`)
+    return false
+  }
+  if (!remote) {
+    const pushed = git(['push', '-q', '-u', 'origin', BRANCH])
+    if (pushed.status) say(`the new branch was not pushed (offline?): ${pushed.stderr.trim()}`)
+  }
+  return true
+}
+
+export const folder = (lane) => join(ROOT, lane)
+
+// [{ name, text }] of the .item files of folder <where>, by name; name is the file's name without .item
+export function itemsIn(where) {
+  let names
+  try {
+    names = readdirSync(where).filter((n) => n.endsWith('.item') && !n.startsWith('.')).sort()
+  } catch {
+    return []
+  }
+  return names.map((n) => ({ name: n.slice(0, -5), text: readFileSync(join(where, n), 'utf8') }))
+}
+
+export const items = (lane) => itemsIn(folder(lane))
+
+const stripDots = (text) => text.replace(/\.+$/, '')
+
+// The name of the lane's item whose file name is <start> (with .item or not), else whose whole title is it (its full
+// stop or not), else whose title starts so; null
+export function find(lane, start) {
+  start = start.replace(/\.item$/, '')
+  const found = items(lane)
+  const want = stripDots(start)
+  for (const same of [(n) => n === start, (n, t) => stripDots(titleOf(t)) === want,
+    (n, t) => stripDots(titleOf(t)).startsWith(want)]) {   // the file's name, the whole title, a start
+    const hit = found.find((i) => same(i.name, i.text))
+    if (hit) return hit.name
+  }
+  return null
+}
+
+// <text> in <path> in one step: a reader (the runner's pass) never sees half of it
+export function writeWhole(path, text) {
+  mkdirSync(dirname(path), { recursive: true })
+  const tmp = join(dirname(path), '.' + basename(path) + '.tmp')
+  writeFileSync(tmp, text.trim() + '\n')
+  renameSync(tmp, path)
+}
+
+export const pathOf = (lane, name) => join(folder(lane), name + '.item')
+
+// <text> in a new file <name>.item, or <name>-2, -3 … when taken; the name it got
+export function add(lane, name, text) {
+  let stem = name
+  for (let n = 2; existsSync(pathOf(lane, stem)); n++) stem = `${name}-${n}`
+  writeWhole(pathOf(lane, stem), text)
+  return stem
+}
+
+// The file deleted (git rm when it is tracked)
+export function remove(lane, name) {
+  if (git(['rm', '-q', '-f', '--', join(lane, name + '.item')]).status) unlinkSync(pathOf(lane, name))
+}
+
+// The file moved to done/<lane>/ with <line> at its end
+export function done(lane, name, line) {
+  const where = join(ROOT, 'done', lane)
+  mkdirSync(where, { recursive: true })
+  const text = readFileSync(pathOf(lane, name), 'utf8')
+  remove(lane, name)
+  let stem = name
+  for (let n = 2; existsSync(join(where, stem + '.item')); n++) stem = `${name}-${n}`   // a finished record is never written over
+  writeWhole(join(where, stem + '.item'), text.replace(/\n+$/, '') + '\n' + line)
+}
+
+export const replace = (lane, name, text) => writeWhole(pathOf(lane, name), text)
+
+// The branch rebased on origin's and pushed: 3 tries. True when it went; false (said) when not
+function pullPush() {
+  for (let i = 0; i < TRIES; i++) {
+    const pulled = git(['pull', '-q', '--rebase', 'origin', BRANCH])
+    if (pulled.status && !pulled.stderr.includes("couldn't find remote ref")) {
+      git(['rebase', '--abort'])
+      say(`pull failed: ${pulled.stderr.trim()}`)
+      continue
+    }
+    const pushed = git(['push', '-q', 'origin', `HEAD:${BRANCH}`])
+    if (pushed.status === 0) return true
+    say(`push failed: ${pushed.stderr.trim()}`)
+  }
+  return false
+}
+
+// Everything changed in the folder committed as one commit, then pulled and pushed. True when it is on origin
+export const save = (message) => locked(() => {
+  git(['add', '-A'])
+  if (git(['diff', '--cached', '--quiet']).status) {
+    const made = git(['commit', '-q', '-m', message])
+    if (made.status) {
+      say(`commit failed: ${made.stderr.trim() || made.stdout.trim()}`)
+      return false
+    }
+  }
+  return pullPush()
+})
+
+// The names of the .item files changed or new in the folder (not yet committed)
+const byHand = () => git(['status', '--porcelain', '-uall']).stdout.split('\n').filter((l) => l.endsWith('.item'))
+  .map((l) => basename(l.slice(3)))
+
+export const sync = () => locked(() => {
+  const names = byHand()
+  return names.length ? save(`queue: added by hand: ${names.join(', ')}`) : pullPush()
+})
+
+export const titleIn = (lane, name) => titleOf(readFileSync(pathOf(lane, name), 'utf8')) || name
+
+export const USAGE = `queuedir: the queue as a folder of item files (dev/queue/<lane>/<name>.item)
+  run-queue.sh queuedir ensure                        the worktree there
+  run-queue.sh queuedir sync                          files written by hand committed, the branch pulled and pushed
+  run-queue.sh queuedir done <lane> <name> <sha>      the item's file to done/<lane>/ with its line
+  run-queue.sh queuedir remove <lane> <name> <word>   the file deleted; <word> (parked, dropped) starts the commit's line
+  run-queue.sh queuedir replace <lane> <name> <file>  the file's whole text replaced by <file>'s (a part built)
+<lane>: ${LANES.join(', ')}`
+
+// One call, as run-queue.sh queuedir has it: true when it went; a wrong call or no such item says so and exits 1 (once
+// the lock is let go: a mkdir lock left behind would hold the next change 2 min)
+export function run(args) {
+  if (args[0] === 'ensure' && args.length === 1) return ensure()
+  if (!ensure()) return false
+  if (args[0] === 'sync' && args.length === 1) return sync()
+  const wrong = (said) => {
+    console.error(said)
+    process.exit(1)
+  }
+  if (args.length !== 4 || !LANES.includes(args[1]) || !['done', 'remove', 'replace'].includes(args[0])) wrong(USAGE)
+  const [how, lane, start, last] = args
+  const went = locked(() => {
+    const name = find(lane, start)
+    if (!name) return `queuedir ${how}: no ${lane} item '${start}'`
+    const title = titleIn(lane, name)
+    if (how === 'done') {
+      done(lane, name, `${DONE_WORD[lane] ?? 'Shipped'}: ${last}`)
+      return save(`done: ${title} (${last})`)
+    }
+    if (how === 'remove') {
+      remove(lane, name)
+      return save(`${last}: ${title}`)
+    }
+    replace(lane, name, readFileSync(last, 'utf8'))
+    return save(`part: ${title}`)
+  })
+  return typeof went === 'string' ? wrong(went) : went
+}

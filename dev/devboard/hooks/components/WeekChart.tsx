@@ -82,7 +82,7 @@ function budgetWords(u: Usage, width: number) {
 // While builds wait now, a row of its own over the words (the maintainer, 2026-10-14, on the Bar view: "a bit unclear
 // how this bar is supposed to achieve resume ... is it when calendar reaches green?", then "yes build C"): "builds wait ·
 // go on about 20:30, in about 8 h, when the green tick passes 66 %", "builds wait" red, the time green and bold, its
-// day only when not today's (the zig-zag's go-on; usage.py's time without the week's hours); the tick the bar draws
+// day only when not today's (the zig-zag's go-on; usage.ts's time without the week's hours); the tick the bar draws
 // where builds go on (usagebar.ts): with the resume line off or no gap the amber one, at 0 points the calendar's white.
 // The tick's part gives first, then the hours. None when builds do not wait (a wait holds or the zig-zag starts flat),
 // with the gate off or in the week's last 12 h. In budget mode none: the gate's rows say when they go on

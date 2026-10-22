@@ -8,6 +8,12 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Fixed the component tests
+
+- **Fixed** A click on an opened card's row folds it to a line again. Since v1.235.1 the line opened it right back.
+- **Fixed** In "Where it is", the words of the row you are on read in every theme.
+- **Fixed** Nothing else changes for you, only tests. A tall card gets room for its menu. "Where it is" is drawn at the page's width. A deliberate "…" is no longer counted as a cut.
+
 ### Queued is its own band
 - **Added** A **Queued** band after Reviewing now. It lists every PR of a teammate that waits in the review queue, in
   queue order, with its place. Your turn keeps only what you must move on.

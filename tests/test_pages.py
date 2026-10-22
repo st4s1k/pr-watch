@@ -1128,7 +1128,7 @@ class Pages(unittest.TestCase):
             ? Promise.resolve({ok: true, login: true, tickets}) : plain(path, q);
           const one = state.myPrs[0], at = '2026-09-25T10:00:00Z';
           state.myPrs = specs.map(spec => Object.assign({}, one, {number: spec.number, ticket: spec.ticket, title: 'Change ' + spec.number,
-            current: true, queued: null, background: null, behindMain: null, head: 'a' + spec.number,
+            current: true, queued: null, background: null, behindMain: null, ready: null, head: 'a' + spec.number,
             review: {head: 'a' + spec.number, reviewedAt: at, summary: '', fixed: [], findings: Array.from({length: spec.findings || 0}, (_, i) =>
               ({id: 'f' + i, file: 'src/a.py', line: 3, problem: 'The retry never stops.', fix: '', mark: '', since: 'earlier', link: one.url}))}}));
           renderPrs(); })(%s, %s); 0""" % (json.dumps(tickets), json.dumps(prs)))

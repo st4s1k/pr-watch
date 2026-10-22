@@ -4,7 +4,7 @@
 // (2026-10-16) "yes on the narrower wait": a mark holds the PR it was set on and the PRs stacked on it (m.pr), or
 // the whole story (no m.pr); the card has a mark only when it holds that PR.
 // On each held PR: over() makes the row's state amber "Waits for Lena", its
-// line what for and the link's name ("which markets count as void? · Slack"), the opened card's first sentence
+// line what for (its first line, cut at 60 characters; the whole text is in the row's hover and in part()) and the link's name ("which markets count as void? · Slack"), the opened card's first sentence
 // "Waits for Lena: …" and the panel's word "waits for Lena"; what needs you still opens the card. part() is the
 // card's Waits part, the mark's line with Clear (the phone too); item() the ⋯ menu's "Waits for someone…", whose
 // small form (who, what, link, and what it holds: this PR and the ones on it, the default, or the whole story) opens in the page's dialog, on the Mac only, once the story is known (pr.wait.ticket:
@@ -15,11 +15,14 @@ const waitMark = (() => {
   const holds = m => m.pr ? `${m.pr.replace("#", " #")} and the PRs on it` : m.ticket;   // what the mark holds
   const link = m => m.link ? ` · <a href="${esc(m.link)}" target="_blank" rel="noopener" title="${esc(m.link)}">${esc(m.linkName || "link")} ↗</a>` : "";
 
+  const SHORT = 60;                                     // the row's line: the first line of what, this long at most
+  const brief = what => { const one = what.split("\n")[0]; return one.length > SHORT || one !== what ? one.slice(0, SHORT).trimEnd() + "…" : one; };
+
   function over(pr, s) {                                // s: the state under it; the mark's words and amber over it
     const m = markOf(pr);
     return m ? Object.assign({}, s, {kind: "waiting", word: `Waits for ${esc(m.who)}`, colour: "amber", mark: "",
-      panel: `waits for ${m.who}`, say: `Waits for ${m.who}: ${m.what}`, line: esc(m.what) + link(m),
-      title: `${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.who}, set by ${m.by} at ${when(m.at)}. Merge holds them until it is cleared.`}) : s;
+      panel: `waits for ${m.who}`, say: `Waits for ${m.who}: ${m.what}`, line: esc(brief(m.what)) + link(m),
+      title: `${m.what}\n${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.who}, set by ${m.by} at ${when(m.at)}. Merge holds them until it is cleared.`}) : s;
   }
 
   const part = pr => (m => m ? `<div class="wmline"><b>${esc(m.who)}</b>: ${esc(m.what)}${link(m)}`

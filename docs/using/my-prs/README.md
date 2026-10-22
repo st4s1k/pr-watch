@@ -30,7 +30,9 @@ or title names.
   bets"*, with its PRs' cards under it.
 - A ticket PR Watch's own session works on has its group from **Start** on, before any PR: the card's sentence and
   whose move it is, and *"No PR yet"* at the right. One that waits for you comes first; one that works comes after the
-  groups that need you.
+  groups that need you. Its count includes the merged PRs: *"1 open · 2 merged"*.
+- A story built as itself leaves My PRs once all its PRs are merged or closed and nothing is owed: its session ends,
+  and it shows on My tickets only, with *"3 PRs merged"*.
 - PRs that name no ticket are the last group, **No ticket**. With no ticket in sight the cards stay one list.
 
 ### A ticket in progress
@@ -40,11 +42,14 @@ A ticket whose PR Watch session runs is a card, not a plain group.
 ![A ticket in progress on My PRs: its title line, the Read, Plan, Build, Test and PR steps, then the rows PRs, Chat and Plan](my-prs-tickets.png)
 
 - The title line has the repo, how many PRs it holds, *"fully automatic"* when that is on, and at the right who is up:
-  **Waits for you** (amber) or **PR Watch works** (blue). Under it, the state sentence and whose move it is.
+  **Waits for you** (amber) while its session works on a message of yours, or **PR Watch works** (blue) only while it
+  works now; no word when nobody's move is next. Under it, the state sentence and whose move it is: when a PR row under
+  it is amber, the sentence says so, *"Yours: 2 findings"* or *"Waits for Lena."*.
 - A rail of five steps: **Read**, **Plan**, **Build**, **Test**, **PR**. A step done is green with *"done"* under it
   (**Plan** says how many criteria its plan has); the current one is amber with *"yours"* or blue with *"working"*.
 - The rows: **PRs** has each PR's card, shown only here; **Chat** is the ticket's chat (below); **Plan** lists its
-  criteria with their status, folded behind *"2 criteria, 1 met"* once PRs are under it. When Claude Code asks in its
+  criteria with their status, folded behind *"2 criteria, 1 met"* once PRs are under it (a criterion the review found
+  partly met or missed is not met: *"12 criteria, 11 met · 1 partly"*). When Claude Code asks in its
   own window, **In its window** shows the question; answer it there.
 - At the bottom: **Open terminal** (on the Mac), **Open in Jira**, and **Stop**. **Stop** ends the session and keeps
   its branch, worktree and plan; **Resume** is on My tickets.

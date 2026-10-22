@@ -15,7 +15,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
-from tickets import answer, api, autobuild, own, start, starts, work  # noqa: E402
+from tickets import answer, api, autobuild, own, start, starts, storywork, work  # noqa: E402
 from tickets.tests.startfixtures import Setup, row  # noqa: E402
 
 T0 = datetime(2026, 10, 6, 9, 0, tzinfo=timezone.utc)
@@ -46,6 +46,17 @@ class StoryRow(Setup):
                          [("Read", "done"), ("Plan", "run")], "the card's steps are the subtask's")
         work.step(self.state, "ABC-1", "pr", T0 + timedelta(hours=5))
         self.assertEqual(self.shown()["now"]["text"], "Building · opening the PR", "the newest step wins")
+
+    def test_every_gives_the_criteria_of_the_story_and_each_subtask_together(self):
+        """Bug (2026-10-22): a finished story's Plan read only the newest subtask's plan."""
+        self.held()
+        for key, text in (("ABC-1", "one"), ("ABC-12", "two"), ("ABC-13", "three")):
+            os.makedirs(os.path.join(self.state, "tickets", key), exist_ok=True)
+            with open(os.path.join(self.state, "tickets", key, "plan.md"), "w") as out:
+                out.write(f"Repo: api\n- [done] {text}\n")
+        work.step(self.state, "ABC-13", "build", T0 + timedelta(hours=4))
+        got = storywork.said(self.state, "ABC-1", STORY)
+        self.assertEqual([one["text"] for one in got["every"]], ["one", "two", "three"])
 
     def test_a_question_on_a_subtask_shows_on_the_storys_card_with_a_box(self):
         """Bug (2026-10-16): the session asked under the subtask's key at 22:42 and waited; the story's card had no

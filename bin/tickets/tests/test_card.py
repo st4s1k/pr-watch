@@ -61,7 +61,7 @@ class Sentence(unittest.TestCase):
             (of(step="pr", pr=PR, asked="Squash it?", answer="Yes"),
              "Its draft PR #201 is open: the private review runs on My PRs.", "Its move.", "run"),
             (of(step="pr", merged=199), "PR #199 merged: its session finishes the delivery in Jira.", "Its move.", "run"),
-            (of(step="done"), "The delivery is done.", "Its move.", "run"),
+            (of(step="done"), "The delivery is done.", "", ""),
             (of(step="test", stopped="reassigned to Ana"),
              "It stopped before the push: reassigned to Ana. Its branch, worktree and plan stay.", "Yours to decide.", "you"),
             (of(dict(STARTED, state="failed", error="tmux is not installed.")), "It could not start: tmux is not installed.",
@@ -74,6 +74,40 @@ class Sentence(unittest.TestCase):
         for got, say, owner, tone in cases:
             with self.subTest(say=say):
                 self.assertEqual((got["say"], got["owner"], got["tone"]), (say, owner, tone))
+
+    def test_done_is_nobodys_move_and_has_no_word(self):
+        """Bug (2026-10-22): a delivered story's card said "The delivery is done. Its move." and "PR Watch works"."""
+        got = of(step="done")
+        self.assertEqual((got["say"], got["owner"], got["tone"], got["word"]), ("The delivery is done.", "", "", ""))
+        self.assertEqual([state for _, state in steps(got)], ["done"] * 5)
+
+    def test_a_delivered_story_s_card_is_done_for_nobody_not_a_session_to_resume(self):
+        got = of(dict(STARTED, state="ended", delivered=True, error="its PRs #1, #2 merged"), step="pr",
+                 plan=dict(PLAN, criteria=[]), every=list(PLAN["criteria"]))
+        self.assertEqual((got["say"], got["owner"], got["tone"], got["word"], got["empty"]),
+                         ("The delivery is done.", "", "", "", ""))
+        self.assertEqual(len(got["criteria"]), 3, "the story's own Plan")
+
+    def test_the_word_is_said_only_while_its_session_works(self):
+        self.assertEqual(of(step="build")["word"], "PR Watch works")
+        self.assertEqual(of(step="pr", merged=199)["word"], "PR Watch works", "finishing the delivery")
+        self.assertEqual(of(step="pr", pr=PR)["word"], "", "its PR is open: the PR rows say whose move it is")
+        self.assertEqual(of(step="plan", question="q")["word"], "Waits for you")
+
+    def test_a_finished_story_never_says_no_criterion_yet(self):
+        """Bug (2026-10-22): the newest subtask's plan listed none, so the story's Plan said "no criterion yet"."""
+        empty = dict(PLAN, criteria=[])
+        every = list(PLAN["criteria"])
+        got = of(step="done", plan=empty, every=every)
+        self.assertEqual([one["text"] for one in got["criteria"]], [one["text"] for one in every])
+        self.assertEqual(got["empty"], "")
+        self.assertEqual(of(step="done", plan=empty)["empty"], "", "no plan at all: none said, not a complaint")
+        self.assertEqual(of(step="build", plan=empty)["empty"], card.NO_CRITERIA, "a session at work still owes it")
+
+    def test_a_pr_without_draft_in_its_facts_is_not_a_draft(self):
+        bare = {"repo": "api", "number": 201}
+        self.assertEqual(of(step="pr", pr=bare)["say"], "PR #201 is open, on My PRs.")
+        self.assertEqual(own.line(STARTED, {"step": "pr", "plan": PLAN}, bare)["text"], "PR #201 \u00b7 on My PRs")
 
 
 class OneTable(unittest.TestCase):

@@ -7,7 +7,8 @@ moves a ticket Jira has in To Do, and nothing leaves Jira's done category. What 
 <state_dir>/tickets/moves.json, {"KEY:point": {key, point, status, state, said, why, at}}: "asked", "declined", "done" (it
 moved, or was there) and "unreachable" are final; a failed Jira call is "failed", with its words on the row, in Errors, and is
 tried again at the next check. A subtask of a story that is not yours never moves (family.foreign()). One line in
-actions.log (Activity) per move."""
+actions.log (Activity) per move, and one line in state-machine.log (table "jira", flowtables.JIRA): the point it
+reached, or "asked" for a move asked of you."""
 from __future__ import annotations
 
 import os
@@ -15,9 +16,9 @@ import sys
 from datetime import datetime
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import clock, files, jira, log  # noqa: E402
+from core import clock, files, jira, log, statemachine  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import failures, fields, jiramoves, movepoints, read, search  # noqa: E402
+from tickets import failures, fields, flowtables, jiramoves, movepoints, read, search, states  # noqa: E402
 
 FILE = "moves.json"
 FAILED = "{key}: its move to {status} in Jira failed"   # in the Errors panel, followed by why
@@ -39,9 +40,11 @@ def kept(state_dir: str) -> dict:
     return files.read_json(path(state_dir))
 
 
-def _keep(state_dir: str, now: datetime, key: str, point: str, status: str, state: str, said: str, why: str) -> None:
-    """The record of `key`'s `point`; once the ticket moved ("done"), the questions its other points still ask are
-    taken back ("declined"): a Move on them would send it backwards."""
+def _keep(state_dir: str, now: datetime, key: str, point: str, status: str, state: str, said: str, why: str,
+          by: str = statemachine.CHECK) -> None:
+    """The record of `key`'s `point`, and its line in the state log (not a failed move: it is tried again); once the
+    ticket moved ("done"), the questions its other points still ask are taken back ("declined"): a Move on them
+    would send it backwards."""
     with files.locked(path(state_dir)):
         data = kept(state_dir)
         if state == "done":
@@ -51,6 +54,9 @@ def _keep(state_dir: str, now: datetime, key: str, point: str, status: str, stat
         data[f"{key}:{point}"] = {"key": key, "point": point, "status": status, "state": state, "said": said,
                                   "why": why, "at": now.strftime(clock.STAMP)}
         files.write_json(path(state_dir), data)
+    if state != "failed":
+        statemachine.seen(state_dir, flowtables.JIRA, key, "asked" if state == "asked" else point, by,
+                          why=f"{why}: {said or state}", at=data[f"{key}:{point}"]["at"], path=states.path(state_dir))
 
 
 def transition(listed: list, status: str) -> dict | None:
@@ -144,14 +150,14 @@ def answer(host: Host, state_dir: str, key: str, point: str, yes: bool) -> tuple
         return 200, {"ok": False, "message": "There is nothing to move."}
     now, status = host.clock(), record["status"]
     if not yes:
-        _keep(state_dir, now, key, point, status, "declined", "", record.get("why") or "")
+        _keep(state_dir, now, key, point, status, "declined", "", record.get("why") or "", states.BY_YOU)
         return 200, {"ok": True}
     config = dict(host.config(), state_dir=state_dir)
     try:
         said = to_status(host, read.site_of(config), state_dir, key, status, point, record.get("why") or "")
     except jira.Failed as failure:
         return 200, {"ok": False, "message": f"Move to {status} failed: {log.one_line(failure, 200)}"}
-    _keep(state_dir, now, key, point, status, _final(said), said, record.get("why") or "")
+    _keep(state_dir, now, key, point, status, _final(said), said, record.get("why") or "", states.BY_YOU)
     return 200, {"ok": True}
 
 

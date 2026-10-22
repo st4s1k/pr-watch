@@ -26,7 +26,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "pane_path", "pass_begun", "pass_closing", "pass_ended", "pass_found", "pass_minutes", "pass_noun",
          "pass_progress", "pass_reads", "pass_record", "pass_reviewed", "past_session", "placed", "private_pass",
          "prompt_of", "prune_links", "put_in_line", "queue_events", "read_status", "reads_now", "recheck_ended",
-         "record_stamp", "refused", "register", "reopened_name", "reopened_why", "reorder", "repo_of", "review_plan", "rogue_check",
+         "record_stamp", "refused", "register", "reopened_name", "reopened_why", "reorder", "repo_of", "review_moved", "review_plan", "rogue_check",
          "rogue_count", "rogue_rows", "rogue_scan", "rogue_windows", "running_body", "running_jobs", "sample_memory",
          "save_run", "save_starts", "say_mended", "script_tools", "send", "session_at", "session_book", "session_ended",
          "session_env", "session_folder", "session_name", "session_started", "sessions_of", "sessions_on", "settle",
@@ -37,8 +37,8 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "why_refusal", "window_ended", "worker_free", "worker_freed", "workflow_tables"]
 CONSTANTS = ["ANSWERING", "ASK_MINUTES", "BUILDING", "EDITS", "FREED", "KEEP_GOING_LIMIT", "KEPT_VERSIONS",
              "KIND_LABELS", "MEMORY_LEAST", "MISSING_TOOLS", "NAMED_MODELS", "NO_LOCK", "NO_LONGER_HELD", "OWN_MODEL",
-             "OWN_STEPS", "PLANNING", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_PROMPT", "REVIEW_STEPS",
-             "SESSION_KINDS", "STANDING_PARAGRAPH", "THREAD_FILES", "TIMER", "WHY_REFUSED", "WINDOW_GONE"]
+             "OWN_STEPS", "PASS_STATES", "PLANNING", "PRIVATE_KINDS", "PRIVATE_SKIPS", "REOPENED", "REVIEW_PROMPT",
+             "REVIEW_STATES", "REVIEW_STEPS",             "SESSION_KINDS", "STANDING_PARAGRAPH", "THREAD_FILES", "TIMER", "WHY_REFUSED", "WINDOW_GONE"]
 
 
 class Contract(unittest.TestCase):

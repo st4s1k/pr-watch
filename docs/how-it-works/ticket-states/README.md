@@ -76,3 +76,7 @@ A name is `<job>-<ticket>-<repo>-<pr>`. The repo is there because PR numbers rep
 - The other moves are still only logged: one the table has no row for is logged as `would refuse`, and kept.
 - Start, Build it, Stop, Resume and your answer are refused with "This ticket changed: reload" when the ticket moved since the page showed it.
 - When two parts disagree about who owns the next step of a PR, you get one error in Errors, with the source `state machine`. It clears when the parts agree.
+- A line reads `<time> [would refuse |refused ]<table> <key>: <from> → <to> by <who> v<n>[ · why]`. A why that names another ticket or PR names it in full (`shop#109 merged`, `ABC-11`).
+- Six more tables log their moves the same way: `stack` (a PR built on another, after the one below merged or moved), `review` (a review of one head) and `pass` (a short pass in the review queue), `finding` (your session and the review settling one finding), `jira` (a Jira move reached or asked of you) and `question` (a session's question on a ticket).
+- A table can also say how long a state may last (`limits`, in minutes) and which move must follow (`expects`: a table, a state, minutes). PR Watch only keeps them; a watch that reads the log and the tables says what moved wrong, stayed too long or missed its next step.
+- `pr-watch-ctl.sh states --json` prints every table with its limits and next steps, and the log's path.

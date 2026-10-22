@@ -114,6 +114,38 @@ class Rounds(Base):
         self.assertEqual(settle.of(self.state, "api", 199), {})
 
 
+class Lines(Base):
+
+    def lines(self):
+        with open(os.path.join(self.state, "state-machine.log")) as source:
+            return [line.split(" ", 1)[1] for line in source.read().splitlines() if " finding " in line]
+
+    def test_each_verdict_is_one_finding_line(self):
+        settle.asked(self.state, "api", 199, ["f1"])
+        self.verdict("round", REVIEW_FIX, SESSION_FIX)
+        self.verdict("agreed", "deadline from the caller")
+        self.assertEqual([line.split(" · ")[0] for line in self.lines()], [
+            "finding api#199/f1: none → asked by session v1",
+            "finding api#199/f1: asked → debating by session v2",
+            "finding api#199/f1: debating → agreed by session v3"])
+        self.assertTrue(self.lines()[-1].endswith(" · f1: agreed: deadline from the caller"), self.lines()[-1])
+        settle.asked(self.state, "api", 199, [])
+        self.assertEqual(len(self.lines()), 3, "no ids: nothing")
+
+    def test_a_pick_of_yours_is_a_line_by_you(self):
+        self.verdict("repeated", REVIEW_FIX, SESSION_FIX)
+        settle.pick(self.state, "api", 199, "f1", "session", self.now)
+        self.assertEqual([line.split(" · ")[0] for line in self.lines()], [
+            "finding api#199/f1: none → your call by session v1",
+            "finding api#199/f1: your call → agreed by you v2"])
+
+    def test_asked_on_a_finding_left_as_is_logs_would_refuse(self):
+        self.verdict("left as is", "a dead host still blocks for 5 s")
+        settle.asked(self.state, "api", 199, ["f1"])
+        self.assertTrue(self.lines()[-1].startswith("would refuse finding api#199/f1: left as is → asked by session v2"),
+                        self.lines()[-1])
+
+
 class Pick(Base):
 
     def test_your_pick_makes_that_side_s_position_the_agreed_fix(self):

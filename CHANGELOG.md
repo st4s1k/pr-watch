@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Every ticket and PR move is a line in state-machine.log, with time limits and next steps in its tables
+
+- **Added** Nothing changes on screen. Stacked PRs, reviews of one head, short passes, findings, Jira moves and session questions now log one line per move in `state-machine.log`.
+- **Added** Each state table can carry `limits` (minutes a state may last) and `expects` (the move that must follow). A PR in `Merged` expects its ticket in `finishing` within 10 minutes.
+- **Added** `pr-watch-ctl.sh states [--json]` prints every state table with its limits and expected next steps, and the path of the log.
+- **Changed** A move to `Merged` names the PR's ticket in its line, so a watch can link the two.
+
 ## v1.235.4 · 2026-10-22
 
 ### Fixed a failing test of the Everyone rule's note on a phone

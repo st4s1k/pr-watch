@@ -26,6 +26,7 @@ import selftools  # noqa: E402
 import shortpass  # noqa: E402
 from core import launchsettings, paneinput, sessionfile, tmux, tools  # noqa: E402
 from settle import api as settle  # noqa: E402
+from thread import api as thread  # noqa: E402
 
 SOURCE = "my PRs"                                      # in the Errors panel
 RULES = ("You are the review of {repo} #{pr}: answer questions about your findings and what was done about them; "
@@ -138,6 +139,8 @@ def give(config, repo_name, number, messages, now, type_into=None):
     """Your session's messages to the review: typed into its window, else its session reopened with them, else a new
     session. Returns (what to log, why the review does not have them, in the card's words: "" when it has them)."""
     text, tag = text_of(config, repo_name, number, messages), f"{repo_name} PR {number}"
+    settle.asked(config["state_dir"], repo_name, number, [one for message in messages for one in message.get("ids") or []
+                                                           if not thread.is_check(one)])   # the findings it asks about
     found = window(config, repo_name, number)
     if found:
         name, record = found

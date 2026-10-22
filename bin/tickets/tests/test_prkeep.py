@@ -129,10 +129,19 @@ class Merged(unittest.TestCase):
         prkeep.merged(self.state)
         moves = self.kept(KEY)["moves"]
         self.assertEqual((self.kept(KEY)["state"], moves[-1]["at"], moves[-1]["why"]),
-                         ("Merged", "2026-10-22T10:00:00Z", "merged by kim"))
+                         ("Merged", "2026-10-22T10:00:00Z", "merged by kim · ABC-1"))
         before = files.read_json(prkeep.path(self.state))
         prkeep.merged(self.state)
         self.assertEqual(files.read_json(prkeep.path(self.state)), before, "Merged again writes nothing")
+
+    def test_a_merged_pr_names_its_ticket_in_the_why(self):
+        files.write_json(prkeep.path(self.state), {"pr": {KEY: {"state": "Merging", "version": 1, "ticket": "ABC-1"},
+                                                          "api#110": {"state": "Merging", "version": 1}}})
+        prkeep.merged(self.state)
+        self.assertEqual(self.kept(KEY)["moves"][-1]["why"], "merged by kim · ABC-1")
+        self.assertEqual(self.kept("api#110")["moves"][-1]["why"], "merged by kim", "no ticket: the why as before")
+        prkeep.keep(self.state, [card(merge="merged", number=112, ticket="ABC-2")], CHECKED)
+        self.assertTrue(self.kept("api#112")["moves"][-1]["why"].endswith(" · ABC-2"))
 
     def test_one_never_kept_is_not_added(self):
         prkeep.keep(self.state, [card(merge="ready")], CHECKED)

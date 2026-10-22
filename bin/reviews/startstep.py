@@ -17,8 +17,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import tools  # noqa: E402
 from core.files import locked, write_json  # noqa: E402
 from netpause import api as netpause  # noqa: E402
-from reviews import (folders, history, jobfiles, launch, passend, queue, ready, readsnow, records, rogue,  # noqa: E402
-                     startpick, startsoon, turn, usagehold)
+from reviews import (folders, history, jobfiles, launch, passend, passstates, queue, ready, readsnow, records,  # noqa: E402
+                     rogue, startpick, startsoon, turn, usagehold)
 from reviews.top import Said, Top  # noqa: E402
 from settings import api as settings  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -184,6 +184,9 @@ def start_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int
             folders.drop_copy(config, left)
         top.started_again(config, failing, "")
         top.started_again(config, failing, top.pr_key(repo["name"], entry["pr"]))
+        if shortpasses.kind(entry):                       # before it leaves the line: it started, it was not dropped
+            passstates.short(config["state_dir"], repo["name"], entry["pr"], str(shortpasses.kind(entry)), "running",
+                             passstates.APP)
         # started: off the queue
         queue.queue(top, config, repo, entry["pr"], None, None, short_pass=shortpasses.taken(entry))
         if entry.get("why") == "hours":                   # decided now, so counted now

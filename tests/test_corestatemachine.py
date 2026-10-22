@@ -172,5 +172,40 @@ class Reading(unittest.TestCase):
         self.assertEqual(statemachine.move(folder.name, path, TABLE, "ABC-1", "read", "check")["version"], 2)
 
 
+class Seen(unittest.TestCase):
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.dir = folder.name
+
+    def test_as_json_gives_rows_owners_labels_limits_and_expects(self):
+        table = Table("t", [Row((None, "a"), "b", ("app", "you"), "go"), Row(("b",), "c", ("check",))],
+                      {"b": ("you", "you")}, {"b": "Bee"}, limits={"b": 5}, expects={"b": (("other", "x", 10),)})
+        self.assertEqual(statemachine.as_json(table), {
+            "name": "t",
+            "rows": [{"from": [None, "a"], "to": "b", "by": ["app", "you"]}, {"from": ["b"], "to": "c", "by": ["check"]}],
+            "owners": {"b": ["you", "you"]},
+            "labels": {"a": "A", "b": "Bee", "c": "C"},
+            "limits": {"b": 5},
+            "expects": {"b": [["other", "x", 10]]}})
+
+    def test_seen_keeps_the_move_in_the_tables_own_file(self):
+        statemachine.seen(self.dir, TABLE, "ABC-1", "read", "check", why="because")
+        kept = files.read_json(os.path.join(self.dir, "states", "job.json"))["job"]["ABC-1"]
+        self.assertEqual((kept["state"], kept["moves"][-1]["why"]), ("read", "because"))
+        self.assertEqual(statemachine.kept_path(self.dir, TABLE), os.path.join(self.dir, "states", "job.json"))
+        with open(os.path.join(self.dir, statemachine.LOG)) as source:
+            self.assertTrue(source.read().rstrip().endswith("job ABC-1: none → read by check v1 · because"))
+
+    def test_seen_never_raises_and_logs_one_line(self):
+        folder = os.path.join(self.dir, "states.json")
+        os.mkdir(folder)                               # a folder where the file should be: it cannot be written
+        statemachine.seen(self.dir, TABLE, "ABC-1", "read", "check", path=folder)
+        with open(os.path.join(self.dir, statemachine.LOG)) as source:
+            [line] = source.read().splitlines()
+        self.assertIn("job ABC-1: could not log the move to read: ", line)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -12,7 +12,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import files  # noqa: E402
-from tickets import answer, api, start, starts, work  # noqa: E402
+from tickets import answer, api, flowtables, start, starts, work  # noqa: E402
 from tickets.tests.startfixtures import Setup, row  # noqa: E402
 
 QUESTION = "Which states count as void: only Voided, or Cancelled too?"
@@ -44,6 +44,15 @@ class Send(Setup):
                          (None, QUESTION, "Both: Voided and Cancelled", "2026-10-06T10:00:00Z"))
         self.assertEqual(kit.lines, ["ABC-8: your answer on My tickets went to PR Watch's session"])
         self.assertEqual(self.send(kit), (409, {"ok": False, "message": "It asks you nothing now"}), "once")
+
+    def test_your_answer_on_the_card_is_a_question_line_by_you(self):
+        kit = self.kit([row("ABC-8")])
+        self.started(kit)
+        flowtables.asked(self.state, "ABC-8", "ask", "plan")
+        self.send(kit)
+        with open(os.path.join(self.state, "state-machine.log")) as source:
+            lines = [line.split(" ", 1)[1] for line in source.read().splitlines()]
+        self.assertEqual(lines[-1], "question ABC-8: asked in plan → answered by you v2")
 
     def test_one_held_for_your_approval_is_kept_with_its_notice(self):
         kit = self.kit([row("ABC-8")])

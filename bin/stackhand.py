@@ -59,6 +59,8 @@ def hand(config, repo, number, result, now):
         if code:
             raise RuntimeError(said)
         devtell.change(config, repo_name, number, {SAID: key})
+        rebase.stack_moved(config["state_dir"], repo_name, number, "handed", "app",
+                           f"{repo_name}#{result['parent']['number']} moved · owner session")
     except Exception as failure:
         prwatch.report(SOURCE, "warning", f"{repo.get('name')} #{number}: its conflict was not handed to the PR's "
                        f"session: {prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),

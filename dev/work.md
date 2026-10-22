@@ -251,42 +251,6 @@ for the dev board's Dev tools fold (its In flight): `runner/tools-flight.py buil
 ## Waiting for the maintainer
 
 Nothing waits.
-- **A tests runner works the failing tests from its own queue, in parallel with the feature, bug and tools runners.**
-  *(L · feature)* Parked by the tools runner on 2026-10-22 10:34: the fix session did not finish (no result line). Its
-  branch: tools/a-tests-runner-works-the-failing-tests-f (git log -p
-  origin/main..tools/a-tests-runner-works-the-failing-tests-f). Back into the Queue by hand once settled. The item: The
-  maintainer, 2026-10-21: "I basically want to take the tests from the bug runner queue and put them in a separate
-  runner to run in parallel, and not pile up". Today the tests job queues each failing test as an S · bug item in
-  WORK.md's Bugs (47 of them on 2026-10-21) and the bug runner builds them among real bugs. Mockup, the agreed look:
-  dev/mockups/tests-lane/tests-lane.png (yes, 2026-10-21). Builds after "The tests job queues what fails when its run
-  ends, even when a newer release is out" (pinned first): that item fixes when failures are queued (at the run's end,
-  deduped by test name, a passing test leaves the queue); this one changes where they go. Do not redo its dedupe; point
-  its queueBugs call at the tests queue. What you'll see: (1) a Tests lane on the dev board with its own In flight and
-  Queue, beside Features, Bugs and Tools; (2) the tests job's failures land there, no longer in Bugs; (3) the Tests
-  runner has the same buttons as the others (pause, model/effort, session, release). Expected: - Its own queue:
-  dev/queue/tests/, one file per item, when "The queue is a folder of item files" has shipped; before that,
-  dev/tests-work.md (same item format) and inbox/tests/, which that item moves into dev/queue/tests/. The tests job's
-  queueBugs writes there. The failing-test items already in WORK.md's Bugs ("<test> fails on vX", "Found by the tests
-  job") move to the tests queue once, by a script run at the first start (remove + add, not a copy); real bug items
-  stay. - A fourth runner, built like the bug runner (same machinery, no new kind of loop): own folders under
-  ../pr-watch-work/, pause, model/effort (model-effort tree row), watch, park, release, health loop, usage gate. It
-  builds in parallel with the feature, bug and tools runners. - It runs only the failing test's file to confirm a fix
-  (`tests/run.sh <file>`, TEST_JOBS=4, nice -n 10), never the full suite. The full suite stays the tests job's. - Load
-  guard: before it starts an item it waits while the load average is over 20 (10-core Mac); the number is a setting
-  (default 20). It says "waiting: load 31" in queue.log and on the card. - Machine limit: four builds at once (feature,
-  bug, tests, tools), one full suite. Update DECISIONS.md's load/three-builds entry (Why line: the maintainer,
-  2026-10-21, said yes to the tests runner) and dev/memory/machine-load-limits.md (four builds since 2026-10-21, the
-  maintainer's word; the tests runner runs one test file at most, with the load guard; keep the 2026-09-26 and
-  2026-10-04 history). Also dev/memory/MEMORY.md's one-line entry. - queue-add.py takes `--lane tests` once "The queue
-  is a folder of item files" has shipped (it took in the tools lane item). Tests: runner/ts/tests/: a failure is queued
-  in the tests queue and not in Bugs; the move script moves "fails on" items and leaves real bugs; the runner runs one
-  file, never the suite; load 25 makes it wait, load 10 starts it; four builds at once are allowed, a fifth is not. Docs
-  and tour: dev/README.md (runners, folders, the load rule), DECISIONS.md, dev/specs/devboard.md; no tour stop (the dev
-  tools, not the app). Files: runner/ts/testsloop.ts, runner/ts/bugitems.ts, runner/ts/world.mjs and runner/paths.py
-  (folders), runner/settings.py (load limit, model/effort), run-queue.sh, runner/groom.py (the lane's order),
-  runner/queue-add.py, dev/defaults/, setup.sh, dev/README.md, DECISIONS.md, dev/memory/machine-load-limits.md,
-  dev/memory/MEMORY.md, runner/ts/tests/. Pinned: first (the maintainer, 2026-10-22: "pin the test runner") Confirmed:
-  the maintainer, 2026-10-21: yes to the mockup and to a separate tests runner. Queued: 2026-10-21 12:26
 
 ## Done
 
@@ -1451,3 +1415,4 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   subscription (the same session, or a fresh build when none started); nothing is parked or stopped, no cut is counted.
   A second runner refused after that says nothing more. The NOW card's title line on the dev board says "on the API
   credit" or "on the subscription". Live at the runners' restart; the board reloads by itself.
+- **A tests runner works the failing tests from its own queue, in parallel with the feature, bug and tools runners.** *(L · feature)* d58317ba: built by the tools runner on 2026-10-22, parked at 10:34 when the API credit ran out during its fix sessions; fixed (three tests still named the Bugs queue) and landed by hand on 2026-10-22

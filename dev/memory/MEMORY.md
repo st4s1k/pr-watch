@@ -83,3 +83,4 @@
 - [Network check](network-check.md) — test online with curl to GitHub; networksetup lies "not associated" on working Wi-Fi
 - [Calm cards](calm-cards.md) — first-look "crowded": each thing once, no label columns, one click one thing, never hand the user a puzzle
 - [Mac stays awake](mac-stays-awake.md) — lid close sleeps despite Amphetamine; pmset -c disablesleep 1 since 2026-10-22 (charger only)
+- [Design tokens](design-tokens.md) — shared tokens/variables for type, colour, spacing; no per-component sizes or greys

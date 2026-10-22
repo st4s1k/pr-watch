@@ -109,7 +109,7 @@ class RunnerTs(Home):
             self.assertRegex(read(os.path.join(self.t, "state", "PAUSED-tests")), STAMP[:-1] + r"\n$")
             self.assertIsNone(runs["queue"].poll())                                  # no runner's session ends
             r = self.run_queue("pause", "errors")
-            self.assertEqual((r.returncode, r.stdout), (2, "nothing called errors pauses: queue, bugs, tools or tests\n"))
+            self.assertEqual((r.returncode, r.stdout), (2, "nothing called errors pauses: queue, bugs, testfix, tools or tests\n"))
         finally:
             for run in runs.values():
                 run.kill()

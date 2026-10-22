@@ -68,6 +68,18 @@ export const BUGS_STOPPED: Bugs = {
 }
 export const BUGS_OFF: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, running: false, state: 'off' } }
 
+// The tests runner (reader/building.ts's laneRunner on dev/tests-work.md): waiting for a failing test; one in its queue
+// while the load holds it; building one
+export const TESTS_IDLE: Bugs = { ...BUGS_IDLE, runner: { ...BUGS_IDLE.runner, last: '01:00 no tests queued: waiting for one' } }
+export const TEST_ITEMS = Array.from({ length: 3 }, (_, i) => ({ n: i + 1, title: 'test_x.A.test_' + 'abc'[i] + ' fails on v1.72.' + (i + 3) + '.',
+  size: 'S', kind: 'bug', building: i === 0 }))
+export const TESTS_LOAD: Bugs = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'running', last: '11:00 waiting: load 31' },
+  queue: { next: TEST_ITEMS.map((i) => ({ ...i, building: false })), count: 3 } }
+export const TESTS_BUILDING: Bugs = { ...TESTS_IDLE, runner: { ...TESTS_IDLE.runner, state: 'building', last: '01:20 start: ' + TEST_ITEMS[0]!.title },
+  queue: { next: TEST_ITEMS, count: 3 } }
+export const TESTS_STOPPED: Bugs = { ...TESTS_LOAD, runner: { ...TESTS_LOAD.runner, running: false, state: 'stopped', last: '01:40 stopping: x',
+  stopped: { item: 'test_x.A.test_a fails on v1.72.3.', why: 'the build session did not finish', said: '', time: '01:40' } } }
+
 export const RUNNING: BoardData = {
   now: '10:41',
   released: [{ tag: 'v1.72.3', when: '00:36', titles: ['The Review now card test passes every time'] }],
@@ -106,6 +118,7 @@ export const RUNNING: BoardData = {
   log: ['11:15 build session: READY 83201e2 The tests never show a notification', '11:16 83201e2 fails test_docs',
     '00:37 watchdog: left for the maintainer: no result line'],
   bugs: BUGS_IDLE,
+  testfix: TESTS_IDLE,
 }
 
 export const queueBuilding = (d: BoardData): BoardData =>
@@ -211,7 +224,7 @@ export const TOOLS_PAUSED_IDLE: BoardData = { ...RUNNING, tools: { ...TOOLS_HELD
 // Each runner's own use of the week (reader/shares.ts), 2 M units in 1 % of an estimated week: 31 %, 9 %, 4 %, others 6 %;
 // each In flight card's build alone: 8.6 M of a usual 3.2 M (4.3 % of 1.6 %), a bug 1.2 M, a tools item 0.8 M of 0.6 M
 export const WITH_SHARES: BoardData = { ...OWN_PAUSES, lane_pauses: {}, usage: { ...SHIPPING.usage!, week_unit: 2, estimated: true },
-  shares: { runner: 62, bugs: 18, tools: 8, others: 12 }, bugs: { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, units: 1.2 } },
+  shares: { runner: 62, bugs: 18, testfix: 0, tools: 8, others: 12 }, testfix: null, bugs: { ...BUGS_BUILDING, flight: { ...BUGS_BUILDING.flight!, units: 1.2 } },
   tools: { ...TOOLS_RUNNER, flight: { ...TOOLS_RUNNER.flight!, units: 0.8, usual: 0.6 } } }
 
 // Both runners wait at the ship lock with nothing in flight (reader/lockwait.ts): the runner for the bug runner's

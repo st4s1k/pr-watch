@@ -11,7 +11,7 @@ export const FIRST_WAIT = 300                       // seconds before the rebase
 export const LONGEST_WAIT = 3600                    // doubled each time up to an hour
 
 export type RebaseWorld = {
-  fix: string                                       // the fix folder: ../pr-watch-work/fix (the bug runner's ../pr-watch-work/bugfix)
+  fix: string                                       // the fix folder: ../pr-watch-work/fix (the bug runner's bugfix, the tests runner's testfix-fix)
   fetch(): void                                     // git fetch origin in ../pr-watch, its SSH noise left out
   isAncestor(a: string, b: string): boolean
   mergeBase(a: string, b: string): string

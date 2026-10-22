@@ -14,7 +14,7 @@ import { statusLine } from './status.ts'
 export const PANE = 'devboard'
 export const SUITE = 'suitelog'                      // the suite log's own pane
 
-export type Toggle = 'log' | 'watch' | 'watchBugs'   // what a button opens: the log (Sessions' Log), a Watch card
+export type Toggle = 'log' | 'watch' | 'watchBugs' | 'watchTests'   // what a button opens: the log (Sessions' Log), a Watch card
 
 // What the board runs and writes, under board.tools (the tools' README, Layout)
 export const paths = {
@@ -65,9 +65,9 @@ export const look = {
 // first row, the list a click selected, the dropdown open, how many items each list card shows and the Usage card's
 // chart (both kept across reloads: listsio.ts), where the pane scrolls
 export const view = {
-  toggles: { log: false, watch: false, watchBugs: false } as Record<Toggle, boolean>,
+  toggles: { log: false, watch: false, watchBugs: false, watchTests: false } as Record<Toggle, boolean>,
   folds: {} as Folded,                // by card key, as a click on its title line left it (folds.ts)
-  tops: { queue: 0, bugs: 0, tools: 0, released: 0, done: 0 } as Record<ListKey, number>,
+  tops: { queue: 0, bugs: 0, testfix: 0, tools: 0, released: 0, done: 0 } as Record<ListKey, number>,
   selected: null as ListKey | null,   // it takes the wheel and the arrow keys
   selectedAt: 0,                      // when: the focus move of that same click must not let it go again
   open: null as { id: string; value: string } | null,   // the dropdown whose list is open, and its pick then
@@ -89,7 +89,7 @@ export const statusText = () => (!board.isOpen && !board.named ? undefined
   : board.problem || (board.data ? statusLine(board.data) : ''))
 
 // The card each button opens
-const OPENS: Record<Toggle, string> = { log: 'log', watch: 'watch-card', watchBugs: 'watch-card-bugs' }
+const OPENS: Record<Toggle, string> = { log: 'log', watch: 'watch-card', watchBugs: 'watch-card-bugs', watchTests: 'watch-card-testfix' }
 
 export function toggle(what: Toggle) {
   view.toggles[what] = !view.toggles[what]

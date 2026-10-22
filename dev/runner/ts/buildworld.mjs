@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process'
 import {
   closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync,
 } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { loadavg, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
@@ -27,15 +27,21 @@ import { replay } from './rebase.ts'
 import { sessionIn } from './sessionworld.mjs'
 import { shipWorld } from './shipworld.mjs'
 import { passWorld } from './waitsworld.mjs'
-import { exited, firstLine, git, gitOk, gitOut, isDir, pythonLogged, quietGit, readText, sayer } from './world.mjs'
+import { exited, firstLine, git, gitOk, gitOut, isDir, python, pythonLogged, quietGit, readText, sayer } from './world.mjs'
 
 const CLI = fileURLToPath(new URL('./cli.mjs', import.meta.url))
 const AGAIN = 120                                    // seconds before a ship whose node failed is started again
 
-// What the feature runner and the bug runner each have of their own
-const laneOf = (f) => (f.lane === 'bugs'
-  ? { inbox: join(f.t, 'inbox', 'bugs'), list: 'Bugs', queue: f.work('queue-bugs') }
-  : { inbox: join(f.t, 'inbox'), list: 'Queue', queue: f.work('queue') })
+// What the feature runner, the bug runner and the tests runner each have of their own: the inbox, the list's name and
+// the file it is in (the tests runner's own, dev/tests-work.md) and its commits' first word, the queue folder and the
+// idle mark
+const laneOf = (f) => ({
+  bugs: { inbox: join(f.t, 'inbox', 'bugs'), list: 'Bugs', file: 'WORK.md', word: 'WORK.md',
+    queue: f.work('queue-bugs'), idle: '.bugs-idle' },
+  testfix: { inbox: join(f.t, 'inbox', 'tests'), list: 'Queue', file: 'dev/tests-work.md', word: 'tests-work.md',
+    queue: f.work('queue-testfix'), idle: '.testfix-idle' },
+}[f.lane] ?? { inbox: join(f.t, 'inbox'), list: 'Queue', file: 'WORK.md', word: 'WORK.md', queue: f.work('queue'),
+  idle: '.bugs-idle' })
 
 // A node's first error line in what it said on stderr
 const firstError = (text) =>
@@ -88,9 +94,10 @@ export function saveWorld(f) {
 // The BuildWorld of runner/ts/buildloop.ts
 export function buildWorld(f) {
   const lane = laneOf(f)
-  const pass = passWorld(f, '.bugs-idle')            // only the bug runner waits for an item; the feature runner ends
+  const pass = passWorld(f, lane.idle)               // the bug and tests runners wait for an item; the feature runner ends
   const shipping = shipWorld(f)
-  const work = join(lane.queue, 'WORK.md')
+  const work = join(lane.queue, lane.file)
+  const testfix = f.lane === 'testfix'               // no groom session and no docs sweep: its items are the tests job's
   const runner = (name) => join(f.t, 'runner', name)
   let queueError = ''                                // what the queue folder's last git step said when it failed
   return {
@@ -101,11 +108,24 @@ export function buildWorld(f) {
     lane: f.lane,
     dev: f.dev,
     list: lane.list,
+    queueFile: lane.word,
     devTree: () => {
       if (!isDir(f.dev)) git(f.repo, 'worktree', 'add', '-q', '--detach', f.dev, 'origin/main')
     },
-    groom: (list, added) => groomOn(groomWorld(f, 'queues'), list, added),
-    docs: () => docsDay(docsWorld(f)),
+    groom: testfix ? async () => {} : (list, added) => groomOn(groomWorld(f, 'queues'), list, added),
+    docs: testfix ? async () => {} : () => docsDay(docsWorld(f)),
+    // the tests job's items still in WORK.md's Bugs move to the tests queue, once (runner/tests-move.py); its one line
+    // for queue.log, '' when it was done before
+    moveTests: () => {
+      const done = join(f.s, '.tests-moved')
+      if (existsSync(done)) return ''
+      const ran = pythonLogged(f.log, runner('tests-move.py'))
+      if (!ran.ok) return 'tests-move.py failed (its error above in queue.log): the tests job items stay in Bugs for now'
+      writeFileSync(done, '')
+      return splitLines(ran.out).at(-1) ?? ''
+    },
+    load: () => loadavg()[0],                        // the tests runner's load guard (loadwait.ts)
+    loadLimit: () => Number(python(runner('settings.py'), 'testfix', '--load').out) || 20,
     // the inbox, in the queue's own folder
     queueTree: (commit) => {                         // the tree is the runner's own: nothing in it is kept
       const steps = [['worktree', 'add', '-q', '--detach', lane.queue, commit], ['checkout', '-q', '-f', '--detach', commit],
@@ -118,7 +138,8 @@ export function buildWorld(f) {
       return true
     },
     queueError: () => queueError,
-    applyInbox: () => pythonLogged(f.log, runner('inbox-apply.py'), work, lane.inbox),
+    applyInbox: () => pythonLogged(f.log, runner('inbox-apply.py'), work, lane.inbox,
+      ...(testfix ? ['queue'] : [])),                 // every item of its Queue: no Bugs list in its file
     turn: (item) => {
       pythonLogged(f.log, runner('groom.py'), 'turn', work, lane.list.toLowerCase(), item)
     },
@@ -138,7 +159,7 @@ export function buildWorld(f) {
     },
     subject: (sha) => gitOut(f.repo, 'log', '-1', '--format=%s', sha),
     queueBase: (sha) => writeFileSync(join(f.s, `.queue-base${f.lane ? `-${f.lane}` : ''}`), sha + '\n'),
-    workAt: (sha) => git(f.repo, 'show', `${sha}:WORK.md`).stdout ?? '',
+    workAt: (sha) => git(f.repo, 'show', `${sha}:${lane.file}`).stdout ?? '',
     pull: () => {
       quietGit(f.repo, 'pull', '-q', '--ff-only')
     },

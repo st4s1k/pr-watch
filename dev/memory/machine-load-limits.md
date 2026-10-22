@@ -1,6 +1,6 @@
 ---
 name: machine-load-limits
-description: "Keep the maintainer's Mac cool: one full test suite at a time (the tests job), TEST_JOBS=4; three builds at once since 2026-10-07 (feature, bug and tools runner; builders run no tests)"
+description: "Keep the maintainer's Mac cool: one full test suite at a time (the tests job), TEST_JOBS=4; four builds at once since 2026-10-21 (feature, bug, tests and tools runner; builders run no tests, the tests runner one test file at most, with a load guard)"
 metadata:
   node_type: memory
   type: feedback
@@ -8,7 +8,7 @@ metadata:
   modified: 2026-10-04T11:59:19.964Z
 ---
 
-Run at most one full `tests/run.sh` at a time (since 2026-10-06 that is the runner's tests job). Builds: the feature runner and the bug runner build side by side since 2026-10-06 (the maintainer picked a second runner; builders run no tests while `.test-later` exists, so a build is light). Since 2026-10-07 a third: the tools runner (the maintainer picked "tool runner" for work.md; its checks are devboard/check.sh, about 20 s, no full suite). No fourth build. Full suites run with `TEST_JOBS=4` in the queue runner (run-queue.sh suite() and the doctor prompt); builders' module runs stay at `TEST_JOBS=4`; never the CPU-minus-one default of 9. Tell build/merge agents the same.
+Run at most one full `tests/run.sh` at a time (since 2026-10-06 that is the runner's tests job). Builds: the feature runner and the bug runner build side by side since 2026-10-06 (the maintainer picked a second runner; builders run no tests while `.test-later` exists, so a build is light). Since 2026-10-07 a third: the tools runner (the maintainer picked "tool runner" for work.md; its checks are devboard/check.sh, about 20 s, no full suite). Since 2026-10-21 a fourth, the tests runner (the maintainer's word: yes to a separate runner for the tests job's failing tests, "to run in parallel, and not pile up"): it runs one test file at most (`TEST_JOBS=4 nice -n 10 tests/run.sh <module>`), never the full suite, and starts an item only while the load average is under 20 (a setting, `testfix.load`). No fifth build. Full suites run with `TEST_JOBS=4` in the queue runner (run-queue.sh suite() and the doctor prompt); builders' module runs stay at `TEST_JOBS=4`; never the CPU-minus-one default of 9. Tell build/merge agents the same.
 
 **Why:** on 2026-09-26, four parallel builds plus two merge agents each running the full suite (9 jobs, each spawning many Python fake-gh processes and Chrome) pushed the load average to ~290 on 10 cores; the maintainer asked why the MacBook's fan was running. On 2026-09-29 the maintainer chose 6 ("faster suite"). On 2026-10-04 the suite alone at 6 jobs ran at load 50–70: test_pages parts took 16 min, Chrome timed out, every full run failed and needed a 30-min rerun; the night of 2026-10-03/04 shipped nothing. The maintainer said "yes" to dropping it to 4. DECISIONS.md says 4 since afcf186.
 

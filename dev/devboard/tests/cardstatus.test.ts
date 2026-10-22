@@ -16,9 +16,10 @@ const BUG_SESSION = { label: 'build', pid: '9002', minutes: 2, cost: 0.3, lane: 
 const ALL: BoardData = { ...WITH_BACK, queue: LONG.queue, stuck: STUCK, tools: { ...TOOLS_BUILDING, done: TOOLS_DONE },
   sessions: { ...WATCHED.sessions!, runner: [...WATCHED.sessions!.runner, BUG_SESSION] } }
 const notes = [{ key: 'release:v1.78.0', text: 'Released v1.78.0', at: 1000 }]
-const OPEN: View = { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, notes }
+const OPEN: View = { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, watchTests: true, notes }
 const PARENTS = ['runners', 'devtools']                                          // they hold other cards: kept open, so those are drawn
-const SHUT: View = { notes, folded: FOLDS.filter((c) => !PARENTS.includes(c)), tools: true, log: true, watch: true, watchBugs: true }
+const SHUT: View = { notes, folded: FOLDS.filter((c) => !PARENTS.includes(c)), tools: true, log: true, watch: true, watchBugs: true,
+  watchTests: true }
 
 // Every card the board draws, by its key, but the banners and the stage boxes inside an In flight card
 const cards = (tree: Node) => Object.fromEntries(findAll(tree, 'Box').filter((n) => isCard(n) && !/^(st-|banner$)/.test(String(n.props?.key)))
@@ -28,7 +29,9 @@ const title = (card: Node) => said(inFlow(card)[0])
 // What each card says folded: its title, then a word of its status (Now, Runners and Settings have none)
 const SAYS: Record<string, [string, RegExp | null]> = {
   flight: ['IN FLIGHT', /\S/], queue: ['QUEUE', /building|waiting/], 'bug-flight': ['BUGS IN FLIGHT', /\S/], bugs: ['BUGS', /\S/],
+  'test-flight': ['TESTS IN FLIGHT', /\S/], testfix: ['TESTS', /\S/],
   'tools-flight': ['IN FLIGHT', /\S/], tools: ['QUEUE', /\S/], 'watch-card': ['WATCH · RUNNER', /session|no Claude/], 'watch-card-bugs': ['WATCH · BUG RUNNER', /session|no Claude/],
+  'watch-card-testfix': ['WATCH · TESTS RUNNER', /session|no Claude/],
   done: ['DONE', /new/], runners: ['RUNNERS', null], now: ['NOW · ON THE SUBSCRIPTION', null], settings: ['SETTINGS', null], tests: ['TESTS JOB', /\S/],
   usage: ['USAGE', /%/], released: ['RELEASED', /\S/], waiting: ['WAITING ON THE SIDE', /Inbox|Parked|nothing waits/], stuck: ['STUCK', /\S/],
   errors: ['ERRORS', /came back|handled today|in progress/], notify: ['NOTIFICATIONS', /1 new/], sessions: ['SESSIONS', /busy/],

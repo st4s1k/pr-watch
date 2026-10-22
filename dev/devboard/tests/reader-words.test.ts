@@ -140,7 +140,7 @@ test("/progress reads today's releases; the board those since the last look", as
 })
 
 test('a stop and a pause come first; Build says why it stopped, what failed, the inbox and the watchdog', () => {
-  const d: BoardData = { ...STOPPED, tests_job: JOB_OFF, bugs: undefined, usage: null, released: [],
+  const d: BoardData = { ...STOPPED, tests_job: JOB_OFF, bugs: undefined, testfix: undefined, usage: null, released: [],
     pause: { by: 'you', since: '17:42', waiting_for: [] }, not_applied: [{ time: '2026-10-07 11:00', lane: '', text: 'not queued: x.item: no title' }],
     watchdog: { ...STOPPED.watchdog, running: false, since: ['left for the maintainer: no result line (00:37)'] } }
   const lines = text(d, TODAY)

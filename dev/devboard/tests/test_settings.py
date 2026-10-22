@@ -86,12 +86,25 @@ class Line(unittest.TestCase):
             self.assertEqual(run("tools", "--cloud").stdout, "on\n")
             self.assertEqual(run("bugs", "--cloud").stdout, "off\n")              # another lane: its own
 
+    def test_the_tests_runners_load_limit_is_20_by_default_the_saved_number_when_set_and_20_for_junk(self):
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "runner"))
+            for name in ("settings.py", "paths.py"):
+                shutil.copy(os.path.join(TOOLS, "runner", name), os.path.join(d, "runner", name))
+            run = lambda *a: subprocess.run([sys.executable, os.path.join(d, "runner", "settings.py"), *a],
+                                            capture_output=True, text=True).stdout
+            self.assertEqual(run("testfix", "--load"), "20\n")                          # nothing written
+            for saved, shown in ((31, "31\n"), (0, "20\n"), (500, "20\n"), ("high", "20\n"), (True, "20\n")):
+                write(os.path.join(d, "state", "sessions.json"), json.dumps({"testfix": {"load": saved}}))
+                self.assertEqual(run("testfix", "--load"), shown, saved)
+            self.assertEqual(run("testfix", "--stage", "build", "--size", "S"), "sonnet medium off\n")   # its own lane
+
 
 class Read(unittest.TestCase):
     def test_what_the_board_wrote_each_part_checked_the_defaults_otherwise(self):
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "sessions.json")
-            self.assertEqual(S.read(path), {"": S.DEFAULT, "bugs": S.DEFAULT, "tools": S.DEFAULT})
+            self.assertEqual(S.read(path), {"": S.DEFAULT, "bugs": S.DEFAULT, "testfix": S.DEFAULT, "tools": S.DEFAULT})
             write(path, json.dumps({"": {"plan": {"model": "opus[1m]", "effort": "max"},
                                          "build": {"model": "haiku", "effort": "low"}, "workflows": True},
                                     "bugs": {"plan": {"model": "x; rm -rf /", "effort": "huge"},

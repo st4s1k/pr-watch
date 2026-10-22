@@ -45,7 +45,7 @@ test('NOW: each runner a line, the names padded, the states at one x, the shares
     expect(new Set(runners.slice(0, 3).map((l) => l.search(/(running|building)/))).size).toBe(1)
     expect(new Set(runners.map((l) => l.length)).size).toBe(1)                      // every share ends at one x
   }
-  const live: BoardData = { ...WITH_SHARES, shares: { runner: 62, bugs: 18, tools: 8, others: 0.5 }, usage: { ...WITH_SHARES.usage!, estimated: false } }
+  const live: BoardData = { ...WITH_SHARES, shares: { runner: 62, bugs: 18, testfix: 0, tools: 8, others: 0.5 }, usage: { ...WITH_SHARES.usage!, estimated: false } }
   expect(nowLines(board(live, 120)).slice(0, 4).map((l) => l.slice(-5))).toEqual([' 31 %', '  9 %', '  4 %', '< 1 %'])   // on its "%"
 })
 
@@ -66,7 +66,7 @@ test('NOW with no shares read yet: the same columns without the last; a runner t
   expect(lines).toEqual(['● runner        running', '● bug runner    building', '● tools runner  building', '● watchdog on · doctors 1 of 3 in 12 h'])
   const cut = nowLines(board(longState({ ...WITH_SHARES, shares: null }), 60))[2]!
   expect([cut.length, cut.endsWith('…')]).toEqual([60 - 8 - BUTTONS, true])
-  const alone = board({ ...SHIPPING, bugs: null, tools: null }, 120)            // no bug runner's nor tools runner's read
+  const alone = board({ ...SHIPPING, bugs: null, testfix: null, tools: null }, 120)            // no bug runner's nor tools runner's read
   expect([find(alone, 'now-bugs'), find(alone, 'now-tools'), find(alone, 'now-others')]).toEqual([undefined, undefined, undefined])
   expect(nowLines(alone)[0]).toBe('● runner  running')
 })

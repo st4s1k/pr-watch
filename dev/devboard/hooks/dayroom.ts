@@ -21,8 +21,8 @@ export type Room = { running: number; cost: number; minutes: number | null; fits
 
 // The next build the gate looks at: the first waiting item of a runner with no build in flight (it asks the gate
 // now), else the first waiting item of any, in the runners' order; null when none waits
-export function nextBuild(lists: Record<QueueKey, QueueItem[]>): QueueItem | null {
-  const lanes = QUEUES.map((k) => ({ next: lists[k].find((i) => !i.building), idle: !lists[k].some((i) => i.building) }))
+export function nextBuild(lists: Partial<Record<QueueKey, QueueItem[]>>): QueueItem | null {
+  const lanes = QUEUES.map((k) => ({ next: lists[k]?.find((i) => !i.building), idle: !lists[k]?.some((i) => i.building) }))
   return (lanes.find((l) => l.next && l.idle) || lanes.find((l) => l.next))?.next || null
 }
 

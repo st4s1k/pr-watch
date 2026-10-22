@@ -30,7 +30,7 @@ function store(on: On, kept: Record<string, unknown>) {
 }
 
 // The layer a click on a card's title line lands on: a list's and the Dev tools' title words have their own
-const titleLayer = (card: string) => (['queue', 'bugs', 'tools', 'released', 'done', 'devtools', 'runners', 'settings'].includes(card) ? card + '-title' : card)
+const titleLayer = (card: string) => (['queue', 'bugs', 'testfix', 'tools', 'released', 'done', 'devtools', 'runners', 'settings'].includes(card) ? card + '-title' : card)
 type Ui = Awaited<ReturnType<typeof opened>>
 // A card as drawn, the first thing in its block (Sessions' Log button and its room are keyed "log" too): its rows under
 // its title line, none while folded; what it says
@@ -38,13 +38,13 @@ const cardOf = async (ui: Ui, card: string) => inFlow((await ui.find({ key: 'w-'
 const rowsUnder = async (ui: Ui, card: string) => inFlow(await cardOf(ui, card)).length - 1
 const shown = async (ui: Ui, card: string) => said(await cardOf(ui, card))
 
-// The board open with every card on it: Notifications (the toasts' timer, of Stuck's rows), the log, both Watch cards,
+// The board open with every card on it: Notifications (the toasts' timer, of Stuck's rows), the log, the three Watch cards,
 // the Dev tools
 async function everyCard($: Engine, on: On) {
   const { clock } = stubs(on, [ALL], { still: true })                            // no motion: the 30 s go fast
   const ui = await opened($, 140)
   await clock.advance(30000)
-  for (const key of ['log', 'watch', 'watch-bugs']) await ui.press({ key })
+  for (const key of ['log', 'watch', 'watch-bugs', 'watch-testfix']) await ui.press({ key })
   await clickTitle(ui, 'devtools-title')
   return ui
 }
@@ -134,7 +134,8 @@ test('the pane scrolled: a click on the first row of a card whose border is abov
 })
 
 test('the folds: which cards fold, folded at first, a flip, what is kept', () => {
-  expect(FOLDS).toEqual(['flight', 'queue', 'bug-flight', 'bugs', 'tools-flight', 'tools', 'watch-card', 'watch-card-bugs', 'done', 'runners',
+  expect(FOLDS).toEqual(['flight', 'queue', 'bug-flight', 'bugs', 'test-flight', 'testfix', 'tools-flight', 'tools', 'watch-card',
+    'watch-card-bugs', 'watch-card-testfix', 'done', 'runners',
     'now', 'settings', 'tests', 'usage', 'released', 'waiting', 'stuck', 'errors', 'notify', 'sessions', 'log', 'devtools'])
   expect(FOLDS.filter((c) => folded({}, c))).toEqual(['errors', 'notify', 'sessions', 'devtools'])
   expect([folded({ errors: false }, 'errors'), folded({ flight: true }, 'flight'), folded({ banner: true }, 'banner')]).toEqual([false, true, false])
@@ -179,7 +180,8 @@ test('folded: the title line alone, its dropdown kept, no ▲ ▼; nothing in it
 })
 
 test('no Show or Hide is left: every button the board draws, in every state, every card open or folded', () => {
-  const opens = [{}, { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true }, { folded: [...FOLDS] }]
+  const opens = [{}, { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, watchTests: true },
+    { folded: [...FOLDS] }]
   const words = [...EVERY, ALL, WATCHED].flatMap((d) => opens.flatMap((ui) => [80, 140].flatMap((cols) =>
     findAll(board(d, cols, ui), 'Button').map((b) => String(b.props?.label)))))
   expect(words.length).toBeGreaterThan(100)
@@ -191,7 +193,7 @@ const cardsIn = (tree: Node) => findAll(tree, 'Box').filter((n) => isCard(n) && 
 
 test('every card with a title line folds and shows ▾ open or ▸ folded right before its title, in every state', () => {
   const notes = [{ key: 'release:v1.78.0', text: 'Released v1.78.0', at: 1000 }]
-  const open: View = { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, notes }
+  const open: View = { sessions: true, notify: true, errors: true, tools: true, log: true, watch: true, watchBugs: true, watchTests: true, notes }
   const passes: [View, string][] = [[open, '▾ '], [{ notes, folded: [...FOLDS] }, '▸ ']]
   const seen = new Set<string>()
   for (const d of [...EVERY, ALL, WATCHED]) for (const cols of [80, 140]) {

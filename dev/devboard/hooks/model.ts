@@ -88,7 +88,7 @@ export type Runner = {
   holds?: string                                   // it holds for a ticket session's wait for the Mac: "API-4817 waits for the Mac"
 }
 
-// The bug runner's state: building, shipping, running, waiting, paused, stopping, stopped, off
+// The bug runner's state (the tests runner's too): building, shipping, running, waiting, paused, stopping, stopped, off
 export type BugRunner = Runner & { state: string }
 
 export type Bugs = {
@@ -112,16 +112,16 @@ export type Watchdog = { running: boolean; doctors: number; doctors_max: number;
 
 // What each runner used of the week so far by its own sessions (builds, fixes, rebases and their agents), M units;
 // `others` the rest of the runners' sessions (the watchdog's doctors, the errors triage, the groom)
-export type Shares = { runner: number; bugs: number; tools: number; others: number }
+export type Shares = { runner: number; bugs: number; testfix: number; tools: number; others: number }
 
 // Paused by you (Pause, until Resume) or by the health check (no network, until it is green)
 export type Pause = { by: string; since: string; waiting_for: string[] }
 
 // Each runner paused by you on its own (its In flight card's Pause), and the tests job (its card's): since when
-// ("21:04"), by its name (queue, bugs, tools, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
-export type LanePauses = { queue?: string; bugs?: string; tools?: string; tests?: string }
+// ("21:04"), by its name (queue, bugs, testfix, tools, tests: reader/watchlanes.ts's PAUSE_LANES); one not in it is not
+export type LanePauses = { queue?: string; bugs?: string; testfix?: string; tools?: string; tests?: string }
 // Each runner's "pause here" (the board's ‖ on a queue's row; runner/ts/pauseat.ts): the item's title it pauses before
-export type PauseAts = Partial<Record<'queue' | 'bugs' | 'tools', string>>
+export type PauseAts = Partial<Record<'queue' | 'bugs' | 'testfix' | 'tools', string>>
 // Stopped by you (Stop, until Start; runner/ts/stop.ts): how ("now" or "after" the current items), when it was pressed,
 // what it waits for while it stops, and when everything ended ("" while it stops)
 export type Stop = { how: string; since: string; waits: string; ended: string }
@@ -164,12 +164,14 @@ export type RunnerSession = {
 }
 
 // A runner's session settings (runner/settings.py, state/sessions.json): a plan and a build line (model, effort: "by-size"
-// is S medium, else high), workflows. "" the runner's, bugs the bug runner's, tools the tools runner's
+// is S medium, else high), workflows. "" the runner's, bugs the bug runner's, testfix the tests runner's, tools the tools
+// runner's
 export type StageSetting = { model: string; effort: string }
 export type RunStage = 'plan' | 'build'
-export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; cloud: boolean }
-export type Settings = { '': SessionSetting; bugs: SessionSetting; tools: SessionSetting }
-export type Defaults = { '': string; bugs: string; tools?: string }   // which model or effort "default" is, a lane each
+export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; cloud: boolean
+  load?: number }                  // the tests runner's: the load average it waits under (kept when the board writes the file)
+export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting }
+export type Defaults = { '': string; bugs: string; testfix?: string; tools?: string }   // which model or effort "default" is, a lane each
 
 // A session followed in a window of its own (register.tsx openSession): its pid and the name the window shows
 export type Followed = { pid: string; label: string }
@@ -260,6 +262,7 @@ export type BoardData = {
   stop?: Stop | null
   origin_lock?: string          // why no build starts here: another Mac holds the lock on origin (reader/originlock.ts)
   bugs?: Bugs | null
+  testfix?: Bugs | null         // the tests runner's: the same block as the bug runner's, its queue dev/tests-work.md
   queue?: Queue
   sessions?: Sessions
   log?: string[]

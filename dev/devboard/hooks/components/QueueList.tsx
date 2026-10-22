@@ -35,7 +35,8 @@ type QueueListProps = ListProps & PickProps & { list: QueueKey; title: string; i
   paused?: string; preview?: string; hover?: string }
 
 // Whose list: what its pause line says stops
-const RUNNER: Record<QueueKey, string> = { queue: 'the runner', bugs: 'the bug runner', tools: 'the tools runner' }
+const RUNNER: Record<QueueKey, string> = { queue: 'the runner', bugs: 'the bug runner', testfix: 'the tests runner',
+  tools: 'the tools runner' }
 
 
 // A row of the list: an item (its place in the queue) or a line

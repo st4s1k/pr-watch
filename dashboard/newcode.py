@@ -60,6 +60,20 @@ def watch(started, running, may, restart, turn=TURN):
             return
 
 
+UPDATING_PAGE = (b'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="1">'
+                 b"<title>PR Watch</title><p style=\"font:16px system-ui;margin:3em\">PR Watch is updating. "
+                 b"This page reloads by itself.")
+
+
+def page_or_wait(started, running, build):
+    """(code, body, headers) of a page: build()'s while this server runs the code on disk, else a short page that
+    reloads itself (503, Retry-After) until the new server takes over: its lists are the old code's, the files it
+    would read the new, a mix that fails to start."""
+    if moved(started, running):
+        return 503, UPDATING_PAGE, {"Retry-After": "1"}
+    return 200, build(), {}
+
+
 class Requests:
     """A request to a server on older code restarts it: restart_if_moved at most once per `every` s."""
 

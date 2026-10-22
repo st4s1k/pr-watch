@@ -2413,6 +2413,10 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:                              # the answer had begun, or the page went away
                 pass
 
+    def send_page(self, name):
+        code, body, headers = newcode.page_or_wait(START_HEAD, updates.running, lambda: page(name).encode())
+        self.send(code, body, "text/html; charset=utf-8", headers)
+
     def get(self):
         if not self.authorised():
             return
@@ -2421,16 +2425,16 @@ class Handler(BaseHTTPRequestHandler):
         if ("GET", path) in ROUTES:                     # a feature's own address
             self.send(*ROUTES["GET", path](query, WATCH_DIR))
         elif path == "/panel":
-            self.send(200, page("index.html").encode(), "text/html; charset=utf-8")
+            self.send_page("index.html")
         elif path in ("/", "/index.html"):
             if not config_exists():
                 self.send(302, b"", "text/plain", {"Location": f"/setup?t={TOKEN}"})
                 return
-            self.send(200, page("index.html").encode(), "text/html; charset=utf-8")
+            self.send_page("index.html")
         elif path == "/setup":
-            self.send(200, page("setup.html").encode(), "text/html; charset=utf-8")
+            self.send_page("setup.html")
         elif path == "/gallery":
-            self.send(200, page("gallery.html").encode(), "text/html; charset=utf-8")
+            self.send_page("gallery.html")
         elif path == "/api/status":
             self.send(200, status())
         elif path == "/api/stream":

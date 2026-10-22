@@ -7,6 +7,7 @@
 import type { BoardData, Bugs } from '../model.ts'
 import { webOf } from '../links.ts'
 import { hm, iso, isoMinutes, midnight, plusMinutes, round, stamp, when } from './clock.ts'
+import { cloneWait } from './clonewait.ts'
 import { costsOf } from './cost.ts'
 import { builds } from './buildcosts.ts'
 import { timed } from './buildtime.ts'
@@ -120,7 +121,7 @@ export async function read(io: Io, opts: Options): Promise<{ data: BoardData; fr
       restarting, stopped: running || restarting ? null : await stopped(io, items), waits: lockWait(items) },
     failing: failing(items), not_applied: notApplied(log, io.now), tests_job: await testsJob(io, log, table, jobs, f.testsJob),
     watchdog: await watchdog(io, f, log, procs(table, /run-queue.sh watch/).length > 0, start),
-    api_credit: await exists(io, f.at('api-key.on')),
+    api_credit: await exists(io, f.at('api-key.on')), clone_wait: await cloneWait(io, f.at('live-wait.json')),
     usage: await usage(io, f, opts.series), pause: await held(io, f), lane_pauses: await lanePauses(io, f),
     pause_at: await pauseAts(io, f),
   }

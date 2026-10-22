@@ -317,3 +317,27 @@ test('the Opus fix that leaves it failing too, or a fix that ran on Opus: parked
   await land(opus, ITEM, BRANCH)
   assert.equal(opus.opts.length, 1)
 })
+
+test('the clone waits: the wait is written with its why and how far behind, told to pr-watch-dev once, removed once it has main', () => {
+  const w = toolsKit()
+  w.takes = [{ waits: 'the clone is not on main', moved: [], behind: 7 }, { waits: 'the clone is not on main', moved: [], behind: 8 },
+    { waits: 'your edits to dev/README.md in the clone', moved: [], behind: 9 }, { waits: '', moved: [] }]
+  settleLive(w)
+  assert.deepEqual(w.cloneRow, { why: 'the clone is not on main', behind: 7, told: true })
+  assert.deepEqual(w.told, ['Clone waits: the clone is not on main · 7 behind · since 14:23'])
+  settleLive(w)                                     // the same why: nothing more told
+  assert.equal(w.told.length, 1)
+  settleLive(w)                                     // a new why: told
+  assert.equal(w.told.at(-1), 'Clone waits: your edits to dev/README.md in the clone · 9 behind · since 14:23')
+  settleLive(w)
+  assert.equal(w.cloneRow, null)
+})
+
+test('a tell that did not go is tried again at the next pass', () => {
+  const w = toolsKit()
+  w.tellWorks = false
+  w.takes = [{ waits: 'x', moved: [], behind: 1 }, { waits: 'x', moved: [], behind: 1 }]
+  settleLive(w)
+  settleLive(w)
+  assert.equal(w.told.length, 2)
+})

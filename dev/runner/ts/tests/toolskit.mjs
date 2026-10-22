@@ -38,6 +38,7 @@ export function toolsKit() {
     mains: [],                                       // main under the worktree's HEAD at each look; none left:
                                                      // onMainNow
     pushes: [],                                      // each push: true it went; none left: it went
+    cloneRow: null, told: [], tellWorks: true,       // state/live-wait.json, what pr-watch-dev was told
     takes: [],                                       // the clone taking main at each look ({ waits, moved }); none
                                                      // left: after a push it moved, the files in w.changed; else
                                                      // nothing came
@@ -183,6 +184,21 @@ export function toolsKit() {
       if (!take.waits) w.landed = false
       step(take.waits ? `take main waits: ${take.waits}` : 'take main')
       return take
+    },
+    cloneWaits: (why, behind) => {
+      const told = w.cloneRow?.why === why && w.cloneRow.told
+      w.cloneRow = { why, behind, told }
+      return { since: '14:23', told }
+    },
+    cloneTold: () => {
+      w.cloneRow.told = true
+    },
+    cloneFree: () => {
+      w.cloneRow = null
+    },
+    tellDev: (line) => {
+      w.told.push(line)
+      return w.tellWorks
     },
     restart: () => {
       step('restart')

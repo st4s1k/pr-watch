@@ -6,16 +6,19 @@
 // folders: world.mjs's folders(). Every git path it hands the pure parts is the tools' own, from the tools root (git's
 // --relative): files outside dev/ are pr-watch's, never the tools'.
 import { spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { clashWorld } from './clashworld.mjs'
 import { cloudWorld } from './cloudworld.mjs'
 import { groomOn } from './groom.ts'
 import { groomWorld } from './groomworld.mjs'
+import { tellSession } from './flowworld.mjs'
 import { hold } from './hold.ts'
 import { nowNamed } from './inbox.ts'
+import { liveWaitWorld } from './livewait.mjs'
 import { lockWorld } from './lockworld.mjs'
+import { notesToMain } from './notesworld.mjs'
 import { planWorld } from './planworld.mjs'
 import { sessionIn } from './sessionworld.mjs'
 import { TOOLS_TREE } from './stop.ts'
@@ -37,6 +40,9 @@ export function toolsWorld(f) {
   const land = join(f.s, '.tools-land.lock')        // held from the Done line to the clone taking it: Stop now lets it
   const ship = join(f.s, '.ship.lock')              // finish; the ship lock: every runner's pushes take turns
   const inbox = join(t, 'inbox', 'tools')
+  const holdShipLock = () => hold(lockWorld(f), ship, String(process.pid), { who: f.who, what: 'push of a tools change',
+    then: 'pushes a tools change' })
+  const letGoShipLock = () => rmSync(ship, { recursive: true, force: true })
   const pass = passWorld(f, '.tools-idle')
   const runner = (name, ...args) => pythonLogged(f.log, join(t, 'runner', name), ...args)   // its errors in queue.log
   const logged = (dir, ...args) =>                  // git, its errors in queue.log, as bash's 2>>"$LOG"
@@ -66,6 +72,7 @@ export function toolsWorld(f) {
   return {
     ...pass,
     ...planWorld(f),
+    ...liveWaitWorld(f, (line) => tellSession('pr-watch-dev', line, f.s)),   // why the clone waits, on the board and told
     ...cloudWorld(f, repo, wt),                     // a cloud session builds the item when the lane's setting is on
     t,
     wt,
@@ -157,9 +164,8 @@ export function toolsWorld(f) {
     hold: () => hold(lockWorld(f), land, String(process.pid),   // its holder: this node, so a node that died lets go
       { who: f.who, what: 'tools item onto main', then: 'puts its item on main' }),
     letGo: () => rmSync(land, { recursive: true, force: true }),
-    holdShip: () => hold(lockWorld(f), ship, String(process.pid), { who: f.who, what: 'push of a tools change',
-      then: 'pushes a tools change' }),
-    letGoShip: () => rmSync(ship, { recursive: true, force: true }),
+    holdShip: holdShipLock,
+    letGoShip: letGoShipLock,
     push: () => quietGit(wt, 'push', '-q', 'origin', 'HEAD:main'),
     changedSince: (sha) => {
       const diff = git(wt, 'diff', '--name-only', '--no-renames', `--relative=${own}`, sha, 'HEAD')
@@ -168,20 +174,32 @@ export function toolsWorld(f) {
     firstAfter: (from, to) => splitLines(gitOut(repo, 'rev-list', '--reverse', `${from}..${to}`))[0] ?? '',
     subject: (sha) => gitOut(repo, 'log', '-1', '--format=%s', sha),
     body: (sha) => git(repo, 'log', '-1', '--format=%b', sha).stdout ?? '',
-    // the live folder takes main: a fast-forward, never over its own commits or edits
+    // the live folder takes main: a fast-forward, never over its own commits or edits. Its own memory and notes it
+    // commits and pushes first (notesworld.mjs), unless a runner cuts a release (the next pass does it)
     takeMain: () => {
-      if (gitOut(repo, 'symbolic-ref', '-q', '--short', 'HEAD') !== 'main') return { waits: 'the clone is not on main', moved: [] }
-      if (gitOk(repo, 'merge-base', '--is-ancestor', MAIN, 'HEAD')) return { waits: '', moved: [] }   // it has main
+      const behind = Number(gitOut(repo, 'rev-list', '--count', `HEAD..${MAIN}`)) || 0
+      const waits = (why) => ({ waits: why, moved: [], behind })
+      if (gitOut(repo, 'symbolic-ref', '-q', '--short', 'HEAD') !== 'main') return waits('the clone is not on main')
+      if (gitOk(repo, 'merge-base', '--is-ancestor', MAIN, 'HEAD')) return { waits: '', moved: [], behind: 0 }   // it has main
       if (!gitOk(repo, 'merge-base', '--is-ancestor', 'HEAD', MAIN)) {
-        return { waits: 'the clone has commits of its own not on GitHub', moved: [] }
+        return waits('the clone has commits of its own not on GitHub')
+      }
+      const before = gitOut(repo, 'rev-parse', 'HEAD')
+      if (!existsSync(ship)) {
+        holdShipLock()
+        try {
+          const why = notesToMain(repo, [join(own, 'memory'), join(own, 'notes')], MAIN, f.work('tools-notes'))
+          if (why) return waits(why)
+        } finally {
+          letGoShipLock()
+        }
       }
       const coming = splitLines(gitOut(repo, 'diff', '--name-only', 'HEAD', MAIN))
       const mine = paths(git(repo, 'status', '--porcelain', '-uall').stdout ?? '').filter((p) => coming.includes(p))
-      if (mine.length) return { waits: `your edits to ${mine.slice(0, 5).join(' ')} in the clone`, moved: [] }
-      const before = gitOut(repo, 'rev-parse', 'HEAD')
+      if (mine.length) return waits(`your edits to ${mine.slice(0, 5).join(' ')} in the clone`)
       const merged = git(repo, 'merge', '-q', '--ff-only', MAIN)
-      if (merged.status !== 0) return { waits: firstLine((merged.stdout ?? '') + (merged.stderr ?? '')), moved: [] }
-      return { waits: '', moved: relative(repo, before, 'HEAD') }
+      if (merged.status !== 0) return waits(firstLine((merged.stdout ?? '') + (merged.stderr ?? '')))
+      return { waits: '', moved: relative(repo, before, 'HEAD'), behind: 0 }
     },
     // live
     restart: () => intoLog(f.log, (fd) => spawnSync(join(t, 'run-queue.sh'), ['restart'],

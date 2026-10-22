@@ -37,7 +37,7 @@ export const notesOnly = (files: string[]) => files.every((f) => NOTES.test(f))
 
 // What the live folder (the clone the runners run from) did when asked to take main: it waits, and why; or it moved,
 // and the tools' files that changed (none when it held main already)
-export type Live = { waits: string; moved: string[] }
+export type Live = { waits: string; moved: string[]; behind?: number }   // behind: main's commits it lacks
 
 export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
   t: string                                         // the tools root in the live folder: the clone's dev/
@@ -78,6 +78,11 @@ export type LandWorld = Pick<WaitsWorld, 'say' | 'sleep'> & ClashWorld & {
                                                     // branch
   deleteBranch(branch: string): void
   takeMain(): Live                                  // the live folder fast-forwarded to main, when nothing is in the way
+  cloneWaits(why: string, behind: number): { since: string; told: boolean }   // state/live-wait.json written, its
+                                                    // since (HH:MM) kept; told: pr-watch-dev heard this why already
+  cloneTold(): void                                 // this why heard by pr-watch-dev
+  cloneFree(): void                                 // state/live-wait.json removed: the clone has main
+  tellDev(line: string): boolean                    // the line sent to the pr-watch-dev session; false when it did not go
   restart(): string                                 // run-queue.sh restart: each runner after its item; its line (who
                                                     // restarts, who stays stopped)
   restarting(): boolean                             // a runner still waits to restart (state/.restart-*)
@@ -211,9 +216,22 @@ export function afterLive(w: LandWorld, changed: string[], flight = ['done']) {
   w.flight(['live', ...flight.slice(1), '--note', `waits for the runners' restart, each after its item${also}`])
 }
 
+// The live folder takes main, and the board shows why when it cannot (state/live-wait.json: "Clone waits: <why> · N
+// behind · since 14:23"); pr-watch-dev hears a new why once. The dev checkout fell 111 commits behind unseen, 2026-10-22
+function takeNow(w: LandWorld): Live {
+  const live = w.takeMain()
+  if (!live.waits) {
+    w.cloneFree()
+    return live
+  }
+  const wait = w.cloneWaits(live.waits, live.behind ?? 0)
+  if (!wait.told && w.tellDev(`Clone waits: ${live.waits} · ${live.behind ?? 0} behind · since ${wait.since}`)) w.cloneTold()
+  return live
+}
+
 // A landed item: the live folder takes main now, or waits for it (the item stays Live, why in its note)
 export function goesLive(w: LandWorld) {
-  const live = w.takeMain()
+  const live = takeNow(w)
   if (!live.waits) return afterLive(w, live.moved)
   w.say(`  the clone takes it later: ${live.waits}`)
   w.flight(['live', '--note', `waits: ${live.waits}`])
@@ -223,7 +241,7 @@ export function goesLive(w: LandWorld) {
 // tools' files from another Mac come in too, and runner files among them restart the runners); an item that waited
 // for the restart is live once no runner waits to restart
 export function settleLive(w: LandWorld) {
-  const live = w.takeMain()
+  const live = takeNow(w)
   if (live.waits) return
   if (live.moved.length) return afterLive(w, live.moved, ['done', '--if', 'live'])
   if (!w.restarting()) w.flight(['done', '--if', 'live', '--note', 'the runners restarted on it'])

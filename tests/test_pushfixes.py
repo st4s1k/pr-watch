@@ -41,6 +41,7 @@ import postreplies  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 import pushready  # noqa: E402
+import pushseen  # noqa: E402
 import selfcarry  # noqa: E402
 import selfmark  # noqa: E402
 import selfreview  # noqa: E402
@@ -523,6 +524,36 @@ class Comments(Base):
         self.assertEqual(postreplies.run(self.config, "api", 199, host=self.host)[0], 0)
         self.assertEqual(len(self.posts), 1, "posted once")
 
+    def say_fixed_unread(self):
+        """c5 said fixed after the review's last read of the local work (none yet), and a push of that work seen."""
+        self.write("src/db.py", DB.replace("db line 9\n", "with connect() as db:\n"))
+        git(self.clone, "add", "src")
+        later = datetime.now(timezone.utc) + timedelta(hours=1)
+        teamcomments.say(self.config["state_dir"], "api#199", "T5", "fixed", "closes the connection",
+                         "Closed it with a with block.", later.strftime(prwatch.STAMP), head=self.head, seen=5)
+        fixpush.change(self.config["state_dir"], "api", 199, {"offered": "the-patch-offered-before"})
+        sha = self.folded()
+        review = {"head": self.head, "local": {"at": (later - timedelta(minutes=10)).strftime(prwatch.STAMP)}}
+        self.assertTrue(pushseen.seen(self.config, "api", 199, review, sha, [], now=later))
+        return sha, later
+
+    def test_a_comment_said_fixed_after_the_last_read_is_marked_pushed_by_the_push_that_carried_it(self):
+        """Seen on team-repo #120: the push carried the fix but its record named other comments, so the reply
+        never went up."""
+        sha, _ = self.say_fixed_unread()
+        state_dir = self.config["state_dir"]
+        [shown] = teamcomments.card(state_dir, "api", 199)["threads"]
+        self.assertEqual(shown["said"]["pushed"], sha)
+        self.assertEqual([teamcomments.label(one) for one in teamcomments.replies(state_dir, "api", 199)], ["c5"])
+
+    def test_a_fixed_word_said_again_after_the_push_keeps_its_reply_due_and_asks_no_push(self):
+        sha, later = self.say_fixed_unread()
+        state_dir = self.config["state_dir"]
+        teamcomments.say(state_dir, "api#199", "T5", "fixed", "closes the connection", "A new draft.",
+                         (later + timedelta(minutes=30)).strftime(prwatch.STAMP), head=sha, seen=5)
+        self.assertEqual([teamcomments.label(one) for one in teamcomments.replies(state_dir, "api", 199)], ["c5"])
+        self.assertNotIn("c5", teamcomments.flow(state_dir, "api", 199, sha)["fixed"])
+
     def test_a_push_that_is_not_the_offered_work_still_gets_the_replies_word(self):
         """Seen on team-repo #108: offered at one patch, the session rebased and folded the comment fixes, the review
         read that push (another patch id): the word to post the replies was never sent."""
@@ -614,7 +645,7 @@ class Comments(Base):
         self.assertIn("thread=T5", call)
         self.assertEqual(teamcomments.card(self.config["state_dir"], "api", 199)["threads"][0]["unread"], "lena")
 
-    def test_a_comment_said_fixed_after_the_reviews_read_is_not_counted_as_pushed(self):
+    def test_a_comment_said_fixed_after_the_reviews_read_is_counted_as_pushed(self):
         self.settle_all()
         later = datetime.now(timezone.utc) + timedelta(hours=1)
         commentreport.report(self.config, "api", 199, "c5", "not changed", "the pool closes it", now=later)
@@ -622,12 +653,13 @@ class Comments(Base):
         code, said = commentreport.report(self.config, "api", 199, "c5", "fixed", "closed it after all",
                                           reply="Closed it.", now=later + timedelta(minutes=5))
         self.assertEqual(code, 0, said)
-        sha = self.folded()                               # the push of the work read: c5's fix is not in it
+        sha = self.folded()                               # the push carries c5's fix, read or not
         self.assertTrue(self.seen(sha))
-        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["ids"], ["f1"])
+        self.assertEqual(fixpush.of(self.config["state_dir"], "api", 199)["pushed"]["ids"], ["f1", "c5"])
         [shown] = teamcomments.card(self.config["state_dir"], "api", 199)["threads"]
-        self.assertNotIn("pushed", shown["said"])
-        self.assertEqual([one for one in self.told() if "post-replies" in one["text"]], [], "no reply to post")
+        self.assertEqual(shown["said"]["pushed"], sha)
+        [reply] = [one for one in self.told() if "post-replies" in one["text"]]
+        self.assertEqual(reply["ids"], ["c5"])
 
     def test_a_reply_github_refuses_comes_back_for_post(self):
         self.fix_the_comment()

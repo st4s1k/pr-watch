@@ -51,8 +51,7 @@ def seen(config, repo_name, number, record, head, done, now=None, host=None):
         now = now or prwatch.clock()
         comments = teamcomments.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
         changes = handed.flow(state_dir, repo_name, number, record.get("head"), local.get("at"))
-        labels = [one for one in comments["fixed"] if one not in comments["unread"]] \
-            + [one for one in changes["fixed"] if one not in changes["unread"]]
+        labels = comments["fixed"] + [one for one in changes["fixed"] if one not in changes["unread"]]   # the push carries a comment's fix, read or not
         ids, own = [*done, *labels], takeover.fixing(config, repo_name, number)
         fixpush.change(state_dir, repo_name, number, {"pushed": {"sha": head, "ids": ids, "from": record["head"],
                                                                  "at": fixpush.stamp(now),

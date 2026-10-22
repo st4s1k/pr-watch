@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A teammate's comment whose fix is already pushed gets its reply
+
+- **Fixed** A comment your session said fixed just before a push now gets its reply posted. Before, the push left
+  it out. PR Watch then asked for a push there was nothing to make, and the card said the fix was yours. A push now
+  marks every comment said fixed as pushed, and a fixed word said again keeps that.
+
 ## v1.242.4 · 2026-10-22
 
 ### Fixed a failing test of the features' addresses and settings

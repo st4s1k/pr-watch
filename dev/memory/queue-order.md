@@ -21,4 +21,4 @@ randomly, but you do it yourself somehow"): runner/groom.py sorts by this rule a
 maintainer placed by hand carries "Pinned: …" and keeps its place; a weekly session drops only what is proven
 shipped or duplicated and asks about the rest.
 
-Tools polish pins last (the maintainer, 2026-10-22: "move the polish to the bottom", then "yes" for a new polish item): every new tools polish item gets "Pinned: last", no asking.
+No pins to the bottom, any queue (the maintainer, 2026-10-22: "I'd rather you not pin stuff to the bottom of the queue (any queue) but just move it there, so that if it stays too long our priority algo saves it from starvation"). A "Pinned: last" item never takes the 72 h jump, so it can starve. Low items (polish the maintainer wants last) get the bottom placement that still ages (queued in tools 2026-10-22); until it ships, no new "Pinned: last" lines.

@@ -7,8 +7,8 @@
 // Every line keeps the room of the widest buttons, so the columns still line up; where it is narrow, the state is cut,
 // never a button
 import type { BoardData, RunnerSession } from '../model.ts'
-import { rowLines, runnerRows, watchdogLine, type RunnerRow } from '../runnerrows.ts'
-import { buttonsWidth, segsWidth } from '../text.ts'
+import { cloneWaitLine, rowLines, runnerRows, watchdogLine, type RunnerRow } from '../runnerrows.ts'
+import { buttonsWidth, cut, segsWidth } from '../text.ts'
 import { inside } from '../ui/Card.tsx'
 import type { Press } from '../ui/Line.tsx'
 import { Line } from '../ui/Line.tsx'
@@ -32,6 +32,7 @@ export function Now({ data: d, width, onPause, onSession }: NowProps) {
         const blank = Math.max(0, iw - room(own) - segsWidth(l.segs))           // its buttons at the right end
         return <Line key={'now-' + l.key} width={iw} segs={[...l.segs, ...(blank ? [{ t: ' '.repeat(blank) }] : [])]} buttons={own} />
       })}
+      {d.clone_wait && <Line key="now-clone" width={iw} segs={[{ t: cut(cloneWaitLine(d.clone_wait), iw), c: 'warning' }]} />}
       <Line key="now-watchdog" width={iw} segs={watchdogLine(d)} />
     </BoardCard>
   )

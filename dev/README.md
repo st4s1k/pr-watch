@@ -556,7 +556,11 @@ gone. A change only under `dev/` makes no release: the tools runner never cuts o
 replay their items over it.
 Then the clone (the live folder the runners run from) takes main by a fast-forward, never over its own commits
 or edits: while it cannot, the item stays Live, why in its note ("waits: your edits to dev/x in the clone"), and each
-pass tries again. Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting for
+pass tries again. Edits under `dev/memory/` and `dev/notes/` it commits itself first (one commit, "Memory and
+notes, from the clone", only those folders, pushed under the ship lock, not while a runner cuts a release); a file main
+changed meanwhile is left as it was and is the wait's reason. Any wait is written to `state/live-wait.json` (why, how
+many commits behind, since when), shown amber on the board's NOW card ("Clone waits: <why> · N behind · since
+14:23") and told once to the pr-watch-dev session; the file goes once the clone has main. Still failing, a clash with main or a session that asks: the item goes under work.md's "Waiting for
 the maintainer", pushed too, its branch kept. Runner files the clone took (run-queue.sh, runner/, board/, usage/,
 hooks/, and the board's reader and statefiles.ts, which the runner's TypeScript reads with), also ones that came from
 another Mac: `run-queue.sh restart` (each runner that runs stops after its item and starts again on the new files, one

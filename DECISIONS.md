@@ -787,6 +787,14 @@ shipped is in `CHANGELOG.md`.
   it too; it and the session of one of those repos then passed each other's messages back and forth. The maintainer
   (2026-10-13): "I think your picks are reasonable" to one session per repo. What was kept per story before moves to
   the repo its record names, once.
+  Then (2026-10-22) the name's menu lists only sessions you started, in a clone of the PR's repo, the ticket's first:
+  never one PR Watch started (a ticket's, a fix's, a review's, a chat's), never one in another repo or folder (the dev
+  chat). With none, there is no menu: the name is plain text, and Stop telling, Tell again and Start a new fix session
+  sit in the card's ⋯ menu. A pick asks first, naming what moves: "Send #120's 6 open comments to <name> instead of
+  <current>?", with Send and Cancel. Why: on #120 the menu of "API-4950 · Fixing #120" listed four ticket sessions PR
+  Watch started, the dev chat, #107's fix session and a session in another repo, and one pick moved the PR at once.
+  The maintainer: "not sure what the use of this dropdown is, except creating a danger of switching it and god knows
+  what is going to happen if I switch to the wrong session", then "ok".
 - **Review and dev sessions follow one protocol: every message gets an answer or turns red, and every open item has
   an owner.** Messages go to a session's own socket: the messenger's SendMessage to `uds:<socket>` of the newest
   process of the session id (core/messenger.py), never to a name ListAgents may not show; PR Watch never writes to
@@ -3891,6 +3899,12 @@ shipped is in `CHANGELOG.md`.
   now box amber while it waits (blue while it runs), to-go grey and dashed, the rest faint; `mapdiagram.css` maps them
   to the theme's tokens. Under 560 px the picture sits in a fold. `dashboard_bytes` raised. Why: the maintainer,
   2026-10-21: yes to `mockups/statemap/statemap.png`, amber instead of blue for a waiting now.
+  Then (2026-10-22) a PR's map shows the PR's states only: its own small diagram and list, no story's session, no
+  ticket's steps, fitting the popup without scrolling. The ticket has its own map, Map › on its My tickets card, with
+  the ticket's states only (Reading to Done); a story's lists its subtasks, each with its state. Still one drawing:
+  each map draws one table of the same picture code. Why: the whole picture opened scrolled into its middle, the PR's
+  way out of view. The maintainer: "why not show only PR states? also a ticket map can be with states for the
+  ticket, this way it is compact and not overwhelming", then "yes, fold and queue it".
 - **A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours.** Queued is its own
   band: the PR has an entry in the review queue (Auto review took it, or a Review now waits for a worker), from any
   band. Your turn holds what only you move on (Review now, or Auto review back on). A Comments-only review that leaves

@@ -12,6 +12,8 @@ Since 2026-10-21 (the maintainer: "I want a weighted round robin on the queues, 
 
 SHIPPED 2026-10-21 (tools 4374ecfd), the maintainer: "I want a weighted round robin on the queues, to avoid item starvation", then "yes, build it"): each build queue picks by turns over size S,S,S,M,M,L (3:2:1), within a size bug first then importance then oldest; an item waiting >3 days goes next; pinned still first; the shown order is the real one. The old rule is kept above as history; failing-test bugs moved to the tests runner's own queue.
 
+Test bugs last in Bugs (the maintainer, 2026-10-22: "make sure tests stay last in bugs until we get a separate test queue"): moot since 2026-10-22 12:14. The tests runner holds them in dev/tests-work.md (20 moved from the Bugs once), and the tests job queues new ones there; none reach the Bugs. Its tools item was dropped from the inbox unapplied.
+
 **Why:** 2026-09-30 the maintainer asked "ORDER (queue) BY size, importance", then settled it: "size asc, importance desc".
 
 **How to apply:** new items go into dev/inbox/<pos>-<name>.item with a spec in specs/ (README there: "Adding to the queue while the runner works"); find <pos> by this rule instead of putting new items on top; the maintainer's own "important"/"not important" shifts the kind. Related: [[autonomous-queue-work]], [[usage-conservative]].

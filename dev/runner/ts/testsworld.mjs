@@ -1,12 +1,15 @@
 // The tests job's world (runner/ts/testsloop.ts, checkout.ts, suite.ts and testpick.ts), read and written for real: git
 // in ../pr-watch and ../pr-watch-work/test and its index.lock (gitlock.mjs), what a run takes (pickworld.mjs),
 // tests/run.sh (stopped while a ticket session waits for the Mac: macworld.mjs), the clocks, the switches in state/,
-// .tested-tag, .changed-since and .night-ran; the rest is the bug items' world (world.mjs). Its folders: world.mjs's
-// folders().
+// .tested-tag, .changed-since and .night-ran, its code's stamp and its start again in its own tmux pane; the rest is
+// the bug items' world (world.mjs). Its folders: world.mjs's folders().
+import { spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { iso, isoSeconds } from '../../devboard/hooks/reader/clock.ts'
 import { newestRelease } from '../../devboard/hooks/reader/text.ts'
+import { codeStamp } from './codestamp.mjs'
+import { TESTS, testsCommand } from './control.ts'
 import { indexLock, unlock } from './gitlock.mjs'
 import { macWaits, runYielding } from './macworld.mjs'
 import { waiting } from './macwait.ts'
@@ -47,6 +50,10 @@ export function testsWorld(given) {
     run: (tests, jobs, log) => runYielding(log, f.test, tests, { TEST_JOBS: String(jobs) }, () => waiting(w)),
     seconds: () => Date.now() / 1000,
     slept: () => macSlept(f.s) ?? 0,                // seconds this Mac has slept since it started, dark wake too
+    code: () => codeStamp(f.t),
+    again: () => {                                  // its pane's process ended and the job started in it afresh
+      spawnSync('tmux', ['respawn-pane', '-k', '-t', TESTS, testsCommand(f.t)], { stdio: 'ignore' })
+    },
   }
   return w
 }

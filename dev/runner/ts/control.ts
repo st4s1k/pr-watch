@@ -68,12 +68,13 @@ const once = (w: ControlWorld, name: string, command: string) => {
 const LOOPS: Record<string, (t: string) => string> = {
   [HEALTH]: (t) => `${t}/run-queue.sh health`,
   [ERRORS]: (t) => `nice -n 10 ${t}/run-queue.sh errors`,
-  [TESTS]: (t) => `${NICE} ${t}/run-queue.sh tests`,
+  [TESTS]: (t) => testsCommand(t),
 }
 
 // That loop started, once
 export const startLoop = (w: ControlWorld, name: string) => once(w, name, LOOPS[name]!(w.t))
 
+export const testsCommand = (t: string) => `${NICE} ${t}/run-queue.sh tests`   // its own start again too
 export const watchdogCommand = (t: string) => `${NICE} ${t}/run-queue.sh watch`   // awake while it watches
 export const startWatchdog = (w: ControlWorld) => once(w, WATCHDOG, watchdogCommand(w.t))
 

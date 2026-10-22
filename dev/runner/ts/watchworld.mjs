@@ -3,11 +3,12 @@
 // (ps) and the tmux panes, the waits (Pause, the health check), the Mac's sleep and dark wake, its own code's stamp and
 // its restart in its own tmux pane, the flow look's reads and its message to pr-watch-dev (flowworld.mjs).
 import { spawnSync } from 'node:child_process'
-import { readdirSync, statSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { PS, psLines } from '../../devboard/hooks/reader/procs.ts'
+import { codeStamp, mtime } from './codestamp.mjs'
 import { WATCHDOG, watchdogCommand } from './control.ts'
 import { controlWorld } from './controlworld.mjs'
 import { flowWorld } from './flowworld.mjs'
@@ -16,14 +17,6 @@ import { loopWorld, waitsWorld } from './waitsworld.mjs'
 import { clocksSlept, darkWake, noRunner, readText } from './world.mjs'
 
 const out = (cmd, args) => spawnSync(cmd, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).stdout ?? ''
-
-const mtime = (path) => {                           // null when none
-  try {
-    return statSync(path).mtimeMs
-  } catch {
-    return null
-  }
-}
 
 // The newest write of any Claude session's transcript (~/.claude/projects/*/*.jsonl), seconds since 1970; null: none
 function claudeWrite() {
@@ -40,20 +33,6 @@ function claudeWrite() {
     return null
   }
   return newest === null ? null : newest / 1000
-}
-
-// The watchdog's code: the runner's TypeScript (not its tests) and the board's readers it reads with, each file's
-// name, time and size in one line
-function codeStamp(t) {
-  const dirs = [join(t, 'runner', 'ts'), join(t, 'devboard', 'hooks', 'reader'), join(t, 'devboard', 'hooks')]
-  const files = dirs.flatMap((d) => {
-    try {
-      return readdirSync(d).filter((n) => /\.(ts|mjs)$/.test(n)).map((n) => join(d, n))
-    } catch {
-      return []
-    }
-  })
-  return files.sort().map((p) => `${p}:${mtime(p)}`).join(' ')
 }
 
 // The WatchWorld of runner/ts/watchdog.ts

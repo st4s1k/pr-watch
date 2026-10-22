@@ -475,7 +475,7 @@ A real failure gets one short fix session. `run-queue.sh stop` stops the four ru
 (`stop-bugs`, `stop-testfix`, `stop-tools`: that one only);
 `stop-all now|after` is the dev board's Stop (below);
 `restart` stops each runner that runs after its item and starts it again at once (new runner scripts; one that does
-not run stays as it is, one you stopped after its item stays stopped; the watchdog at once, and the tests job if it is gone); `start-tests` starts the tests job (the board's Start on its card); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
+not run stays as it is, one you stopped after its item stays stopped; the watchdog at once, and the tests job if it is gone; one that runs starts again by itself on new files after its run, as the watchdog does); `start-tests` starts the tests job (the board's Start on its card); `release` cuts main's head as the next release; `status` shows the log; `ship <sha>` / `push <sha>` do the second half by hand. Log: `state/queue.log` (one line per step, with each
 session's cost); each session's answer in `sessions/`. Do not push WORK.md while it runs: an item's own WORK.md
 change would conflict.
 

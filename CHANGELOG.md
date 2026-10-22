@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failing check GitHub does not require no longer holds the merge
+- **Fixed** A PR whose only failing checks GitHub does not require, such as a size labeler, now merges. Before, Merge
+  said "waits: a check failed" and left it unmerged.
+- **Fixed** The card says "then Merge merges it" while only required checks run, also when a check not required has failed.
+
 ## v1.238.0 · 2026-10-22
 
 ### Reduce animations

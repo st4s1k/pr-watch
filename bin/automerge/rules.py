@@ -65,9 +65,11 @@ BLOCKED = (lambda pr: pr.get("mergeState") == "BLOCKED", blocked_words)
 
 def only_checks(pr):
     """"checks" when the required checks that run are all Merge waits for: every check that runs is required, none
-    failed, and nothing after them holds, so the card can say "then Merge merges it"; else "waits"."""
+    that GitHub requires failed (one it does not require never holds the merge), and nothing after them holds, so
+    the card can say "then Merge merges it"; else "waits"."""
     ci = pr.get("ci") or {}
-    alone = all(check.get("required") for check in ci.get("runningChecks") or []) and not ci.get("failing")
+    alone = (all(check.get("required") for check in ci.get("runningChecks") or [])
+             and not any(check.get("required") for check in ci.get("failing") or []))
     return "checks" if alone and not any(holds(pr) for holds, _ in (COMPARE, MERGEABLE)) else "waits"
 
 
@@ -95,9 +97,9 @@ WAITS = (
     (lambda pr: ((pr.get("staleMain") or {}).get("state")) == "red", lambda pr: "waits: Stale main, update the branch"),
     (lambda pr: not pr.get("staleMain") and not pr.get("rebased") and (pr.get("behind") or 0) > 0,
      lambda pr: "waits: behind main"),                 # rebased at this check: the card still has the old head
-    (lambda pr: ((pr.get("ci") or {}).get("state")) in ("red", "amber"), lambda pr: "waits: a check failed"),
+    (lambda pr: ((pr.get("ci") or {}).get("state")) == "red", lambda pr: "waits: a check failed"),   # "amber": only checks not required fail
     RUNNING,
-    (lambda pr: pr.get("rebased") or ((pr.get("ci") or {}).get("state")) != "green"
+    (lambda pr: pr.get("rebased") or ((pr.get("ci") or {}).get("state")) not in ("green", "amber")
      or ((pr.get("staleMain") or {}).get("state")) == "pending", lambda pr: "waits for checks"),
     COMPARE,
     MERGEABLE,

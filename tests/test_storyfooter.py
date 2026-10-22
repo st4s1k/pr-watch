@@ -14,9 +14,8 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 from core import files  # noqa: E402
 import devhands  # noqa: E402
-import storyfooter  # noqa: E402
 import storystatus  # noqa: E402
-from reviews import messages  # noqa: E402
+from reviews import messages, storyfooter  # noqa: E402
 from tickets import starts, work  # noqa: E402
 
 
@@ -30,6 +29,9 @@ class Footer(unittest.TestCase):
         files.write_json(starts.path(self.config["state_dir"]),
                          {"ABC-1": {"key": "ABC-1", "state": "started", "session": "s-story"}})
         self.file = os.path.join(work.folder(self.config["state_dir"], "ABC-1"), storystatus.FILE)
+
+    def test_the_file_it_reads_is_the_one_the_story_status_writes(self):
+        self.assertEqual(storyfooter.FILE, storystatus.FILE)
 
     def lines(self, *lines):
         files.write_text(self.file, "".join(f"{line}\n" for line in lines))

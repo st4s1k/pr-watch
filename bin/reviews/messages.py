@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import messenger, ownmodes  # noqa: E402
 from health import api as health  # noqa: E402
-from reviews import models  # noqa: E402
+from reviews import models, storyfooter  # noqa: E402
 
 
 def send(config: Dict[str, Any], target: Dict[str, Any], text: str,
@@ -20,7 +20,6 @@ def send(config: Dict[str, Any], target: Dict[str, Any], text: str,
     """The message to the session (target: {name, session, cwd}), from the state folder, in the session's own mode
     when PR Watch started it: (status, notice). found: Claude Code's session list, read when not given."""
     state = config["state_dir"]
-    import storyfooter
     text = storyfooter.added(state, target.get("session"), text)   # a story's session: its PRs now, added by code
     return messenger.send(target, text, state, health, models.flags(models.of(config, models.ANSWERS)), found,
                           ownmodes.of(state, target.get("session")) or messenger.MODE)

@@ -140,7 +140,7 @@ class Plan(unittest.TestCase):
     def test_its_lines_and_each_criterion_with_its_test_and_status(self):
         self.assertEqual(plan.read(PLAN), {
             "repo": "api", "why": "the parent's other PRs are there", "needs": None, "untested": None, "notByCi": None,
-            "criteria": [{"text": "A pending order is cancelled.", "test": "OrderTest.cancelsAPendingOrder",
+            "also": [], "first": None, "criteria": [{"text": "A pending order is cancelled.", "test": "OrderTest.cancelsAPendingOrder",
                           "status": "planned"},
                          {"text": "A shipped order is refused.", "test": "OrderIT.refusesAShippedOrder",
                           "status": "test written"},
@@ -160,6 +160,16 @@ class Plan(unittest.TestCase):
                           "Not run by CI: OrderIT, it needs Docker\nNot run by CI: another\n")
         self.assertEqual((found["repo"], found["untested"], found["needs"], found["notByCi"]),
                          ("api", "no database", "a PR in web: a button", "OrderIT, it needs Docker"))
+
+    def test_also_in_and_merges_first_are_read(self):
+        found = plan.read("Repo: api\nAlso in: web: the Cancel button\nAlso in: ops: a setting: max 20\n"
+                          "Merges first: web\nMerges first: ops\n")
+        self.assertEqual((found["also"], found["first"]), ([{"repo": "web", "change": "the Cancel button"},
+                                                            {"repo": "ops", "change": "a setting: max 20"}], "web"))
+
+    def test_also_needs_alone_starts_nothing(self):
+        found = plan.read("Repo: api\nAlso needs: a PR in web: a button\nAlso in: nothing named\n")
+        self.assertEqual((found["needs"], found["also"], found["first"]), ("a PR in web: a button", [], None))
 
     def test_the_skills_own_example_reads_whole(self):
         with open(os.path.join(REPO, "skills", "pr-implement", "SKILL.md")) as source:

@@ -99,7 +99,7 @@ def cards(config, repos, sessions, past):
     waits for your call (bin/needsyou.py: of the review of its head alone, and the comments left to you) and its
     teammates' open comments with your session's word on each and change requests ("fromReviewers":
     bin/teamcomments/, read by the check), Merge's line while it is on ("merge": bin/automerge/, its facts
-    bin/mergefacts.py), its story's wait mark ("wait": bin/waitmark.py) and the changes the ticket's session handed its
+    bin/mergefacts.py), its story's wait mark ("wait": bin/waitmark.py, its "after": the PR it merges after) and the changes the ticket's session handed its
     fix session ("handed": bin/handed/), and who a Solve gave its conflict ("solve": bin/solveconflict.py).
     Each card's state is kept for the state map (bin/tickets/prkeep.py).
     past(repo name, number): the card's closed session; activeAt: when the PR last moved (recency.py), the order within its group. Nothing of it is on
@@ -137,13 +137,15 @@ def cards(config, repos, sessions, past):
                                                                             pr["number"]))
             calls = needsyou.of(config, repo["name"], pr["number"], record, pr["head"], current, listed)
             reviewers = teamcomments.card(config["state_dir"], repo["name"], pr["number"], *team)
-            wait = waitmark.card(config, marks, repo["name"], pr["number"], records.get(pr["number"]) or pr)
+            wait = dict(waitmark.card(config, marks, repo["name"], pr["number"], records.get(pr["number"]) or pr),
+                        after=waits.after_of(config["state_dir"], key))   # the PR it merges after
             thread, solve = threadcard.of(config, repo["name"], pr["number"], record, listed), solveconflict.card(
                 config, repo["name"], pr)
             handed_now = handedchanges.card(config["state_dir"], repo["name"], pr["number"], pr["head"])
             facts = mergefacts.of(pr, record, calls, reviewers, mergefacts.reviewing(sessions, key),
                                   mergefacts.rebased(rebased.get(pr["number"]), pr["head"]),
-                                  (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]))
+                                  (wait["mark"] or {}).get("who"), automerge.same_as(rebased_since, key, pr["head"]),
+                                  wait["after"])
             live = sessionlive.card(config, repo["name"], pr["number"], running, listed, prwatch.clock())
             fixing = next((one["name"] for one in live if one.get("fix")), None)
             who = ready_owners(config, repo["name"], thread, solve, bool(push["on"]), fixing)

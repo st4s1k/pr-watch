@@ -78,8 +78,9 @@ const TOUR = (() => {
   const mine = (say, empty) => ({say, in: mineBand, draw: mineSample, put: afterYours, empty});
   // a ticket's group above your PRs (ui/ticketgroups/), drawn plain while My tickets' parts are not loaded yet
   const grouped = {say: "no PR of yours names a ticket right now.", in: mineBand, draw() {
-    if (typeof ticketGroups === "undefined") return fromHtml('<section class="tgroup"><div class="tghead"><div class="tgtitle"><b>[PAY-12] Add a retry to the payment call</b><span class="tgcount">1 PR</span></div></div></section>');
-    return fromHtml(ticketGroups.html([{pr: Object.assign(tourPr(), {ticket: "PAY-12"}), s: {word: "2 findings", colour: "amber", needs: true}}],
+    if (typeof ticketGroups === "undefined") return fromHtml('<section class="tgroup"><div class="tghead"><div class="tgtitle"><b>[PAY-12] Add a retry to the payment call</b><span class="tgcount">2 PRs</span></div></div></section>');
+    return fromHtml(ticketGroups.html([{pr: Object.assign(tourPr(), {repo: "web", number: 45, ticket: "PAY-12"}), s: {word: "2 findings", colour: "amber", needs: true}},
+      {pr: Object.assign(tourPr(), {ticket: "PAY-12"}), s: {word: "Waits for web #45 to merge", colour: "amber", needs: false}}],   // two repos, one after the other
       {"PAY-12": {key: "PAY-12", story: "PAY-12", title: "Add a retry to the payment call", url: "#", card: null, running: false}}, () => "", LOCAL_PAGE));
   }, put: el => { const into = document.querySelector(mineBand);
     into.insertBefore(el, into.querySelector(":scope > .minecard, :scope > .tgroup, :scope > .clear, :scope > .mergedlist")); }};
@@ -189,7 +190,7 @@ const TOUR = (() => {
       {at: ['[data-tab=":mine"]', "#needsYou .needsyou"], title: "My PRs.", text: "Your PRs, reviewed privately. The tab's number counts those that need you."},
       {at: "#rebaseSw", title: "Auto-rebase.", text: "On, each check rebases your PRs that fell behind main. Off by default."},
       {at: "#prs .mineflow", title: "The flow.", text: "Review, Fix, Push, Merge: one switch each. Hover a name for what it does."},
-      {at: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "Grouped by ticket.", text: "Each ticket's PRs under one line; a running ticket is a card.", example: grouped},
+      {at: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "Grouped by ticket.", text: "Each ticket's PRs, any repo, under one line. One may wait for another's merge.", example: grouped},
       {at: `${mineBand} .tgchat:not(:empty)`, or: `${mineBand} > .tgroup:first-of-type > .tghead`, title: "A ticket's chat.",
         text: "Ask its session anything; its questions and plan show here.", example: grouped},
       {at: `${openCard} > .top`, or: `${cards} > .minecard > .top`, title: "A PR of yours.",

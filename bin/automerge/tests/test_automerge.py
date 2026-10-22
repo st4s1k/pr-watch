@@ -92,6 +92,15 @@ class Waits(unittest.TestCase):
                          ("held", "held: waits for Lena"), "the mark is said first")
         self.assertEqual(api.waits(ready(waitsFor=None), "main"), ("ready", "merges when approved and green"))
 
+    def test_a_pr_after_another_is_held_until_it_merges(self):
+        self.assertEqual(api.waits(ready(after={"pr": "web #45", "closed": False}, draft=True), "main"),
+                         ("held", "held: waits for web #45 to merge"), "said before a draft")
+        self.assertEqual(api.waits(ready(after={"pr": "web #45", "closed": True}), "main"),
+                         ("held", "held: web #45 closed unmerged"))
+        self.assertEqual(api.waits(ready(waitsFor="Lena", after={"pr": "web #45", "closed": False}), "main"),
+                         ("held", "held: waits for Lena"), "the wait mark first")
+        self.assertEqual(api.waits(ready(after=None), "main"), ("ready", "merges when approved and green"))
+
     def test_a_required_check_that_runs_is_named_with_when_it_started(self):
         """The maintainer (2026-10-08), on #89: "all looks green and auto merge is on, but not merged": its required
         test ran 17:24–17:39 and Merge said only "waits for checks". One it does not require is not named."""

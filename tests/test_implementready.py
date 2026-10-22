@@ -7,7 +7,7 @@ import unittest
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
-import ticketstart  # noqa: E402
+import ticketprompt  # noqa: E402
 
 
 class OpensReady(unittest.TestCase):
@@ -22,7 +22,7 @@ class OpensReady(unittest.TestCase):
         self.assertNotIn("draft", text.lower())
 
     def test_the_stacked_pr_words_say_pr_not_draft(self):
-        self.assertNotIn("draft", (ticketstart.STACKED + ticketstart.MAY_STACK).lower())
+        self.assertNotIn("draft", (ticketprompt.STACKED + ticketprompt.MAY_STACK).lower())
 
 
 if __name__ == "__main__":

@@ -7,7 +7,8 @@ open on its card: findings (its private review's, of its head), local (fixes in 
 review of an earlier head left some open), calls (what waits for your call), comments (teammates' open threads),
 readers (the teammates yet to read your "not changed" reply: bin/teamcomments/readback.py),
 reviewing (its private review runs or waits in line), rebased (Auto-rebase pushed it at this check: its checks run
-again), waitsFor (who its story waits for outside GitHub: bin/waitmark.py; None: nobody), behind (how many of
+again), waitsFor (who its story waits for outside GitHub: bin/waitmark.py; None: nobody), after (another PR of its
+ticket it merges after, {"pr": "web #45", "closed"}: bin/waits/after.py; None: none), behind (how many of
 main's commits its head lacks, by the check's compare; None: not known), mergeState (GitHub's mergeStateStatus) and
 missingChecks (while GitHub blocks it, the checks an open PR into its base ran that it never ran: bin/myprs/),
 approvedAt (the commits a person approved, PR Watch's own approvals left out: approval.people()) and sameAs (the
@@ -75,6 +76,11 @@ def only_checks(pr):
 
 # Its story waits for someone outside GitHub (a wait mark): held until the mark is cleared, before anything else.
 HELD = (lambda pr: pr.get("waitsFor"), lambda pr: f"held: waits for {pr['waitsFor']}")
+# It merges after another PR of its ticket (the plan's Merges first): held till that one merges; closed unmerged, till
+# your Clear.
+AFTER = (lambda pr: pr.get("after"),
+         lambda pr: f"held: {pr['after']['pr']} closed unmerged" if pr["after"].get("closed")
+         else f"held: waits for {pr['after']['pr']} to merge")
 # In order, the first that holds is what the card says: (holds(pr), its words(pr)). A new wait is a new row.
 REVIEW = (   # what My PRs' private review leaves open on it (My tickets' Ready waits for these too)
     (lambda pr: pr.get("reviewing"), lambda pr: "waits for its private review"),
@@ -85,6 +91,7 @@ REVIEW = (   # what My PRs' private review leaves open on it (My tickets' Ready 
 )
 WAITS = (
     HELD,
+    AFTER,
     (lambda pr: pr.get("draft"), lambda pr: "waits: it is a draft"),
     *REVIEW,
     (lambda pr: pr.get("comments"), lambda pr: f"waits for {plural(pr['comments'], 'open comment')}"),
@@ -105,7 +112,8 @@ WAITS = (
     MERGEABLE,
     BLOCKED,
 )
-KINDS = {RUNNING: only_checks, HELD: lambda pr: "held", BLOCKED: lambda pr: "blocked"}   # a row's kind when not "waits"
+KINDS = {RUNNING: only_checks, HELD: lambda pr: "held", AFTER: lambda pr: "held",
+         BLOCKED: lambda pr: "blocked"}   # a row's kind when not "waits"
 
 
 def waits(pr, main):

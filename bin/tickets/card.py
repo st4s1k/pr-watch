@@ -145,9 +145,9 @@ def repo(record: dict, plan: dict) -> dict:
             "needs": needs}
 
 
-def card(record: dict, said: dict, pr: dict | None) -> dict:
+def card(record: dict, said: dict, pr: dict | None, parts: list | None = None) -> dict:
     """The card's words. record: starts.py's; said: work.record() or storywork.said(); pr: your PR that names the
-    key or None."""
+    key or None; parts: its sessions in other repos (parts.card(): [{"repo", "state", "why"}])."""
     plan, listed, told = said.get("plan") or {}, criteria(said), sentence(record, said, pr)
     name = told.pop("name")
     finished = name in ("done", "finishing")                 # a story's Plan is then every subtask's, never "none yet"
@@ -159,7 +159,8 @@ def card(record: dict, said: dict, pr: dict | None) -> dict:
             "dialog": record.get("dialog") if runs else None,   # dialog.current(): its question, each choice
             "word": word, "steps": step_words(steps(said, pr, told["tone"]), listed),
             "untested": f"Tests not run here: {plan['untested']}" if plan.get("untested") else "",
-            "repo": repo(record, plan), "prs": {"full": record.get("full") is True, "line": PRS_LINE},
+            "repo": repo(record, plan), "parts": list(parts or []),
+            "prs": {"full": record.get("full") is True, "line": PRS_LINE},
             "criteria": [{"text": one["text"], "status": "" if one["status"] == "planned" else one["status"]}
                          for one in listed],
             "empty": "" if listed or finished else NO_PLAN if said.get("step") in situation.PLANNING else NO_CRITERIA,

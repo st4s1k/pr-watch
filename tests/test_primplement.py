@@ -40,5 +40,26 @@ class AfterTheMerge(unittest.TestCase):
         self.assertNotIn("only once the PR before it is merged or closed", self.text)
 
 
+class SecondRepo(unittest.TestCase):
+    """A change in another watched repo is the plan's Also in: PR Watch's own session there; never your user's."""
+
+    def setUp(self):
+        with open(os.path.join(REPO, "skills", "pr-implement", "SKILL.md"), encoding="utf-8") as source:
+            self.text = source.read()
+
+    def test_another_watched_repo_is_also_in_and_its_order_merges_first(self):
+        for said in ("`Also in: <repo>: <the change>`", "`Merges first: <repo>`", "## A part in another repo",
+                     "never write it and never run `$CTL step`", "Only\n   a repo PR Watch does not watch goes in "
+                     "`Also needs:`".replace("\\n", "\n")):
+            self.assertIn(said, self.text)
+        self.assertNotIn("its subtask starts from My tickets in its", self.text)
+
+    def test_never_hands_work_to_your_users_own_sessions(self):
+        rule = " ".join(self.text.split("**Never hand work to your user's own sessions.**", 1)[1].split("\n- **", 1)[0]
+                        .split())
+        for said in ("no ask to push for you", "`$CTL wait` on work a PR Watch session does"):
+            self.assertIn(said, rule)
+
+
 if __name__ == "__main__":
     unittest.main()

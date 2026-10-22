@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from kit import Kit  # noqa: E402
 import typecheck  # noqa: E402
+from automerge import api as automerge  # noqa: E402
 from waits import api  # noqa: E402
 
 NOW = "2026-10-12T14:02:00Z"
@@ -27,7 +28,8 @@ class Contract(unittest.TestCase):
         self.assertEqual(sorted(name for name, value in vars(api).items()
                                 if callable(value) and not name.startswith("_") and not isinstance(value, type(api))
                                 and getattr(value, "__module__", "") == api.__name__),
-                         ["card", "clear", "forget", "holds", "of", "put", "read", "register"],
+                         ["after_clear", "after_forget", "after_keep", "after_of", "after_settle", "card", "clear", "forget", "holds",
+                          "of", "put", "read", "register"],
                          "a new name is part of the contract: README.md says it")
         self.assertEqual(typecheck.untyped(api), [], "each argument and each answer has a type")
 
@@ -126,6 +128,68 @@ class Marks(unittest.TestCase):
         for link, name in names.items():
             with self.subTest(link=link):
                 self.assertEqual(api.card("A", ("A", dict(mark, link=link)))["mark"]["linkName"], name)
+
+
+def look(number, state):
+    """after_settle()'s look: the first repo's newest PR of the ticket."""
+    return lambda repo, key, since: {"number": number, "state": state}
+
+
+class After(unittest.TestCase):
+    """A PR kept after another of its ticket (the plan's Merges first): it waits for that one's merge."""
+
+    def setUp(self):
+        self.kit = Kit(at=NOW).plug(api)
+        self.addCleanup(self.kit.close)
+        self.state = self.kit.state_dir
+
+    def test_after_goes_when_the_first_merges(self):
+        self.assertTrue(api.after_keep(self.state, "team-repo#118", "web#45", "ABC-1", NOW))
+        self.assertFalse(api.after_keep(self.state, "team-repo#118", "web#9", "ABC-1", NOW), "kept once")
+        self.assertEqual(api.after_of(self.state, "team-repo#118"), {"pr": "web #45", "closed": False})
+        facts = dict(number=118, base="main", reviewDecision="APPROVED", ci={"state": "green"}, mergeable="MERGEABLE",
+                     behind=0, approvedAt=["h"], head="h")
+        self.assertEqual(automerge.waits(dict(facts, after=api.after_of(self.state, "team-repo#118")), "main"),
+                         ("held", "held: waits for web #45 to merge"))
+        api.after_settle(self.state, self.kit.logged, look(45, "open"))
+        self.assertEqual((api.after_of(self.state, "team-repo#118")["closed"], self.kit.lines), (False, []))
+        api.after_settle(self.state, self.kit.logged, look(45, "merged"))
+        self.assertIsNone(api.after_of(self.state, "team-repo#118"))
+        self.assertEqual(self.kit.lines, ["team-repo#118 no longer waits: web #45 merged"])
+        self.assertEqual(automerge.waits(dict(facts, after=api.after_of(self.state, "team-repo#118")), "main"),
+                         ("ready", "merges when approved and green"), "the next row")
+
+    def test_a_first_pr_closed_unmerged_holds_it_until_you_clear_it(self):
+        api.after_keep(self.state, "team-repo#118", "web#45", "ABC-1", NOW)
+        api.after_settle(self.state, self.kit.logged, look(45, "closed"))
+        self.assertEqual(api.after_of(self.state, "team-repo#118"), {"pr": "web #45", "closed": True})
+        self.assertEqual(self.kit.routes()["POST", api.AFTER_CLEAR]({"repo": "team-repo", "pr": 118}, self.state),
+                         (200, {"ok": True, "message": "team-repo #118 waits for no other PR now"}))
+        self.assertIsNone(api.after_of(self.state, "team-repo#118"))
+
+
+    def test_a_wait_kept_before_the_first_pr_opens_takes_its_number(self):
+        api.after_keep(self.state, "team-repo#118", "web", "ABC-1", NOW, since="2026-10-12T13:00:00Z")
+        api.after_keep(self.state, "team-repo#119", "web", "ABC-2", NOW)
+        self.assertEqual(api.after_of(self.state, "team-repo#118"), {"pr": "web's PR", "closed": False})
+        asked = []
+
+        def first(repo, key, since):
+            asked.append((repo, key, since))
+            return {"number": 45, "state": "open"} if key == "ABC-1" else None
+        api.after_settle(self.state, self.kit.logged, first)
+        self.assertEqual(sorted(asked), [("web", "ABC-1", "2026-10-12T13:00:00Z"), ("web", "ABC-2", "")],
+                         "each its own ticket, after its own time")
+        self.assertEqual(api.after_of(self.state, "team-repo#119"), {"pr": "web's PR", "closed": False})
+        self.assertEqual((api.after_of(self.state, "team-repo#118"), self.kit.lines),
+                         ({"pr": "web #45", "closed": False}, []), "its number, no line")
+        api.after_settle(self.state, self.kit.logged, look(44, "merged"))
+        self.assertIsNotNone(api.after_of(self.state, "team-repo#118"), "an older PR of the key is not it")
+
+    def test_a_pr_no_longer_open_waits_for_nothing(self):
+        api.after_keep(self.state, "team-repo#118", "web#45", "ABC-1", NOW)
+        self.assertEqual(api.after_forget(self.state, {"web#45"}), ["team-repo#118"])
+        self.assertIsNone(api.after_of(self.state, "team-repo#118"))
 
 
 class Routes(unittest.TestCase):

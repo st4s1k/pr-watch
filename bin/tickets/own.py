@@ -21,8 +21,8 @@ from datetime import datetime
 from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, plan, prstand, situation, starts,  # noqa: E402
-                     storywork, work)
+from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, parts, plan, prstand, situation,  # noqa: E402
+                     starts, storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the PR"}
@@ -181,7 +181,8 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
             record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):
             shown.update(waiting(record))
-        words = drafts.shown(state_dir, card.card(record, said, pr))   # a draft a question names: its fold
+        # a draft a question names: its fold; its sessions in other repos: their lines
+        words = drafts.shown(state_dir, card.card(record, said, pr, parts.card(state_dir, story, said["on"])))
         own_subtasks = list(record.get("subtasks") or [])
         if record["key"] == story:                        # the card's count of merged PRs (ticketgroups.js)
             words = dict(words, merged=prstand.counts(state_dir, story, own_subtasks, found)[1])

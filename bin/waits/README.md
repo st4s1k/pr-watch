@@ -19,6 +19,12 @@ ticket is its own (`<repo>#<PR>`). The top finds it (`bin/waitmark.py`); this fe
 Jira is still asked for a subtask's story, the command refuses, the card offers no form, and no mark goes: a mark
 kept under the subtask would cover that PR alone.
 
+A PR can also wait for another PR of its ticket, in another repo: the plan's `Merges first: web` (PR Watch's own
+sessions on the ticket, `bin/tickets/parts.py`) keeps `team-repo#118` after `web#45` once both are open. Its card's
+point 4 says *"Waits for web #45 to merge"* and Merge holds it (*"held: waits for web #45 to merge"*). It goes at the
+check that sees #45 merged, one line in actions.log. Kept before web has a PR, it says *"web's PR"* until one opens. #45 closed unmerged: *"web #45 closed unmerged"*, yours, with
+**Clear** on the card's **Waits** part.
+
 ## What it takes
 
 - From core: `core.files` (its file, one entry per ticket under its lock), `core.clock` (the stamp of a mark set on
@@ -31,19 +37,25 @@ kept under the subtask would cover that PR alone.
 
 | Name | What it does |
 |---|---|
-| `register` | hooks `routes`: `POST /api/waits/set` and `/api/waits/clear` (the card's form and its Clear) |
+| `register` | hooks `routes`: `POST /api/waits/set`, `/api/waits/clear` and `/api/waits/after/clear` (the card's form, its Clear, and the Clear of a PR it waits for) |
 | `read(state_dir)` | `{ticket: mark}` |
 | `of(marks, keys)` | `(ticket, mark)` of the first of a PR's ticket keys that has one (its story first), else None |
 | `holds(mark, repo, number, mine)` | whether the mark holds the PR: a story mark every PR; else the PR it was set on and each PR whose base chain reaches it (`mine`: your open PRs in that repo, number, branch, base) |
 | `put(state_dir, log, place, ticket, said, by, at)` | sets a ticket's mark from `{who, what, link, story}` and logs it; without `story` it holds the PR of `place` and the PRs on it: `(mark, "")`, or `(None, what is wrong)` (who and what needed, a link only http or https) and nothing changed; `place`: `(repo, PR, where)` |
 | `clear(state_dir, log, place, ticket)` | clears it and logs it; the mark it had, or None (no line) |
 | `forget(state_dir, open_tickets, open_prs)` | the marks of tickets no open PR of yours is on go, and those set on a PR not in `open_prs` (`"<repo>#<PR>"`); the tickets dropped |
+| `after_keep(state_dir, pr, first, key, at, since)` | PR `pr` waits for `first` to merge (`"<repo>#<PR>"` each, or `"<repo>"` before its PR opens, of ticket `key`, a PR opened after `since`); True when kept now, False when it waits already |
+| `after_of(state_dir, pr)` | `{"pr": "web #45", "closed"}` of the PR it waits for, or None |
+| `after_settle(state_dir, log, look)` | each wait, its first repo looked at (`look(repo, ticket, since)`: that repo's newest PR of the ticket opened after `since`, `{number, state}` or None), takes its number, goes once it merged (one line each), and is kept `"closed"` while it is closed unmerged |
+| `after_forget(state_dir, open_prs)` | the waits of PRs not in `open_prs` (`"<repo>#<PR>"`) go; those dropped (`bin/waitmark.py`, at each check) |
+| `after_clear(state_dir, log, pr)` | Clear: it waits for no other PR now, one line; the entry it had, or None |
 | `card(ticket, found)` | a card's `"wait"`: `{"ticket" (None while Jira is asked), "mark": None or {who, what, link, linkName, by, at, ticket, pr}}` (`pr`: None for a story mark) |
-| `FILE`, `SET`, `CLEAR` | its file's name, its two addresses |
+| `FILE`, `SET`, `CLEAR`, `AFTER_CLEAR` | its file's name, its three addresses (`POST /api/waits/after/clear {"repo", "pr"}`: the Clear of a PR it waits for that closed unmerged) |
 
 ## The files it owns
 
 - `<state_dir>/waits.json` (and its `.lock`): `{"<ticket>": {who, what, link, by, at, pr}}` (`pr`: `"<repo>#<PR>"` it was set on; none for the whole story).
+- `<state_dir>/after.json` (and its `.lock`): `{"<repo>#<PR>": {after, key, at, since, closed}}` (`after`: the `"<repo>#<PR>"` it merges after, or `"<repo>"` before that repo's PR opens). An entry whose own PR is no longer open goes with `forget`.
 
 ## Its parts
 
@@ -52,4 +64,5 @@ kept under the subtask would cover that PR alone.
 | `api.py` | the names others may use, `register` |
 | `marks.py` | its file: a mark made, set, cleared, found, forgotten; the PRs it holds |
 | `words.py` | a mark in words: its state, its link's name, its line in actions.log |
-| `routes.py` | the card's two addresses |
+| `after.py` | its file of PRs that merge after another: kept, settled at a check, cleared |
+| `routes.py` | the card's three addresses |

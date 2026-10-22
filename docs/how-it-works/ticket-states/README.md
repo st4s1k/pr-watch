@@ -17,6 +17,7 @@ Some of these are built today. The 4-hour reminder, chat and rework, and one job
 - A state that waits for you reminds you once after 4 hours, on the card and on your phone.
 - Chat: from any state you can write to the ticket's session. An ended session resumes in the same conversation. Its answer decides the move. Only an answer: no move. The plan changes: back to Planning. The open PR needs a change: Reworking. A new ticket is needed: a card for it.
 - One job holds the branch at a time, in this order: conflict, rebase, fixes, check, push.
+- A ticket whose plan names a change in a second watched repo has a session in each repo, each with its own PR and these states.
 
 ## Who owns each state
 

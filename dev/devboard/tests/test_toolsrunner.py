@@ -125,6 +125,11 @@ echo "$*" >> "$TMUX_LOG"
 exit 0
 """
 
+PGREP = """#!/bin/bash
+# the machine's real runners and sessions are no part of a test: only a process of the test's own HOME is seen
+/usr/bin/pgrep -fl "$@" | grep -F "$HOME" | grep -qvF "/bin/pgrep"
+"""
+
 
 def write(path, text, mode=None):
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -184,6 +189,7 @@ class Home(unittest.TestCase):
             self.env.pop(name, None)
         write(os.path.join(self.home, "bin", "claude"), CLAUDE, 0o755)
         write(os.path.join(self.home, "bin", "tmux"), TMUX, 0o755)
+        write(os.path.join(self.home, "bin", "pgrep"), PGREP, 0o755)
         self.assertEqual(shutil.which("tmux", path=self.env["PATH"]), os.path.join(self.home, "bin", "tmux"))   # never the real one
         git(self.t, "init", "-q", "-b", "main")
         git(self.t, "add", "-A")

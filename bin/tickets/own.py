@@ -2,7 +2,8 @@
 work.py), and the one button the row then has (a session that runs hands the row over to My PRs, handed(): no button, a
 link). Its words, in the order the session goes: "Starting its session";
 "Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your
-answer for your approval); "Waits for you · 2" while it asks under its subtasks' keys too (a story built as itself:
+answer for your approval); "Waits for a decision · architect" while a question for someone else blocks it
+(questions.py); "Waits for you · 2" while it asks under its subtasks' keys too (a story built as itself:
 storywork.py), and "Waits for you" while Claude Code's own question dialog is open in its window (dialog.py); "Plan
 ready · 4 criteria" with Build it ("Approve Build it in its session", the same); "Approve in its session" while any
 other prompt in its window waits for you (its auto mode fell back to asking); "Building · tests, 3 of 4 criteria", or
@@ -22,7 +23,7 @@ from typing import Callable
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, parts, plan, prstand, situation,  # noqa: E402
-                     starts, storywork, work)
+                     questions, starts, storywork, work)
 
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the PR"}
@@ -75,12 +76,21 @@ def ended(record: dict, said: dict, pr: dict | None) -> dict:
 
 
 def asks(record: dict, said: dict, pr: dict | None) -> dict:
-    """"Asks you: …" for its one question on the ticket itself; "Waits for you · 2" with questions under other keys."""
+    """What it asks you: "Asks you: …" for its one question on the ticket itself; "Waits for you · 2" with questions
+    under other keys (a story built as itself asks under its subtasks' keys too)."""
     asked = storywork.asking(said, record.get("key"))
     if [one["key"] for one in asked] == [record.get("key")]:
         return {"kind": "asks", "text": f"Asks you: {asked[0]['question']}", "title": asked[0]["question"]}
     return {"kind": "asks", "text": f"Waits for you · {len(asked)}",
             "title": " · ".join(f"{one['key']}: {one['question']}" for one in asked)}
+
+
+def decision(record: dict, said: dict, pr: dict | None) -> dict:
+    """"Waits for a decision · architect": a question for someone else blocks it (questions.blocking())."""
+    asked = said["decisions"]
+    roles = list(dict.fromkeys(one["role"] for one in asked))
+    return {"kind": "asks", "text": f"Waits for a decision · {', '.join(roles)}",
+            "title": " · ".join(one["parts"]["title"] for one in asked)}
 
 
 def held(what: str, notice: str, record: dict) -> dict:
@@ -99,6 +109,7 @@ WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind,
                                       "title": "Its branch, worktree and plan stay"},
     "dialog": lambda record, said, pr: {"kind": "asks", "text": "Waits for you", "title": record["dialog"]["text"]},
     "asks": asks,
+    "decision": decision,
     "answer held": lambda record, said, pr: held("your answer", situation.held_answer(said), record),
     "build held": lambda record, said, pr: held("Build it", record["held"], record),
     "prompt": lambda record, said, pr: {"kind": "asks", "text": "Approve in its session",
@@ -176,7 +187,9 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         said = storywork.said(state_dir, story, record)
         its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
-        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step"), row_of=record["key"]))   # merge, Jira
+        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step"), row_of=record["key"]),   # merge, Jira
+                    decisions=[one for key in dict.fromkeys((said["on"], record["key"]))
+                               for one in questions.blocking(state_dir, key)])   # questions for others that stop it
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):

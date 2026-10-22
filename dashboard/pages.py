@@ -60,12 +60,14 @@ UI_CSS = ("ui/scrollhold/scrollhold.css", "ui/caret/caret.css", "ui/shell/shell.
 LATER = {"mytickets": ("ui/mytickets/mytickets.css", "ui/ticketgroups/ticketgroups.css", "ui/groupcard/groupcard.css", "ui/ticketcard/ticketcard.css",   # a plugin's parts: styles
                        "ui/startdialog/startdialog.css", "ui/answerbox/answerbox.css", "ui/draftfold/draftfold.css", "ui/jiracomments/jiracomments.css",
                        "ui/ticketmenu/ticketmenu.css", "ui/chat/chat.css", "ui/draftpreview/draftpreview.css", "ui/newticket/newticket.css", "ui/ticketneeded/ticketneeded.css", "ui/ticketchat/ticketchat.css",
+                       "ui/questions/questions.css",
                        "ui/answerbox/answerbox.js", "ui/draftfold/draftfold.js",   # first, then a card's answer box
                        "ui/jiracomments/jiracomments.js",   # and a question's draft, a story's Jira comments
                        "ui/chat/chattext.js", "ui/chat/chatmessage.js", "ui/chat/chatbox.js", "ui/chat/chat.js",   # a chat (bin/chat/)
                        "ui/ticketchat/ticketchat.js",   # a ticket's group's chat on My PRs (bin/ticketchat/)
                        "ui/draftpreview/draftpreview.js", "ui/newticket/newticket.js",   # New ticket's preview, button and panel (bin/newticket/)
                        "ui/ticketneeded/ticketneeded.js",   # a ticket's session's ask for a ticket, under its story's row
+                       "ui/questions/questions.js",   # then Questions for others (its answer box and age: the two above)
                        "ui/ticketcard/ticketcard.js",   # then a row's card, Start's dialog
                        "ui/startdialog/startdialog.js",
                        "ui/ticketmenu/ticketmenu.js", "ui/groupcard/groupcard.js", "ui/ticketgroups/ticketgroups.js",   # and its ⋯ menu, My PRs' groups by ticket and a running one's card

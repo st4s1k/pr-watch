@@ -83,6 +83,18 @@ line stays until you press **hide**.
 
 ![A ticket is needed: its three buttons](ticket-needed.png)
 
+**Questions for others** lists, at the top of My tickets, what a ticket's session needs someone else to decide: a rule
+that contradicts another, a gap only the architect can close. Each row shows the ticket, **Blocks the build** in amber
+or **Built as the ticket says** in grey, the question, who decides and its age. Open it to see its parts: the case,
+each rule with its link, what the code does today, the choices one per line, the session's pick and what it blocks.
+**Copy** gives the short form, **Copy for Jira** all of it, with bold and links. Paste their answer in the box, as it
+is, with the **Link to where it was decided**: Send refuses an answer with no link, as a decision is cited by its link.
+The session then says what it read, under the question: *"Decided: …"*, with **Answer again**. Only a question that
+blocks stops its ticket, and only the criterion it names: the row says *"Waits for a decision · the architect"*, and
+the PR's Ready line counts it at point 5. The session asks with `pr-watch-ctl.sh question` and never writes to Jira.
+
+![Questions for others: one opened, with its copies and the answer box](questions-for-others.png)
+
 **Start** on a story, or on a To Do ticket that is no story, asks how far PR Watch goes, then starts PR Watch's own
 Claude session for it, when nobody is on it. **Build it, then I decide** plans, builds and opens the PR; its PRs wait
 for you in My PRs. **Fully automatic** is the same, and its PRs get **Auto-fix** and **Auto-push** from their first

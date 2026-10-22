@@ -3,9 +3,8 @@ question is when it is really ready, when there are no comments, no gaps, no dep
 the architect, everything is green and it satisfies everything". Seven points, in this order:
 1 the private review read this head and nothing of it is open; 2 every teammate comment is answered and read;
 3 every criterion is met (out of scope does not count); 4 nothing to wait for: no wait mark, the PR it builds on is
-merged; 5 no question open to anyone (no source yet: the wait mark of point 4 is the only one; "Questions for others"
-adds its own here); 6 every required check is green, the head is not behind main and has no conflict; 7 nothing
-waits for your call. of() reads the facts the card already has (bin/mergefacts.py) and answers for the card's first
+merged; 5 no question open to anyone (a question for others that blocks its ticket: bin/tickets/questions.py);
+6 every required check is green, the head is not behind main and has no conflict; 7 nothing waits for your call. of() reads the facts the card already has (bin/mergefacts.py) and answers for the card's first
 line, the closed row and the menu-bar panel: the words and who must act, a session by its short name, never "you"
 for what a session owns. An approval is not a point: a push dismisses it, and asking for it is the teammates' step."""
 from __future__ import annotations
@@ -107,6 +106,16 @@ def waits(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]) -> Lis
     return found
 
 
+def asks(facts: Facts) -> List[Item]:
+    """Point 5: the questions for others that block the PR's ticket ("questions": who decides each), owned by them."""
+    roles = list(dict.fromkeys(f"the {role}" for role in facts.get("questions") or []))
+    count = len(facts.get("questions") or [])
+    if not count:
+        return []
+    say = "Waits for a decision" if count == 1 else f"{count} wait for a decision"
+    return [item(5, "questions", f"{say} · {', '.join(roles)}", ", ".join(roles), False)]
+
+
 def checks(facts: Facts, who: Dict[str, Any]) -> List[Item]:
     """Point 6: a required check that fails (its session's name, else the fixer's), one that still runs (GitHub's),
     a conflict with its base branch, else a head that lacks main's commits (the rebase's owner: PR Watch while Auto-rebase is on)."""
@@ -144,14 +153,15 @@ def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stac
     """{"ready", "approval", "missing": [{"point", "kind", "say", "owner", "act"?}]} for one PR of yours;
     "act": what you do, on a point that is yours.
     facts: mergefacts.of() with "current" (the private review read this head and its title and description) and
-    "callIds" (the ids of your calls: a finding among them is yours, not the fixer's);
+    "callIds" (the ids of your calls: a finding among them is yours, not the fixer's) and "questions" (who decides each
+    question for others that blocks its ticket);
     record: its private review; main: the repo's default branch; stack: the repo's PRs of yours ("number", "branch");
     who: {"fixer", "checks": {name: who}, "conflict", "rebase", "pusher": whose push the fixes wait for}, each already short, "you" when nobody is on it."""
     if who["conflict"] == YOU and who["rebase"] != YOU and left_by_merge(facts, main, stack):
         who = dict(who, conflict=who["rebase"])            # basemerged.py's move: PR Watch's, not yours
     gaps = criteria.gaps((record or {}).get("acs") or []) if facts.get("current") else {}
     missing = (review(facts, record, gaps, who) + comments(facts, who) + criteria_gaps(facts, record, who)
-               + waits(facts, main, stack) + checks(facts, who) + calls(facts))
+               + waits(facts, main, stack) + asks(facts) + checks(facts, who) + calls(facts))
     for one in missing:
         if one["owner"] == YOU:
             one.setdefault("act", ACTS[one["kind"]])

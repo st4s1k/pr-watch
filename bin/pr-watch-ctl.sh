@@ -91,6 +91,9 @@
 #                                        starts (bin/ticketctl.py), for the ticket's row and card on My tickets
 #                   ask <KEY> "<question>"   that session asks you one question, then waits for your answer
 #                   unask <KEY> "<why>"   that session takes its open question back: it was answered elsewhere
+#                   question <KEY> --for <role> --blocks <what|none> --file <json>   a question for someone else, in
+#                                        parts, for My tickets' Questions for others (bin/tickets/questions.py)
+#                   decided <KEY> <id> "<what it read>"   that session read the answer to its question for others
 #                   repo <KEY> <repo>    you named another watched repo for it: PR Watch ends that session and
 #                                        starts one there, the ticket's notes kept (bin/tickets/repomove.py)
 #                   claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket, for the ticket board or any tool
@@ -289,7 +292,7 @@ case "$1" in
   now)         shift; "$PY" -B "$HERE/sessionnow.py" "$@" ;;
   ack|not-mine) "$PY" -B "$HERE/answers.py" "$@" ;;
   open)        "$PY" -B "$HERE/openlist.py" "$@" ;;
-  step|ask|unask|repo) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
+  step|ask|unask|repo|question|decided) "$PY" -B "$HERE/ticketctl.py" "$@" ;;
   claim-ticket|unclaim-ticket) "$PY" -B "$HERE/ticketclaim.py" "$@" ;;
   chat)        shift; "$PY" -B "$HERE/chatctl.py" "$@" ;;
   ticket-draft) shift; "$PY" -B "$HERE/ticketdraftctl.py" "$@" ;;
@@ -322,6 +325,7 @@ case "$1" in
                echo "       $me open <repo> <pr>  the PR's open findings, comments and handed changes in full, read only"
                echo "       $me step <KEY> read|plan|planned|build|test|pr | ask <KEY> \"<question>\" | unask <KEY> \"<why>\"   PR Watch's own session on a ticket"
                echo "       $me repo <KEY> <repo>   that session moves to the watched repo you named"
+               echo "       $me question <KEY> --for <role> --blocks <what|none> --file <json> | decided <KEY> <id> \"<what it read>\"   a question for others"
                echo "       $me claim-ticket <KEY> | unclaim-ticket <KEY>   you are on the ticket: PR Watch keeps off it"
                echo "       $me chat <id> <kind> \"<text>\" [options]   a chat's session shows a message (its chat only)"
                echo "       $me ticket-draft <chat> set|body|edit|needs|show   the New ticket chat's session builds its draft"

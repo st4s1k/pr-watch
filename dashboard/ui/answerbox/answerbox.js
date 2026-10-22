@@ -11,8 +11,9 @@ const answerBox = (() => {
   const grow = box => { box.style.height = "auto"; box.style.height = box.scrollHeight + "px"; };   // CSS caps it
 
   // text: what it holds at first (your answer a send gave back); why: the reason that send was refused; busy: another
-  // press waits, Send too; onSend(text): ⌘Return or Send with words in it
-  function AnswerBox({text = "", why = "", busy = false, onSend}) {
+  // press waits, Send too; onSend(text): ⌘Return or Send with words in it; hint, sendLabel: other words for the hint
+  // and Send; children: what goes between the text and its foot (a question's link: ui/questions/)
+  function AnswerBox({text = "", why = "", busy = false, onSend, hint = HINT, sendLabel = "Send", children}) {
     const box = useRef(null);
     useLayoutEffect(() => { box.current.value = text; grow(box.current); }, []);
     const send = () => { const said = box.current.value.trim(); if (said && !busy) onSend(said); };
@@ -22,8 +23,9 @@ const answerBox = (() => {
     return html`<div class="abox">
       <textarea ref=${box} aria-label="Your answer" placeholder="Your answer" maxlength=${LONGEST}
         onInput=${event => grow(event.currentTarget)} onKeyDown=${keyed}></textarea>
-      <div class="abfoot"><span class="abhint">${HINT}</span><button class="small primary" disabled=${busy}
-        onClick=${send}>Send</button></div>
+      ${children}
+      <div class="abfoot"><span class="abhint">${hint}</span><button class="small primary" disabled=${busy}
+        onClick=${send}>${sendLabel}</button></div>
     </div>${why && html`<p class="abwhy" role="alert">${why}</p>`}`;
   }
 

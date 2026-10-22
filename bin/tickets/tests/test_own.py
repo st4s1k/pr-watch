@@ -14,7 +14,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from core import files  # noqa: E402
-from tickets import finish, own, read, starts, view, work  # noqa: E402
+from tickets import finish, own, questions, read, starts, view, work  # noqa: E402
 
 NOW = datetime(2026, 10, 9, 12, 41, tzinfo=timezone.utc)
 STARTED = {"key": "ABC-8", "repo": "api", "why": "from the parent's PRs", "state": "started"}
@@ -169,6 +169,24 @@ class Words(unittest.TestCase):
         got = own.lines(state, {"ABC-11": {"pr": PR}})
         self.assertEqual(list(got), ["ABC-11"], "keyed by the ticket it works on, not its story; one with no key: none")
         self.assertEqual(got["ABC-11"]["text"], "Draft PR #201 · private review")
+
+    def test_a_blocking_question_for_others_waits_for_a_decision_in_amber(self):
+        """Questions for others (questions.py): one that blocks the ticket makes its row wait for its decider; one that
+        blocks nothing leaves the row on its step."""
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-11")})
+        work.step(state, "ABC-11", "build", NOW)
+        parts = {"title": "Refund the price, or keep the fee?", "why": "Two rules differ.", "case": "Booking 4471.",
+                 "rules": [{"name": "ADR-012", "link": "https://example.org/a", "says": "A cancel refunds."}],
+                 "today": "It refunds.", "choices": ["Refund.", "Keep."], "pick": "a", "pickWhy": "it is simpler.",
+                 "checked": "The notes."}
+        questions.ask(state, "ABC-11", "architect", "", parts, NOW)
+        self.assertTrue(own.lines(state, {})["ABC-11"]["text"].startswith("Building"), "one that blocks nothing")
+        questions.ask(state, "ABC-11", "architect", "AC 3", parts, NOW)
+        got = own.lines(state, {})["ABC-11"]
+        self.assertEqual((got["kind"], got["tone"], got["text"], got["title"]),
+                         ("asks", "you", "Waits for a decision · architect", "Refund the price, or keep the fee?"))
 
     def test_a_prompt_in_its_window_asks_you_to_approve_it_there_and_its_card_has_open_terminal(self):
         """Bug (2026-10-13): PR Watch's session on a ticket runs in auto mode, which still falls back to a prompt

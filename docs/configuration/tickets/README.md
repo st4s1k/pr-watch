@@ -23,6 +23,11 @@ that are not required or rebases that went fine.
 After its PR merges, the session finishes the delivery (**Finish in Jira**): the PR's description made true, the QA
 note in the story's one status comment. The moves in Jira are PR Watch's own: see **Jira moves** below.
 
+A question only someone else can settle, such as the architect, goes to **Questions for others** at the top of My
+tickets ([The dashboard → My tickets](../../using/README.md)), asked in parts and copied from there. Their answer goes
+back with the link to where it was decided, and the session puts the decision, with that link, in its plan, the PR's
+description and the story's status comment.
+
 Open it with ⚙, or the link `#settings/tickets`.
 
 ![Settings, Tickets](settings-tickets.png)

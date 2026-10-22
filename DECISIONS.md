@@ -3979,3 +3979,13 @@ shipped is in `CHANGELOG.md`.
   sanitized, as optional skills plugins to enable/install in PR Watch"; "I hope there is also a way to display in
   detail what it does, the algorithm of the skill"; "and a preview of the ticketboard somewhere there as well, and in
   docs".
+- **A question for someone else is kept in parts, listed at the top of My tickets, and answered with a link.** A
+  session asks with `pr-watch-ctl.sh question <KEY> --for <role> --blocks <what|none> --file <json>` (pr-fix adds
+  `--pr <repo>#<PR>`): title, why, case, each rule with its link, today, the choices, its pick and why, what it
+  checked; each sentence 25 words at most, else refused with why (`bin/tickets/questions.py`). "Questions for others"
+  shows them with Copy and Copy for Jira (rich text and plain) and the answer box with "Link to where it was decided",
+  needed: a decision is cited by its link. Only one that blocks stops its ticket: its row "Waits for a decision ·
+  <role>", My PRs' Ready point 5; one with `--blocks none` is built as the ticket says. The session never writes Jira
+  for it. `dashboard_bytes` raised by the tour's stop. Why: the maintainer, 2026-10-13: "there may be discrepancies
+  found, inconsistencies, or missed stuff, clarifications for implementation, those allow the flow to stop and need a
+  place to easily view them and copy them for people who make the architectural or design decisions to decide".

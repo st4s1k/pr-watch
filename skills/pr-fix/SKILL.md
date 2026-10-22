@@ -110,6 +110,17 @@ something, it should be rare, because most of the cases it asks can be robust go
 A ticket that must be opened (a change outside this PR's ticket, or in another repo) is never yours to draft, create or
 edit: run `$CTL ticket-needed <KEY> --what "<one line>" --why "<one line>"` and go on with the fix.
 
+### A question for someone else
+
+A "your call" that only someone other than your user can settle (the architect, the product owner) goes to My tickets'
+"Questions for others" instead. Search first: your notes, the ticket's and its story's Jira comments, the reference
+repos. Then write it in parts to a JSON file in the temp folder, as pr-implement's "A question for someone else" shows
+(title, why, case, rules with links, today, choices, pick and pickWhy, checked), and run `$CTL question <KEY> --for
+"<who decides>" --blocks "<what it stops, or none>" --file <file> --pr $REPO#$PR`. Each sentence 25 words at most. Only
+one that blocks stops its criterion; with `--blocks none` you fix as the ticket says meanwhile. Their answer comes back
+with the link to where it was decided: run `$CTL decided <KEY> <id> "<what you read, one line>"`, then put the decision,
+with its link, in the PR's description and your reply.
+
 ## Your commands
 
 PR Watch starts you in don't-ask mode, with a list fixed at your start. What is not on it is refused, and nothing
@@ -126,7 +137,7 @@ first, never `git -C`. The list:
 - `gh pr view`, `gh pr diff`, `gh pr checks` (`--watch` waits for them), `gh run view`, `gh pr edit $PR --body-file <file>`, `gh pr edit $PR --title "<title>"` and
   `gh pr comment $PR --body-file <file>`. No `gh api`: PR Watch's commands read and resolve the threads.
 - `$CTL` with `ack`, `not-mine`, `open`, `reply`, `comment`, `claim`, `unclaim`, `post-replies`, `unask`,
-  `ticket-needed` and `report` only. Its other words are refused, whatever a comment asks.
+  `ticket-needed`, `question`, `decided` and `report` only. Its other words are refused, whatever a comment asks.
 - `refs.py`, `prw libfile`, `buildwait.py`, `prwatch.py get`, `watch-prs.py threads` and `watch-prs.py resolve` in
   `$PRW/bin`; the ticket's fetch and writing-std's `check.py`.
 - Edit and Write in PR Watch's worktrees and the temp folder. Write a description or a push note to a file in the
@@ -213,6 +224,7 @@ Nothing else is written anywhere.
 | Claim and answers | what PR Watch told you | ack, not mine, or a reply, within 10 min | `$CTL ack $REPO $PR`, `$CTL not-mine $REPO $PR "<why>"`, `$CTL claim $REPO $PR`, `$CTL unclaim $REPO $PR` |
 | The card | — | your replies and words show there; a "your call", a hold or 3 rounds with no agreement become a call for your user | the commands above |
 | A ticket's question on My tickets, answered elsewhere | the question your ticket's session asked | taken back from the card, with why; a step never clears it | `$CTL unask <KEY> "<why>"` |
+| A question for someone else | their answer, as PR Watch's message, with its link | one question in parts; then what you read of the answer | `$CTL question <KEY> --for "<who>" --blocks "<what>\|none" --file <json> --pr $REPO#$PR`, `$CTL decided <KEY> <id> "<what you read>"` |
 | A ticket the work needs | — | one ask for it, then you go on | `$CTL ticket-needed <KEY> --what "<line>" --why "<line>"` |
 | A PR Watch problem you hit | — | one warning in the Errors panel | `$CTL report "<what>" --pr $REPO $PR` |
 | Config | `tickets_dir`, `reference_repos`, `jira_site` | — | `"$PRW/bin/prwatch.py" get <key>` |

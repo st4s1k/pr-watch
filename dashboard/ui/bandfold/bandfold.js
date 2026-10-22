@@ -4,7 +4,8 @@
 // 2026-10-12: "carret lgtm"), the band's name and count, Fold on the right; folded,
 // only the heading stays, with "· nothing needs you" where that is true and Show <n>. Each band stays as you left it,
 // also across reloads (kept in the browser, as the tab). Your turn and Ready keep two lines per PR; Author's turn,
-// Reviewing now, Quiet and Not reviewed show one line per PR (prRow.line) past MANY PRs or when the bands' column is
+// Reviewing now, Queued (the app's move, in the review queue's order), Quiet and Not reviewed show one line per PR
+// (prRow.line) past MANY PRs or when the bands' column is
 // narrower than NARROW px (a phone, a window under about 650 px, or one under about 1050 px with the side column). A
 // click on a line, its caret before its title, off its "#97 ↗", opens its card in place; a click anywhere on that
 // card's row, its title too, off its links and buttons, makes it a line again, and so does Escape, the last opened
@@ -23,6 +24,7 @@ const bandFold = (() => {
     me: {title: "Your turn", cls: "me", always: true, shut: false, oneLine: false, row: "card", empty: "☀︎ Nothing needs you right now", said: ""},
     ready: {title: "Ready for your approval", cls: "ready", shut: false, oneLine: false, row: "card", said: ""},
     reviewing: {title: "Reviewing now", cls: "reviewing", shut: false, oneLine: true, row: "card", said: ""},   // one may wait for your answer
+    queued: {title: "Queued", cls: "queued", shut: false, oneLine: true, row: "card", said: CALM},   // the app moves it on: who moves it on decides the band
     author: {title: "Author's turn", cls: "author", shut: false, oneLine: true, row: "card", said: CALM},
     done: {title: "Quiet", cls: "quiet", shut: true, oneLine: true, row: "quiet", said: CALM},
     skipped: {title: "Not reviewed", cls: "quiet skipped", shut: true, oneLine: true, row: "card", said: "a rule in ⚙ Settings leaves them out"},

@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Queued is its own band
+- **Added** A **Queued** band after Reviewing now. It lists every PR of a teammate that waits in the review queue, in
+  queue order, with its place. Your turn keeps only what you must move on.
+- **Changed** A Comments-only review that leaves nothing open now puts its PR in Quiet, not Author's turn. The card
+  says *Reviewed · comments only · nothing open*.
+
 ## v1.241.6 · 2026-10-22
 
 ### The PR table has the moves a check really sees

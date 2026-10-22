@@ -11,7 +11,7 @@
 // link sits inside a button. The page's esc.
 const prRow = (() => {
   // a band's mark, by the PR's turn; the author's turn is red only while the author has something to fix
-  const MARKS = {me: () => "you", ready: () => "you", reviewing: () => "run", author: fix => fix ? "fix" : "idle",
+  const MARKS = {me: () => "you", ready: () => "you", reviewing: () => "run", queued: () => "idle", author: fix => fix ? "fix" : "idle",
     done: () => "idle", skipped: () => "idle"};
   const mark = (turn, fix) => (MARKS[turn] || MARKS.done)(fix);
 

@@ -324,6 +324,13 @@ class ApproveAgain(unittest.TestCase):
         self.assertIsNone(self.card({"head": self.HEAD, "at": stamp(5), "ready": True})["approvalDropped"],
                           "nothing outstanding: Approve, not Approve again")
 
+    def test_a_clean_comments_only_pass_at_this_head_marks_the_card(self):
+        mark = {"head": self.HEAD, "at": stamp(5), "clean": True}
+        self.assertEqual(self.card(mark, level="comments")["commentsClean"], mark["at"])
+        self.assertIsNone(self.card(mark, level="comments", head="2151111")["commentsClean"], "a new push")
+        self.assertIsNone(self.card(mark)["commentsClean"], "a Full review's clean pass stays Ready")
+        self.assertIsNone(self.card(dict(mark, clean=False), level="comments")["commentsClean"], "something is open")
+
 
 class WhatTheReviewDid(unittest.TestCase):
     """The lock shows what the review did, per step, for the author: "done, 14 actions" and a folded table under the
@@ -810,6 +817,35 @@ class Turns(unittest.TestCase):
         self.assertEqual(server.turn_of(self.pr(reviewDecision="APPROVED", mergeable="CONFLICTING")), "author")
         self.assertEqual(server.turn_of(self.pr(staleMain={"state": "red"})), "author")
         self.assertEqual(server.turn_of(self.pr()), "author")
+
+    def test_a_pr_in_the_review_queue_is_queued_from_any_band(self):
+        """The maintainer, 2026-10-22: Queued is its own band, apart from Your turn."""
+        queued = {"why": "auto", "place": 1}
+        for name, more in (("new", {"waitingForReview": "new PR by x: t"}),
+                           ("ready", {"readyAt": stamp(5), "level": "full"}),
+                           ("approved", {"reviewDecision": "APPROVED"}),
+                           ("changes requested", {"changesRequested": True})):
+            with self.subTest(name):
+                self.assertEqual(server.turn_of(self.pr(queued=queued, **more)), "queued")
+        self.assertEqual(server.turn_of(self.pr(queued=queued, liveLock=True)), "reviewing")
+        self.assertEqual(server.turn_of(self.pr(queued=queued, draft=True)), "done")
+        self.assertEqual(server.turn_of(self.pr(queued=queued, level="none")), "skipped")
+        news = self.pr(queued=queued, waitingForReview="new PR by x: t", authorName="X")
+        self.assertEqual(server.reason_of(news, "queued"), "New PR by X")
+        self.assertEqual(server.reason_of(self.pr(queued=queued, changesRequested=True, changesBy=["lena"]), "queued"),
+                         "Author must fix: changes requested by lena")
+
+    def test_a_comments_only_pass_with_nothing_open_is_quiet(self):
+        clean = self.pr(commentsClean=stamp(5))
+        self.assertEqual(server.turn_of(clean), "done")
+        self.assertEqual(server.reason_of(clean, "done"), "Reviewed · comments only · nothing open")
+        for name, more in (("open comment", {"myOpenThreads": 1}), ("red ci", {"ci": {"state": "red"}}),
+                           ("conflict", {"mergeable": "CONFLICTING"})):
+            with self.subTest(name):
+                self.assertEqual(server.turn_of(dict(clean, **more)), "author")
+        self.assertEqual(server.turn_of(self.pr()), "author")
+        self.assertEqual(server.reason_of(self.pr(), "author"), "Nothing new since your last look")
+        self.assertEqual(server.reason_of(self.pr(commentsClean=stamp(5), reviewDecision="APPROVED"), "done"), "Approved")
 
     def test_approved_by_someone_else_with_your_comment_open_is_the_authors_turn(self):
         """Seen: a PR another reviewer approved sat in Quiet while your comment on it was still open."""

@@ -41,7 +41,7 @@
 #                   queue-order <repo> <pr> [<repo> <pr> ...] | reset   your own order of the review queue (the
 #                                        dashboard's drag); reset: back to the automatic order
 #                   mac-waits [--json]                   the sessions that wait for the Mac now, one line each
-#                                        (bin/macwait.py: "API-4817 waits for the Mac since 13:17 (pid 75681)"); none: nothing
+#                                        (bin/macwait.py: "ABC-123 waits for the Mac since 13:17 (pid 75681)"); none: nothing
 #                   errors [--all] [--json]              the open errors (bin/errorsctl.py: neither acknowledged nor
 #                                        working again; --all: every one), newest first; --json: one list for a script
 #                   errors-ack <id>... | --all           acknowledges those (--all: every one not acknowledged yet),

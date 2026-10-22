@@ -105,7 +105,7 @@ const chatPart = (() => {
     msg(1, "01:48", "session", "plan", "1. Partitions older than 90 days are dropped\n2. A locked partition is tried again, 10 tries", {label: "Plan ready · 2 criteria"}),
     msg(2, "01:52", "you", "say", "Which table holds the partitions?"),
     msg(3, "01:52", "session", "say", "`stock_retention_partition`, one per day. The job drops the oldest after a lock try:\n- 50 ms per try, 10 tries\n- then it skips that day and logs it **once**",
-      {sources: [{label: "RetentionJob.java:88", link: ""}, {label: "API-4816", link: "https://example.test/API-4816"}]}),
+      {sources: [{label: "RetentionJob:88", link: ""}, {label: "ABC-4816", link: "https://example.test/ABC-4816"}]}),
     msg(4, "01:53", "you", "say", "> 50 ms per try, 10 tries\nMake it 20 tries, the night job has time."),
     msg(5, "01:53", "session", "changed", "Changed plan criterion 2", {old: "10 tries", new: "20 tries", undo: "t1"}),
     msg(6, "01:55", "session", "ask", "Keep 90 days from the order or from its delivery?\n\nThe ticket says \"90 days\". The parent says delivery."),
@@ -114,7 +114,7 @@ const chatPart = (() => {
   return Object.assign(part("chat", {draw, frame: "chat-frame", states: {
     "empty": data([]),
     "thread": data(thread, {seen: 5}),
-    "working": data([...thread.slice(0, 4), msg(7, "01:56", "session", "working", "Reading the ticket")], {live: "Reading StockRepository.java · 12 s"}),
+    "working": data([...thread.slice(0, 4), msg(7, "01:56", "session", "working", "Reading the ticket")], {live: "Reading StockRepository · 12 s"}),
     "a long answer": data([msg(1, "01:50", "session", "say", long)]),
     "waits for usage": data([msg(1, "01:50", "app", "status", "Waits: week budget · Tue 23:30")]),
     "not sent": data([msg(1, "01:50", "you", "say", "Are you there?", {sent: false}), msg(2, "01:50", "app", "status", "Not sent: its session is gone.", {action: "start-and-send"})]),

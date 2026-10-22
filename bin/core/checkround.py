@@ -5,9 +5,11 @@ or Jira goes again at the next check, never on a timer of its own."""
 from __future__ import annotations
 
 import os
+import sys
 from datetime import datetime
 
-from core import clock, files
+sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
+from core import clock, files  # noqa: E402
 
 LAST = ".pr-watchd.last"                               # when the last check started: a stamp (clock.STAMP)
 

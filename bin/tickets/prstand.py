@@ -3,7 +3,7 @@ a review"; "3 PRs merged" once none is open. A story has no PR of its own: its s
 story) and the open ones the check found (who.facts()). The wait is the first open PR's, from a reader the caller
 gives (the My PRs card's, bin/myprs/ready.py); none given, the row says the counts only.
 
-Why: on 2026-10-20 API-4664's row said "Building · opening the PR" while #107 and #108 were merged and #109 to #111
+Why: on 2026-10-20 a story's row said "Building · opening the PR" while #107 and #108 were merged and #109 to #111
 waited for a review."""
 from __future__ import annotations
 

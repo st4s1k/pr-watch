@@ -3581,6 +3581,10 @@ shipped is in `CHANGELOG.md`.
   you open yourself (Start in my session) is not PR Watch's: your own settings apply.
   Why: 2026-10-15, a service repo's PR #107 was opened with "🤖 Generated with Claude Code" as its last line. The maintainer:
   "this is unacceptable".
+- **A session PR Watch starts shows no suggested prompt.** Its `--settings` holds `promptSuggestionEnabled: false`
+  (core/claudesettings.py). Your own sessions keep your setting.
+  Why: a faint suggested prompt, such as "check CI on team-repo 120" in #120's fix session, reads as a line someone
+  typed or an order. The maintainer, 2026-10-22: "yes turn off suggested prompts in pr watch sessions".
 - **A session PR Watch starts on an Enterprise repo has `GH_HOST` set to that repo's host; one on github.com has none.**
   Every bare `gh api repos/…` of a skill then reaches the PR's own host (core/sessionenv.py `pairs()`).
   Why: 2026-10-15, a pass's reply on an Enterprise PR failed with 404: gh went to github.com, its default.

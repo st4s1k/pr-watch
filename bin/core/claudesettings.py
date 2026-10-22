@@ -11,5 +11,6 @@ ATTRIBUTION_OFF: Dict[str, Any] = {"commit": "", "pr": "", "sessionUrl": False}
 
 
 def dumps(hooks: Dict[str, Any]) -> str:
-    """The --settings JSON of a launch: its `hooks` (Claude Code's hooks setting) and the attribution off."""
-    return json.dumps({"hooks": hooks, "attribution": ATTRIBUTION_OFF})
+    """The --settings JSON of a launch: its `hooks` (Claude Code's hooks setting), the attribution off and no
+    suggested prompt."""
+    return json.dumps({"hooks": hooks, "attribution": ATTRIBUTION_OFF, "promptSuggestionEnabled": False})

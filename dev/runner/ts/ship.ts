@@ -12,6 +12,7 @@ import { docsCheck, type DocsWorld } from './docs.ts'
 import { holdWhile } from './macwait.ts'
 import { shown } from './names.ts'
 import { park, type ParkWorld } from './park.ts'
+import { CUT_WAIT } from './toolsland.ts'
 import { pushAndRelease, type PushWorld } from './push.ts'
 import type { SessionEnd, SessionOpts } from './session.ts'
 import { syntaxCheck, type CheckWorld } from './syntax.ts'
@@ -79,7 +80,7 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
     }
     let end = await mend(tried === false)           // false: the first fix did not make it pass
     let last = tried === false || /opus/i.test(end.model)
-    if (!last && !end.limited && !end.offline && !end.result.startsWith('READY')) {
+    if (!last && !end.limited && !end.offline && !end.credit && !end.result.startsWith('READY')) {
       w.say('  the fix session did not finish: one more, on Opus, high')
       end = await mend(true)
       last = true
@@ -89,9 +90,10 @@ export async function ship(w: ShipWorld, sha: string, title = ''): Promise<Shipp
       sha = end.result.split(/\s+/)[1] || sha
       continue
     }
-    if (end.limited) {
-      w.say(`  the usage limit stopped the fix session: the check ${end.limitWait.again}`)
-      w.sleep(end.limitWait.seconds)
+    if (end.limited || end.credit) {
+      w.say(end.limited ? `  the usage limit stopped the fix session: the check ${end.limitWait.again}`
+        : '  the fix session was cut off (the API credit): the check again in 30 min')
+      w.sleep(end.limited ? end.limitWait.seconds : CUT_WAIT)
       fixed.delete(wrong.check)                     // it gets a fix session of its own again
       continue
     }

@@ -18,7 +18,7 @@ function kit({ size = 'M', ends = [], plan = 'THE PLAN', fresh = [] } = {}) {
   w.session = async (task, label, opts = {}) => {
     w.calls.push({ task, label, opts: { ...opts, plans: [...(opts.plans ?? [])], before: [...(opts.before ?? [])] } })
     const n = w.calls.length
-    return { result: '', answer: `/t/sessions/${n}-${label}.txt`, limited: false, offline: false, limitWait: NO_RESET,
+    return { result: '', answer: `/t/sessions/${n}-${label}.txt`, limited: false, offline: false, credit: false, limitWait: NO_RESET,
       model: label === 'plan' ? 'opus' : 'sonnet', ...ends.shift() }
   }
   w.run = {
@@ -73,11 +73,11 @@ test('no plan came (FAILED, or an empty file): the build goes on without one, sa
 })
 
 test('a plan session stopped by the limit or the network: no build, its end back', async () => {
-  for (const made of [{ limited: true }, { offline: true }]) {
+  for (const made of [{ limited: true }, { offline: true }, { credit: true }]) {
     const w = kit({ ends: [made] })
     const end = await planAndBuild(w, w.run)
     assert.deepEqual(labels(w), ['plan'])
-    assert.equal(end.limited || end.offline, true)
+    assert.equal(end.limited || end.offline || end.credit, true)
   }
 })
 
@@ -148,4 +148,12 @@ test('the plan note: the plan and how a lane says a plan is wrong; the words aft
   assert.equal(wrongPlan('FAILED x · plan wrong: no such file  '), 'no such file')
   assert.equal(wrongPlan('PARKED plan wrong: a test cannot fail'), 'a test cannot fail')
   assert.equal(wrongPlan('FAILED x · tests red'), '')
+})
+
+test('a build that ends on the API credit: no Opus retry, no fresh folder; its end goes back to the lane', async () => {
+  const w = kit({ size: 'S', ends: [{ result: '', credit: true, model: 'sonnet' }] })
+  const end = await planAndBuild(w, w.run)
+  assert.deepEqual(labels(w), ['build'])
+  assert.equal(end.credit, true)
+  assert.deepEqual(w.steps, ['fresh true', 'building'])
 })

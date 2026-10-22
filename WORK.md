@@ -28,7 +28,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 ## In progress
 
 Next: My tickets is calmer, part 2: the Comments spoiler and thread for the story and each subtask
-Next bug: A finished ticket's row says done, never "Its session ended" with Resume.
+Next bug: A second fix staged against the same head gets its own push word.
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
 `local.pr-watch` (renamed 2026-09-28 from a name left from its first days); the app installs releases by itself.
@@ -42,15 +42,6 @@ Next bug: A finished ticket's row says done, never "Its session ended" with Resu
 
 Worked by the bug runner (tmux pr-watch-bugs) beside the Queue's runner: the tests job's failures and the maintainer's bug
 reports. Order: size ascending; a new item goes after the ones of its size.
-
-1. **A finished ticket's row says done, never "Its session ended" with Resume.** *(S · bug)*
-   Seen 2026-10-22 on My tickets, API-4950 (team-repo #120 merged 13:36Z; step finishing → done 13:34:59Z; Jira moved to Ready to Test). The row showed an amber dot, "Its session ended", Resume, and under it "Moved to Ready to Test". The maintainer: "I don't understand this resume button and the amber its session ended". PR Watch ended that session on purpose at 15:00:56Z ("PR #120 merged: PR Watch's session on it ended", actions.log), because the work was done. Resume there is a puzzle (memory calm-cards).
-   Cause: bin/tickets/situation.py:16, RULES puts "ended" (record state == "ended") before "done" (:25, the work step "done"), so any ended record wins over a finished delivery. The row (own.py WORDS["ended"]: amber "you", Resume) and the card (card.py:68 "Yours to resume.") both follow it.
-   Fix: "done" wins over the start rules: move ("done", …) above ("starting", …) in RULES, and say why in the module docstring. The row then shows own.delivered() ("Ready to Test in Jira", no tone, no button) and the card "The delivery is done." "Its session ended" with Resume stays only for a session that stopped before its step reached done (finishing included: the session still has the delivery to finish).
-   Tests first, each seen failing: bin/tickets/tests/test_own.py, beside the "Its session ended" case (~53): said(dict(STARTED, state="ended", error="PR #120 merged"), "done") with work's jira {"status": "Ready to Test", "category": "indeterminate"} gives kind "waits", tone "", "Ready to Test in Jira", no button; the same record at step "finishing" still gives "Its session ended" with Resume. bin/tickets/tests/test_card.py (~69): the ended record at step "done" says "The delivery is done.", owner line not "Yours to resume.".
-   Words: no new words (the done row and card words exist), so no docs page or TOUR stop changes; docs/using/README.md:103 ("one whose session ended has Resume") stays true.
-   Fits with: "My tickets is calmer: one click opens one card, the story's…" (being built; dev/specs/ticket-redesign.md rows "ended" ~81 and "done" ~96) keys its owner lines by situation.of(): this fix changes only which name wins, so its "done" line "Nothing for you now: the delivery is done." shows here too. Whichever builds second keeps both.
-   Queued: 2026-10-22 22:34
 
 ## Queue (in order)
 

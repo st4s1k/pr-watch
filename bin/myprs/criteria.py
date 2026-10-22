@@ -158,6 +158,13 @@ def gaps(rows: List[Row]) -> Dict[str, str]:
     return {item["ac"]: item["verdict"] for item in rows if item.get("verdict") in GAPS}
 
 
+def set_verdict(rows: List[Row], ac: Any, verdict: str) -> None:
+    """Sets the verdict of the row for criterion ac (set in place); no such row: nothing."""
+    for item in rows:
+        if item.get("ac") == label(ac):
+            item["verdict"] = verdict
+
+
 def about_code(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """The findings about the code: one about the PR's title or description ("where") never stands for a criterion."""
     return [item for item in findings if not item.get("where")]

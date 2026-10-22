@@ -99,8 +99,7 @@ const tourSettingsChapter = (() => {
       ["#permField", "Permission rules.", "They let Claude in auto mode change PR Watch's switches for you."]]),
     ...section("phone", "Phone.", "Your PRs and their buttons on your phone, on the same Wi-Fi.", [
       ["#phoneField", "Open on your phone.", "On, your phone opens this page on the same Wi-Fi. Nothing goes online."]]),
-    ...section("advanced", "Advanced.", "The state folder, the watcher's name and the update branch. You rarely need these.", [
-      [field("state_dir"), "State folder.", "Where PR Watch keeps its logs and review state. A new one starts empty."],
+    ...section("advanced", "Advanced.", "The watcher's name and the update branch. You rarely need these.", [
       [field("label"), "LaunchAgent name.", "The watcher's name in macOS. Change it only to run a second copy."],
       [field("update_branch"), "Update from branch.", "The branch releases come from. Empty: the branch this copy tracks."]]),
     {settings: "search", at: "#cfgSearch", title: "Search.", text: "Type to find a setting by its name or its help. Escape clears it."},

@@ -1,6 +1,6 @@
 """A background session's environment, as tmux new-session's -e pairs: its tmux name (PR_WATCH_BACKGROUND: its hook and
-pr-watch's scripts know the session by it), the config, its PATH, no __pycache__ written into the app, and gh opening no
-page in your browser (NO_PAGE: bin/ghbrowser.py says why). Used by each review and pass: bin/background.py (a start, a
+pr-watch's scripts know the session by it), the config (only when it is not ~/.pr-watch: core/home.py), its PATH,
+no __pycache__ written into the app, and gh opening no page in your browser (NO_PAGE: bin/ghbrowser.py says why). Used by each review and pass: bin/background.py (a start, a
 reopened session) and bin/threadreview.py (a new session that answers yours). outside(): the environment of a process
 a session spawns (`pr-watch-ctl.sh repo` starts a ticket's session), without that session's marks."""
 from __future__ import annotations
@@ -20,11 +20,12 @@ MARKS = ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "AI_AGENT", "CLAUDE_CODE_C
          "PR_WATCH_BACKGROUND")
 
 
-def pairs(name: str, path: str, config_file: str, host: Optional[str] = None) -> List[str]:
+def pairs(name: str, path: str, config_file: Optional[str], host: Optional[str] = None) -> List[str]:
     """The -e pairs of the session `name` with the PATH `path` (bin/background.py's pane_path()) and the config
-    `config_file` (the settings' config_path()). `host`: its repo's GitHub host; an Enterprise one is GH_HOST, so
-    every bare `gh api repos/…` of the session goes there, not to github.com (gh's default)."""
-    values = [f"PR_WATCH_BACKGROUND={name}", f"PR_WATCH_CONFIG={config_file}", f"PATH={path}", NO_BYTECODE, NO_PAGE]
+    `config_file` (home.explicit(): None for ~/.pr-watch, which a session finds by itself). `host`: its repo's GitHub
+    host; an Enterprise one is GH_HOST, so every bare `gh api repos/…` of the session goes there, not to github.com (gh's default)."""
+    values = [f"PR_WATCH_BACKGROUND={name}", *([f"PR_WATCH_CONFIG={config_file}"] if config_file else []),
+              f"PATH={path}", NO_BYTECODE, NO_PAGE]
     if host and host != DEFAULT_HOST:
         values.append(f"GH_HOST={host}")
     return [part for value in values for part in ("-e", value)]

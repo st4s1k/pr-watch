@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Shared config and helpers for every pr-watch script.
 
-The config file is $PR_WATCH_CONFIG, or config.json next to this repo's bin/ folder. In the desktop app (this
-folder is PR Watch.app/Contents/Resources/pr-watch) it is ~/Library/Application Support/PR Watch/config.json, and
-the state folder is by default the state/ folder next to it: the app itself is swapped whole by an update.
+The config file is ~/.pr-watch/config.json and the state folder is ~/.pr-watch, for the app and a checkout alike;
+$PR_WATCH_CONFIG only overrides it (its file, and its folder as the state). core/home.py names them.
 
 As a command (used by the shell scripts):
     prwatch.py config-path               the config file this copy reads (also before it exists)
+    prwatch.py plist-env                 the LaunchAgent's PR_WATCH_CONFIG entry (XML), empty for ~/.pr-watch
+    prwatch.py paths                     the config file, then the state folder, one per line (also before they exist)
     prwatch.py get <key>                 print a top-level value (paths expanded; a list of plain values
                                          prints one per line; repo_dir = this repo)
     prwatch.py services                  the repo part of every watched repo (owner/<this>), one per line
@@ -101,7 +102,8 @@ from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_tex
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
                          gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach, remote_address)
 from core.host import Host  # noqa: E402
-from core.installed import APP, APP_PART, APP_SUPPORT, REPO_DIR, app_of  # noqa: E402,F401
+from core import home  # noqa: E402
+from core.installed import APP, APP_PART, REPO_DIR, app_of  # noqa: E402,F401
 from core.watcherjob import agents_dir, job_of  # noqa: E402,F401
 from core.log import SETTINGS_LOG, log_action, one_line, short_line  # noqa: E402,F401
 from core.reviewbody import (FINISHED_HEAD, GUARD_ASK, LOCK_HEAD, is_finished_lock, is_guard_ask,  # noqa: E402,F401
@@ -1614,7 +1616,7 @@ def render_plist(config, repo_dir=REPO_DIR):
         "__LABEL__": config["label"], "__REPO_DIR__": repo_dir, "__INTERVAL__": str(TICK if every else UPDATE_TICK),
         "__RUN_AT_LOAD__": "true" if every else "false",
         "__PATH__": f"{os.path.dirname(gh_found)}:/usr/bin:/bin:/usr/sbin:/sbin", "__HOME__": os.path.expanduser("~"),
-        "__USER__": os.environ.get("USER") or os.getlogin(), "__CONFIG__": config_path(),
+        "__USER__": os.environ.get("USER") or os.getlogin(), "__CONFIG_ENV__": home.plist_env(),
         "__STATE_DIR__": config["state_dir"],
     }
     with open(os.path.join(repo_dir, "launchd", "pr-watch.plist.template")) as template:
@@ -1695,6 +1697,13 @@ def main():
     action = sys.argv[1]
     if action == "config-path":                        # also before the config exists (install.sh, build-app.sh)
         print(config_path())
+        return
+    if action == "plist-env":                          # install.sh puts it into the LaunchAgent it writes
+        print(home.plist_env())
+        return
+    if action == "paths":                              # the dev side asks the app, never a file
+        print(home.config_path())
+        print(home.state_dir())
         return
     if action == "report":                             # never fails the script that reports
         hint, detail = (sys.argv[5:6] or [None])[0], None

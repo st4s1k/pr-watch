@@ -111,6 +111,11 @@ class SessionEnv(unittest.TestCase):
                                   "PATH=/bin:/usr/bin", sessionenv.NO_BYTECODE, sessionenv.NO_PAGE])
         self.assertEqual(sessionenv.NO_PAGE, "GH_BROWSER=true")
 
+    def test_no_config_pair_unless_the_install_got_an_override(self):
+        """~/.pr-watch is the default of every copy: a session finds it without being told (core/home.py)."""
+        values = sessionenv.pairs("pr-watch-api-7", "/bin", None)[1::2]
+        self.assertEqual(values, ["PR_WATCH_BACKGROUND=pr-watch-api-7", "PATH=/bin", sessionenv.NO_BYTECODE, sessionenv.NO_PAGE])
+
     def test_a_repo_on_an_enterprise_host_gives_its_session_that_host_for_every_gh_call(self):
         """A pass's bare `gh api repos/…` went to github.com and a reply on an Enterprise PR failed with 404."""
         enterprise = sessionenv.pairs("pr-watch-api-7", "/bin", "/c/config.json", "github.example.com")[1::2]

@@ -109,12 +109,15 @@
 #                   ticket-needed <KEY> --what "<one line>" --why "<one line>"
 #                                        a ticket's session says a ticket is needed (bin/ticketneededctl.py): it shows
 #                                        on My tickets and the session goes on; it never drafts or writes a ticket
+#                   paths                the config file, then the state folder, one per line (~/.pr-watch, or where
+#                                        $PR_WATCH_CONFIG points), also before they exist (bin/core/home.py)
 # PR_WATCH_LAUNCHCTL replaces launchctl (the tests use a fake one).
 HERE=$(cd "$(dirname "$0")" && pwd)
 PY=/usr/bin/python3
 export PATH="$(dirname "$(command -v gh 2>/dev/null || echo /opt/homebrew/bin/gh)"):/usr/bin:/bin:/usr/sbin:/sbin:$PATH"
 LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 export PR_WATCH_BY=${PR_WATCH_BY:-pr-watch-ctl}           # settings.log says who changed a setting
+[ "${1:-}" != paths ] || exec "$PY" "$HERE/prwatch.py" paths     # before the config is read: it is asked also without one
 cfg() { "$PY" "$HERE/prwatch.py" get "$1"; }
 LABEL=$(cfg label) || exit 1
 STATE=$(cfg state_dir)
@@ -306,6 +309,7 @@ case "$1" in
                echo "usage: $me status | run | events | log | notify-test"
                echo "       $me shutdown | power-on    off: no checks, reviews or updates, also after a restart"
                echo "       $me notify-on | notify-off"
+               echo "       $me paths   the config file and the state folder, one per line"
                echo "       $me auto-review-on [repo] | auto-review-off [repo] | auto-review-hours <from> <to>|on|off"
                echo "       $me switches <repo> <pr> [--json]   that PR's switches, read only (Auto-fix, Auto-push, Auto-merge, ...)"
                echo "       $me review-stop <repo> <pr>    ends a background review session (or closes its window)"

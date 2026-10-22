@@ -48,7 +48,8 @@ LAUNCHCTL=${PR_WATCH_LAUNCHCTL:-launchctl}
 say()  { echo "• $*"; }
 run()  { if [ $DRY = 1 ]; then echo "  would run: $*"; else "$@"; fi; }
 fail() { echo "✗ $*" >&2; exit 1; }
-export PR_WATCH_CONFIG=${PR_WATCH_CONFIG:-$("$PY" "$REPO_DIR/bin/prwatch.py" config-path)}
+CONFIG=$("$PY" "$REPO_DIR/bin/prwatch.py" config-path)     # ~/.pr-watch/config.json, or the file $PR_WATCH_CONFIG names
+CONFIG_ENV=$("$PY" "$REPO_DIR/bin/prwatch.py" plist-env)   # the LaunchAgent names the config only when it is not ~/.pr-watch
 IN_APP=0; case "$REPO_DIR" in *.app/Contents/Resources/pr-watch) IN_APP=1; APP=0 ;; esac   # inside the app: none to build
 setup_py() { "$PY" "$REPO_DIR/bin/setup.py" "$@"; }
 
@@ -74,9 +75,9 @@ done
 export PATH="$(dirname "$GH"):$PATH"
 
 # 2. Config: the first run asks three questions (in a terminal), or points to the wizard.
-if [ ! -f "$PR_WATCH_CONFIG" ]; then
+if [ ! -f "$CONFIG" ]; then
   if [ $DRY = 1 ]; then
-    say "no config yet: a real run asks for the GitHub host, your login and your repos, then writes $PR_WATCH_CONFIG"
+    say "no config yet: a real run asks for the GitHub host, your login and your repos, then writes $CONFIG"
     echo; echo "Dry run: nothing was changed."; exit 0
   elif [ -t 0 ] && [ -z "${PR_WATCH_NONINTERACTIVE:-}" ]; then
     setup_py init || fail "no config written"
@@ -86,10 +87,10 @@ if [ ! -f "$PR_WATCH_CONFIG" ]; then
 fi
 cfg() { "$PY" "$REPO_DIR/bin/prwatch.py" get "$1"; }
 TITLE=$(cfg title); LABEL=$(cfg label); STATE=$(cfg state_dir); INTERVAL=$(cfg check_interval); ME=$(cfg me)
-[ -n "$ME" ] || fail "set \"me\" in $PR_WATCH_CONFIG to your GitHub login"
+[ -n "$ME" ] || fail "set \"me\" in $CONFIG to your GitHub login"
 setup_py examples || fail "fix the example values first"
 if [ "$INTERVAL" = 0 ]; then EVERY="manual: checks only when you press Check now"; else EVERY="${INTERVAL}s between checks"; fi
-say "config: $PR_WATCH_CONFIG ($TITLE, label $LABEL, $EVERY)"
+say "config: $CONFIG ($TITLE, label $LABEL, $EVERY)"
 
 # --jira and --rules work on their own: they do not install anything
 if [ $JIRA = 1 ]; then setup_py jira; exit $?; fi
@@ -145,7 +146,7 @@ else SCHEDULE="s|__INTERVAL__|10|g"; RUN_AT_LOAD=true; fi
 render_plist() {
   sed -e "s|__LABEL__|$LABEL|g" -e "s|__REPO_DIR__|$REPO_DIR|g" -e "$SCHEDULE" -e "s|__RUN_AT_LOAD__|$RUN_AT_LOAD|g" \
       -e "s|__PATH__|$PATH_FOR_AGENT|g" -e "s|__HOME__|$HOME|g" -e "s|__USER__|$USER|g" \
-      -e "s|__CONFIG__|$PR_WATCH_CONFIG|g" -e "s|__STATE_DIR__|$STATE|g" \
+      -e "s|__CONFIG_ENV__|${CONFIG_ENV//&/\\&}|g" -e "s|__STATE_DIR__|$STATE|g" \
       "$REPO_DIR/launchd/pr-watch.plist.template"
 }
 ELSEWHERE=$("$PY" "$REPO_DIR/bin/prwatch.py" watcher-elsewhere)   # installed from another copy (checkout or app)

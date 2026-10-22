@@ -32,6 +32,13 @@ from errors import model, records  # noqa: E402
 DOWN = "api block failed: gh api repos/acme/api/pulls/{pr}/reviews?per_page=100: error connecting to api.github.com"
 
 
+def config_in(test, state):
+    """The config of `test` is state/config.json: the state folder is the config's own folder (core/home.py)."""
+    patch = mock.patch.dict(os.environ, {"PR_WATCH_CONFIG": os.path.join(state, "config.json")})
+    patch.start()
+    test.addCleanup(patch.stop)
+
+
 def at(minute):
     return f"2026-09-26T{10 + minute // 60:02d}:{minute % 60:02d}:00Z"
 
@@ -194,9 +201,9 @@ class ErrorLog(unittest.TestCase):
         self.assertEqual([r["message"] for r in self.records()], ["caf\ufffd", "after them"], "the others are gone")
 
     def test_the_command_lists_the_open_ones_newest_first(self):
+        config_in(self, self.state)
         with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
-            json.dump({"me": "octo", "state_dir": self.state, "repos": []}, out)
-        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
+            json.dump({"me": "octo", "repos": []}, out)
         self.report("older", 0, fix_hint="Wait.")
         self.report("newer", 1, severity="critical", link="https://example.com/x")
         prwatch.acknowledge(self.state, {self.records()[0]["id"]})
@@ -217,8 +224,8 @@ class Ctl(unittest.TestCase):
     def setUp(self):
         self.state = tempfile.mkdtemp(dir=UNIT_HOME)
         self.addCleanup(shutil.rmtree, self.state, True)
+        config_in(self, self.state)
         self.config(self.state)
-        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
 
     def config(self, state_dir):
         with open(os.environ["PR_WATCH_CONFIG"], "w") as out:
@@ -296,8 +303,8 @@ class Notices(unittest.TestCase):
     def setUp(self):
         self.state = tempfile.mkdtemp(dir=UNIT_HOME)
         self.addCleanup(shutil.rmtree, self.state, True)
+        config_in(self, self.state)
         self.config()
-        self.addCleanup(os.remove, os.environ["PR_WATCH_CONFIG"])
         os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED   # another test module imported in this process may have set it
         open(NOTIFIED, "w").close()
 

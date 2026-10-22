@@ -390,6 +390,47 @@ class Agnostic(unittest.TestCase):
             self.assertEqual([hit.group() for hit in keys.finditer("xy.z-12 XYQZ-1 see XY.Z-7")], ["xy.z-12", "XY.Z-7"])
 
 
+OLD_PLACES = re.compile(r"Workspace/tickets/\.pr-watch|Application Support/PR Watch|\"Application Support\", \"PR Watch\"|\bAPP_SUPPORT\b")
+CONFIG_READ = re.compile(r"environ\.get\(\s*[\"']PR_WATCH_CONFIG[\"']|environ\[\s*[\"']PR_WATCH_CONFIG[\"']\s*\]|getenv\(\s*[\"']PR_WATCH_CONFIG[\"']")
+HOME_MODULE, MOVE_MODULE = "bin/core/home.py", "bin/core/movehome.py"
+NOT_SHIPPED = ("dev/", "tests/", "CHANGELOG.md", "DECISIONS.md", "WORK.md")
+
+
+def shipped_files():
+    """The tracked files that ship (and are text): everything but dev/, the tests, the changelog and the decisions."""
+    listed = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True, text=True, check=True).stdout.split("\n")
+    return [path for path in listed if path and not path.startswith(NOT_SHIPPED) and "/tests/" not in path
+            and not path.endswith((".png", ".icns", ".dmg", ".woff2", ".ttf", ".otf", ".zip", ".gz"))]
+
+
+def one_home_breaks(path, text):
+    """What `text` of the shipped file `path` does against "one folder, one resolver": names an old place outside
+    bin/core/movehome.py, or reads PR_WATCH_CONFIG from the environment outside bin/core/home.py."""
+    found = []
+    if path != MOVE_MODULE and OLD_PLACES.search(text):
+        found.append(f"{path}: names an old place of the config or the state: {OLD_PLACES.search(text).group()}")
+    if path != HOME_MODULE and CONFIG_READ.search(text):
+        found.append(f"{path}: reads PR_WATCH_CONFIG itself")
+    return found
+
+
+class OneHome(unittest.TestCase):
+    """DECISIONS, "PR Watch keeps its settings and its state in ~/.pr-watch": bin/core/home.py names them, and
+    bin/core/movehome.py is the only file that names where they were before."""
+
+    def test_a_planted_old_place_and_a_planted_read_are_named(self):
+        self.assertEqual(one_home_breaks("bin/x.py", "base = '~/Library/Application Support/PR Watch/state'"),
+                         ["bin/x.py: names an old place of the config or the state: Application Support/PR Watch"])
+        self.assertEqual(one_home_breaks("bin/x.py", 'name = os.environ.get("PR_WATCH_CONFIG")'),
+                         ["bin/x.py: reads PR_WATCH_CONFIG itself"])
+        self.assertEqual(one_home_breaks(HOME_MODULE, 'os.environ.get("PR_WATCH_CONFIG")'), [])
+        self.assertEqual(one_home_breaks(MOVE_MODULE, "APP_SUPPORT = 'Application Support/PR Watch'"), [])
+
+    def test_no_shipped_file_names_an_old_place_or_reads_the_config_variable_but_the_two_modules(self):
+        breaks = [one for path in shipped_files() for one in one_home_breaks(path, read(path))]
+        self.assertEqual(breaks, [], "ask core/home.py (config_path, state_dir, override); old places: core/movehome.py")
+
+
 class NoCacheInTheApp(unittest.TestCase):
     """macOS refuses an app that changes itself: every script turns Python's cache off before it imports one of ours
     (test_app.Unbuilt runs them all; this names the file and line in a second)."""

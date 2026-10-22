@@ -9,7 +9,7 @@ if [ ! -x /usr/bin/python3 ]; then
   xcode-select --install 2>/dev/null
   exit 1
 fi
-STATE=$(/usr/bin/python3 -c 'import sys; sys.path.insert(0, "bin"); import prwatch; print(prwatch.load(allow_missing=True)["state_dir"])')
+STATE=$(/usr/bin/python3 bin/prwatch.py paths | sed -n 2p)
 mkdir -p "$STATE"
 nohup /usr/bin/python3 dashboard/server.py --setup --open >> "$STATE/dashboard.out" 2>&1 &
 echo "The setup is opening in your browser. You can close this window."

@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your scroll stays yours: a redraw updates the cards in place
+- **Fixed** Scroll boxes in cards and in the menu-bar panel keep their place while news comes in. A redraw used to write every card again. A long CI log or a Jira comment list jumped back to its top every few seconds. Now a card that did not change is left alone, and a changed one is updated where it stands. The page itself still moves in some cases; that comes next.
+
 ## v1.235.0 · 2026-10-22
 
 ### "Where it is" shows the ticket's diagram

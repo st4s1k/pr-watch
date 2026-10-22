@@ -102,6 +102,7 @@ const nextRound = (() => {
     if (round.at >= round.order.length) finish();
     redraw();
   }
+  const counted = new WeakSet();                        // the buttons that count what you did already
   function bind(root, redraw) {                         // after the cards are drawn: the round's buttons, its card lit
     root.querySelectorAll("[data-roundnext], [data-roundskip]").forEach(b => {
       b.onclick = () => step(b.dataset.roundnext || b.dataset.roundskip, redraw);
@@ -113,7 +114,10 @@ const nextRound = (() => {
       card.classList.add("onround");
       for (const name in DID) {                         // what you did on it, counted at the end
         const button = card.querySelector(`[data-${name}]`);
-        if (button) button.addEventListener("click", () => { if (current() === on) round.did[on.key] = DID[name]; });
+        if (button && !counted.has(button)) {           // a kept card keeps its listeners: one per button, reading the round now
+          counted.add(button);
+          button.addEventListener("click", () => { const now = current(); if (now && now.key === on.key) round.did[on.key] = DID[name]; });
+        }
       }
     }
     if (!moved) return;

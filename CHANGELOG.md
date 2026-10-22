@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The PR table has the moves a check really sees
+
+- **Fixed** Nothing changes for you on screen, only the log. The flow watch no longer logs "would refuse" for `Fixing` to `Pushing`, `Pushing` to `Staged` and `Fixing` to `In review`.
+- **Fixed** A PR merged or closed on GitHub from any state is no longer logged as "would refuse". It is not drawn as an arrow, so the map's "Where it is" still goes through `Merging`.
+
 ## v1.241.5 · 2026-10-22
 
 ### The review reads a fix your session named while its pass ran

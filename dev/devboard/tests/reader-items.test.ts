@@ -12,7 +12,7 @@ import { filesOf } from '../hooks/reader/paths.ts'
 import { queue } from '../hooks/reader/queue.ts'
 import { tagOf } from '../hooks/reader/items.ts'
 import { specOf } from '../hooks/reader/spec.ts'
-import { doneOn, toolsQueue } from '../hooks/reader/tools.ts'
+import { doneOn, inList, toolsQueue } from '../hooks/reader/tools.ts'
 import { RUNNING } from './fixtures.ts'
 import { board, must, said } from './kit.tsx'
 import { fakeIo, STATE, TOOLS } from './world.ts'
@@ -31,7 +31,7 @@ test("an item whose title wraps is listed with its whole title on one line, its 
 })
 
 test("the tools' queue lists it, and counts it", () => {
-  const q = toolsQueue(WORK, null)
+  const q = toolsQueue(inList(WORK), null)
   expect(q.next.map((i) => [i.n, i.title, i.size])).toEqual([[1, LONG, 'S'], [2, 'A short one', 'M'],
     [3, 'A title that wraps right before its tag', 'S']])
   expect(q.count).toBe(3)

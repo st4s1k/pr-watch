@@ -20,7 +20,8 @@ const reviewRail = (() => {
   function html(stages, lock = {}) {
     const now = (stages || []).find(s => s.state === "now");
     const big = (lock.detail || "").split(" · ").pop() || (now ? now.words : "");
-    return (big ? `<div class="bigstep">${esc(upper(big))}</div>` : "")
+    const words = esc(upper(big));                      // the sweep (reviewrail.css) holds a second copy in an attribute
+    return (big ? `<div class="bigstep">${words}<span class="sweep" data-words="${words}" aria-hidden="true"></span></div>` : "")
       + (stages ? `<ol class="rail" aria-label="Review stages">${stages.map(s => stage(s, lock)).join("")}</ol>` : "")
       + (lock.waiting ? `<div class="waiting">${CLOCK}Waiting for: ${esc(lock.waiting)}</div>` : "");
   }

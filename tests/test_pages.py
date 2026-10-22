@@ -4039,7 +4039,7 @@ class Pages(unittest.TestCase):
         layout = page.js("Object.fromEntries([...document.querySelectorAll('#cfgForm .cfgsec')].map(sec => [sec.dataset.sec,"
                          " [...sec.querySelectorAll(':scope > .field')].map(f => (f.querySelector('[data-key]') || f).dataset.key || f.id)]))")
         self.assertEqual(layout, {
-            "general": ["title", "themeField", "merged_keep"],
+            "general": ["title", "themeField", "motionField", "merged_keep"],
             "github": ["github_host", "me", "checkField"],
             "checking": ["check_interval", "working_hours.on", "working_hours.from", "working_hours.to", "after_hours_interval",
                          "notifications", "errors.still_failing_minutes"],
@@ -8664,6 +8664,43 @@ class Pages(unittest.TestCase):
         self.assertEqual(page.js("[themeFollow({theme: 'light'}, Date.now() + 1000), document.documentElement.dataset.theme]"),
                          [False, "spring"], "this page stays on it, not flipped back at the next read")
         self.assertEqual(page.errors() + other.errors(), [])
+
+    def test_reduce_animations_follows_macos_until_set_and_is_kept(self):
+        """The maintainer, 2026-10-22: "let's have a reduce animations toggle for dashboard". Not set, the page follows
+        macOS's Reduce motion (the test browser forces it on); the switch in Settings > General keeps its choice in
+        ui.json beside the theme, over macOS's, and makes no Save."""
+        page = self.page(self.url + "#settings/general", ready="!!document.getElementById('motionField')")
+        self.assertEqual(page.js("document.documentElement.dataset.motion"), "reduce", "not set: macOS's")
+        self.assertEqual(page.js("[document.getElementById('themeField').nextElementSibling.id,"
+                                 " document.getElementById('motionOn').checked]"), ["motionField", True])
+        page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "no-preference"}]})
+        page.wait("document.documentElement.dataset.motion === 'full' && !document.getElementById('motionOn').checked")   # macOS switched
+        page.call("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-reduced-motion", "value": "reduce"}]})
+        page.wait("document.documentElement.dataset.motion === 'reduce' && document.getElementById('motionOn').checked")
+        page.click("#motionOn")
+        self.assertEqual(page.js("document.documentElement.dataset.motion"), "full", "Off wins over macOS")
+        self.assertTrue(self.box.wait_for(lambda: self.ui() == {"motion": "full"}, timeout=10), "kept by pr-watch")
+        self.assertTrue(page.js("document.getElementById('cfgSave').hidden"), "a look: no Save")
+        with open(os.path.join(self.box.state, "ui.json"), "w") as out:   # chosen in another page meanwhile
+            json.dump({"motion": "reduce"}, out)
+        page.js("load(); 0")
+        page.wait("document.documentElement.dataset.motion === 'reduce' && document.getElementById('motionOn').checked")
+        page.js("themeSend = () => Promise.resolve({ok: false}); 0")   # pr-watch could not keep it: said, this page stays on it
+        page.click("#motionOn")
+        self.assertEqual(page.wait("document.querySelector('#toast.show') && $('toastText').textContent"),
+                         "Reduce animations off on this page only: pr-watch could not keep it")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_clock_writes_an_age_only_when_it_changed(self):
+        page = self.page()
+        counts = page.js("['[data-at]', '.age[data-age]'].map(q => document.querySelectorAll(q).length)")
+        self.assertTrue(all(counts), f"a page with each kind of age: {counts}")
+        watch = "[data-at], .age[data-age], [data-quiet], [data-minequiet], [data-tick]"
+        page.js("window.writes = new MutationObserver(() => 0);"
+                f" document.querySelectorAll('{watch}').forEach(el => writes.observe(el, {{childList: true, characterData: true, subtree: true}})); 0")
+        page.js("tickAges(); tickAges(); tickAges(); 0")
+        self.assertEqual(page.js("writes.takeRecords().length"), 0, "no age changed in 3 ticks: nothing written")
+        self.assertEqual(page.errors(), [])
 
     def test_every_theme_shows_dialogs_and_focus_rings(self):
         colour = "(v => { const e = document.createElement('i'); e.style.color = `var(${v})`; document.body.append(e);" \

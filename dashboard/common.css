@@ -216,7 +216,14 @@ dl.coffee-details dt { color: var(--muted); font-weight: 600; }
 dl.coffee-details dd { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 dl.coffee-details .value { font-weight: 650; font-size: 15px; font-variant-numeric: tabular-nums; user-select: all; }
 dl.coffee-details button { padding: 4px 12px; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+/* Reduce animations (theme.js sets <html data-motion>: the switch, else macOS's Reduce motion): nothing moves; a spinner is a still "…" */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after { animation: none !important; transition: none !important; }
+:root[data-motion="reduce"] { --still-dots: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='3' cy='8' r='1.5'/%3E%3Ccircle cx='8' cy='8' r='1.5'/%3E%3Ccircle cx='13' cy='8' r='1.5'/%3E%3C/svg%3E"); }   /* three dots, the alpha of a mask */
+:root[data-motion="reduce"] svg.spin path { display: none; }
+:root[data-motion="reduce"] svg.spin { background: currentColor; -webkit-mask: center / contain no-repeat var(--still-dots);
+  mask: center / contain no-repeat var(--still-dots); }
+:root[data-motion="reduce"] .coverbox .spin { border-color: transparent; text-align: center; line-height: 13px; }
+:root[data-motion="reduce"] .coverbox .spin::before { content: "…"; color: var(--muted); font-weight: 700; }
 /* team presets: the chooser (Settings' dialog) and the changes Apply makes */
 .teams { display: flex; flex-direction: column; margin: 2px 0 6px; }
 .team { display: flex; align-items: center; gap: 12px; padding: 10px 0; }

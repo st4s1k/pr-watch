@@ -15,9 +15,10 @@ const tourSettingsChapter = (() => {
     {at: "#gearBtn", title: "Settings.", text: "Every setting, one at a time. Next opens it, and the tour saves nothing."},
     // open at these stops only, at their section; closed again when the tour leaves them
     {settings: "list", phone: true, at: ['#cfgNav [data-sec="general"]', '#cfgNav [data-sec="checking"]'], title: "The sections.", text: "Tap a section to open it. ‹ Settings goes back to the list."},
-    ...section("general", "General.", "Your name, the theme and how long merged PRs stay.", [
+    ...section("general", "General.", "Your name, the theme, the motion and how long merged PRs stay.", [
       [field("title"), "Title.", "The name on this page, the notifications and the Mac app."],
       ["#themeField", "Theme.", "How every page looks, here and on your phone. Kept after a restart."],
+      ["#motionField", "Reduce animations.", "Stills every moving part. Not set, it follows macOS's Reduce motion."],
       [field("merged_keep"), "Merged PRs stay for.", "How long a merged PR stays on the page. Off: it leaves at once."]]),
     ...section("github", "GitHub.", "Your GitHub host, your login, and a check of what PR Watch reads.", [
       [field("github_host"), "GitHub host.", "The GitHub your repos live on: github.com or your Enterprise host."],

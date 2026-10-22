@@ -2111,6 +2111,14 @@ shipped is in `CHANGELOG.md`.
   without keeping it. A start takes its last port back (it waits up to 3 s for it).
   Why: the maintainer: "when I restarted my theme was back to dark"; the page's storage belongs to its port, and a
   restart often took a new one. A look, not a setting: it never makes a Settings save or Undo.
+- **Reduce animations is a look kept in `<state_dir>/ui.json` (`motion`: `reduce` or `full`), beside the theme.** Not
+  set, it follows macOS's Reduce motion; the switch in Settings › General, On or Off, wins over macOS. It sets
+  `<html data-motion>` before the page paints (`theme.js`); common.css stops every animation under `reduce`, a
+  spinner becomes a still "…". It makes no Save or Undo. The review's sweep and the step line's drift move by
+  transform, so the GPU draws them; the clock writes an age only when its text changed.
+  Why: the maintainer, 2026-10-22: "let's have a reduce animations toggle for dashboard, I think those pulsating
+  animations might cause dashboard to lag on scroll". Measured: the sweep and the drift repainted every frame (70-80
+  ms of main thread a second each); the rest cost about 1 ms.
 - **README and docs pictures are in the Spring Night theme**, except `themes.png`, which shows every theme.
   Why: the maintainer: "use spring dark for readme screenshots examples".
 - **The update check runs when the dashboard starts and then every 6 hours** (`update_check_interval` 21600). A
@@ -3343,6 +3351,8 @@ shipped is in `CHANGELOG.md`.
   a component, and a component's gallery states are always served.
   And by about 0.3 KB for review before the push: the card's Ready to push, its "fixed locally" mark and count, and
   "reviewed before the push" are words of the My PRs card, which is always served until it moves out (its own item).
+  And by about 6 KB for Reduce animations (`ui/motionfield/`, `theme.js`, the still spinner and the sweep's second copy
+  of the words): the switch is in Settings, but the motion rules run on every page before it paints.
   And by about 0.5 KB for two of the page's own races that flaky tests showed: a read that comes back older than a
   reviewing card's step reads again, and the tour lifts what it lights when its card has no room beside it (a phone);
   both live where the page reads and where the tour places its card, always served until the tour moves out.

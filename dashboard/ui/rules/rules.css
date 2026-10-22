@@ -52,5 +52,5 @@
   .rulesf .rr-row > .err, .rulesf .gline > .err { flex-basis: 100%; padding-left: 25px; }
   .rulesf #groupRows .gline input.bad { color: var(--red); }
   #ruleGrid { margin-top: 26px; }
-  @media (prefers-reduced-motion: reduce) { .rr-row.rr-moved { animation: none; } }
+  :root[data-motion="reduce"] .rr-row.rr-moved { animation: none; }
 }

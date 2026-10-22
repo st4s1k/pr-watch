@@ -1,6 +1,6 @@
 # Settings → General
 
-Your name on the page, how it looks, and how long a merged PR stays. Back to
+Your name on the page, how it looks and moves, and how long a merged PR stays. Back to
 [Configuration](../README.md) or the [README](../../../README.md).
 
 Open it with ⚙, or the link `#settings/general`.
@@ -24,6 +24,15 @@ bar, never the theme.
 Kept by pr-watch, so the app, the menu-bar panel, a browser tab and the phone show the same theme, also after a
 restart. Not in `config.json`: in `<state_dir>/ui.json`. `?theme=<id>` in the address shows one on that page without
 keeping it.
+
+### Reduce animations
+
+Stops the pulsing, sweeping and spinning on every page: the review's light, the breathing dot and the drifting line of
+a PR's steps, the spinners (a still "…" instead). The clocks still tick. Not set, it follows macOS (System Settings ›
+Accessibility › Display › Reduce motion). The switch, On or Off, wins over macOS.
+
+Kept by pr-watch like the theme, so every page agrees: key `motion` in `<state_dir>/ui.json`, `reduce` or `full`. Not
+in `config.json`, and it makes no Save.
 
 ### Merged PRs stay for
 

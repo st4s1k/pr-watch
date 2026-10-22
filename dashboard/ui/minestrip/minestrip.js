@@ -98,7 +98,7 @@ const mineStrip = (() => {
   function stage(pr, st, view) {
     const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "";
     const said = `${st.name}: ${SAID[st.state]}, ${st.fact}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
-    return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><b>${
+    return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>${
       st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword" aria-hidden="true">${
       SAID[st.state]}</span></div>`;
   }

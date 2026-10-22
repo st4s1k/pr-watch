@@ -1,7 +1,7 @@
 /* Reviewing now (ui/reviewrail/reviewrail.js): on its band only a faint blue wash (a light theme: a 3 px blue top edge), the current step large in the title
    font, one segmented bar of the five stages (the running Review split in its steps, the current one lit), then what
    it waits for; the same under a My PRs row whose review runs (ui/minerow/). Look A's values (mockups/redesign-rows, extra.css: .sec.live, .now, .rail, .stg, .wait). A slow or
-   paused review lights amber, a stuck one red, and neither breathes. Reduce motion: nothing breathes (common.css).
+   paused review lights amber, a stuck one red, and neither breathes. Reduce animations: nothing breathes (common.css).
    Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   #prs > .band.reviewing { padding-bottom: 6px; background: var(--live-wash), var(--panel);
@@ -9,15 +9,24 @@
   .lockbox .bigstep, .minerail .bigstep { margin: 21px 0 14px; font-family: var(--font-title); font-size: 22px; font-weight: 650;
     letter-spacing: -.02em; line-height: 1.2; color: var(--title); overflow-wrap: anywhere; }
   /* a running review's step: a pale blue light sweeps its words (mockups/bigstep-motion, A; a redraw goes on: stepsweep.js).
-     Slow, paused or stuck: still, as its bar. Only with color-mix (Safari 16.2): else the words would be see-through */
+     .sweep is a window over the words that moves by transform (the GPU draws it, nothing repaints): its mask lets a band of
+     a second copy of the words through, in the light's colour; the copy moves back as far, so the words stay put.
+     Slow, paused or stuck: still, as its bar, with no .sweep. Only with color-mix (Safari 16.2): else the light would be see-through */
+  .bigstep { position: relative; overflow: hidden; }
+  .bigstep .sweep { display: none; }
   @supports (color: color-mix(in srgb, red, white)) {
-    .lockbox:not(.slow):not(.paused):not(.stuck) .bigstep, .minerail:not(.slow):not(.paused) .bigstep {
-      background: linear-gradient(100deg, var(--title) 0%, var(--title) 40%,
-        var(--sweep) 50%, var(--title) 60%, var(--title) 100%);
-      background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+    :is(.lockbox:not(.slow):not(.paused):not(.stuck), .minerail:not(.slow):not(.paused)) .bigstep .sweep {
+      display: block; position: absolute; inset: 0; pointer-events: none; will-change: transform;
+      -webkit-mask-image: linear-gradient(100deg, transparent 25%, var(--title) 50%, transparent 75%);
+      mask-image: linear-gradient(100deg, transparent 25%, var(--title) 50%, transparent 75%);
       animation: stepsweep 2.6s linear infinite; }
-    @keyframes stepsweep { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+    :is(.lockbox:not(.slow):not(.paused):not(.stuck), .minerail:not(.slow):not(.paused)) .bigstep .sweep::before {
+      content: attr(data-words); position: absolute; inset: 0; color: var(--sweep); will-change: transform;
+      animation: stepsweep-words 2.6s linear infinite; }
+    @keyframes stepsweep { from { transform: translateX(-75%); } to { transform: translateX(300%); } }
+    @keyframes stepsweep-words { from { transform: translateX(75%); } to { transform: translateX(-300%); } }
   }
+  :root[data-motion="reduce"] .bigstep .sweep { display: none !important; }
   .rail { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr 1fr 2.3fr .9fr; gap: 6px; }
   .rail .stg { min-width: 0; }
   .rail .bar { display: block; height: 10px; border-radius: 5px; background: var(--line); }

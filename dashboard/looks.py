@@ -1,8 +1,9 @@
-"""The look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting), and the release What's new
-last showed (whatsNewSeen: bin/updates/whatsnew.py, through bin/updatetop.py).
+"""The look the pages keep: <state_dir>/ui.json (not config.json: a look, not a setting): the theme, `motion`
+(Reduce animations) and the release What's new last showed
+(whatsNewSeen: bin/updates/whatsnew.py, through bin/updatetop.py).
 
 The page's own storage belongs to its address, http://127.0.0.1:<port>: a server on another port would start with
-none of it. So both are kept here; the theme goes into every page the server serves, before it paints.
+none of it. So all are kept here; the theme and the motion go into every page the server serves, before it paints.
 """
 import json
 import os
@@ -14,6 +15,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 import prwatch  # noqa: E402
 
 KEYS = {"theme": re.compile(r"[a-z]{1,24}"),            # the page knows the themes; here only their shape
+        "motion": re.compile(r"reduce|full"),            # Reduce animations: on, or off over macOS's own
         "whatsNewSeen": re.compile(r"[\w.+-]{1,40}")}    # a version: v1.2.0, a checkout's v1.2.0+3 or a commit
 
 

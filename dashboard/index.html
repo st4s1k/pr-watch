@@ -1567,7 +1567,7 @@ async function load() {
     const answer = await fetch("/api/status" + Q, {cache: "no-store"});
     if (!answer.ok) throw new Error("HTTP " + answer.status);
     const data = await answer.json(); serverDown = false; lastOk = Date.now(); read = true;
-    if (themeFollow(data.ui, asked)) renderThemePickers();      // chosen in another page (the panel, the phone)
+    if (themeFollow(data.ui, asked)) renderThemePickers(); motionFollow(data.ui, asked);   // chosen in another page (the panel, the phone)
     if (seen !== acted || busy || nth < drawnRead) return;
     state = data; drawnRead = nth; if (patchedAt >= asked) readSoon();   // a card the stream moved meanwhile: this answer may be older
     // the panel just opened: an answer from the old cache keeps "Updating…", asked again
@@ -2107,7 +2107,7 @@ document.addEventListener("click", e => {             // the path the click took
   if (!e.composedPath().some(n => n.classList && n.classList.contains("themepick")) && !tourShown()) closeThemeMenu(false);   // the tour's: it closes it
 });
 window.addEventListener("storage", e => { if (e.key === THEME_KEY) renderThemePickers(); });   // another tab chose
-themeStart(id => post("/api/ui", {theme: id}));
+themeStart(keys => post("/api/ui", keys));
 renderThemePickers();
 
 // ---------- Errors: one row per distinct error (errors.log), newest first: filter, acknowledge, copy ----------
@@ -2231,20 +2231,19 @@ dropdown.filter($("errSeverity"), logSheet.SEVERITIES); dropdown.filter($("errSo
 $("errorsPanel").addEventListener("click", e => { if (e.target.id === "errorsPanel") closeErrors(); });
 if (location.hash === "#errors") openErrors();
 
-whileShown(() => !state || asleep() || scrollHold.keep(() => {   // keep the ages and the countdown moving between refreshes
+function tickAges() {                                 // keep the ages and the countdown moving between refreshes; a text only when it changed
   renderChip(); renderCover();
-  document.querySelectorAll("[data-at]").forEach(el => el.textContent = whenAgo(el.dataset.at));
+  document.querySelectorAll("[data-at]").forEach(el => textTo(el, whenAgo(el.dataset.at)));
   document.querySelectorAll(".ptime .age[data-age]").forEach(el => {   // a row's time; a review's: since its last step, never old
-    const s = secondsSince(el.dataset.age); el.textContent = s === null ? "" : span(s); if (!el.classList.contains("lock")) el.classList.toggle("old", s > limits().ageOld);
+    const s = secondsSince(el.dataset.age); textTo(el, s === null ? "" : span(s)); if (!el.classList.contains("lock")) el.classList.toggle("old", s > limits().ageOld);
   });
-  document.querySelectorAll(".pstep .age[data-age]").forEach(el => el.textContent = ago(el.dataset.age));
+  document.querySelectorAll(".pstep .age[data-age]").forEach(el => textTo(el, ago(el.dataset.age)));
   ownerUi.tick();                                     // the "on it" clocks of a My PRs card: their text only, no redraw
-  document.querySelectorAll("[data-quiet]").forEach(el => el.textContent = quietText(el.dataset.quiet, el.dataset.unanswered, el.dataset.open));
-  document.querySelectorAll("[data-minequiet]").forEach(el => {
-    const text = mineQuietText(el.dataset.minequiet);
-    el.textContent = el.hasAttribute("data-short") ? text.replace(/^Queued · /, "") : text;
-  });
-}), 1000);
+  document.querySelectorAll("[data-quiet]").forEach(el => textTo(el, quietText(el.dataset.quiet, el.dataset.unanswered, el.dataset.open)));
+  document.querySelectorAll("[data-minequiet]").forEach(el => { const text = mineQuietText(el.dataset.minequiet);
+    textTo(el, el.hasAttribute("data-short") ? text.replace(/^Queued · /, "") : text); });
+}
+whileShown(() => !state || asleep() || scrollHold.keep(tickAges), 1000);
 // ---------- the server's events: a kind with a slice patches it, others read ----------
 const HEARD = {
   session: live => {
@@ -2648,7 +2647,7 @@ function drawConfig(cfg, errors, fresh) {               // errors: {field: text}
     + `<h3 id="sh_${id}" tabindex="-1">${esc(name)}</h3><div class="secsub">${esc(sub)}</div>`
     + FIELDS.filter(f => f[4] === id).map(field).join("") + (extra[id] || "") + `</section>`).join("");
   $("repoField").after($("f_reference_repos").closest(".field"));   // Repos & rules: the watched repos, the reference repos, the rules
-  $("f_title").closest(".field").after(THEME_FIELD);   // General: the title, the theme (kept in ui.json)
+  $("f_title").closest(".field").after(THEME_FIELD, motionField.el); motionField.draw();   // General: the title, the theme, the motion (kept in ui.json)
   $("cfgForm").querySelectorAll("[data-key]").forEach(el => { const text = errors[el.dataset.key] || broken(el); if (text) markField(el, text); });
   drawNav();
   showSection(cfgSection);

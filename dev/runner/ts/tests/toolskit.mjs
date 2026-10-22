@@ -79,7 +79,7 @@ export function toolsKit() {
       step(`session ${label}`)
       w.tasks.push(task)
       w.opts.push(opts)
-      const end = { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, limitWait: NO_RESET,
+      const end = { result: '', answer: '/t/sessions/a.txt', limited: false, offline: false, credit: false, limitWait: NO_RESET,
         model: 'opus', ...w.sessions.shift() }       // opus: no retry unless a test says another model
       if (end.stop) w.stopping = true
       return end

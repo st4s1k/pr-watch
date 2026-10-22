@@ -187,6 +187,17 @@ test('a fix session that did not finish parks; one cut off: the check again in 3
   assert.ok(landed(limited))
 })
 
+test('a fix session ending on the API credit: no Opus retry, no park; the check again in 30 min', async () => {
+  const w = toolsKit()
+  w.checks = [false, false]
+  w.sessions = [{ credit: true, model: 'sonnet' }, { result: 'READY abc fix' }]
+  await land(w, ITEM, BRANCH)
+  assert.ok(w.said.includes('  the API credit ran out in the fix session: the check again in 30 min'))
+  assert.equal(w.slept, CUT_WAIT)
+  assert.equal(w.sessions.length, 0)
+  assert.ok(landed(w))
+})
+
 test('main moved before the push: the Done line taken back, checked again, then landed', async () => {
   const w = toolsKit()
   w.mains = [true, false]                            // the check's look, then the push's: main moved

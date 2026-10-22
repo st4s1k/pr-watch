@@ -48,7 +48,7 @@ Keeps DECISIONS "The installed skills are your copy: edits stay, and an update m
   app's own call of it fail its parse check (`python3 -c ast.parse`, `bash -n`).
 - Find the session that made the edit: Claude Code's transcripts (`~/.claude/projects/*/*.jsonl`), the latest
   Edit/Write/MultiEdit whose file_path resolves into that skill folder (`~/.claude/skills/<name>/…` or
-  `<state_dir>/skills/<name>/…`, links resolved); bin/devsession.py finds and messages sessions already.
+  `<state_dir>/skills/<name>/…`, links resolved); bin/devsession/devsession.py finds and messages sessions already.
 - Live: open a channel to it, as the app's other channels (the open-channel registry in the state folder): the
   first message is self-contained: which skill and file, what the release changed there and what the edit changed
   (both sides' lines), the question "which should stay, or how should they be combined?", and "change only the skill

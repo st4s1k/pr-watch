@@ -7,7 +7,7 @@ bin/threadcarry.py; ready() and hint(), at its prompt: bin/threadhint.py). Its o
 any PR comment: the message names each fix with its few words, and no commit message and no git command. pr-watch never
 commits or pushes; it checks the push (bin/pushseen.py). Your session is not told, and the card says why (it needs your
 call), while your checkout is not on the PR's branch or its change over the head reviewed is not the one the review
-read, or, for PR Watch's own session, while your own checkout has work on the branch not on GitHub (bin/fixhold.py);
+read, or, for PR Watch's own session, while your own checkout has work on the branch not on GitHub (bin/devsession/fixhold.py);
 once it is clear, the hold goes and your session is told. Once told, the checkout is your session's: nothing holds
 it any more."""
 import os
@@ -18,8 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from myprs import api as myprs  # noqa: E402
-import devsession  # noqa: E402
-import difflines  # noqa: E402
+from devsession.api import devsession  # noqa: E402
+from myprs.api import difflines  # noqa: E402
 import localreview  # noqa: E402
 import needsyou  # noqa: E402
 import prwatch  # noqa: E402
@@ -185,8 +185,8 @@ def in_the_way(folder, head, local):
 
 def check_your_checkout(config, repo_name, number, record):
     """While PR Watch's own session has the PR (bin/takeover.py: fixing()), your own checkout with work on the PR's
-    branch not on GitHub holds its push (bin/fixhold.py). Raises Held."""
-    import fixhold                                        # here: only a push PR Watch's own session makes needs it
+    branch not on GitHub holds its push (bin/devsession/fixhold.py). Raises Held."""
+    from devsession.api import fixhold  # here: only a push PR Watch's own session makes needs it
     import takeover
     why = takeover.fixing(config, repo_name, number) and fixhold.problem(config, repo_name, record)
     if why:

@@ -46,3 +46,8 @@ RULE_PAGE, rules_table = rulecheck.PAGE, rulecheck.table
 # the switches the pages, the panel and pr-watch-ctl.sh flip, and their "?" words
 SWITCH_ACTIONS, PAGE_SWITCHES, flip = switches.SWITCHES, switches.PAGE_NAMES, switches.flip
 switch_words = switchhelp.words
+
+# ---------- the modules moved in whole (core/moved.py): `from settings.api import intervals` ----------
+from core import moved  # noqa: E402
+MODULES = ("intervals",)
+__getattr__ = moved.reach(__name__, MODULES)

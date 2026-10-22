@@ -3,7 +3,7 @@ table a pass writes into its findings file ("acs": each acceptance criterion met
 where in the code and the test it is met), kept in the record the My PRs card shows folded under the findings
 ("AC 6 of 7 met · 1 partly"), and each finding's severity, critical or minor. The first review gets the ticket and
 its parent (the jira-ticket skill's fetch, which only prints: start_lines()) and goes through every criterion before
-any detail, and so does a full review (Review now's: bin/fullreview.py), which makes the table again; a recheck
+any detail, and so does a full review (Review now's: bin/reviews/fullreview.py), which makes the table again; a recheck
 writes again only the rows of the criteria its change touches, the others stay (table()).
 Every criterion partly met or missed is a finding about its code ("ac"), critical (mark_critical(), check()).
 The criteria are only what the ticket (or, with none, its parent) lists as such, under any heading, in its own words;

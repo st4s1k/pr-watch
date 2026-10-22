@@ -1,4 +1,4 @@
-"""What a finished private pass of your PR found, for Activity's numbers of the week (dashboard/modelweek.py): one
+"""What a finished private pass of your PR found, for Activity's numbers of the week (bin/activity/modelweek.py): one
 "found" line in sessions.log (bin/reviews/history.py found()) with the head it reviewed, its new findings, and how many
 of them the PR's code pass before it missed: the latest that recorded its review, whatever moved the record since (an
 Auto-rebase carried it to a new head, the answering review read a push). Missed: a new finding on a file the PR did

@@ -24,7 +24,7 @@ import rogue  # noqa: E402
 import sessionend  # noqa: E402
 from core import sessionfile, tmux  # noqa: E402
 from thread import api as thread  # noqa: E402
-import sessionlog  # noqa: E402
+from activity.api import sessionlog  # noqa: E402
 
 PER_PAGE = 50
 WINDOW = re.compile(r"^pr-watch-(.+)-(\d+)(?:-reopened)?$")   # a review window's name: its repo and PR
@@ -200,7 +200,7 @@ def end_it(config, request):
 
 
 def export(config, request, head_now):
-    """Export: a review session's log as Markdown (bin/sessionlog.py), shown in Finder. head_now(repo, PR): the head
+    """Export: a review session's log as Markdown (bin/activity/sessionlog.py), shown in Finder. head_now(repo, PR): the head
     the last check read. Returns (HTTP status, answer)."""
     repo, number = str(request.get("repo") or ""), request.get("pr")
     try:

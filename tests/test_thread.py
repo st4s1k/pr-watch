@@ -23,7 +23,7 @@ import background  # noqa: E402
 import devtell  # noqa: E402
 import fixplace  # noqa: E402
 import minethread  # noqa: E402
-import replytext  # noqa: E402
+from thread import replytext  # noqa: E402
 import selfreview  # noqa: E402
 import threadcard  # noqa: E402
 import threadreply  # noqa: E402

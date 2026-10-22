@@ -5,7 +5,7 @@
 // did" (ui/didpanel/): left every numbered step with its gist, then "Throughout" with the other sections, never
 // scrolling away; right the picked section's text from its markdown (ui/skillhow/markdown.js), with Open SKILL.md,
 // Open TEAM.md and "Edited by you: N lines in step k" under it. A click or ↑ ↓ picks; Esc or Close closes it.
-// The server reads the file (bin/skillsteps.py): the installed copy, else the release's.
+// The server reads the file (bin/skills/skillsteps.py): the installed copy, else the release's.
 const skillHow = (() => {
   const $ = id => document.getElementById(id);
   let deps = null, data = null, picked = 0, back = null, shown = false;

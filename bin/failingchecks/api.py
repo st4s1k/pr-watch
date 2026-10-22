@@ -13,3 +13,8 @@ required = record.required                             # only the checks GitHub 
 shown, block = record.shown, record.block              # what the section says now
 into, has_section, comment, is_comment = words.into, words.has_section, words.comment, words.is_comment   # on GitHub
 read_findings, parse_findings, dodges = findings.read, findings.parse, findings.dodges   # the pass's file
+
+# ---------- the modules moved in whole (core/moved.py): `from failingchecks.api import checkread` ----------
+from core import moved  # noqa: E402
+MODULES = ("checkread", "scanreport")
+__getattr__ = moved.reach(__name__, MODULES)

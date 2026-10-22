@@ -2,7 +2,7 @@
 """pr-watch carries each PR's threads (bin/thread/) to the side it is for, so no side watches anything: what your
 session says (bin/threadreply.py) goes to the review (bin/threadreview.py), and what the review says, a private review's
 result and a mark you set on the card go to the PR's ticket's Claude session through Claude Code's messaging
-(bin/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/myprs/): the open findings when a session is
+(bin/devsession/devsession.py, bin/devtell.py). With the PR's Auto-fix on (bin/myprs/): the open findings when a session is
 first told (or you turn it on), then each new message. Off: only the findings you send from the card (Send to my
 session) and the review's answers to what your session said. The one told is the session of the PR's ticket, the same
 for all its PRs in the repo (bin/ticketsession.py); the review's answer to a reply goes back to the session that sent it
@@ -38,14 +38,14 @@ from core import messenger  # noqa: E402
 import answerclock  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import checktell  # noqa: E402
-import ticketauto  # noqa: E402
+from tickets.api import ticketauto  # noqa: E402
 import ticketsend  # noqa: E402
-import claimwait  # noqa: E402
+from devsession.api import claimwait  # noqa: E402
 import devcheckouts  # noqa: E402
 import devintro  # noqa: E402
 import devstart  # noqa: E402
 import devtell  # noqa: E402
-import findingwords  # noqa: E402
+from myprs.api import findingwords  # noqa: E402
 import handchange  # noqa: E402
 from health import api as health  # noqa: E402
 import needsyou  # noqa: E402
@@ -362,7 +362,7 @@ def ticket_sessions(config, repo_name, number, found, look=None):
 def forget(config, repos):
     """The threads, debates, Auto-fix switch and telling of your PRs no longer open (merged or closed) in a repo read
     well (repos: the last read's, each with "mine"), and the wait marks no open PR's story has (bin/waitmark.py). A new PR
-    of yours is met first: Auto-fix and Auto-push on if its ticket is Fully automatic (bin/ticketauto.py). Returns the log."""
+    of yours is met first: Auto-fix and Auto-push on if its ticket is Fully automatic (bin/tickets/ticketauto.py). Returns the log."""
     well = [repo for repo in repos
             if not repo.get("error") and not repo.get("stale") and not repo.get("waiting") and "mine" in repo]
     ticketauto.meet(config, well)

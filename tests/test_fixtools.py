@@ -1,4 +1,4 @@
-"""PR Watch's own fixer runs a list fixed at its start (bin/fixtools.py, bin/buildcommands.py): in don't-ask mode, the
+"""PR Watch's own fixer runs a list fixed at its start (bin/fixtools.py, bin/guard/buildcommands.py): in don't-ask mode, the
 repo's build and test commands, git add, commit --amend and the push with a lease, gh's reads of the PR, its
 description and push note, and PR Watch's own command with pr-fix's words only; nothing else, and nothing waits on
 a prompt. The spec, the maintainer's yes of 2026-10-09: "Its command list is fixed at start, like a review pass's ...
@@ -16,7 +16,7 @@ REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
 import background  # noqa: E402
-import buildcommands  # noqa: E402
+from guard import buildcommands  # noqa: E402
 import devhands  # noqa: E402
 import fixtools  # noqa: E402
 import reviewtools  # noqa: E402

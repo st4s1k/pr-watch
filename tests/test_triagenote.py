@@ -1,4 +1,4 @@
-"""bin/triagenote.py as plain functions: what a triage note says is open, and the change request it refuses."""
+"""bin/reviews/triagenote.py as plain functions: what a triage note says is open, and the change request it refuses."""
 import os
 import sys
 import tempfile
@@ -6,7 +6,7 @@ import unittest
 
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
-import triagenote  # noqa: E402
+from reviews import triagenote  # noqa: E402
 
 HEAD = "**Triage — head `2150000`.**"
 

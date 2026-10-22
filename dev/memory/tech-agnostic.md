@@ -14,6 +14,6 @@ the technologies it is using, like jira, git, github". In DECISIONS.md (Product,
 **Why:** a session's Maven-only wait hung; jarentry.py and the review heartbeat only knew Maven.
 
 **How to apply:** any new code, skill text or example that touches a repo's tooling goes through a table with one row
-per tool (bin/buildcommands.py is the model); examples in several languages or none; no team names or ticket keys in
+per tool (bin/guard/buildcommands.py is the model); examples in several languages or none; no team names or ticket keys in
 shipped files. Presets stay as data. Queued 2026-10-19 as inbox items 20 (builds of any tool + buildwait), 21
 (library files from any cache, as the first Rust command: the trial), 22 (neutral examples + architecture test). See [[clean-code-owner]].

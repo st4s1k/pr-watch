@@ -40,7 +40,8 @@ from core import paneinput  # noqa: E402
 from core.files import locked  # noqa: E402
 from health import api as health  # noqa: E402
 import prwatch  # noqa: E402
-from reviewqueues import queue_of  # noqa: E402
+from reviews.api import reviewqueues as _reviewqueues  # noqa: E402
+queue_of = _reviewqueues.queue_of
 import shortpass  # noqa: E402
 import startsoon  # noqa: E402
 from netpause import api as netpause  # noqa: E402

@@ -1,4 +1,4 @@
-"""A recheck after a rebased or rewritten push (bin/selfrecheck.py, bin/interdiff.py): the lines that differ between
+"""A recheck after a rebased or rewritten push (bin/selfrecheck.py, bin/myprs/interdiff.py): the lines that differ between
 the PR's diff at its last full review and its diff now are measured against the PR's lines, 40 % or more is a full
 review, and the range line's git range-diff pairs each commit with its old self however much its patch changed. Bug:
 trading PR 198's one commit went from 21 files (+353 -299) to 29 files (+41 -1200); its pass stayed a recheck ("not
@@ -15,8 +15,9 @@ from unittest import mock
 TESTS = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 sys.path.insert(0, TESTS)
-import interdiff  # noqa: E402
+from myprs import interdiff  # noqa: E402
 import prwatch  # noqa: E402
+import ghfake  # noqa: E402
 import selfrecheck  # noqa: E402
 import test_selfrecheck as recheck_tests  # noqa: E402  (the module, not its classes: their tests run there only)
 
@@ -166,7 +167,7 @@ class Paired(unittest.TestCase):
             new = commit(["class Svc {", *body[:30], *[f"    int g{n};" for n in range(3)], *body[50:], "}"],
                          "Add the retry")
             pr = dict(recheck_tests.PR, headRefOid=new)
-            with mock.patch.object(prwatch, "gh", side_effect=RuntimeError("HTTP 404")):
+            with ghfake.gh("gh", side_effect=RuntimeError("HTTP 404")):
                 kind, lines = selfrecheck.decide(API, pr, {"head": old})
             self.assertEqual(kind, "recheck")
             command = next(line for line in lines if line.startswith("range: ")).split(" (", 1)[0].split()[1:]

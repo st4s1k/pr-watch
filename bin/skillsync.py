@@ -24,7 +24,7 @@ so a folder of your own of that name is moved aside without --force-skills, and 
 (TEAM.md, DEV-ENVIRONMENT.md) are carried into the copy. An update never installs or adopts it.
 A skill pr-watch no longer ships (RETIRED) is left as it is: never installed,
 merged, backed up or removed; it goes when you delete it. Each sync also closes the channels an older pr-watch opened
-(bin/channelsgone.py).
+(bin/skills/channelsgone.py).
 
 <state_dir>/skills/.pr-watch holds the folder of the copy of pr-watch that synced last: the skills' helpers
 (config.sh, refs.sh) find pr-watch's scripts through it.
@@ -36,12 +36,13 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-import channelsgone  # noqa: E402
+from skills.api import channelsgone  # noqa: E402
 import prwatch  # noqa: E402
 import skillclash  # noqa: E402
-import skillold  # noqa: E402
+from skills.api import skillold  # noqa: E402
 import skilltaken  # noqa: E402
-from skillfiles import base_dir, copy_dir, digest, files, home, link_path, names  # noqa: E402
+from skills.api import skillfiles as _skillfiles  # noqa: E402
+base_dir, copy_dir, digest, files, home, link_path, names = _skillfiles.base_dir, _skillfiles.copy_dir, _skillfiles.digest, _skillfiles.files, _skillfiles.home, _skillfiles.link_path, _skillfiles.names
 
 POINTER = ".pr-watch"                                    # <state_dir>/skills/.pr-watch: the pr-watch folder
 RETIRED = {"open-channel"}                               # no longer shipped: its copy stays yours until you delete it

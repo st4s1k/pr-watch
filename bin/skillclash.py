@@ -24,7 +24,8 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, HERE)
 import prwatch  # noqa: E402
 from core import files  # noqa: E402
-from skillfiles import base_dir, copy_dir, digest  # noqa: E402
+from skills.api import skillfiles as _skillfiles  # noqa: E402
+base_dir, copy_dir, digest = _skillfiles.base_dir, _skillfiles.copy_dir, _skillfiles.digest
 
 SOURCE = "updates"                                     # in the Errors panel
 FILE = "skill-clashes.json"                            # in the state folder

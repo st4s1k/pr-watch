@@ -185,7 +185,7 @@ if [ $SKILLS = 1 ] || [ $TICKET_WORKFLOW = 1 ]; then
   [ $TICKET_WORKFLOW = 1 ] && SKILL_ARGS+=(--ticket-workflow); [ $SKILLS = 0 ] && SKILL_ARGS+=(--only-extras)
   setup_py skills ${SKILL_ARGS[@]+"${SKILL_ARGS[@]}"} | sed 's/^/• /' || say "WARNING: the skills were not installed"
 fi
-#    The ticket board: a Claude Code plugin from this copy's marketplace (bin/ticketboard.py); off removes it
+#    The ticket board: a Claude Code plugin from this copy's marketplace (bin/skills/ticketboard.py); off removes it
 if [ $TICKET_BOARD = 1 ] || [ $NO_TICKET_BOARD = 1 ]; then
   BOARD_ARGS=(); [ $NO_TICKET_BOARD = 1 ] && BOARD_ARGS+=(--off)
   if [ $DRY = 1 ]; then say "ticket board: would $([ $NO_TICKET_BOARD = 1 ] && echo remove || echo install) the Claude Code plugin"

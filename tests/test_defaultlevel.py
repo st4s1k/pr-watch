@@ -9,7 +9,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
-import passverdict  # noqa: E402
+from reviews import passverdict  # noqa: E402
 from settings import api as settings_api  # noqa: E402
 from test_rules import config, repo  # noqa: E402
 from updates import notes  # noqa: E402

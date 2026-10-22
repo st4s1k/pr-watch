@@ -483,13 +483,13 @@ class WhatTheReviewDid(unittest.TestCase):
                              "a status file it cannot read never hides the pass")
 
     def test_a_skipped_step_says_why_from_the_first_status_and_the_finished_line_counts_it(self):
-        """A PR that names no ticket: its Ticket step is skipped from the start (start-pass, bin/ticketkey.py), grey
+        """A PR that names no ticket: its Ticket step is skipped from the start (start-pass, bin/cards/ticketkey.py), grey
         in the stepper with why on the running lock's line, "no ticket" on the card; the finished line counts the
         skipped steps, grey in its stepper (the maintainer: the lock said "reading the ticket" for a PR with no ticket;
         2026-10-12, mockup A6b: a skipped step looks like one to come, the words say why)."""
         import background
         from reviews import api as reviews
-        import ticketkey
+        from cards import ticketkey
         state, name = self.folder, "pr-watch-api-7"
         self.folder = os.path.join(state, "background", name)
         os.makedirs(self.folder)
@@ -556,7 +556,7 @@ class WhatTheReviewDid(unittest.TestCase):
         says why (the pass's own reason in full, else what a step never entered means). --final keeps it for the card
         also with no lock to update ("-": a private review, a lock already off); a dry run keeps nothing."""
         from reviews import api as reviews
-        import ticketkey
+        from cards import ticketkey
         calls, _ = self.calls()
         session, status = self.pass_log(calls[:4] + calls[6:13] + calls[15:], {3: 4, 4: 9, 6: 11})
         reviews.begin_status(status, ticketkey.skips(None))
@@ -744,11 +744,11 @@ class WhatTheReviewDid(unittest.TestCase):
 
 
 class TicketKey(unittest.TestCase):
-    """Which ticket a PR names (bin/ticketkey.py): a Jira key in its branch, title or description, the team's own
+    """Which ticket a PR names (bin/cards/ticketkey.py): a Jira key in its branch, title or description, the team's own
     first; none: the review has no ticket to read."""
 
     def test_the_team_s_key_first_in_any_case_then_any_jira_key(self):
-        import ticketkey
+        from cards import ticketkey
         named = ticketkey.find
         self.assertEqual(ticketkey.team_key("ABC-Owls"), "ABC")
         self.assertIsNone(ticketkey.team_key(" Owls "), "a team name with no key in it")
@@ -775,7 +775,7 @@ class TicketKey(unittest.TestCase):
 
     def test_a_branch_and_a_title_naming_different_tickets_are_both_named(self):
         """Seen on team-repo PR 131: the branch named API-3011, the title API-3013; the line named only the first."""
-        import ticketkey
+        from cards import ticketkey
         config = {"jira_team": "API-Owls"}
         pr = {"headRefName": "feature/API-3011-x", "title": "API-3013 add a test", "body": None}
         ticket = ticketkey.in_pr(config, pr)

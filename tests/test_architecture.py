@@ -368,11 +368,11 @@ class TakenOut(unittest.TestCase):
 
 class Agnostic(unittest.TestCase):
     """DECISIONS, "PR Watch knows only the tools it runs on": a paragraph names a repo's tool only beside one of
-    another language, and no team's ticket key; bin/buildcommands.py and its siblings are the tables."""
+    another language, and no team's ticket key; bin/guard/buildcommands.py and its siblings are the tables."""
 
     def test_shipped_files_name_no_repo_language_build_tool_or_team_key(self):
         self.assertEqual(agnostic.found(REPO), [], "reword, or name tools of more than one language; tables in "
-                                                   "bin/buildcommands.py")
+                                                   "bin/guard/buildcommands.py")
 
     def test_a_planted_one_language_paragraph_is_named(self):
         text = "First paragraph.\n\nkeep the surefire line\nand more\n\n`./mvnw`, `npm test`, `go test`\n\nsrc/limits.ts\n"

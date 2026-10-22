@@ -1,6 +1,6 @@
 """What PR Watch's own fixer (Auto-fix's session: bin/devstart.py) may run: one list, fixed at its launch, in don't-ask
 mode as a review pass's is (bin/reviewtools.py): what is not on it is refused, and nothing waits on a prompt. The
-repo's build and test commands (bin/buildcommands.py), git's reads, git add, git commit --amend and the push with a
+repo's build and test commands (bin/guard/buildcommands.py), git's reads, git add, git commit --amend and the push with a
 lease as pr-fix writes it, gh's reads of the PR and its runs, its description and push note from a file, PR Watch's
 own command with only pr-fix's words (CTL_WORDS) and its reads (its threads and their resolving too), the ticket
 printed, the skills pr-fix leans on, and writing only in PR Watch's dev worktrees and the temp folders. PR Watch's
@@ -14,8 +14,8 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import buildcommands  # noqa: E402
-import ghbrowser  # noqa: E402
+from guard.api import buildcommands  # noqa: E402
+from guard.api import ghbrowser  # noqa: E402
 from guard import api as guard  # noqa: E402
 import jobfiles  # noqa: E402
 from myprs import api as myprs  # noqa: E402

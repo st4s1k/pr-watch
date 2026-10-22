@@ -13,7 +13,7 @@ shipped is in `CHANGELOG.md`.
   not much, enough to fit in a line", and "I want a feature to start implementing it".
 - **PR Watch knows only the tools it runs on: Git, GitHub, Jira, Claude Code, tmux and macOS.** Nothing in the app,
   its skills or its docs assumes a repo's language, build tool, framework or test setup. Where it must touch one, it
-  goes through a table with a row per tool (bin/buildcommands.py is the model), and the examples come in more than
+  goes through a table with a row per tool (bin/guard/buildcommands.py is the model), and the examples come in more than
   one language or none. The team presets are data, not code, and stay as they are (see "The public copy keeps the
   presets out of it"). `tests/test_architecture.py`'s Agnostic guard holds it: outside the tables, a paragraph names
   a repo's tool only beside one of another language, and no team's ticket key.
@@ -631,7 +631,7 @@ shipped is in `CHANGELOG.md`.
   one told, while that one runs and takes messages; else, or when its send fails, to the one told. The card names
   that session under its reply. Under each finding one line per reply,
   "<who> · <time> · <text>", newest last, folded past 3; its text as written (its lines, lists and code blocks:
-  dashboard/replytext.py), one past 6 lines folded with Show all; a diff goes as a file (`reply … --diff <file>`,
+  bin/thread/replytext.py), one past 6 lines folded with Show all; a diff goes as a file (`reply … --diff <file>`,
   "-": stdin), kept beside the text, given whole to the other side, and shown, like one pasted in the text, as one
   line "staged diff · 2 files, +6 −0 · Show" (your session's; the review's says "diff"). Waiting means a question: a reply that asks something
   (a question, a request, "fixed locally") waits for the review's answer, and its finding says "waiting for the
@@ -642,7 +642,7 @@ shipped is in `CHANGELOG.md`.
   asks: <its question> · Open terminal to answer it" (core/sessionfile.py reads it from its Claude Code log), never
   "did not answer". Gone: channel files, join, watch, leave, close, acks, the registry, `channel_hours`,
   `auto_review.open_channel`, the channel box and its sides line, Open channel; the first update without them closes
-  each channel an older version opened, with a last message in it saying why (bin/channelsgone.py). A PR's threads go
+  each channel an older version opened, with a last message in it saying why (bin/skills/channelsgone.py). A PR's threads go
   when it is merged or closed. Only on the Mac.
   Why: the maintainer (2026-10-05): "so channels are not a part of the pr-watch anymore? will you cleanup?", "what
   do channels do then if we found a solution without them?"; (2026-10-06) "2. works I think" on telling the session
@@ -687,7 +687,7 @@ shipped is in `CHANGELOG.md`.
   think the button on the card should say Auto-fix or something like that, cause Fix may imply only this round of
   issues", "can be a toggle", then "doesn't seem like the per PR card is a toggle".
 - **New PRs of yours start with Fix and Push off, on at first sight when their ticket was started Fully automatic.** A PR
-  of yours first seen at a check (bin/threadcarry.py `forget`, bin/ticketauto.py, bin/myprs/autofix.py `meet`) takes the
+  of yours first seen at a check (bin/threadcarry.py `forget`, bin/tickets/ticketauto.py, bin/myprs/autofix.py `meet`) takes the
   choice of its ticket's PR Watch session (Start's dialog, below; `full` on the story's record in `starts.json`, found
   by the repo and the key its branch or title names): Fully automatic, its Auto-fix and Auto-push are on and its
   findings, comments and failing checks reach its session with nobody pressing anything, in a fix session at once
@@ -704,7 +704,7 @@ shipped is in `CHANGELOG.md`.
   every other new PR waits for you.
 - **pr-watch tells the Claude session on your PR's branch each new finding; a picker only when several are there, the
   most recent discussion first.** (Which session: one per ticket since 2026-10-07, the rule below; no picker.)
-  It finds the session itself in Claude Code's own list (bin/devsession.py): one that
+  It finds the session itself in Claude Code's own list (bin/devsession/devsession.py): one that
   runs now in a clone of the PR's repo (its git origin) on the PR's head branch, never one pr-watch started (its
   reviews, its messenger, the runner's builds). One: with the PR's own Auto-fix on, it is
   told with no press (the open findings first, then each new review's result, a mark you set on the card, and each
@@ -844,7 +844,7 @@ shipped is in `CHANGELOG.md`.
 - **Auto-fix starts the ticket's dev session itself when none exists.** With a PR's Auto-fix on, open findings (none
   gone to you) or a teammate's comment that waits for a session, and no session on its ticket for 10 min (the rule
   above; its own not seen gone; a session may claim it first, and "Start a new one" on the card ends the wait:
-  bin/claimwait.py), PR Watch starts one (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of
+  bin/devsession/claimwait.py), PR Watch starts one (bin/devstart.py, bin/devhands.py): Claude Code in a worktree of its own of
   the PR's branch, of PR Watch's own clone (`<state_dir>/checkouts/.dev/<repo>-<PR>`, tracking origin's branch; never
   your checkout or repos[].folder), in a
   window of its own on PR Watch's tmux server, named so it is no review's (`pr-watch+dev-<repo>-<PR>`), the open
@@ -887,7 +887,7 @@ shipped is in `CHANGELOG.md`.
   line each time a fix session of its story starts and pushes, and hands each PR's rebase, test run and push to that
   PR's fix session with `change` (pr-implement's "Who you work with"). The fix session's first prompt names the story's
   session it answers to. Once its PR is open, the implementing session steps off the branch so the fix session can take it;
-  Auto-fix steps a clean PR Watch worktree off it itself (bin/branchholder.py), and never your checkout or a dirty one. The PR's merge or close ends its fix session. A long wait (a CI
+  Auto-fix steps a clean PR Watch worktree off it itself (bin/devsession/branchholder.py), and never your checkout or a dirty one. The PR's merge or close ends its fix session. A long wait (a CI
   run, a teammate, a rebase check) goes to a background agent (pr-fix, pr-implement; Agent is on the fix session's
   list), so a message lands at once. PR Watch's messengers are named "PR Watch · to <the key of the session told>".
   With Build by itself off, or outside the automatic flow, nothing changes: the ticket's session gets them, and
@@ -1037,7 +1037,7 @@ shipped is in `CHANGELOG.md`.
   a gallery state): dashboard_bytes raised by that.
   Then (2026-10-12) its command list is fixed at its launch, as a review pass's is (bin/fixtools.py). It runs in
   don't-ask mode: what is not on the list is refused, and nothing waits for you. On it: the build and test commands of
-  the repos it may work in, read from their build files (bin/buildcommands.py). Never a step that deploys, publishes
+  the repos it may work in, read from their build files (bin/guard/buildcommands.py). Never a step that deploys, publishes
   or releases. Then git's reads, `git add`, `git commit --amend`, and `git push --force-with-lease=<branch>:<old head>
   origin HEAD:<branch>`. Then gh's reads of the PR and its runs, and its description and push note from a file. Then
   PR Watch's own command (pr-fix's words only) and reads, its threads listed and resolved through `watch-prs.py`, and
@@ -1055,7 +1055,7 @@ shipped is in `CHANGELOG.md`.
   feature's local_problem()): the repo's Local folder has commits on the branch not on GitHub, or a checkout of the
   branch has uncommitted changes, or a rebase of it runs. A branch only behind, at a commit PR Watch's clone holds
   (GitHub had it: a head before a force-push, its own among them), is not held. Then the start is held for the whole
-  ticket while any of its PRs is (bin/fixhold.py), and so is the word to push for a session PR Watch started: a call
+  ticket while any of its PRs is (bin/devsession/fixhold.py), and so is the word to push for a session PR Watch started: a call
   on the card that says why, notified once per why. The next check after it is cleared starts it. "Changes the review
   did not read" in your checkout count as uncommitted changes: the review reads its own worktree, never yours. Its
   push is kept as its own (the session's id). A session of yours on the branch whose checkout lacks that push hears
@@ -1470,7 +1470,7 @@ shipped is in `CHANGELOG.md`.
 - **A failing check gets a short pass that investigates it and suggests a fix; finding it is code.** The cards' read
   already has each PR's failing checks (others' PRs and yours, required or not); one GitHub requires failing at a PR's
   head queues one short session per (head, check), after the full reviews in its queue, decided as an event and
-  counted toward the daily limit. Code reads what the session needs (`bin/checkread.py`: the job's attempts on the
+  counted toward the daily limit. Code reads what the session needs (`bin/failingchecks/checkread.py`: the job's attempts on the
   commit, its failed log's error lines and end, main's last runs of the same workflow, the artifacts); the session
   reads the failing test and the code it runs and writes per check a verdict (the PR, flaky or infra) and what failed,
   why and a suggested fix. Others' PRs: one fold per check whose summary is its line (`&nbsp;❌&nbsp;&nbsp;<b>test</b>
@@ -1608,7 +1608,7 @@ shipped is in `CHANGELOG.md`.
   lease on the old head, not added as a second commit (bin/fixpush/words.py ONE_COMMIT: the findings' message, a
   teammate's comment's and Auto-push's offer); nothing pr-watch does adds a commit to a PR of yours. A PR of yours with
   more than one commit says so on its card, an amber line under the byline: "2 commits: fold them into one" (the
-  commits' totalCount, read with the PR's checks only when its head moved: bin/minecommits.py, ui/onecommit/). A
+  commits' totalCount, read with the PR's checks only when its head moved: bin/cards/minecommits.py, ui/onecommit/). A
   teammate's comment's message says what the comment is and asks what was done (the `comment` command stays,
   `--reply` optional); it no longer says "never commit, never push", "the reply is a draft" or "never answer or
   resolve". After the push your session replies, resolves the threads that are fixed, and keeps open, with a reply
@@ -1891,7 +1891,7 @@ shipped is in `CHANGELOG.md`.
   the session starts (someone else's PR is a recheck once a pass of this Mac read it to its end; a recheck self-start
   turns into a full review keeps the recheck's model; a reopened session keeps its pass's kind; one reopened to answer
   your session is that kind); it, the model and the effort go into the record and sessions.log, for the card, the Sessions
-  sheet and Activity. Activity's Models this week (dashboard/modelweek.py): per kind and model, passes, new findings
+  sheet and Activity. Activity's Models this week (bin/activity/modelweek.py): per kind and model, passes, new findings
   a pass (private passes only: a review of others' PRs posts on GitHub and PR Watch does not count them), missed
   (bin/passfound.py: a new finding on a file the PR did not change since the head the code pass before reviewed,
   charged to that pass; unknown when git cannot tell; a description-only pass is never charged), and units a pass
@@ -3834,10 +3834,10 @@ shipped is in `CHANGELOG.md`.
   module-level `timedelta(...)`, or a number under a name with AGAIN or RETRY, that is not in this list. Kept, as no
   read of GitHub or Jira, or one inside a single check:
   - `bin/answerclock.py` NUDGE, STUCK: a session's unanswered question, a reminder and a red mark.
-  - `bin/authors.py` NAME_RETRY, NAME_DAYS: a display name: a failed read waits an hour, a good one a week. A
+  - `bin/cards/authors.py` NAME_RETRY, NAME_DAYS: a display name: a failed read waits an hour, a good one a week. A
     candidate for the next check: it is only a name on a card, and the plan kept it.
   - `bin/chat/session.py` IDLE, NO_ANSWER: a chat's session ends after 30 idle minutes; "no answer" shows after 10.
-  - `bin/claimwait.py` WAIT, GAP: the wait for a session of yours before PR Watch's own starts.
+  - `bin/devsession/claimwait.py` WAIT, GAP: the wait for a session of yours before PR Watch's own starts.
   - `bin/devend.py` QUICK, WAIT: how a session PR Watch started ends.
   - `bin/devstart.py` STARTING and `bin/tickets/start.py` STARTING: a start whose process died is over.
   - `bin/errors/announcing.py` SAME_CAUSE, STAYS_FIXED and `bin/errors/model.py` REOPEN_AFTER: Errors' notices.
@@ -3986,7 +3986,7 @@ shipped is in `CHANGELOG.md`.
   bar (`ui/minestrip/`) the step whose session is busy is "active": its dot breathes, the line after it drifts, and
   one muted line under its fact says what the session does ("running tests · 2 min"). Busy is Claude Code saying
   working, or a run of its log going (`bin/sessionlive.py`). The words are read by code from the session's open tool
-  call and runs (`bin/sessiondoing.py`, a table, no tool named), never asked of the model. A step that waits on a
+  call and runs (`bin/devsession/sessiondoing.py`, a table, no tool named), never asked of the model. A step that waits on a
   teammate (an approval, changes asked) is a still hollow blue dot; yours stays the filled amber dot. Reduced motion:
   nothing moves, the clocks still tick. The "on it" clocks tick from the page's one 1 s loop (`ownerUi.tick()`),
   never by a redraw. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "I don't see anything moving, is it
@@ -4056,11 +4056,11 @@ shipped is in `CHANGELOG.md`.
   is `skillsync.OPTIONAL`: an install makes it only when asked (the switch is the consent, so a folder of your own is
   moved aside without `--force-skills` and its other files, TEAM.md first, are carried into the copy); an update never
   installs or adopts it, and syncs it like the others once it is there. The board is installed with `claude plugin
-  marketplace add <this copy>` and `claude plugin install ticketboard@pr-watch --scope user` (`bin/ticketboard.py`,
+  marketplace add <this copy>` and `claude plugin install ticketboard@pr-watch --scope user` (`bin/skills/ticketboard.py`,
   the marketplace `.claude-plugin/marketplace.json`); off uninstalls it; a `~/.claude/skills/ticketboard` link is a
   developer's live copy: shown on as "Linked from your copy", never touched. The board's switch turns the skill's on.
   Every skill row has "How it works ›": a panel over the page (`ui/skillhow/`) with the numbered steps and their gists,
-  then the other sections as "Throughout", read by `bin/skillsteps.py` from the installed copy, else the release's (the
+  then the other sections as "Throughout", read by `bin/skills/skillsteps.py` from the installed copy, else the release's (the
   board's from its README); so each numbered `## N.` section of a shipped skill opens with a one-line gist
   (`tests/test_extras.py`). The board's row shows its pane on made-up data (`tools/preview.mjs`, taken by
   `docs/development/make-screenshots.sh`). Why: the maintainer, 2026-10-13: "add ticket-workflow and ticket-board,

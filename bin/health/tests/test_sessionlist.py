@@ -1,5 +1,5 @@
 """Claude Code's own session list (bin/health/sessionlist.py): which sessions run now, busy or idle, from
-~/.claude/sessions/<pid>.json; the one pr-watch tells about your PR's findings is found there (bin/devsession.py). No
+~/.claude/sessions/<pid>.json; the one pr-watch tells about your PR's findings is found there (bin/devsession/devsession.py). No
 install: temporary folders, the list's files written here. Seconds."""
 import json
 import os

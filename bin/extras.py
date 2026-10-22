@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The setup's two optional Extras beyond the review skills, both off by default: the ticket-workflow skill and the
-ticket board (a Claude Code plugin, bin/ticketboard.py). What the Extras step shows (state), what ./install.sh
+ticket board (a Claude Code plugin, bin/skills/ticketboard.py). What the Extras step shows (state), what ./install.sh
 --check lists (checks) and what `setup.py skills|ticket-board` does (run)."""
 import os
 import sys
@@ -8,7 +8,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 import prwatch  # noqa: E402
 import skillsync  # noqa: E402
-import ticketboard  # noqa: E402
+from skills.api import ticketboard  # noqa: E402
 
 SKILL = "ticket-workflow"
 

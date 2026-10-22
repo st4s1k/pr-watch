@@ -1,14 +1,14 @@
 """Whether automatic review takes a queued PR by itself now (DECISIONS.md, "Settings resolve per repo and author"):
 the Automatic review switch and a repo's Auto review are the lowest rules of their kind, judged for the PR's author
 (prwatch.auto_off), so a more specific rule turns a PR back on where a switch is off. The author: its queue entry's,
-else the one the cards keep (bin/authors.py); your own PR's private review: you. A Review now (the entry's "asked")
+else the one the cards keep (bin/cards/authors.py); your own PR's private review: you. A Review now (the entry's "asked")
 passes Only when you ask, whichever rule or switch says it."""
 import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import authors  # noqa: E402
+from cards.api import authors  # noqa: E402
 import minereview  # noqa: E402
 import prwatch  # noqa: E402
 from reviews import api as reviews  # noqa: E402

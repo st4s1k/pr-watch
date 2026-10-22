@@ -3191,7 +3191,7 @@ class AtOnceWarning(unittest.TestCase):
 
 
 class Terminal(unittest.TestCase):
-    """Open terminal on a card (bin/terminal.py): the PR's background session through `tmux attach` on a
+    """Open terminal on a card (bin/terminal/terminal.py): the PR's background session through `tmux attach` on a
     pseudo-terminal of the server, streamed to the page; the fake tmux's attach says its size and what was typed."""
 
     def setUp(self):

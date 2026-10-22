@@ -19,7 +19,7 @@ from reviews import api, memory  # noqa: E402
 T0 = datetime(2026, 10, 6, 14, 0, tzinfo=timezone.utc)
 RUNNING, ENDED = "pr-watch-api-215", "pr-watch-web-77"
 PS = "  100     1  51200\n  101   100 102400\n  102   101  10240\n  200     1 999999\n  103   100 abc\n"   # KB
-PRS, MINE = ("full", "recheck"), ("mine_first", "mine_recheck", "description")   # bin/reviewqueues.py KINDS
+PRS, MINE = ("full", "recheck"), ("mine_first", "mine_recheck", "description")   # bin/reviews/reviewqueues.py KINDS
 
 
 def ps(table=PS):

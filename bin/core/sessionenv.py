@@ -1,6 +1,6 @@
 """A background session's environment, as tmux new-session's -e pairs: its tmux name (PR_WATCH_BACKGROUND: its hook and
 pr-watch's scripts know the session by it), the config (only when it is not ~/.pr-watch: core/home.py), its PATH,
-no __pycache__ written into the app, and gh opening no page in your browser (NO_PAGE: bin/ghbrowser.py says why). Used by each review and pass: bin/background.py (a start, a
+no __pycache__ written into the app, and gh opening no page in your browser (NO_PAGE: bin/guard/ghbrowser.py says why). Used by each review and pass: bin/background.py (a start, a
 reopened session) and bin/threadreview.py (a new session that answers yours). outside(): the environment of a process
 a session spawns (`pr-watch-ctl.sh repo` starts a ticket's session), without that session's marks."""
 from __future__ import annotations

@@ -155,27 +155,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import background  # noqa: E402
 import cardread  # noqa: E402
 import checkpass  # noqa: E402
-import commentfooter  # noqa: E402
+from reviews.api import commentfooter  # noqa: E402
 import duringpass  # noqa: E402
-import fullreview  # noqa: E402
+from reviews.api import fullreview  # noqa: E402
 import locksleft  # noqa: E402
 from locksleft import LOCK_LEFT_HINT, LOCK_OFF, PASSES, lock_group  # noqa: E402
 from core.files import locked  # noqa: E402
 import prwatch  # noqa: E402
-import passapproval  # noqa: E402
-import prbatch  # noqa: E402
+import passapproval, prbatch  # noqa: E402,E401
 import passfolder  # noqa: E402
-import passverdict  # noqa: E402
+from reviews.api import passverdict  # noqa: E402
 import selfreview  # noqa: E402
 from reviews import api as passes  # noqa: E402  (the review passes: `reviews` here is a PR's reviews on GitHub)
 import selfstart  # noqa: E402
 import shorttop, shortpasses.api as shortpasses  # noqa: E402,E401  (the short passes: bin/shortpasses/, its Top)
 from core import clock, git, reviewbody, sidebyside  # noqa: E402
 from rebase import api as rebase  # noqa: E402
-import ticketkey  # noqa: E402
+from cards.api import ticketkey  # noqa: E402
 from resolvedby import resolved_reason, resolved_since, threads_not_read  # noqa: E402
-from reviewthreads import my_threads, open_comments, thread_marks  # noqa: E402
-import triagenote  # noqa: E402
+from reviews.api import reviewthreads as _reviewthreads  # noqa: E402
+my_threads, open_comments, thread_marks = _reviewthreads.my_threads, _reviewthreads.open_comments, _reviewthreads.thread_marks
+from reviews.api import triagenote  # noqa: E402
 
 LOOK_AT_ONCE = 8                                       # PRs a look reads side by side: reviews, comments, threads
 

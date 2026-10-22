@@ -6,7 +6,7 @@ Settings keeps its own help line under each field and shows no circle.
 A row's default is a config key read from config.json's defaults (defaults.py), so the words follow a changed
 default, or True/False for a switch kept outside them: a repo's two switches are on unless turned off there
 (switches.py), a PR's own Auto-fix and Auto-push start off, on at first sight for a PR of a Fully automatic ticket (Start's dialog,
-bin/ticketauto.py), Merge off (bin/automerge/: its defaults are its own), and My tickets' three off
+bin/tickets/ticketauto.py), Merge off (bin/automerge/: its defaults are its own), and My tickets' three off
 (bin/tickets/flow.py).
 
 The maintainer: "tooltip question circles near the toggles explaining what they do".

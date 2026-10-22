@@ -48,6 +48,12 @@ class Keep(unittest.TestCase):
         except OSError:
             return []
 
+    def test_a_pr_first_seen_with_findings_is_kept_there_and_logged_with_no_problem(self):
+        self.keep(card(item("findings", "2 findings · Fixing #109")))
+        self.assertNotEqual(self.entry().get("state"), None)
+        self.assertEqual(self.entry()["moves"][0]["from"], None)
+        self.assertFalse([line for line in self.log() if "would refuse" in line or "no row" in line], self.log())
+
     def test_findings_fixes_staged_pushed_and_reviewed_again_keep_each_state_with_its_time(self):
         self.keep(card(item("reviewing")))
         self.keep(card(item("findings", "2 findings · Fixing #109"), review={"reviewedAt": "2026-10-22T09:00:30Z"}),

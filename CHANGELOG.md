@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A PR's first state at a check is no longer logged as a move with no row
+
+- **Fixed** Nothing changes for you on screen. The first time a check saw a PR, `state-machine.log` wrote "would refuse … no row from none to <state>", and the flow watch passed that on as a false "Flow:" alert. A check seeing a PR for the first time now logs a plain move. A session or the app starting a state with no row is still logged.
+
 ## v1.236.2 · 2026-10-22
 
 ### A My PRs row keeps its chevron where it is when it opens

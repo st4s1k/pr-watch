@@ -151,6 +151,9 @@ shipped is in `CHANGELOG.md`.
   Why: the maintainer: "CI red should ignore PR size labeler, its non blocking", then "we can display all the checks
   that fail, even those non required, but with another color, not red" (a PR sat under Author must fix with only
   the labeler failing).
+  Then (2026-10-23): "+N more" is a fold, never a cut: a click opens every failing check on the row, a second click
+  folds it back (the rule "Every row of a list is shown, never 'and N more'": fold or scroll). The maintainer, on the
+  mockup dev/mockups/failing-checks/all-checks.png: "allow clicking those +2 more and expanding to all".
 - **A required check that still runs names itself on your PR's row; one GitHub does not require says nothing.** With
   nothing else open, the row says "Waits for test" with a still blue mark (something moves, nobody acts) and since
   when, then "then Merge merges it" only when that is all Merge waits for; Merge's line names it too. Opened, each

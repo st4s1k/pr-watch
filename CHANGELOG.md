@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A criterion whose findings are all fixed no longer asks you to act, and each point of yours says what to do
+
+- **Fixed** A criterion whose findings are all fixed no longer reads "AC 9 partly · you". It reads "AC 9 fixed in aa8e194 · the
+  next review confirms", grey, and nobody has to act.
+- **Changed** Each point on a card that is yours now says what you do after "you". It reads Send to my session,
+  Push, Re-run, Rebase now, Mark it ready on GitHub, or Answer it in its box.
+- **Changed** When the review marks a finding about a criterion `done` or `fixed locally`, it must give that criterion's
+  verdict again with `selfmark.py … --ac met|partly|missed`. The command refuses without it.
+
 ## v1.239.0 · 2026-10-22
 
 ### Sessions PR Watch starts show no suggested prompts

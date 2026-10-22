@@ -19,6 +19,10 @@ from myprs import criteria  # noqa: E402
 Facts = Dict[str, Any]
 Item = Dict[str, Any]
 YOU = "you"
+FIXED = ("done", "fixed locally")                      # selfreview's marks of a fix
+ACTS = {"findings": "Send to my session", "gap": "Send to my session", "comments": "Send to my session",
+        "local": "Push", "draft": "Mark it ready on GitHub", "failing": "Re-run", "conflict": "Rebase now",
+        "behind": "Rebase now", "calls": "Answer it in its box"}   # what a point of yours asks you to do
 
 
 def plural(count: int, one: str, many: Optional[str] = None) -> str:
@@ -51,8 +55,9 @@ def comments(facts: Facts, who: Dict[str, Any]) -> List[Item]:
     """Point 2: a teammate's thread still open, and each teammate who has yet to read your "not changed" reply."""
     found = []
     if facts.get("comments") and facts.get("local"):   # fixed and staged: only the push is left
-        found.append(item(2, "comments", f"{plural(facts['comments'], 'comment')} fixed, "
-                          f"{'waits' if facts['comments'] == 1 else 'wait'} for the push", who.get("pusher", YOU)))
+        found.append(dict(item(2, "comments", f"{plural(facts['comments'], 'comment')} fixed, "
+                               f"{'waits' if facts['comments'] == 1 else 'wait'} for the push", who.get("pusher", YOU)),
+                          act="Push"))
     elif facts.get("comments"):
         found.append(item(2, "comments", f"{plural(facts['comments'], 'comment')} open", who["fixer"]))
     for login in facts.get("readers") or []:
@@ -60,12 +65,28 @@ def comments(facts: Facts, who: Dict[str, Any]) -> List[Item]:
     return found
 
 
+def fixed_where(record: Optional[Dict[str, Any]], about: List[Dict[str, Any]]) -> str:
+    """Where the fixes of a criterion's findings are: not pushed yet, or in the head's short sha."""
+    if any(one.get("mark") == "fixed locally" for one in about):
+        return "fixed, not pushed yet"
+    head = str((record or {}).get("head") or "")[:7]
+    return f"fixed in {head}" if head else "fixed"
+
+
 def criteria_gaps(facts: Facts, record: Optional[Dict[str, Any]], who: Dict[str, Any]) -> List[Item]:
-    """Point 3: each criterion of the ticket partly met or missed, once the review read this head."""
+    """Point 3: each criterion of the ticket partly met or missed, once the review read this head. One whose findings
+    about the code are all fixed waits for the next review to confirm it: nobody's move, so no owner."""
     if not facts.get("current"):
         return []
-    return [item(3, "gap", f"AC {ac} {verdict}", who["fixer"])
-            for ac, verdict in criteria.gaps((record or {}).get("acs") or []).items()]
+    findings = [one for one in (record or {}).get("findings") or [] if isinstance(one, dict)]
+    found = []
+    for ac, verdict in criteria.gaps((record or {}).get("acs") or []).items():
+        about = criteria.about_code([one for one in findings if one.get("ac") == ac])
+        if about and all(one.get("mark") in FIXED for one in about):
+            found.append(item(3, "fixed", f"AC {ac} {fixed_where(record, about)} · the next review confirms", "", False))
+        else:
+            found.append(item(3, "gap", f"AC {ac} {verdict}", who["fixer"]))
+    return found
 
 
 def waits(facts: Facts, main: Optional[str], stack: List[Dict[str, Any]]) -> List[Item]:
@@ -114,7 +135,8 @@ def calls(facts: Facts) -> List[Item]:
 
 def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stack: List[Dict[str, Any]],
        who: Dict[str, Any]) -> Dict[str, Any]:
-    """{"ready", "approval", "missing": [{"point", "kind", "say", "owner"}]} for one PR of yours.
+    """{"ready", "approval", "missing": [{"point", "kind", "say", "owner", "act"?}]} for one PR of yours;
+    "act": what you do, on a point that is yours.
     facts: mergefacts.of() with "current" (the private review read this head and its title and description) and
     "callIds" (the ids of your calls: a finding among them is yours, not the fixer's);
     record: its private review; main: the repo's default branch; stack: the repo's PRs of yours ("number", "branch");
@@ -124,4 +146,7 @@ def of(facts: Facts, record: Optional[Dict[str, Any]], main: Optional[str], stac
     gaps = criteria.gaps((record or {}).get("acs") or []) if facts.get("current") else {}
     missing = (review(facts, record, gaps, who) + comments(facts, who) + criteria_gaps(facts, record, who)
                + waits(facts, main, stack) + checks(facts, who) + calls(facts))
+    for one in missing:
+        if one["owner"] == YOU:
+            one.setdefault("act", ACTS[one["kind"]])
     return {"ready": not missing, "approval": facts.get("reviewDecision") == "APPROVED", "missing": missing}

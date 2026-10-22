@@ -10,6 +10,10 @@ finding has one; localreview.note_answer()). A finding the review and your sessi
 call (bin/settle/): only the card marks it then.
 
     selfmark.py <repo> <pr> <id> done|"not relevant"|"fixed locally"|"left as is"|open [--why "<one line>"]
+                [--ac met|partly|missed]
+
+A finding about a criterion (its "ac") that the review marks done or fixed locally gives that criterion's verdict
+again from the code it read, with --ac: the command refuses without it. The card's marks need none.
 """
 import os
 import sys
@@ -21,15 +25,17 @@ import localreview  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 from core.files import locked  # noqa: E402
+from myprs import criteria  # noqa: E402
 from settle import api as settle  # noqa: E402
 
 WORDS = {"done": "done", "not relevant": "not relevant", selfreview.LOCALLY: selfreview.LOCALLY,
          selfreview.LEFT: selfreview.LEFT, "open": ""}
 
 
-def mark(config, repo_name, number, finding, value, why="", by_hand=False):
+def mark(config, repo_name, number, finding, value, why="", by_hand=False, ac=None):
     """Marks one finding ("" takes the mark off); why: one line, shown under it ("" keeps none); by_hand: from the
-    card, final for the review. Returns (ok, message)."""
+    card, final for the review; ac: the verdict (met, partly, missed) of the criterion the finding is about, which
+    the review gives again when it marks the finding done or fixed locally. Returns (ok, message)."""
     if value not in selfreview.MARKS:
         return False, f"not a mark: {value!r}"
     path = selfreview.record_path(config, repo_name, number)
@@ -43,9 +49,16 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False):
         yours = settle.calls([found], settle.of(config["state_dir"], repo_name, number))
         if not by_hand and value and finding in yours:
             return False, f"{repo_name} #{number}: {finding} went to the person (your call): they mark it on the card"
+        if ac is not None and ac not in criteria.VERDICTS[:3]:
+            return False, f"{repo_name} #{number}: not a verdict: {ac!r} (met, partly or missed)"
+        if not by_hand and ac is None and value in ("done", selfreview.LOCALLY) and found.get("ac"):
+            return False, (f"{repo_name} #{number}: {finding} is about AC {found['ac']}: give its verdict again from "
+                           f"the code you read: --ac met|partly|missed")
         if value == selfreview.LOCALLY and not localreview.current(record):
             return False, (f"{repo_name} #{number}: {finding}: fixed locally only after a read of the local work: "
                            f"localreview.py read {repo_name} {number}")
+        if ac and found.get("ac"):
+            criteria.set_verdict(record.get("acs") or [], found["ac"], ac)
         found["mark"] = value
         found.pop("why", None)
         found.pop("markBy", None)
@@ -60,12 +73,14 @@ def mark(config, repo_name, number, finding, value, why="", by_hand=False):
 
 
 def main():
-    args, why = sys.argv[1:], ""
-    if len(args) == 6 and args[4] == "--why":
-        args, why = args[:4], args[5]
-    if len(args) != 4 or args[3] not in WORDS or not args[1].isdigit():
+    args, named = sys.argv[1:5], {}
+    rest = sys.argv[5:]
+    while len(rest) >= 2 and rest[0] in ("--why", "--ac") and rest[0][2:] not in named:
+        named[rest[0][2:]], rest = rest[1], rest[2:]
+    if len(args) != 4 or rest or args[3] not in WORDS or not args[1].isdigit():
         sys.exit(__doc__)
-    ok, message = mark(prwatch.load(), args[0], int(args[1]), args[2], WORDS[args[3]], why)
+    ok, message = mark(prwatch.load(), args[0], int(args[1]), args[2], WORDS[args[3]], named.get("why", ""),
+                       ac=named.get("ac"))
     print(message)
     sys.exit(0 if ok else 1)
 

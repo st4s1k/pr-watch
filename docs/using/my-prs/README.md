@@ -122,6 +122,9 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   wait mark, for now); every required check is green and it is not behind main or in conflict; nothing waits for
   your call. The **Approval** row waits for a teammate until one approves; a push that dismisses an approval is
   not a missing point.
+  A row that is yours says what you do after "you": *Send to my session*, *Push*, *Re-run*, *Rebase now*, *Mark it
+  ready on GitHub* or *Answer it in its box*. A criterion whose findings are all fixed reads *"AC 9 fixed in aa8e194 ·
+  the next review confirms"*, grey: it is nobody's move.
 - The sentence names who acts next, then the one thing to do: *"**API-12 ⌄** has not answered 4 findings for 49
   min. **Open terminal**"*, *"**Your move:** the check test failed. · API-12 is on the other 2"*. The session's name
   is a menu: pick another session there, or **Stop telling**. A session PR Watch started has **Open terminal** on the line that names it, on this Mac's page only. With nobody's move, it says the state: *"Approved,

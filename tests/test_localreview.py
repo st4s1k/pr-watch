@@ -17,6 +17,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 from myprs import api as myprs  # noqa: E402
+from myprs import ready  # noqa: E402
 import background  # noqa: E402
 import devhands  # noqa: E402
 import difflines  # noqa: E402
@@ -658,6 +659,55 @@ class ThePush(Base):
         self.assertEqual(selfreview.end(self.config, self.repo, 199)[0], 0)
         self.assertEqual(self.finding("f1")["mark"], "", "still there at the new head: open again")
         self.assertNotIn("why", self.finding("f1"))
+
+
+class TheCriterionAgain(Base):
+    """A finding about a criterion fixed locally takes the criterion's verdict again, from the code the review read
+    (the maintainer, 2026-10-22, on #120: "AC 9 partly · you" stayed after its only finding was fixed and pushed)."""
+
+    def setUp(self):
+        super().setUp()
+        record = self.record()
+        record["findings"][0]["ac"] = "9"
+        record["acs"] = [{"ac": "9", "says": "The retry stops", "verdict": "partly"}]
+        prwatch.write_json(selfreview.record_path(self.config, "api", 199), record)
+        self.fix_locally()
+        self.name_the_fix()
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        selfmark.mark(self.config, "api", 199, "f2", "", "the connection still leaks")
+
+    def test_fixed_locally_on_a_criterions_finding_needs_its_verdict(self):
+        ok, message = selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded")
+        self.assertFalse(ok)
+        self.assertIn("--ac", message)
+        self.assertEqual(self.finding("f1")["mark"], "")
+        ok, message = selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded", ac="met")
+        self.assertTrue(ok, message)
+        self.assertEqual((self.finding("f1")["mark"], self.record()["acs"][0]["verdict"]), ("fixed locally", "met"))
+        ok, message = selfmark.mark(self.config, "api", 199, "f1", "fixed locally", ac="done")
+        self.assertFalse(ok)
+        self.assertIn("not a verdict", message)
+
+    def test_the_verdict_moves_with_the_push_and_the_gap_is_gone(self):
+        selfmark.mark(self.config, "api", 199, "f1", "fixed locally", "bounded", ac="met")
+        git(self.clone, "commit", "-q", "-m", "the fixes")
+        new = git(self.clone, "rev-parse", "HEAD")
+        self.assertIsNone(localreview.news(self.config, self.repo, 199, new))
+        record = self.record()
+        self.assertEqual((record["head"], record["acs"][0]["verdict"], self.finding("f1")["mark"]),
+                         (new, "met", "done"))
+        who = {"fixer": "you", "checks": {}, "conflict": "you", "rebase": "you"}
+        found = ready.of({"current": True}, record, "main", [], who)["missing"]
+        self.assertNotIn(3, [one["point"] for one in found])
+
+    def test_the_card_marks_without_a_verdict(self):
+        ok, message = selfmark.mark(self.config, "api", 199, "f1", "done", by_hand=True)
+        self.assertTrue(ok, message)
+        self.assertEqual(self.record()["acs"][0]["verdict"], "partly")
+
+    def test_the_answering_reviews_prompt_asks_for_the_verdict(self):
+        self.assertIn("--ac met|partly|missed", threadreview.RULES)
 
 
 class AnsweredAfterTheRead(Base):

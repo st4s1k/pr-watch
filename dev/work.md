@@ -1520,3 +1520,14 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   checked against groom.py by a parity test); a lane whose folder has no item file is read from its list, as before.
   Nothing changes on the board yet: there is no folder until part 2 (the switch: the folder, queue-add, the migration,
   the runners pick and move files). Live at once; the board reloads by itself. work.md's item is now parts 2 and 3.
+- **The queue is a folder of item files, parts 2 and 3: the switch to dev/queue/<lane>/, then the inbox and the lists
+  removed.** c58b4de: Part 2 of 4, the tools lane. The dev tools' queue is now one file per item in dev/queue/tools/,
+  the worktree of a branch of its own, `queue` (ignored by main), so adding an item never moves main. `queue-add.py
+  --lane tools` writes the file and pushes it on `queue`; another lane than app, bugs, tools, tests is refused. At its
+  first start after this the tools runner moves work.md's Queue and the tools' inbox into files once
+  (`queue-migrate.py`, counts in queue.log), then takes the Queue out of work.md. It picks the first file by the queue
+  rule, moves a landed item's file to done/tools/, replaces the file of an item built in parts, and deletes the file of
+  a parked item after its text is under Waiting; a groom's drop deletes the file; the doctors, the docs sweep and the
+  groom prompts use `queue-add.py --lane tools`. The `queue` worktree sits inside the clone's dev/, so core.hooksPath
+  does not resolve there and no commit hook runs (queue-add.py scrubs itself); ../pr-watch-queue would work as well and
+  is not needed. Live at the runners' restart; the app, bugs and tests lanes switch in part 3.

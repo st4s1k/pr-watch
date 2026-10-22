@@ -3877,6 +3877,14 @@ shipped is in `CHANGELOG.md`.
   otherwise for links and folds. The map says a state runs only when its owner is a session or the app and its
   Auto switch is on. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: yes to `mockups/statemap/statemap.png`,
   with a waiting "now" and the Merge step amber (amber = Not ready), never blue.
+  Then (2026-10-22) a teammate's PR you review gets its own map: Map › on its opened card and on its one-line row in
+  Quiet. The list is by state, each state once with its count, its rounds under it. Queued (the app moves it) and Your
+  turn (you move it) are two boxes in one frame, "Waits for a review"; a Comments-only review with nothing open has its
+  own box in Quiet. The states and moves are `dev/specs/review-states.md`'s table, drawn by `core/statedraw.py`,
+  checked by `core/statecheck.py`; the history comes from the logs and GitHub, nothing new kept. The popup is the wider
+  one and grows with the window, no fixed width; the diagram's text stays as it is. Why: the mockups
+  `dev/mockups/review-map/` (review-map.png, width-ab.png). The maintainer: "by state", "two boxes", "B but adaptive,
+  not hard set", "Map › on Quiet rows: yes".
 - **"Where it is" lights the ticket's one diagram, with no second drawing.** `statedraw.svg(style=False)` gives the
   picture without its own colours; `GET /api/map/diagram` returns it with its class rules scoped under `.smap svg`
   (`statedraw.scoped_rules`), and `ui/statemap/maplit.js` only adds classes: done boxes and taken arrows green, the

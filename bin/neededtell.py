@@ -9,7 +9,7 @@ import sys
 import threading
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from newticket import needed  # noqa: E402
+from newticket import api as newticket  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 import devstart  # noqa: E402
 import ticketsend  # noqa: E402
@@ -31,18 +31,18 @@ def tell(config, found):
     """The ask's key sent to its session, once (the telling is taken first, so a check and a Create do not both send); nothing
     is sent, and it is tried at the next check, when none runs or the send failed."""
     record = session_of(config, found)
-    if not record or not needed.take_tell(config["state_dir"], found["id"]):
+    if not record or not newticket.take_tell(config["state_dir"], found["id"]):
         return
     status = "failed"
     try:
         status, _ = ticketsend.tell(config, record, TOLD.format(new=found["created"], what=found["what"], story=found["story"]))
     finally:
         if status not in ticketsend.TOLD:
-            needed.told(config["state_dir"], found["id"], False)
+            newticket.told(config["state_dir"], found["id"], False)
 
 
 def due(config, ask=None):
-    for found in [ask] if ask else needed.untold(config["state_dir"]):
+    for found in [ask] if ask else newticket.untold(config["state_dir"]):
         tell(config, found)
 
 

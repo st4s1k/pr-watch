@@ -40,7 +40,7 @@ import devhands  # noqa: E402
 import handgrants  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 import prwatch  # noqa: E402
-from rebase import steps  # noqa: E402
+from rebase import api as rebase  # noqa: E402
 import selfreview  # noqa: E402
 from thread import api as thread  # noqa: E402
 
@@ -231,7 +231,7 @@ def made_here(where, sha):
 
 def identity(where, repo):
     """The environment of a stash's commit: the rebase's committer, as the author too (a clone may have no identity)."""
-    committer = steps.committer(where, repo)
+    committer = rebase.committer(where, repo)
     return {**committer, **{key.replace("COMMITTER", "AUTHOR"): value for key, value in committer.items()}}
 
 

@@ -11,7 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from rebase import auto, clone, conflictpass, conflictrecord, linemap, now, outcome  # noqa: E402
-from rebase import held, localbranch, rangediff, samepatches, stack, stackstates, words  # noqa: E402
+from rebase import held, localbranch, rangediff, samepatches, stack, stackstates, steps, words  # noqa: E402
 from rebase.results import results  # noqa: E402,F401   (what it last did to each PR, by number)
 # a push PR Watch's own fix session made on Auto-push's word, kept so the PRs built on it follow (bin/pushseen.py)
 from rebase.results import fix_pushed  # noqa: E402,F401
@@ -36,6 +36,7 @@ clone_holding = clone.holding                          # pr-watch's clone with t
 range_diff, holds_merges, line_map = rangediff.compare, rangediff.merges, linemap.line_map
 RANGE_PAIRED = rangediff.PAIRED                        # range-diff's flag: a rewritten commit paired with its old self
 same_patches = samepatches.same_patches
+committer = steps.committer                            # (where, repo) -> who commits in a worktree
 # the conflict check: your card's part of a PR's record; the conflict pass, a kind of short pass (bin/shortpasses/)
 # built with the host and the top's Top: its look at the watcher's check, its two commands, its prompt
 conflict_card, conflict_pass = conflictrecord.card, conflictpass.kind

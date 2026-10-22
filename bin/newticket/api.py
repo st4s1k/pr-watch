@@ -8,9 +8,12 @@ of the tickets it made, for My tickets' flow."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from newticket import addresses, ctl, draft, needed, spec  # noqa: E402
+from newticket import addresses, clean, ctl, draft, needed, spec  # noqa: E402
 
 SPEC = spec.SPEC
 created = draft.created
 run_ctl = ctl.main                                     # pr-watch-ctl.sh ticket-draft, on the host (bin/ticketdraftctl.py)
 routes = addresses.table                               # routes(host, acts, after=None)
+# a ticket's session says a ticket is needed (bin/ticketneededctl.py) and the top tells that session it was made
+ask, take_tell, told, untold = needed.ask, needed.take_tell, needed.told, needed.untold
+KEY, clean_notes = draft.KEY, clean.clean              # a ticket key's pattern; notes with a pasted secret cut: (text, what was cut)

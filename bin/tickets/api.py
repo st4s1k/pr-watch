@@ -39,6 +39,7 @@ TABLES = (states.SESSION, states.STEP, prstates.PR, flowtables.QUESTION, flowtab
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
 PUSH = ticketwork.PUSH                                 # the step before the push: before_push() first
 PLAN = plan.FILE                                       # its session's plan in the ticket's folder: a start then goes on
+kept_read, read_path = read.kept, read.path          # the kept read of Jira, and its file in the state folder
 SOURCE = read.SOURCE                                   # its failures' source in the Errors panel
 TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"

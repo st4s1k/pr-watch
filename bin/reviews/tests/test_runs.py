@@ -111,8 +111,7 @@ class Runs(unittest.TestCase):
 
     def test_private_findings_and_others_comments_counted(self):
         self.finish()
-        from selfreview import record_path
-        files.write_json(record_path(self.config, "api", 7), {"head": "9c5502d1e2f3a4b5", "acs": [{"ac": "AC1"}],
+        files.write_json(api.private_record_path(self.config, "api", 7), {"head": "9c5502d1e2f3a4b5", "acs": [{"ac": "AC1"}],
                                                               "findings": [{"id": "a"}, {"id": "b"}]})
         self.run_ending(10, private=True)
         self.run_ending(11, private=True, head="1111111aaaa")
@@ -132,8 +131,7 @@ class Runs(unittest.TestCase):
         self.assertEqual(runs.one(self.folder, "api", 7, stamp(12))["found"], [])
 
     def test_a_stopped_run_does_not_take_the_findings_of_an_earlier_pass(self):
-        from selfreview import record_path
-        files.write_json(record_path(self.config, "api", 7), {"head": "9c5502d1e2f3a4b5", "findings": [{"id": "a"}]})
+        files.write_json(api.private_record_path(self.config, "api", 7), {"head": "9c5502d1e2f3a4b5", "findings": [{"id": "a"}]})
         files.write_json(self.status + ".pass.json", {"comments": 3})
         top = mock.Mock()
         top.clock.return_value = datetime(2026, 10, 21, 11, 50)

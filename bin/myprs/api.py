@@ -25,6 +25,7 @@ missing_checks = missingchecks.missing
 CRITERIA_RULE, CRITERIA_FILE_PART = criteria.RULE, criteria.FILE_PART
 criteria_record, criteria_fields, criteria_lines = criteria.recorded, criteria.finding_fields, criteria.start_lines
 mark_critical, check_criteria, fetch_starts = criteria.mark_critical, criteria.check, criteria.fetch_starts
+VERDICTS, set_verdict = criteria.VERDICTS, criteria.set_verdict   # a criterion's verdicts, and one set on a record's rows
 criteria_gaps = criteria.gaps                          # {ac: verdict} of the criteria partly met or missed
 # the short pass on the title and description alone: its key and prompt, why self-start refuses it, its lines
 TEXT_ONLY, TEXT_KIND, ONLY_TEXT = textpass.KEY, textpass.KIND, textpass.ONLY_TEXT

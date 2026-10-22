@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from checksteps import api, reads, steps  # noqa: E402
 from core import files  # noqa: E402
-from tickets import read as tickets  # noqa: E402
+from tickets import api as tickets  # noqa: E402
 from kit import Kit  # noqa: E402
 
 FILE = "check-steps.json"
@@ -27,7 +27,7 @@ class Steps(unittest.TestCase):
 
     def reading(self, at):
         """Jira's read claimed at `at`, as the check's own claim leaves the kept file."""
-        files.write_json(tickets.path(self.kit.state_dir), {"site": "https://jira.example.com", "triedAt": at, "reading": at})
+        files.write_json(tickets.read_path(self.kit.state_dir), {"site": "https://jira.example.com", "triedAt": at, "reading": at})
 
     def check(self):
         """One whole check at the kit's clock: GitHub 4 s, the cards 1 s, the acts 3 s."""

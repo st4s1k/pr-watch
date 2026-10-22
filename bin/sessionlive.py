@@ -25,7 +25,7 @@ import nowhook  # noqa: E402
 import nowlines  # noqa: E402
 from core import clock  # noqa: E402
 from health import api as health  # noqa: E402
-from reviews import keepgoing  # noqa: E402
+from reviews import api as reviews  # noqa: E402
 import sessiondoing  # noqa: E402
 import shortpass  # noqa: E402
 
@@ -83,7 +83,7 @@ def read_log(transcript: str) -> tuple:
                     continue
                 if not isinstance(entry, dict):
                     continue
-                if entry.get("type") == "user" and not keepgoing.tool_results(
+                if entry.get("type") == "user" and not reviews.tool_results(
                         (entry.get("message") or {}).get("content") if isinstance(entry.get("message"), dict) else None):
                     began = nowhook.stamp(entry.get("timestamp")) or began
                 for one in started_runs(entry):

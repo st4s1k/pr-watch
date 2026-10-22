@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files  # noqa: E402
-from reviews import passcard, passloop, queue, steps  # noqa: E402
+from reviews import passcard, passloop, privaterecord, queue, steps  # noqa: E402
 from reviews.ready import stamp  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
 
@@ -63,8 +63,7 @@ def finding_count(config: Dict[str, Any], record: Dict[str, Any], status: str, h
     """(count, the findings of a private review, its criteria): a private review's record when it is of this head;
     on another's PR the comments the pass's end counted, and no list."""
     if record.get("private"):
-        from selfreview import read                    # not at the top: it imports reviews.api
-        kept = read(config, record["repo"], record["pr"]) or {}
+        kept = privaterecord.read(config, record["repo"], record["pr"]) or {}
         found = kept.get("findings") if head and str(kept.get("head") or "").startswith(head) else None
         found = found if isinstance(found, list) else []
         criteria = kept.get("acs")

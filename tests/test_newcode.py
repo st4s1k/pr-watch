@@ -68,6 +68,27 @@ class OnNewCode(unittest.TestCase):
         self.assertEqual(self.restarts, [])
 
 
+class PageDuringUpdate(unittest.TestCase):
+    """A server whose code on disk moved builds no page: its lists are the old ones, the files the new ones."""
+
+    def test_a_page_is_built_while_the_code_is_the_one_it_started_on(self):
+        code, body, headers = newcode.page_or_wait("v1", lambda: "v1", lambda: b"<html>page</html>")
+        self.assertEqual((code, body, headers), (200, b"<html>page</html>", {}))
+
+    def test_no_page_is_built_once_the_code_on_disk_moved(self):
+        built = []
+        code, body, headers = newcode.page_or_wait("v1", lambda: "v2", lambda: built.append(1))
+        self.assertEqual((code, built, headers["Retry-After"]), (503, [], "1"))
+        self.assertIn(b"PR Watch is updating", body)
+        self.assertIn(b'http-equiv="refresh"', body)
+
+    def test_code_that_cannot_be_told_still_builds_the_page(self):
+        def broken():
+            raise OSError("no")
+        self.assertEqual(newcode.page_or_wait("v1", broken, lambda: b"x")[0], 200)
+        self.assertEqual(newcode.page_or_wait(None, lambda: "v2", lambda: b"x")[0], 200)
+
+
 class Restart(unittest.TestCase):
     """A restart begun before the update's swap (or after it) starts the new server only once the update is done; one
     stopped meanwhile (a start took this server's place, or Quit) starts none."""

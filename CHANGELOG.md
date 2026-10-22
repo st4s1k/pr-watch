@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A page opened during an update no longer fails to start
+
+- **Fixed** A page opened while PR Watch updated could fail with "The page could not start". The dashboard still ran its old file list but read the new files. It now shows "PR Watch is updating" and reloads by itself until the new dashboard takes over.
+
 ## v1.241.2 · 2026-10-22
 
 ### A comment written while a review runs gets a recheck

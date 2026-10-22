@@ -59,7 +59,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 | `TABLES` | the state tables it keeps (session, step, pr, question, jira: `states.py`, `prstates.py`, `flowtables.py`), each with its time limits and next steps | `bin/statesctl.py` |
 | `keep_pr_states(state_dir, cards, checked)` | My PRs' cards' turn (`dashboard/mine.py`): each PR's state made of its card's facts and kept when it changed, with the time of its check or of the fact (`prkeep.py`); hooks `check` too: a PR the merged read has merged moves to Merged. Never raises |
 | `answer(host, state_dir, on, acts, fresh)` | the tab's answer (`view.py`): `{login, note, stale, refused, count, points, groups}`; a row's `now`, `button`, `card` (`card.py`, or null: a click opens Jira) and `menu`, its ⋯ menu: Start in my session, or Open terminal while the session it opened runs (`mysession.menus()`); while Plan is on, the tickets it starts next say "Queued · 1st" (`autoplan.queued()`) |
-| `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story done with its ticket (its PR open, merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then each merged ticket's session is told to finish the delivery (`finish.py`), then each session whose PR merged ends after the stay-open time (`mergedend.py`); then the Jira moves (`move.follow()`); then My tickets' flow inside the working hours, Build, Ask for reviewers, then Plan (`autobuild.py`, `reviewers.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
+| `follow(host, state_dir, on, acts, facts)` | after each check, with a Jira login: the sessions that ended (`start.sweep()`), then each story done with its ticket (its PR open, merged or closed, or it left you) starts the next subtask that waits (`subtasks.py`, `order.py`, `prs.py`); then each merged ticket's session is told to finish the delivery (`finish.py`), then each session whose PR merged ends after the stay-open time (`mergedend.py`); then each ticket's sessions in the other watched repos its plan names start, end and keep their PRs' order (`parts.py`); then the Jira moves (`move.follow()`); then My tickets' flow inside the working hours, Build, Ask for reviewers, then Plan (`autobuild.py`, `reviewers.py`, `autoplan.py`). Never raises: each step that breaks goes to the Errors panel on its own |
 | `before_push(host, state_dir, key)` | before the push (`pr-watch-ctl.sh step <KEY> pr`): raises `Left` when the ticket left you since its start, reassigned, Done or out of its sprint (`left.py`) |
 | `step(state_dir, key, name, at)` | PR Watch's own session on a ticket starts a step: `read`, `plan`, `planned` (the plan is written, it waits for Build it), `build`, `test`, `pr`, `done` (the delivery after the merge is finished: `work.py`; `pr-watch-ctl.sh step`, `bin/ticketctl.py`). An open question stays: only your answer or `unask()` takes it |
 | `ask(state_dir, key, question, at)` | that session asks you one question and waits (`pr-watch-ctl.sh ask`) |
@@ -247,6 +247,15 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   above (`subtasks.waits()`): one waiting in line, or one assigned to you since that waits for its sprint or the
   working hours. A story someone else has, or with nothing of yours to come, ends. GitHub is asked once per check
   for a PR's merge: both steps share the read (`prs.Reads`).
+- **A second repo** (`parts.py`): a plan's `Also in: <repo>: <change>` (each other watched repo the criteria need)
+  starts PR Watch's own session there once the plan is at `planned`: its record `<STORY>@<repo>` in starts.json
+  (`starts.kept()` leaves it out; `every()` and `parts()` have it), its worktree `<repo>-<STORY>`, its name
+  "<STORY> · Implementing · <repo>". It takes the story's Fully automatic and Build it; Stop ends it, and a Resume of
+  the story starts it again, and one that crashed starts again once per run of the story's session. It ends with the
+  story's session, when that session moves to another ticket or into its repo, when the ticket stops before the push,
+  or once its own PR merged. With `Merges first: <repo>`, the other PR waits for that one's merge from when it opens
+  (`bin/waits/` `after.json`), settled from GitHub at each check. A repo PR Watch
+  does not watch stays `Also needs:` with a ticket needed.
 - **Before the push** (`step <KEY> pr`), Jira is asked whether the ticket is still yours (`left.py`). Reassigned,
   moved to Done, or out of the active sprint it was in at its start: the session stops there, its branch, worktree
   and plan stay, and the row says "Stopped before the push: reassigned to Ana". Jira down or no login: the kept read

@@ -95,6 +95,14 @@ class TheSevenPoints(unittest.TestCase):
         self.assertEqual(alone({"base": "feature/base"}, stack=stack),
                          ("base", "Waits for #108 to merge", "#108"))
 
+    def test_a_pr_kept_after_another_waits_for_its_merge(self):
+        self.assertEqual(alone({"after": {"pr": "web #45", "closed": False}}),
+                         ("after", "Waits for web #45 to merge", "web #45"))
+        missing = of({"after": {"pr": "web #45", "closed": True}})["missing"]
+        self.assertEqual([(one["kind"], one["say"], one["owner"], one["act"]) for one in missing],
+                         [("afterClosed", "web #45 closed unmerged · you", "you", "Clear")])
+        self.assertEqual(of({"after": None})["missing"], [], "gone once #45 merged")
+
     def test_a_base_that_is_no_pr_of_yours_is_not_a_wait(self):
         self.assertEqual(of({"base": "release"})["missing"], [])
 

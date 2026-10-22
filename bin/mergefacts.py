@@ -3,7 +3,8 @@ open findings and the fixes only in your checkout (of its head, also after an ed
 whether a review of an earlier head left some open; what waits for your call, its teammates' open comments and who
 has yet to read your "not changed" reply to theirs, whether its private review runs or waits in line, whether
 Auto-rebase pushed it at this check, how many of main's commits its head lacks (the check's compare, kept with the
-card), and who its story waits for outside GitHub (bin/waitmark.py). of() for the dashboard's card
+card), who its story waits for outside GitHub (bin/waitmark.py), and the PR of its ticket it merges after
+(bin/waits/after.py). of() for the dashboard's card
 (dashboard/mine.py: it has them read already), read() for the watcher's step (bin/minesteps.py): the same facts
 either way. asking(): Ask again's (bin/reviewask/), the same way."""
 import os
@@ -21,6 +22,7 @@ from automerge import api as automerge  # noqa: E402
 from rebase import api as rebase  # noqa: E402
 from reviewask import api as reviewask  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402
+from waits import api as waits  # noqa: E402
 
 
 def reviewing(sessions, key):
@@ -54,10 +56,10 @@ def readers(team):
                    if thread.get("unread") and not thread.get("mark")})
 
 
-def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=()):
+def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=(), after=None):
     """The card's facts for automerge's rules: pr as the check read it, with the counts of what is open on it.
     waiting: who its story waits for (waitmark.who()), or None; same_as: the earlier heads a person approved that
-    this head only rebased (automerge's compare)."""
+    this head only rebased (automerge's compare); after: the PR it merges after (waits.after_of()), or None."""
     found, local = findingwords.open_findings(record), [f for f in (record or {}).get("findings") or []
                                                         if isinstance(f, dict) and f.get("mark") == selfreview.LOCALLY]
     of_head = bool(record) and selfreview.current(record, pr.get("head") or "")   # an edit since keeps them
@@ -65,7 +67,8 @@ def of(pr, record, calls, team, busy, pushed, waiting=None, same_as=()):
     return dict(pr, findings=len(found) if of_head else 0, local=len(local) if of_head else 0,
                 stale=bool(found or local) and not of_head, calls=len(calls or []), comments=len(comments),
                 readers=readers(team),
-                reviewing=busy, rebased=pushed, behind=behind(pr), waitsFor=waiting, sameAs=list(same_as))
+                reviewing=busy, rebased=pushed, behind=behind(pr), waitsFor=waiting, sameAs=list(same_as),
+                after=after)
 
 
 def same_as(config, repo, pr, commits=None):
@@ -116,4 +119,5 @@ def read(config, repo, pr, sessions):
     return dict(of(pr, record, needsyou.of(config, name, number, record, head, current),
                    teamcomments.card(config["state_dir"], name, number), reviewing(sessions, f"{name}#{number}"),
                    rebased(rebase.results(prwatch.HOST, config, name).get(int(number)), head),
-                   waitmark.who(config, name, number, review or pr), same_as(config, repo, pr)), reviewed=current)
+                   waitmark.who(config, name, number, review or pr), same_as(config, repo, pr),
+                   waits.after_of(config["state_dir"], f"{name}#{number}")), reviewed=current)

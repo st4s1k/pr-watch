@@ -8,7 +8,9 @@
 // "Waits for Lena: …" and the panel's word "waits for Lena"; what needs you still opens the card. part() is the
 // card's Waits part, the mark's line with Clear (the phone too); item() the ⋯ menu's "Waits for someone…", whose
 // small form (who, what, link, and what it holds: this PR and the ones on it, the default, or the whole story) opens in the page's dialog, on the Mac only, once the story is known (pr.wait.ticket:
-// none while Jira is asked). Merge's hold is its own line (ui/mergeline/). The page's esc, when, ask and toast.
+// none while Jira is asked). Merge's hold is its own line (ui/mergeline/). A PR kept after another of its ticket
+// (pr.wait.after, bin/waits/after.py) clears itself once that one merges; one closed unmerged gets its line with
+// Clear here. The page's esc, when, ask and toast.
 const waitMark = (() => {
   const markOf = pr => (pr.wait || {}).mark;
   const keyOf = pr => `${pr.repo}#${pr.number}`;
@@ -25,7 +27,10 @@ const waitMark = (() => {
       title: `${m.what}\n${holds(m)} ${m.pr ? "wait" : "waits"} for ${m.who}, set by ${m.by} at ${when(m.at)}. Merge holds them until it is cleared.`}) : s;
   }
 
-  const part = pr => (m => m ? `<div class="wmline"><b>${esc(m.who)}</b>: ${esc(m.what)}${link(m)}`
+  const afterOf = pr => ((pr.wait || {}).after || null);
+  const afterLine = pr => (a => a && a.closed ? `<div class="wmline">${esc(a.pr)} closed unmerged`
+    + ` · <button class="linkbtn" data-afterclear="${esc(keyOf(pr))}" title="It waits for no other PR: Merge may merge it">Clear</button></div>` : "")(afterOf(pr));
+  const part = pr => afterLine(pr) + (m => m ? `<div class="wmline"><b>${esc(m.who)}</b>: ${esc(m.what)}${link(m)}`
     + ` · <span class="wmby">${esc(holds(m))} · set by ${esc(m.by)}, ${esc(when(m.at))}</span>`
     + ` · <button class="linkbtn" data-waitclear="${esc(keyOf(pr))}" title="Its PRs wait for nobody: Merge may merge them again">Clear</button></div>` : "")(markOf(pr));
 
@@ -55,17 +60,17 @@ const waitMark = (() => {
     toast(said.message || (said.ok ? "Set" : "Not set"), !said.ok);
   }
 
-  async function clear(pr, button) {
+  async function clear(path, body, button) {           // a Clear: the mark's, or the wait for a PR closed unmerged
     button.disabled = true;
-    const said = await api.post("/api/waits/clear", {ticket: markOf(pr).ticket, repo: pr.repo, pr: pr.number})
-      .catch(() => ({ok: false, message: "Not cleared: the dashboard did not answer"}));
+    const said = await api.post(path, body).catch(() => ({ok: false, message: "Not cleared: the dashboard did not answer"}));
     toast(said.message || (said.ok ? "Cleared" : "Not cleared"), !said.ok);
     if (!said.ok) button.disabled = false;
   }
 
   function bind(root, prs) {                            // after the cards are drawn: each Clear and each menu item
     const find = key => prs.find(pr => keyOf(pr) === key);
-    root.querySelectorAll("[data-waitclear]").forEach(button => button.onclick = () => (pr => pr && markOf(pr) && clear(pr, button))(find(button.dataset.waitclear)));
+    root.querySelectorAll("[data-waitclear]").forEach(button => button.onclick = () => (pr => pr && markOf(pr) && clear("/api/waits/clear", {ticket: markOf(pr).ticket, repo: pr.repo, pr: pr.number}, button))(find(button.dataset.waitclear)));
+    root.querySelectorAll("[data-afterclear]").forEach(button => button.onclick = () => (pr => pr && afterOf(pr) && clear("/api/waits/after/clear", {repo: pr.repo, pr: pr.number}, button))(find(button.dataset.afterclear)));
     root.querySelectorAll("[data-waitset]").forEach(button => button.onclick = () => (pr => pr && item(pr, true) && form(pr))(find(button.dataset.waitset)));
   }
 

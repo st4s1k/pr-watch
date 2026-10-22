@@ -116,12 +116,17 @@ something, it should be rare, because most of the cases it asks can be robust go
 - **A Phase 2 item in the ticket:** left out, with one line in your notes.
 - **Out of the ticket's scope:** fix only what the ticket owns. A defect another ticket owns gets a `TODO(<its key>)`
   naming it, and a line in the PR's description.
-- **A ticket that must be opened:** a change outside the ticket's criteria, or one in another repo, needs a ticket of its
-  own. You never draft, create or edit a Jira ticket: run
-  `$CTL ticket-needed $KEY --what "<one line>" --why "<one line>"` and go on with your own work. PR Watch shows
-  "A ticket is needed" on My tickets and your user opens it there; you hear its key in one line. Why: the maintainer,
-  2026-10-17: "the session should never handle ticket opening, ticket opening is for the ticket opening functionality
-  in a separate session".
+- **A ticket that must be opened:** a change outside the ticket's criteria, or one in a repo PR Watch does not watch,
+  needs a ticket of its own. A change the criteria need in another watched repo needs none: it goes in your plan's
+  `Also in:` line, and PR Watch starts its own session there ("A part in another repo"). You never draft, create or
+  edit a Jira ticket: run `$CTL ticket-needed $KEY --what "<one line>" --why "<one line>"` and go on with your own
+  work. PR Watch shows "A ticket is needed" on My tickets and your user opens it there; you hear its key in one line.
+  Why: the maintainer, 2026-10-17: "the session should never handle ticket opening, ticket opening is for the ticket
+  opening functionality in a separate session".
+- **Never hand work to your user's own sessions.** No message to a session of theirs, no ask to push for you, no
+  `$CTL wait` on work a PR Watch session does: a change in another watched repo is `Also in:`, and its order is
+  `Merges first:`. Why: the maintainer, 2026-10-22, after a session sent half a ticket to their own session and set a
+  wait mark that only a hand could clear: "it should've been a ticket subtask or something auto flow".
 - **Boy-scout rule:** leave what you touch a bit cleaner. In the files your change touches, near it: a stale comment,
   an unused import, an unclear local name, a second copy made one helper, a long method split. Behaviour the same, in
   the same commit, one line in the PR's description. Past about one method, or in files the change does not touch: a
@@ -157,9 +162,11 @@ something, it should be rare, because most of the cases it asks can be robust go
    pick stands, never asked again, unless the ticket points to another repo or the pick had no clue (Start took the
    first repo): then write what you found in `$WORK/notes.md`, then ask, and name the repo and why. When your user
    names a repo PR Watch watches, run `$CTL repo $KEY <repo>`, then stop. PR Watch ends this session and starts a
-   new one in that repo, with your notes. A change needed in a second repo goes in the plan's `Also needs:` line, and you run
-   `$CTL ticket-needed $KEY --what "<the change>" --why "needs <repo>"` for it: its subtask starts from My tickets in its
-   own repo. Never open a PR there: it is your user's.
+   new one in that repo, with your notes. A change the criteria need in another repo PR Watch watches goes in the
+   plan, one line per repo: `Also in: <repo>: <the change>`, and `Merges first: <repo>` when one PR must merge before
+   the other. At `step planned`, PR Watch starts its own session there, same ticket ("A part in another repo"). Only
+   a repo PR Watch does not watch goes in `Also needs:`, with `$CTL ticket-needed $KEY --what "<the change>" --why
+   "needs <repo>"`.
 4. **Survey the repo, at origin/main.** Similar code and its tests, the repo's style, its own rules (its CLAUDE.md,
    README, linters), its branch names and PR titles (`git log origin/main`, `gh pr list --state merged`). Find what
    already exists, so nothing is built twice.
@@ -171,6 +178,15 @@ something, it should be rare, because most of the cases it asks can be robust go
 6. **Wait.** `$CTL step $KEY planned`, then stop. Build only on PR Watch's word "Build it": your user's yes, or
    their switch that builds after the plan. A skill of your user's that says to wait for their word here follows
    that: PR Watch's word is the one.
+
+## A part in another repo
+
+A session PR Watch started for a plan's `Also in:` line builds one part. Its first prompt names its change and the
+session that planned the ticket. Read `$WORK/plan.md`, but never write it and never run `$CTL step`: the planning
+session owns both, so follow the build steps without their `$CTL step` lines. Your notes go in
+`$WORK/notes-<repo>.md`. Your part has its own branch, tests and PR, and waits for Build it as the other does. Reach the
+other PR with `$CTL change`; PR Watch keeps the merge order. When the ticket stops before its push, PR Watch ends your
+session too.
 
 ## The build, on PR Watch's word
 
@@ -251,7 +267,8 @@ It starts with the heading `#### Status`, then its parts, each a `####` heading:
   asked for it: the ticket, the story, the spec only, or nobody. A decision is cited by its link (the Slack thread,
   the Jira comment), never a name and a date alone. "Nothing" when it does not differ.
 - **Not changed**: what the ticket names and you left alone, and why.
-- **Waiting on**: what must happen first: another repo's PR (your plan's "Also needs:"), a review. "Nothing".
+- **Waiting on**: what must happen first: another repo's PR (your plan's "Merges first:" or "Also needs:"), a review.
+  "Nothing".
 - **For QA**: always there. "No: <why>" while nothing can be tested; the steps once it can ("After the merge").
 
 Two rules: read it again just before each edit, as another session may have changed it; edit only your PR's row and
@@ -282,7 +299,8 @@ done.
 ## plan.md
 
 PR Watch reads this file for the row and the card: keep the shape. The card reads only the lines "Repo:",
-"Why this repo:", "Also needs:", "Tests not run here:" and "Not run by CI:", and the criteria, each
+"Why this repo:", "Also in:", "Merges first:", "Also needs:", "Tests not run here:" and "Not run by CI:", and the
+criteria, each
 "- [planned|test written|done] <criterion>" with "  Test:" on the line under it. Beyond those, any other line or
 section is free, but no line outside the criteria starts with "- [planned]", "- [test written]" or "- [done]": the
 card would read it as one. A status is one of the three: `planned`; `test written` means written, run alone on your
@@ -294,7 +312,9 @@ base and seen failing; `done` means it passes with the change. Each criterion na
 Repo: api
 Why this repo: the parent's other PRs are there
 Base: main, nothing it needs is only in an open PR
-Also needs: a PR in web: the order page's Cancel button
+Also in: web: the order page's Cancel button
+Merges first: api
+Also needs: a ticket for ops, which PR Watch does not watch: the cancel queue's size
 Tests not run here: the database is not reachable
 Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
 
@@ -309,9 +329,9 @@ Not run by CI: OrderControllerIT, it needs Docker, which the CI lacks
   Cannot fail first: the race does not show on demand; 12 runs passed with the change
 ```
 
-Leave out `Also needs:`, `Tests not run here:`, `Not run by CI:` and `Cannot fail first:` when they do not apply. A
-`## Posted` section comes last, only once you posted something your user's answer asked for (rule 6): one line each,
-where and the text.
+Leave out `Also in:`, `Merges first:`, `Also needs:`, `Tests not run here:`, `Not run by CI:` and `Cannot fail
+first:` when they do not apply. A `## Posted` section comes last, only once you posted something your user's answer
+asked for (rule 6): one line each, where and the text.
 
 ## Every PR Watch part you work with
 
@@ -326,6 +346,7 @@ Nothing else is written anywhere.
 | Where you are | — | the step you start | `$CTL step $KEY read\|plan\|planned\|build\|test\|pr\|done` |
 | The story's status comment | the story's comments | one comment, posted at the first PR, edited in place, never a second; For QA after the merge | `jira-comment.py <jira_site> <story> <file> [--update <id>]` ("The status comment") |
 | The ticket's status after the merge | PR Watch's row | nothing: PR Watch moves it | `$CTL step $KEY done` ("After the merge") |
+| A change in another watched repo | — | one line per repo in `plan.md`; PR Watch starts its session there | `Also in: <repo>: <change>`, `Merges first: <repo>` |
 | A ticket the work needs | PR Watch's line "<NEW> is created" | nothing in Jira; one ask, then you go on | `$CTL ticket-needed $KEY --what "<line>" --why "<line>"` |
 | A question for your user | their answer, as PR Watch's message | one question, at most 500 characters, then stop | `$CTL ask $KEY "<question>"` |
 | Your question, answered elsewhere | — | taken back from the card, with why | `$CTL unask $KEY "<why>"` |

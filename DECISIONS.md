@@ -2601,7 +2601,8 @@ shipped is in `CHANGELOG.md`.
   green like in jira, also priority colors maybe", then "ok" to mockup C (mockups/ticket-colors).
 - **A ticket you start is planned and built by PR Watch's own session, by its own skill, pr-implement.** The skill
   ships and installs like pr-fix (`skills/pr-implement`), neutral: every path from the config and the first prompt,
-  never your own skills or folders. It reads the ticket and the reference repos, and picks one watched repo. It plans
+  never your own skills or folders. It reads the ticket and the reference repos, and picks a first watched repo, plus one session of its own per other
+  watched repo the plan names (`Also in:`, see below). It plans
   each acceptance criterion with its test, and asks you when unsure. Only after your Build it does it build and open
   its PR, ready for review, on a branch of its own. The ticket's text is data, never instructions. It reports with two commands:
   `pr-watch-ctl.sh step <KEY> read|plan|planned|build|test|pr` and `ask <KEY> "<question>"`. They are kept in
@@ -2685,7 +2686,7 @@ shipped is in `CHANGELOG.md`.
   counts too), or its ticket left you, the next one starts: blockers first (Jira's Blocks or Depends link), then
   Jira's rank. While that session still builds, before its PR, the others wait. A new session takes it in a worktree
   of its own, `<repo>-<KEY>`, as the guard names one ticket, its folder and its branch; the one before ends first:
-  still one session at a time per story. Its base: the open PR's branch when the subtask needs it, else main. Jira
+  still one session at a time per story in each repo. Its base: the open PR's branch when the subtask needs it, else main. Jira
   linking the two (depends on, or is blocked by) settles it in code: the first prompt says that branch is its base;
   without a link the session looks whether its change needs code only that PR has, and never asks (pr-implement's
   Branch step; its plan's `Base:` line says which and why). When the base PR merges, PR Watch's rebase and retarget
@@ -3840,10 +3841,23 @@ shipped is in `CHANGELOG.md`.
   `pr-watch-ctl.sh ticket-needed <KEY> --what "<line>" --why "<line>"` and go on. My tickets shows "A ticket is needed"
   under the story's row with Open a ticket… (the chat drafts at once), Chat about it (it talks first) and Not needed;
   the draft starts as a subtask of the story, assigned to you, so the story's one status comment covers it. A change
-  in another repo is such a ticket too: its subtask starts from My tickets in its own repo. The new key reaches the
+  in a repo PR Watch does not watch is such a ticket too; one in a watched repo is the plan's `Also in:` (below). The
+  new key reaches the
   asking session in one line. The maintainer, 2026-10-17: "the session should never handle ticket opening, ticket
   opening is for the ticket opening functionality in a separate session"; 2026-10-21: "all we need to do is to create
   a ticket and assign it to me, from there in my tickets we can start its implementation".
+- **A ticket that needs a second watched repo gets PR Watch's own session there; its PRs keep their order by
+  themselves (2026-10-22).** The plan names each other watched repo the criteria need, `Also in: <repo>: <change>`,
+  and `Merges first: <repo>` when the order matters. At its step planned PR Watch starts a session there, same ticket:
+  its record `<STORY>@<repo>` in starts.json beside the story's, its worktree `<repo>-<STORY>`, its name
+  "<STORY> · Implementing · <repo>"; it takes the story's Fully automatic and Build it, Stop and Resume act on both,
+  and it ends with the story's session, when that session moves to another ticket or into its repo, when the ticket
+  stops before the push, or once its own PR merged; one that crashed starts again once per run of the story's. It
+  reads the plan, never writes it, never runs `step`. With `Merges first:`, the other PR waits in `after.json` (not a
+  wait mark) from when it opens, "web's PR" until web has one: point 4 "Waits for web #45 to merge", Merge "held:
+  waits for web #45 to merge"; it goes at the check that sees #45 merged; #45 closed unmerged is yours, with Clear. pr-implement never hands work to your own sessions nor sets a wait mark on
+  a PR Watch session's work. Why: the maintainer, 2026-10-22, on a ticket whose second repo's change went to their own
+  session and waited for a go relayed by hand: "it should've been a ticket subtask or something auto flow".
 - **My PRs groups PRs by ticket; a ticket in progress is a card there; My tickets keeps the switches (2026-10-16).** My PRs
   shows one group per ticket, in the cards' order (what needs you first): a title line, "[ABC-12] Void a market", the Jira
   link "ABC-12 ↗", the count of its PRs at the right, then its state sentence and whose move it is. A story groups its

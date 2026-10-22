@@ -24,10 +24,12 @@ subtask; its first prompt names that PR and its branch: the base when Jira says 
 choice (base_said()).
 A session your user named another repo for (`pr-watch-ctl.sh repo`, bin/tickets/repomove.py) moves: its start ends
 the old session, removes its worktree when it holds no work of its own, and starts in the named repo, its first prompt
-a Resume that says why and to read the notes first. register(host) gives the watcher's check that turn
+a Resume that says why and to read the notes first. A ticket whose plan names another watched repo gets a session
+there too, a part (bin/tickets/parts.py: its record "<STORY>@<repo>"): its worktree <repo>-<STORY>, its name
+"<STORY> · Implementing · <repo>", its first prompt its change and the story's session, which plans. register(host) gives the watcher's check that turn
 (bin/pr-watchd.py), so it comes without the tab open.
 
-    ticketstart.py run <STORY> <state folder>
+    ticketstart.py run <STORY or STORY@repo> <state folder>
 """
 import os
 import sys
@@ -50,6 +52,7 @@ import ticketgoon  # noqa: E402
 import ticketmine  # noqa: E402
 import ticketsession  # noqa: E402
 import tiekey  # noqa: E402
+from ticketprompt import BUILT, WAIT, base_said, part_said  # noqa: E402
 import ticketsend  # noqa: E402
 import storystatus  # noqa: E402
 from tickets import api as tickets  # noqa: E402
@@ -71,14 +74,6 @@ FINISHES = " Finish in Jira: {state}."                 # Settings › Automation
 PLAN_NOW = "Plan now: read, plan, then stop and wait for pr-watch's word Build it."
 GO_ON = ("A session of pr-watch's worked on it before: its plan is $WORK/plan.md, its notes $WORK/notes.md, its "
          "branch may be in your worktree. Go on from where they stop.")
-BUILT = " Your user said Build it before: go on with the build."
-WAIT = " Build only on pr-watch's word Build it."
-AFTER = " The story's subtask {after} came before it, in a worktree of its own: yours is at origin's main."
-STACKED = (" {after}'s PR #{number} is open, on {branch}, and Jira says {key} needs {after}: your base is {branch}. "
-           "Branch from origin/{branch} and open your PR with `--base {branch}`.")
-MAY_STACK = (" {after}'s PR #{number} is still open, on {branch}. When your change needs code only that PR has, your "
-             "base is {branch}: branch from origin/{branch} and open your PR with `--base {branch}`. Else it is "
-             "main. Your plan says which and why.")
 MOVED = "Resume: your user named {repo} as the repo for it, so pr-watch moved its session here from {old}."
 NOTES_FIRST = ("A session of pr-watch's began it in {old}: read its notes, $WORK/notes.md, first. Its plan was for {old} "
                "and is gone. ")
@@ -108,9 +103,10 @@ def worktree_path(config, repo_name, story, held=None):
     return os.path.join(config["state_dir"], "checkouts", devhands.DEV, f"{repo_name}-{unit}")
 
 
-def session_name(story):
-    """Its name carries the story's key: the ticket's sessions are found by it (bin/ticketsession.py)."""
-    return f"{story} · Implementing"
+def session_name(story, part=None):
+    """Its name carries the story's key: the ticket's sessions are found by it (bin/ticketsession.py); a part's, its
+    repo too."""
+    return f"{story} · Implementing" + (f" · {part}" if part else "")
 
 
 def first_prompt(config, story, held, where, extra=""):
@@ -118,12 +114,13 @@ def first_prompt(config, story, held, where, extra=""):
     extra: the sentence of your instructions (tickets.extra()), "" with none."""
     key, folder = held["key"], tickets.folder(config["state_dir"], held["key"])
     again = os.path.exists(os.path.join(folder, tickets.PLAN))
-    now = GO_ON + (BUILT if held.get("build") else WAIT) if again else PLAN_NOW
+    now = part_said(held) if held.get("part") else GO_ON + (BUILT if held.get("build") else WAIT) if again \
+        else PLAN_NOW
     now += base_said(held)
     now += f" {extra}" if extra else ""
     now += FINISHES.format(state="on" if tickets.finishes(config) else "off")
-    pressed = STARTED_BY.get("Resume" if again and held.get("auto") != "finish" else held.get("auto") or "Start",
-                             STARTED_BY["Start"])
+    pressed = "" if held.get("part") else STARTED_BY.get(
+        "Resume" if again and held.get("auto") != "finish" else held.get("auto") or "Start", STARTED_BY["Start"])
     moved = held.get("from")
     if moved:                                             # the repo your user named (bin/tickets/repomove.py)
         pressed, now = MOVED.format(repo=held["repo"], old=moved["repo"]), NOTES_FIRST.format(old=moved["repo"]) + now
@@ -132,35 +129,25 @@ def first_prompt(config, story, held, where, extra=""):
                         where=where, folder=folder, skill=SKILL, prw=prwatch.REPO_DIR, now=now)
 
 
-def base_said(held):
-    """What the first prompt says of the subtask that came before (held["after"]) and of the base: its PR still
-    open ("afterPr") is the base when Jira links them, else the session's choice; "" for the story's first."""
-    if not held.get("after"):
-        return ""
-    said, pr = AFTER.format(after=held["after"]), held.get("afterPr")
-    if pr:
-        said += (STACKED if pr.get("linked") else MAY_STACK).format(after=held["after"], key=held["key"],
-                                                                     number=pr["number"], branch=pr["branch"])
-    return said
-
-
 def spawn(config, story):
     """run() in a process of its own that outlives the press (devhands.spawn())."""
     devhands.spawn(os.path.abspath(__file__), config["state_dir"], story)
 
 
-def run(config, story, now=None, hands=None):
-    """The story's start, claimed by Start ("starting"): (True, what it did) or (False, why). A why is kept as the
-    start's failure, which the row says with Start again; what broke unforeseen is also a warning in Errors."""
+def run(config, unit, now=None, hands=None):
+    """The start of `unit`, a story or a part ("<STORY>@<repo>"), claimed by Start ("starting"): (True, what it did)
+    or (False, why). A why is kept as the start's failure, which the row says with Start again; what broke unforeseen
+    is also a warning in Errors."""
     hands, now = hands or Hands(), now or prwatch.clock()
-    held = tickets.start_record(config["state_dir"], story)
+    story, part = tickets.split_part(unit)
+    held = tickets.start_record(config["state_dir"], unit)
     if held.get("state") != "starting":
         return False, "not claimed"
     try:
         waits = prwatch.HOST.held(config, reviews.BUILDING if held.get("build") else reviews.PLANNING, now)
         if waits:                                         # a limit of the Usage tab: the row says which and when
             raise devhands.Refused(usagewait.says(waits, now))
-        record = begin(config, story, held, now, hands)
+        record = begin(config, story, held, now, hands, part)
     except Exception as failure:
         refused = isinstance(failure, devhands.Refused)
         why = str(failure) if refused else f"it broke: {prwatch.one_line(failure, 160)}"
@@ -168,11 +155,11 @@ def run(config, story, now=None, hands=None):
             prwatch.report(SOURCE, "warning", f"{held['key']}: the start of PR Watch's session broke: "
                            f"{prwatch.one_line(failure, 200)}", detail=traceback.format_exc(),
                            state_dir=config["state_dir"])
-        tickets.settle_start(config["state_dir"], story, held, dict(held, state="failed", error=why,
-                                                                    at=now.strftime(prwatch.STAMP)))
+        tickets.settle_start(config["state_dir"], unit, held, dict(held, state="failed", error=why,
+                                                                   at=now.strftime(prwatch.STAMP)))
         prwatch.log_action(config["state_dir"], f"{held['key']}: PR Watch could not start its session: {why}")
         return False, why
-    if not tickets.settle_start(config["state_dir"], story, held, record):   # its start was given up meanwhile
+    if not tickets.settle_start(config["state_dir"], unit, held, record):   # its start was given up meanwhile
         tmux.kill(record["tmux"])
         return False, "given up"
     reviews.session_started(config, {"tmux": record["tmux"], "session": record["session"], "repo": record["repo"],
@@ -259,9 +246,9 @@ def system_of(config, record):
         return ""
 
 
-def begin(config, story, held, now, hands):
+def begin(config, story, held, now, hands, part=None):
     """The steps of a start, cheapest first: the started record. Raises Refused with why. A move's old session ends
-    only after every step that can refuse, just before the launch."""
+    only after every step that can refuse, just before the launch. part: a part's repo (its name says it)."""
     repo = devhands.watched(config, held.get("repo"))
     hands.ready(config, now, SKILL)
     folder = tickets.folder(config["state_dir"], held["key"])
@@ -272,7 +259,7 @@ def begin(config, story, held, now, hands):
         raise devhands.Refused(str(gone)) from None
     system = tickets.skills(config["state_dir"], repo["name"], folder, SKILL)
     where = hands.at_main(config, repo, worktree_path(config, repo["name"], story, held))
-    session, name, window = str(uuid.uuid4()), session_name(story), window_name(repo["name"], story)
+    session, name, window = str(uuid.uuid4()), session_name(story, part), window_name(repo["name"], story)
     subtasks = story_subtasks(config, held["key"], story, hands)
     keys = story_keys(held["key"], story, subtasks)
     limits = limits_of(config, story, held, hands, where, session, subtasks)

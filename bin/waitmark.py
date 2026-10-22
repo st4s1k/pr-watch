@@ -135,6 +135,9 @@ def forget(config, read):
     """The marks of tickets no open PR of yours is on go, and those set on a PR that is not open (read: every repo,
     as the last read has it, each with "mine"; None when one was not read well). Nothing goes while Jira is asked for
     an open PR's story: its mark may be that one. Returns what to log."""
+    if read is not None:                                  # a PR no longer open waits for no other PR either
+        waits.after_forget(config["state_dir"], {f"{repo['name']}#{pr['number']}" for repo in read
+                                                 for pr in repo["mine"] or []})
     marks = waits.read(config["state_dir"])
     if not marks or read is None:
         return []

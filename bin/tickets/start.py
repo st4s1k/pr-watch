@@ -12,6 +12,8 @@ its first message (`acts.switch`); the Jira moves are move.py's. Each act is
 one line in actions.log. My tickets' flow starts and builds by itself the same way (autoplan.py: auto "plan";
 autobuild.py: its own Build it).
 
+A ticket whose plan names another watched repo gets a session there too, a part (parts.py): Build it tells it, Stop
+ends it (stop.py), sweep() sees its end.
 A story's other subtask, while its session holds the story (starts.holds()), waits: Start keeps it in the record's
 "waiting", after the same checks, and its row says "Waits for ABC-11's PR"; subtasks.py starts the next once that PR is
 open. The tab's Start is a story's (storystart.py): it calls start() on each of its To Do subtasks of yours. A session
@@ -185,11 +187,10 @@ def start(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, ke
             pick.pick(watched, row, rows, found, clonefiles.lister(state_dir), pick.full_names(config))
     except ValueError as failure:
         return 409, no(str(failure))
+    # Build it said before, the Jira move made (a Resume makes none again), Plan's one resume; a move's old session,
+    # its start not done; the subtask before, its own worktree and its PR's branch
     told = {name: held[name] for name in ("build", "builtFor", "moved", "from", "after", "afterPr", "autoResumed")
-            if again and name in held}                    # Build it said before, the Jira move made (a Resume makes
-                                                          # none again), Plan's one resume;
-                                                          # a move's old session, its start not done; the subtask
-                                                          # before, its own worktree and its PR's branch
+            if again and name in held}
     story_prs = {"prs": held["prs"]} if held.get("prs") else {}   # the story's PRs seen, whichever subtask starts
     waiting = [other for other in held.get("waiting") or [] if other != key]   # the story's others wait on
     planned = [other for other in held.get("byPlan") or [] if other in waiting]   # those Plan put there
@@ -264,13 +265,41 @@ def build(host: Host, state_dir: str, acts: Acts, key: str, text: str = BUILD_IT
     if status == HELD:
         starts.settle(state_dir, story, pressed, dict(pressed, held=notice or "it waits for your approval"))
         host.log(state_dir, f"{key}: {by} on My tickets: its session holds it for your approval")
+        build_parts(host, config, state_dir, acts, story, text.format(key=said["on"]))
         host.report(SOURCE, "info", f"{key}: Build it waits for your approval in PR Watch's session",
                     fix_hint=f"Approve it in its window, {record.get('tmux')}, on PR Watch's tmux server. Claude Code "
                     "holds a message between sessions in different permission modes.", state_dir=state_dir,
                     group=f"build {key}")
         return 200, {"ok": True}
     host.log(state_dir, f"{key}: {by} on My tickets: its session was told")
+    build_parts(host, config, state_dir, acts, story, text.format(key=said["on"]))
     return 200, {"ok": True}
+
+
+def build_parts(host: Host, config: dict, state_dir: str, acts: Acts, story: str, text: str) -> None:
+    """Build it on the story is Build it on each of its parts (parts.py), at the press and at each check after:
+    each that runs and was not told is told `text`; one still starting is told at a check once it runs. One line
+    each."""
+    at = host.clock().strftime(clock.STAMP)
+    for repo, part in starts.parts(state_dir, story).items():
+        if part.get("state") != "started" or part.get("build"):
+            continue
+        pressed, unit = dict(part, build=at), starts.unit(story, repo)
+        if not starts.settle(state_dir, unit, part, pressed):
+            continue
+        try:
+            status, notice, moved = say(config, acts, story, part, text)
+        except Exception as failure:                      # the window or the messenger broke: nothing was told
+            status, notice, moved = "failed", log.one_line(failure, 160), {}
+        if status not in TOLD:                            # tried again at the next check; one line per new why
+            starts.settle(state_dir, unit, pressed, dict(part, buildFailed=notice))
+            if part.get("buildFailed") != notice:
+                host.log(state_dir, f"{part['key']}: its session in {repo} did not get Build it: {notice}")
+            continue
+        if moved:
+            starts.settle(state_dir, unit, pressed, dict(pressed, **moved))
+        host.log(state_dir, f"{part['key']}: Build it: its session in {repo} " + ("holds it for your approval"
+                                                                                  if status == HELD else "was told"))
 
 
 def sweep(host: Host, state_dir: str, acts: Acts) -> None:
@@ -278,7 +307,7 @@ def sweep(host: Host, state_dir: str, acts: Acts) -> None:
     mergedend.py and subtasks.py settle the record before they close the window) with how; each start not done
     STARTING after Start, "failed". One line in actions.log each."""
     config, now = config_of(host, state_dir), host.clock()
-    for story, record in starts.kept(state_dir).items():
+    for story, record in starts.every(state_dir).items():   # a part's too (parts.py)
         if record.get("state") == "started":
             how = acts.ended(config, record)
             change = {"state": "ended", "error": how, "crashed": True,   # nobody ended it

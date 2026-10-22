@@ -17,4 +17,5 @@
   .mr-wait::before { content: ""; width: 10px; height: 10px; box-sizing: border-box; border: 1.5px solid var(--muted); border-radius: 50%; }
   .mr-run { color: var(--amber); }
   .mineready-frame { padding: var(--space-s) var(--space-m); }
+  .mrheads { margin: 6px 0 0; color: var(--muted); font-size: var(--text-s); }   /* a decision the architecture has yet to say */
 }

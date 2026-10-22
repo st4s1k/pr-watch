@@ -55,7 +55,8 @@ const mineReady = (() => {
     const rows = POINTS.map(p => pointRow(pr, when, p));
     rows.push(r.approval ? rowOf("Approval", "ok", "approved", "") : rowOf("Approval", "wait", "waits for a teammate", "teammate"));
     return `<div class="mready"><p class="mrhead"><b class="${r.ready ? "ok" : "no"}">${r.ready ? "Ready" : "Not ready"}</b></p>`
-      + `<div class="mrgrid">${rows.join("")}</div></div>`;
+      + `<div class="mrgrid">${rows.join("")}</div>`
+      + (r.headsUp || []).map(h => `<p class="mrheads">Heads-up: ${esc(h)}</p>`).join("") + "</div>";   // a doc lag: no point
   }
   function row(pr, when) {                              // plain text: the closed row's line, or ""
     const r = pr.ready;
@@ -84,5 +85,9 @@ const mineReady = (() => {
       owner: "you", act: "Mark it ready on GitHub"}]}}},
     "a check runs, no approval": {pr: {ready: {ready: false, approval: false, missing: [{point: 6, kind: "running",
       say: "test running", owner: "GitHub"}]}, ci: {runningChecks: [{name: "test", required: true, since: "2026-10-20T20:23:00Z"}]}}},
+    "ready, a decision the architecture has yet to say": {pr: {ready: {ready: true, approval: true, missing: [],
+      headsUp: ["architecture not yet updated for cancels after check-in"]}}},
+    "the architecture against a decision": {pr: {ready: {ready: false, approval: true, missing: [{point: 5, kind: "against",
+      say: "The architecture now differs from 1 decision · the architect", owner: "the architect"}]}}},
   }}), {line, row, yours, owned, points, calm});
 })();

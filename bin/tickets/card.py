@@ -71,8 +71,6 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
     "left": (lambda record, said, pr: f"It stopped before the push: {said['stopped']}.{KEPT}", "Yours to decide."),
     "dialog": (lambda record, said, pr: "It asks you in its window: pick an answer.", "Yours to answer."),
     "asks": (asks, "Yours to answer."),
-    "decision": (lambda record, said, pr: f"It waits for a decision of the {said['decisions'][0]['role']}: copy the "
-                 "question from Questions for others, at the top of My tickets.", "Yours to ask them."),
     "answer held": (lambda record, said, pr: f"Your answer {HELD}", "Yours to approve."),
     "build held": (lambda record, said, pr: f"Build it {HELD}", "Yours to approve."),
     "prompt": (lambda record, said, pr: f"It {HELD}", "Yours to approve."),
@@ -83,6 +81,8 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
                  "It reads the ticket and writes the plan.", ""),
     "building": (building, ""),
     "pr": (opened, ""),
+    "blocked": (lambda record, said, pr: f"It waits for a decision of the {said['blocking'][0]['role']}: copy the "
+                "question from Questions for others, at the top of My tickets.", "Yours to ask them."),
     "done": (lambda record, said, pr: "The delivery is done.", None),
     "finishing": (lambda record, said, pr: f"PR #{said['merged']} merged: its session finishes the delivery in Jira.",
                   ""),

@@ -141,7 +141,7 @@ const myTickets = (() => {
   };
 
   // answer: GET /api/tickets; onSettings: Settings › Jira; onAct(key, act, more): the press ("start",
-  // "build", "answer" with {text}, "question" with {id, text, link}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
+  // "build", "answer" with {text}, "question" with {id, text, link}, "decision" with {text, link}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first
   // needed: the asks of GET /api/newticket/needed; onNeeded(what, body): its post ("open" with {id, how}, "dismiss" with {id}), its answer
@@ -164,8 +164,9 @@ const myTickets = (() => {
       <p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
       ${(needs[""] || []).map(need)}
-      ${(a.questions || []).length > 0 && html`<${questionsUi.List} questions=${a.questions}
-        onSend=${(q, text, link) => onAct(q.key, "question", {id: q.id, text, link})}/>`}
+      ${a.login && html`<${questionsUi.List} questions=${a.questions || []}
+        onSend=${(q, text, link) => onAct(q.key, "question", {id: q.id, text, link})}
+        onDecide=${(key, text, link) => onAct(key, "decision", {text, link})}/>`}
       ${a.login && html`<div class="flowbox"><${mineFlow.Flow} ...${mineFlow.tickets(a.flow, onFlip)}/></div>`}
       ${a.groups.flatMap(g => group(g, t))}
     </section>`;

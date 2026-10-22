@@ -74,8 +74,8 @@ def run(state_dir, args, at, acts=None, show=ticketchatmirror.show):
     (bin/ticketstart.py's ACTS by default); show: puts what it said in the ticket's chat too."""
     if args[:1] == [QUESTION]:
         return question(state_dir, args[1:], at, show)
-    if args[:1] == ["decided"] and len(args) == 4:
-        args = ["decided", args[1], args[2:]]
+    if args[:1] == ["decided"]:                          # its key, the question's id and what it read
+        args = ["decided", args[1], args[2:]] if len(args) == 4 else []
     if len(args) != 3 or args[0] not in (*SAID, REPO):
         return 2, __doc__
     command, key, words = args

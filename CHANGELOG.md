@@ -8,6 +8,17 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A story keeps its decisions
+- **Added** Each answer to a question for others is kept as a decision of the story, with its link. **Add a
+  decision**, under the list on My tickets, keeps an agreement that answers no question.
+- **Added** The private review of each PR of the story reads every decision, and a new one starts a recheck.
+- **Added** When the ticket, the architecture and a decision disagree, the newest wins. A decision newer than the
+  architecture keeps the PR ready, with a heads-up on its Ready line.
+- **Added** An architecture change newer than a decision and against it makes the PR not ready. Questions for others
+  then asks the architect which holds, and their answer replaces the old decision.
+- **Changed** A ticket's row shows its own steps, such as **Build it**, before "Waits for a decision". The count of
+  Questions for others counts only open ones.
+
 ### My tickets lists questions for others
 - **Added** "Questions for others" at the top of My tickets: what a ticket's session needs someone else, such as the
   architect, to decide. Each row shows the ticket, whether it blocks the build, the question, who decides and its age.

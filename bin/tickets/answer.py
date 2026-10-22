@@ -18,9 +18,9 @@ import threading
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import flowtables, read, start, starts, states, work  # noqa: E402
+from tickets import decisions, flowtables, read, start, starts, states, work  # noqa: E402
 
-LONGEST = 20000                                        # characters of an answer: a pasted Slack or Jira thread fits
+LONGEST = decisions.LONGEST                            # characters of an answer: a pasted Slack or Jira thread fits
 INLINE = 2000                                          # characters an answer may have to go in the message itself
 FILE = "answer.md"                                     # a longer one, in the ticket's folder
 MARK = "(answer {id})"                                 # in the message's first line: the answer's mark

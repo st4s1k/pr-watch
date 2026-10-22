@@ -1,8 +1,8 @@
 """`watch-prs.py self-start`: the start of a private review of your own PR (bin/selfreview.py), printed for its session:
 the PR's head, base and ticket (bin/ticketkey.py: with none named, there is no ticket to read; bin/myprs/: how
 to fetch it and its parent, or the table of its criteria an earlier review made), your rules for the ticket when PR
-Watch's session on it made the PR (bin/tickets/rules.py), what pr-watch's own
-rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
+Watch's session on it made the PR (bin/tickets/rules.py), its story's decisions (bin/tickets/decisions.py), what
+pr-watch's own rebase changed since the last review, and the earlier findings; for a recheck (bin/selfrecheck.py), whether it is one
 and the range it reads; for a pass on the title and description alone (bin/myprs/textpass.py), the new text in their
 place. The head, the title-and-description hash, the branch, the title, "baseHead" (the base branch's commit it is
 read against), "ticket" (its key) or "noTicket", "pass" (full or recheck), "textOnly", "ticketRead" (the print of the
@@ -102,6 +102,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     now = prwatch.clock().strftime(prwatch.STAMP)
     read = (myprs.ticket_snapshot(prwatch.HOST, jira.site_of(config), ticket[0], now)
             if ticket and fetch and not short and myprs.reads_ticket(old, ticket[0], whole or changed) else None)
+    if read:                                              # the story's decisions it reads too: a new one marks it
+        read = dict(read, decisions=tickets.decisions_print(config["state_dir"], ticket[0]))   # (bin/selfticket.py)
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
         {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
         **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/selfcarry.py
@@ -118,6 +120,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     passfolder.say(config, repo, number, session, pr["headRefOid"])   # its files: the PR's, or not
     print(ticketkey.ticket_line(ticket, other=ticketkey.other_in_pr(config, pr, ticket)))
     for line in tickets.rules_lines(config["state_dir"], ticket and ticket[0], repo["name"]):   # its session's rules
+        print(line)
+    for line in tickets.decision_lines(config["state_dir"], ticket and ticket[0]):   # its story's decisions
         print(line)
     boss = ticketsession.above(config, repo["name"], number, dict(
         branch=pr.get("headRefName"), title=pr.get("title"), ticket=ticket and ticket[0]))   # the session it answers to

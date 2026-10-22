@@ -4,7 +4,9 @@
 // its age. Opened: its parts (Case, each Rule with its link, Today, the Choices one per line, the Pick, what it
 // Blocks) and what was searched first; Copy and Copy for Jira (rich text and plain beside it, "Copied" for 2 s); then
 // "Their answer": the answer box (ui/answerbox/) with "Link to where it was decided" inside it, needed before Send;
-// after Send, what the session read: "Decided: … · <link> · Answer again". The words are the server's. Not in the
+// after Send, what the session read: "Decided: … · <link> · Answer again". Under the list, "Add a decision": a story's
+// key and the same box, for an agreement that answers no question (a thread pasted as it is), kept with its link as
+// the story's decision, which its PRs' reviews read (bin/tickets/decisions.py). The words are the server's. Not in the
 // page: it loads with My tickets (dashboard/pages.py). Look: mockups/decisions-needed, "Copy" for its "Copy for
 // Slack" (2026-10-20: no chat tool named).
 const questionsUi = (() => {
@@ -59,9 +61,7 @@ const questionsUi = (() => {
       ${again ? html`<div class="qlbl">Their answer</div>
         <${answerBox.AnswerBox} text=${(q.answer && q.answer.text) || ""} why=${why} busy=${busy} hint=${HINT} sendLabel="Send to the session"
           onSend=${send}>
-          <label class="qlink"><span>Link to where it was decided</span><input type="url" value=${link} placeholder="https://…"
-            onInput=${event => setLink(event.currentTarget.value)}/></label>
-        <//>`
+          <${LinkField} link=${link} setLink=${setLink}/><//>`
         : html`<div class="qlbl">What the session read</div>
         <div class="qread"><b>Decided:</b> ${q.read ? q.read.said : "sent; the session reads it"}
           <a href=${q.answer.link} target="_blank" rel="noopener">${host(q.answer.link)}</a>
@@ -69,13 +69,43 @@ const questionsUi = (() => {
     </div>`;
   }
 
-  // questions: GET /api/tickets' "questions"; onSend(q, text, link): POST /api/tickets/question, its answer; open: the
-  // "<key>/<id>" shown opened at first; refused: a why the opened ones show at first (the gallery's)
-  function List({questions, onSend = async () => ({ok: true}), open: first = [], refused = ""}) {
+  // the link's field inside the answer box: needed before Send
+  const LinkField = ({link, setLink}) => html`<label class="qlink"><span>Link to where it was decided</span><input type="url"
+    value=${link} placeholder="https://…" onInput=${event => setLink(event.currentTarget.value)}/></label>`;
+
+  // Add a decision: a story's key, the agreement and its link; onDecide(key, text, link): the press, its answer
+  function AddDecision({onDecide, story = "", adding = false}) {
+    const [open, setOpen] = useState(adding), [key, setKey] = useState(story), [link, setLink] = useState("");
+    const [why, setWhy] = useState(""), [busy, setBusy] = useState(false), [kept, setKept] = useState("");
+    if (!open) return html`<div class="qadd"><button class="qagain" onClick=${() => setOpen(true)}>Add a decision</button>${
+      kept && html`<span class="qhint">${kept}</span>`}</div>`;
+    const send = async text => {
+      if (!/^[A-Z][A-Z0-9]*-\d+$/.test(key.trim())) return setWhy("Name the story it is for, such as API-12");
+      if (!LINK.test(link.trim())) return setWhy(NO_LINK);
+      setBusy(true); setWhy("");
+      const got = await onDecide(key.trim(), text, link.trim());
+      setBusy(false);
+      if (got && got.ok) { setOpen(false); setKept(`Kept on ${key.trim()}: its PRs' reviews read it.`); }
+      else setWhy((got && got.message) || "refused");
+    };
+    return html`<div class="qcard qadding">
+      <div class="qlbl">Add a decision: an agreement that answers no question</div>
+      <label class="qkeyfield"><span>Story</span><input value=${key} placeholder="API-12" onInput=${event => setKey(event.currentTarget.value)}/></label>
+      <${answerBox.AnswerBox} why=${why} busy=${busy} hint=${HINT} sendLabel="Keep the decision" onSend=${send}>
+        <${LinkField} link=${link} setLink=${setLink}/><//>
+    </div>`;
+  }
+
+  // questions: GET /api/tickets' "questions"; onSend(q, text, link): POST /api/tickets/question, its answer; onDecide(key,
+  // text, link): POST /api/tickets/decision; open: the "<key>/<id>" shown opened at first; refused: a why the opened
+  // ones show at first, and adding Add a decision opened (the gallery's). With no question: only Add a decision.
+  function List({questions, onSend = async () => ({ok: true}), onDecide = async () => ({ok: true}), open: first = [], refused = "",
+    adding = false}) {
     const [open, setOpen] = useState(() => new Set(first));
     const flip = id => setOpen(was => { const now = new Set(was); now.has(id) ? now.delete(id) : now.add(id); return now; });
+    if (!questions.length) return html`<div class="qband qnone"><${AddDecision} onDecide=${onDecide} adding=${adding}/></div>`;
     return html`<div class="qband">
-      <div class="qhead">Questions for others <span class="n">${questions.length}</span><span class="qnote">${NOTE}</span></div>
+      <div class="qhead">Questions for others <span class="n">${questions.filter(q => !q.answer).length || ""}</span><span class="qnote">${NOTE}</span></div>
       ${questions.map(q => { const id = q.key + "/" + q.id, shown = open.has(id); return html`
         <div class=${"qrow" + (shown ? " open" : "")} role="button" tabindex="0" aria-expanded=${shown} onClick=${() => flip(id)}
           onKeyDown=${event => (event.key === "Enter" || event.key === " ") && (event.preventDefault(), flip(id))}>
@@ -85,6 +115,7 @@ const questionsUi = (() => {
           <span class="qage">${ticketNeeded.age(q.at)}</span></div>
         ${shown && html`<${Opened} key=${id + (q.answer ? q.answer.at : "")} q=${q} refused=${refused}
           onSend=${(text, link) => onSend(q, text, link)}/>`}`; })}
+      <${AddDecision} onDecide=${onDecide} story=${questions[0].key} adding=${adding}/>
     </div>`;
   }
 
@@ -111,5 +142,7 @@ const questionsUi = (() => {
     "built as the ticket says": {questions: [built], open: ["API-204/q1"]},
     "answered, what the session read": {questions: [answered, built], open: ["API-191/q1"]},
     "refused: no link": {questions: [blocks], open: ["API-191/q1"], refused: NO_LINK},
+    "no question: Add a decision": {questions: []},
+    "Add a decision, opened": {questions: [], adding: true},
   }}), {List});
 })();

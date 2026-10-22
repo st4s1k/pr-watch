@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the words PR Watch's fixer may run
+
+- **Fixed** Nothing changes for you, only a test. `test_the_words_on_the_list_are_the_ones_the_skill_runs` failed since v1.203.2: the `pr-fix` skill told its session to run `wait` and `unwait`, and the fixer's list of `pr-watch-ctl.sh` words lacked both. The fixer's session could not set the wait mark. Both words are on the list now.
+
 ## v1.239.8 · 2026-10-22
 
 ### Fixed a failing test of a question that names a draft

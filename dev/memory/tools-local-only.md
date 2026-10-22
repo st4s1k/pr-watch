@@ -26,7 +26,7 @@ with history, and ticket-workflow as skills/ticket-workflow with the company par
 **Shipped 2026-10-13 22:55** (cutover.sh, pushed as d5cbb490 on the maintainer's "yes"): the tools are dev/, the ticket
 board plugins/ticketboard, the work folders ~/Workspace/pr-watch-work/, this memory a link to dev/memory (Claude
 Code's own copy kept as memory.before-move). The skills, the progress skill and both marketplace entries were
-re-pointed the same night. A tools item counts once it is on GitHub: push dev/work.md, or (since the queue folder, 2026-10-22) run runner/queue-add.py --lane tools.
+re-pointed the same night. A tools item counts once it is on GitHub: push dev/work.md, or (since the queue folder, 2026-10-22) run run-queue.sh queue-add --lane tools.
 
 **How to apply:** every old ~/Workspace/pr-watch-tools path in memory, skills and docs means <pr-watch>/dev, and
 ~/Workspace/ticket-board means <pr-watch>/plugins/ticketboard. The old folders ~/Workspace/pr-watch-tools and ~/Workspace/ticket-board were deleted the same night on the maintainer's word ("delete them"), after a check that every commit and file was in the repo. Related: [[tools-queue]], [[board-depends-one-way]].

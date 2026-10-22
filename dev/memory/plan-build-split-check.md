@@ -16,5 +16,5 @@ the review of M+ items on Opus high, one retry on Opus high after a failed build
 and faster and cheaper", "yes queue what you wrote higher", "choose apropriate efforts plz".
 
 **How to apply:** once it ships, let it run a week, then compare against the week before: cost per item
-(usage/buildcost.py, plan sessions included), time per item, parks and stops. Report to the maintainer in %.
+(run-queue.sh buildcost, plan sessions included), time per item, parks and stops. Report to the maintainer in %.
 Related: [[opus-only]], [[usage-conservative]].

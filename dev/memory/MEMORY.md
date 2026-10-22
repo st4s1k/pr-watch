@@ -47,7 +47,7 @@
 - [GitHub side split](github-side-split.md) — PR Watch rebases, retargets, merges; the session fixes, pushes on PR Watch's word, posts replies, owns Jira
 - [Sessions decide simple choices](sessions-decide-simple-choices.md) — a choice the code answers (base on an open PR it needs) is the session's; never relay it as "your call"
 - [Sessions report to dev](sessions-report-to-dev.md) — chain review/fix > story session > dev, both ways; each knows one level up and one down; reviews are out of my reach
-- [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is groom.py's
+- [Grooming means](grooming-means.md) — check every queued item against the latest decisions; delete or merge; order is the groom's (run-queue.sh groom)
 - [Docs follow features](docs-follow-features.md) — visible items name their docs page and pictures; a daily docs sweep queues fixes for drift
 - [Answer every question](answer-every-question.md) — each mid-turn question gets its own plain answer first, never one line in passing
 - [Dev board edits run live](devboard-edits-run-live.md) — every save in dev/devboard shows on the maintainer's board at once; build layout changes in a worktree

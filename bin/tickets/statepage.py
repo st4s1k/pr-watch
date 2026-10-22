@@ -1,6 +1,6 @@
 """The docs page of a ticket's states (docs/how-it-works/ticket-states/README.md) and its picture (states.svg), drawn
-from the tables: states.SESSION and states.STEP, with the PR's states (prstates.py, not kept yet) inside the step "pr",
-each state where statelayout.py puts it. page() and picture() are the two files; docs/development/draw-ticket-states.py
+from the tables: states.SESSION and states.STEP, with the PR's states (prstates.py, kept at each check) inside the step
+"pr", each state where statelayout.py puts it. page() and picture() are the two files; docs/development/draw-ticket-states.py
 writes them, and a test fails when a committed file is not what they give."""
 from __future__ import annotations
 
@@ -58,7 +58,8 @@ def page() -> str:
         "[How it works](../README.md) and the [README](../../../README.md).", "",
         "The picture and this page are drawn by `docs/development/draw-ticket-states.py` from the tables in "
         "`bin/tickets/states.py` and the places in `bin/tickets/statelayout.py`. A test fails when they are out of "
-        "date. The PR part, and the states for chat and rework, are drawn from a list for now: they are not kept yet.",
+        "date. The states for chat and rework are drawn from a list for now: they are not kept yet. A card's Map lights "
+        "one PR's way through this picture.",
         "", "## The picture", "", f"![{ALT}](states.svg)", "",
         "## Rules on every state", "",
         "Some of these are built today. The 4-hour reminder, chat and rework, and one job at a time on the branch "

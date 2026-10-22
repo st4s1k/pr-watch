@@ -123,11 +123,11 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
   nothing open."* Under it, small, what Auto-push did (*"pushed 4a1b2c3 · fixes f1, f3"*).
 - Where it stands: **Review**, **Fix**, **Push** and **Merge** in four columns, a dot each with one fact under it
   (*"17:23 · 4 found"*, *"0 of 4 · stuck"*, *"pushed a03f047"*, *"checks, an approval"*). The row's second line says the same commit: *"pushed a03f047"*. Green is done; the stage now has
-  a halo: red when stuck, blue while someone else is on it, amber when it is yours; a hollow ring is ahead. While
+  a halo: red when stuck, blue only while something runs on it, amber while it waits (on you, on a teammate, on checks); a hollow ring is ahead. While
   a session works on a step, its dot breathes and the line to the next step drifts; under the fact a muted line says
   what it does now (*"running tests · 2 min"*, *"waits for a build slot"*, *"pushing"*, *"rebasing"*, *"editing
   notes.md"*, *"reading the code"*). A session that is idle leaves the step still. A step that waits on a teammate
-  (an approval, changes asked) is a still hollow blue dot. The "on it" times tick each second, with no redraw. With
+  (an approval, changes asked) is a still hollow amber dot. The "on it" times tick each second, with no redraw. With
   reduced motion on, nothing moves and the times still tick. On a
   phone the four columns stay and each fact is one word: *"done"*, *"stuck"*, *"running"*, *"yours"*, *"ahead"*.
   A step's fact is never cut with "…": it wraps. While the card is **Not ready**, **Merge** is amber and names the
@@ -190,6 +190,29 @@ thing said. A ticket with no chat and no session has no row. Press the row to op
 - Your PRs merged within the last day wait in **Merged today**, the band's last part under a thin line: the same
   one-line list as on All ([a merged PR](../cards/README.md#a-merged-pr)), the title, then *"api #89 · you · 17:39"*,
   with its own **Clear all** and **Delete merged branches…**. No private review.
+
+## Where it is
+
+![A card's Map: Where it is, a PR that waits for GitHub, with what is done, where it waits now and what is still to go](my-prs-map.png)
+
+- **Map ›** at the top right of an opened card's four steps opens **Where it is**. **Close**, Esc or a click outside
+  shuts it. The address `#my-prs/api/199/map` opens it too, for a link from a notification or a phone.
+- The head says the ticket and the repo (*"API-13 · subtask of API-12 · api"* for a subtask). When the ticket has
+  more than one PR, a plain **PR #109** menu picks which one the list is about.
+- One line sums it up: *"9 done · now **Waits for GitHub**: checks run, then an approval · 4 to go"*. The words after
+  *now* are the same open points as the card's top line and its **Merge** step.
+- **Done** has a row per state the PR and its ticket went through, in the order first reached, with the latest time at
+  the right. A state reached again is one row with its count (*"3 rounds · 1 finding"*, *"rebased 7 times"*); two
+  steps the app does in a row are one (*"Staged, Pushing"*). **Now** is the state it is in, with *"since 22:43"*.
+  **To go** is the way to merged, and for a PR with a ticket the ticket's finish, with who does each step: an Auto
+  switch's name while it is on (*"Merging · Auto-merge"*), else *"you"*.
+- Tap or click a done or now row to open its when, who moved it and why under it.
+- **Now** is amber while it waits (on you, on a teammate, on GitHub's checks, on an Auto switch that is off) and blue
+  only while a session or PR Watch works on it. The card's **Merge** step uses the same colours.
+- *"Kept from Oct 22"* tops the list when PR Watch began keeping the PR's states after it was opened: nothing before
+  that day is shown. A PR with no ticket says *"No PR Watch session: its steps are not kept"*. A PR with nothing kept
+  yet says so: the next check keeps it.
+- It is read when it opens and when you pick another PR, not on a timer.
 
 ## The private review
 

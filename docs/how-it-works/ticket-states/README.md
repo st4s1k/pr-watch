@@ -2,7 +2,7 @@
 
 Every state a ticket can be in, who owns it, and what PR Watch does with it. Back to [How it works](../README.md) and the [README](../../../README.md).
 
-The picture and this page are drawn by `docs/development/draw-ticket-states.py` from the tables in `bin/tickets/states.py` and the places in `bin/tickets/statelayout.py`. A test fails when they are out of date. The PR part, and the states for chat and rework, are drawn from a list for now: they are not kept yet.
+The picture and this page are drawn by `docs/development/draw-ticket-states.py` from the tables in `bin/tickets/states.py` and the places in `bin/tickets/statelayout.py`. A test fails when they are out of date. The states for chat and rework are drawn from a list for now: they are not kept yet. A card's Map lights one PR's way through this picture.
 
 ## The picture
 

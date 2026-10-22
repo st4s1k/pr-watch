@@ -1,9 +1,9 @@
 // ---------- The card a link names: #api/209, #my-prs/api/199 (a notification's click, the panel, a queue row), #my-prs/ticket/API-7 ----------
 // After each draw of the cards, show() finds that card (or its line in Merged), opens the fold it is in, scrolls it to
 // the middle and lights it (.lit) for a moment, also through the redraws meanwhile; the panel's Terminal
-// (#api/209/terminal) opens its terminal once. Not drawn: a PR of yours goes to My PRs; any other gets one line on
-// top, "api #209 is no longer open.", with its GitHub link, until it is drawn or you choose another tab. That line waits
-// for cards read after the link (want.made: the page's reads before it) and for a check that runs: it may bring the
+// (#api/209/terminal) opens its terminal once, and a card of yours' Map (#my-prs/api/199/map) its "Where it is". Not
+// drawn: a PR of yours goes to My PRs; any other gets one line on top, "api #209 is no longer open.", with its GitHub
+// link, until it is drawn or you choose another tab. That line waits for cards read after the link (want.made: the page's reads before it) and for a check that runs: it may bring the
 // card (a new PR's comes with the check that told of it). A ticket's link (My tickets' "On My PRs ›") lights that
 // ticket's group on My PRs, and waits while the groups are not drawn. It gives back what is still wanted. The page's $ and esc.
 const cardFocus = (() => {
@@ -38,6 +38,11 @@ const cardFocus = (() => {
   }
   function found(el, want, openTerminal) {
     light(el);
+    if (want.map) {                                     // a card's Map: opened here once, the address back to the card's
+      history.replaceState(null, "", `${location.pathname}${location.search}#my-prs/${encodeURIComponent(repoOf(want))}/${want.pr}`);
+      const link = el.querySelector("[data-map]");
+      if (link) link.click();
+    }
     if (!want.terminal) return;                         // the panel's Terminal: opened here once (a reload does not)
     history.replaceState(null, "", location.pathname + location.search + "#" + encodeURIComponent(want.name) + "/" + want.pr);
     const term = el.querySelector("[data-term]");

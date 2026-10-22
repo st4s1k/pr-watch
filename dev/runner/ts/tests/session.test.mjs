@@ -5,7 +5,7 @@
 // foreground (and both build prompts' step 4 saying so), one that cannot, the usage limit (and the line that says when
 // it resets) and the network read from the end of its answer and its stderr, the end its caller reads with the wait
 // for that limit, charter.md opening every prompt, and no wakeup or timer for any session. The bash side:
-// devboard/tests/test_session.py and test_settings.py. Run by node's own test runner (devboard/check.sh runner):
+// sessionreal.test.mjs and settings.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -42,7 +42,7 @@ function world({ runs = [{ answer: 'READY abc1234 build\n' }], said = 'opus max 
       files.set(answer, run.answer ?? '')
       files.set(answer + '.err', run.err ?? '')
       files.set(answer + '.sid', run.sid ?? '')
-      if (run.model) files.set(answer + '.model', run.model + '\n')     // live.py: the model Claude Code started on
+      if (run.model) files.set(answer + '.model', run.model + '\n')     // live: the model Claude Code started on
     },
     creditUsedUp: () => w.said.push('credit flag off'),
     usage: (sids) => `$0.42 of [${sids}]`,

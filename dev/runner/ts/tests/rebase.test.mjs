@@ -1,7 +1,7 @@
 // An item moved onto a main that moved (runner/ts/rebase.ts) on a made-up world: git's rebase first, a clash settled
 // by one short session in the fix folder, its answer kept only when it sits on top of main, a dropped network the same
 // rebase again later (5 min, doubled up to an hour), the session's task (no test run in it). The bash side:
-// devboard/tests/test_shipping.py. Run by node's own test runner (devboard/check.sh runner):
+// shipreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

@@ -1,7 +1,7 @@
 // The push and the release (runner/ts/push.ts) on a made-up world: under the ship lock, replayed over a main that
 // moved, a push that fails waits for GitHub (1, 2, 4, 8, then every 10 min), said on its first try and every 6th, main
 // moving meanwhile replays it again (stopping only when it cannot), the lock let go whatever happens; a queue change pushed alone, replayed from its base,
-// never released and never the last shipped. The bash side: devboard/tests/test_shipping.py. Run by
+// never released and never the last shipped. The bash side: shipreal.test.mjs. Run by
 // node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

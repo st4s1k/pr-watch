@@ -1,5 +1,5 @@
 // The Errors card: PR Watch's error records the runner's triage took, folded and open, what became of each, × and
-// Clear done (runner/errorwatch.py --clear-shown <ids>).
+// Clear done (run-queue.sh errorwatch --clear-shown <ids>).
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import { afterWords } from '../hooks/components/Errors.tsx'
@@ -89,10 +89,10 @@ test('errors: every line fits, folded and open, 60 to 140 columns; a long title 
   expect(said(must(board(WITH_ERRORS, 60, { errors: true }), 'e-o-3'))).toBe('  → bug queued: A failed watc… · fixed in v1.88.1 · done')
 })
 
-test('× clears that error and Clear done every finished one: gone at once, errorwatch.py told, then read again', async ($, on) => {
+test('× clears that error and Clear done every finished one: gone at once, errorwatch told, then read again', async ($, on) => {
   const without = (ids: string[]): BoardData => ({ ...WITH_ERRORS, errors: ERROR_ROWS.filter((e) => !ids.includes(e.id)) })
-  const { calls } = stubs(on, (c) => (c.runs.some((a) => a[2] === '--clear-shown' && a.includes('e1')) ? without(['e1', 'e2'])
-    : c.runs.some((a) => a[2] === '--clear-shown') ? without(['e2']) : WITH_ERRORS))
+  const { calls } = stubs(on, (c) => (c.runs.some((a) => a[3] === '--clear-shown' && a.includes('e1')) ? without(['e1', 'e2'])
+    : c.runs.some((a) => a[3] === '--clear-shown') ? without(['e2']) : WITH_ERRORS))
   const ui = await opened($, 140)
   await clickTitle(ui, 'errors')
   await has(ui, '  → network drop, nothing queued · done')
@@ -101,9 +101,9 @@ test('× clears that error and Clear done every finished one: gone at once, erro
   await ui.press({ key: 'e-done' })
   expect(await ui.find({ type: 'Text', text: /fixed in v1\.88\.1/ })).toBeUndefined()
   await has(ui, '  → being looked at')
-  expect(calls.runs.filter((a) => String(a[1]).endsWith('/errorwatch.py'))).toEqual([
-    ['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--clear-shown', 'e2'],
-    ['/usr/bin/python3', TOOLS + '/runner/errorwatch.py', '--clear-shown', 'e1']])
+  expect(calls.runs.filter((a) => a[2] === 'errorwatch')).toEqual([
+    ['/bin/bash', TOOLS + '/run-queue.sh', 'errorwatch', '--clear-shown', 'e2'],
+    ['/bin/bash', TOOLS + '/run-queue.sh', 'errorwatch', '--clear-shown', 'e1']])
 })
 
 test('a clear that fails says so', async ($, on) => {

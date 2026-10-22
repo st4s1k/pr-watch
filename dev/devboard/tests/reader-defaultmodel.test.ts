@@ -12,7 +12,7 @@ const SESSIONS = TOOLS + '/sessions'
 const CLAUDE = HOME + '/claude-config'
 const SETTINGS_JSON = CLAUDE + '/settings.json'
 
-// A session's answer as run-queue.sh and live.py leave it: <stamp>-build.txt.how ("<how>\n<lane>\n"), with the model
+// A session's answer as run-queue.sh and live leave it: <stamp>-build.txt.how ("<how>\n<lane>\n"), with the model
 // and effort Claude Code's init event said, when it said them
 function answer(files: Record<string, string>, stamp: string, how: string, lane: string, model?: string, effort?: string) {
   const base = SESSIONS + '/' + stamp + '-build.txt'

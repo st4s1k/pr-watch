@@ -1,10 +1,10 @@
 // The tests job's bug items (runner/ts/bugitems.ts) on a made-up world: the failed tests read as failed-tests.py read
 // them (a name outside ASCII too), the items' text as the bash wrote it, a test queued already, at most 8 new ones, a
-// refused item, the flakes and flaky.log. The bash side, node and the real queue-add.py:
-// devboard/tests/test_bugitems.py. Run by node's own test runner (devboard/check.sh runner):
+// refused item, the flakes and flaky.log. The bash side, node and the real queue-add:
+// testsreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { failedLines } from '../../../devboard/hooks/reader/failedtests.ts'
@@ -138,7 +138,7 @@ test('8 new and the rest queued already: no "more than 8" line', () => {
   assert.deepEqual(w.said.slice(-2), [8, 9].map((i) => `  tests v2.0.0: m${i}.K.test_a already queued`))
 })
 
-test('an item queue-add.py refuses takes none of the 8 queued', () => {
+test('an item queue-add refuses takes none of the 8 queued', () => {
   const w = world({ refuse: (item) => item.name === 'bug-m0-K-test_a' })
   queueBugs(w, 'v2.0.0', 'log', failures(10))
   assert.equal(w.added.length, 9)                   // test_0 refused, test_1 to test_8 queued, test_9 not tried
@@ -146,14 +146,14 @@ test('an item queue-add.py refuses takes none of the 8 queued', () => {
   assert.equal(w.said.at(-1), '  tests v2.0.0: more than 8 new failures: the rest are in log')
 })
 
-test('a queue-add.py that refuses each item is tried 8 times, then the run stops', () => {
+test('a queue-add that refuses each item is tried 8 times, then the run stops', () => {
   const w = world({ refuse: () => true })
   queueBugs(w, 'v2.0.0', 'log', failures(20))
   assert.equal(w.added.length, 8)
-  assert.equal(w.said.at(-1), '  tests v2.0.0: 8 refused by queue-add.py: the rest are in log')
+  assert.equal(w.said.at(-1), '  tests v2.0.0: 8 refused by queue-add: the rest are in log')
 })
 
-test('an item queue-add.py refuses is said with its reason, and not marked queued', () => {
+test('an item queue-add refuses is said with its reason, and not marked queued', () => {
   const w = world({ refuse: () => true })
   queueBugs(w, 'v1.2.0', 'log', PRINTED.slice(0, 1))
   assert.deepEqual(w.said, ['  tests v1.2.0: test_x.A.test_a: not queued: its bold title has no closing **'])
@@ -226,13 +226,12 @@ test('the days a test was flaky before: each once, oldest first, that test only'
 })
 
 test('a failure is queued in the tests queue, not in Bugs', (it) => {
-  const t = tempDir(it, 'bugitems')                   // a made-up tools root: a queue-add.py that says what it was given
-  mkdirSync(join(t, 'runner'))
-  const fake = join(t, 'runner', 'queue-add.py')
+  const t = tempDir(it, 'bugitems')                   // a made-up tools root: a run-queue.sh that says what it was given
+  const fake = join(t, 'run-queue.sh')
   writeFileSync(fake, `#!/bin/bash\necho "$@" > "${t}/args"\necho "tests place 1 of 1"\n`)
   chmodSync(fake, 0o755)
   const w = bugWorld({ t, s: join(t, 'state'), log: join(t, 'queue.log'), tag: '', dev: t, repo: t })
   const item = { name: 'bug-x', title: 'x fails on v1.', text: '**x fails on v1.** *(S · bug)* Found by the tests job.\n' }
   assert.deepEqual(w.add(item), { ok: true, said: 'tests place 1 of 1' })
-  assert.equal(readFileSync(join(t, 'args'), 'utf8'), `bug-x ${join(t, 'sessions', 'bug-x.item')} --lane tests\n`)
+  assert.equal(readFileSync(join(t, 'args'), 'utf8'), `queue-add bug-x ${join(t, 'sessions', 'bug-x.item')} --lane tests\n`)
 })

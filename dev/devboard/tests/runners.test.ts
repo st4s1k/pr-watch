@@ -97,7 +97,7 @@ test("NOW's Pause and Session do what their In flight card's do", async ($, on) 
   await ui.press({ key: 'now-session-tools' })
   expect(queueRuns(calls.runs)).toEqual([['/bin/bash', TOOLS + '/run-queue.sh', 'pause', 'tools']])
   expect(calls.runs.filter((argv) => argv[0] === '/usr/bin/osascript').map((argv) => argv[2]))
-    .toEqual(['tell application "Ghostty" to new window with configuration {command:"/usr/bin/python3 ' + TOOLS + "/runner/follow.py 99106 'build'\"}"])
+    .toEqual(['tell application "Ghostty" to new window with configuration {command:"' + TOOLS + "/run-queue.sh follow 99106 'build'\"}"])
 })
 
 test('the RUNNERS card\'s Pause, Stop and Start still pause, stop and start', async ($, on) => {

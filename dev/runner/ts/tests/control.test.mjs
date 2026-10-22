@@ -5,7 +5,7 @@
 // one you stopped after its item (stop-bugs while it waits too); restart-wait starts each again once it ended, never
 // twice, then the watchdog, unless turned off; stop-tests marks the tests job
 // off for the watchdog, start turns it on; unwatch forgets what the watchdog saw.
-// The bash side: devboard/tests/test_restart.py and test_stop.py.
+// The bash side: stopreal.test.mjs, and toolsreal.test.mjs (the restart after runner files).
 // Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'

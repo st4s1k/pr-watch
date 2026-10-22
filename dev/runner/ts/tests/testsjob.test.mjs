@@ -1,6 +1,6 @@
 // The runner's first part in TypeScript: tests-job.json as the tests job moves on (runner/ts/testsjob.ts), read back
 // by the board through the same description (devboard/hooks/statefiles.ts). The bash side, node found and the file
-// written: devboard/tests/test_runnerts.py. Run by node's own test runner (devboard/check.sh runner):
+// written: runqueue.test.mjs, testsreal.test.mjs. Run by node's own test runner (devboard/check.sh runner):
 //   node --test runner/ts/tests/*.test.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'

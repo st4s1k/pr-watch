@@ -3687,6 +3687,7 @@ shipped is in `CHANGELOG.md`.
   `bin/ticketstart.py` (425). Thirteen loose files got rows in ARCHITECTURE.md.
   Why: the tests job found `test_architecture` failing on v1.180.0; the growth had shipped without a raise. It
   found the same on v1.203.2.
+  Then (2026-10-22) reversed: the counts are never raised to what shipped; see "The architecture check is never raised".
 - **A hand lends the commands it names; a release lends its new words (2026-10-19).** A handed change that names
   `git rebase --onto A B` or `git cherry-pick S` lets the PR's running sessions run exactly that, with `--continue` and
   `--abort`, in the PR's worktree (`bin/handgrants.py`). A word a release adds to the sessions' list reaches running
@@ -4029,3 +4030,17 @@ shipped is in `CHANGELOG.md`.
   checked items against it, and new Python kept landing beside its TypeScript twins (groom, queuedir): the queue as a
   folder, part 2, took 138 min and 35 files for one lane. The maintainer, 2026-10-22: "let's finish the migrations
   it's giving me a headache", "when I added new items to queues I expected them to follow the latest decision".
+- **New PR Watch work goes into its plugin from the start; a build that touches a loose file moves it.** A feature is
+  built in `bin/<feature>/` (its `api.py`, `README.md`, `tests/`) the day it is written, never as a new loose file in
+  `bin/` or a new block in `bin/watch-prs.py`, `bin/prwatch.py` or `dashboard/server.py` to be moved out later. A build
+  that changes a loose file under 200 lines moves it into its plugin in the same build (ARCHITECTURE.md names the
+  plugin); a bigger one gets its move-out queued next. Queued items name the plugin, never a loose file to extend.
+  Why: "New features ship as plugins" sat inside the move-outs entry, so items kept adding loose files (197 in `bin/`
+  against 30 plugins on 2026-10-22; 13 new ones that day). The maintainer, 2026-10-22: "same goes for PR Watch", then
+  "yes to both".
+- **The architecture check is never raised.** `tests/architecture.json` holds every count (loose files, file sizes,
+  `dashboard_bytes`) as a ceiling that only goes down. When `test_architecture` fails, the tests job queues a bug for
+  the release that grew the code ("<file> grew past its limit in vX.Y.Z"), and that bug moves or splits the code;
+  nobody raises the number. Reverses "The architecture counts follow what shipped" (2026-10-19). Why: the counts were
+  raised twice (2026-10-19, 2026-10-22) after the growth had shipped, so the check never held. The maintainer,
+  2026-10-22: "yes to both".

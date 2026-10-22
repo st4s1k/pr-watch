@@ -125,6 +125,51 @@ class Commands(unittest.TestCase):
                              "there: run nothing more."))
         self.assertEqual((launched, starts.kept(self.state)["ABC-7"]["repo"]), (["ABC-7"], "web"))
 
+    def test_question_command_keeps_and_refuses_bad_file(self):
+        parts = {"title": "Refund the price, or keep the fee?", "why": "Two rules say opposite things.",
+                 "case": "Booking 4471, price 10.00, cancelled an hour after check-in.",
+                 "rules": [{"name": "ADR-012 Cancels", "link": "https://example.org/adr-012", "says": "A cancel refunds."}],
+                 "today": "It refunds and keeps the fee.", "choices": ["Refund all.", "Keep the fee."],
+                 "pick": "a", "pickWhy": "a cancel undoes the booking.", "checked": "The story's notes."}
+        good, bad = os.path.join(self.state, "q.json"), os.path.join(self.state, "bad.json")
+        with open(good, "w") as out:
+            json.dump(parts, out)
+        with open(bad, "w") as out:
+            json.dump(dict(parts, choices=["Only one."]), out)
+        tickets.step(self.state, "ABC-7", "plan", T0)  # a blocking question waits as an ask does: after a step
+        done = self.ctl("question", "ABC-7", "--for", "architect", "--blocks", "AC 3", "--file", good)
+        self.assertEqual((done.returncode, done.stdout), (0, "ABC-7: asked the architect (q1); go on with what it does "
+                                                            "not block\n"), done.stderr)
+        self.assertEqual([one["id"] for one in tickets.blocking_questions(self.state, "ABC-7")], ["q1"])
+        code, said = ticketctl.run(self.state, ["question", "ABC-7", "--for", "architect", "--blocks", "none",
+                                                "--file", bad], T0)
+        self.assertEqual((code, said), (2, "choices: at least two, each on its own"))
+        code, said = ticketctl.run(self.state, ["question", "ABC-7", "--for", "architect", "--blocks", "none",
+                                                "--file", good, "--pr", "api#199"], T0)
+        self.assertEqual(code, 0, "a PR's fix session asks")
+        self.assertEqual({(one["key"], one["kind"]) for one in tickets.questions_listed(self.state, T0)},
+                         {("ABC-7", "blocks"), ("ABC-7", "built")})
+        code, said = ticketctl.run(self.state, ["question", "ABC-7", "--for", "architect", "--file", good], T0)
+        self.assertEqual(code, 2, "--blocks is needed: none for a question that blocks nothing")
+        self.assertIn("question <KEY> --for", said)
+
+    def test_decided_command(self):
+        asked = tickets.question(self.state, "ABC-7", "architect", "", {
+            "title": "Which timeout?", "why": "The ticket and the rule differ.", "case": "A call that takes 20 s.",
+            "rules": [{"name": "ADR-008", "link": "https://example.org/adr-008", "says": "Ten seconds."}],
+            "today": "Thirty seconds.", "choices": ["Ten.", "Thirty."], "pick": "a", "pickWhy": "the rule is newer.",
+            "checked": "The notes."}, T0)
+        self.assertEqual(ticketctl.run(self.state, ["decided", "ABC-7", asked, "ten seconds"], T0)[0], 2, "no answer yet")
+        where = os.path.join(self.state, "tickets", "ABC-7", "questions.json")
+        with open(where) as source:
+            kept = json.load(source)
+        kept["questions"][0]["answer"] = {"text": "Ten.", "link": "https://example.org/t", "at": "2026-10-09T14:00:00Z"}
+        with open(where, "w") as out:
+            json.dump(kept, out)
+        self.assertEqual(ticketctl.run(self.state, ["decided", "ABC-7", asked, "ten seconds"], T0),
+                         (0, "ABC-7: kept what you read of q1"))
+        self.assertEqual(tickets.questions_listed(self.state, T0)[0]["read"]["said"], "ten seconds")
+
     def test_its_usage_names_both(self):
         done = self.ctl("nothing-such")
         self.assertEqual(done.returncode, 2)

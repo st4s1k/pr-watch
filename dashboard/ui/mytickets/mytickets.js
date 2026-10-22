@@ -34,7 +34,8 @@
 // happens now, Start (Build it in the card).
 // With a Jira login, "New ticket" at the right of the title opens the New ticket chat under it (ui/newticket/). A ticket's
 // session that says a ticket is needed shows "A ticket is needed" under its story's row (ui/ticketneeded/), whether the card
-// is open or not; its two buttons open that chat, "New ticket · about <KEY>".
+// is open or not; its two buttons open that chat, "New ticket · about <KEY>". Questions for others, what a ticket's
+// session needs someone else to decide, list under the band's line (ui/questions/), before the flow.
 // The maintainer, 2026-10-09: "wanna new view of jira tasks asignet to me, with details from jira like sprint and
 // stuff, not much, enough to fit in a line". Look: specs/mytickets-design.png (mockups/mytickets2).
 const myTickets = (() => {
@@ -140,7 +141,7 @@ const myTickets = (() => {
   };
 
   // answer: GET /api/tickets; onSettings: Settings › Jira; onAct(key, act, more): the press ("start",
-  // "build", "answer" with {text}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
+  // "build", "answer" with {text}, "question" with {id, text, link}, "stop", "mine"), its answer {ok, message} once the tab has drawn the answer it gave;
   // onFlip(action, on, label): a switch of the flow turned ("ticket-plan"); onTerm(button): Open terminal on a card;
   // local: the page runs on the Mac; opened: the keys whose card shows at first
   // needed: the asks of GET /api/newticket/needed; onNeeded(what, body): its post ("open" with {id, how}, "dismiss" with {id}), its answer
@@ -163,6 +164,8 @@ const myTickets = (() => {
       <p class="bandnote"><span>${a.note}</span>${
         (!a.login || a.refused) && html`<button onClick=${onSettings}>Open Jira settings</button>`}</p>
       ${(needs[""] || []).map(need)}
+      ${(a.questions || []).length > 0 && html`<${questionsUi.List} questions=${a.questions}
+        onSend=${(q, text, link) => onAct(q.key, "question", {id: q.id, text, link})}/>`}
       ${a.login && html`<div class="flowbox"><${mineFlow.Flow} ...${mineFlow.tickets(a.flow, onFlip)}/></div>`}
       ${a.groups.flatMap(g => group(g, t))}
     </section>`;

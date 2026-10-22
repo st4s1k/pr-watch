@@ -1,0 +1,44 @@
+/* Questions for others (ui/questions/questions.js), at the top of My tickets. Values from mockups/decisions-needed
+   (extra.css .dband, .dhead, .dnote, .drow, .dkey, .dkind, .dq, .dwho, .dage, .dcard, .dlbl, .dmsg2, .dsearch, .dacts,
+   .dhint, .dlink, .dlinkl, .dread, .dagain), their colours as the theme's tokens. Flat selectors: the app's lowest
+   macOS (13.0) has no CSS nesting before Safari 16.5 */
+@layer components {
+  .qband { padding: 4px 0 6px; margin: 0 var(--pad) 8px; }
+  .qhead { color: var(--title); font-weight: 650; font-size: 14.5px; display: flex; gap: 10px; align-items: baseline; margin-bottom: 8px; }
+  .qhead .n { color: var(--amber); font-weight: 600; }
+  .qnote { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: 8px; }
+  .qrow { display: grid; grid-template-columns: 18px 90px 230px 1fr 120px 60px; gap: 10px; align-items: center; padding: 9px 6px;
+    border-top: 1px solid var(--line); font-size: 13.5px; }
+  .qrow.open, .qcard { background: color-mix(in srgb, var(--text) 4%, transparent); }
+  .qrow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+  .qkey { color: var(--muted); font-weight: 600; }
+  .qkind { color: var(--amber); font-weight: 600; }
+  .qkind.grey { color: var(--muted); }
+  .qtitle { color: var(--title); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qwho { color: var(--text); }
+  .qage { color: var(--muted); text-align: right; }
+  .qcard { padding: 6px 12px 14px 124px; display: grid; gap: 8px; }
+  .qlbl { color: var(--muted); font-size: 12.5px; font-weight: 600; margin-top: 4px; }
+  .qparts { display: grid; gap: 6px; font-size: 13.5px; line-height: 1.45; color: var(--text);
+    background: color-mix(in srgb, var(--text) 5%, transparent); padding: 12px 14px; border-radius: 8px; }
+  .qpart { display: flex; }
+  .qpart b { flex: none; width: 76px; color: var(--title); }
+  .qparts a, .qread a { color: var(--blue); text-decoration: none; }
+  .qsearch { color: var(--muted); font-size: 12.5px; margin-top: 4px; }
+  .qacts { display: flex; gap: 10px; align-items: center; }
+  .qhint { color: var(--muted); font-size: 12.5px; }
+  .qlink { display: flex; gap: 12px; align-items: center; padding: 8px 12px; border-top: 1px solid var(--line); font-size: 13px; }
+  .qlink span { color: var(--muted); font-weight: 600; white-space: nowrap; }
+  .qlink input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; outline: none; font: inherit; color: var(--text); }
+  .qread { font-size: 13.5px; color: var(--text); padding: 10px 12px; border-left: 3px solid var(--green);
+    background: color-mix(in srgb, var(--green) 7%, transparent); border-radius: 0 8px 8px 0; }
+  .qread b { color: var(--title); }
+  .qread a { margin-left: 10px; }
+  .qagain { margin-left: 14px; padding: 0; border: 0; background: none; color: var(--blue); font: inherit; }
+  @media (max-width: 700px) {                           /* a phone: the key, the kind and the question; the card full width */
+    .qrow { grid-template-columns: 18px 80px 1fr; }
+    .qwho, .qage { display: none; }
+    .qcard { padding: 6px 12px 14px; }
+  }
+  .questions-frame { max-width: 1180px; padding: var(--space-s); }   /* the gallery's frame */
+}

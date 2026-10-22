@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets lists questions for others
+- **Added** "Questions for others" at the top of My tickets: what a ticket's session needs someone else, such as the
+  architect, to decide. Each row shows the ticket, whether it blocks the build, the question, who decides and its age.
+- **Added** An opened question shows its parts: the case, each rule with its link and what the code does today. Then
+  the choices, one per line, and the session's pick. **Copy** gives the short form, **Copy for Jira** all of it.
+- **Added** Paste their answer with the **Link to where it was decided**. Send refuses an answer without a link. The
+  session then says what it read under the question, with **Answer again**.
+- **Added** Only a question that blocks stops its ticket: its row says "Waits for a decision · architect", and the PR's
+  Ready line counts it at point 5. The others are built as the ticket says.
+- **Added** Sessions ask with `pr-watch-ctl.sh question <KEY> --for <role> --blocks <what|none> --file <json>`, and
+  say what they read with `pr-watch-ctl.sh decided`. A part with a sentence over 25 words comes back with why.
+
 ## v1.240.3 · 2026-10-22
 
 ### Fixed the release tests

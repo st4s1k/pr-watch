@@ -143,6 +143,13 @@ const TOUR = (() => {
           else ticketNeeded.draw(box, ticketNeeded.sample());
           return box;
         }}},
+      {at: "#prs .qband", title: "Questions for others.", text: "Copy each to who decides, then paste their answer back with its link.",
+        example: {say: "a session's question for someone else.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
+          const box = document.createElement("div");   // My tickets' part loads with its tab: before it, a plain line
+          if (typeof questionsUi === "undefined") { box.className = "qband"; box.textContent = "Questions for others"; }
+          else questionsUi.draw(box, {questions: questionsUi.states["blocks, open"].questions});   // both rows, closed
+          return box;
+        }}},
       {at: "#prs .tkcard .jcpart", title: "Jira comments.", text: "What was posted to Jira for this story, with links.",
         example: {say: "the Jira comments part of a story's card.", in: "#prs", put: el => $("prs").prepend(el),
           draw: () => fromHtml('<div class="tkcard"><details class="tpart jcpart"><summary><b>Jira comments \u00b7 2</b></summary></details></div>')}},

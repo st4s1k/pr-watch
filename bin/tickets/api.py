@@ -7,13 +7,13 @@ addresses, wired by the dashboard with what is on each ticket from its side (`on
 (`acts`: start.Acts); follow(host, state_dir, on, acts, facts) is their turn after each check (bin/ticketstart.py
 hooks it): a story's next subtask (subtasks.py), the Jira moves of each point reached (move.follow()),
 then My tickets' flow, Plan and Build by themselves, and Ask for reviewers (flow.py: the switches; `facts`: flow.Facts); step(),
-ask(), unask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), through
-pr-watch-ctl.sh (bin/ticketctl.py), and before_push() stops it for a ticket that left you (left.py); move_repo()
-moves it to the repo your user named (repomove.py); open_dialog() reads Claude Code's question dialog open in its
-window from its transcript (dialog.py); claim() and unclaim() are yours (claims.py, bin/ticketclaim.py);
-taken() says who is on a ticket (who.py). Your instructions, Settings › Tickets' list of your own rules and skills
-(instructions.py), have their own addresses; extra() writes them for a start and gives the sentence its first prompt
-adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
+ask(), unask() and work() are what PR Watch's own session on a ticket reports in its folder (work.py), and question()
+and decided() its questions for others (questions.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push()
+stops it for a ticket that left you (left.py); move_repo() moves it to the repo your user named (repomove.py);
+open_dialog() reads Claude Code's question dialog open in its window from its transcript (dialog.py); claim() and
+unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket (who.py). Your instructions,
+Settings › Tickets' list of your own rules and skills (instructions.py), have their own addresses (instructionroutes.py);
+extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
 picked there (mysession.py). folder(), start_record(), started(), settle_start(), session_of(), subtasks_of() and
 not_yours() are what a start of PR Watch's session takes from it (bin/ticketstart.py: the ticket's folder, the story's
 kept start, starts.py, its subtasks from Jira, and which of them are not yours).
@@ -29,9 +29,9 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
                      dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, flowtables,
-                     groups, instructions, jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, parts,
-                     pick, plan, prkeep, prs, prstates, read, repomove, reviewers, rules, search, shadow, skillload,
-                     start, starts, statemap, states, stop, storystart, subtasks, view, who,
+                     groups, instructionroutes, jiracomments, jiramoves, keys, left, mergedend, move, mysession, own,
+                     parts, pick, plan, prkeep, prs, prstates, questions, read, repomove, reviewers, rules, search,
+                     shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks, view, who,
                      work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
@@ -45,14 +45,13 @@ TICKETS, READ = "/api/tickets", "/api/tickets/read"
 START, BUILD = "/api/tickets/start", "/api/tickets/build"
 AUTO = "/api/tickets/auto"                             # the card's Fully automatic switch (autoswitch.py)
 ANSWER, STOP = "/api/tickets/answer", "/api/tickets/stop"   # the card's Send and Stop
+QUESTION = "/api/tickets/question"                     # Send under a question for others (questions.py)
 CHOOSE = "/api/tickets/choose"                         # the card's choice of Claude Code's question dialog
 MINE = "/api/tickets/mine"                             # a row's Start in my session
 GROUPS = "/api/tickets/groups"                         # My PRs' ticket groups (groups.py)
 COMMENTS = "/api/tickets/comments"                     # the Jira comments of a story's card (jiracomments.py)
 DRAFT = "/api/tickets/draft"                           # the text of a draft a question names (drafts.py)
-INSTRUCTIONS = "/api/tickets/instructions"             # Settings › Tickets' list; its changes, each its own address
-CHANGES = {INSTRUCTIONS + "/add": instructions.add, INSTRUCTIONS + "/edit": instructions.edit,
-           INSTRUCTIONS + "/remove": instructions.remove, INSTRUCTIONS + "/mine": mysession.choose}
+INSTRUCTIONS, CHANGES = instructionroutes.INSTRUCTIONS, instructionroutes.CHANGES   # Settings › Tickets' list, changes
 LOCAL = (INSTRUCTIONS + "/", MINE)                     # never from the phone: a path on the Mac, a text PR Watch's own
                                                        # session follows, a session opened on the Mac (LOCAL_ONLY)
 Acts = start.Acts                                      # what the dashboard does for a start: launch, tell, ended, close
@@ -79,16 +78,18 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     tickets it starts next say "Queued · 1st" (autoplan.queued()). "flow": the stepper's three switches
     (flow.switches()). Each row's "menu": Start in my session or Open terminal (mysession.menus()), a story's or a
     ticket's of its own, never a subtask's; a story's Start or Resume (storystart.buttons()). "versions": {key: the
-    version of its states} (door.versions()), sent back by the next Start, Build it, Send or Stop on that key."""
+    version of its states} (door.versions()), sent back by the next Start, Build it, Send or Stop on that key.
+    "questions": the sessions' questions for others (questions.listed()), newest first."""
     config = dict(host.config(), state_dir=state_dir)
     login = read.signed(host, config)
     kept = read.opened(host, config, state_dir) if fresh else read.kept(state_dir)
     if kept.get("site") != read.site_of(config):
         kept = {}                                         # another site's read: none of yours
     mode = automode.last(state_dir)                       # Start's dialog opens on the last choice
+    asked = questions.listed(state_dir, host.clock(), read.site_of(config))   # Questions for others, at its top
     if not login:
         return dict(view.view(kept, login, {}, host.clock()), flow=flow.switches(config), startFull=mode,
-                    versions=door.versions(state_dir))
+                    versions=door.versions(state_dir), questions=asked)
     start.sweep(host, state_dir, acts)
     versions = door.versions(state_dir)                   # after the sweep: it moves the sessions that ended
     found = who.facts(state_dir, on(config))
@@ -99,7 +100,7 @@ def answer(host: Host, state_dir: str, on: Callable[[dict], dict], acts: Acts, f
     heads = storystart.buttons(state_dir, kept, found)
     said = move.said(state_dir, host.clock())
     return dict(view.view(kept, login, found, host.clock(), mine, menus, heads, said), flow=flow.switches(config),
-                startFull=mode, versions=versions)
+                startFull=mode, versions=versions, questions=asked)
 
 
 def _act(host: Host, on: Callable[[dict], dict], acts: Acts, which: str) -> Callable[[dict, str], tuple]:
@@ -125,6 +126,8 @@ PRESSES = {   # each press: (host, state_dir, on, acts, key, the request) -> (st
     ANSWER: lambda host, state_dir, on, acts, key, asked: answers.answer(host, state_dir, acts, key,
                                                                         str(asked.get("text") or "")),
     STOP: lambda host, state_dir, on, acts, key, asked: stop.stop(host, state_dir, acts, key),
+    QUESTION: lambda host, state_dir, on, acts, key, asked: questions.answer(
+        host, state_dir, acts, key, str(asked.get("id") or ""), str(asked.get("text") or ""), str(asked.get("link") or "")),
     CHOOSE: lambda host, state_dir, on, acts, key, asked: dialogpick.choose(host, state_dir, acts, key, asked),
     MINE: lambda host, state_dir, on, acts, key, asked: mysession.start(host, state_dir, on, acts, key),
     jiramoves.MOVE: lambda host, state_dir, on, acts, key, asked: move.answer(
@@ -151,6 +154,8 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         POST /api/tickets/build   Build it on {"key"}: its session told
         POST /api/tickets/answer  Send on {"key", "text"}: your answer to its session's question (answer.py)
         POST /api/tickets/stop    Stop on {"key"}: its session ends, its branch, worktree and plan stay (stop.py)
+        POST /api/tickets/question  Send under a question for others on {"key", "id", "text", "link"}: their answer,
+                                  with the link to where it was decided, to the session that asked (questions.py)
         POST /api/tickets/choose  a choice on {"key", "id", "question", "choice"}: Claude Code's question dialog
                                   answered in its session's window (dialogpick.py)
         POST /api/tickets/mine    Start in my session on {"key"}: your own session on it (mysession.py)
@@ -177,7 +182,6 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
     return {("GET", TICKETS): lambda query, state_dir: (200, answer(host, state_dir, on, acts)),
             ("POST", READ): lambda request, state_dir: (200, answer(host, state_dir, on, acts, fresh=True)),
             ("GET", GROUPS): lambda query, state_dir: (200, _grouped(host, on, acts, state_dir, _asked(query, "keys"))),
-            ("GET", INSTRUCTIONS): lambda query, state_dir: (200, _yours(host, state_dir)),
             ("GET", COMMENTS): lambda query, state_dir: jiracomments.listed(host, state_dir, _asked(query, "key")),
             ("GET", DRAFT): lambda query, state_dir: drafts.read(state_dir, _asked(query, "key"),
                                                                  _asked(query, "name")),
@@ -186,7 +190,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
             ("GET", statemap.DIAGRAM): lambda query, state_dir: (200, {"ok": True, "svg": statemap.diagram(), "css": statemap.diagram_css()}),
             **jiramoves.routes(host),
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES},
-            **{("POST", path): _change(host, path) for path in CHANGES}}
+            **instructionroutes.routes(host)}
 
 
 def _asked(query: dict, name: str) -> str:
@@ -202,25 +206,6 @@ def _grouped(host: Host, on: Callable[[dict], dict], acts: Acts, state_dir: str,
     wanted = [key for key in asked.split(",") if keys.KEY.fullmatch(key)]
     return {"ok": True, "login": read.signed(host, config),
             "tickets": groups.groups(answer(host, state_dir, on, acts), started(state_dir), wanted, read.site_of(config))}
-
-
-def _repos(host: Host) -> list:
-    """The watched repos' names: where an instruction may apply besides every repo."""
-    return [repo["name"] for repo in host.config().get("repos") or []]
-
-
-def _yours(host: Host, state_dir: str) -> dict:
-    """Settings › Tickets' list (instructions.listed()), and "mine": Start in my session's skill
-    (mysession.shown())."""
-    return dict(instructions.listed(state_dir, _repos(host)), mine=mysession.shown(state_dir))
-
-
-def _change(host: Host, which: str) -> Callable[[dict, str], tuple]:
-    """The handler of a change of your instructions (CHANGES): its answer with the list after it."""
-    def handle(request: dict, state_dir: str) -> tuple:
-        status, said = CHANGES[which](state_dir, request or {}, _repos(host))
-        return status, dict(said, **_yours(host, state_dir))
-    return handle
 
 
 def working_in(state_dir: str, repo: str) -> list:
@@ -372,6 +357,10 @@ def ask(state_dir: str, key: str, question: str, at: datetime) -> dict:
     ticketwork.hold(state_dir, key)
     door.said(state_dir, key, "ask")
     return ticketwork.ask(state_dir, key, question, at)
+
+
+question, decided = questions.asked, questions.read   # a session's question for others, and what it read of the answer
+blocking_questions, questions_listed = questions.blocking, questions.listed   # the ones that stop a ticket; every one
 
 
 def unask(state_dir: str, key: str, why: str, at: datetime) -> dict:

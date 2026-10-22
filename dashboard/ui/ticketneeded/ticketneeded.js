@@ -8,7 +8,7 @@ const ticketNeeded = (() => {
   const {html, render, useState} = htmPreact;
   const HINT = "Open a ticket: the chat drafts at once. Chat about it: it talks first and drafts when you say. The ticket's session goes on with its own work.";
 
-  const age = at => {                                   // "4 min", "2 h", "3 d"
+  const age = at => {                                   // "4 min", "2 h", "3 d"; Questions for others' too
     const min = Math.max(0, Math.round((Date.now() - Date.parse(at)) / 6e4));
     return min < 1 ? "just now" : min < 60 ? `${min} min` : min < 1440 ? `${Math.round(min / 60)} h` : `${Math.round(min / 1440)} d`;
   };
@@ -53,5 +53,5 @@ const ticketNeeded = (() => {
     "created": sample({state: "created", created: "API-221", told: true, line: "API-221 created · API-204's session told the key"}),
     "created, no session runs": sample({state: "created", created: "API-221", told: false,
       line: "API-221 created · API-204's session is told when a session of API-204 runs"}),
-  }}), {Needed, placed, sample});
+  }}), {Needed, placed, sample, age});
 })();

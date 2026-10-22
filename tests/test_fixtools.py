@@ -31,14 +31,16 @@ DEV = "/Users/me/state/checkouts/.dev"
 BRANCH, OLD = "feature/ABC-121-retry", "1" * 40
 # the pr-watch-ctl.sh words pr-fix answers with (its "Your commands"), and only these: the maintainer, 2026-10-13
 PR_FIX_WORDS = ("ack", "not-mine", "open", "reply", "comment", "change-done", "claim", "unclaim", "post-replies", "unask",
-                "report", "now", "ticket-needed", "wait", "unwait")
+                "report", "now", "ticket-needed", "wait", "unwait", "question", "decided")
 # each with what pr-fix gives it
 PR_FIX_ANSWERS = ("ack api 199", "open api 199", 'not-mine api 199 "another story"', 'reply api 199 f1 "Fixed." --folder /x',
                   'comment api 199 c4711 fixed "renamed" --reply "Done." --folder /x',
                   'change-done api 199 h1 "no timer" --folder /x', "claim api 199",
                   "unclaim api 199", "post-replies api 199", 'unask ABC-7 "answered on the PR"',
                   'report "git stash was refused" --pr api 199', 'ticket-needed ABC-7 --what "a ticket" --why "out of scope"',
-                  'wait api 199 "the architect" "the limit"', "unwait api 199")
+                  'wait api 199 "the architect" "the limit"', "unwait api 199",
+                  "question ABC-7 --for architect --blocks none --file /tmp/q.json",
+                  'decided ABC-7 q1 "refund the stake"')
 # commands of pr-watch-ctl.sh pr-fix never needs: a teammate's comment could ask for any of them
 OTHER_CTL_COMMANDS = ("auto-merge-on", "auto-merge-on api", "shutdown", "auto-push-on", "auto-fix-off", "quit",
                       "review-now api 199", "errors-ack 3", "claim-ticket ABC-121", "notify-off",
@@ -146,6 +148,11 @@ class FixedList(unittest.TestCase):
         words = ctl_words(self.allowed)
         self.assertEqual(set(words), set(PR_FIX_WORDS), "no rule lets every word through")
         self.assertEqual(len(words), 2 * len(PR_FIX_WORDS), "each word once in each quote")
+
+    def test_question_in_ctl_words(self):
+        """A "your call" that needs someone other than your user goes to Questions for others: pr-fix asks it and says
+        what it read of the answer."""
+        self.assertTrue({"question", "decided"} <= set(fixtools.CTL_WORDS))
 
     def test_pr_fix_s_words_run_and_pr_watch_ctl_s_others_are_refused(self):
         for ctl in (shlex.quote(f"{APP}/pr-watch-ctl.sh"), f'"{APP}/pr-watch-ctl.sh"'):

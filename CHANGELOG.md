@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A failed release keeps the whole log of its README pictures
+
+- **Fixed** A release whose README pictures fail now prints their whole log, so the first error can be read. Before, it
+  kept only the last 5 lines and named a temp file that could be gone minutes later. A log over 240 lines shows its
+  first 200 and last 40. The retry rule is unchanged.
+
 ## v1.239.2 · 2026-10-22
 
 ### When Auto review comes back on, the PRs it now takes that wait in Your turn are queued at once

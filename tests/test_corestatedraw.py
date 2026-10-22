@@ -83,6 +83,14 @@ class Picture(unittest.TestCase):
         self.assertEqual(len(re.findall(r'data-state="t:', text)), 3)
         self.assertIn("<style", statedraw.svg([("t", TABLE, LAYOUT)], (400, 300), "A test"))
 
+    def test_a_view_sets_the_pictures_box_and_its_surface(self):
+        text = statedraw.svg([("t", TABLE, LAYOUT)], (400, 300), "A test", view=(10, 20, 200, 100))
+        self.assertIn('viewBox="10 20 200 100" width="200" height="100"', text)
+        self.assertIn('<rect class="bg" x="10" y="20" width="200" height="100"/>', text)
+        whole = statedraw.svg([("t", TABLE, LAYOUT)], (400, 300), "A test")
+        self.assertIn('viewBox="0 0 400 300" width="400" height="300"', whole)
+        self.assertIn('<rect class="bg" width="400" height="300"/>', whole)
+
 
 if __name__ == "__main__":
     unittest.main()

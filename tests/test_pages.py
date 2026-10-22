@@ -9878,40 +9878,41 @@ class Pages(unittest.TestCase):
 
     def test_map_link_and_deep_link_open_where_it_is(self):
         """Item: "A My PRs card's steps have a Map link that opens "Where it is"". "Map ›" on the opened card's steps opens
-        the panel from GET /api/map; Esc shuts it; #my-prs/api/199/map opens it and the address drops "/map"; on a phone
-        it is the page's width and nothing scrolls sideways."""
+        the popup from GET /api/map; Esc shuts it; #my-prs/api/199/map opens it and the address drops "/map"; on a phone
+        the sheet is the page's width and nothing scrolls sideways."""
         page = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('#mine-api-199.open .mmap')")
         page.js("window.asked = []; api.get = async (path, params) => (asked.push([path, params]), " + self.MAP + "); 0")
         panel = "document.getElementById('stateMap')"
-        self.assertFalse(page.js(f"!!{panel} && !{panel}.hidden"), "shut at first")
+        shut = f"!{panel}.classList.contains('open')"
+        self.assertTrue(page.js(shut), "shut at first")
         page.js("document.querySelector('.mmap').click(); 0")
-        page.wait(f"!!{panel} && !{panel}.hidden && {panel}.textContent.includes('Where it is')")
-        self.assertEqual(page.js("asked"), [["/api/map", {"repo": "api", "number": "199"}]])
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
+        self.assertEqual(page.js("asked.filter(read => read[0] === '/api/map')"), [["/api/map", {"repo": "api", "number": "199"}]])
         self.assertIn("Waits for GitHub", page.js(f"{panel}.textContent"))
         self.assertEqual(page.js("document.querySelector('.mmap').getAttribute('aria-expanded')"), "true")
         page.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); 0")
-        self.assertTrue(page.js(f"{panel}.hidden"), "Esc shuts it")
+        self.assertTrue(page.js(shut), "Esc shuts it")
         self.assertEqual(page.js("document.activeElement === document.querySelector('.mmap')"), True, "the focus goes back to the link")
         go = "(hash => { history.replaceState(null, '', hash); dispatchEvent(new HashChangeEvent('hashchange')); return 0; })"
         page.js(f"{go}('#my-prs/api/199/map')")
-        page.wait(f"!{panel}.hidden && {panel}.textContent.includes('Where it is')")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
         self.assertEqual(page.js("location.hash"), "#my-prs/api/199", "the deep link opens it once, then the address is the card's")
         page.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); 0")
         page.js("document.querySelector('.mmap').click(); 0")
-        page.wait(f"!{panel}.hidden && {panel}.textContent.includes('Where it is')")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
         page.js("renderPrs(); 0")                          # a status read draws the cards again: the panel stays, on the new link
-        self.assertEqual(page.js(f"[!{panel}.hidden, document.querySelector('.mmap').getAttribute('aria-expanded')]"), [True, "true"])
-        page.js("document.body.click(); 0")
-        self.assertTrue(page.js(f"{panel}.hidden"), "a click outside shuts it")
+        self.assertEqual(page.js(f"[!({shut}), document.querySelector('.mmap').getAttribute('aria-expanded')]"), [True, "true"])
+        page.js(f"{panel}.dispatchEvent(new MouseEvent('click', {{bubbles: true}})); 0")
+        self.assertTrue(page.js(shut), "a click beside the sheet shuts it")
         page.js("window.realGet = api.get; api.get = async () => { throw new Error('offline'); }; document.querySelector('.mmap').click(); 0")
         page.wait(f"{panel}.textContent.includes('Could not read it')")
         page.js(f"{panel}.querySelector('.sm-close').click(); api.get = realGet; 0")
-        self.assertTrue(page.js(f"{panel}.hidden && document.activeElement === document.querySelector('.mmap')"), "Close gives the focus back")
+        self.assertTrue(page.js(f"{shut} && document.activeElement === document.querySelector('.mmap')"), "Close gives the focus back")
         page.call("Emulation.setDeviceMetricsOverride", {"width": 400, "height": 900, "deviceScaleFactor": 1, "mobile": True})
         page.js("document.querySelector('.mmap').click(); 0")
-        page.wait(f"!{panel}.hidden && {panel}.textContent.includes('Where it is')")
-        box = page.js(f"(r => [Math.round(r.left), Math.round(r.width)])({panel}.getBoundingClientRect())")
-        self.assertEqual(box, [8, 384], "a phone: the page's width")
+        page.wait(f"{panel}.classList.contains('open') && {panel}.textContent.includes('Where it is')")
+        box = page.js(f"(r => [Math.round(r.left), Math.round(r.width)])({panel}.querySelector('.sheet').getBoundingClientRect())")
+        self.assertEqual(box, [16, 368], "a phone: the page's width less the frame's margin")
         self.assertTrue(page.js("document.documentElement.scrollWidth <= innerWidth"), "no sideways scroll")
         self.assertEqual(page.errors(), [])
 

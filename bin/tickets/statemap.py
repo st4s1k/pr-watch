@@ -1,12 +1,11 @@
 """The state map's data, GET /api/map?repo=<name>&number=<n>: where a PR of yours stands, what it went through and
-what is left, from the states kept at each check (prkeep.py) and, for a PR with a ticket, the ticket's step
-(states.py). {"ok", "pr", "ticket", "story", "prs" (the kept PRs of the ticket), "done" (a row per state reached, in the
-order first reached: {"table", "state", "label", "kind" (the owner kind: "session", "app", "you", ...), "first",
-"last", "count", "by", "why"}), "now" ({"state", "label", "since", "words", "running": a session or the app works on
-it, and no "you" waits on a switch that is off; on a merged PR, the ticket's step while it finishes), "toGo"
-([{"state", "label", "who"}]: the way to Merged, then the ticket's finish; who: an Auto switch while it is on),
-"keptFrom" (the oldest move kept), "partial" (the kept moves start after the PR opened)}. Nothing kept for the PR:
-404."""
+what is left, from the states kept at each check (prkeep.py): the PR's own states only, no ticket step. {"ok", "pr",
+"ticket", "story", "prs" (the kept PRs of the ticket), "done" (a row per state reached, in the order first reached:
+{"table", "state", "label", "kind" (the owner kind: "session", "app", "you", ...), "first", "last", "count", "by",
+"why"}), "now" ({"state", "label", "since", "words", "running": a session or the app works on it, and no "you" waits
+on a switch that is off}; Merged on a merged PR), "toGo" ([{"state", "label", "who"}]: the way to Merged, who: an Auto
+switch while it is on), "keptFrom" (the oldest move kept), "partial" (the kept moves start after the PR opened)}. Nothing
+kept for the PR: 404. GET /api/map/diagram?part=pr: one part of the picture, at its own size."""
 from __future__ import annotations
 
 import sys
@@ -19,21 +18,16 @@ from core.host import Host  # noqa: E402
 from fixpush import api as fixpush  # noqa: E402
 from myprs import api as myprs  # noqa: E402
 from rebase import api as rebase  # noqa: E402
-from tickets import prkeep, prstates, read, statelayout, statepage, states  # noqa: E402
+from tickets import prkeep, prstates, read, statelayout  # noqa: E402
 
 MAP = "/api/map"
 SCOPE = ".smap svg"                                    # where the page puts the picture
-DIAGRAM = "/api/map/diagram"                           # the ticket's picture, one for every PR, lit by the page
+DIAGRAM = "/api/map/diagram"                           # the PR's picture, one for every PR, lit by the page
 RUNNING = ("session", "app")                           # the owner kinds that mean something works on it now
-FINISH = ("finishing", "done")                         # the ticket's steps after its PR merged
+TITLES = {"pr": "A PR's states"}                       # a picture's name for a screen reader, by part
 SWITCH_NAMES = {"Merging": "Auto-merge", "Behind main": "Auto-rebase", "Staged": "Auto-push", "Pushing": "Auto-push",
                 "Fixing": "Auto-fix"}                  # the PR states an Auto switch takes
 OPENED = ("Draft", "In review")                        # the states a PR's history starts in when kept from its opening
-
-
-def _step(state_dir: str, ticket: Optional[str]) -> Dict[str, Any]:
-    """The ticket's kept step ({} for a PR with no ticket or none kept)."""
-    return (files.read_json(states.path(state_dir)).get(states.STEP.name) or {}).get(ticket) or {} if ticket else {}
 
 
 def _kind(table: statemachine.Table, state: str) -> str:
@@ -72,13 +66,22 @@ def diagram_css() -> str:
     return statedraw.scoped_rules(SCOPE)
 
 
-def diagram() -> str:
-    """The ticket's picture as statepage draws it for the docs, without its own style: the page colours it."""
-    return statepage.picture(page=False)
+def diagram(part: str = "pr") -> str:
+    """One part of the picture (statelayout.PARTS) at its own size, without its own style: the page colours it."""
+    parts = [one for one in statelayout.PARTS if one[0] == part]
+    return statedraw.svg(parts, statelayout.SIZE, TITLES[part], style=False, view=statelayout.VIEWS[part])
+
+
+def picture(query: Dict[str, List[str]]) -> Tuple[int, Dict[str, Any]]:
+    """GET diagram: (200, the svg of ?part= (default "pr") and its class rules), or (400, why) for a part with no view."""
+    part = (query.get("part") or ["pr"])[0]
+    if part not in statelayout.VIEWS:
+        return 400, {"ok": False, "message": f"No such part: {part}"}
+    return 200, {"ok": True, "svg": diagram(part), "css": diagram_css()}
 
 
 def _taken(entries: List[Tuple[statemachine.Table, Dict[str, Any]]]) -> List[str]:
-    """The moves the PR and its ticket made, "<table>:<from>><to>", as an arrow of the picture names them."""
+    """The moves the PR made, "<table>:<from>><to>", as an arrow of the picture names them."""
     return sorted({f"{table.name}:{one['from'] or ''}>{one['to']}" for table, entry in entries
                    for one in entry.get("moves") or []})
 
@@ -87,7 +90,7 @@ def _now(table: statemachine.Table, entry: Dict[str, Any], who: str) -> Dict[str
     state = entry["state"]
     return {"part": table.name, "state": state, "label": statemachine.label(table, state), "since": entry.get("at"),
             "words": ((entry.get("moves") or [{}])[-1]).get("why") or "",
-            "running": _kind(table, state) in RUNNING and who != "you"}
+            "running": _kind(table, state) in RUNNING and who != "you" and state != "Merged"}
 
 
 def answer(host: Host, state_dir: str, repo: str, number: str) -> Tuple[int, Dict[str, Any]]:
@@ -97,23 +100,15 @@ def answer(host: Host, state_dir: str, repo: str, number: str) -> Tuple[int, Dic
     entry = kept.get(key)
     if not entry or not entry.get("state"):
         return 404, {"ok": False, "message": f"No states kept for {key}"}
-    ticket = entry.get("ticket")
-    step = _step(state_dir, ticket)
-    merged = entry["state"] == "Merged"
-    finishing = merged and step.get("state") == "finishing"
-    now = _now(states.STEP, step, "") if finishing else None if merged else _now(
-        prstates.PR, entry, _who(host, state_dir, repo, number, prstates.PR, entry["state"]))
-    reached = {one["to"] for one in step.get("moves") or []}
-    ahead = [(prstates.PR, state) for state in statemachine.way(prstates.PR, entry["state"], "Merged", prstates.SIDE)]
-    ahead += [(states.STEP, state) for state in FINISH if ticket and state not in reached]
+    state, ticket = entry["state"], entry.get("ticket")
     kept_moves = entry.get("moves") or []
-    moves = [one["at"] for one in kept_moves + (step.get("moves") or [])]
     partial = bool(kept_moves) and (kept_moves[0].get("from") is not None or kept_moves[0]["to"] not in OPENED)
-    current = (states.STEP.name, "finishing") if finishing else None if merged else (prstates.PR.name, entry["state"])
+    ahead = statemachine.way(prstates.PR, state, "Merged", prstates.SIDE)
     return 200, {"ok": True, "pr": key, "ticket": ticket, "story": read.story_of(state_dir, ticket) if ticket else None,
                  "prs": sorted(name for name, one in kept.items() if ticket and one.get("ticket") == ticket) or [key],
-                 "done": _rows([(prstates.PR, entry), (states.STEP, step)], current), "now": now,
-                 "taken": _taken([(prstates.PR, entry), (states.STEP, step)]),
-                 "toGo": [{"part": table.name, "state": state, "label": statemachine.label(table, state),
-                           "who": _who(host, state_dir, repo, number, table, state)} for table, state in ahead],
-                 "keptFrom": min(moves) if moves else None, "partial": partial}
+                 "done": _rows([(prstates.PR, entry)], (prstates.PR.name, state)),
+                 "now": _now(prstates.PR, entry, _who(host, state_dir, repo, number, prstates.PR, state)),
+                 "taken": _taken([(prstates.PR, entry)]),
+                 "toGo": [{"part": prstates.PR.name, "state": one, "label": statemachine.label(prstates.PR, one),
+                           "who": _who(host, state_dir, repo, number, prstates.PR, one)} for one in ahead],
+                 "keptFrom": min(one["at"] for one in kept_moves) if kept_moves else None, "partial": partial}

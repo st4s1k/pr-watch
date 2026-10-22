@@ -3,13 +3,12 @@
    maplit.js adds only the classes: mb-d / mb-now / mb-go / mb-off on a box, me-d / me-go / me-off on an arrow, ml-* on its
    words. Flat selectors: no CSS nesting before Safari 16.5. */
 @layer components {
-  .sm-body { display: grid; grid-template-columns: 330px minmax(0, 1fr); }
-  .sm-list { border-right: 1px solid var(--hair); padding-bottom: 12px; min-width: 0; }
-  .sm-diagram { display: flex; flex-direction: column; min-width: 0; }
-  .sm-sfold, .sm-dfold { align-self: flex-start; padding: 10px 16px 0; font-size: 13px; }
-  .sm-dfold { display: none; }
-  .sm-dframe { overflow: auto; padding: 6px 16px; }
-  .smap svg { width: 100%; min-width: 640px; max-width: 740px; height: auto; display: block; margin: 0 auto;
+  .sm-body { display: grid; grid-template-columns: 330px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1; min-height: 0; }
+  .sm-list { border-right: 1px solid var(--hair); padding-bottom: 12px; min-width: 0; overflow-y: auto; }
+  .sm-diagram { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .sm-dfold { align-self: flex-start; padding: 10px 16px 0; font-size: 13px; display: none; }
+  .sm-dframe { flex: 1; min-height: 0; position: relative; overflow: hidden; }   /* the picture is scaled to this pane, never cropped */
+  .smap svg { position: absolute; inset: 6px 16px; width: calc(100% - 32px); height: calc(100% - 12px); display: block;
     --surface: transparent; --fg: var(--text); --rule: color-mix(in srgb, var(--muted) 22%, transparent);
     --line: color-mix(in srgb, var(--muted) 70%, transparent); --group: color-mix(in srgb, var(--muted) 5%, transparent);
     --accent: var(--blue); --accent-soft: transparent; --code: var(--muted); --code-soft: transparent; --you: var(--muted); --you-soft: transparent;
@@ -21,9 +20,11 @@
   .smap svg .b.mb-now rect { stroke-width: 3; stroke-dasharray: none; }
   .smap svg .b.mb-now.waits rect { fill: color-mix(in srgb, var(--amber) 18%, transparent); stroke: var(--amber); }
   .smap svg .b.mb-now.run rect { fill: color-mix(in srgb, var(--blue) 18%, transparent); stroke: var(--blue); }
+  .smap svg .b.mb-now.merged rect { fill: color-mix(in srgb, var(--green) 18%, transparent); stroke: var(--green); }
   .smap svg .sm-badge { font: 600 11.5px "Noto Sans", system-ui, sans-serif; fill: var(--green); }
   .smap svg .sm-nowtag { font: 700 11.5px "Noto Sans", system-ui, sans-serif; fill: var(--amber); }
   .smap svg .b.mb-now.run .sm-nowtag { fill: var(--blue); }
+  .smap svg .b.mb-now.merged .sm-nowtag { fill: var(--green); }
   .smap svg .b[data-state] { cursor: default; }
   .smap svg path.me-off { opacity: .14; }
   .smap svg path.me-d { stroke: var(--green); stroke-width: 2.2; }
@@ -42,12 +43,12 @@
   .sm-tip { color: var(--text); }
 
   @media (max-width: 560px) {                           /* a phone: the list, then "› The diagram", a fold with its own sideways scroll */
-    .sm-body { display: block; }
-    .sm-list { border-right: 0; }
+    .sm-body { display: block; overflow-y: auto; }
+    .sm-list { border-right: 0; overflow-y: visible; }
     .sm-dfold { display: block; }
-    .sm-sfold, .sm-dframe, .sm-legend { display: none; }
-    .sm-diagram.open .sm-sfold { display: block; }
-    .sm-diagram.open .sm-dframe { display: block; }
+    .sm-dframe, .sm-legend { display: none; }
+    .sm-diagram.open .sm-dframe { display: block; flex: none; overflow-x: auto; }
+    .sm-diagram.open .smap svg { position: static; width: 640px; height: auto; }
     .sm-diagram.open .sm-legend { display: flex; }
     .sm-legend .sm-tip { display: none; }
   }

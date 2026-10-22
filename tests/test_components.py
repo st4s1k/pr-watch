@@ -3941,9 +3941,10 @@ class Components(ReadOnly):
                          0, "no step's text is cut with an ellipsis")
         self.assertEqual(page.errors(), [])
 
-    def test_the_state_map_lights_the_ticket_diagram_beside_the_list(self):
-        """Item: ""Where it is" shows the ticket's diagram beside the list, this PR's way lit and the rest faint" (specs/state-map.md,
-        mockups/statemap): the panel's picture is statedraw's, inlined with no style of its own; a PR at Waits for GitHub has that box
+    def test_the_state_map_lights_the_prs_diagram_beside_the_list(self):
+        """Item: ""Where it is" shows the PR's diagram beside the list, this PR's way lit and the rest faint" (specs/state-map.md,
+        mockups/statemap): the panel's picture is statedraw's PR part alone, inlined with no style of its own and no box outside
+        "pr:"; a PR at Waits for GitHub has that box
         amber and Merging grey dashed; the boxes off its way are faint; a box says its when and why on hover; at 400 px the page does
         not scroll sideways."""
         page = self.page("/gallery?only=statemap", "document.querySelectorAll('.gstate svg g.b').length > 0")
@@ -3952,6 +3953,8 @@ class Components(ReadOnly):
         amber = page.js("(e => { e.style.color = 'var(--amber)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })"
                         "(document.createElement('i'))")
         self.assertEqual(page.js("document.querySelectorAll('.gstate[data-state=\"waits for GitHub\"] svg style').length"), 0, "no style of its own")
+        self.assertEqual(page.js("[...document.querySelectorAll('.gstate[data-state=\"waits for GitHub\"] svg g.b[data-state]')]"
+                                 ".filter(g => !g.dataset.state.startsWith('pr:')).length"), 0, "the PR's states only")
         self.assertIn("mb-now waits", box("pr:Waits for GitHub", "e.getAttribute('class')"))
         self.assertEqual(box("pr:Waits for GitHub", "getComputedStyle(e.querySelector('rect')).stroke"), amber, "a wait is amber")
         self.assertIn("mb-go", box("pr:Merging", "e.getAttribute('class')"))
@@ -3972,6 +3975,83 @@ class Components(ReadOnly):
         page.js("document.querySelectorAll('.gstate').forEach(figure => figure.style.width = '400px'); 0")
         self.assertLessEqual(page.js("document.documentElement.scrollWidth"), 400, "no sideways scroll at 400 px")
         self.assertEqual(page.js("getComputedStyle(document.querySelector('.sm-dframe')).display"), "none", "a fold under the list")
+
+    def test_the_state_map_counts_what_the_card_shows_done(self):
+        """Item: ""Where it is" opens as a popup…, counts what the card shows done…" (team-repo #120: the card showed the review,
+        the fix and the push done, the map said "0 done"). A step the card shows done and the kept moves do not hold is a Done
+        row before them, in the card's words; the state now is never also done; the line counts them."""
+        page = self.page("/gallery?only=statemap", "document.querySelectorAll('.gstate').length > 0")
+        name = "kept from 03:03, card done before"
+        one = lambda sel, what="textContent": page.js(f"(e => e && e.{what})(document.querySelector('.gstate[data-state=\"{name}\"] {sel}'))")
+        self.assertRegex(one(".sm-line"), r"^3 done · now Waits for GitHub: .+ · 2 to go$")
+        self.assertEqual(page.js(f"[...document.querySelectorAll('.gstate[data-state=\"{name}\"] .sm-done .sm-name')].map(e => e.textContent)"),
+                         ["In review", "Fixing", "Staged, Pushing"])
+        for words in ("01:24 · 1 found", "1 settled", "pushed aa8e194"):
+            self.assertIn(words, one(".sm-done"))
+        self.assertIsNone(one(".sm-kept"), "the card adds before the kept states: no Kept from")
+        page.js(f"(s => {{ const box = document.createElement('div'); box.id = 'fixingNow'; document.body.append(box);"
+                " const toGo = ['Staged', 'Pushing', 'Waits for GitHub', 'Merging', 'Merged'].map(state => ({part: 'pr', state, label: state, who: 'you'}));"
+                " stateMap.draw(box, {map: Object.assign({}, s.map, {toGo, now: {part: 'pr', state: 'Fixing', label: 'Fixing',"
+                " since: s.map.now.since, words: '', running: true}}), pr: s.pr, view: s.view}); })(mapRows.states['" + name + "']); 0")
+        self.assertEqual(page.js("[...document.querySelectorAll('#fixingNow .sm-done .sm-name')].map(e => e.textContent)"), ["In review"])
+        self.assertEqual(page.js("document.querySelector('#fixingNow .sm-nowname').textContent"), "Fixing", "now, not also done")
+        self.assertTrue(page.js("document.querySelector('#fixingNow .sm-line').textContent.startsWith('1 done · now Fixing')"))
+        names = lambda more, pr="s.pr": page.js(f"(s => mapRows.rows(mapRows.withCard(Object.assign({{}}, s.map, {json.dumps(more)}), {pr}, s.view), {pr}, s.view)"
+                                                f".done.map(row => row.label))(mapRows.states['{name}'])")
+        self.assertEqual(names({"partial": False}), [], "a history kept from the opening is whole: the card adds nothing")
+        self.assertEqual(names({}, "Object.assign({}, s.pr, {review: {reviewedAt: s.pr.review.reviewedAt, findings: []}})"),
+                         ["In review", "Staged, Pushing"], "a clean review: no Fixing, it never happened")
+        self.assertEqual(page.errors(), [])
+
+    def test_the_state_map_opens_over_the_page_in_the_what_it_did_frame(self):
+        """Item: ""Where it is" opens as a popup over the whole window…": Map › on an opened card at the bottom of the window opens a
+        centred sheet in What it did's frame (the same rect), the page under it inert and still; its diagram holds the PR's states
+        only and fits its pane without scrolling; Esc and a click beside it close it, the focus back on Map ›."""
+        page = self.dashboard(width=1440, height=900)
+        page.wait("state.myPrs && state.myPrs.length > 0")
+        page.js("""load = async () => {}; window.real = api.get;
+          api.get = (path, params) => path === '/api/map' ? Promise.resolve(mapRows.states['waits for GitHub'].map) : real(path, params);
+          const one = state.myPrs[0];
+          state.myPrs = [Object.assign({}, one, {ci: null, behindMain: null, current: true, queued: null, background: null,
+            startsByItself: false, conflict: null, rebase: null, follows: null,
+            past: {session: 's-1', head: 'abc1234', at: '2026-10-07T10:00:00Z', ended: 'session ended: nothing to answer'},
+            review: {head: one.head, reviewedAt: '2026-10-06T10:00:00Z', fixed: [], findings: [{id: 'f1', file: 'a.py',
+              line: 1, problem: 'The retry never stops.', fix: 'for attempt in range(3):'}]}})];
+          tab = MINE_TAB; renderPrs(); document.body.style.paddingBottom = '2400px';
+          window.link = () => document.querySelector('.minecard .mmap');
+          link().scrollIntoView({block: 'end'}); 0""")
+        self.assertTrue(page.js("!!link()"), "an opened card's steps have Map ›")
+        rect = lambda sel: page.js(f"(r => [r.x, r.y, r.width, r.height])(document.querySelector('{sel}').getBoundingClientRect())")  # noqa: E731
+        page.js("didPanel.sample(); 0")
+        did = rect("#didPanel .sheet")
+        page.js("didPanel.close(); 0")
+        before = page.js("[scrollY, (r => [r.x, r.y, r.width, r.height])(document.querySelector('.minecard').getBoundingClientRect())]")
+        page.js("link().click(); 0")
+        page.wait("!!document.querySelector('#stateMap.open g.b[data-state]')")
+        self.assertEqual(rect("#stateMap .sheet"), did, "the same frame as What it did, a margin on every side")
+        self.assertTrue(page.js("[$('page').inert, topLayer() === $('stateMap')]") == [True, True], "the page under it is inert")
+        self.assertEqual(page.js("[scrollY, (r => [r.x, r.y, r.width, r.height])(document.querySelector('.minecard').getBoundingClientRect())]"),
+                         before, "the page does not move while it is open")
+        page.js("renderPrs(); 0")                          # a status read draws the cards again
+        self.assertEqual(page.js("[scrollY, (r => [r.x, r.y, r.width, r.height])(document.querySelector('.minecard').getBoundingClientRect()),"
+                                 " document.querySelector('#stateMap').classList.contains('open')]"), before + [True],
+                         "nor after a redraw; it stays open")
+        self.assertEqual(page.js("[...document.querySelectorAll('#stateMap g.b[data-state]')].filter(g => !g.dataset.state.startsWith('pr:')).length"),
+                         0, "the PR's states only")
+        self.assertEqual(page.js("document.querySelectorAll('#stateMap .sm-sfold').length"), 0, "no story's session fold")
+        self.assertEqual(page.js("(f => [f.scrollHeight === f.clientHeight, f.scrollWidth === f.clientWidth])(document.querySelector('#stateMap .sm-dframe'))"),
+                         [True, True], "the diagram fits its pane: no scrolling")
+        self.assertTrue(page.js("(pane => (r => r.top >= pane.top && r.bottom <= pane.bottom && r.left >= pane.left && r.right <= pane.right)"
+                                "(document.querySelector('#stateMap g.b.mb-now').getBoundingClientRect()))"
+                                "(document.querySelector('#stateMap .sm-dframe').getBoundingClientRect())"), "the now box is in view")
+        page.key("Escape", 27)
+        self.assertEqual(page.js("[document.querySelector('#stateMap').classList.contains('open'), document.activeElement === link()]"),
+                         [False, True], "Esc closes it, the focus on Map ›")
+        page.js("link().click(); 0")
+        page.wait("!!document.querySelector('#stateMap.open g.b[data-state]')")
+        page.js("$('stateMap').dispatchEvent(new MouseEvent('click', {bubbles: true})); 0")
+        self.assertFalse(page.js("document.querySelector('#stateMap').classList.contains('open')"), "a click beside it closes it")
+        self.assertEqual(page.errors(), [])
 
     def test_the_state_map_lists_done_now_and_to_go(self):
         """Item: "A My PRs card's steps have a Map link that opens "Where it is"" (specs/state-map.md, mockups/statemap).

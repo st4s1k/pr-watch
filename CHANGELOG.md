@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### Where it is opens over the page and shows the PR's states only
+
+- **Fixed** Map › on a card now opens Where it is as a popup in the same frame as What the review did. Before, it opened as a strip under the card, cut by the window's edge.
+- **Fixed** Done now counts the steps the card shows done. A PR whose review, fix and push were done before the kept states began said "0 done"; it now lists them as "from the card, before the kept states".
+- **Fixed** The map and its diagram show the PR's states only. The story's session and the ticket's steps are gone, so the diagram fits its pane without scrolling. A merged PR's Now is Merged.
+- **Changed** `GET /api/map/diagram` takes `?part=pr` and draws that one part at its own size.
+
 ### Fixed a failing test of the layers
 
 - **Fixed** Nothing changes for you, only a test. `test_the_code_keeps_the_layers` failed because

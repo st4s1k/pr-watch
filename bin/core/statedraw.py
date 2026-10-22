@@ -295,16 +295,20 @@ def _arrow(arrow: Arrow) -> str:
     return out
 
 
-def svg(parts: list, size: tuple, title: str, key: Optional[tuple] = None, style: bool = True) -> str:
+def svg(parts: list, size: tuple, title: str, key: Optional[tuple] = None, style: bool = True,
+        view: Optional[tuple] = None) -> str:
     """The picture of `parts` ([(name, table, layout)]) on a surface of `size` (width, height), `title` for a screen
     reader. key: (x, y, {kind: words}), the colours' meaning, one under the other. style False: no embedded <style>,
-    for a page that inlines the picture and colours its boxes and arrows itself."""
-    width, height = size
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+    for a page that inlines the picture and colours its boxes and arrows itself. view: (x, y, width, height), the part
+    of the surface to show, as the picture's own size; None shows all of it."""
+    left, top, width, height = view or (0, 0, *size)
+    origin = f' x="{_num(left)}" y="{_num(top)}"' if view else ""
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{_num(left)} {_num(top)} {_num(width)} {_num(height)}" '
+           f'width="{_num(width)}" height="{_num(height)}" '
            f'role="img" aria-label="{_attr(title)}">', f"<title>{html.escape(title)}</title>", *([f"<style>{STYLE}</style>"] if style else []),
            '<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" '
            'orient="auto-start-reverse"><path class="ah" d="M0 0 L10 5 L0 10 z"/></marker></defs>',
-           f'<rect class="bg" width="{width}" height="{height}"/>']
+           f'<rect class="bg"{origin} width="{_num(width)}" height="{_num(height)}"/>']
     for name, table, layout in parts:
         if layout.panel:
             x, y, w, h, label = layout.panel

@@ -2,7 +2,7 @@
 
 Why: a colleague who saw the app for the first time said the PR cards feel crowded. The maintainer saw a wide unused
 left gutter (the ticket card's 96 px "PRs" column). Approved 2026-10-22: "yes, queue it". Then 2026-10-22: "yes" to
-no Open in Jira in the ⋯ menu (round 9).
+no Open in Jira in the ⋯ menu (round 9). Then 2026-10-22: "wide window: yes" (round 11).
 
 Pictures:
 - Now: `specs/card-redesign-now.png` (v1.229.0, live data, 640 px and 1100 px): two titles, two step bars, eight
@@ -16,10 +16,13 @@ Pictures:
   - the A6 picture's closed card still shows the step bar; it has none;
   - the A6 picture's fold chevron is blue; it is amber, green when ready;
   - the A6 picture's "Review, chat and plan" fold is the Review row and the "Chat, plan and settled" fold (round 10);
-  - the Review row pictures' count says "· 1 partly"; it does not (round 10, each thing once).
+  - the Review row pictures' count says "· 1 partly"; it does not (round 10, each thing once);
+  - `mockups/review-row/fold-open.png` at 520 px wraps a Settled row's "done" and "pushed" under it; they stay on
+    the row's line (round 11).
 
 Scope: My PRs only (its ticket groups and its PR cards). The other bands' cards, My tickets' card and the menu-bar
-panel stay as they are.
+panel stay as they are. One exception, the page's width (round 11): the page is one for every tab, so a wide window
+widens them all.
 
 ## What was settled, round by round (all the maintainer's choices)
 
@@ -73,6 +76,38 @@ panel stay as they are.
       row in the fold (its own, or its finding's). Panel 3's "· 1 partly" repeated the "AC 9 partly met" row.
     - The count is one line. Without "· 1 partly" it fits beside "What it did ›" at 520 px (panel 3 wrapped it).
       Narrower, "What it did ›" moves into the opened review, at the top right of the summary; the count never wraps.
+11. Added 2026-10-22: the page uses a wide window. The maintainer: "wide window: yes". Today the page stops at
+    1240 px (`ui/shell/shell.css` line 5, `#page`'s max-width), so on a wide window the cards sit in a column of
+    about 750 px with empty space on both sides (`mockups/review-row/fold-open.png`: the card is about 620 px in a
+    1100 px window). The values, Claude's choice: "The page's width" below.
+    Also at 520 px a Settled row keeps "done" or "pushed" on its own line, never wrapped under (fold-open.png, right,
+    shows them wrapping).
+
+## The page's width (round 11)
+
+- One token, `--page-max: 1600px`, in `ui/tokens.css` beside `--space-*`, the same in every theme. `#page` takes the
+  window's width up to it (today's fixed 1240 px goes); past it, the page stays centred as today.
+- Why 1600: the side column stays 400 px, so the cards get up to 1600 − 56 (the page's edges) − 28 (the gap) − 400 =
+  1116 px. The card's longest one-line row, the title row (key, a 100-character title, "#120 ↗", the word at the
+  right), is about 1,000 px at the body size. Up to that, more width puts more on one line; past it, width only
+  pushes the right column (owner, verdict, "What it did ›") away from the words.
+- Long text stays readable by a second token, `--measure: 75ch` (about 85 characters, under 640 px at the body
+  size). Text that wraps onto several lines stops there, on its left edge, whatever the card's width:
+  - the review's summary and each criterion's words;
+  - a finding's or comment's words and replies in its › details;
+  - the plan's lines; the chat's messages (today `ui/chat/` stops its thread at 600 px: it takes the token).
+  The token sits on these shared parts, so the other bands' cards that draw them read the same.
+- One-line rows use the full width: the fold's rows, the Settled rows, the Review row, a criterion's file and test
+  line, the bar. Their right column stays at the card's right edge, read down as a column, as in the pictures.
+- Below 1240 px nothing changes: a window up to 1240 px draws as today, so the pictures at 1100 and 520 px and the
+  docs pictures (shot at 1240 px) stay right. The breakpoints stay: two columns 1.6 : 1 under 1100 px, one column
+  under 820 px, the phone's 16 px edges under 620 px (`ui/shell/shell.css`).
+- Other tabs: the page is one, so they widen too. My tickets (`.grid.wide`, no side column) gives the width to its
+  rows' title column (`ui/mytickets/mytickets.css` `.tkrow`'s `1fr`); its fixed columns keep their sizes. Settings,
+  the terminal and the steps panel are sheets with their own max-width: unchanged.
+- A Settled row (the "Chat, plan and settled" fold) is one line at every width: its mark, its words cut with "…"
+  (whole on hover and in its › details), then "done" or "pushed" muted and the › at the right, as at 1100 px. A
+  settled finding shows its shape, no "critical" word (round 5).
 
 ## The card, top to bottom
 
@@ -185,6 +220,9 @@ rebuild the render in index.html.
 - The Review row and the "Chat, plan and settled" fold under the parts (round 10): the count as the dropdown, the
   opened review's two lines per criterion, What it did › at the right.
 - The bar: Auto-fix, Auto-push, Review now, ⋯, with the moves into ⋯ above.
+- The page's width (round 11): `--page-max` and `--measure` in `ui/tokens.css`, `#page` up to the first, the
+  wrapping texts up to the second; a Settled row one line at 520 px. `docs/using/my-prs/README.md` needs no new
+  picture: windows up to 1240 px draw as today.
 - The closed card: title row and today's row words (part 2 makes them the status line).
 - Tour: "Grouped by ticket." says "One PR, one card. A story keeps its subtasks' PRs together." "A ticket's chat."
   points at the "Chat, plan and settled" fold. "Review." moves to the Review row's count: "How many criteria are
@@ -238,7 +276,11 @@ rebuild the render in index.html.
     "AC 8 of 10 met · 1 out of scope", no "partly"; at 520 px the count is one line;
   - a click on the count opens the summary and one entry per criterion: its words, then "<file name>:<line>" and the
     test's name on one line, the full path in the file's title; "What it did ›" opens the steps panel;
-  - "Chat, plan and settled" is closed and holds the chat, the plan and the Settled list.
+  - "Chat, plan and settled" is closed and holds the chat, the plan and the Settled list;
+  - the page's width: at a 1400 px window `#page` is 1400 px wide; at 1800 px it is 1600 px and centred; at 1240 px
+    and under, every card's box is as wide as before the change; the review's summary and a plan line are no wider
+    than `--measure` at 1800 px; `#page`'s max-width is `var(--page-max)`;
+  - at 520 px a Settled row's "done" or "pushed" has the same top as the row's words (one line).
 - Part 2:
   - the closed card is two lines: the title row and the status line;
   - "Not ready · N left before merge" counts only the non-green points: a PR with one open critical finding, a
@@ -280,8 +322,8 @@ Changed:
   checklist is gone: the card's fold lists only the points not green (the entry above). ready.py still decides."
 - "My PRs: a colour and a word per state…": add "Then (2026-10-22) no sentence and no named parts: the step bar
   and one fold (the entry above). The Open part, the whose-move sentence and the Waits, Branch, Sessions and Merge
-  parts are gone." Its Then line on the Review row (round 10) is in DECISIONS already, written when it was chosen:
-  keep it, do not add it twice.
+  parts are gone." Its Then lines on the Review row (round 10) and on the wide window (round 11) are in DECISIONS
+  already, written when they were chosen: keep them, do not add them twice.
 - "One caret for every fold…" ("Before a fold's words it takes their colour, blue in a card"): add "One
   exception: the Not ready fold's caret is amber, green when ready."
 - "My PRs groups PRs by ticket…": add "Then (2026-10-22) a ticket with one PR is that PR's card; no PRs row."
@@ -302,6 +344,10 @@ merge' fold of what is not green, each with who acts; specs/card-redesign.md."
   both.
 - "Docs sweep: … My PRs, cards, how do I, tour…" (Queue): its lines on docs/using/my-prs and the tour's My PRs
   chapter are made moot by part 2. The groom drops those lines once part 2 ships.
+- "Every font size on the page comes from a shared token…" (inbox): both add tokens to `ui/tokens.css`; whichever
+  builds second keeps both.
+- "My tickets is calmer…" (Queue): its rows and card widen with the page (round 11); its wrapping texts take
+  `--measure`. Whichever builds second keeps both. No item in the queue is about the page's width: nothing to fold.
 - Shipped, nothing to wait for: "Animated active step, option B" (`ui/minestrip/`): its breathing step
   stays on the bar. "One row per PR in the Review queue" (the side column, untouched). "My PRs groups PRs by ticket"
   (parts 1 to 4): this changes its card.

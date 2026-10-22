@@ -1697,6 +1697,13 @@ shipped is in `CHANGELOG.md`.
   only, the full path on hover. Chat, plan and Settled go in their own closed fold below, "Chat, plan and settled".
   Why: the maintainer chose panel 3 of `mockups/review-row/compare.png`, 2026-10-22: "I like it btw, compare.png 3"
   (`specs/review-row-accepted-*.png`); "1 partly" repeated the row above, and each thing appears once.
+  Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 11) the page uses a wide
+  window: `#page` takes the window's width up to `--page-max: 1600px` (was a fixed 1240 px), so cards get up to about
+  1,100 px, room for the longest one-line row, the title row. Text that wraps (the summary, a criterion, a finding's
+  details, the plan, the chat) stops at `--measure: 75ch`, about 85 characters. Up to 1240 px nothing changes; every
+  tab widens, the sheets do not. A Settled row stays one line, "done" or "pushed" on it, at 520 px too. Why: on a wide
+  window the cards sat in a narrow column with empty space on both sides; past about 1,100 px width only pushes the
+  right column away from the words. The maintainer, 2026-10-22: "wide window: yes".
 - **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it

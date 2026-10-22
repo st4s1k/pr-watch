@@ -644,7 +644,6 @@ def reviewing_reason(pr):
 
 def reason_of(pr, turn):
     """One plain sentence for the card."""
-    branch = pr.get("defaultBranch") or "main"
     ci = pr.get("ci") or {}
     if turn == "reviewing":
         return reviewing_reason(pr)
@@ -672,7 +671,7 @@ def reason_of(pr, turn):
         if pr.get("changesRequested"):
             return f"Author must fix: changes requested by {', '.join(pr.get('changesBy') or []) or 'a reviewer'}"
         if stale(pr):                                     # the repo's own Stale main check, not CI: an update
-            return f"Author must update the branch: {branch} moved"   # runs the checks again anyway
+            return "Author must update the branch"   # runs the checks again anyway
         if ci.get("state") == "red":
             return f"Author must fix: {red_names(ci)} red"
         if pr.get("myOpenThreads"):

@@ -11,7 +11,7 @@ Turn it on in ⚙ Settings → [Phone](../../configuration/phone/README.md), **O
   **Copy** and a QR code to scan. Off stops it.
 - The page fits the phone: one column, the cards, then the queue, Repos and Recent. The queue's **Move up** / **Move
   down** always show. On a card's step bar the muted line of what a session does (*"running tests · 2 min"*) shows
-  under its step too. A card's **Map** opens the list full width, with **› The diagram** under it; tap a row for its when and why.
+  under its step too. An opened card of someone else's PR puts its owner line under the title text. A card's **Map** opens the list full width, with **› The diagram** under it; tap a row for its when and why.
 - Plain http on your Wi-Fi: fine at home, not on public Wi-Fi.
 - It remembers the network it was turned on in. On another network it stops by itself; back home it starts again.
   With no network, or the port used by another app, Settings says so in one line.

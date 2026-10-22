@@ -11,7 +11,7 @@ something new came. Back to [Using the dashboard](../README.md) · the [README](
   its menu has no row for it.
 - The chapters, in order:
   1. **Main page**: the header from left to right, then the tabs and the links on their row. Then the PRs from top
-     to bottom: Your turn, one card and its buttons, each band and Merged today. Last the review queue, Repos and
+     to bottom: Your turn, one card and its buttons, each band (in Author's turn, an opened card's review line) and Merged today. Last the review queue, Repos and
      Recent. On a phone it keeps the same order.
   2. **My PRs**: it opens the My PRs tab and starts with the tab, Auto-rebase and the flow. Then one PR of yours
      from top to bottom: its row, whose move it is, where it stands, the names of its parts, then Open, who has each

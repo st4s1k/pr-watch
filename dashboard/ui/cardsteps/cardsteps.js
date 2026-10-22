@@ -2,7 +2,8 @@
 // Under "Reviewing · 3/6 Code": the six steps, each with its mark, name, what it does (a skipped one: why) and its state
 // with its action count; then "What it did" at the right, which opens them in the panel (ui/didpanel/) as it does
 // for a finished pass, and keeps it current while the pass runs. Once the pass ended, one line, "✓ Reviewed in 6 min · 6 steps · 61 actions" (a skipped step: "4 steps done, 2 skipped"); on a My
-// PRs card with the review's facts after it (line()). Its bar's segments too (Reviewing now's). Others' PRs and your private reviews
+// PRs card with the review's facts after it (line()); on an opened card of others' PRs the review line (ui/reviewline/)
+// takes its numbers (brief()) and its link (didLink()). Its bar's segments too (Reviewing now's). Others' PRs and your private reviews
 // alike. The page's esc, span and ICON.
 const cardSteps = (() => {
   const MARK = {done: "✓", waiting: "·", skipped: "–"};      // working: the page's spinner (ICON), read when drawn
@@ -31,7 +32,7 @@ const cardSteps = (() => {
   // the running lock's rows [step, what, why, ×] for the panel: the app's bookkeeping marked, as a finished pass's are
   const panelRows = rows => (rows || []).map(row => row.length > 4 ? row : [...row, row[1].startsWith(BOOK) ? "bookkeeping" : ""]);
 
-  const askDid = (key, title) => `<button class="linkbtn" data-csdid="${esc(key)}" title="${esc(title)}">What it did</button>`;
+  const askDid = (key, title, label = "What it did") => `<button class="linkbtn" data-csdid="${esc(key)}" title="${esc(title)}">${label}</button>`;
 
   function running(key, lock) {                         // "" for a lock read from GitHub: a pass run by hand elsewhere
     const steps = (lock || {}).steps || [];
@@ -58,6 +59,21 @@ const cardSteps = (() => {
       f.actions ? actions(f.actions) : ""].filter(Boolean).join(" · ");
     return `<div class="csdone"><span class="csok">✓</span><span class="csline">${esc(words)}${facts ? `<span class="csrest"> · ${facts}</span>` : ""}</span>`
       + `${askDid(key, "Every step and what it did, in a panel")}</div>`;
+  }
+
+  // "3 min, 4 steps, 26 actions" of a finished pass, for the review line of an opened card of others' PRs
+  // (ui/reviewline/); steps done, the skipped ones not counted
+  function brief(done) {
+    if (!ran(done)) return "";
+    const f = numbers(done);
+    return [f.took === null ? "" : span(f.took), f.done ? `${f.done} step${f.done === 1 ? "" : "s"}` : "", f.actions ? actions(f.actions) : ""].filter(Boolean).join(", ");
+  }
+
+  // "What it did ›" for that review line's row of links: opens the same panel as oneLine's; "" with no finished pass here
+  function didLink(key, done, result = null) {
+    if (!ran(done)) return "";
+    opens[key] = {key, running: false, done, result};
+    return askDid(key, "Every step and what it did, in a panel", "What it did ›");
   }
 
   // done: {steps, title, did, startedAt, endedAt, head} of the PR's last pass here, or none: "" with none
@@ -90,5 +106,5 @@ const cardSteps = (() => {
     });
   }
 
-  return {parts, segments, running, finished, line, numbers, says, mark, actions, code, follow, bind};
+  return {parts, segments, running, finished, line, brief, didLink, numbers, says, mark, actions, code, follow, bind};
 })();

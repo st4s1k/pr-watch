@@ -65,8 +65,8 @@ button.power.on { color: var(--green); background: var(--green-bg); border-color
 .card .acts .linkbtn { font-size: 12.5px; padding: 0 2px; }
 .card .acts .busy { opacity: .5; pointer-events: none; }
 .card .acts .revnow:disabled { color: var(--muted); text-decoration: none; }   /* Queued, Queuing… */
-.card > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card .bgline.refused .meta { color: var(--red); }   /* My PRs': in Review */
-.card .acts .revnow svg, .card > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
+.card > .bgline.queued .meta, .revbody > .bgline.queued .meta { color: var(--blue); font-weight: 550; } .card .bgline.refused .meta { color: var(--red); }   /* My PRs': in Review */
+.card .acts .revnow svg, .card > .bgline.queued svg, .revbody > .bgline.queued svg { width: 12px; height: 12px; vertical-align: -1px; margin-right: 4px; }
 /* My PRs: a private review of your own PRs, each a row (ui/minerow/); the state's word keeps its colour in the panel */
 .state.amber { color: var(--amber); } .state.red { color: var(--red); } .state.blue { color: var(--blue); }
 .state.grey { color: var(--muted); } .state.green { color: var(--green); }
@@ -1067,8 +1067,8 @@ function cardOf(pr) {
   pills.push(...checkPills(ci.failing || []));         // one per failing check: red when GitHub requires it, amber when not
   if (ci.running) pills.push(pill("", "Checks running", "spinner", pr.url ? pr.url + "/checks" : null, "The PR's checks, on GitHub"));
   if (pr.base && pr.defaultBranch && pr.base !== pr.defaultBranch) pills.push(pill("", "→ " + pr.base, "main"));
-  if (LEVEL_TEXT[pr.level]) pills.push(pill("level", LEVEL_TEXT[pr.level], "", null, `${pr.levelWhy} → ${LEVEL_TEXT[pr.level]}`
-    + (pr.level === "comments" ? ": the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request" : "") + " (⚙ Settings → Rules)"));
+  const rv = reviewLine.on(pr);                         // an opened card of others' PRs: one review line (ui/reviewline/)
+  if (LEVEL_TEXT[pr.level] && !(rv && pr.level === "comments")) pills.push(pill("level", LEVEL_TEXT[pr.level], "", null, reviewLine.levelTip(pr)));   // the line says "comments only"
   const notes = [];
   const bg = state.background || {}, key = `${pr.repo}#${pr.number}`;
   if (reviewNowSaid[key] && reviewNowSaid[key].facts !== cardFacts(pr)) delete reviewNowSaid[key];   // a push, a pass, a new limit: said no more
@@ -1083,17 +1083,18 @@ function cardOf(pr) {
   const said = reviewNowSaid[key] && !asked   // why Review now did not start it: in red, where Queued would say when
     ? `<div class="bgline refused"><span class="meta">${esc(reviewNowSaid[key].text)}</span></div>` : "";
   const session = sessionLine.buttons(pr);              // the bar: Approve (or again), Review now, the session's; the rare ones in ⋯
-  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + session.main, more: session.more}));
+  const running = pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr), rl = rv && !running ? reviewLine.html(pr, key) : {line: "", did: ""};   // an opened card's one review line
+  const bar = cardBar.html(key, nextRound.bar(pr, {main: approveButton.html(pr, locks) + approveButton.again(pr, locks) + reviewNowHtml(pr, asked, "Review now") + rl.did + session.main, more: session.more}));
   const facts = pills.length ? `<div class="pills">${pills.join("")}</div>` : "";   // plain words under the state's (ui/prrow/)
-  const card = `<div class="card ${pr.turn}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
-  if (pr.turn === "reviewing" || pr.turn === "skipped" && runsNow(pr)) return card + lockHtml(pr, facts) + bar + cardSteps.running(key, pr.lock) + "</div>";
-  const asOf = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "";
-  const short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? pr.reason : "";
+  const card = `<div class="card ${pr.turn}${rv ? " revcard" : ""}${pr.repoStale ? " stale" : ""}" id="pr-${esc(pr.repo)}-${pr.number}">`;
+  if (running) return card + lockHtml(pr, facts) + (rv ? `<div class="revbody">${bar + cardSteps.running(key, pr.lock)}</div>` : bar + cardSteps.running(key, pr.lock)) + "</div>";
+  const asOf = pr.repoStale ? ` <span class="age">· as of ${esc(when(pr.asOf))}</span>` : "", short = fileNames(pr.reason), full = short !== String(pr.reason ?? "") ? pr.reason : "";
   const fix = !!(staleLink || pr.changesRequested || pr.mergeable === "CONFLICTING" || ci.state === "red");   // the author's move, as the server's: red
   const meta = notes.map(n => ' <span class="msep">·</span> ' + (n.quiet ? `<span class="note" data-quiet="${esc(n.quiet)}" data-unanswered="${esc(n.unanswered ?? "")}" data-open="${esc(n.open ?? "")}">${esc(quietText(n.quiet, n.unanswered, n.open))}</span>` : `<span class="note">${esc(n)}</span>`)).join("");
-  return card + prRow.html(pr, {kind: prRow.mark(pr.turn, fix), state: prRow.why(`<span>${esc(short)}${asOf}</span>`, full) + facts, notes: meta, time: ageHtml(pr)})
-    + (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr, "", pr.autoHandled ? stageLine.result(pr) : null) + approveButton.gone(pr) + bar
-    + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed, stageLine.result(pr)) + "</div>";
+  const row = card + prRow.html(pr, {kind: prRow.mark(pr.turn, fix), state: prRow.why(`<span>${esc(short)}${asOf}</span>`, full) + facts, notes: meta, time: ageHtml(pr)});
+  const lines = (asked ? queuedHtml(pr) : said) + sessionLine.facts(pr, "", rv || pr.autoHandled ? stageLine.result(pr) : null, rv) + approveButton.gone(pr);
+  return rv ? `${row}<div class="revbody">${lines}${rl.line}${bar}</div></div>`   // the review line, then one row of links
+    : row + lines + bar + cardSteps.finished(key, (pr.background || pr.past || {}).reviewed, stageLine.result(pr)) + "</div>";
 }
 const runsNow = pr => !!(pr.liveLock || (pr.background || {}).phase === "reviewing");   // a review runs on it, whatever column it is under
 function reviewNowHtml(pr, asked, label) {              // Review now on each card no review runs on, and on its row in the panel
@@ -1102,7 +1103,7 @@ function reviewNowHtml(pr, asked, label) {              // Review now on each ca
   return asked ? `<button class="linkbtn revnow" disabled title="Queued for a background review: the line under the title says when it starts">Queued</button>`
     : reviewNowPending.has(key) ? `<button class="linkbtn revnow" disabled>${ICON.spinner}Queuing…</button>`
     : !free || !(bg.active || bg.asks) ? "" : !pr.queued || quiet || !inLine && !sentAhead(pr.queued)   // reviewed at its head too; waiting for its author: no wait; for the hours: now
-    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="${pr.level === "none" ? "Comments only: no approval, no change request" : `A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request` : ""}`}">${label}${pr.level === "comments" ? " · comments only" : ""}</button>`
+    ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="${pr.level === "none" ? "Comments only: no approval, no change request" : `A full review of this PR in the background now: it goes ahead of the PRs that only came in, after the ones you pressed before, and starts at once when no other review runs${pr.level === "comments" ? `. Comments only (${esc(pr.levelWhy)}): the review holds the merge while it runs (its lock), then leaves only comments: never an approval or a change request` : ""}`}">${label}</button>`
     : inLine && !queueStart.soon(state, pr.queued) ? `<button class="linkbtn revnow" data-revnow="${esc(key)}" title="Review this one next, ahead of the others in the queue">Go first</button>` : "";
 }
 const sentAhead = q => !!(q && q.asked && (q.front || !q.retried) && !q.placed);   // background.ahead(): a retry waits last unless Go first sent it; one you placed since: your order
@@ -2303,7 +2304,7 @@ window.panelShown = on => {                             // the app, as it opens 
 function panelAt(hash) { return "/" + Q + (hash ? "#" + hash : ""); }   // the dashboard: the app opens it in its window
 const GITHUB_LINK = pr => pr.url ? `<a href="${esc(pr.url)}" target="_blank" rel="noopener" title="Open it on GitHub">GitHub ↗</a>` : "";
 function panelPr(pr, right, acts, group) {              // one line: repo, title, #N (or its state); on hover its actions
-  const wide = (acts.match(/<button/g) || []).length > 1 || / · comments only/.test(acts);   // group: a queued row's
+  const wide = (acts.match(/<button/g) || []).length > 1;   // group: a queued row's
   return `<div class="pr${wide ? " wide" : ""}" ${pr.url ? `data-url="${esc(pr.url)}" tabindex="0"` : ""} title="${esc(pr.repo)} #${pr.number}: ${esc(pr.title || "")}${esc((pr.foldNext || []).map(t => "\n" + t).join(""))}"`
     + (group ? ` data-qkey="${esc(pr.repo)}#${pr.number}" data-qgroup="${group}">${GRIP}` : ">")
     + `<span class="tag">${esc(pr.repo)}</span><span class="ptitle">${esc(pr.title || "#" + pr.number)}</span>`

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the README pictures
+
+- **Fixed** Nothing changes for you, only a test. `test_the_readme_pictures_are_taken_each_at_its_size` failed since v1.182.0. It expected 8 pictures with the version in the header and none of the ticket pictures. It now expects 9 and checks the four ticket pictures.
+
 ## v1.237.0 · 2026-10-22
 
 ### Setup's Extras install ticket-workflow and the ticket board, and every skill shows how it works

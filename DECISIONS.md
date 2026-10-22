@@ -1715,6 +1715,17 @@ shipped is in `CHANGELOG.md`.
   tab widens, the sheets do not. A Settled row stays one line, "done" or "pushed" on it, at 520 px too. Why: on a wide
   window the cards sat in a narrow column with empty space on both sides; past about 1,100 px width only pushes the
   right column away from the words. The maintainer, 2026-10-22: "wide window: yes".
+  Then (2026-10-22, built with "A My PRs card is calmer…", specs/card-redesign.md round 12) the ticket's chat opens
+  beside the card, never in it. A Chat button in the bar, beside Review now, with a dot for messages you have not
+  seen (the icon alone on a phone, "Chat" on hover). "Ask ›" on a row you read (a criterion, a finding, a comment, a
+  row of yours or a session's) opens it with that row quoted in your draft, the quote removable; in the opened Review
+  it always shows, muted, blue on hover or focus. From 820 px up the chat takes the side column's place (Review
+  queue, Repos and Recent hide while it is open) and the card keeps its width; narrower, a bottom sheet with the row
+  you asked about above it. The "Chat, plan and settled" fold is gone: Settled is the opened Review's last fold,
+  "Settled · N"; the plan leaves the PR card ("What it did ›" and the ticket card show it). Why: the maintainer
+  measured that a Chat button anywhere on the card sits 320 to 1,400 px from the criterion you decide on, and
+  clicking it leaves what you read. The maintainer, 2026-10-22: "I want a beautiful chat button on the PR card not
+  hidden in a spoiler", then "yes" to `specs/side-chat-accepted.png`, with Ask always shown faint.
 - **A My PRs card opens with "Ready" or "Not ready" and a checklist of its points, each with its mark and owner.** One module decides (`bin/myprs/ready.py`), on the head, with seven points: (1) the private review read this
   head and nothing of it is open or only in your checkout; (2) every teammate comment answered and read; (3) every
   criterion met, none partly or missed (out of scope does not count); (4) nothing to wait for: no wait mark, the PR it

@@ -1,0 +1,52 @@
+/* "Where it is" (ui/statemap/statemap.js), the list half of mockups/statemap (extra.css: .sm-head, .sm-sub, .sm-sum, .sm-sec,
+   .sm-row, .sm-now, .sm-go, .sm-ok, .sm-nowdot, .sm-ring), flat on the panel's surface, tokens only, no pills. The popover
+   (#stateMap) is fixed under its link; the panel inside it (.sm) is what the gallery shows. Now is amber while it waits and
+   blue while something runs on it (mineStrip.tone). Flat selectors: no CSS nesting before Safari 16.5. */
+@layer components {
+  #stateMap { position: fixed; z-index: 30; overflow: auto; box-sizing: border-box; border-radius: var(--r-surface);
+    background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); }
+  #stateMap[hidden], #stateMap:empty { display: none; }   /* nothing drawn before the answer */
+  .statemap-frame { width: 440px; max-width: 100%; border-radius: var(--r-surface); background: var(--panel); border: 1px solid var(--line); }
+
+  .sm { color: var(--text); font-size: 14px; line-height: 1.45; padding-bottom: 12px; }
+  .sm-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 16px 22px 0; }
+  .sm-head b { font-family: var(--font-title); font-weight: 600; font-size: 16px; }
+  .sm-close { font-size: 14px; }
+  .sm-sub { padding: 2px 22px 10px; color: var(--muted); font-size: 13px; }
+  .sm-pickwrap { color: var(--text); }
+  .sm-pick { appearance: none; border: 0; background: none; padding: 0 2px; font: inherit; color: inherit; border-radius: 4px; }
+  .sm-line { margin: 0; padding: 9px 22px; color: var(--muted); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+  .sm-line b { color: var(--text); font-weight: 650; }
+  .sm-note { margin: 0; padding: 8px 22px 0; color: var(--muted); font-size: 13px; }
+  .sm-nowname { font-weight: 650; }
+  .sm-nowname.waits, .sm-h.waits, .sm-now.waits .sm-name { color: var(--amber); }
+  .sm-nowname.run, .sm-h.run, .sm-now.run .sm-name { color: var(--blue); }
+  .sm-h { margin: 0; padding: 12px 22px 4px; color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+
+  .sm-row { display: grid; grid-template-columns: 16px 1fr max-content; column-gap: 10px; align-items: baseline; box-sizing: border-box;
+    width: 100%; padding: 4px 22px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; }
+  .sm-row > :first-child { grid-column: 1; grid-row: 1; }
+  .sm-name { grid-column: 2; grid-row: 1; font-weight: 600; }
+  .sm-t { grid-column: 3; grid-row: 1; color: var(--muted); font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
+  .sm-words { grid-column: 2 / -1; grid-row: 2; color: var(--muted); font-size: 12.5px; }
+  .sm-words:empty { display: none; }
+  .sm-why { margin: 0 22px 4px 48px; color: var(--muted); font-size: 12.5px; overflow-wrap: anywhere; }
+  .sm-mark { color: var(--green); font-weight: 700; text-align: center; }
+  .sm-ahead .sm-name { color: var(--muted); font-weight: 500; }
+  .sm-ring, .sm-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; box-sizing: border-box; justify-self: center; }
+  .sm-ring { border: 1.5px solid var(--muted); }
+  .sm-now.waits { background: color-mix(in srgb, var(--amber) 12%, transparent); border-left: 2px solid var(--amber); }
+  .sm-now.run { background: color-mix(in srgb, var(--blue) 12%, transparent); border-left: 2px solid var(--blue); }
+  .sm-now .sm-row { padding-left: 20px; }
+  .sm-now .sm-why { margin-left: 46px; }
+  .sm-now.waits .sm-dot { background: var(--amber); box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 30%, transparent); }
+  .sm-now.run .sm-dot { background: var(--blue); box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }
+
+  @media (max-width: 560px) {                           /* a phone: the list alone, the page's width */
+    .statemap-frame { width: 100%; }
+    .sm-head, .sm-sub, .sm-line, .sm-note, .sm-h { padding-left: 16px; padding-right: 16px; }
+    .sm-row { padding-left: 16px; padding-right: 16px; }
+    .sm-now .sm-row { padding-left: 14px; }
+    .sm-why { margin-left: 42px; margin-right: 16px; }
+  }
+}

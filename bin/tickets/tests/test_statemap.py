@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
 from core import statemachine  # noqa: E402
+from myprs import api as myprs  # noqa: E402
 from kit import Kit  # noqa: E402
 from tickets import api, prkeep, prstates, states, statemap  # noqa: E402
 from tickets.tests.startfixtures import FakeActs  # noqa: E402
@@ -77,10 +78,37 @@ class Map(unittest.TestCase):
 
     def test_a_running_state_is_running_and_the_pushing_switch_names_auto_push(self):
         kit = self.kit()
-        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Fixing", "2026-10-22T09:01:00Z"))
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Staged", "2026-10-22T09:01:00Z"))
         got = statemap.answer(kit, self.state, "api", "109")[1]
         self.assertTrue(got["now"]["running"])
         self.assertEqual({row["state"]: row["who"] for row in got["toGo"]}["Pushing"], "Auto-push")
+
+    def test_fixing_with_auto_fix_off_waits(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Fixing", "2026-10-22T09:01:00Z"))
+        self.assertFalse(statemap.answer(kit, self.state, "api", "109")[1]["now"]["running"])
+        myprs.put_auto_fix(dict(kit.config(), state_dir=self.state), "api", "109", True, "test")
+        self.assertTrue(statemap.answer(kit, self.state, "api", "109")[1]["now"]["running"])
+
+    def test_staged_with_auto_push_off_waits(self):
+        kit = self.kit(auto_push={"on": False})
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Fixing", "2026-10-22T09:01:00Z"), ("Staged", "2026-10-22T09:02:00Z"))
+        self.assertFalse(statemap.answer(kit, self.state, "api", "109")[1]["now"]["running"])
+
+    def test_rows_name_their_owner_kind(self):
+        kit = self.kit()
+        self.pr(("In review", "2026-10-22T09:00:00Z"), ("Fixing", "2026-10-22T09:01:00Z"), ("Staged", "2026-10-22T09:02:00Z"),
+                ("Pushing", "2026-10-22T09:03:00Z"), ("Waits for GitHub", "2026-10-22T09:04:00Z"))
+        got = statemap.answer(kit, self.state, "api", "109")[1]
+        self.assertEqual({row["state"]: row["kind"] for row in got["done"]},
+                         {"In review": "session", "Fixing": "session", "Staged": "app", "Pushing": "app"})
+
+    def test_history_kept_after_the_pr_opened_is_partial(self):
+        kit = self.kit()
+        self.pr(("Fixing", "2026-10-22T09:00:00Z"), ("Staged", "2026-10-22T09:01:00Z"))
+        self.assertTrue(statemap.answer(kit, self.state, "api", "109")[1]["partial"])
+        self.pr(("Draft", "2026-10-22T09:00:00Z"), ("In review", "2026-10-22T09:01:00Z"), key="web#7")
+        self.assertFalse(statemap.answer(kit, self.state, "web", "7")[1]["partial"])
 
     def test_a_ticket_adds_its_steps_and_the_finish_still_to_go(self):
         kit = self.kit()

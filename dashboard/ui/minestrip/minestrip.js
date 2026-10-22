@@ -4,10 +4,10 @@
 // Under an opened card's sentence (ui/minemove/), four equal columns on a faint surface, the way of My PRs' flow
 // (ui/mineflow/): a dot each on one line, the line between two from dot edge to dot edge, the stage's name and one
 // fact centred under its dot. Done: a green dot, a solid green line after it. Now: red with a soft halo when stuck,
-// blue while someone else is on it (a session, the review, Auto-push, a teammate's approval), amber when it is
-// yours. Ahead: a hollow ring, a dashed line, its name muted. Facts: "17:23 · 4 found", "0 of 4 · stuck", "after
-// the fixes", "an approval" (GitHub does not say how many); on a phone one word, its state ("stuck"). No switch in
-// it: the switches are the flow's. Each stage is a table, the first row that holds speaks: [holds(pr, …), state, its
+// blue only while something runs on it (a session, the review, Auto-push), amber while it waits (on you, on a
+// teammate's approval, on checks: tone() says which; the state map's Now too). Ahead: a hollow ring, a dashed line,
+// its name muted. Facts: "17:23 · 4 found", "0 of 4 · stuck", "after the fixes", "an approval" (GitHub does not say
+// how many); on a phone one word, its state ("stuck"). No switch in it: the switches are the flow's. Each stage is a table, the first row that holds speaks: [holds(pr, …), state, its
 // fact(pr, …)]. Built from what the status already has: the review (pr.review, pr.background, pr.queued), the open
 // items (ui/findings/, ui/teamcomments/) and who has them (their owners, ui/owner/, and the session told, as the
 // sentence says it), your calls (ui/needsyou/), the staged fixes (pr.fixPush), the checks (pr.ci), the approval, the
@@ -16,7 +16,8 @@
 // on a person (Merge: a teammate's approval, changes asked) is "waiting", a still hollow dot. life() says which, for the
 // Map link (the maintainer, 2026-10-21: "I don't see anything moving, is it doing anything?"). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
 const mineStrip = (() => {
-  const SAID = {done: "done", stuck: "stuck", run: "running", you: "yours", wait: "ahead"};   // a state in one word: a screen reader's, a phone's fact
+  const SAID = {done: "done", stuck: "stuck", run: "running", you: "yours", waits: "waits", wait: "ahead"};   // a state in one word: a screen reader's, a phone's fact
+  const tone = running => running ? "run" : "waits";    // the one colour rule: blue while something runs on it, amber while it waits
   const first = (rows, ...args) => (row => [row[1], row[2](...args)])(rows.find(([holds]) => holds(...args)));
   const running = pr => !!pr.background && pr.background.phase === "reviewing";
 
@@ -69,18 +70,18 @@ const mineStrip = (() => {
     blocked: ["you", "blocked"], base: ["you", "another base"], merged: ["done", "merged"]};   // else waits: its line's kind (ui/mergeline/)
   function merge(pr, now) {                             // now: every stage before it is done
     const open = mineReady.points(pr);                  // the card's open points (ui/mineready/): the first is Merge's label; waiting (Not ready) is amber
-    if (open && open.length) return [!now ? "wait" : pr.ready.ready ? "run" : "you", open[0].short];
+    if (open && open.length) return [!now ? "wait" : open.some(m => m.owner === "you") ? "you" : tone(open[0].kind === "reviewing"), open[0].short];
     const waits = WAITS.filter(([holds]) => holds(pr)), fact = waits.map(w => w[1]).join(", ");
     if (!now) return ["wait", fact || "approved"];
-    if (waits.length) return [waits.some(w => w[2]) ? "you" : "run", fact, {person: waits.every(w => w[3])}];
+    if (waits.length) return [waits.some(w => w[2]) ? "you" : tone(false), fact, {person: waits.every(w => w[3])}];
     if (!pr.merge) return ["you", "yours to merge"];
-    return MERGE[pr.merge.kind] || ["run", pr.merge.text.replace(/^waits(: | for )/, "")];
+    return MERGE[pr.merge.kind] || [tone(false), pr.merge.text.replace(/^waits(: | for )/, "")];
   }
 
   const lineOf = (pr, st) => (pr.live || []).find(one => !!one.fix === (st.name === "Fix")) || {};   // the session's line: the fix session's, or the review's
   function life(pr, st) {                               // "active": its session works; "waiting": a person's move; else ""
     if (st.state === "run" && lineOf(pr, st).busy) return "active";
-    return st.name === "Merge" && st.state === "run" && st.person ? "waiting" : "";
+    return st.name === "Merge" && st.state === "waits" && st.person ? "waiting" : "";
   }
   function doing(pr, st) {                              // [what its session does now, since], an active step's: its call, else its own line
     const line = life(pr, st) === "active" ? lineOf(pr, st) : {};
@@ -101,7 +102,8 @@ const mineStrip = (() => {
       st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword" aria-hidden="true">${
       SAID[st.state]}</span></div>`;
   }
-  const html = (pr, view) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st => stage(pr, st, view)).join("")}</div>`;
+  const mapLink = pr => `<div class="mmapcell"><button type="button" class="linkbtn mmap" data-map="${esc(`${pr.repo}#${pr.number}`)}" aria-haspopup="dialog" aria-expanded="false">Map ›</button></div>`;
+  const html = (pr, view, {map} = {}) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st => stage(pr, st, view)).join("")}${map ? mapLink(pr) : ""}</div>`;   // map: the Map link (ui/statemap/)
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};
@@ -122,5 +124,5 @@ const mineStrip = (() => {
     "a fix session idle": pr({review: found(2, ["done"]), thread: owners("on it", ["f2"]),
       live: [{fix: true, busy: false, now: "", nowSince: ""}]}),
     "fixes staged, Auto-push on": pr({review: found(2, ["fixed locally", "not relevant"]), autoFix: {on: true}, fixPush: {on: true}}),
-  }}), {stages, html, life});
+  }}), {stages, html, life, tone});
 })();

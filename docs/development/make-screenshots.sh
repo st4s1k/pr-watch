@@ -34,6 +34,7 @@
 #     new-ticket.png          New ticket's chat, a draft, and the preview above its box, from the gallery (a phone's width)
 #     ticket-needed.png       A ticket is needed alone, with its three buttons, from the gallery
 #     my-prs-tickets.png      A ticket in progress as a card on My PRs, with two PRs in it, from the gallery
+#     my-prs-map.png          A card's Map: "Where it is", a PR that waits for GitHub, from the gallery
 #     menu-bar-panel.png      300 wide, as tall as the panel: the desktop app's menu-bar panel (/panel), its tiles
 #                                        and the Your turn rows
 #     menu-bar-panel-states.png  1100 wide: every state of the panel on one sheet, numbered, with a caption each:
@@ -459,6 +460,11 @@ try:
         fresh(f"{base}/gallery?t={token}&only=ticketgroups&theme={THEME}")
         shot("my-prs-tickets", 1240, None, "document.querySelectorAll('.gstate').length === 6",
              header=False, clip=part('.gstate[data-state="a ticket card with two PRs"] .ticketgroups-frame', pad=0))
+
+        # A card's Map: "Where it is" for a PR that waits for GitHub, from the gallery
+        fresh(f"{base}/gallery?t={token}&only=statemap&theme={THEME}")
+        shot("my-prs-map", 1240, None, "document.querySelectorAll('.gstate').length === 8",
+             header=False, clip=part('.gstate[data-state="waits for GitHub"] .statemap-frame', pad=0))
 
         # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it
         panel_tall = "document.getElementById('page').offsetHeight"      # the height the page gives the app's panel

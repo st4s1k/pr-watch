@@ -3823,3 +3823,12 @@ shipped is in `CHANGELOG.md`.
   the surface and the opened card, controls 3:1. The dark themes render as before: their tokens are the shared
   defaults. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: "how light themes suck for some reason, maybe
   because we started with dark theme and made them light".
+- **A card's Map opens "Where it is": a state waits in amber and runs in blue, by one function.** "Map ›" sits at the
+  top right of an opened My PRs card's steps and opens a panel from `GET /api/map` (`dashboard/ui/statemap/`): the
+  ticket · repo head (a plain menu for a ticket's other PRs), one line (done · now · to go), then Done, Now and To go,
+  a tap on a row opening its when, by and why; `#my-prs/<repo>/<n>/map` opens it once; under 560 px it is the page's
+  width. Now and the card's Merge step take their colour from `mineStrip.tone()`: amber while it waits (on you, on
+  GitHub, on a teammate, on an Auto switch that is off), blue only while a session or the app works on it; blue is
+  otherwise for links and folds. The map says a state runs only when its owner is a session or the app and its
+  Auto switch is on. `dashboard_bytes` raised. Why: the maintainer, 2026-10-21: yes to `mockups/statemap/statemap.png`,
+  with a waiting "now" and the Merge step amber (amber = Not ready), never blue.

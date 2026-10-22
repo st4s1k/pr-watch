@@ -5839,9 +5839,9 @@ class Pages(unittest.TestCase):
     OPEN_ALL = ("document.querySelectorAll('.minecard .mofold, .minecard details.mrfold').forEach(d => d.open = true);"
                 " document.querySelectorAll('.minecard .moitem > .mobody[hidden]').forEach(b => b.parentElement.querySelector(':scope > .morow > .moopen').click()); 0")
 
-    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Open.",
+    MINE_STOPS = ["My PRs.", "Auto-rebase.", "The flow.", "A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.",
                   "Who has it.", "Settled.", "Its parts.", "Review.", "Auto-fix.", "Review now.", "More actions.", "Your merged PRs."]
-    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Open.", "Who has it.", "Settled.", "Its parts.", "Review.",
+    CARD_STOPS = ["A PR of yours.", "Ready or not.", "Whose move.", "Where it stands.", "Where it is.", "Open.", "Who has it.", "Settled.", "Its parts.", "Review.",
                   "Auto-fix.", "Review now.", "More actions."]   # What it did is in the Review part's fold (part 2 of the owners' card)
     MINE_PR = """(() => { const one = state.myPrs[0];
         state.myPrs = [Object.assign({}, one, {ci: {state: 'running', running: 1, passed: 3, runningChecks: [{name: 'test',
@@ -9805,6 +9805,51 @@ class Pages(unittest.TestCase):
         self.assertFalse(mine.js("mineState(state.myPrs.find(p => p.number === 199)).needs"), "one the rule folds")
         self.assertTrue(mine.js("document.getElementById('mine-api-199').classList.contains('open')"), "the link opens it, queued or not")
         self.assertEqual(mine.errors(), [])
+
+    MAP = """({ok: true, pr: 'api#199', ticket: null, story: null, prs: ['api#199'], keptFrom: '2026-10-22T09:00:00Z', partial: false,
+      done: [{table: 'pr', state: 'In review', label: 'In review', kind: 'session', first: '2026-10-22T09:00:00Z', last: '2026-10-22T09:00:00Z',
+        count: 1, by: 'check', why: '1 finding'}],
+      now: {state: 'Waits for GitHub', label: 'Waits for GitHub', since: '2026-10-22T09:10:00Z', words: 'an approval', running: false},
+      toGo: [{state: 'Merging', label: 'Merging', who: 'you'}, {state: 'Merged', label: 'Merged', who: 'GitHub'}]})"""
+
+    def test_map_link_and_deep_link_open_where_it_is(self):
+        """Item: "A My PRs card's steps have a Map link that opens "Where it is"". "Map ›" on the opened card's steps opens
+        the panel from GET /api/map; Esc shuts it; #my-prs/api/199/map opens it and the address drops "/map"; on a phone
+        it is the page's width and nothing scrolls sideways."""
+        page = self.page(f"{self.url}#my-prs/api/199", ready="!!document.querySelector('#mine-api-199.open .mmap')")
+        page.js("window.asked = []; api.get = async (path, params) => (asked.push([path, params]), " + self.MAP + "); 0")
+        panel = "document.getElementById('stateMap')"
+        self.assertFalse(page.js(f"!!{panel} && !{panel}.hidden"), "shut at first")
+        page.js("document.querySelector('.mmap').click(); 0")
+        page.wait(f"!!{panel} && !{panel}.hidden && {panel}.textContent.includes('Where it is')")
+        self.assertEqual(page.js("asked"), [["/api/map", {"repo": "api", "number": "199"}]])
+        self.assertIn("Waits for GitHub", page.js(f"{panel}.textContent"))
+        self.assertEqual(page.js("document.querySelector('.mmap').getAttribute('aria-expanded')"), "true")
+        page.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); 0")
+        self.assertTrue(page.js(f"{panel}.hidden"), "Esc shuts it")
+        self.assertEqual(page.js("document.activeElement === document.querySelector('.mmap')"), True, "the focus goes back to the link")
+        go = "(hash => { history.replaceState(null, '', hash); dispatchEvent(new HashChangeEvent('hashchange')); return 0; })"
+        page.js(f"{go}('#my-prs/api/199/map')")
+        page.wait(f"!{panel}.hidden && {panel}.textContent.includes('Where it is')")
+        self.assertEqual(page.js("location.hash"), "#my-prs/api/199", "the deep link opens it once, then the address is the card's")
+        page.js("document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'})); 0")
+        page.js("document.querySelector('.mmap').click(); 0")
+        page.wait(f"!{panel}.hidden && {panel}.textContent.includes('Where it is')")
+        page.js("renderPrs(); 0")                          # a status read draws the cards again: the panel stays, on the new link
+        self.assertEqual(page.js(f"[!{panel}.hidden, document.querySelector('.mmap').getAttribute('aria-expanded')]"), [True, "true"])
+        page.js("document.body.click(); 0")
+        self.assertTrue(page.js(f"{panel}.hidden"), "a click outside shuts it")
+        page.js("window.realGet = api.get; api.get = async () => { throw new Error('offline'); }; document.querySelector('.mmap').click(); 0")
+        page.wait(f"{panel}.textContent.includes('Could not read it')")
+        page.js(f"{panel}.querySelector('.sm-close').click(); api.get = realGet; 0")
+        self.assertTrue(page.js(f"{panel}.hidden && document.activeElement === document.querySelector('.mmap')"), "Close gives the focus back")
+        page.call("Emulation.setDeviceMetricsOverride", {"width": 400, "height": 900, "deviceScaleFactor": 1, "mobile": True})
+        page.js("document.querySelector('.mmap').click(); 0")
+        page.wait(f"!{panel}.hidden && {panel}.textContent.includes('Where it is')")
+        box = page.js(f"(r => [Math.round(r.left), Math.round(r.width)])({panel}.getBoundingClientRect())")
+        self.assertEqual(box, [8, 384], "a phone: the page's width")
+        self.assertTrue(page.js("document.documentElement.scrollWidth <= innerWidth"), "no sideways scroll")
+        self.assertEqual(page.errors(), [])
 
     def test_a_notifications_link_opens_its_card_lit_and_a_pr_no_longer_open_says_so_with_its_github_link(self):
         """A PR notification's click opens the page at #api/215 (bin/core/pagelink.py): its repo's tab, the card

@@ -8,6 +8,13 @@ shows it before an update and in "What's new". The sections from before the firs
 
 ## Unreleased
 
+### A My PRs card's steps have a Map link that opens "Where it is"
+- **Added** An opened card on My PRs shows **Map ›** at the top right of its steps. It opens **Where it is**. It lists what
+  the PR went through, where it waits now, and what is still to go. Tap a row for its when and why. `#my-prs/<repo>/<number>/map` opens it too.
+- **Changed** A step that waits is amber and one that runs is blue, in the card's **Merge** step and in the map. Before,
+  **Merge** showed blue while it waited for checks or an approval.
+- **Fixed** The map no longer says a fix or a push runs while **Auto-fix** or **Auto-push** is off for that PR.
+
 ### A PR's states are kept at each check, with each one's last 20 moves, for the state map
 
 - **Added** Nothing changes for you yet. At each check, PR Watch keeps the state of each PR of yours, such as

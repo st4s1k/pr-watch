@@ -24,6 +24,8 @@ export function shipKit() {
     pushes: [],                                      // each push, true when none left
     changelog: '## Unreleased\n\n**Added**\n\n- A thing.\n\n## v1.2.3\n',
     tag: 'v1.2.3',
+    now: 1_800_000_000,                              // the clock, seconds since 1970
+    tagTime: 0,                                      // when the newest tag was cut (long ago unless a test says)
     cuts: [],                                        // each cut's outcome, true when none left
     heads: [],                                       // origin/main at each look, main0 when none left
     base: [],                                        // the item's base commits ({ sha, subject })
@@ -101,6 +103,8 @@ export function shipKit() {
     shipped: (sha) => step(`shipped ${sha}`),
     mainHead: () => w.heads.shift() ?? 'main0',
     newestTag: () => w.tag,
+    seconds: () => w.now,
+    tagAt: () => w.tagTime,
     changelogAt: () => w.changelog,
     cut: (version, sha) => {
       step(`cut ${version} at ${sha}`)

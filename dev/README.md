@@ -356,7 +356,7 @@ ship with "the parse check timed out on <file>" and no fix session); when the it
 Watch's own `tests/run.sh test_docs` runs on it in the fix folder too (`runner/ts/docs.ts`, seconds: the README stays
 short, every link lands; "<sha> passes test_docs" or "fails test_docs", its log `sessions/docs-<sha>.log`; found
 2026-10-09: three builds each added a README line and test_docs failed only after the release); each check that
-fails gets one fix session, then the item parks; it pushes and releases (minor with an **Added**, else patch; a cut
+fails gets one fix session, then the item parks; it pushes, and releases only when the newest tag is 3 h old (else "release waits: next at HH:MM"; the watchdog cuts what is left once a tag is 3 h old, `cutDue` in `release.ts`; `run-queue.sh release` cuts at once) (minor with an **Added**, else patch; a cut
 that another push moved main under is cut again at the new head, 3 times at most, "main moved during the cut: cut
 again at <sha>"; a failed cut's log is kept as `sessions/release-<version>-failed-<HHMM>.log`, named in its "failed"
 line): shipping never waits for the full suite. The tests job (tmux `pr-watch-tests`, started by `start`; the

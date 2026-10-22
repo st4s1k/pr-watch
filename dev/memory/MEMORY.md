@@ -4,7 +4,7 @@
 - [Usage conservative](usage-conservative.md) — pacing gate on, points live in state/gate.json (21 % on 2026-10-09; read the file, not this line); every number in %; short sessions
 - [Opus only](opus-only.md) — superseded for builds and PR Watch sessions by the model-effort tree (2026-10-15); history only
 - [Skills edited elsewhere](skills-edited-elsewhere.md) — other sessions edit installed skills; bring edits into the repo before builds
-- [Queue order](queue-order.md) — turns over size S S S M M L + 3-day jump (2026-10-21); within a size bug > behaviour > feature > docs > polish; tag each item
+- [Queue order](queue-order.md) — turns over size S S S M M L + 3-day jump (shipped 2026-10-21; before: size asc, importance desc); within a size bug > behaviour > feature > docs > polish; tag each item; tools polish pins last
 - [Stale-main workflow](stale-main-workflow.md) — Stale main is a required workflow check in 5 team repos (test too, not auth yet); the app's guard was removed in v1.33.0
 - [No pills](no-pills.md) — no pill/chip rows in the UI; dropdowns, plain lists with ×, a select on phones
 - [Tour follows features](tour-follows-features.md) — every visible change updates TOUR; stops are tooltips (≤4-word title, ≤15-word line, writing-std), page order
@@ -14,7 +14,7 @@
 - [Automate repeats](automate-repeats.md) — automate what can be; AI only where strictly necessary; twice by hand → a script
 - [Clean code owner](clean-code-owner.md) — Claude keeps pr-watch and the dev board modular/SOLID; board = TypeScript + TSX components, files ≤300 lines; boy-scout rule on every change
 - [Observer during live use](observer-during-live-use.md) — when the maintainer works PRs via channels: watch and queue fixes, never act in channels
-- [Clear-session reminder](clear-session-reminder.md) — past 15 MB: save progress to resume-here.md/memory, then suggest /clear
+- [Clear-session reminder](clear-session-reminder.md) — past 15 MB: replace the one Now block in resume-here.md, suggest /clear; a hook sends resume after it
 - [No rushed deletes](no-rushed-deletes.md) — delete only on the maintainer's word; then outright, no backup folders (git is the backup)
 - [Ticket board built here](pr-watch-session-only.md) — since 2026-10-13 the pr-watch-dev sessions build plugins/ticketboard; no session of its own
 - [Devboard scope](devboard-scope.md) — the dev board shows only the development pipeline: no PR Watch app sessions, no service work; one board only, the pane
@@ -55,7 +55,7 @@
 - [Suggest improvements](suggest-improvements.md) — say unasked when usage, runners, tools or workflow could be better; three sharpest, suggest not build
 - [Personal GitHub copy](personal-github-copy.md) — st4s1k/pr-watch private full history; origin pushes to both; Actions off; the maintainer runs pushes to it; public later: export, or history rewritten to st4s1k only
 - [One-offs cleaned up](one-offs-cleaned-up.md) — a one-off script/job (folder, log, launchd/cron, process) is deleted when done, no asking
-- [One job per session](one-job-per-session.md) — delegate side work to a background agent or the owning session; one responsibility each
+- [One job per session](one-job-per-session.md) — the dev chat only analyzes and discusses; investigations, builds, fixes and mockups go to background agents
 - [No app job from dev](no-app-job-from-dev.md) — a blocked PR Watch session means fix the app; never push/post for it, never re-ask the maintainer's own answer
 - [Plan/build split check](plan-build-split-check.md) — queued 2026-10-15 (tools); a week after it ships, compare cost, time, parks vs the week before, report in %
 - [Optimizations first](optimizations-first.md) — from 2026-10-15 only the tools runner builds until the plan/build split ships; then resume bugs and queue
@@ -66,7 +66,7 @@
 - [Ticket work to its session](ticket-work-to-its-session.md) — Jira, comments, PR text, questions for a ticket go to its "<KEY> · Implementing" session; dev only builds PR Watch
 - [Auto mode refusals](auto-mode-refusals.md) — release.sh allowed (run from ../pr-watch-work/release); Jira writes for sessions refused: give the maintainer the line
 - [Fix own breakage](fix-own-breakage.md) — a failure in work I started: lead with it and fix it at once; watch launched work until it lands
-- [Sidebar is narrow](sidebar-narrow.md) — on the dev board "compact" means narrow: stack lines, stay within ~80 columns
+- [Sidebar is narrow](sidebar-narrow.md) — on the dev board "compact" means narrow (~80 columns); never save rows at the cost of readability
 - [Cloud group](cloud-group.md) — cloud builds go in the claude.ai group "pr-watch-cloud"; --cloud cannot file them, the maintainer does
 - [Chat tools per part](chat-tools-per-part.md) — a part with a chat gives its session app tools for its values; autofill, few controls
 - [App icon stays](app-icon-stays.md) — PR glyph on blue-to-teal stays (2026-10-19); no new icon proposals
@@ -75,3 +75,10 @@
 - [Tech-agnostic](tech-agnostic.md) — PR Watch assumes no repo language/build tool/framework; only Git, GitHub, Jira, Claude Code, tmux, macOS; tables per tool
 - [Items by title](items-by-title.md) — name items by a short title, never "inbox item 21"
 - [Dev gives no orders on session work](dev-no-orders-on-session-work.md) — I reach only the story session; PR steps are its fix session's via change
+- [End idle blocking sessions](end-idle-blocking-sessions.md) — an idle PR Watch session with nothing open that blocks work: end it, tell after, never ask
+- [Chat in the thread](chat-in-thread.md) — chats: everything in the thread, fixed tool list per chat, no answer buttons, big text via Attach
+- [No hidden timers](no-hidden-timers.md) — every check reads GitHub/Jira fresh; the interval is the only timer; batch reads into GraphQL
+- [Move-outs after state machine](move-outs-after-state-machine.md) — dev session/tickets/Auto-push/waits/terminal move-outs wait for step 6, then re-planned whole; groom never re-adds
+- [Batch queue pushes](batch-queue-pushes.md) — WORK.md pushes during a runner release make it stop; inbox for new items, one batched push for changes
+- [Network check](network-check.md) — test online with curl to GitHub; networksetup lies "not associated" on working Wi-Fi
+- [Calm cards](calm-cards.md) — first-look "crowded": each thing once, no label columns, one click one thing, never hand the user a puzzle

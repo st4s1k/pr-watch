@@ -10,7 +10,8 @@ metadata:
 
 In this repo's auto mode (2026-10-16):
 - `bin/release.sh` runs: the maintainer added the allow rule `Bash(bin/release.sh:*)` (.claude/settings.json). Run it
-  as `bin/release.sh vX.Y.Z` from the clean worktree ../pr-watch-work/release (this checkout has dev notes uncommitted).
+  as `RELEASE_TESTS=true bin/release.sh vX.Y.Z` (never without: it runs the full suite and loaded the Mac to 151 on
+  2026-10-20, failing a session's latency test) from the clean worktree ../pr-watch-work/release (this checkout has dev notes uncommitted).
 - `git push personal --delete cloud/...` now goes through (refused in the morning).
 - Jira writes on a ticket session's behalf (jira-comment.py) are refused, even on the maintainer's yes: give the
   maintainer the `! python3 ~/.claude/skills/jira-ticket/jira-comment.py …` line to run.

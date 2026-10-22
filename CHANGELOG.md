@@ -6,6 +6,11 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the pr-implement skill's After the merge part
+- **Fixed** Nothing changes for you, only a test. `test_skill_holds_after_the_merge` failed since v1.205.1 because it still looked for the session's own Jira moves. The skill now leaves the move to PR Watch, so the test looks for that.
+
 ## v1.244.2 · 2026-10-23
 
 ### Background reviews start again

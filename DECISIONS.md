@@ -3883,3 +3883,14 @@ shipped is in `CHANGELOG.md`.
   now box amber while it waits (blue while it runs), to-go grey and dashed, the rest faint; `mapdiagram.css` maps them
   to the theme's tokens. Under 560 px the picture sits in a fold. `dashboard_bytes` raised. Why: the maintainer,
   2026-10-21: yes to `mockups/statemap/statemap.png`, amber instead of blue for a waiting now.
+- **A teammate's PR is in one band by who moves it on: Queued is the app's, Your turn is yours.** Queued is its own
+  band: the PR has an entry in the review queue (Auto review took it, or a Review now waits for a worker), from any
+  band. Your turn holds what only you move on (Review now, or Auto review back on). A Comments-only review that leaves
+  nothing open, with no approval, goes to Quiet ("Reviewed · comments only · nothing open"), not Author's turn: the
+  author owes nothing. When Auto review comes back on for a PR (its switch, a rule, the daily limit lifted), the PRs
+  it now takes that wait in Your turn are queued at once, not at their next push or comment. What a teammate writes
+  while a pass runs (a reply, a resolve, a comment, a change request) gets a recheck, never lost. The table of every
+  state and event: `dev/specs/review-states.md`. Why: the state table found Queued shown under Your turn, a
+  Comments-only card in Author's turn with nothing owed, a PR held by the daily limit still waiting the next morning,
+  and comments lost during a pass (a teammate's PR, 2026-10-22). The maintainer, 2026-10-22: "yes" to each of its
+  three questions.

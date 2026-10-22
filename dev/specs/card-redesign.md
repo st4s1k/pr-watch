@@ -2,7 +2,8 @@
 
 Why: a colleague who saw the app for the first time said the PR cards feel crowded. The maintainer saw a wide unused
 left gutter (the ticket card's 96 px "PRs" column). Approved 2026-10-22: "yes, queue it". Then 2026-10-22: "yes" to
-no Open in Jira in the ⋯ menu (round 9). Then 2026-10-22: "wide window: yes" (round 11).
+no Open in Jira in the ⋯ menu (round 9). Then 2026-10-22: "wide window: yes" (round 11). Then 2026-10-22: "I want
+a beautiful chat button on the PR card not hidden in a spoiler", then "yes" to the side chat (round 12).
 
 Pictures:
 - Now: `specs/card-redesign-now.png` (v1.229.0, live data, 640 px and 1100 px): two titles, two step bars, eight
@@ -12,7 +13,15 @@ Pictures:
 - The Review row (round 10): `specs/review-row-accepted-1100.png` and `-1100-open.png`, `specs/review-row-accepted-520.png`
   and `-520-open.png` (panel 3 of `mockups/review-row/compare.png`, drawn on #120's live data by `compare.py`,
   `mock.js`, `mock.css` there). It is the card's lower part from the fold's last rows down.
+- The side chat (round 12): `specs/side-chat-accepted.png` (`mockups/review-row/side-chat.html`, `side.js`,
+  `side.css`; the bar's Chat button is version A of `mockups/review-row/chat-button.png`). Panel 1: 1600 px window,
+  the chat in the side column's place. Panel 2: 1280 px, the same. Panel 3: 520 px, the bottom sheet. Panel 4: the
+  card at rest with Chat in the bar.
 - Where the words below and the pictures differ, the words win. They are later rounds:
+  - every picture before round 12 that shows the "Chat, plan and settled" fold: it is gone. Chat is a button in the
+    bar, Settled sits at the bottom of the opened Review, Plan leaves the PR card (round 12);
+  - side-chat-accepted.png hides "Ask ›" at rest (panel 4 says "no Ask › anywhere"): in the opened Review it always
+    shows, muted, and turns blue on hover or focus (round 12);
   - the A6 picture's closed card still shows the step bar; it has none;
   - the A6 picture's fold chevron is blue; it is amber, green when ready;
   - the A6 picture's "Review, chat and plan" fold is the Review row and the "Chat, plan and settled" fold (round 10);
@@ -82,6 +91,15 @@ widens them all.
     1100 px window). The values, Claude's choice: "The page's width" below.
     Also at 520 px a Settled row keeps "done" or "pushed" on its own line, never wrapped under (fold-open.png, right,
     shows them wrapping).
+12. Added 2026-10-22: the ticket's chat opens beside the card, from a Chat button in the bar or from "Ask ›" on the
+    row you read. The maintainer: "I want a beautiful chat button on the PR card not hidden in a spoiler", then "yes"
+    to `specs/side-chat-accepted.png` with one change (Ask always shows faint). Why: the maintainer measured that a
+    Chat button anywhere on the card sits 320 to 1,400 px from the criterion you decide on, and clicking it leaves
+    what you read. Asking from the row itself, with the chat beside it, keeps both in sight. "The side chat" below.
+    - The "Chat, plan and settled" fold is gone. Settled moves to the bottom of the opened Review as its own fold,
+      "Settled · N": they are the review's findings and changes. Plan leaves the PR card: it is the ticket's, and
+      "What it did ›" and the ticket card show it.
+    - One Chat button in the bar, beside Review now.
 
 ## The page's width (round 11)
 
@@ -95,7 +113,8 @@ widens them all.
   size). Text that wraps onto several lines stops there, on its left edge, whatever the card's width:
   - the review's summary and each criterion's words;
   - a finding's or comment's words and replies in its › details;
-  - the plan's lines; the chat's messages (today `ui/chat/` stops its thread at 600 px: it takes the token).
+  - the plan's lines where they still show (not on the PR card, round 12); the chat's messages (today `ui/chat/`
+    stops its thread at 600 px: it takes the token).
   The token sits on these shared parts, so the other bands' cards that draw them read the same.
 - One-line rows use the full width: the fold's rows, the Settled rows, the Review row, a criterion's file and test
   line, the bar. Their right column stays at the card's right edge, read down as a column, as in the pictures.
@@ -105,7 +124,7 @@ widens them all.
 - Other tabs: the page is one, so they widen too. My tickets (`.grid.wide`, no side column) gives the width to its
   rows' title column (`ui/mytickets/mytickets.css` `.tkrow`'s `1fr`); its fixed columns keep their sizes. Settings,
   the terminal and the steps panel are sheets with their own max-width: unchanged.
-- A Settled row (the "Chat, plan and settled" fold) is one line at every width: its mark, its words cut with "…"
+- A Settled row (at the bottom of the opened Review, round 12) is one line at every width: its mark, its words cut with "…"
   (whole on hover and in its › details), then "done" or "pushed" muted and the › at the right, as at 1100 px. A
   settled finding shows its shape, no "critical" word (round 5).
 
@@ -137,14 +156,14 @@ Opened:
        line's end. The full path and the full test name are the tooltip on hover and focus. Its verdict at the
        right: "met" muted, "partly" or "missed" amber;
      - one muted line "Out of scope: 7 …", then the source line ("From API-4950 · Acceptance Criteria (AC)");
-     - what the review fixed, when it has one (today's part), under the criteria.
+     - what the review fixed, when it has one (today's part), under the criteria;
+     - last, "Settled · N", a closed blue fold (round 12): today's Settled list, its rows one line each (round 11).
+       With nothing settled, no fold.
+   - Each criterion's right column holds its verdict and, under it, "Ask ›" (round 12, "The side chat").
    - While a review runs, the row shows its step lines in place of the count, as today; What it did › stays.
-5. The "Chat, plan and settled" fold, closed, a blue fold under the Review row. It holds, as small headings over
-   full-width content:
-   - the ticket's chat (`ui/ticketchat/`);
-   - its plan (today's Plan row);
-   - the Settled list (today's Settled fold), settled items stay reachable.
-6. The bar: Auto-fix and Auto-push at the left; Review now and ⋯ at the right. The ⋯ menu takes:
+5. No "Chat, plan and settled" fold (round 12). The chat opens beside the card ("The side chat"); the plan is not on
+   the PR card.
+6. The bar: Auto-fix and Auto-push at the left; Chat, Review now and ⋯ at the right. The ⋯ menu takes:
    - Copy all as prompt;
    - today's ⋯ items (Waits for someone…, Open terminal, Export, End session);
    - the ticket card's Open terminal and Stop.
@@ -152,6 +171,43 @@ Opened:
 
 A story with several subtask PRs: its title line and subtask lines as today, each PR's card in this shape under its
 subtask line, no "PRs" column.
+
+## The side chat (round 12)
+
+The ticket's chat (`ui/ticketchat/` on `ui/chat/`, its own look, thread and box as today) opens beside the card, never
+in it. The card stays where you were reading. One chat is open at a time.
+
+- **The Chat button.** In the bar, right before Review now: the chat icon, "Chat", and a blue dot when the session
+  wrote something you have not seen. Pressed while its chat is open; a click again closes it. Under 620 px (the
+  phone's edges): the icon and its dot only, "Chat" as its tooltip on hover and focus and as its aria-label.
+- **Unread.** The chat keeps the last message you saw, beside its thread in `<state_dir>/chats/<id>/`, so a reload
+  and the phone agree (today `ui/chat/`'s `seen` lives only in the page). The dot shows when the session's newest
+  message is newer. Opening the chat at its end marks it seen.
+- **Ask ›.** On each row you read: each criterion of the opened Review (under its verdict), each finding and
+  teammate's comment row of the Not ready fold, a row whose owner is You, a row whose owner is a session ("Fixing
+  #120"). A click opens the chat with that row quoted at the top of your draft:
+  - the quote: its head in blue ("AC 9 · RetentionJob.java:117", a finding's title, a comment's author), its words
+    muted under it, and a × that removes it;
+  - the focus goes to the box, under the quote; you type, then send;
+  - the quote goes with the message as its first lines, and the thread shows it as a quote over your words;
+  - the row you asked from gets a blue left edge while the quote is in the draft.
+- **Ask always shows in the opened Review** (the maintainer's change to the picture). Each criterion shows "Ask ›"
+  at rest, muted, in its right column under the verdict: it takes no room of its own. On hover or focus of the row,
+  it turns blue. The muted text still passes 4.5:1 (round 8). On the fold's rows it shows on hover or focus, and on
+  touch once the row is opened (tapped), as the picture has it: their right column holds the owner.
+- **Beside the card: wherever the page has its side column** (820 px and up). The chat takes the side column's place,
+  its left edge at the side column's left less the grid's gap, its right at the page's edge. Review queue, Repos and
+  Recent hide while it is open and come back when it closes. The card keeps its width and its place: the row you
+  read does not move. The pane sticks under the header and fills the window's height; its thread scrolls on its own.
+  Why not narrow the page instead: at 1280 px the card would drop to about 340 px and AC 9's words to under 200 px a
+  line (side-chat-accepted.png, note under panel 4).
+- **One column (under 820 px): a bottom sheet** over the lower half, a grab bar at its top. The page scrolls so the
+  row you asked from sits just above the sheet. Its thread starts on a message's top.
+- **Closing.** The × in its head, Esc, or the Chat button again. The side column comes back; the focus returns to
+  the button or the Ask › that opened it. A draft not sent is kept per chat, the quote with it.
+- **Another card's Chat or Ask ›** while one is open: the pane switches to that ticket's chat, each draft kept.
+- **The chat's head**: its avatar, "Chat · <KEY>", the ×. Nothing else outside the thread: no bars, no status beside
+  it (every chat: everything happens in the thread).
 
 ## The fold's rows
 
@@ -199,7 +255,7 @@ opens to details.
 - Riding: no row. The finding's › details end with "Asked by <session>, with this fix: <text>".
 - Not riding: its own row, "asked by <session>", owner the session told.
 
-## Built in 3 parts, one per build
+## Built in 4 parts, one per build
 
 Builds after part 1 of the bug "Your scroll stays yours: redraws update cards in place." That part moves the card
 render out of `dashboard/index.html` (mineCard, renderPrs) into a module under `dashboard/ui/` and makes redraws
@@ -213,22 +269,29 @@ rebuild the render in index.html.
   sentence ("PR #120 is open, on My PRs. Its move.").
 - The step bar right under the title, opened only; Built heads it; the ticket's rail goes once a PR exists. No
   box of its own: on the card's surface, spacing only.
-- No label column: Chat and Plan as small headings over full-width content, or fold rows.
+- No label column anywhere on the card. No Chat or Plan row: the chat opens beside the card, the plan leaves the PR
+  card (round 12).
 - Links in normal weight; Open terminal and Stop as quiet links (Stop red only on hover, asks first). No Open in
   Jira anywhere on the card (round 9).
 - Every fold's chevron in place open and closed.
-- The Review row and the "Chat, plan and settled" fold under the parts (round 10): the count as the dropdown, the
-  opened review's two lines per criterion, What it did › at the right.
-- The bar: Auto-fix, Auto-push, Review now, ⋯, with the moves into ⋯ above.
+- The Review row under the parts (round 10): the count as the dropdown, the opened review's two lines per criterion,
+  What it did › at the right, and "Settled · N" as the opened review's last fold (round 12). No "Chat, plan and
+  settled" fold.
+- The bar: Auto-fix, Auto-push, Chat, Review now, ⋯, with the moves into ⋯ above.
+- The side chat (round 12, "The side chat"), without Ask › (part 4): the Chat button and its unread dot (the chat
+  keeps its seen mark), the pane in the side column's place from 820 px up, the bottom sheet under it, closing and
+  the focus back, one chat at a time with each draft kept.
 - The page's width (round 11): `--page-max` and `--measure` in `ui/tokens.css`, `#page` up to the first, the
   wrapping texts up to the second; a Settled row one line at 520 px. `docs/using/my-prs/README.md` needs no new
   picture: windows up to 1240 px draw as today.
 - The closed card: title row and today's row words (part 2 makes them the status line).
 - Tour: "Grouped by ticket." says "One PR, one card. A story keeps its subtasks' PRs together." "A ticket's chat."
-  points at the "Chat, plan and settled" fold. "Review." moves to the Review row's count: "How many criteria are
+  points at the bar's Chat button: "Opens the ticket's chat beside the card. A dot means new messages." (12 words).
+  "Review." moves to the Review row's count: "How many criteria are
   met. Click for each, with its file." "Where it stands." moves with the bar. "More actions." names what moved.
 - Docs: `docs/using/my-prs/README.md`, the ticket card part (its line 40's picture text: rail and rows PRs, Chat,
-  Plan) and "A card" (the Review row, "Chat, plan and settled").
+  Plan) and "A card" (the Review row with Settled at its bottom, the Chat button, the chat beside the card).
+  `docs/using/phone/README.md`: the chat as a bottom sheet.
 
 ### Part 2: the fold
 - The status line and its fold, as above.
@@ -261,6 +324,19 @@ rebuild the render in index.html.
 - Docs: `docs/using/my-prs/README.md` (the finding's mark, "Asked by"), `docs/using/phone/README.md` (the tooltip
   on a tap). `bin/handed/README.md`, and the pr-implement skill's hand step: it passes the finding's id.
 
+### Part 4: Ask › on the rows you read (round 12)
+- "Ask ›" on each criterion of the opened Review, always shown, muted, blue on the row's hover or focus; on the
+  fold's finding, comment, You and session rows on hover or focus, and on touch once the row is opened.
+- A click opens the side chat (part 1) with the row quoted at the top of the draft: its head, its words, a × that
+  removes it; the focus in the box. The quote goes with the message as its first lines; the thread shows it as a
+  quote over your words. The asked row gets a blue left edge while the quote is in the draft.
+- Built after part 2: the fold's rows it asks from exist then.
+- Tour: a new stop on the first criterion's Ask ›, in the Review dropdown's example: "Ask about it." (3 words),
+  "Ask the ticket's session about this row. Your draft quotes it." (11 words).
+- Docs: `docs/using/my-prs/README.md` "A card" (Ask › on a row, the quote); a new picture
+  `docs/using/my-prs/my-prs-chat.png`: a 1600 px window, the Review opened, the chat beside the card with a quote in
+  the draft, shot by `docs/development/make-screenshots.sh`, never by hand.
+
 ## Tests first, each seen failing (page tests, headless $CHROME, `tests/test_components.py`)
 - Part 1:
   - a ticket with one PR draws one title and no `.tgrow` "PRs" label;
@@ -268,7 +344,7 @@ rebuild the render in index.html.
   - the opened card's step bar is the first thing under the title and reads Built, Review, Fix, Push, Merge;
   - a closed card has no step bar;
   - the step bar's computed background is transparent and it has no corners of its own;
-  - no row on the card has a label column: Chat and Plan are headings over full-width content;
+  - no row on the card has a label column; the PR card has no Chat row and no Plan;
   - every link's font-weight is normal; Stop is not red at rest;
   - no "Open in Jira" in the ⋯ menu or anywhere on the card; the title row's key link opens the ticket in Jira;
   - each fold's chevron has the same x and y (±0.5 px) open and closed;
@@ -276,7 +352,18 @@ rebuild the render in index.html.
     "AC 8 of 10 met · 1 out of scope", no "partly"; at 520 px the count is one line;
   - a click on the count opens the summary and one entry per criterion: its words, then "<file name>:<line>" and the
     test's name on one line, the full path in the file's title; "What it did ›" opens the steps panel;
-  - "Chat, plan and settled" is closed and holds the chat, the plan and the Settled list;
+  - no "Chat, plan and settled" fold; the opened Review ends with "Settled · N", closed, holding today's Settled
+    rows; with nothing settled, no such fold;
+  - the bar reads Auto-fix, Auto-push, Chat, Review now, ⋯; at 520 px Chat is its icon only, with the aria-label and
+    the tooltip "Chat";
+  - the Chat button's dot shows when the chat's newest session message is after its seen mark, and goes once the
+    chat is opened at its end; a reload keeps the mark (it is kept with the chat, not in the page);
+  - at 1280 and 1600 px windows, Chat opens the pane in the side column's place: the pane's left is the side
+    column's left less the grid's gap (±1 px), Review queue, Repos and Recent are hidden, the card's width and the
+    top of its opened rows are as before the click (±0.5 px); closing brings the side column back;
+  - at 520 px Chat opens a bottom sheet no taller than half the window;
+  - Esc closes the chat and the focus is on the Chat button; Chat on another card switches the pane to that
+    ticket's chat and the first chat's unsent draft is there when it comes back;
   - the page's width: at a 1400 px window `#page` is 1400 px wide; at 1800 px it is 1600 px and centred; at 1240 px
     and under, every card's box is as wide as before the change; the review's summary and a plan line are no wider
     than `--measure` at 1800 px; `#page`'s max-width is `var(--page-max)`;
@@ -295,6 +382,15 @@ rebuild the render in index.html.
   - a handed change with `finding: f1` draws no row and shows "Asked by …, with this fix: …" in f1's details;
   - one with no finding draws its own row "asked by <session>";
   - every text class on the card has a computed contrast of at least 4.5:1 against its surface, in every theme.
+- Part 4:
+  - each criterion of the opened Review shows "Ask ›" at rest: visible, muted, its contrast at least 4.5:1, inside
+    the criterion's right column (the row's height is the same with and without it); blue on hover and on focus;
+  - a fold row's Ask › is hidden at rest and shows on its row's hover and focus;
+  - Tab reaches Ask ›; Enter or a click on AC 9's opens the chat with the quote "AC 9 · RetentionJob.java:117" and
+    AC 9's words over an empty box, the focus in the box; × removes the quote; AC 9's row has a blue left edge
+    while the quote is there;
+  - at 520 px AC 9's bottom is above the sheet's top after Ask ›;
+  - a message sent with the quote has the quote as its first lines, and the thread draws it as a quote.
 - The bug "test_components…test_an_opened_card_is_in_named_parts_on_its_own_surface_with_a_caret fails" tests the
   parts this removes: rewrite it to the new shape in part 2, or drop it if the bug is still queued then.
 
@@ -310,8 +406,8 @@ New entry:
   open. A ticket with one PR is one card, no "PRs" column; a story with several subtask PRs stays grouped. A finding
   shows its severity by its shape, the word in its tooltip. A handed change that rides with a finding shows only in
   that finding's details. Under the fold: the Review row ("Review", the count "AC 8 of 10 met · 1 out of scope" as
-  the dropdown that opens the review, "What it did ›" at the right), then the closed fold "Chat, plan and settled",
-  then the bar. The count names only met and out of scope: a partly or missed criterion is already a row. Why: a
+  the dropdown that opens the review, "What it did ›" at the right; "Settled · N" its last fold), then the bar
+  (Auto-fix, Auto-push, Chat, Review now, ⋯). The chat opens beside the card, never in it (round 12). The count names only met and out of scope: a partly or missed criterion is already a row. Why: a
   colleague who saw the app for the first time said the cards feel crowded, and the maintainer saw a wide unused
   left gutter; the maintainer: "Not ready" followed by one thing it waits for wrongly suggests it'll be ready after
   that one thing; "yes, queue it" (specs/card-redesign-accepted.png); the Review row: "I like it btw, compare.png 3"
@@ -322,8 +418,8 @@ Changed:
   checklist is gone: the card's fold lists only the points not green (the entry above). ready.py still decides."
 - "My PRs: a colour and a word per state…": add "Then (2026-10-22) no sentence and no named parts: the step bar
   and one fold (the entry above). The Open part, the whose-move sentence and the Waits, Branch, Sessions and Merge
-  parts are gone." Its Then lines on the Review row (round 10) and on the wide window (round 11) are in DECISIONS
-  already, written when they were chosen: keep them, do not add them twice.
+  parts are gone." Its Then lines on the Review row (round 10), on the wide window (round 11) and on the side chat
+  (round 12) are in DECISIONS already, written when they were chosen: keep them, do not add them twice.
 - "One caret for every fold…" ("Before a fold's words it takes their colour, blue in a card"): add "One
   exception: the Not ready fold's caret is amber, green when ready."
 - "My PRs groups PRs by ticket…": add "Then (2026-10-22) a ticket with one PR is that PR's card; no PRs row."
@@ -348,6 +444,9 @@ merge' fold of what is not green, each with who acts; specs/card-redesign.md."
   builds second keeps both.
 - "My tickets is calmer…" (Queue): its rows and card widen with the page (round 11); its wrapping texts take
   `--measure`. Whichever builds second keeps both. No item in the queue is about the page's width: nothing to fold.
+- The side chat (round 12): no queued item puts a chat on a card or a pane beside it (checked 2026-10-22): nothing
+  to fold. It reuses the one chat part as is (`ui/chat/`, `ui/ticketchat/`; DECISIONS "You talk to a part of the
+  app through its chat…"); only its seen mark moves from the page to the chat's folder.
 - Shipped, nothing to wait for: "Animated active step, option B" (`ui/minestrip/`): its breathing step
-  stays on the bar. "One row per PR in the Review queue" (the side column, untouched). "My PRs groups PRs by ticket"
+  stays on the bar. "One row per PR in the Review queue" (the side column: untouched, hidden only while the chat is open, round 12). "My PRs groups PRs by ticket"
   (parts 1 to 4): this changes its card.

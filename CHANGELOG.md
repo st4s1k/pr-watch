@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.239.8 · 2026-10-22
 
 ### Fixed a failing test of a question that names a draft
 - **Fixed** Nothing changes for you, only a test. `test_a_question_naming_a_draft_shows_its_text_in_a_fold_with_copy` failed since the card began to read the Jira comments too (`/api/tickets/comments`). It now checks only the draft reads.

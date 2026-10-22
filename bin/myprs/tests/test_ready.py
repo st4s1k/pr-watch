@@ -146,6 +146,14 @@ class TheSevenPoints(unittest.TestCase):
         self.assertEqual(alone({"staleMain": {"state": "red"}}, who=dict(WHO, rebase="PR Watch"))[1:],
                          ("Behind main · PR Watch", "PR Watch"))
 
+    def test_point5_open_question_not_ready(self):
+        """Questions for others (bin/tickets/questions.py): one of its ticket's that blocks keeps it from ready, owned
+        by who decides; your part is to copy it to them."""
+        self.assertEqual(alone({"questions": ["architect"]}),
+                         ("questions", "Waits for a decision · the architect", "the architect"))
+        self.assertEqual(alone({"questions": ["architect", "product owner"]})[1],
+                         "2 wait for a decision · the architect, the product owner")
+
     def test_your_calls_are_yours(self):
         self.assertEqual(alone({"calls": 2}), ("calls", "2 need your call · you", "you"))
         self.assertEqual(alone({"calls": 1})[1], "1 needs your call · you")

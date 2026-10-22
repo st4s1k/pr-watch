@@ -88,6 +88,11 @@ def ticket_of(pr):
     return next(iter(ticketfacts.named("branch", pr.get("branch")) + ticketfacts.named("title", pr.get("title"))), None)
 
 
+def deciders(state_dir, key):
+    """Who decides each question for others that blocks the PR's ticket (My PRs' Ready point 5); none with no ticket."""
+    return [one["role"] for one in tickets.blocking_questions(state_dir, key)] if key else []
+
+
 def cards(config, repos, sessions, past):
     """The My PRs page: your open PRs in the watched repos (read with the others, no GitHub call of its own), each
     with its private review (bin/selfreview.py: findings, fixed, marks), whether that review is of its head and of
@@ -160,7 +165,9 @@ def cards(config, repos, sessions, past):
                               rebase=rebase.result_card(rebased.get(pr["number"]), pr["head"]),
                               follows=follows(stack, pr["number"], rebased),
                               thread=thread, ready=myprs.ready(
-                                  dict(facts, current=current, callIds=[one["id"] for one in calls]), record, repo.get("branch"), stack, who),
+                                  dict(facts, current=current, callIds=[one["id"] for one in calls],
+                                       questions=deciders(config["state_dir"], ticket_of(pr))),
+                                  record, repo.get("branch"), stack, who),
                               settle=pushfixes.top(debates, push, open_on_card(facts, handed_now, conflict)), fixPush=push,
                               calls=calls, merge=automerge.line(config, merges, repo["name"], facts, repo.get("branch")),
                               autoFix=myprs.auto_fix_switch(config, repo["name"], pr["number"]),

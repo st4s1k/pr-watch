@@ -71,6 +71,8 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
     "left": (lambda record, said, pr: f"It stopped before the push: {said['stopped']}.{KEPT}", "Yours to decide."),
     "dialog": (lambda record, said, pr: "It asks you in its window: pick an answer.", "Yours to answer."),
     "asks": (asks, "Yours to answer."),
+    "decision": (lambda record, said, pr: f"It waits for a decision of the {said['decisions'][0]['role']}: copy the "
+                 "question from Questions for others, at the top of My tickets.", "Yours to ask them."),
     "answer held": (lambda record, said, pr: f"Your answer {HELD}", "Yours to approve."),
     "build held": (lambda record, said, pr: f"Build it {HELD}", "Yours to approve."),
     "prompt": (lambda record, said, pr: f"It {HELD}", "Yours to approve."),

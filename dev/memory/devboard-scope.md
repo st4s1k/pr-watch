@@ -24,3 +24,5 @@ own work or the maintainer's own work stays out. Built as boardstate.related() (
 Only one board: the /devboard pane. 2026-10-06 the maintainer chose to keep the pane over a fullscreen web page,
 because two boards means drawing every change twice. Don't offer a web dev board again; for more room, the pane in its
 own terminal window, fullscreen layout, dock dragged wide.
+
+Recorded in DECISIONS.md (2026-10-22).

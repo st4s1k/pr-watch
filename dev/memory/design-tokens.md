@@ -10,3 +10,5 @@ The maintainer, 2026-10-22: "I like shared tokens and variables in design, easy 
 **Why:** cards that set their own sizes and greys drift apart; one shared set changes everywhere at once.
 
 **How to apply:** in PR Watch's dashboard and the dev board, sizes, colours and spacing come from shared tokens (CSS variables per theme; one type scale: title, body, small); a component never sets its own font size or grey. Mockups and queued items name the tokens they use or add. Propose a guard test that fails on a raw size or colour outside the tokens. Related: [[look-direction]], [[calm-cards]], [[clean-code-owner]].
+
+Recorded in DECISIONS.md (2026-10-22).

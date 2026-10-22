@@ -38,3 +38,5 @@ cloud build worked: one session, one commit per item. Ask the maintainer for the
 2026-10-17 ~14:00: $2 left after queue-next1 (1 S, ~$2). No more cloud builds: the rest would bill the plan.
 2026-10-17 ~14:30: the credit line is gone from settings: all $250 used. Cloud sessions now bill the plan's usage.
 2026-10-17: the credit was a one-time promotion (no monthly renewal). The maintainer: not paying for extra usage, but keep the cloud code ("maybe someone will be willing to spend cloud credits, we would have controls for that in devboard"). All runners' cloud switches set off (tools was on). **How to apply:** no cloud builds, every switch off, unless the maintainer turns one on.
+
+Recorded in DECISIONS.md (2026-10-22).

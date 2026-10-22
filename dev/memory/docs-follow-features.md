@@ -14,3 +14,5 @@ change, made by the README-pictures tooling. The tools queue holds "Once a day a
 
 **How to apply:** when writing a queue item with a visible change, add its docs page and pictures to Expected; same
 for the dev board (its README, preview.txt) and plugins. Related: [[tour-follows-features]], [[settle-before-queue]].
+
+Recorded in DECISIONS.md (2026-10-22).

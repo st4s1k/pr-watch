@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Your scroll stays yours, part 2: the page holds still
+
+- **Changed** A card above what you read that is added, grows or moves to another band no longer moves the page. The ticking times do not either. At the very top, news still arrives as before.
+- **Changed** An update waits until you stop scrolling or typing, then reloads and puts you back: the scroll and the cards you opened.
+
 ## v1.235.2 · 2026-10-22
 
 ### Fixed a failing test of the model boxes' open lists

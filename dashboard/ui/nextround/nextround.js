@@ -122,6 +122,7 @@ const nextRound = (() => {
     }
     if (!moved) return;
     moved = false;
+    scrollHold.moved();
     if (card) { card.scrollIntoView({block: "center"}); (card.querySelector("[data-roundnext]") || card).focus({preventScroll: true}); }
     else if (back) { back.scrollIntoView({block: "center"}); back.focus({preventScroll: true}); }
   }

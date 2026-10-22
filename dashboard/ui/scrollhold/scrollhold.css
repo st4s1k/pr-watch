@@ -1,0 +1,6 @@
+@layer components {
+  /* One hold in every engine: Chrome's own scroll anchoring would correct a second time; the app's WebKit has none */
+  html { overflow-anchor: none; }
+  /* a time changing its text keeps its width, so its line does not wrap again */
+  [data-at], .age { font-variant-numeric: tabular-nums; }
+}

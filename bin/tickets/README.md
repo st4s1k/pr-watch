@@ -411,4 +411,6 @@ content:
 - **Acceptance**: each criterion of `plan.md`, with "· test written" or "· done"; "No plan yet." before it.
 - The buttons: Open terminal while its session runs, on the Mac only (the page's terminal on its window,
   `dashboard/termsession.py`); Open in Jira; Stop while it starts or runs. Stop ends the session and keeps its
-  branch, worktree and plan (`stop.py`); the row then has Resume. On a phone the card also holds Build it.
+  branch, worktree and plan (`stop.py`); the row then has Resume.
+  A running ticket's card is on My PRs, where Open terminal and Stop are too; Build it is on the plan's
+  message in its chat, on a phone too.

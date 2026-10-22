@@ -3,8 +3,9 @@ it, bin/ticketfacts.py says what is on each ticket), against a stand-in Jira on 
 127.0.0.1, its own port, nothing leaves the Mac). The tab after My PRs, across both columns; its part is not in the
 page until the tab opens; the rows under their sprint's heading, then a fold per future and past sprint and the
 backlog, closed, one opened staying open as the tab draws again; your PR that names a key says so with a
-link to its card; the flow at the top turns Plan and Build; a phone keeps key, title and what happens now; no
-login asks you to connect Jira; Jira down keeps the last read, greyed. And what is on each ticket from the dashboard's side, alone. Skipped without Google Chrome."""
+link to its card; the header holds New ticket; the flow at the top turns Plan and Build; a running ticket's card is on
+My PRs (its row here has only a link to it); a phone keeps key, title and what happens now; no login asks you to
+connect Jira; Jira down keeps the last read, greyed. And what is on each ticket from the dashboard's side, alone. Skipped without Google Chrome."""
 import http.server
 import json
 import os
@@ -107,7 +108,8 @@ class MyTickets(unittest.TestCase):
 
     def test_rows_under_their_sprint_your_pr_first_the_others_folded(self):
         page = self.page(self.url + "#my-tickets")
-        self.assertEqual(page.js("document.querySelector('.band.tickets > h2').textContent"), "My tickets 4")
+        self.assertEqual(page.js("document.querySelector('.band.tickets > h2 .mtitle').textContent"), "My tickets 4")
+        self.assertEqual(page.js("document.querySelector('.band.tickets > h2 button').textContent"), "New ticket")
         self.assertRegex(page.js("document.querySelector('.band.tickets > .bandnote').textContent"), r"^from Jira at \d\d:\d\d$")
         self.assertEqual(page.js("[...document.querySelectorAll('.tgroup')].map(g => [g.tagName, g.textContent])"),
                          [["DIV", f"Sprint 42 · ends {clock.day(END)} · 2"], ["DIV", "Started, outside this sprint · 1"],
@@ -264,25 +266,34 @@ class MyTickets(unittest.TestCase):
                          "- [planned] A second export that day gets a number\n")
         return window
 
+    def on_my_prs(self, page, key="API-8"):
+        """The ticket's card on My PRs (a running ticket's controls are there); the page opened My tickets first:
+        the groups read the tab's kept read. Returns the card's selector."""
+        page.js("location.hash = '#my-prs/ticket/" + key + "'; 0")
+        page.wait("tab === ':mine' && !!document.querySelector('#ticket-" + key + ".tgcard [data-tgstop]')")
+        return "#ticket-" + key
+
     def test_a_press_on_a_ticket_that_changed_says_reload(self):
         """Step 2 of the ticket state machine: a click carries the version of the ticket's states the page showed;
-        a ticket that moved since is refused with "This ticket changed: reload" and its session runs on."""
+        a ticket that moved since is refused with "This ticket changed: reload", a toast on its My PRs card, which keeps
+        its Stop; the session runs on."""
         window = self.held("plan")
         page = self.page(self.url + "#my-tickets")
-        page.click('.tkrow[data-key="API-8"] .otitle')
-        page.wait("!!document.querySelector('.tkcard[data-key=\"API-8\"]')")
+        g = self.on_my_prs(page)
         files.write_json(os.path.join(self.box.state, "tickets", "states.json"),
                          {"step": {"API-8": {"state": "plan", "version": 7, "at": "2026-10-20T10:00:00Z"}}})
         self.addCleanup(os.remove, os.path.join(self.box.state, "tickets", "states.json"))
-        state = "(document.querySelector('.tkrow[data-key=\"API-8\"] .tkown') || {}).textContent"
-        page.click(".tkcard button.danger")
-        page.wait(f"({state} || '').trim() === 'You: This ticket changed: reload'")
+        page.click(g + " [data-tgstop]")
+        page.wait("document.querySelector('#toast').className.includes('bad')")
+        self.assertEqual(page.js("document.querySelector('#toastText').textContent"), "This ticket changed: reload")
+        page.wait("!!document.querySelector('" + g + " [data-tgstop]') && !document.querySelector('" + g + " [data-tgstop]').disabled")
         self.assertEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
                          "its session still runs")
 
     def test_a_click_on_a_row_pr_watchs_session_holds_opens_its_card_and_stop_ends_its_session(self):
-        """Item: "Start on a ticket", part 6. The card: the question and your answer box, the steps, the repo, the
-        criteria, Open terminal, Open in Jira and Stop; Stop ends the session and the row has Resume."""
+        """Item: "Start on a ticket", part 6, and "My PRs groups PRs by ticket", part 4. A running ticket's card here
+        is short: a link to My PRs, the flow, Open in Jira. Its question, steps, repo, criteria, Open terminal and
+        Stop are on its My PRs card; Stop ends the session and the row has Resume back on My tickets."""
         window = self.held("plan", "Voided only, or Cancelled too?")
         page = self.page(self.url + "#my-tickets")
         self.assertEqual(page.js("document.querySelectorAll('.tkcard').length"), 0, "closed at first")
@@ -291,43 +302,35 @@ class MyTickets(unittest.TestCase):
         card = "document.querySelector('.tkcard')"
         self.assertEqual(page.js(f"[{card}.previousElementSibling.dataset.key, {card}.previousElementSibling.className,"
                                  f" document.querySelector('.tkrow[data-key=\"API-8\"] .tkown').textContent.trim(),"
-                                 f" [...{card}.querySelectorAll('.tpart > b')].map(b => b.textContent),"
-                                 f" {card}.querySelector('.tq').textContent, {card}.querySelector('.abox textarea').placeholder,"
-                                 f" [...{card}.querySelectorAll('.tsteps > span')].map(s => [s.textContent, s.className]),"
-                                 f" [...{card}.querySelectorAll('.tac > div')].map(d => d.textContent),"
+                                 f" {card}.querySelector('.tkonprs').getAttribute('href'), {card}.querySelector('.tkonprs').textContent,"
+                                 f" {card}.querySelectorAll('.tq, .abox, .danger, .tsteps').length,"
                                  f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
                                  ".map(b => b.textContent)]"),
                          ["API-8", "tkrow open", "You: answer its question before it plans the build.",
-                          ["Question", "Steps", "Repo", "Acceptance", "Flow"], "Voided only, or Cancelled too?", "Your answer",
-                          [["Read ✓", "done"], ["Plan", "now you"], ["Build", ""], ["Test", ""], ["PR", ""]],
-                          ["1. The export is named by its date · done", "2. A second export that day gets a number"],
-                          ["Stop", "Open terminal", "Open in Jira"]])
-        slot = f"(b => [b.textContent, b.getBoundingClientRect().left, b.getBoundingClientRect().width])({card}.querySelector('.tbtns button'))"
-        stop = page.js(slot)
-        self.assertEqual(page.js(f"{card}.querySelector('.tpart:nth-of-type(3) > div').textContent.trim()"),
-                         "api · the parent's PRs")
+                          "#my-prs/ticket/API-8", "On My PRs ›", 0, ["Open in Jira"]])
+        g = self.on_my_prs(page)
+        self.assertEqual(page.js(f"[document.querySelector('{g} .tgsay').textContent.trim(), document.querySelector('{g} .tgmeta b').textContent,"
+                                 f" [...document.querySelectorAll('{g} .tgrow')].filter(r => r.querySelector(':scope > b').textContent === 'Plan')"
+                                 f".map(r => [...r.querySelectorAll(':scope > div > div')].map(d => d.textContent)),"
+                                 f" [...document.querySelectorAll('{g} .tgrail li')].map(li => [li.firstChild.nextSibling.textContent, li.className]),"
+                                 f" [...document.querySelectorAll('{g} .tgbot > *')].map(b => b.textContent)]"),
+                         ["You: answer its question before it plans the build.", "api",
+                          [["1. The export is named by its date · done", "2. A second export that day gets a number"]],
+                          [["Read", "done"], ["Plan", "now you"], ["Build", ""], ["Test", ""], ["PR", ""]],
+                          ["Open terminal", "Open in Jira", "Stop"]])
+        page.click(g + " [data-tgstop]")
+        page.wait(f"!document.querySelector('{g}.tgcard')")
+        self.assertNotEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
+                            "its window closed")
+        page.js("location.hash = '#my-tickets'; 0")
         state = "(document.querySelector('.tkrow[data-key=\"API-8\"] .tkown') || {}).textContent"
-        page.js("(t => { t.value = '  Both: Voided and Cancelled '; t.closest('.abox').querySelector('button').click(); })"
-                "(document.querySelector('.tkcard .abox textarea'))")   # Send: no process of its session runs here
-        page.wait(f"({state} || '').trim().startsWith('You: Its session did not get your answer')")
-        why = ("Its session did not get your answer: its session is gone: no process of it runs. PR Watch marks it ended "
-               "at its next check: then press Resume on its row and send your answer again")
-        self.assertEqual(page.js(f"{state}.trim()"), "You: " + why, "the messenger's why, on the row")
-        page.wait(f"!!{card}.querySelector('.abox textarea')")
-        self.assertEqual(page.js(f"[{card}.querySelector('.abox textarea').value, {card}.querySelector('.abwhy').textContent,"
-                                 f" {card}.querySelector('.tq').textContent]"),
-                         ["Both: Voided and Cancelled", why, "Voided only, or Cancelled too?"],
-                         "the question stays, its box back with your text and the reason under it")
-        page.click(".tkcard button.danger")
         page.wait(f"({state} || '').trim() === 'You: you stopped it. Resume goes on from its plan.'")
+        page.click('.tkrow[data-key="API-8"] .otitle')    # the tab drew anew: closed
+        page.wait("!!document.querySelector('.tkcard[data-key=\"API-8\"]')")
         self.assertEqual(page.js(f"[document.querySelector('.tkrow[data-key=\"API-8\"] .tkact button').textContent,"
                                  f" [...{card}.querySelectorAll('.tbtns button')].filter(b => getComputedStyle(b).display !== 'none')"
                                  f".map(b => b.textContent), {card}.querySelectorAll('.tsay').length]"),
                          ["Resume", ["Resume", "Open in Jira"], 0], "the card says no sentence: the row's owner line does")
-        resume = page.js(slot)
-        self.assertEqual(resume, ["Resume", stop[1], stop[2]], "Resume sits where Stop was, as wide")
-        self.assertNotEqual(self.box.run(["tmux", "-L", "pr-watch", "has-session", "-t", "=" + window]).returncode, 0,
-                            "its window closed")
         enter = "(r => { r.focus(); r.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true})); })" \
                 "(document.querySelector('.tkrow[data-key=\"API-8\"]'))"
         page.js(enter)
@@ -404,7 +407,7 @@ class MyTickets(unittest.TestCase):
                                page.colour("--red")], "the box back with your text, the reason under it in red")
         self.assertEqual(page.errors(), [])
 
-    def test_a_phones_card_holds_build_it_the_row_has_no_room_for(self):
+    def test_a_phone_reaches_a_running_ticket_s_card_on_my_prs(self):
         self.held("planned")
         page = self.page(self.url + "#my-tickets", width=390)
         shown = "(el => !!el && getComputedStyle(el).display !== 'none')"
@@ -413,7 +416,13 @@ class MyTickets(unittest.TestCase):
         page.wait("!!document.querySelector('.tkcard')")
         self.assertEqual(page.js("[...document.querySelectorAll('.tkcard .tbtns button')]"
                                  ".filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent)"),
-                         ["Stop", "Build it", "Open terminal", "Open in Jira"])
+                         ["Open in Jira"])
+        self.assertEqual(page.js("document.querySelector('.tkcard .tkonprs').getAttribute('href')"), "#my-prs/ticket/API-8")
+        g = self.on_my_prs(page)
+        self.assertEqual(page.js(f"[...document.querySelectorAll('{g} .tgbot > *')].map(b => b.textContent)"),
+                         ["Open terminal", "Open in Jira", "Stop"])   # 127.0.0.1 counts as the Mac
+        self.assertEqual(page.js(f"!!document.querySelector('{g} .tgchat[data-chat=\"API-8\"]')"), True,
+                         "its chat is on the card: Build it comes on the plan's message there")
         self.assertEqual(page.js("document.documentElement.scrollWidth - document.documentElement.clientWidth"), 0)
 
     def test_a_phone_keeps_caret_key_title_and_the_owner_line(self):

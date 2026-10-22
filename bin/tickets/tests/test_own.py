@@ -245,6 +245,20 @@ class Words(unittest.TestCase):
         files.write_json(finish.path(state), {})
         self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "Building \u00b7 opening the PR", "no PR yet")
 
+    def test_a_delivered_story_row_says_its_prs_merged(self):
+        """Bug (2026-10-22): a story whose #109 to #111 merged kept a card on My PRs with "No PR yet"."""
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        subtasks = ["ABC-11", "ABC-12", "ABC-13"]
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-1", subtasks=subtasks, state="ended",
+                                                            delivered=True, error="its PRs #1, #2, #3 merged")})
+        files.write_json(finish.path(state), {key: {"story": "ABC-1", "merged": {"number": at + 1}}
+                                              for at, key in enumerate(subtasks)})
+        got = own.lines(state, {})["ABC-1"]
+        self.assertEqual((got["kind"], got["text"], got.get("button")), ("waits", "3 PRs merged", None))
+        files.write_json(finish.path(state), {"ABC-11": {"story": "ABC-1", "merged": {"number": 1}}})
+        self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "1 PR merged")
+
 
 def row(key, category="new", status="To Do"):
     return {"key": key, "title": key, "url": "u", "status": status, "category": category, "type": "Story",

@@ -52,7 +52,7 @@ def shown(state_dir, command, key, words, show):
     elif (command, words) == ("step", "build"):
         show(state_dir, key, "status", "Building: the plan is approved.", who="app")
     elif (command, words) == ("step", tickets.PUSH):
-        show(state_dir, key, "pr-ready", "Its draft PR is open.")
+        show(state_dir, key, "pr-ready", "It opens its PR.")
 
 
 def run(state_dir, args, at, acts=None, show=ticketchatmirror.show):

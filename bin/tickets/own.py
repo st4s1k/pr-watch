@@ -52,7 +52,7 @@ def running(record: dict, said: dict, pr: dict | None) -> dict:
 
 def opened(record: dict, said: dict, pr: dict) -> dict:
     """Its PR, a link to its card on My PRs."""
-    shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft", True) else \
+    shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft") is True else \
         f"PR #{pr['number']}{ON_PRS}"
     untested = " · tests not run here" if (said.get("plan") or {}).get("untested") else ""
     return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
@@ -125,7 +125,9 @@ def line(record: dict, said: dict, pr: dict | None, stand: dict | None = None) -
     """{kind, tone, text, title (a hover) or href (a link), button ({label, act, primary}) or none}: the row's words
     while PR Watch's session holds the ticket. record: starts.py's; said: work.record(); pr: your PR that names the
     key ({repo, number, draft}) or None; stand: prstand.line() of a story at step "pr", which replaces "opening the
-    PR" once a PR exists."""
+    PR" once a PR exists, and is all a delivered story (mergedend.py) says."""
+    if record.get("delivered") and stand:                  # a story whose PRs all merged: just what stands, no button
+        return {"kind": "waits", "tone": TONES["waits"], "text": stand["text"], "title": record.get("error") or ""}
     found = words(record, said, pr)
     if stand and found["kind"] == "running" and said.get("step") == "pr":
         found = dict(found, **stand)
@@ -180,8 +182,11 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         if starts.holds(record, its_own):
             shown.update(waiting(record))
         words = drafts.shown(state_dir, card.card(record, said, pr))   # a draft a question names: its fold
-        stand = prstand.line(state_dir, story, list(record.get("subtasks") or []), found, wait) \
-            if record["key"] == story and said.get("step") == "pr" else None
+        own_subtasks = list(record.get("subtasks") or [])
+        if record["key"] == story:                        # the card's count of merged PRs (ticketgroups.js)
+            words = dict(words, merged=prstand.counts(state_dir, story, own_subtasks, found)[1])
+        stand = prstand.line(state_dir, story, own_subtasks, found, wait) \
+            if record["key"] == story and (said.get("step") == "pr" or record.get("delivered")) else None
         mine = dict(line(record, said, pr, stand), card=words,
                     **({"live": found_live} if record.get("state") == "started"
                        and (found_live := live(state_dir, record)) else {}))

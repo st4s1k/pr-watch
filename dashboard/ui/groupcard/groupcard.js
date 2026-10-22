@@ -14,13 +14,20 @@ const groupCard = (() => {
   const row = (name, inner, cls = "") => `<div class="tgrow${cls}"><b>${name}</b><div>${inner}</div></div>`;
   const criteria = n => `${n} ${n === 1 ? "criterion" : "criteria"}`;
 
-  // the plan's criteria: listed when no PR is under them, else folded under "N criteria, M met"
-  function plan(c, key, withPrs) {
+  // the plan's criteria: listed when no PR is under them, else folded under "N criteria, M met"; the PRs' reviews' partly
+  // and missed verdicts are not met: "12 criteria, 11 met \u00b7 1 partly"
+  function plan(c, key, xs) {
     const list = c.criteria || [];
     if (!list.length) return c.empty ? row("Plan", `<span class="tgdim">${esc(c.empty)}</span>`) : "";
     const lines = list.map((one, n) => `<div>${n + 1}. ${esc(one.text)}${one.status ? ` <span class="tgdim">· ${esc(one.status)}</span>` : ""}</div>`).join("");
-    const met = list.filter(one => one.status === "done").length;
-    return row("Plan", withPrs ? foldUi.hidden(`${criteria(list.length)}, ${met} met`, lines, `plan:${key}`) : lines);
+    const worst = new Map();                            // each criterion once, whatever PR reviewed it: missed over partly
+    for (const x of xs) for (const a of (x.pr.review || {}).acs || []) {
+      if ((a.verdict === "partly" || a.verdict === "missed") && worst.get(a.ac) !== "missed") worst.set(a.ac, a.verdict);
+    }
+    const gaps = verdict => [...worst.values()].filter(v => v === verdict).length;
+    const partly = gaps("partly"), missed = gaps("missed"), done = list.filter(one => one.status === "done").length;
+    const met = `${criteria(list.length)}, ${Math.max(0, done - partly - missed)} met${partly ? ` \u00b7 ${partly} partly` : ""}${missed ? ` \u00b7 ${missed} missed` : ""}`;
+    return row("Plan", xs.length ? foldUi.hidden(met, lines, `plan:${key}`) : lines);
   }
 
   const buttons = (c, key, url, local) => `<div class="tgbot">${local && c.term ? `<button class="small" data-term="${esc(key)}" data-ticket="${esc(key)}" data-title="${
@@ -37,7 +44,7 @@ const groupCard = (() => {
       c.word ? `<span class="tgword ${esc(c.tone || "")}">${esc(c.word)}</span>` : ""}</div><div class="tgmeta">${meta}</div>${p.say}</div>${rail(c.steps)}${
       c.dialog ? row("In its window", `${esc(c.dialog.text)} <span class="tgdim">Answer it in its window.</span>`) : ""}${
       g.xs.length ? row("PRs", `<div class="tgprs-in">${p.prs}</div>`, " tgprs") : ""}${row("Chat", `<div class="tgchat" data-chat="${esc(key)}" data-running="1"></div>`)}${
-      plan(c, key, g.xs.length > 0)}${buttons(c, key, info.url, p.local)}</section>`;
+      plan(c, key, g.xs)}${buttons(c, key, info.url, p.local)}</section>`;
   }
 
   const bind = (root, onStop) => root.querySelectorAll("[data-tgstop]").forEach(button => {

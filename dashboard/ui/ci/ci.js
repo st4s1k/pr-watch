@@ -5,7 +5,7 @@
 // name opening the check's Details on GitHub; a GitHub Actions one ends with Re-run (dashboard/checkrerun.py: its run's
 // failed jobs again, on the PR's head), then "re-running · started 01:20" until the check reports.
 // The card's colour follows: red while a required one fails (the review's word stays), amber for only others over a
-// calm green or grey; a required one nobody has is your move, its row amber "Your move · 1 failing check"
+// calm green or grey (a clean card's "Nothing open" gives way to "labeler failed" or "2 checks failing"); a required one nobody has is your move, its row amber "Your move · 1 failing check"
 // (ui/minemove/'s row()). The panel's row says "test failed" when nothing more urgent shows there. Under a check a failing-check
 // pass read (bin/checkpass.py): its verdict as a fold's line, what failed, why and the fix inside (a red check of
 // yours is yours to fix, whoever broke it: no "the choice is yours"), and Copy as prompt; nothing of it goes to
@@ -67,7 +67,9 @@ const ciUi = (() => {
     const red = failing(pr).find(c => c.required);
     if (red) return Object.assign({}, s, {colour: "red", needs: true, rank: Math.min(s.rank, 1),
       panel: s.needs || s.kind === "reviewing" ? "" : `${red.name} failed`});
-    return failing(pr).length && (s.colour === "green" || s.colour === "grey") ? Object.assign({}, s, {colour: "amber"}) : s;
+    const n = failing(pr).length;
+    if (!n || (s.colour !== "green" && s.colour !== "grey")) return s;
+    return Object.assign({}, s, {colour: "amber", word: s.kind === "clean" ? (n === 1 ? `${esc(first(pr).name)} failed` : `${n} checks failing`) : s.word});   // never "Nothing open" in amber
   }
 
   function draw(el, {pr, when}) {                       // a word's folds measured once the gallery shows it

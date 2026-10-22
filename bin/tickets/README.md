@@ -338,7 +338,8 @@ click folds it. Any other row opens the ticket in Jira. The card (`card.py`, dra
 `dashboard/ui/ticketcard/`):
 
 - The state sentence first, then whose move it is: "It asks you one question before it plans the build. Yours to
-  answer." (amber), "It runs the repo's tests. Its move." (blue).
+  answer." (amber), "It runs the repo's tests. Its move." (blue); "The delivery is done." has nobody's move. The
+  top-right word ("Waits for you", "PR Watch works") is said only while a message is yours or its session works.
 - **Question**: the question, the answer box and Send. Send tells the session your answer with its question through
   the messenger (`answer.py`), from the Mac or the phone; then "Your answer: …" stands in its place until the
   session's next step. Its message carries the answer's mark: a send that timed out is tried again, then typed

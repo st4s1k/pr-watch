@@ -8,7 +8,8 @@ Read, Plan, Build, Test, PR, done green, the current one amber when it waits for
 the Fully automatic switch Start's dialog set, with what off means (automode.py, autoswitch.py). Repo:
 the repo, why this one, and what else the ticket needs. Acceptance: each criterion of its plan.md with its status. And
 what its buttons may do: Open terminal and Stop while its session runs. Word: the card's one right-hand word on My PRs
-("Waits for you", "PR Watch works"); each step's words under its dot (step_words). The page adds Open in Jira, and
+("Waits for you" while a message is yours, "PR Watch works" only while its session works now; none when nobody's
+move is next or a PR's rows say whose it is); each step's words under its dot (step_words). The page adds Open in Jira, and
 the row's own button (Build it, Resume)."""
 from __future__ import annotations
 
@@ -23,6 +24,7 @@ AT = {None: 0, "read": 0, "plan": 1, "planned": 2, "build": 2, "test": 3, "pr": 
 YOURS, ITS = "you", "run"                              # whose move: the tone of the owner's words and the current step
 ITS_MOVE = "Its move."
 WORD = {YOURS: "Waits for you", ITS: "PR Watch works"}   # the head's word by tone, on My PRs
+WORKS = ("starting", "answered", "planning", "building", "finishing")   # situation.py's names where its session works
 NOW_WORD = {YOURS: "yours", ITS: "working"}              # under the current step
 KEPT = " Its branch, worktree and plan stay."
 HELD = "waits for your approval in its session."         # a message of yours Claude Code holds
@@ -58,11 +60,11 @@ def building(record: dict, said: dict, pr: dict | None) -> str:
 
 
 def opened(record: dict, said: dict, pr: dict) -> str:
-    return f"Its draft PR #{pr['number']} is open: the private review runs on My PRs." if pr.get("draft", True) \
+    return f"Its draft PR #{pr['number']} is open: the private review runs on My PRs." if pr.get("draft") is True \
         else f"PR #{pr['number']} is open, on My PRs."
 
 
-SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose move: yours in words, "" for its own)
+SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose move: yours in words, "" for its own, None for nobody's)
     "starting": (lambda record, said, pr: f"PR Watch starts its session in {record.get('repo') or 'the repo'}.", ""),
     "failed": (lambda record, said, pr: f"It could not start: {why(record, 'it broke')}.", "Yours to start again."),
     "ended": (ended, "Yours to resume."),
@@ -79,7 +81,7 @@ SAY = {   # situation.py's names: (the sentence (record, said, pr) -> str, whose
                  "It reads the ticket and writes the plan.", ""),
     "building": (building, ""),
     "pr": (opened, ""),
-    "done": (lambda record, said, pr: "The delivery is done.", ""),
+    "done": (lambda record, said, pr: "The delivery is done.", None),
     "finishing": (lambda record, said, pr: f"PR #{said['merged']} merged: its session finishes the delivery in Jira.",
                   ""),
 }
@@ -90,10 +92,12 @@ BUILDS = (lambda record, said, pr: f"Its plan is ready: {plans.criteria(len(crit
 
 
 def sentence(record: dict, said: dict, pr: dict | None) -> dict:
-    """{"say", "owner", "tone"}: where it is (situation.py) and whose move it is."""
-    name = situation.of(record, said, pr)
+    """{"say", "owner", "tone", "name"}: where it is (situation.py) and whose move it is ("" owner and tone when it is
+    nobody's)."""
+    name = "done" if record.get("delivered") else situation.of(record, said, pr)   # mergedend.py: its PRs merged
     say, owner = BUILDS if name == "plan ready" and record.get("buildWait") else SAY[name]
-    return {"say": say(record, said, pr), "owner": owner or ITS_MOVE, "tone": YOURS if owner else ITS}
+    nobody = {"owner": "", "tone": ""} if owner is None else {"owner": owner or ITS_MOVE, "tone": YOURS if owner else ITS}
+    return {"say": say(record, said, pr), **nobody, "name": name}
 
 
 def steps(said: dict, pr: dict | None, tone: str) -> list:
@@ -145,13 +149,18 @@ def card(record: dict, said: dict, pr: dict | None) -> dict:
     """The card's words. record: starts.py's; said: work.record() or storywork.said(); pr: your PR that names the
     key or None."""
     plan, listed, told = said.get("plan") or {}, criteria(said), sentence(record, said, pr)
+    name = told.pop("name")
+    finished = name in ("done", "finishing")                 # a story's Plan is then every subtask's, never "none yet"
+    if finished and said.get("every"):
+        listed = said["every"]
     runs = record.get("state") == "started"              # its session hears an answer, and has a window
+    word = WORD[YOURS] if told["tone"] == YOURS else WORD[ITS] if name in WORKS else ""
     return {**told, "questions": questions(said, record.get("key")) if runs else [],
             "dialog": record.get("dialog") if runs else None,   # dialog.current(): its question, each choice
-            "word": WORD[told["tone"]], "steps": step_words(steps(said, pr, told["tone"]), listed),
+            "word": word, "steps": step_words(steps(said, pr, told["tone"]), listed),
             "untested": f"Tests not run here: {plan['untested']}" if plan.get("untested") else "",
             "repo": repo(record, plan), "prs": {"full": record.get("full") is True, "line": PRS_LINE},
             "criteria": [{"text": one["text"], "status": "" if one["status"] == "planned" else one["status"]}
                          for one in listed],
-            "empty": "" if listed else NO_PLAN if said.get("step") in situation.PLANNING else NO_CRITERIA,
+            "empty": "" if listed or finished else NO_PLAN if said.get("step") in situation.PLANNING else NO_CRITERIA,
             "term": runs, "stop": record.get("state") in starts.RUNNING}

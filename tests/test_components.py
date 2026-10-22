@@ -1578,10 +1578,10 @@ class Components(ReadOnly):
         self.assertEqual(page.js(f"setMine({json.dumps(red)}, {{review: null, current: false}}),"
                                  " document.querySelector('.band.mine > .bandnote').firstChild.textContent"),
                          "1 need you", "never also not reviewed")
-        self.assertEqual(page.js(f"setMine({json.dumps(amber)}), {card}"), ["s-amber", "Nothing found", []], "amber, folded")
+        self.assertEqual(page.js(f"setMine({json.dumps(amber)}), {card}"), ["s-amber", "labeler failed", []], "amber, folded, never \"Nothing found\" beside a failing check")
         key = "state.myPrs[0].repo + '#' + state.myPrs[0].number"
-        self.assertEqual(page.js(f"mineFold[{key}] = {{kind: 'clean Nothing found', open: true}}, setMine({json.dumps(amber)}), {card}"),
-                         ["s-amber open", "Nothing found", [["cifail amber", f"labeler failed · {at2}", None]]])
+        self.assertEqual(page.js(f"mineFold[{key}] = {{kind: 'clean labeler failed', open: true}}, setMine({json.dumps(amber)}), {card}"),
+                         ["s-amber open", "labeler failed", [["cifail amber", f"labeler failed · {at2}", None]]])
         page.js(f"delete mineFold[{key}], 0")
         self.assertEqual(page.js(f"setMine({json.dumps({'state': 'green', 'running': 0, 'failing': [], 'redAt': None})}), {card}"),
                          ["s-green", "Nothing found", []], "green again: no line")
@@ -4727,6 +4727,9 @@ class Components(ReadOnly):
         self.assertEqual(state("a session without a PR", "getComputedStyle(f.querySelector('.tgown.you')).color"),
                          page.js("(e => { const x = document.createElement('i'); x.style.color = 'color-mix(in srgb, var(--amber) 62%, var(--text))';"
                                  " document.body.append(x); const c = getComputedStyle(x).color; x.remove(); return c; })()"))
+        self.assertEqual(state("a story card with a PR that waits for you", "[f.querySelector('.tgown').textContent, f.querySelector('.tgown').className]"),
+                         ["Yours: 2 findings", "tgown you"], "a PR row that waits for you speaks for the card, amber")
+        self.assertEqual(state("a story with merged PRs", "f.querySelector('.tgcount').textContent"), "1 open \u00b7 2 merged")
         self.assertEqual(state("no ticket", "[...f.querySelectorAll('.tgroup')].map(g => g.id)"), ["ticket-API-7", "ticket-none"])
         self.assertEqual(state("no ticket", "f.querySelector('#ticket-none .tgsay')"), None, "no sentence: it has no ticket")
         self.assertEqual(state("a ticket card that asks you", "[f.querySelector('.tgcard .tgword').textContent, f.querySelector('.tgcard .tgcount').textContent, "
@@ -4737,6 +4740,46 @@ class Components(ReadOnly):
                                 "[...f.querySelectorAll('.tgrow > b')].map(e => e.textContent), f.querySelector('.unfold').textContent.trim(), "
                                 "[...f.querySelectorAll('.tgbot > *')].map(e => e.textContent)]"),
                          [2, 5, ["PRs", "Chat", "Plan"], "2 criteria, 1 met · Show", ["Open terminal", "Open in Jira", "Stop"]])
+
+    def test_a_clean_row_is_never_amber_with_nothing_open(self):
+        """Bug (2026-10-22): a row said amber "Nothing open" beside an open item. A failing check that is not required, or a
+        gap in Review, Comments or Criteria, takes the word: "labeler failed", "Not ready"."""
+        page = self.dashboard()
+        clean = "{number: 7, current: true, review: {reviewedAt: '2026-10-06T10:00:00Z', findings: [{id: 'f1', mark: 'done', severity: 'minor'}]}"
+        word = lambda extra: page.js(f"(s => [s.word, s.colour])(mineState(Object.assign({clean}}}, {extra})))")  # noqa: E731
+        self.assertEqual(word("{}"), ["Nothing open", "green"])
+        self.assertEqual(word("{ci: {state: 'amber', failing: [{name: 'labeler', required: false}]}}"), ["labeler failed", "amber"])
+        self.assertEqual(word("{ci: {state: 'amber', failing: [{name: 'a', required: false}, {name: 'b', required: false}]}}"),
+                         ["2 checks failing", "amber"])
+        gap = "{ready: {ready: false, approval: true, missing: [{point: 3, kind: 'criteria', say: 'AC 9 partly \u00b7 you', owner: 'you'}]}}"
+        self.assertEqual(word(gap), ["Not ready", "amber"])
+        stuck = "{thread: {owners: {c1: {kind: 'review stuck', since: new Date(Date.now() - 22 * 60000).toISOString()}}}}"
+        self.assertEqual(word(stuck), ["Stuck 22 min", "red"], "a session stuck over a calm card: its word, not \"Nothing open\"")
+        self.assertEqual(word("{ready: {ready: false, approval: true, missing: [{point: 6, kind: 'running', say: 'test running', owner: 'GitHub'}]}}"),
+                         ["Nothing open", "green"], "a check that runs is not a gap in the review")
+
+    def test_plan_met_takes_the_reviews_partly(self):
+        """Bug (2026-10-22): "Plan 12 criteria, 12 met" while the review said AC 9 was partly met."""
+        page = self.page("/gallery?only=ticketgroups", "document.querySelectorAll('.gstate').length > 0")
+        done = [{"text": f"Criterion {n}", "status": "done"} for n in range(1, 13)]
+        acs = lambda *verdicts: json.dumps([{"pr": {"ticket": "API-9", "number": 1, "review": {"acs": [{"ac": str(n), "verdict": v} for n, v in enumerate(verdicts, 1)]}},
+                                              "s": {"colour": "green"}}])  # noqa: E731
+        tickets = json.dumps({"API-9": {"running": True, "title": "T", "url": "#", "card": {"steps": [], "criteria": done, "prs": {}, "repo": {}}}})
+        fold = lambda shown: page.js(f"(d => (d.innerHTML = ticketGroups.html({shown}, {tickets}, () => '', false), d.querySelector('.unfold').textContent.trim()))"  # noqa: E731
+                                     "(document.createElement('div'))")
+        self.assertEqual(fold(acs("met", "partly")), "12 criteria, 11 met \u00b7 1 partly \u00b7 Show")
+        self.assertEqual(fold(acs("partly", "missed", "met")), "12 criteria, 10 met \u00b7 1 partly \u00b7 1 missed \u00b7 Show")
+        self.assertEqual(fold(acs("met")), "12 criteria, 12 met \u00b7 Show", "nothing partly: as before")
+        twice = json.dumps([{"pr": {"ticket": "API-9", "number": n, "review": {"acs": [{"ac": "9", "verdict": "partly"}]}}, "s": {"colour": "green"}} for n in (1, 2)])
+        self.assertEqual(fold(twice), "12 criteria, 11 met \u00b7 1 partly \u00b7 Show", "two PRs on one criterion count it once")
+
+    def test_a_wait_marks_row_line_is_one_short_line(self):
+        """Bug (2026-10-22): the row's line printed the five-line reason of a wait mark; the rest is behind the hover and the Waits part."""
+        page = self.dashboard()
+        what = "The ops PR committed in another session waits for the go to push.\nThe reviewer asks to merge it first, then this one, after the ops team has looked at the rollout plan."
+        mark = json.dumps({"who": "Lena", "what": what, "ticket": "API-3", "by": "you", "at": "2026-10-06T10:00:00Z", "link": ""})
+        got = page.js(f"(s => [s.line, s.title.startsWith({json.dumps(what)}), s.word])(waitMark.over({{wait: {{mark: {mark}}}}}, {{}}))")
+        self.assertEqual(got, ["The ops PR committed in another session waits for the go to\u2026", True, "Waits for Lena"])
 
     def test_the_ticket_chat_shows_its_three_states_in_the_gallery(self):
         """The Ticket chat in a ticket's group (ui/ticketchat/): the closed row with what waits for you in amber; an open chat

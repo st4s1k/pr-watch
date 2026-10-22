@@ -29,13 +29,14 @@ def keys(state_dir: str, story: str, record: dict) -> list:
 
 def said(state_dir: str, story: str, record: dict) -> dict:
     """work.record() of the ticket with the newest step among keys() (the one it works on when none is newer), with
-    "on": its key, and "told": [{"key", the TOLD names}] of each ticket that asks or has your answer, in keys()'
-    order."""
+    "on": its key, "told": [{"key", the TOLD names}] of each ticket that asks or has your answer, in keys()' order,
+    and "every": the criteria of each ticket's plan in that order, the story's first (a finished story's Plan)."""
     records = {key: work.record(state_dir, key) for key in keys(state_dir, story, record)}
     newest = max(records, key=lambda key: records[key].get("stepAt") or "")   # a tie: the first, its own
     told = [{"key": key, **{name: one[name] for name in TOLD if one.get(name)}}
             for key, one in records.items() if one.get("question") or one.get("answer")]
-    return dict(records[newest], on=newest, told=told)
+    every = [one for record_ in records.values() for one in (record_.get("plan") or {}).get("criteria") or []]
+    return dict(records[newest], on=newest, told=told, every=every)
 
 
 def asking(said: dict, key: str | None) -> list:

@@ -6,6 +6,15 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### `pr-watch-ctl.sh` from a checkout shows what really runs
+
+- **Fixed** `bin/pr-watch-ctl.sh status` run from a checkout no longer says "Watcher: stopped" while the app's
+  watcher runs. It now reads the config of the loaded watcher that writes the same state folder, so "Auto-merge" and
+  the other switches say what is on. The line names where the watcher runs: "Watcher: running (…) · from <app>".
+  With no watcher loaded, it still says "stopped" and reads the checkout's own `config.json`. `PR_WATCH_CONFIG` still wins.
+
 ## v1.239.4 · 2026-10-22
 
 ### A My PRs card whose fix session is at work opens again, and the tour shows My tickets' new parts

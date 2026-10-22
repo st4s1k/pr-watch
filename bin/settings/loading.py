@@ -13,6 +13,7 @@ from typing import Any, Dict, Optional, Tuple, Union
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from core.log import one_line  # noqa: E402
+from core.watcherjob import loaded_job_writing  # noqa: E402
 from core.installed import APP, APP_SUPPORT, REPO_DIR  # noqa: E402
 from settings.defaults import AUTO_DEFAULTS, DEFAULTS  # noqa: E402
 from settings.hours import hhmm, hours_of, hours_on  # noqa: E402
@@ -24,9 +25,35 @@ SETUP_HINT = ("open PR Watch: its setup page writes it" if APP else
 
 
 def config_path() -> str:
-    """The config file this copy reads (also before it exists)."""
+    """The config file this copy reads (also before it exists): $PR_WATCH_CONFIG; else, for a checkout with no
+    watcher of its own, the config of the loaded watcher that writes the state folder its own config names (so
+    status and switches say what runs); else its default."""
+    named = os.environ.get("PR_WATCH_CONFIG")
+    if named:
+        return os.path.expanduser(named)
     default = os.path.join(APP_SUPPORT if APP else REPO_DIR, "config.json")
-    return os.path.expanduser(os.environ.get("PR_WATCH_CONFIG") or default)
+    return watching_config(default) or default
+
+
+_watching: Dict[str, Optional[str]] = {}
+
+
+def watching_config(own: str) -> Optional[str]:
+    """The config of the loaded watcher that writes the state folder of the config at `own`, when that copy has no
+    watcher of its own; None for the app, or no such watcher. Asked once per process."""
+    if APP:
+        return None
+    if own not in _watching:
+        found = None
+        try:
+            with open(own) as source:
+                raw = json.load(source)
+            job = loaded_job_writing(raw.get("state_dir") or DEFAULTS["state_dir"], raw.get("label") or DEFAULTS["label"])
+            found = os.path.expanduser(job["config"]) if job else None
+        except (OSError, ValueError, AttributeError):
+            pass
+        _watching[own] = found
+    return _watching[own]
 
 
 def read_raw() -> Any:

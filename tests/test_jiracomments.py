@@ -1,5 +1,5 @@
 """The "Jira comments" part of a story's opened card on My tickets (ui/jiracomments/, in a ticket's card:
-ui/ticketcard/), in headless Chrome on the gallery's page: after Acceptance, closed at first, its title "Jira comments ·
+ui/ticketcard/), in headless Chrome on the gallery's page: after Flow, closed at first, its title "Jira comments ·
 N"; open, a row per comment (time, key, edit time, first line) newest first, each with ↗ to the comment in a new tab;
 none says so; a failed read says why; past 12 rows it scrolls and still shows every row; on a phone the time and key
 are one line and the text is under it. The server's side: bin/tickets/tests/test_jiracomments.py. Skipped without
@@ -55,13 +55,13 @@ class JiraComments(unittest.TestCase):
         page.wait(f"!!{PART}")
         return page
 
-    def test_the_part_is_closed_with_its_count_after_acceptance(self):
+    def test_the_part_is_closed_with_its_count_after_flow(self):
         page = self.card({"ok": True, "rows": ROWS})
         page.wait(f"{PART}.querySelector('summary').textContent === 'Jira comments · 2'")
         self.assertEqual(page.js(f"[{PART}.open, asked, [...{CARD}.children].slice(-3).map(el => el.className),"
-                                 f" {PART}.previousElementSibling.textContent.startsWith('Acceptance')]"),
+                                 f" {PART}.previousElementSibling.textContent.startsWith('Flow')]"),
                          [False, [["/api/tickets/comments", {"key": "ABC-1"}]], ["tpart", "tpart jcpart", "tbtns"], True],
-                         "closed, read for the card's key, between Acceptance and the buttons")
+                         "closed, read for the card's key, between Flow and the buttons")
         self.assertEqual(page.errors(), [])
 
     def test_rows_newest_first_with_an_edit_time_and_a_link_in_a_new_tab(self):

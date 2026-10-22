@@ -285,7 +285,7 @@ class Routes(Setup):
         table = api.routes(kit, lambda config: {}, self.acts)
         status, got = table["POST", api.START]({"key": "ABC-8"}, self.state)
         self.assertEqual((status, got["ok"], got["answer"]["groups"][0]["rows"][0]["now"]["text"]),
-                         (200, True, "Starting its session"))
+                         (200, True, "PR Watch starts its session in api."))
         status, got = table["POST", api.BUILD]({"key": "ABC-8"}, self.state)
         self.assertEqual((status, got["ok"], got["message"]), (409, False, "PR Watch's session is not on ABC-8"))
         self.assertIn("groups", got["answer"])

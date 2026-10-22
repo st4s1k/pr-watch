@@ -6,6 +6,22 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### My tickets is calmer, part 1: one click opens one card, the story's, with its subtasks inside
+- **Changed** A click on any row of My tickets, except its key, opens one card under the row. A story's subtasks are
+  a part of that card, `Subtasks · N`, and no longer rows under the story.
+- **Changed** Each row has two lines. The first is the key, the title and the button. The second says who acts, `You:`
+  in amber or `Nothing for you now:`, and what is going on. The muted status line beside it is the ticket's own status
+  in Jira, such as `To Do in Jira · 3 pts · ↑ High`. `Its move.` and `Yours to answer.` are gone.
+- **Changed** The card is one rounded surface with the row as its top. Each part has its name as a small heading above
+  it, with no label column. `Its PRs` is now `Flow`, with a `?` for what off means.
+- **Changed** My PRs' ticket groups and a move Jira asks of you say the same owner line, for example
+  `You: its last subtask merged. Move it to Ready to Test?`.
+- **Changed** A move Jira asks of a subtask shows open on its line in the story's card, with `Move` and `Not now`. A move
+  that could not be done still says so under the row.
+- **Added** The tour has three new stops on My tickets: `A ticket.`, `Who acts.` and `Subtasks.`.
+
 ## v1.242.5 · 2026-10-22
 
 ### A teammate's comment whose fix is already pushed gets its reply

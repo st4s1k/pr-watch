@@ -187,9 +187,11 @@ class Waits(Planned):
         self.started(kit)
         got = self.row_of(kit)
         since = buildwait.local("2026-10-06T10:00:00Z")
-        self.assertEqual((got["kind"], got["tone"], got["text"], got.get("button")),
-                         ("waits", "", f"Builds by itself · waiting since {since}", None))
-        self.assertEqual(got["card"]["say"], "Its plan is ready: 0 criteria. PR Watch builds it by itself.")
+        self.assertEqual((got["kind"], got["tone"], got["label"], got["text"], got.get("button")),
+                         ("waits", "", "Nothing for you now:", "its plan is ready, 0 criteria; PR Watch builds it.", None))
+        self.assertEqual(got["title"], f"Builds by itself · waiting since {since} · "
+                         "Build by itself is on: PR Watch says Build it for you")
+        self.assertEqual(got["card"]["say"], "its plan is ready, 0 criteria; PR Watch builds it.")
 
     def test_eleven_minutes_inside_the_hours_turn_it_amber_with_one_record_that_goes_when_it_builds(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
@@ -201,8 +203,8 @@ class Waits(Planned):
         kit.clock.move(minutes=11)
         self.build(kit)
         got = self.row_of(kit)
-        self.assertEqual((got["kind"], got["tone"], got["text"], got.get("button")),
-                         ("asks", "you", "Builds by itself · waiting 11 min, longer than usual", None))
+        self.assertEqual((got["kind"], got["tone"], got["label"], got["text"], got.get("button")),
+                         ("asks", "you", "You:", "Build by itself has waited 11 min, longer than usual.", None))
         self.assertIn("its socket refused the message", got["title"])
         [(_, args, fields)] = self.waits(kit)
         self.assertEqual(args[:3], ("My tickets", "warning", "ABC-8: Build by itself waits 11 min, longer than "
@@ -229,7 +231,9 @@ class Waits(Planned):
 
     def test_with_the_switch_off_build_it_shows_as_before_and_on_a_ticket_of_any_points_waits(self):
         kit = self.kit([row("ABC-8")], jira_answers={ISSUE: TO_DO, MOVES: TRANSITIONS})
-        for points, switch, words in ((2, False, "Plan ready"), (None, True, "Builds by itself"), (8, True, "Builds by itself")):
+        for points, switch, words in ((2, False, "its plan is ready, 0 criteria. Build it"),
+                                      (None, True, "its plan is ready, 0 criteria; PR Watch builds it"),
+                                      (8, True, "its plan is ready, 0 criteria; PR Watch builds it")):
             kit.settings_now["tickets"] = {"auto_build": switch}
             self.started(kit, points)
             got = self.row_of(kit)

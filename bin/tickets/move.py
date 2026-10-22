@@ -24,9 +24,10 @@ from tickets import failures, fields, flowtables, jirapath, jiramoves, movepoint
 
 FILE = "moves.json"
 FAILED = "{key}: its move to {status} in Jira failed"   # in the Errors panel, followed by why
-ASKED = "{words}. Move {key} to {status} in Jira?"
+ASKED = "{words}. Move it to {status}?"      # the row's owner line: "You: its PR opened. Move it to Pending?"
 KEPT = 86400                                           # s the words of a move stay on the row: a day
 DONE = ("Moved", "Already")                            # the words of a move that is done
+NOT_DONE = ("Not moved", "Move to")                    # the words of one that could not be: the row says them, muted
 
 
 def issue(key: str) -> str:
@@ -144,7 +145,7 @@ def follow(host: Host, state_dir: str) -> None:
             if point == "merge":
                 _keep(state_dir, now, key, point, "", "none", "", words)
         elif how == "ask":
-            _keep(state_dir, now, key, point, status, "asked", ASKED.format(words=words, key=key, status=status), words)
+            _keep(state_dir, now, key, point, status, "asked", ASKED.format(words=_lowered(words), status=status), words)
         else:
             _move(host, site, state_dir, now, (key, point, words), status)
 
@@ -197,7 +198,7 @@ def answer(host: Host, state_dir: str, key: str, point: str, yes: bool) -> tuple
 
 
 def said(state_dir: str, now: datetime) -> dict:
-    """{key: {"text", "ask": {"point"} or None}}: what each ticket's row says of its Jira moves: the question it waits
+    """{key: {"text", "ask": {"point"} or None, "failed"}}: what each ticket's row says of its Jira moves: the question it waits
     on (the newest), else the words of the newest move of the last day."""
     found = {}
     for record in sorted(kept(state_dir).values(), key=lambda one: one.get("at") or ""):
@@ -206,5 +207,6 @@ def said(state_dir: str, now: datetime) -> dict:
         if not asked and (not record.get("said") or record.get("state") == "declined" or seen is None or seen > KEPT):
             continue
         if asked or not (found.get(record["key"]) or {}).get("ask"):
-            found[record["key"]] = {"text": record["said"], "ask": {"point": record["point"]} if asked else None}
+            found[record["key"]] = {"text": record["said"], "ask": {"point": record["point"]} if asked else None,
+                                    "failed": record["said"].startswith(NOT_DONE)}
     return found

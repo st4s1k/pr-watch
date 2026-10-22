@@ -26,6 +26,12 @@ const TOUR = (() => {
     if (drawn) drawn.replaceWith(bar); else card.append(bar);
     return card;
   }
+  function ticketRows() {                               // two rows of My tickets: one asks you, one is a story that works
+    const box = document.createElement("div");   // My tickets' part loads with its tab: before it, a plain row
+    if (typeof myTickets === "undefined") box.innerHTML = '<div class="tkrow"><span class="tkown">You: answer its question before the build.</span></div>';
+    else myTickets.draw(box, myTickets.states["a ticket and a story"]);
+    return box;
+  }
   const yourTurn = {say: "your turn is empty right now.", in: "#prs .band.me", draw: () => sampleCard(),
     empty: () => !(document.querySelector("#prs .band.me > h2 .n") || {}).textContent};   // its count: also folded
 
@@ -148,6 +154,18 @@ const TOUR = (() => {
           const box = document.createElement("div");   // My tickets' part loads with its tab: before it, a plain line
           if (typeof questionsUi === "undefined") { box.className = "qband"; box.textContent = "Questions for others"; }
           else questionsUi.draw(box, {questions: questionsUi.states["blocks, open"].questions});   // both rows, closed
+          return box;
+        }}},
+      {at: "#prs .tkrow", title: "A ticket.", text: "Click it to open its card. The key opens Jira.",
+        example: {say: "a ticket on My tickets.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
+      {at: "#prs .tkown", title: "Who acts.", text: "You, in amber, when it waits for you. Else nothing for you now.",
+        example: {say: "a ticket's owner line.", in: "#prs", put: el => $("prs").prepend(el), draw: () => ticketRows()}},
+      {at: "#prs .tksubs", title: "Subtasks.", text: "Each subtask, its status and who acts. Click one for more.",
+        example: {say: "a story's subtasks, in its card.", in: "#prs", put: el => $("prs").prepend(el), draw: () => {
+          const box = document.createElement("div");   // My tickets' parts load with its tab: before it, a plain line
+          box.className = "tkcard";
+          if (typeof ticketSubs === "undefined") box.innerHTML = '<div class="tpart tksubs"><b>Subtasks \u00b7 5</b></div>';
+          else ticketSubs.draw(box, ticketSubs.states["a story's subtasks"]);
           return box;
         }}},
       {at: "#prs .tkcard .jcpart", title: "Jira comments.", text: "What was posted to Jira for this story, with links.",

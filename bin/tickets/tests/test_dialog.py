@@ -82,9 +82,9 @@ class OnTheCard(Setup):
         self.held(BASE)
         shown = self.shown()
         self.assertEqual((shown["now"]["text"], shown["now"]["tone"], shown["now"]["title"]),
-                         ("Waits for you", "you", BASE["question"]))
+                         ("pick an answer in its window.", "you", BASE["question"]))
         self.assertEqual((shown["card"]["say"], shown["card"]["owner"], shown["card"]["dialog"]),
-                         ("It asks you in its window: pick an answer.", "Yours to answer.",
+                         ("pick an answer in its window.", "You:",
                           {"id": "toolu_1", "n": 0, "of": 1, "text": BASE["question"], "header": "Base",
                            "choices": ["main", "release/2.4", "the parent's branch"], "multi": False}))
 
@@ -113,7 +113,7 @@ class OnTheCard(Setup):
         self.held(BASE)
         self.acts.dialogs["s1"] = dialog.open_in([asked("toolu_1", BASE), result("toolu_1")])
         shown = self.shown()
-        self.assertEqual((shown["now"]["text"], shown["card"]["dialog"]), ("Building · the change", None))
+        self.assertEqual((shown["now"]["text"], shown["card"]["dialog"]), ("it builds the change.", None))
         self.assertEqual(self.choose(0, 0)[1]["message"], "Its question in the window changed: look at it again")
         self.assertEqual(self.acts.pressed, [])
 

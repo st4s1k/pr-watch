@@ -248,8 +248,9 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   one before. The skill makes the PR's description true, writes For QA in the story's one status comment, moves the
   ticket and says `step ABC-11 done`. Until then `mergedend.py` keeps the session and `subtasks.py` the next start
   back. Not done two hours after the word: one Errors record, and the session ends as below. A merge older than a day
-  (before the switch) is not finished. The row says "PR #199 merged · finishing the delivery", then "Closed in Jira ·
-  nothing for QA", "Closed in Jira" (a subtask) or "Ready to Test in Jira" (`delivery.py`). Off: nothing of this.
+  (before the switch) is not finished. The row says "Nothing for you now: PR #199 merged; its session finishes the delivery
+  in Jira.", then "Nothing for you now: the delivery is done." (`delivery.py`); its own status in Jira is the row's status
+  line. Off: nothing of this.
 - **Its PR merged, its session ends** (`mergedend.py`): after each check, a running session at step `pr` whose draft
   PR merged ends once the merge is older than a review pass's stay-open time (`auto_review.stay_open_minutes`,
   default 30). Its window closes, its record is "ended" with "its PR #201 merged", and Activity says "ABC-11: PR
@@ -300,14 +301,15 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   goes to the Errors panel and is tried again at the next check. A start whose record keeps `moved` (before Jira
   moves) moved already. Nothing moves under a story that is not yours.
 - **Build it** shows on a plan that is ready (`planned`). It tells the session. A message that did not reach the
-  session says why on the row. One Claude Code holds for your approval: the row says "Approve Build it in its
-  session". A second press while the first tells is refused.
-- The row (`own.py`): "Starting its session", "Planning · reading the ticket", "Asks you: …", "Plan ready · 4
-  criteria" with Build it, "Building · tests, 3 of 4 criteria", "PR #201 · on My PRs" (a link to its card; "Draft PR #201 · private review" for a draft opened before the update).
+  session says why on the row. One Claude Code holds for your approval: the row says "You: approve Build it in its
+  session." A second press while the first tells is refused.
+- The row (`own.py`): its owner line is `card.SAY`'s (see The card), the step it is at in its hover; Build it on a ready
+  plan; "PR #201 is open, on My PRs." is a link to its card.
   One that could not start says why, with Start; one whose session ended, with Resume (`sweep()` finds it as the tab
-  draws); "You stopped it", with Resume, after Stop. A Resume keeps its repo, and says in the first prompt whether
-  Build it was said. "Approve in its session", amber, while a prompt in its window waits for you: auto mode falls
-  back to asking after 3 blocks in a row or 20 in all. Its card has Open terminal.
+  draws); "You: you stopped it. Resume goes on from its plan.", with Resume, after Stop. A Resume keeps its repo, and
+  says in the first prompt whether Build it was said. "You: approve what waits in its session.", amber, while a prompt
+  in its window waits for you: auto mode falls back to asking after 3 blocks in a row or 20 in all. Its card has Open
+  terminal.
 
 ## My tickets' flow
 
@@ -352,13 +354,37 @@ set-ticket-plan`, `bin/settings/switches.py`), into config.json and settings.log
 
 ## The card
 
-A click on the row of a ticket PR Watch's session holds opens its card under the row (Enter or Space too); a second
-click folds it. Any other row opens the ticket in Jira. The card (`card.py`, drawn by
-`dashboard/ui/ticketcard/`):
+A click on any row but its key (Enter or Space too) opens its one card under the row; a second click folds it. The key
+opens the ticket in Jira. The row is the top of the card, one rounded surface (`dashboard/ui/mytickets/`,
+`dashboard/ui/ticketcard/`). The card says no sentence of its own: the row's owner line does. The one place the owner
+line is written is `card.SAY`, by `situation.py`'s name, the row (`own.py`) and the card and My PRs' story groups all
+read it: a label, "You:" while it waits for you or "Nothing for you now:", and the words (`card.line()`):
 
-- The state sentence first, then whose move it is: "It asks you one question before it plans the build. Yours to
-  answer." (amber), "It runs the repo's tests. Its move." (blue); "The delivery is done." has nobody's move. The
-  top-right word ("Waits for you", "PR Watch works") is said only while a message is yours or its session works.
+| situation | owner line |
+|---|---|
+| starting | Nothing for you now: PR Watch starts its session in api. |
+| failed | You: it could not start (why). Start tries again. |
+| ended | You: its session ended (why). Resume goes on from its plan. ("you stopped it." after Stop) |
+| left | You: it stopped before the push (why). Its branch, worktree and plan stay. |
+| dialog | You: pick an answer in its window. |
+| asks | You: answer its question before it plans the build. ("before the build", "while it builds"; "answer its 2 questions.") |
+| answer held, build held, prompt | You: approve your answer, Build it, what waits in its session. |
+| plan ready | You: its plan is ready, 4 criteria. Build it starts the build. (Build by itself on: "Nothing for you now: … PR Watch builds it.") |
+| answered, planning, building | Nothing for you now: it has your answer and goes on. / it reads the ticket and writes the plan. / it builds the change, 1 of 3 criteria. |
+| pr | Nothing for you now: PR #201 is open, on My PRs. |
+| blocked | You: ask the architect: copy the question from Questions for others, at the top of My tickets. |
+| finishing | Nothing for you now: PR #199 merged; its session finishes the delivery in Jira. |
+| done | Nothing for you now: the delivery is done. |
+| Ask me move (`move.py`) | You: its last subtask merged. Move it to Ready to Test? |
+
+`own.WORDS` keeps only the row's kind, its hover (title) or link (href) and its button; the step it is at ("Building ·
+tests, 3 of 4 criteria", "ABC-12 · Plan") is in the hover. A story's subtasks are a part of the card, "Subtasks · N"
+(`dashboard/ui/ticketsubs/`), never rows under the story. The parts, each a small muted heading over full-width
+content:
+
+- **Subtasks · N** (a story): a head line, then a line each with its status and who acts; a click opens its detail
+  in place.
+- **Flow**: the Fully automatic switch with a "?" (`c.prs`).
 - **Question**: the question, the answer box and Send. Send tells the session your answer with its question through
   the messenger (`answer.py`), from the Mac or the phone; then "Your answer: …" stands in its place until the
   session's next step. Its message carries the answer's mark: a send that timed out is tried again, then typed
@@ -367,20 +393,18 @@ click folds it. Any other row opens the ticket in Jira. The card (`card.py`, dra
   why; a session that is gone says to press Resume. A question that names a draft (a `jira-comment-*.md`, or any `.md` in the
   ticket's folder) names it by its file name, and its text folds under it with Copy (`drafts.py`, `GET
   /api/tickets/draft`, only inside that ticket's folder; `dashboard/ui/draftfold/`). One Claude Code holds
-  for your approval: the row says "Approve your answer in its session", amber, and Errors says where. A step clears
+  for your approval: the row says "You: approve your answer in its session.", amber, and Errors says where. A step clears
   only a question its own run asked: one asked before the session started again stays, with its box.
 - A story built as itself: its session works its subtasks one after another and reports each step and question under
-  the subtask's key (`storywork.py`). The story's row says the newest step among them ("ABC-12 · Plan"); with a
-  question open on any of them, "Waits for you · 2", amber, and the card shows each question under its key with its
-  box. Its answer goes to the story's session. The start keeps the subtasks' keys its guard took (`subtasks` in
+  the subtask's key (`storywork.py`). The story's row hover says the newest step among them ("ABC-12 · Plan"); with a
+  question open on any of them, "You: answer its 2 questions.", amber, and the card shows each question under its
+  key with its box. Its answer goes to the story's session. The start keeps the subtasks' keys its guard took (`subtasks` in
   `starts.json`).
 - **In its window**: Claude Code's own question dialog (AskUserQuestion) open in the session's window, read from its
   transcript (a tool_use with no tool_result yet, `dialog.py`): its question, each choice a button. A click presses
   the keys that pick it in the window, Down to the choice and Enter, as a person would (`dialogpick.py`); the row says
-  "Waits for you", amber, meanwhile. A dialog of several questions takes a click each, then one more Enter submits
+  "You: pick an answer in its window.", amber, meanwhile. A dialog of several questions takes a click each, then one more Enter submits
   them. A question of several choices has no buttons: answer it in the window.
-- The row and the card read one name for where the session is (`situation.py`), each from its own table of words
-  (`own.WORDS`, `card.SAY`), so they never tell it apart.
 - **Steps**: Read, Plan, Build, Test, PR; done green with ✓, the current one amber when it waits for you and
   blue while it runs. "Tests not run here: …" after them when the plan says so.
 - **Repo**: the repo and why, the plan's when it wrote them; "Also needs: …" for a second repo.

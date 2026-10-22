@@ -232,7 +232,7 @@ class ThePress(Setup):
         head = got["answer"]["groups"][0]["rows"][0]
         self.assertEqual((status, got["ok"], head["key"], head["button"]), (200, True, "ABC-1", None))
         self.assertEqual([(one["key"], one["now"]["text"], one["button"]) for one in head["subtasks"]],
-                         [("ABC-11", "Starting its session", None), ("ABC-12", "Waits for ABC-11's PR", None)])
+                         [("ABC-11", "PR Watch starts its session in api.", None), ("ABC-12", "it waits for ABC-11's PR.", None)])
 
 
 if __name__ == "__main__":

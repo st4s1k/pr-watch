@@ -1,4 +1,4 @@
-"""The card's Fully automatic switch ("Its PRs"): the story's choice flips (automode.flip()) and its open PRs seen so
+"""The card's Fully automatic switch ("Flow"): the story's choice flips (automode.flip()) and its open PRs seen so
 far get Auto-fix and Auto-push the same way (`acts.automatic`: bin/ticketstart.py). PRs first seen later follow the
 record's choice (bin/threadcarry.py, automode.adopt_prs())."""
 from __future__ import annotations

@@ -1,0 +1,36 @@
+/* A story's subtasks in its opened card on My tickets (ui/ticketsubs/ticketsubs.js): the head line, then a line per
+   subtask: caret, key, title, status, who acts (values from mockups/ticket-redesign/dirs.css: .s2, .s2head, .s2one,
+   .s2d). The status by its kind, a dot before it and the kind's colour (view.py TONES; mockups/ticket-colors, C). An
+   opened line and its detail are one small surface. Narrow, as on a phone, the status and who acts go under the title.
+   Not in the page: the tab fetches it (ui/tickettab/). Flat selectors: the app's lowest macOS (13.0) has no CSS
+   nesting before Safari 16.5 */
+@layer components {
+  .s2head { color: var(--muted); font-size: var(--text-s); margin-bottom: 4px; }
+  .s2head a { font-size: var(--text-s); }
+  .s2 { display: grid; grid-template-columns: 18px 82px minmax(0, 1fr) 76px 140px; column-gap: 8px; align-items: center;
+    padding: 4px 0; font-size: var(--text-s); }
+  .s2:hover { background: color-mix(in srgb, var(--text) 4%, transparent); border-radius: 6px; }
+  .s2one .s2:hover { background: none; }
+  .s2c { color: var(--muted); display: flex; }
+  .s2 .tkey { font-size: 12px; }
+  .s2t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; color: var(--text); }
+  .s2st { font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s2st:not(:empty)::before { content: "●"; margin-right: 6px; font-size: 9px; vertical-align: 1px; }
+  .s2st.prog { color: var(--blue); } .s2st.rev { color: var(--merged); } .s2st.block { color: var(--red); }
+  .s2st.done { color: color-mix(in srgb, var(--green) 80%, var(--text)); }
+  .s2nx { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .s2.theirs .s2t, .s2.theirs .tkey, .s2.theirs .s2st { color: var(--muted); }   /* someone else's: grey whatever its status */
+  .s2one { margin: -2px -8px 2px; padding: 0 8px 8px; border-radius: 8px; background: color-mix(in srgb, var(--text) 5%, transparent); }
+  .s2one .s2 { padding-top: 6px; }                      /* with the -2 px above: its caret keeps its place */
+  .s2d { margin: 0 0 0 26px; padding: 2px 0 0; font-size: var(--text-s); }
+  .s2d p { margin: 0 0 4px; }
+  .s2act { display: flex; gap: 8px; margin: 6px 0 2px; }
+  .s2act button.small { padding: 2px 12px; font-size: var(--text-s); }
+  @container (max-width: 760px) {
+    .s2 { grid-template-columns: 16px 70px minmax(0, 1fr); row-gap: 1px; }
+    .s2st { grid-column: 3; grid-row: 2; }
+    .s2nx { grid-column: 3; grid-row: 3; }
+    .s2d { margin-left: 24px; }
+  }
+  .ticketsubs-frame { padding: var(--space-s) 0; max-width: 760px; }   /* the gallery's frame */
+}

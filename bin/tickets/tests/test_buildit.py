@@ -119,10 +119,10 @@ class BuildIt(Setup):
         self.started(kit, "build")
         table = api.routes(kit, lambda config: {}, self.acts)
         self.assertEqual(table["GET", api.TICKETS]({}, self.state)[1]["groups"][0]["rows"][0]["now"]["text"],
-                         "Building · the change")
+                         "it builds the change.")
         self.acts.prompts.add("s1")
         now = table["GET", api.TICKETS]({}, self.state)[1]["groups"][0]["rows"][0]["now"]
-        self.assertEqual((now["kind"], now["tone"], now["text"]), ("asks", "you", "Approve in its session"))
+        self.assertEqual((now["kind"], now["tone"], now["text"]), ("asks", "you", "approve what waits in its session."))
 
     def test_only_a_plan_waiting_for_it_and_only_a_session_of_pr_watchs(self):
         kit = self.kit([row("ABC-8")])

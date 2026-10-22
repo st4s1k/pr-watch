@@ -1,20 +1,15 @@
 """What a ticket's row says while PR Watch's own session is on it (starts.py's record, the session's steps and plan from
 work.py), and the one button the row then has (a session that runs hands the row over to My PRs, handed(): no button, a
-link). Its words, in the order the session goes: "Starting its session";
-"Planning · reading the ticket"; "Asks you: …" ("Approve your answer in its session" while Claude Code holds your
-answer for your approval); "Waits for a decision · architect" while a question for someone else blocks it
-(questions.py); "Waits for you · 2" while it asks under its subtasks' keys too (a story built as itself:
-storywork.py), and "Waits for you" while Claude Code's own question dialog is open in its window (dialog.py); "Plan
-ready · 4 criteria" with Build it ("Approve Build it in its session", the same); "Approve in its session" while any
-other prompt in its window waits for you (its auto mode fell back to asking); "Building · tests, 3 of 4 criteria", or
-"ABC-12 · Plan" while its newest step is a subtask's; "PR #201 · on My PRs", a link to its card ("Draft PR #201 · private
-review" for a draft opened before the update); "Stopped
-before the push: reassigned to Ana" for a ticket that left you (left.py). One that could not start says why, with Start;
-one whose session ended, with Resume (a new session goes on from the plan); "You stopped it", with Resume, after Stop on
-its card (stop.py). A subtask's Start and Resume show on its story's row instead (view.act_of(), storystart.py). A
-story's other subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows of a group
-(view.ORDER): asks, then running, then a PR; their tone colours the dot (amber yours, blue running, none for one that
-waits). Which words: WORDS, by situation.py's name. Each ticket a start holds also gets its card's words (card.py)."""
+link). The row's owner line is card.py's: its label ("You:" amber while it waits for you, "Nothing for you now:") and
+its words, by situation.py's name (card.SAY); line() adds the kind and the tone (amber yours, blue while PR Watch's
+session works, none otherwise: the dot), a hover and the button. Which button and hover, by situation.py's name
+(WORDS): a ticket that could not start says why, with Start; one whose session ended, with Resume (a new session goes
+on from the plan; "You stopped it" after Stop on its card, stop.py); "Build it" on a ready plan; the step it is at
+("Building · tests, 3 of 4 criteria", or "ABC-12 · Plan" while its newest step is a subtask's) in the hover; a PR is a
+link to its card on My PRs. A subtask's Start and Resume show on its story's row instead (view.act_of(),
+storystart.py). A story's other subtask you pressed Start on: "Waits for ABC-11's PR", dim. The kinds order the rows
+of a group (view.ORDER): asks, then running, then a PR. Each ticket a start holds also gets its card's words
+(card.py)."""
 from __future__ import annotations
 
 import sys
@@ -28,9 +23,7 @@ from tickets import (buildwait, card, delivery, dialog as dialogs, drafts, parts
 PLANNING = {None: "reading the ticket", "read": "reading the ticket", "plan": "writing the plan"}
 BUILDING = {"planned": "starting", "build": "the change", "test": "tests", "pr": "opening the PR"}
 START, BUILD = "start", "build"                        # the row's acts: POST /api/tickets/start, /api/tickets/build
-TONES = {"asks": "you", "stopped": "you", "running": "run", "pr": "run", "waits": ""}   # amber yours, blue running
 STOPPED = "Its branch, worktree and plan stay: Resume goes on from its plan"   # the hover of one you stopped
-ON_PRS = " \u00b7 on My PRs"                             # a PR's words once it is ready, a link to its card
 FULL = " \u00b7 fully automatic"                         # the row's words after Start's Fully automatic
 PROMPT = "A prompt waits for your approval: Open terminal on its card · its window: "   # the hover of a prompt
 
@@ -39,118 +32,114 @@ def button(label: str, act: str, primary: bool = False) -> dict:
     return {"label": label, "act": act, "primary": primary}
 
 
+def about(record: dict) -> str:
+    """The hover a row has when its situation gives none: where the session is and why, and what it moved."""
+    return " · ".join(part for part in (f"In {record.get('repo')}" if record.get("repo") else "", record.get("why"),
+                                        record.get("moved")) if part)
+
+
 def running(record: dict, said: dict, pr: dict | None) -> dict:
-    """"Planning · writing the plan", "Building · tests, 3 of 4 criteria": its step, while nothing waits for you;
-    "ABC-12 · Plan" when the step is a subtask's (storywork.said()'s "on")."""
+    """The step it is at, in the hover: "Planning · writing the plan", "Building · tests, 3 of 4 criteria"; "ABC-12 ·
+    Plan" when the step is a subtask's (storywork.said()'s "on")."""
     step, listed = said.get("step"), (said.get("plan") or {}).get("criteria") or []
     if said.get("on") not in (None, record.get("key")):
-        return {"kind": "running", "text": f"{said['on']} · {card.STEPS[card.AT.get(step, 0)]}"}
-    if step in PLANNING:
-        return {"kind": "running", "text": f"Planning · {PLANNING[step]}"}
-    done = plan.done_of(listed) if step in ("build", "test") else ""
-    return {"kind": "running", "text": f"Building · {BUILDING.get(step or '', 'starting')}{done}"}
+        step_text = f"{said['on']} · {card.STEPS[card.AT.get(step, 0)]}"
+    elif step in PLANNING:
+        step_text = f"Planning · {PLANNING[step]}"
+    else:
+        done = plan.done_of(listed) if step in ("build", "test") else ""
+        step_text = f"Building · {BUILDING.get(step or '', 'starting')}{done}"
+    return {"kind": "running", "title": " · ".join(part for part in (step_text, about(record)) if part)}
 
 
 def opened(record: dict, said: dict, pr: dict) -> dict:
     """Its PR, a link to its card on My PRs."""
-    shown = f"Draft PR #{pr['number']} · private review" if pr.get("draft") is True else \
-        f"PR #{pr['number']}{ON_PRS}"
-    untested = " · tests not run here" if (said.get("plan") or {}).get("untested") else ""
-    return {"kind": "pr", "text": shown + untested, "href": f"#my-prs/{pr['repo']}/{pr['number']}"}
-
-
-def delivered(record: dict, said: dict, pr: dict | None) -> dict:
-    """After the merge: what Jira says of the ticket once its session said done, else just that the delivery is."""
-    jira = said.get("jira")
-    if not jira:
-        return {"kind": "waits", "text": "Delivery done"}
-    closed = jira.get("category") == "done"
-    nothing = " \u00b7 nothing for QA" if closed and not jira.get("subtask") else ""
-    return {"kind": "waits", "text": f"{'Closed' if closed else jira.get('status') or 'Updated'} in Jira{nothing}"}
+    untested = (said.get("plan") or {}).get("untested")
+    return {"kind": "pr", "href": f"#my-prs/{pr['repo']}/{pr['number']}",
+            **({"title": f"Tests not run here: {untested}"} if untested else {})}
 
 
 def ended(record: dict, said: dict, pr: dict | None) -> dict:
     mine = record.get("byYou")
-    return {"kind": "stopped", "text": "You stopped it" if mine else "Its session ended",
-            "title": STOPPED if mine else record.get("error") or "", "button": button("Resume", START)}
+    return {"kind": "stopped", "title": STOPPED if mine else record.get("error") or "", "button": button("Resume", START)}
 
 
 def asks(record: dict, said: dict, pr: dict | None) -> dict:
-    """What it asks you: "Asks you: …" for its one question on the ticket itself; "Waits for you · 2" with questions
-    under other keys (a story built as itself asks under its subtasks' keys too)."""
+    """What it asks you: its one question on the ticket itself in the hover; with questions under other keys (a story
+    built as itself asks under its subtasks' keys too) each one, with its key."""
     asked = storywork.asking(said, record.get("key"))
     if [one["key"] for one in asked] == [record.get("key")]:
-        return {"kind": "asks", "text": f"Asks you: {asked[0]['question']}", "title": asked[0]["question"]}
-    return {"kind": "asks", "text": f"Waits for you · {len(asked)}",
-            "title": " · ".join(f"{one['key']}: {one['question']}" for one in asked)}
+        return {"kind": "asks", "title": asked[0]["question"]}
+    return {"kind": "asks", "title": " · ".join(f"{one['key']}: {one['question']}" for one in asked)}
 
 
 def blocked(record: dict, said: dict, pr: dict | None) -> dict:
-    """"Waits for a decision · architect": a question for someone else blocks it (questions.blocking())."""
-    asked = said["blocking"]
-    roles = list(dict.fromkeys(one["role"] for one in asked))
-    return {"kind": "asks", "text": f"Waits for a decision · {', '.join(roles)}",
-            "title": " · ".join(one["parts"]["title"] for one in asked)}
+    """A question for someone else blocks it (questions.blocking()): the questions in the hover."""
+    return {"kind": "asks", "title": " · ".join(one["parts"]["title"] for one in said["blocking"])}
 
 
-def held(what: str, notice: str, record: dict) -> dict:
+def held(notice: str, record: dict) -> dict:
     """A message of yours Claude Code holds for your approval in its window."""
-    return {"kind": "asks", "text": f"Approve {what} in its session",
-            "title": f"{notice} · its window: {record.get('tmux')}"}
+    return {"kind": "asks", "title": f"{notice} · its window: {record.get('tmux')}"}
 
 
-WORDS = {   # situation.py's names: the row's words (record, said, pr) -> {kind, text, title or href, button}
-    "starting": lambda record, said, pr: {"kind": "running", "text": "Starting its session"},
-    "failed": lambda record, said, pr: {"kind": "stopped",
-                                        "text": f"Could not start: {record.get('error') or 'it broke'}",
-                                        "title": record.get("error") or "", "button": button("Start", START)},
+def ready(record: dict, said: dict, pr: dict | None) -> dict:
+    """A plan that waits for Build it; while Build by itself takes it (buildwait.py), what that waits for."""
+    waits = record.get("buildWait")
+    if waits:
+        title = " \u00b7 ".join(part for part in (waits["text"], waits.get("title")) if part)
+        return {"kind": waits["kind"], "title": title}
+    return {"kind": "asks", "button": button("Build it", BUILD, primary=True)}
+
+
+WORDS = {   # situation.py's names: the row's kind, hover (title) or link (href) and button (record, said, pr) -> dict
+    "starting": lambda record, said, pr: {"kind": "running"},
+    "failed": lambda record, said, pr: {"kind": "stopped", "title": record.get("error") or "",
+                                        "button": button("Start", START)},
     "ended": ended,
-    "left": lambda record, said, pr: {"kind": "stopped", "text": f"Stopped before the push: {said['stopped']}",
-                                      "title": "Its branch, worktree and plan stay"},
-    "dialog": lambda record, said, pr: {"kind": "asks", "text": "Waits for you", "title": record["dialog"]["text"]},
+    "left": lambda record, said, pr: {"kind": "stopped", "title": "Its branch, worktree and plan stay"},
+    "dialog": lambda record, said, pr: {"kind": "asks", "title": record["dialog"]["text"]},
     "asks": asks,
-    "answer held": lambda record, said, pr: held("your answer", situation.held_answer(said), record),
-    "build held": lambda record, said, pr: held("Build it", record["held"], record),
-    "prompt": lambda record, said, pr: {"kind": "asks", "text": "Approve in its session",
-                                        "title": PROMPT + (record.get("tmux") or "")},
-    "plan ready": lambda record, said, pr: record.get("buildWait") or {
-        "kind": "asks", "text": f"Plan ready · {plan.criteria(len((said.get('plan') or {}).get('criteria') or []))}",
-        "button": button("Build it", BUILD, primary=True)},
+    "answer held": lambda record, said, pr: held(situation.held_answer(said), record),
+    "build held": lambda record, said, pr: held(record["held"], record),
+    "prompt": lambda record, said, pr: {"kind": "asks", "title": PROMPT + (record.get("tmux") or "")},
+    "plan ready": ready,
     "blocked": blocked,
     "answered": running, "planning": running, "building": running,
     "pr": opened,
-    "done": delivered,
-    "finishing": lambda record, said, pr: {"kind": "running",
-                                           "text": f"PR #{said['merged']} merged \u00b7 finishing the delivery"},
+    "done": lambda record, said, pr: {"kind": "waits"},
+    "finishing": lambda record, said, pr: {"kind": "running"},
 }
 
 
 def words(record: dict, said: dict, pr: dict | None) -> dict:
-    about = " · ".join(part for part in (f"In {record.get('repo')}" if record.get("repo") else "", record.get("why"),
-                                         record.get("moved")) if part)
     found = WORDS[situation.of(record, said, pr)](record, said, pr)
-    return found if "title" in found or "href" in found else dict(found, title=about)
+    return found if "title" in found or "href" in found else dict(found, title=about(record))
 
 
 def line(record: dict, said: dict, pr: dict | None, stand: dict | None = None) -> dict:
-    """{kind, tone, text, title (a hover) or href (a link), button ({label, act, primary}) or none}: the row's words
-    while PR Watch's session holds the ticket. record: starts.py's; said: work.record(); pr: your PR that names the
-    key ({repo, number, draft}) or None; stand: prstand.line() of a story at step "pr", which replaces "opening the
-    PR" once a PR exists, and is all a delivered story (mergedend.py) says."""
-    if record.get("delivered") and stand:                  # a story whose PRs all merged: just what stands, no button
-        return {"kind": "waits", "tone": TONES["waits"], "text": stand["text"], "title": record.get("error") or ""}
-    found = words(record, said, pr)
+    """{kind, tone, label, text, title (a hover) or href (a link), button ({label, act, primary}) or none}: the row's
+    owner line while PR Watch's session holds the ticket. label and text: card.sentence()'s, "You:" and its words, or
+    "Nothing for you now:" and its words; tone: "you" while it waits for you, "run" while PR Watch's session works,
+    none otherwise. record: starts.py's; said: work.record(); pr: your PR that names the key ({repo, number, draft})
+    or None; stand: prstand.line() of a story at step "pr", which replaces "opening the PR" once a PR exists, and, for
+    a story whose PRs all merged (mergedend.py), goes in the hover under "the delivery is done"."""
+    told = card.sentence(record, said, pr)
+    tone = card.YOURS if told["owner"] == card.YOU else card.ITS if told["name"] in card.WORKS else ""
+    if record.get("delivered") and stand:                  # a story whose PRs all merged: what stands, no button
+        return {"kind": "waits", "tone": tone, "label": told["owner"], "text": told["say"], "title": stand["text"]}
+    found, text = words(record, said, pr), told["say"]
     if stand and found["kind"] == "running" and said.get("step") == "pr":
-        found = dict(found, **stand)
+        found, text = dict(found, kind=stand["kind"]), stand["text"]
     if record.get("full") and record.get("state") in starts.RUNNING:   # Start's dialog: Fully automatic
-        found = dict(found, text=found["text"] + FULL)
-    return dict(found, tone=TONES[found["kind"]])
+        text = text.rstrip(".") + FULL + "."
+    return dict(found, tone=tone, label=told["owner"], text=text)
 
 
 def waiting(record: dict) -> dict:
     """{key: its row's words} of the story's other subtasks that wait for the record's ticket."""
     first = record["key"]
-    return {key: {"kind": "waits", "tone": TONES["waits"], "text": f"Waits for {first}'s PR",
+    return {key: {"kind": "waits", "tone": "", "label": card.NOT_YOU, "text": f"it waits for {first}'s PR.",
                   "title": f"PR Watch's session takes it once {first}'s PR is merged or closed"}
             for key in record.get("waiting") or []}
 
@@ -159,8 +148,6 @@ def handed(found: dict, story: str) -> dict:
     """The row of a ticket whose session runs: no button and no second link, and "onPrs", the link to its card on My
     PRs (the question, the plan with Build it, the steps and Stop are there, not here)."""
     shown = {key: value for key, value in found.items() if key != "button"}
-    if found["kind"] == "pr":
-        shown["text"] = shown["text"].replace(ON_PRS, "")
     return dict(shown, onPrs=f"#my-prs/ticket/{story}")
 
 
@@ -187,7 +174,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         said = storywork.said(state_dir, story, record)
         its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
-        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step"), row_of=record["key"]),   # merge, Jira
+        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step")),   # the merge
                     blocking=[one for key in dict.fromkeys((said["on"], record["key"]))
                                for one in questions.blocking(state_dir, key)])   # questions for others that stop it
         if now and builds(record) and situation.plan_waits(record, said):

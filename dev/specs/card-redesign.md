@@ -9,9 +9,14 @@ Pictures:
   points, the session named four times, Open terminal three times, the PR card pushed right by the "PRs" column.
 - Accepted: `specs/card-redesign-accepted.png` (mockup A6; its CSS values: `mockups/card-redesign/a6.html`). Narrow
   520 px opened, 1100 px opened with the diamond's tooltip, 520 px closed, and the same card once ready.
-- Where the words below and the picture differ, the words win. They are later rounds:
-  - the picture's closed card still shows the step bar; it has none;
-  - the picture's fold chevron is blue; it is amber, green when ready.
+- The Review row (round 10): `specs/review-row-accepted-1100.png` and `-1100-open.png`, `specs/review-row-accepted-520.png`
+  and `-520-open.png` (panel 3 of `mockups/review-row/compare.png`, drawn on #120's live data by `compare.py`,
+  `mock.js`, `mock.css` there). It is the card's lower part from the fold's last rows down.
+- Where the words below and the pictures differ, the words win. They are later rounds:
+  - the A6 picture's closed card still shows the step bar; it has none;
+  - the A6 picture's fold chevron is blue; it is amber, green when ready;
+  - the A6 picture's "Review, chat and plan" fold is the Review row and the "Chat, plan and settled" fold (round 10);
+  - the Review row pictures' count says "· 1 partly"; it does not (round 10, each thing once).
 
 Scope: My PRs only (its ticket groups and its PR cards). The other bands' cards, My tickets' card and the menu-bar
 panel stay as they are.
@@ -33,14 +38,15 @@ panel stay as they are.
    fold, "2 optional checks failed · 7 passed": a check not required that fails is muted, never a problem row.
    The 8-row checklist and the separate "Open · N that block" part are gone. Each thing appears once:
    - no criteria row repeating a finding;
-   - no "AC 8 of 10 met" repeat;
+   - the criteria count only on the Review row (round 10), never in the fold;
    - the required check only as its row.
 5. A finding row: its severity shape only (a red diamond for critical), no "critical" word. The shape's tooltip
    says it: "Critical: the review found a real fault".
 6. A change one session handed another that rides with a finding is part of fixing it. It is not drawn on the card.
    It shows only in the finding's › details, as "Asked by <session>, with this fix: <text>". A handed change that
    belongs to no finding is its own row under the fold, "asked by <session>".
-7. Below: the "Review, chat and plan" fold, then the bar: Auto-fix, Auto-push, Review now, ⋯.
+7. Below: the Review row, the "Chat, plan and settled" fold (round 10), then the bar: Auto-fix, Auto-push, Review
+   now, ⋯.
 8. Added 2026-10-22 (the ticket card round; a delivered story's card on My PRs, approved by the maintainer):
    - One rounded surface, no inner box, no inset; the title row and the parts share it. The step bar has no darker
      rounded box inside the card (today `.mstrip`'s 3 % background and 10 px corners, `ui/minestrip/minestrip.css`
@@ -57,6 +63,16 @@ panel stay as they are.
 9. Added 2026-10-22: no "Open in Jira" on the card. Not in the ⋯ menu, not on a no-PR ticket's bar: the ticket key
    link already opens Jira (the ticket card's round 4 said the same: none anywhere). Confirmed: the maintainer,
    2026-10-22: "yes".
+10. Added 2026-10-22: the "Review, chat and plan" fold becomes two things. The maintainer chose panel 3 of
+    `mockups/review-row/compare.png`: "I like it btw, compare.png 3".
+    - A Review row: "Review", then the criteria count as the dropdown that opens the review ("AC 8 of 10 met · 1 out
+      of scope ⌄"), then "What it did ›" at the right.
+    - Under it, its own closed fold "Chat, plan and settled".
+    Two choices of Claude's, by calm-cards (each thing once):
+    - The count says only what no row above says. It drops "partly" and "missed": each such criterion is already a
+      row in the fold (its own, or its finding's). Panel 3's "· 1 partly" repeated the "AC 9 partly met" row.
+    - The count is one line. Without "· 1 partly" it fits beside "What it did ›" at 520 px (panel 3 wrapped it).
+      Narrower, "What it did ›" moves into the opened review, at the top right of the summary; the count never wraps.
 
 ## The card, top to bottom
 
@@ -74,13 +90,26 @@ Opened:
    - A ticket with no PR yet keeps its rail and rows as today. It has no PR card yet.
 3. The fold: "Not ready · N left before merge", opened with the card. Its rows, then the green line, then the
    optional checks' fold.
-4. The "Review, chat and plan" fold, closed. It holds:
-   - the review's summary, criteria and steps (today's Review part fold);
+4. The Review row (round 10; `specs/review-row-accepted-*.png`), on the card's surface, no label column:
+   - "Review" in the title colour, then the count in blue, which is the dropdown (⌄ after it, ⌃ when open), then
+     "What it did ›" at the right, in blue, opening the steps panel as today (`ui/didpanel/`).
+   - The count: "AC N of M met", then "· K out of scope" when there is one. Never "partly" or "missed": the fold
+     above has a row for each. With no criteria read, it says "Summary". One line, never wrapped (round 10).
+   - Opened, under the row:
+     - the review's summary, full width;
+     - one entry per criterion in scope, a hairline between: its number, then two lines. First, what it says; then
+       the file's name and line only ("RetentionJob.java:117"), blue, and the test's name, muted, cut with "…" at the
+       line's end. The full path and the full test name are the tooltip on hover and focus. Its verdict at the
+       right: "met" muted, "partly" or "missed" amber;
+     - one muted line "Out of scope: 7 …", then the source line ("From API-4950 · Acceptance Criteria (AC)");
+     - what the review fixed, when it has one (today's part), under the criteria.
+   - While a review runs, the row shows its step lines in place of the count, as today; What it did › stays.
+5. The "Chat, plan and settled" fold, closed, a blue fold under the Review row. It holds, as small headings over
+   full-width content:
    - the ticket's chat (`ui/ticketchat/`);
    - its plan (today's Plan row);
-   - the Settled list (today's Settled fold). Claude's choice: the picture has no Settled row, and settled items
-     must stay reachable.
-5. The bar: Auto-fix and Auto-push at the left; Review now and ⋯ at the right. The ⋯ menu takes:
+   - the Settled list (today's Settled fold), settled items stay reachable.
+6. The bar: Auto-fix and Auto-push at the left; Review now and ⋯ at the right. The ⋯ menu takes:
    - Copy all as prompt;
    - today's ⋯ items (Waits for someone…, Open terminal, Export, End session);
    - the ticket card's Open terminal and Stop.
@@ -116,8 +145,8 @@ opens to details.
 - Checks not required: one fold, "2 optional checks failed · 7 passed", only when one failed. Opened: each failed
   check, muted, its Details link and Re-run as today. With none failed, "checks" sits in the green line.
 - Each thing once: a criterion a finding names (the same AC number) is that finding's row only. The required check
-  is only its row, never also in a Checks line. No "AC 8 of 10 met" on the card; the Review, chat and plan fold keeps
-  the criteria.
+  is only its row, never also in a Checks line. The criteria count is only on the Review row, and says only met and
+  out of scope (round 10).
 - A row's › opens what today's Open row opens (`ui/mineopen/`): what is wrong in full, the newest replies, where,
   Send to my session, the status menu, Copy as prompt, the fix behind its fold.
 
@@ -153,13 +182,15 @@ rebuild the render in index.html.
 - Links in normal weight; Open terminal and Stop as quiet links (Stop red only on hover, asks first). No Open in
   Jira anywhere on the card (round 9).
 - Every fold's chevron in place open and closed.
-- The "Review, chat and plan" fold under the parts.
+- The Review row and the "Chat, plan and settled" fold under the parts (round 10): the count as the dropdown, the
+  opened review's two lines per criterion, What it did › at the right.
 - The bar: Auto-fix, Auto-push, Review now, ⋯, with the moves into ⋯ above.
 - The closed card: title row and today's row words (part 2 makes them the status line).
 - Tour: "Grouped by ticket." says "One PR, one card. A story keeps its subtasks' PRs together." "A ticket's chat."
-  points at the Review, chat and plan fold. "Where it stands." moves with the bar. "More actions." names what moved.
+  points at the "Chat, plan and settled" fold. "Review." moves to the Review row's count: "How many criteria are
+  met. Click for each, with its file." "Where it stands." moves with the bar. "More actions." names what moved.
 - Docs: `docs/using/my-prs/README.md`, the ticket card part (its line 40's picture text: rail and rows PRs, Chat,
-  Plan) and "A card".
+  Plan) and "A card" (the Review row, "Chat, plan and settled").
 
 ### Part 2: the fold
 - The status line and its fold, as above.
@@ -173,7 +204,8 @@ rebuild the render in index.html.
 - The closed row says the status line. The menu-bar panel keeps its words.
 - Tour: "A PR of yours." says "Ready to merge, or how much is left. Click to open." "Ready or not." becomes
   "Not ready." on the fold's heading: "What is left before merge. Who acts is on the right."
-  Gone: "Whose move.", "Open.", "Who has it.", "Settled.", "Its parts.", "Sessions.", "Review."
+  Gone: "Whose move.", "Open.", "Who has it.", "Settled.", "Its parts.", "Sessions." ("Review." stays, on the
+  Review row, part 1).
   New: "All clear." on the green line: "Everything green, named once." "Optional checks." on its fold.
   Each new stop is at most 4 words of title and 15 of line.
 - Docs: `docs/using/my-prs/README.md` "A card": the checklist, Open, Settled and the parts paragraphs become the
@@ -201,7 +233,12 @@ rebuild the render in index.html.
   - no row on the card has a label column: Chat and Plan are headings over full-width content;
   - every link's font-weight is normal; Stop is not red at rest;
   - no "Open in Jira" in the ⋯ menu or anywhere on the card; the title row's key link opens the ticket in Jira;
-  - each fold's chevron has the same x and y (±0.5 px) open and closed.
+  - each fold's chevron has the same x and y (±0.5 px) open and closed;
+  - the Review row reads "Review", the count, "What it did ›"; a PR with AC 9 partly and one out of scope says
+    "AC 8 of 10 met · 1 out of scope", no "partly"; at 520 px the count is one line;
+  - a click on the count opens the summary and one entry per criterion: its words, then "<file name>:<line>" and the
+    test's name on one line, the full path in the file's title; "What it did ›" opens the steps panel;
+  - "Chat, plan and settled" is closed and holds the chat, the plan and the Settled list.
 - Part 2:
   - the closed card is two lines: the title row and the status line;
   - "Not ready · N left before merge" counts only the non-green points: a PR with one open critical finding, a
@@ -230,17 +267,21 @@ New entry:
   checks that failed. Each thing appears once. When no row is left: "Ready to merge · all clear", green, nothing to
   open. A ticket with one PR is one card, no "PRs" column; a story with several subtask PRs stays grouped. A finding
   shows its severity by its shape, the word in its tooltip. A handed change that rides with a finding shows only in
-  that finding's details. Under the fold: "Review, chat and plan", then the bar. Why: a colleague who saw the app for
-  the first time said the cards feel crowded, and the maintainer saw a wide unused left gutter; the maintainer:
-  "Not ready" followed by one thing it waits for wrongly suggests it'll be ready after that one thing; "yes, queue it"
-  (specs/card-redesign-accepted.png).
+  that finding's details. Under the fold: the Review row ("Review", the count "AC 8 of 10 met · 1 out of scope" as
+  the dropdown that opens the review, "What it did ›" at the right), then the closed fold "Chat, plan and settled",
+  then the bar. The count names only met and out of scope: a partly or missed criterion is already a row. Why: a
+  colleague who saw the app for the first time said the cards feel crowded, and the maintainer saw a wide unused
+  left gutter; the maintainer: "Not ready" followed by one thing it waits for wrongly suggests it'll be ready after
+  that one thing; "yes, queue it" (specs/card-redesign-accepted.png); the Review row: "I like it btw, compare.png 3"
+  (specs/review-row-accepted-*.png).
 
 Changed:
 - "A My PRs card opens with "Ready" or "Not ready" and a checklist of its points…": add "Then (2026-10-22) the
   checklist is gone: the card's fold lists only the points not green (the entry above). ready.py still decides."
 - "My PRs: a colour and a word per state…": add "Then (2026-10-22) no sentence and no named parts: the step bar
   and one fold (the entry above). The Open part, the whose-move sentence and the Waits, Branch, Sessions and Merge
-  parts are gone."
+  parts are gone." Its Then line on the Review row (round 10) is in DECISIONS already, written when it was chosen:
+  keep it, do not add it twice.
 - "One caret for every fold…" ("Before a fold's words it takes their colour, blue in a card"): add "One
   exception: the Not ready fold's caret is amber, green when ready."
 - "My PRs groups PRs by ticket…": add "Then (2026-10-22) a ticket with one PR is that PR's card; no PRs row."
@@ -254,6 +295,9 @@ merge' fold of what is not green, each with who acts; specs/card-redesign.md."
   Its part 2 (the page holds still) does not touch the card's shape and may build before or after.
 - "A My PRs card's steps have a Map link…" (Queue): "Map ›" sits on the step bar; whichever builds second puts it at
   the top right of the bar under the title.
+- "An opened card in the review bands is calmer…" (Queue): others' cards put "What it did ›" in their row of links;
+  this card puts it at the Review row's right, same words, same panel. Both touch `ui/cardsteps/`: whichever builds
+  second keeps both.
 - "The light themes get values of their own…" (Queue): the opened card's edge stays; whichever builds second keeps
   both.
 - "Docs sweep: … My PRs, cards, how do I, tour…" (Queue): its lines on docs/using/my-prs and the tour's My PRs

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Closed a failing test of the page's size that already passes
+
+- **Fixed** Nothing changes for you, only a test. `test_the_dashboard_loads_no_more_code_than_before` failed on v1.205.1 because the page had grown past the saved size. Later releases raised the saved size in `tests/architecture.json`, so it passes now.
+
 ## v1.242.2 · 2026-10-22
 
 ### Fixed a failing test of the server's memory

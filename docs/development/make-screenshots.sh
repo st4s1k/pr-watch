@@ -468,25 +468,30 @@ try:
         shot("review-queue", 1240, None, queued, header=False, clip=part("#lineBox"))
         shot("phone", 390, 844, cards)
 
+        # a gallery state drawn: its frame has content (never a count of the part's states, which grows as states are added)
+        def drawn(state, frame):
+            return f"!!document.querySelector('.gstate[data-state=\"{state}\"] .{frame} > *')"
+
         # New ticket's chat with the draft's preview above its box: the gallery's third state, at a phone's width
         fresh(f"{base}/gallery?t={token}&only=newticket&theme={THEME}")
-        shot("new-ticket", 1240, None, "document.querySelectorAll('.gstate').length === 3"
-                                       " && !!document.querySelector('.gstate[data-state=\"the preview\"] .tkpv')", header=False,
+        shot("new-ticket", 1240, None, drawn("the preview", "newticket-frame")
+                                       + " && !!document.querySelector('.gstate[data-state=\"the preview\"] .tkpv')", header=False,
              clip=part('.gstate[data-state="the preview"] .newticket-frame', pad=0))
 
         # A ticket is needed: the gallery's first state, with its three buttons
         fresh(f"{base}/gallery?t={token}&only=ticketneeded&theme={THEME}")
-        shot("ticket-needed", 1240, None, "document.querySelectorAll('.gstate').length === 5",
+        shot("ticket-needed", 1240, None, drawn("asks", "ticketneeded-frame"),
              header=False, clip=part('.gstate[data-state="asks"] .ticketneeded-frame', pad=0))
 
         # A ticket in progress: the ticket groups' card with two PRs, from the gallery
         fresh(f"{base}/gallery?t={token}&only=ticketgroups&theme={THEME}")
-        shot("my-prs-tickets", 1240, None, "document.querySelectorAll('.gstate').length === 6",
+        shot("my-prs-tickets", 1240, None, drawn("a ticket card with two PRs", "ticketgroups-frame"),
              header=False, clip=part('.gstate[data-state="a ticket card with two PRs"] .ticketgroups-frame', pad=0))
 
         # A card's Map: "Where it is" for a PR that waits for GitHub, from the gallery
         fresh(f"{base}/gallery?t={token}&only=statemap&theme={THEME}")
-        shot("my-prs-map", 1240, None, "document.querySelectorAll('.gstate').length === 8 && document.querySelectorAll('.gstate svg g.b').length > 0",
+        shot("my-prs-map", 1240, None, drawn("waits for GitHub", "statemap-frame")
+                                       + " && document.querySelectorAll('.gstate[data-state=\"waits for GitHub\"] svg g.b').length > 0",
              header=False, clip=part('.gstate[data-state="waits for GitHub"] .statemap-frame', pad=0))
 
         # the menu-bar panel, at the popover's width, as tall as it is; the app's "closed", so no refresh redraws it

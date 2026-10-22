@@ -110,6 +110,14 @@ class Door(unittest.TestCase):
         self.assertIsNone(work.record(self.state, KEY).get("question"))
         self.assertFalse([line for line in self.log() if "refused" in line], self.log())
 
+    def test_an_ask_in_pr_and_its_unask_are_question_lines(self):
+        self.steps("read", "plan", "planned", "build", "test", "pr")
+        api.ask(self.state, KEY, "Which repo?", T0)
+        self.assertTrue(self.log()[-1].endswith(f"question {KEY}: none → asked in pr by session v1"), self.log()[-1])
+        api.unask(self.state, KEY, "answered elsewhere", T0)
+        self.assertTrue(self.log()[-1].endswith(f"question {KEY}: asked in pr → answered by session v2"), self.log()[-1])
+        self.assertEqual(files.read_json(states.path(self.state))["question"][KEY]["state"], "answered")
+
 
 if __name__ == "__main__":
     unittest.main()

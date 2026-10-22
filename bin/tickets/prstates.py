@@ -55,4 +55,6 @@ PR = Table(
      "Check failing": ("check session", "session"), "Draft": ("you", "you"), "Held": ("you", "you"),
      "Reworking": ("build session", "session"), "Chat": ("you and build session", "you"),
      "Closed": ("", "stopped"), "Merge refused": ("you", "stopped"), "Merging": ("app · Auto-merge", "app"),
-     "Merged": ("ticket goes to Finishing", "session")})
+     "Merged": ("ticket goes to Finishing", "session")},
+    limits={"Conflicts with main": 3},
+    expects={"Merged": (("step", "finishing", 10), ("jira", "merge", 10))})

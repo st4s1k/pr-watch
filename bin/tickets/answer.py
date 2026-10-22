@@ -18,7 +18,7 @@ import threading
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files, log  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import read, start, starts, work  # noqa: E402
+from tickets import flowtables, read, start, starts, states, work  # noqa: E402
 
 LONGEST = 20000                                        # characters of an answer: a pasted Slack or Jira thread fits
 INLINE = 2000                                          # characters an answer may have to go in the message itself
@@ -66,6 +66,8 @@ def told(host: Host, state_dir: str, acts: start.Acts, record: dict, key: str, q
         return 409, start.no(f"Its session did not get your answer: {notice}")
     held = (notice or "it waits for your approval") if status == start.HELD else ""
     kept = work.answered(state_dir, key, question, text, host.clock(), held)   # False: it moved on meanwhile
+    if kept:
+        flowtables.answered(state_dir, key, states.BY_YOU)
     host.log(state_dir, f"{key}: your answer on My tickets went to PR Watch's session" +
              ("" if kept else " after it moved on") + (": it holds it for your approval" if held else ""))
     if held:

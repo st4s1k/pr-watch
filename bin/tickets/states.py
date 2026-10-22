@@ -65,7 +65,7 @@ STEP = Table(
      "left": ("you", "you"), "over": ("app · next subtask", "stopped")},
     {"read": "Reading", "plan": "Planning", "planned": "Plan ready", "build": "Building", "test": "Testing",
      "pr": "PR open", "finishing": "Finishing", "done": "Done", "left": "Not yours", "over": "Over"},
-    {"ask": ASKS, "unask": UNASKS})
+    {"ask": ASKS, "unask": UNASKS}, limits={"finishing": 120})
 
 
 class Refused(ValueError):
@@ -101,13 +101,13 @@ def seen(state_dir: str, table: Table, key: str, state: Optional[str], by: str, 
     """`key` is in `state` of `table`, as `by` says: the move logged and kept (statemachine.move()). A state of None
     means its record was reset (its session moved to another repo): the kept state goes. Never raises: a failure is
     one line in the log."""
+    if state is not None:
+        statemachine.seen(state_dir, table, key, state, by, why=why, path=path(state_dir))
+        return
     try:
-        if state is None:
-            statemachine.forget(path(state_dir), table, key)
-        else:
-            statemachine.move(state_dir, path(state_dir), table, key, state, by, why=why)
+        statemachine.forget(path(state_dir), table, key)
     except Exception as failure:                       # a full disk, a broken file: the session goes on
-        log.log_action(state_dir, f"{table.name} {key}: could not log the move to {state}: {log.one_line(failure)}",
+        log.log_action(state_dir, f"{table.name} {key}: could not forget its state: {log.one_line(failure)}",
                        name=statemachine.LOG)
 
 

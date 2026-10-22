@@ -10,7 +10,7 @@ REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.a
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, os.path.join(REPO, "tests"))
-from core import files, jira  # noqa: E402
+from core import files, jira, statemachine  # noqa: E402
 from tickets import api, finish, move, pick, read, starts  # noqa: E402
 from tickets.tests.startfixtures import SITE, row, Setup  # noqa: E402
 
@@ -82,6 +82,31 @@ class Moves(Setup):
         self.assertEqual(move.answer(kit, self.state, "ABC-8", "pr", True)[1]["ok"], True)
         self.assertEqual(self.posted(), [("ABC-8", "41")])
         self.assertEqual(move.said(self.state, kit.clock())["ABC-8"], {"text": "Moved to Pending", "ask": None})
+
+    def jira_lines(self):
+        with open(os.path.join(self.state, statemachine.LOG)) as source:
+            return [line.split(" ", 1)[1] for line in source.read().splitlines() if line.split(" ", 1)[1].startswith("jira ")]
+
+    def test_each_point_kept_is_one_jira_line_and_a_move_asked_is_its_own_state(self):
+        ask = {"jira_moves": {"pr": {"status": "Pending", "how": "ask"}}}
+        kit = self.setup([row("ABC-8", "In Review", "indeterminate", **SUB)], jira_answers=answers("ABC-8"),
+                         tickets=ask, entries=self.opened())
+        move.follow(kit, self.state)
+        move.follow(kit, self.state)
+        self.assertEqual(self.jira_lines(), [
+            "jira ABC-8: none → asked by check v1 · Its PR opened: Its PR opened. Move ABC-8 to Pending in Jira?"])
+        move.answer(kit, self.state, "ABC-8", "pr", True)
+        self.assertEqual(self.jira_lines()[1:], ["jira ABC-8: asked → pr by you v2 · Its PR opened: Moved to Pending"])
+        move.follow(kit, self.state)
+        self.assertEqual(len(self.jira_lines()), 2, "a second check logs nothing")
+
+    def test_not_now_logs_the_point_as_declined(self):
+        ask = {"jira_moves": {"pr": {"status": "Pending", "how": "ask"}}}
+        kit = self.setup([row("ABC-8", "In Review", "indeterminate", **SUB)], jira_answers=answers("ABC-8"),
+                         tickets=ask, entries=self.opened())
+        move.follow(kit, self.state)
+        move.answer(kit, self.state, "ABC-8", "pr", False)
+        self.assertEqual(self.jira_lines()[1:], ["jira ABC-8: asked → pr by you v2 · Its PR opened: declined"])
 
     def test_not_now_moves_nothing(self):
         ask = {"jira_moves": {"pr": {"status": "Pending", "how": "ask"}}}

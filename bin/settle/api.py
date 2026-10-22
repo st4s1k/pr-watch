@@ -5,7 +5,7 @@ these."""
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from settle import bestfix, record, words  # noqa: E402
+from settle import bestfix, findstates, record, words  # noqa: E402
 
 AGREED, NOT_A_PROBLEM, LEFT, YOUR_CALL = record.AGREED, record.NOT_A_PROBLEM, record.LEFT, record.YOUR_CALL
 VERDICTS = record.VERDICTS
@@ -13,4 +13,5 @@ PICKS = {f"pick:{side}": side for side in record.SIDES}   # the card's box: the 
 read, of, settle, pick, reviewed, drop = (record.read, record.of, record.record, record.pick, record.reviewed,
                                          record.drop)
 card, quiet, calls, rules, work = words.card, words.quiet, words.calls, words.rules, words.work   # what each side hears
+FINDING_STATES, asked = findstates.FINDING, findstates.asked   # a finding's state table, and your session asking about it
 FIX_RULE, fix_problem, fix_fields = bestfix.RULE, bestfix.problem, bestfix.fields   # the review's best fix

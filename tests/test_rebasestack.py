@@ -215,6 +215,11 @@ class Stack(unittest.TestCase):
         self.assertTrue(any("PR Watch handed h1 to" in line for line in self.actions(150)), self.actions(150))
         self.cycle()
         self.assertEqual(len(self.handed(150)), 1, "once per (push, head)")
+        skipped, handed = self.stack_lines()
+        self.assertTrue(skipped.startswith("stack api#150: none → skipped by app v1 · api#199 moved · not rebased: "),
+                        skipped)
+        self.assertTrue(skipped.endswith(" · owner you"), skipped)
+        self.assertEqual(handed, "stack api#150: skipped → handed by app v2 · api#199 moved · owner session")
 
     def test_a_conflict_with_the_prs_auto_fix_off_is_said_but_not_handed(self):
         self.b = self.commit("stack", {"feature.txt": "my change, and more\n"})
@@ -264,6 +269,31 @@ class Stack(unittest.TestCase):
                          "on main now: nothing more")
         self.assertEqual(self.box.unhandled(), [])
 
+    def stack_lines(self, key="api#150"):
+        """The state log's lines of the table "stack" for `key`, without their time."""
+        return [line.split(" ", 1)[1] for line in self.box.state_file("state-machine.log").splitlines()
+                if f" stack {key}: " in line]
+
+    def test_a_merged_base_logs_below_merged_then_rebased_with_the_base_named(self):
+        self.merge_199()
+        self.cycle()
+        below, rebased = self.stack_lines()
+        self.assertEqual(below, "stack api#150: none → below merged by check v1 · api#199 merged · owner app")
+        self.assertTrue(rebased.startswith("stack api#150: below merged → rebased by app v2 · api#199 merged · "),
+                        rebased)
+        self.assertTrue(rebased.endswith(" · owner app"), rebased)
+        self.heads_read(**{"150": self.head("stack")})
+        self.cycle()
+        self.assertEqual(len(self.stack_lines()), 2, "on main now: nothing more")
+
+    def test_a_base_that_lives_on_logs_kept(self):
+        self.merge_199()
+        self.box.git(self.remote, "update-ref", "refs/heads/feature", self.a)
+        self.cycle()
+        self.assertEqual(self.stack_lines(), [
+            "stack api#150: none → below merged by check v1 · api#199 merged · owner app",
+            "stack api#150: below merged → kept by app v2 · api#199 merged, its branch lives on · owner nobody"])
+
     def test_a_pr_holding_main_when_its_base_pr_merged_gets_only_the_new_base(self):
         self.merge_199(squash=False)
         self.cycle()
@@ -289,6 +319,9 @@ class Stack(unittest.TestCase):
         self.assertEqual([r["message"] for r in records if r["severity"] == "warning"], [f"api #150: {result['text']}"])
         self.cycle()
         self.assertEqual(self.edits(150), ["main"], "the same pair: not tried again")
+        below, skipped = self.stack_lines()
+        self.assertTrue(skipped.startswith("stack api#150: below merged → skipped by app v2 · api#199 merged · "), skipped)
+        self.assertTrue(skipped.endswith(" · owner you"), skipped)
 
     def test_the_pr_built_on_b_follows_it_onto_main_and_keeps_its_base(self):
         c = self.commit("top", {"top.txt": "on the stack\n"}, start="stack")

@@ -8,7 +8,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import log, statemachine  # noqa: E402
-from tickets import keys, shadow, states  # noqa: E402
+from tickets import flowtables, keys, shadow, states  # noqa: E402
 
 STALE = "This ticket changed: reload"
 TABLES = (states.SESSION, states.STEP)
@@ -20,7 +20,9 @@ def said(state_dir: str, key: str, word: str) -> dict:
     with one line when the table has no row."""
     keys.checked(key)
     shadow.ticket(state_dir, key, statemachine.CHECK)
-    return states.decide(state_dir, key, word)
+    decided = states.decide(state_dir, key, word)
+    flowtables.asked(state_dir, key, word, decided.get("state"))
+    return decided
 
 
 def token(state_dir: str, key: str) -> str:

@@ -471,6 +471,15 @@ class Carry(unittest.TestCase):
         self.assertEqual(len(typed), 1)
         return typed[0]
 
+    def test_your_message_on_findings_is_one_asked_line_each_and_a_check_is_none(self):
+        self.run_once()
+        self.say(thread.YOU, ["f1", "check:ci"], "fixed locally: the loop stops after three tries", who="API-12")
+        with self.window():
+            self.run_once(T0 + timedelta(minutes=1), type_into=lambda *args: paneinput.SENT)
+        with open(os.path.join(self.config["state_dir"], "state-machine.log")) as source:
+            lines = [line.split(" ", 1)[1] for line in source.read().splitlines() if " finding " in line]
+        self.assertEqual(lines, ["finding api#199/f1: none → asked by session v1"])
+
     def test_a_reply_on_a_finding_the_pass_closed_comes_with_no_order_to_mark_or_settle_it(self):
         text = self.typed_after_pass([], ["f1"])
         self.assertIn("API-12 (f1): fixed locally", text)

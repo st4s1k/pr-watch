@@ -28,13 +28,14 @@ from typing import Callable
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.host import Host  # noqa: E402
 from tickets import (answer as answers, autobuild, automode, autoplan, autoswitch, branches, buildwait, claims,  # noqa: E402
-                     dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, groups, instructions,
-                     jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick, plan, prkeep, prs, read, repomove,
-                     reviewers, rules, search, shadow, skillload, start, starts, statemap, states, stop, storystart, subtasks,
-                     view, who,
+                     dialog, dialogpick, door, drafts, extraprompt, failures, family, fields, finish, flow, flowtables,
+                     groups, instructions, jiracomments, jiramoves, keys, left, mergedend, move, mysession, own, pick,
+                     plan, prkeep, prs, prstates, read, repomove, reviewers, rules, search, shadow, skillload, start,
+                     starts, statemap, states, stop, storystart, subtasks, view, who,
                      work as ticketwork)
 
 FOLDER = fields.FOLDER                                 # its folder in the state folder
+TABLES = (states.SESSION, states.STEP, prstates.PR, flowtables.QUESTION, flowtables.JIRA)   # its state tables
 STEPS = ticketwork.STEPS                               # the steps its own session on a ticket reports, in order
 PUSH = ticketwork.PUSH                                 # the step before the push: before_push() first
 PLAN = plan.FILE                                       # its session's plan in the ticket's folder: a start then goes on

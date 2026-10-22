@@ -46,6 +46,8 @@
 #                                        working again; --all: every one), newest first; --json: one list for a script
 #                   errors-ack <id>... | --all           acknowledges those (--all: every one not acknowledged yet),
 #                                        as the Errors panel's Acknowledge; prints how many
+#                   states [--json]                      every state table (bin/statesctl.py) with its time limits
+#                                        and expected next steps, and the path of the move log (state-machine.log)
 #                   report "<what went wrong>" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem its caller
 #                                        noticed, for a terminal, a script or any session (bin/errorsctl.py): one
 #                                        warning in the Errors panel, "reported by" the session that runs it (else
@@ -275,6 +277,7 @@ case "$1" in
   errors)      shift; "$PY" "$HERE/errorsctl.py" list "$@" ;;
   errors-ack)  shift; "$PY" "$HERE/errorsctl.py" ack "$@" ;;
   report)      shift; "$PY" "$HERE/errorsctl.py" report "$@" ;;
+  states)      shift; "$PY" -B "$HERE/statesctl.py" "$@" ;;
   reply)       shift; "$PY" -B "$HERE/threadreply.py" "$@" ;;
   comment)     shift; "$PY" -B "$HERE/commentreport.py" "$@" ;;
   change|change-done) "$PY" -B "$HERE/handchange.py" "$@" ;;
@@ -305,6 +308,7 @@ case "$1" in
                echo "       $me review-mine <repo> <pr>    a private review of your own PR (nothing on GitHub)"
                echo "       $me queue-order <repo> <pr> ... | reset   your own order of the review queue"
                echo "       $me errors [--all] [--json] | errors-ack <id>... | --all   list or acknowledge the errors"
+               echo "       $me states [--json]   every state table, its time limits and next steps, and the move log's path"
                echo "       $me report \"<what went wrong>\" [--pr <repo> <pr>] [--detail <text>]   a PR Watch problem"
                echo "       $me reply <repo> <pr> <id>[,<id>...]|all \"<text>\" [--diff <file>|- | --folder <path>]   about a private review's findings"
                echo "       $me comment <repo> <pr> <c-id> fixed|\"your call\"|\"not changed\" \"<why>\" [--reply \"<text>\"] [--folder <path> | --diff <file>|-]   about a teammate's comment"

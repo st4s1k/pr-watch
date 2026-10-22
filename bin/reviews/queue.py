@@ -18,7 +18,7 @@ from core.clock import parse_stamp  # noqa: E402
 from core.files import locked, write_json  # noqa: E402
 from core.log import log_action, one_line  # noqa: E402
 from myprs import api as myprs  # noqa: E402
-from reviews import queueorder, readsnow, records  # noqa: E402
+from reviews import passstates, queueorder, readsnow, records  # noqa: E402
 from reviews.ready import stamp  # noqa: E402
 from reviews.top import Reads, Said, Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
@@ -110,6 +110,9 @@ def queue(top: Top, config: Dict[str, Any], repo: Dict[str, Any], number: int, l
             entries.append(entry)
         if old or why:
             write_json(path, entries)
+    if shortpasses.kind(short_pass):                      # a short pass in line, or off it: a line of its table
+        passstates.short(config["state_dir"], repo["name"], number, str(shortpasses.kind(short_pass)),
+                         "queued" if why else "dropped", passstates.APP, why=why or "")
     return said
 
 

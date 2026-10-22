@@ -15,7 +15,7 @@ import typing
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
                      jobwait, keepgoing, launch, lockbody, lockqa, memory, messages, models, passcard, passend, passloop,
-                     passmark, queue, queueorder, readsnow, ready, records, rogue, runs, sessionend, startpick, startsoon,
+                     passmark, passstates, queue, queueorder, readsnow, ready, records, rogue, runs, sessionend, startpick, startsoon,
                      startstep, steps, stepsfile, switchoff, turn, usagehold, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
@@ -35,6 +35,8 @@ home, load, session_name, reopened_name, REOPENED = (records.home, records.load,
                                                      records.reopened_name, records.REOPENED)
 latest, session_at, held_copies = records.latest, records.session_at, records.held_copies
 TIMER = records.TIMER                                  # the review timer's window
+# the review passes as state tables (passstates.py), and a move of one review in its table: one line of state-machine.log
+REVIEW_STATES, PASS_STATES, review_moved = passstates.REVIEW, passstates.PASS, passstates.review
 # a pass's six steps: its status file (the step it is on, the steps it skips), a private review's skips
 REVIEW_STEPS, PRIVATE_SKIPS = steps.REVIEW_STEPS, steps.PRIVATE
 begin_status, read_status, skipped_steps = steps.begin, steps.read, steps.skipped

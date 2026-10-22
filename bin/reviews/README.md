@@ -23,6 +23,7 @@ job per module:
   stop, listed and given to the page (`GET /api/runs`), gone with the PR's other records.
 - `actions.py`: what the review did, in plain words, per step, from the session's own log.
 - `searchcalls.py`: a grep, rg or find run in Bash, read as the Grep or Glob tool call it stands for, for `actions.py`.
+- `passstates.py`: the review of a head and a short pass as state tables (REVIEW, PASS): one line of the state log per move.
 - `passmark.py`: a PR's mark: what is news since the last pass, what a pass's end records.
 - `calls.py`: a session's tool calls judged: the why each description gives, the hook that refuses one without it,
   a call that changes something.
@@ -153,6 +154,7 @@ review by the model and effort it runs with, so the first Save, which writes eac
 | `closing`, `pass_closing`, `close_why`, `reopened_why`, `finished_line`, `window_ended`, `forget_ended`, `past_session`, `end_when_clean` | what a finished window's card says of its end; why it closes now; the lines of its end; a PR's latest closed session; a clean review's end at its last mark | `bin/background.py`, `dashboard/server.py`, `dashboard/sessionsheet.py`, `dashboard/mine.py` |
 | `rogue_windows`, `rogue_scan`, `rogue_rows`, `rogue_check`, `rogue_count`, `own_parts`, `held_sessions`, `end_rogue` | the windows on PR Watch's server; what runs and what is held; the rogue sessions and each check's warning; PR Watch's own parts; End it | `bin/background.py`, `dashboard/sessionsheet.py` |
 | `sessions_on`, `skill_path`, `minutes_of`, `record_stamp`, `say_mended`, `MISSING_TOOLS` | whether review sessions may start; the skill's file; a pass's minutes; a record's time; an error of the review sessions that works again; the fix for each tool missing | `bin/background.py` (its old names), `bin/planlimit.py` |
+| `REVIEW_STATES`, `PASS_STATES`, `review_moved(state_dir, repo, number, head, to, by)` | the state tables of a review of a head and of a short pass, and a move of a review in its table (one line of state-machine.log) | `bin/statesctl.py`, `bin/watch-prs.py` (`claim`) |
 | `put_in_line`, `by_author`, `shown_in_line`, `drop_hidden`, `pass_noun` | a PR put in line or taken off; an event of the author's; what the queue shows; what leaves with a stopped pass; a pass in words | `bin/background.py` (its old names) |
 | `in_order`, `asked_ahead`, `placed`, `in_line`, `hurry`, `reorder` | the queue's order; Review now ahead; your own order; Go first | `bin/background.py` (its old names) |
 | `checkout`, `own_copy`, `drop_copy`, `exclude_claude`, `trust_folder` | a pass's folder, fetched; its own worktree, made and removed; `.claude/` kept out of git; Claude Code's trust | `bin/background.py` (its old names) |

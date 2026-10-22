@@ -7,9 +7,13 @@ flag()): a refused one is logged "refused" and kept nowhere. The kept file is {t
 state); "moves" is the entry's last MOVES moves, [{"from" (None: the first, or the first after a forget), "to", "by",
 "at", "why"}]; the log is LOG in the state folder, one
 line per move: "<table> <key>: <from|none> → <to> by <by> v<n>[ · why the move would be refused][ · why it was made]",
-a flag's "<table> <key>: <word> in <state|none> by <by> v<n>". The diagram of a table is core/statedraw.py's."""
+a flag's "<table> <key>: <word> in <state|none> by <by> v<n>". log.log_action puts the time before each line:
+"<time> [would refuse |refused ]<table> <key>: ...". A table's two columns, for a watch that reads the log: `limits`
+({state: minutes it may stay}) and `expects` ({state: ((table, state, minutes), ...)}, the next step another table
+must make within those minutes); as_json() gives both. The diagram of a table is core/statedraw.py's."""
 from __future__ import annotations
 
+import os
 import sys
 from dataclasses import dataclass, field
 from typing import Optional
@@ -18,6 +22,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from core import clock, files, log  # noqa: E402
 
 LOG = "state-machine.log"                              # in the state folder: one line per move
+FOLDER = "states"                                      # in the state folder: a table kept by seen() has a file in it
 LOG_ONLY = True                                        # step 1: a move with no row is logged, never refused
 MOVES = 20                                             # the moves kept in each entry
 CHECK = "check"                                        # the sender of a fact read at a check: any row takes it
@@ -38,12 +43,15 @@ class Table:
     """The moves of one part (`name` keys its file entry); `owners`: {state: (the owner in words, its kind: "session",
     "app", "you", "github" or "stopped", which colours its box in the diagram)}; `labels`: {state: the name its box shows}
     where the state's own name is no label; `flags`: {word: the states it may be said in (None: no state yet)}, words
-    that change no state but count a version (flag())."""
+    that change no state but count a version (flag()); `limits`: {state: the minutes it may stay}; `expects`:
+    {state: ((table, state, minutes), ...)}, the moves that must follow in those minutes."""
     name: str
     rows: list
     owners: dict = field(default_factory=dict)
     labels: dict = field(default_factory=dict)
     flags: dict = field(default_factory=dict)
+    limits: dict = field(default_factory=dict)
+    expects: dict = field(default_factory=dict)
 
 
 def allowed(table: Table, frm: Optional[str], to: str, by: str) -> Optional[Row]:
@@ -83,6 +91,22 @@ def move(state_dir: str, path: str, table: Table, key: str, to: str, by: str, ve
     said = ("would refuse " if problems and stored else "refused " if problems else "") + line
     log.log_action(state_dir, " · ".join([said, *problems, *([why] if why else [])]), name=LOG)
     return {"from": frm, "to": to, "version": now, "refused": bool(problems)}
+
+
+def kept_path(state_dir: str, table: Table) -> str:
+    """The file seen() keeps a table in: <state folder>/states/<table name>.json."""
+    return os.path.join(state_dir, FOLDER, f"{table.name}.json")
+
+
+def seen(state_dir: str, table: Table, key: str, to: str, by: str, why: str = "", at: Optional[str] = None,
+         extra: Optional[dict] = None, path: Optional[str] = None) -> None:
+    """`key` moved to `to` as `by` says: move() on `path`, else on the table's own file (kept_path()). Never raises:
+    a failure is one line in the log."""
+    try:
+        move(state_dir, path or kept_path(state_dir, table), table, key, to, by, why=why, at=at, extra=extra)
+    except Exception as failure:                       # a full disk, a broken file: the work goes on
+        log.log_action(state_dir, f"{table.name} {key}: could not log the move to {to}: {log.one_line(failure)}",
+                       name=LOG)
 
 
 def flag(state_dir: str, path: str, table: Table, key: str, word: str, by: str, why: str = "") -> dict:
@@ -163,5 +187,15 @@ def way(table: Table, frm: Optional[str], to: str, avoid: tuple = ()) -> list:
 def label(table: Table, state: str) -> str:
     """The name a state's box shows."""
     return table.labels.get(state) or state[:1].upper() + state[1:]
+
+
+def as_json(table: Table) -> dict:
+    """The table as a script reads it: its rows, owners, the label of each state, its limits and expects."""
+    return {"name": table.name,
+            "rows": [{"from": list(row.frm), "to": row.to, "by": list(row.by)} for row in table.rows],
+            "owners": {state: list(owner) for state, owner in table.owners.items()},
+            "labels": {state: label(table, state) for state in states(table)},
+            "limits": dict(table.limits),
+            "expects": {state: [list(step) for step in steps] for state, steps in table.expects.items()}}
 
 

@@ -11,7 +11,7 @@ import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from rebase import auto, clone, conflictpass, conflictrecord, linemap, now, outcome  # noqa: E402
-from rebase import held, localbranch, rangediff, samepatches, stack, words  # noqa: E402
+from rebase import held, localbranch, rangediff, samepatches, stack, stackstates, words  # noqa: E402
 from rebase.results import results  # noqa: E402,F401   (what it last did to each PR, by number)
 # a push PR Watch's own fix session made on Auto-push's word, kept so the PRs built on it follow (bin/pushseen.py)
 from rebase.results import fix_pushed  # noqa: E402,F401
@@ -23,6 +23,7 @@ on, run_repo, busy, turn = auto.on, auto.run_repo, auto.busy, auto.turn
 now_state, press, run_now = now.state, now.press, now.run
 # what a card shows of a PR's last result; the push of the PR it is built on that may have left it behind
 result_card, waits_on = outcome.card, stack.waits_on
+STACK_STATES, stack_moved = stackstates.STACK, stackstates.log   # the stacked PRs' state table, and a move of one in it
 STACKED = words.STACKED                                # a result's parent kinds of a PR built on another of yours
 session_line = words.session_line                      # a result in one line for the PR's ticket's session, or None
 default_branch = clone.default_branch                  # the repo's default branch, as GitHub names it

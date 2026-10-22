@@ -106,6 +106,12 @@ class Claims(unittest.TestCase):
         self.assertIn(f"refused: api PR 215 at 2150000 is claimed by {winner[0]}", refused)
         self.assertEqual(self.claim_files(), ["api.215.2150000.json"])
 
+    def test_a_claim_is_one_review_running_in_the_state_log_and_a_refused_one_is_none(self):
+        self.watch("claim", "api", "215", HEAD, "session-a")
+        self.watch("claim", "api", "215", HEAD, "session-b", clock=at(minutes=1))
+        lines = [line.split(" ", 1)[1] for line in self.box.state_file("state-machine.log").splitlines()]
+        self.assertEqual(lines, [f"review api#215@{HEAD[:7]}: none → running by session v1"])
+
     def test_refused_with_exit_3_and_the_holder(self):
         self.assertEqual(self.watch("claim", "api", "215", HEAD, "session-a").returncode, 0)
         again = self.watch("claim", "acme/api", "215", HEAD[:7], "session-b", clock=at(minutes=119))

@@ -13,7 +13,7 @@ from typing import Any, Collection, Dict, List, Optional, Tuple
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core.files import locked, write_json  # noqa: E402
 from core.log import one_line  # noqa: E402
-from reviews import queueorder, ready, records, sessionend, switchoff  # noqa: E402
+from reviews import passstates, queueorder, ready, records, sessionend, switchoff  # noqa: E402
 from reviews.top import Said, Top  # noqa: E402
 from shortpasses import api as shortpasses  # noqa: E402
 
@@ -55,7 +55,10 @@ def take_next(top: Top, config: Dict[str, Any], needs: Dict[str, Collection[int]
                     continue
                 if shortpasses.kind(entry) and sessionend.window_of(sessions, reopened, entry):
                     kind = shortpasses.module(entry)      # a window still up (idle ones closed at this turn, close_why())
-                    if kind.still_due(config, by_name[entry["repo"]], entry) is None:   # waits for it, unless its work is done
+                    gone = kind.still_due(config, by_name[entry["repo"]], entry) is None   # waits for it, unless done
+                    passstates.short(config["state_dir"], entry["repo"], entry["pr"], str(shortpasses.kind(entry)),
+                                     "dropped" if gone else "waits", passstates.APP, why=kind.GONE if gone else "")
+                    if gone:
                         entries.remove(entry)
                         said.append((f"{entry['repo']} PR {entry['pr']}: {kind.NOUN} not started: {kind.GONE}", None))
                     continue

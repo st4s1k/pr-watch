@@ -269,6 +269,7 @@ makes it), `bin/devsession/`, `bin/shortpasses/`, `bin/skills/`, `bin/phone/`, `
 | `bin/devtell.py` | `bin/devsession/` | the dev session |
 | `bin/difflines.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/errorsctl.py` | the host | none: it stays |
+| `bin/statesctl.py` | the host | none: it stays |
 | `bin/eventnews.py` | the host | wave 3 (the watcher) |
 | `bin/findingwords.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/firstprompt.py` | `bin/reviews/` | reviews into a plugin, part 2: its old names, until their callers move |

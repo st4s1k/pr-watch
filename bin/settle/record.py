@@ -18,6 +18,7 @@ import sys
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import files  # noqa: E402
 from core.clock import STAMP  # noqa: E402
+from settle import findstates  # noqa: E402
 from thread.api import key_of  # noqa: E402
 
 FILE = "settle.json"                                   # in the state folder
@@ -61,6 +62,9 @@ def change(state_dir, repo_name, number, finding, update):
         if ok:
             data.setdefault(key, {})[finding] = entry
             files.write_json(path(state_dir), data)
+    if ok:                                             # its state, as one line of the state log
+        findstates.log(state_dir, repo_name, number, finding, entry["state"], "you" if entry.get("by") == "you" else
+                       findstates.SESSION, message)
     return ok, message
 
 

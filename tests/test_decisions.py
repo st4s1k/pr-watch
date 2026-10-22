@@ -31,7 +31,7 @@ NOTIFIED = os.path.join(UNIT_HOME, "notifications.log")
 os.environ["PR_WATCH_NOTIFIER_LOG"] = NOTIFIED     # an error's notification is a line there, never on the screen
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
-import recency  # noqa: E402
+from cards import recency  # noqa: E402
 import resolvedby  # noqa: E402
 from refs.refs import ago  # noqa: E402
 import repocards  # noqa: E402
@@ -1051,7 +1051,7 @@ class StaleMain(unittest.TestCase):
 
 
 class CardRecency(unittest.TestCase):
-    """A card's last activity (dashboard/recency.py): its band's order, newest first, and the time on the card. The
+    """A card's last activity (bin/cards/recency.py): its band's order, newest first, and the time on the card. The
     maintainer: "sort pr cards by recency, newest on top, not by tab order"."""
     EVENTS = [("2026-09-25T09:00:00Z", "new PR by james: Add a thing"),
               ("2026-09-25T13:05:31Z", "lena resolved your comment on src/app.py"),

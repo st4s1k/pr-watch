@@ -24,7 +24,7 @@ import owners  # noqa: E402
 import prwatch  # noqa: E402
 import pushfixes  # noqa: E402
 from rebase import api as rebase  # noqa: E402
-import recency  # noqa: E402
+from cards.api import recency  # noqa: E402
 import selfmark  # noqa: E402
 import selfnews  # noqa: E402
 import selfreview  # noqa: E402

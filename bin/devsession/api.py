@@ -7,5 +7,5 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 # ---------- the modules moved in whole (core/moved.py): `from devsession.api import branchholder` ----------
 from core import moved  # noqa: E402
-MODULES = ("branchholder", "claimwait", "devsession", "fixhold", "nowhook", "nowlines", "sessiondoing")
+MODULES = ("branchholder", "claimwait", "devsession", "fixhold", "nowhook", "nowlines", "sessiondoing", "sessionnow", "ticketnames", "tiekey")
 __getattr__ = moved.reach(__name__, MODULES)

@@ -224,7 +224,7 @@ class Facts(unittest.TestCase):
                          "answered why not: the approval stands")
 
     def test_the_watcher_s_read_says_whether_its_private_review_read_this_head(self):
-        """My tickets' Ready waits for that (bin/ticketflow.py): a review of this head and of this description."""
+        """My tickets' Ready waits for that (bin/tickets/ticketflow.py): a review of this head and of this description."""
         from unittest import mock
         import mergefacts
         repo = {"name": "api", "repo": "acme/api", "host": "github.com"}

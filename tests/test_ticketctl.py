@@ -1,7 +1,7 @@
 """pr-watch-ctl.sh step and ask (bin/ticketctl.py): PR Watch's own session on a ticket says the step it starts and asks
 you one question, kept in the ticket's folder for its row and card (bin/tickets/work.py); on a ticket you claimed,
 both say stop (exit 3), and so does `step pr` on a ticket no longer yours. `repo` moves that session to the watched
-repo your user named, and refuses one not watched. claim-ticket and unclaim-ticket (bin/ticketclaim.py): you are on the ticket, with who ran
+repo your user named, and refuses one not watched. claim-ticket and unclaim-ticket (bin/tickets/ticketclaim.py): you are on the ticket, with who ran
 it. And the skill that session follows, skills/pr-implement: shipped neutral, it names each command it reports with,
 as the ctl takes them, and stops on a claim. A sandbox HOME; nothing reaches launchctl, gh or Jira."""
 import atexit
@@ -25,7 +25,7 @@ os.environ["HOME"] = HOME                              # nothing here may read o
 os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 os.environ["PR_WATCH_CONFIG"] = os.path.join(HOME, "config.json")
 from skills import skillfiles  # noqa: E402
-import ticketclaim  # noqa: E402
+from tickets import ticketclaim  # noqa: E402
 import ticketctl  # noqa: E402
 from tickets import api as tickets, starts, work  # noqa: E402
 from tickets import plan as tickets_plan  # noqa: E402

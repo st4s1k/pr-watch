@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """The Stop hook of a PR Watch session's launch (bin/guard/api.py: settings()). Claude Code runs it when a turn ends,
-the hook input on stdin. A turn that ends with background runs going and no line set this turn (bin/sessionnow.py) is
+the hook input on stdin. A turn that ends with background runs going and no line set this turn (bin/devsession/sessionnow.py) is
 sent back once: exit 2, and stderr tells the session to say what it waits for. Anything else lets the turn end, also
 a transcript it cannot read: a hook that holds a session on a guess holds it for nothing.
 

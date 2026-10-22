@@ -7,7 +7,7 @@ gives up after a limit: it cannot hang.
 
 It also waits while the 1-minute load is above twice the cores ("the Mac is busy: load 151").
 Prints "no build running" and exits 0 when none runs and the load is low; after the limit (default 1200 s) prints which build still runs
-and exits 1. While it waits it leaves a mark (bin/macwait.py: pr-watch-ctl.sh mac-waits), so PR Watch's own test runs hold.
+and exits 1. While it waits it leaves a mark (bin/guard/macwait.py: pr-watch-ctl.sh mac-waits), so PR Watch's own test runs hold.
 Run it with a timeout in the tool call, one longer than the limit.
 """
 import contextlib
@@ -18,7 +18,7 @@ import time
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from guard.api import buildprocs  # noqa: E402
-import macwait  # noqa: E402
+from guard.api import macwait  # noqa: E402
 
 LIMIT = 1200
 POLL = 10
@@ -58,7 +58,7 @@ def wait(limit=LIMIT, poll=POLL, sleep=time.sleep, now=awake, me=None, load=load
 
 
 def marked():
-    """While it waits, the mark of macwait (bin/macwait.py); none when the state folder is not known."""
+    """While it waits, the mark of macwait (bin/guard/macwait.py); none when the state folder is not known."""
     try:
         import prwatch
         return macwait.waiting(prwatch.load()["state_dir"], os.getpid(), os.getcwd())

@@ -1,5 +1,5 @@
 """The line each PR Watch session keeps about itself: what it does now and, when it waits, for what and for whom
-(`pr-watch-ctl.sh now`, bin/sessionnow.py). One file in the state folder, one entry per ticket or PR:
+(`pr-watch-ctl.sh now`, bin/devsession/sessionnow.py). One file in the state folder, one entry per ticket or PR:
 
     {"API-12": {"doing", "waits", "on", "at", "session"}, "api#199": {...}}
 

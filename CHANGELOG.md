@@ -6,7 +6,7 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
-## Unreleased
+## v1.243.0 · 2026-10-22
 
 ### My tickets is calmer, part 1: one click opens one card, the story's, with its subtasks inside
 - **Changed** A click on any row of My tickets, except its key, opens one card under the row. A story's subtasks are

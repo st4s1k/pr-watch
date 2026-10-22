@@ -149,6 +149,18 @@ class Words(unittest.TestCase):
         work.step(state, "ABC-8", "done", NOW)
         self.assertEqual(own.lines(state, {})["ABC-8"]["text"], "Closed in Jira \u00b7 nothing for QA")
 
+    def test_a_story_built_as_itself_says_its_own_jira_status_at_done(self):
+        """Seen on API-4664: the story's row at done read the Jira status of its last subtask (Closed), not its own."""
+        state = tempfile.mkdtemp(prefix="pr-watch-own-")
+        self.addCleanup(shutil.rmtree, state, True)
+        files.write_json(starts.path(state), {"ABC-1": dict(STARTED, key="ABC-1", subtasks=["ABC-11"])})
+        story = {"key": "ABC-1", "status": "Pending", "category": "indeterminate", "subtask": False, "parent": None}
+        subtask = {"key": "ABC-11", "status": "Closed", "category": "done", "subtask": True, "parent": {"key": "ABC-1"}}
+        files.write_json(read.path(state), {"rows": [story, subtask], "family": []})
+        work.step(state, "ABC-1", "pr", NOW)
+        work.step(state, "ABC-11", "done", NOW.replace(minute=42))
+        self.assertEqual(own.lines(state, {})["ABC-1"]["text"], "Pending in Jira")
+
     def test_lines_reads_each_start_with_its_steps_and_your_pr(self):
         state = tempfile.mkdtemp(prefix="pr-watch-own-")
         self.addCleanup(shutil.rmtree, state, True)

@@ -1,8 +1,10 @@
-"""Jira moves, made by PR Watch's own code, one transition each, never by a session or a prompt (the guard keeps Jira
-writes out of the sessions). Each point of a ticket's work (movepoints.py) moves it to the Jira status Settings ›
+"""Jira moves, made by PR Watch's own code, never by a session or a prompt (the guard keeps Jira writes out of the
+sessions). Each point of a ticket's work (movepoints.py) moves it to the Jira status Settings ›
 Tickets › Jira moves maps it to (jiramoves.py): By itself, at the next check, or Ask me, a question on the ticket's row
 that Move answers (answer()) and Not now drops. A move is the transition Jira offers whose target is that status, by its
-name; none is no move, and the row says why: "Not moved: Jira offers no move from In Review to Pending". The start only
+name, else the shortest path of transitions that passes no done, Won't Do, Blocked, Closed or Reopened status but its
+target (jirapath.py); none is no move, and the row says why: "Not moved: no way from Pending to Ready to Test; Jira
+offers Closed, Won't Do, Blocked, Reopened". The start only
 moves a ticket Jira has in To Do, and nothing leaves Jira's done category. What each point did is kept in
 <state_dir>/tickets/moves.json, {"KEY:point": {key, point, status, state, said, why, at}}: "asked", "declined", "done" (it
 moved, or was there) and "unreachable" are final; a failed Jira call is "failed", with its words on the row, in Errors, and is
@@ -18,7 +20,7 @@ from datetime import datetime
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 from core import clock, files, jira, log, statemachine  # noqa: E402
 from core.host import Host  # noqa: E402
-from tickets import failures, fields, flowtables, jiramoves, movepoints, read, search, states  # noqa: E402
+from tickets import failures, fields, flowtables, jirapath, jiramoves, movepoints, read, search, states  # noqa: E402
 
 FILE = "moves.json"
 FAILED = "{key}: its move to {status} in Jira failed"   # in the Errors panel, followed by why
@@ -65,11 +67,17 @@ def transition(listed: list, status: str) -> dict | None:
                  == status.strip().lower()), None)
 
 
+def _lowered(why: str) -> str:
+    return why[:1].lower() + why[1:]
+
+
 def to_status(host: Host, site: str, state_dir: str, key: str, status: str, point: str, why: str = "") -> str:
     """Moves ticket `key` to `status`: what it did, in the row's words ("Moved to X", "Already in X", "Left in Y: not
-    To Do" for a start of a ticket not in To Do, "Left in Y: done", "Not moved: Jira offers no move from Y to X").
-    jira.Failed when a call failed."""
-    now = (host.jira.call(site, issue(key) + "?fields=status").get("fields") or {}).get("status") or {}
+    To Do" for a start of a ticket not in To Do, "Left in Y: done", "Not moved: no way from Y to X; Jira offers Z" or
+    "Not moved: Jira offers no move from Y"). Takes the one transition to `status` when Jira offers it, else the
+    shortest path jirapath.py finds. jira.Failed when a call failed."""
+    ticket = host.jira.call(site, issue(key) + "?fields=status,issuetype,project").get("fields") or {}
+    now = ticket.get("status") or {}
     name, category = now.get("name") or "its status", (now.get("statusCategory") or {}).get("key")
     if name.strip().lower() == status.strip().lower():
         return f"Already in {status}"
@@ -77,13 +85,40 @@ def to_status(host: Host, site: str, state_dir: str, key: str, status: str, poin
         return f"Left in {name}: done"
     if point == "start" and category != search.TODO:
         return f"Left in {name}: not To Do"
-    chosen = transition(host.jira.call(site, issue(key) + "/transitions").get("transitions") or [], status)
-    if not chosen:
-        return f"Not moved: Jira offers no move from {name} to {status}"
-    host.jira.call(site, issue(key) + "/transitions", {"transition": {"id": chosen["id"]}})
-    moved = (chosen.get("to") or {}).get("name") or status
-    host.log(state_dir, f"{key}: moved to {moved} in Jira, {why[:1].lower() + why[1:]}")
-    return f"Moved to {moved}"
+    offered = host.jira.call(site, issue(key) + "/transitions").get("transitions") or []
+    chosen = transition(offered, status)
+    if chosen:
+        host.jira.call(site, issue(key) + "/transitions", {"transition": {"id": chosen["id"]}})
+        moved = (chosen.get("to") or {}).get("name") or status
+        host.log(state_dir, f"{key}: moved to {moved} in Jira, {_lowered(why)}")
+        return f"Moved to {moved}"
+    project = (ticket.get("project") or {}).get("key") or key.rsplit("-", 1)[0]
+    route = jirapath.shortest(host, site, project, (ticket.get("issuetype") or {}).get("name"), name, offered, status)
+    if route:
+        return _walk(host, site, state_dir, key, (name, offered), route, (status, why))
+    targets = [(one.get("to") or {}).get("name") for one in offered if (one.get("to") or {}).get("name")]
+    return (f"Not moved: no way from {name} to {status}; Jira offers {', '.join(targets)}" if targets
+            else f"Not moved: Jira offers no move from {name}")
+
+
+def _walk(host: Host, site: str, state_dir: str, key: str, start: tuple, route: list, goal: tuple) -> str:
+    """Makes the transitions of `route` (status names, the target last) from `start` = (its status, what Jira offers
+    from there) toward `goal` = (the status asked for, why): each step after the first reads what Jira offers fresh,
+    and a step it no longer offers is jira.Failed, tried again at the next check from where the ticket is. One line in
+    actions.log per step."""
+    at, offered = start
+    status, why = goal
+    for step in route:
+        if offered is None:
+            offered = host.jira.call(site, issue(key) + "/transitions").get("transitions") or []
+        chosen = transition(offered, step)
+        if not chosen:
+            raise jira.Failed(None, f"Jira no longer offers a move from {at} to {step}")
+        host.jira.call(site, issue(key) + "/transitions", {"transition": {"id": chosen["id"]}})
+        at, offered = (chosen.get("to") or {}).get("name") or step, None
+        host.log(state_dir, f"{key}: moved to {at} in Jira, "
+                            + (f"on its way to {status}, " if step != route[-1] else "") + _lowered(why))
+    return f"Moved to {at}"
 
 
 def _final(said: str) -> str:

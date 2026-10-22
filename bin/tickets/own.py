@@ -174,7 +174,7 @@ def lines(state_dir: str, found: dict, prompted: Callable[[dict], bool] = lambda
         said = storywork.said(state_dir, story, record)
         its_own = said if said["on"] == record["key"] else work.record(state_dir, record["key"])
         pr = (found.get(said["on"]) or {}).get("pr")      # the PR of the ticket whose step it shows
-        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step")))   # its merge, its Jira status
+        said = dict(said, **delivery.facts(state_dir, said["on"], said.get("step"), row_of=record["key"]))   # merge, Jira
         if now and builds(record) and situation.plan_waits(record, said):
             record = dict(record, buildWait=buildwait.line(record, said, now))
         if starts.holds(record, its_own):

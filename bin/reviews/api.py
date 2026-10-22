@@ -16,7 +16,7 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 from reviews import (actions, calls, claudedefaults, firstprompt, folders, history, hookrewrites, jobfiles,  # noqa: E402
                      jobwait, keepgoing, launch, lockbody, lockqa, memory, messages, models, passcard, passend, passloop,
                      passmark, passstates, queue, queueorder, readsnow, ready, records, rogue, runs, sessionend, startpick, startsoon,
-                     startstep, steps, stepsfile, switchoff, turn, usagehold, workflows)
+                     startstep, steps, stepsfile, storyfooter, switchoff, turn, usagehold, workflows)
 
 if typing.TYPE_CHECKING:                               # types only: the contract's names are the functions below
     from core.host import Host
@@ -91,6 +91,7 @@ sample_memory, memory_per_review, MEMORY_LEAST = memory.sample, memory.per_revie
 off_since = switchoff.since
 # a message to one of your Claude sessions, at the answering model (core/messenger.py)
 send = messages.send
+story_footer = storyfooter.block                       # the heading and lines a story's session sees under a message
 # the jobs that run now and what Update does to them (the top's end() stops a pass), the sessions' links to the
 # scripts, the versions kept for them; a job's end tries a waiting automatic update (the top's retry_update())
 running_jobs, stop_jobs, job_ended = jobfiles.running, jobfiles.stop, jobwait.ended

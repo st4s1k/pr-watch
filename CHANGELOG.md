@@ -6,6 +6,14 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of reviews importing nothing from the top
+
+- **Fixed** Nothing changes for you, only a test. `reviews.test_api.Contract.test_it_imports_no_part_of_the_top`
+  failed since v1.203.2 because `bin/reviews/messages.py` imported `bin/storyfooter.py`, a file of the top. The
+  story footer now lives in `bin/reviews/storyfooter.py`, and the hook script reads it through `story_footer`.
+
 ## v1.237.1 · 2026-10-22
 
 ### Fixed a failing test of the README pictures

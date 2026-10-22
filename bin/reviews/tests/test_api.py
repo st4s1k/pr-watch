@@ -32,7 +32,7 @@ GIVES = ["SessionLog", "actions_per_step", "after_look", "already_read", "asked_
          "session_env", "session_folder", "session_name", "session_started", "sessions_of", "sessions_on", "settle",
          "settle_one", "shown_in_line", "since_line", "skill_path", "skipped_steps", "slots", "spelled",
          "standing_paragraph", "start_decision", "start_due", "start_next", "start_session", "start_stepped",
-         "status_line", "status_path", "stop_jobs", "stop_pass", "stop_status_loops", "switched_off", "take_next",
+         "status_line", "status_path", "stop_jobs", "stop_pass", "stop_status_loops", "story_footer", "switched_off", "take_next",
          "thread_busy", "thread_reads", "tick", "tidy_history", "trust_folder", "twinned", "unshortened", "utc_time",
          "why_refusal", "window_ended", "worker_free", "worker_freed", "workflow_tables"]
 CONSTANTS = ["ANSWERING", "ASK_MINUTES", "BUILDING", "EDITS", "FREED", "KEEP_GOING_LIMIT", "KEPT_VERSIONS",

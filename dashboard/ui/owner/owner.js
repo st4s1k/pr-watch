@@ -97,7 +97,7 @@ const ownerUi = (() => {
     const late = Object.values((pr.thread || {}).owners || {}).filter(o => STUCK.includes(o.kind));
     if (!late.length) return s;
     const v = view || PAGE(), longest = Math.max(...late.map(o => minutes(v, o.since)));
-    const word = s.kind === "findings" ? stuckWord(s.word.split(" · ")[0], longest) : s.word;
+    const word = s.kind === "findings" ? stuckWord(s.word.split(" · ")[0], longest) : s.kind === "clean" ? `Stuck ${longest} min` : s.word;   // a calm card's "Nothing open" gives way
     return Object.assign({}, s, {word, colour: "red", needs: true, rank: Math.min(s.rank, 1)});
   }
 

@@ -177,7 +177,7 @@ class Ticket(unittest.TestCase):
         self.assertEqual(plan["fields"]["label"], f"The plan · {KEY}")
         self.assertEqual(plan["text"], "Repo: api\n- [planned] Void a market\n- [planned] Tell its users")
         self.assertEqual(took["text"], "It took back its question: your user had it posted")
-        self.assertEqual(pr["text"], "Its draft PR is open.")
+        self.assertEqual(pr["text"], "It opens its PR.")
         self.assertEqual((needed["fields"]["label"], needed["fields"]["key"]), ("A ticket is needed", KEY))
         self.assertIn("What: A change in the web repo", needed["text"])
         self.assertTrue(needed["fields"]["id"])

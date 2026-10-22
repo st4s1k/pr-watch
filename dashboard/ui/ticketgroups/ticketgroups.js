@@ -3,7 +3,8 @@
 // order of its first card (what needs you first, as the cards' own order): "[ABC-1] Void a market   ABC-1 ↗", the count of
 // its PRs at the right, then its state sentence and whose move it is. A group without a PR session says the first
 // card's state word and "Yours to answer." (amber) when a card needs you, else "Nothing for you." (muted); a ticket
-// whose PR Watch session runs says its card's own sentence and owner (bin/tickets/card.py), and has its group before
+// whose PR Watch session runs says its card's own sentence and owner (bin/tickets/card.py; no owner when it is nobody's move, and an amber PR row's
+// own words instead: "Yours: 2 findings", "Waits for Lena."), its count with the merged ones ("1 open · 2 merged"), and has its group before
 // any PR ("No PR yet"): one that waits for you first, one that works after the groups that need you. A story groups its
 // subtasks' PRs: each subtask a muted line, "ABC-2 ↗ · Settle bets", with its cards under it. PRs that name no ticket
 // are the last group, "No ticket". Under each ticket's title line is the placeholder of its chat (ui/ticketchat/). The cards are the page's own (mineCard), passed in as `card`; `tickets` is
@@ -12,7 +13,9 @@
 // A ticket whose session runs is a card instead (ui/groupcard/): its PRs are its row. The page's esc.
 const ticketGroups = (() => {
   const TONES = {you: "you", run: "run"};               // card.py's whose move: amber yours, blue its
-  const prs = count => count ? `${count} ${count === 1 ? "PR" : "PRs"}` : "No PR yet";
+  const noun = n => `${n} ${n === 1 ? "PR" : "PRs"}`;
+  const prs = (count, merged = 0) => !merged ? (count ? noun(count) : "No PR yet") : count ? `${count} open \u00b7 ${merged} merged` : `${noun(merged)} merged`;   // merged ones too: the card's count
+  const plain = html => { const d = document.createElement("div"); d.innerHTML = html; return d.textContent; };
   const link = (url, key) => `<a class="tglink" href="${esc(url)}" target="_blank" rel="noopener">${esc(key)} ↗</a>`;
 
   // {key, story, xs: [{pr, s}], subs: Map(subtask key → its xs)} per story, in the order of the first card; "" last
@@ -36,10 +39,21 @@ const ticketGroups = (() => {
     return [...alone.filter(g => tone(g) === "you"), ...order.slice(0, at), ...alone.filter(g => tone(g) !== "you"), ...order.slice(at)];
   }
 
+  // the owner of a running card: a PR row that is amber says it instead ("Yours: 2 findings", "Waits for Lena."), the card's own else
+  function owner(g, c) {
+    const x = g.xs.find(x => x.s.colour === "amber");
+    if (!x || c.tone === "you") return {owner: c.owner, tone: c.tone};   // a question to you keeps its "Yours to answer."
+    const gap = ((x.pr.ready || {}).missing || []).find(m => m.owner === "you"), word = plain(x.s.word);
+    return {owner: x.s.needs ? `Yours: ${gap ? gap.say : word}` : `${word}.`, tone: "you"};
+  }
+
   // the state sentence and its owner: the session's own card, else the first card's state word
   function sentence(g, info) {
     const c = info.running && info.card;
-    if (c) return `<p class="tgsay">${esc(c.say)} <span class="tgown ${TONES[c.tone] || ""}">${esc(c.owner)}</span></p>`;
+    if (c) {
+      const o = owner(g, c);
+      return `<p class="tgsay">${esc(c.say)}${o.owner ? ` <span class="tgown ${TONES[o.tone] || ""}">${esc(o.owner)}</span>` : ""}</p>`;
+    }
     if (!g.xs.length) return "";
     const first = g.xs[0].s, needs = g.xs.some(x => x.s.needs);
     return `<p class="tgsay"><span class="state ${first.colour}">${first.word}</span> ` + (needs
@@ -56,12 +70,12 @@ const ticketGroups = (() => {
   }
 
   function group(g, tickets, card, local) {
-    const info = tickets[g.key] || {key: g.key, title: "", url: "#"};
+    const info = tickets[g.key] || {key: g.key, title: "", url: "#"}, merged = (info.card || {}).merged || 0;
     if (info.running && info.card) return groupCard.html(g, info, {say: sentence(g, info), prs: body(g, tickets, card),
-      count: prs(g.xs.length), jira: link(info.url, g.key), local});   // its session runs: a card (ui/groupcard/)
+      count: prs(g.xs.length, merged), jira: link(info.url, g.key), local});   // its session runs: a card (ui/groupcard/)
     const title = info.title ? `<b>[${esc(g.key)}] ${esc(info.title)}</b>` : `<b>${esc(g.key)}</b>`;
     return `<section class="tgroup" id="ticket-${esc(g.key)}" data-ticket="${esc(g.key)}"><div class="tghead"><div class="tgtitle">${
-      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length)}</span></div>${sentence(g, info)}</div><div class="tgchat" data-chat="${esc(g.key)}"${
+      title}${link(info.url, g.key)}<span class="tgcount">${prs(g.xs.length, merged)}</span></div>${sentence(g, info)}</div><div class="tgchat" data-chat="${esc(g.key)}"${
       info.running ? ' data-running="1"' : ""}></div>${body(g, tickets, card)}</section>`;
   }
 
@@ -98,6 +112,10 @@ const ticketGroups = (() => {
       owner: "Yours to answer.", tone: "you", word: "Waits for you"}, rail(2, "you", ["done", "2 criteria", "yours"]))}},
     "a ticket card with two PRs": {shown: [ex(11, "API-9"), ex(12, "API-9")], tickets: {"API-9": running({say: "Both PRs are open.",
       owner: "Its move.", tone: "run"}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
+    "a story card with a PR that waits for you": {shown: [ex(11, "API-9", {word: "2 findings", colour: "amber", needs: true})], tickets: {"API-9": running({
+      say: "Its draft PR is open.", owner: "Its move.", tone: "run", merged: 0}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
+    "a story with merged PRs": {shown: [ex(12, "API-9")], tickets: {"API-9": running({say: "It finishes the delivery.", owner: "Its move.", tone: "run",
+      merged: 2}, rail(5, "run", ["done", "2 criteria", "done", "done", "done"]))}},
     "no ticket": {shown: [ex(41, "API-7"), ex(42, "")], tickets: {"API-7": info("API-7", "Void a market")}},
   };
   const draw = (el, {shown, tickets}) => { el.innerHTML = html(shown, tickets, fakeCard, true); };

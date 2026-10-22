@@ -6,6 +6,19 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A story's card says one thing, and a delivered story leaves My PRs
+- **Fixed** A story whose subtask PRs all merged now leaves My PRs. Its session ends once nothing is asked and no
+  delivery is owed, and its row on My tickets says "3 PRs merged".
+- **Fixed** A story's card says "1 open · 2 merged" for its PRs, and no longer says "The delivery is done. Its move.".
+  The top-right word shows only while its session works.
+- **Fixed** A finished story's Plan lists the criteria of all its subtasks. It says "11 met · 1 partly" when the review
+  found a criterion partly met.
+- **Fixed** The card's sentence follows the PR rows: "Yours: 2 findings" or "Waits for Lena." when a row is amber.
+  A row is never amber "Nothing open"; it says "Not ready" or "labeler failed".
+- **Fixed** A PR is called a draft only when GitHub says so. A wait mark's reason shows as one short line on the row.
+
 ## v1.237.3 · 2026-10-22
 
 ### Fixed two failing architecture tests

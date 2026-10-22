@@ -5,7 +5,7 @@ on by default): the PR's description made true, the QA note in the story's statu
 session got the word, "resumed" when a session that had ended was started again for it, "over" once given up}}.
 owe() adds each ticket at step "pr"; follow() looks for its merge, whatever the switch (Jira moves follow it), tells the
 story's session once ("merged-<KEY>"), or starts again, once, the session that ended on that ticket (the next check
-tells it); the session's `step <KEY> done` drops the entry. mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
+tells it); the session's `step <KEY> done` drops the entry (its merge stays in merges.json: merges()). mergedend.py and subtasks.py leave the session and the story alone while owed() holds. A session that
 did not say done within LIMIT of the word (of the merge seen, when it could not be told) is one error in Errors, and
 the entry is over: the session ends as before. So is the entry of a PR closed without a merge.
 A story built as itself gets an entry too once all its subtasks merged (_finish_stories), so its key finishes.
@@ -22,6 +22,7 @@ from core.host import Host  # noqa: E402
 from tickets import fields, flow, pick, prs, start, starts, work  # noqa: E402
 
 FILE = "finish.json"
+LEDGER = "merges.json"                                 # {KEY: {"story", "merged"}} of each entry `step <KEY> done` dropped
 LIMIT = timedelta(hours=2)                             # the session's time to say done once told
 STALE = timedelta(days=1)                              # a merge older than this was before the switch: not finished
 MERGED = ("PR Watch: {key}'s PR #{number} merged{sha}. Finish the delivery now by the pr-implement skill's \"After "
@@ -36,6 +37,22 @@ def path(state_dir: str) -> str:
 def kept(state_dir: str) -> dict:
     """{KEY: entry} as kept, {} before the first."""
     return files.read_json(path(state_dir))
+
+
+def merges(state_dir: str) -> dict:
+    """{KEY: {"story", "merged": {"number", "sha", "at"}}} of every ticket PR Watch saw merge: the entries kept and
+    those `step <KEY> done` dropped (the ledger), so a story's count of merged PRs stays when its subtasks are done."""
+    ledger = files.read_json(os.path.join(os.path.dirname(path(state_dir)), LEDGER))
+    return {**ledger, **{key: entry for key, entry in kept(state_dir).items() if entry.get("merged")}}
+
+
+def _drop(state_dir: str, key: str, entry: dict) -> None:
+    """The entry of a ticket whose session said done goes; its merge stays in the ledger (merges())."""
+    if entry.get("merged"):
+        ledger = os.path.join(os.path.dirname(path(state_dir)), LEDGER)
+        with files.locked(ledger):
+            files.write_json(ledger, {**files.read_json(ledger), key: {"story": entry.get("story"), "merged": entry["merged"]}})
+    _change(state_dir, key, None)
 
 
 def owe(state_dir: str) -> None:
@@ -79,7 +96,7 @@ def follow(host: Host, state_dir: str, on, acts: start.Acts, reads: prs.Reads) -
         if entry.get("over"):
             continue
         if work.record(state_dir, key).get("step") == work.DONE:
-            _change(state_dir, key, None)
+            _drop(state_dir, key, entry)
         else:
             entry = entry if entry.get("merged") else _look(host, state_dir, config, reads, key, entry)
             if entry and flow.finishes(config):

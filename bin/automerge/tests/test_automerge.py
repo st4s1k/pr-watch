@@ -60,7 +60,6 @@ class Waits(unittest.TestCase):
             ({"staleMain": {"state": "red"}}, "waits: Stale main, update the branch"),
             ({"behind": 2, "ci": {"state": "red"}}, "waits: behind main"),
             ({"ci": {"state": "red"}}, "waits: a check failed"),
-            ({"ci": {"state": "amber"}}, "waits: a check failed"),
             ({"ci": {"state": "running"}}, "waits for checks"),
             ({"ci": {"state": "none"}}, "waits for checks"),
             ({"rebased": True}, "waits for checks"),
@@ -105,8 +104,13 @@ class Waits(unittest.TestCase):
                              ("checks", f"waits for test (running since {local})"))
             self.assertEqual(api.waits(ready(ci=ci(run("test"), run("polaris", since="2026-10-07T12:03:00Z"))), "main"),
                              ("checks", f"waits for test, polaris (running since {local})"), "both, the oldest start")
+            failing = [{"name": "labeler", "required": False}]
+            self.assertEqual(api.waits(ready(ci=dict(ci(run("test")), failing=failing)), "main"),
+                             ("checks", f"waits for test (running since {local})"),
+                             "a failing check GitHub does not require does not hold the merge")
+            self.assertEqual(api.waits(ready(ci={"state": "amber", "failing": failing}), "main"),
+                             ("ready", "merges when approved and green"), "only a check not required failed")
             for more in ({"ci": ci(run("test"), run("labeler", False))},
-                         {"ci": dict(ci(run("test")), failing=[{"name": "labeler", "required": False}])},
                          {"behind": None}, {"mergeable": "UNKNOWN"}):
                 with self.subTest(more=more):
                     self.assertEqual(api.waits(ready(**dict({"ci": ci(run("test"))}, **more)), "main"),

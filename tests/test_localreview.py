@@ -560,6 +560,22 @@ class ReadsTheDiffSentWithTheReply(Base):
         self.assertIn("api #199: the local work was not read: ", text)
         self.assertNotIn("local", self.record())
 
+    def test_a_diff_sent_while_the_pass_ran_is_the_work(self):
+        """The pass began at REVIEWED - 5 min, the fix was sent 2 min later, the pass ended at REVIEWED: the review
+        read the head, not the fix, so the fix is read."""
+        began = REVIEWED - timedelta(minutes=5)
+        prwatch.write_json(selfreview.start_path(self.config, "api", 199),
+                           {"head": self.head, "text": selfreview.text_hash(PR), "branch": "feature/retry",
+                            "title": PR["title"], "startedAt": began.strftime(prwatch.STAMP)})
+        prwatch.write_json(selfreview.draft_path(self.config, "api", 199),
+                           {"head": self.head, "summary": "one line", "findings": FINDINGS, "fixed": []})
+        code, message = selfreview.end(self.config, self.repo, 199)
+        self.assertEqual(code, 0, message)
+        self.send_the_fix(at=began + timedelta(minutes=2))
+        code, text = localreview.read(self.config, "api", 199)
+        self.assertEqual(code, 0, text)
+        self.assertIn("+for _ in range(3): retry()", text)
+
     def test_a_named_folder_removed_since_is_named_gone_not_not_a_clone(self):
         gone = os.path.join(self.tmp, "api-193")
         git(self.clone, "worktree", "add", "-q", gone, "feature/retry")

@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### The review reads a fix your session named while its pass ran
+
+- **Fixed** A fix your session names while the review is still reading the new head is now read too. Before, the review dropped that reply and asked again where the fix is. The review now remembers when its pass began (`passStartedAt`) and reads every reply sent after that.
+
 ## v1.241.4 · 2026-10-22
 
 ### An opened card in the review bands is calmer

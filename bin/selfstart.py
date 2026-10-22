@@ -105,7 +105,8 @@ def start_info(config, repo, number, text_only=False, who="", more=None, recheck
     if read:                                              # the story's decisions it reads too: a new one marks it
         read = dict(read, decisions=tickets.decisions_print(config["state_dir"], ticket[0]))   # (bin/selfticket.py)
     prwatch.write_json(selfreview.start_path(config, repo["name"], number, who), dict(
-        {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title")},
+        {"head": pr["headRefOid"], "text": words, "branch": pr.get("headRefName"), "title": pr.get("title"),
+         "startedAt": now},
         **({"baseHead": pr["baseRefOid"]} if pr.get("baseRefOid") else {}),   # a rebase's compare: bin/selfcarry.py
         **({"ticket": ticket[0]} if ticket else {"noTicket": True}),   # its table's; else the card says "no ticket"
         **({myprs.TEXT_ONLY: True} if text_only else {}), **({"over": old.get("head")} if who else {}),

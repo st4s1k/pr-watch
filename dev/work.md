@@ -1231,3 +1231,9 @@ Built on branch tools-batch1, merged into the live folder by the maintainer.
   doctor ends READY with a commit, the watchdog now pushes it (run-queue.sh push <sha>, which releases) instead of
   cutting main without it, and says "the doctor's <sha> pushed, cut again" in queue.log. With no commit it cuts again as
   before. Live at the runners' restart.
+- **Releases are cut a few times a day, not per item: pushes stay per item, a release at most every 3 hours.** *(S ·
+  behaviour)* ce5fa17: Part 1 of 2. A push to main now cuts a release only when the newest tag is 3 hours old; otherwise
+  queue.log says "release waits: next at HH:MM". The watchdog cuts what is left once main has commits after a tag that
+  is 3 hours old, so nothing finished waits overnight. run-queue.sh release and the doctor's cut still cut at once. Live
+  at the runners' and the watchdog's restart. Waits: the suite check before the cut, a failed README picture not
+  stopping a release, and no doctor for a release tagged since.

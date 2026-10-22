@@ -147,6 +147,19 @@ class Carets(ReadOnly):
                   "(document.querySelector('.minecard details > summary'))")   # the review fold's caret is before its words
         self.assertEqual(page.errors(), [])
 
+    def test_a_my_prs_row_keeps_its_chevron_and_title_where_they_are_when_it_opens(self):
+        page = self.dashboard()
+        page.js(MINE)
+        at = "(c => { const r = c.getBoundingClientRect(), t = c.nextElementSibling.getBoundingClientRect(); return [r.x, r.y, t.x]; })" \
+             "(document.querySelector('#' + mineId(1) + ' .pwhat > .fcaret'))"
+        page.js("document.querySelector('#' + mineId(1) + ' .title').click(); 0")
+        self.assertFalse(page.js("document.getElementById(mineId(1)).classList.contains('open')"))
+        closed = page.js(at)
+        page.js("document.querySelector('#' + mineId(1) + ' .title').click(); 0")
+        self.assertTrue(page.js("document.getElementById(mineId(1)).classList.contains('open')"))
+        for was, now in zip(closed, page.js(at)):
+            self.assertAlmostEqual(was, now, delta=0.5, msg="the chevron and its words stay put when the row opens")
+
     def test_the_session_picker_draws_the_dropdowns_chevron(self):
         page = self.page("/gallery?only=minemove", "document.querySelectorAll('.gstate').length > 0")
         self.assertTrue(page.js("document.querySelectorAll('.gstate button.tpick').length > 0"), "the gallery shows the picker")

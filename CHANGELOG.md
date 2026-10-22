@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs row keeps its chevron where it is when it opens
+
+- **Fixed** The chevron and title of a My PRs row no longer jump when you open it. They moved 6 px right and 11 px down;
+  now they stay exactly where they were.
+
 ## v1.236.1 · 2026-10-22
 
 ### A session finds tools from your login shell

@@ -4247,7 +4247,7 @@ class Components(ReadOnly):
         every = ("[...document.querySelectorAll('.gstate [data-dd]')].map(b => { b.click();"
                  " const rows = [...document.querySelectorAll('#ddList [role=option]')].map(o => o.textContent),"
                  " lit = document.querySelector('#ddList .at'), now = document.querySelector('#ddList .now'); dropOpen.close();"
-                 " return [b.getAttribute('aria-label'), JSON.stringify(rows) === JSON.stringify(dropdown.choices(b).map(c => c.label)),"
+                 " return [b.getAttribute('aria-label'), JSON.stringify(rows) === JSON.stringify(dropdown.choices(b).map(c => c.line ? c.label + ' · ' + c.line : c.label)),"
                  " dropdown.menu(b) ? !now : !!now && now === lit]; })")
         for part in ("owner", "teamcomments", "reviewmodels", "minemove", "dropdown"):   # the dropdown gallery last: used below
             with self.subTest(part=part):

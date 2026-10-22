@@ -6,6 +6,12 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### Fixed a failing test of the model boxes' open lists
+
+- **Fixed** Nothing changes for you, only a test. `test_every_box_and_menu_opens_our_own_list` failed since v1.181.0 because it expected each row of the open list to be a choice's name only. Rows of "Model per review" also show a line after the name. The test now expects the name and its line.
+
 ## v1.235.1 · 2026-10-22
 
 ### Your scroll stays yours: a redraw updates the cards in place

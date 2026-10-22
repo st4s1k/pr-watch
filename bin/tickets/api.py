@@ -159,6 +159,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
         GET  /api/tickets/comments {"key"}: the comments your Jira account posted on the story and its subtasks,
                                   newest first, read from Jira (jiracomments.py)
         GET  /api/map             ?repo=&number=: a PR's kept states, what is done, now and to go (statemap.py)
+        GET  /api/map/diagram     the ticket's picture without its style, which the map lights (statemap.py)
         GET  /api/tickets/jiramoves  Settings › Tickets' Jira moves: the rows, the project's statuses (jiramoves.py)
         POST /api/tickets/jiramoves/read   the same, the statuses read from Jira again
         POST /api/tickets/jiramove  Move or Not now on {"key", "point", "yes"}: a row's question (move.answer())
@@ -180,6 +181,7 @@ def routes(host: Host, on: Callable[[dict], dict], acts: Acts) -> dict:
                                                                  _asked(query, "name")),
             ("GET", statemap.MAP): lambda query, state_dir: statemap.answer(host, state_dir, _asked(query, "repo"),
                                                                             _asked(query, "number")),
+            ("GET", statemap.DIAGRAM): lambda query, state_dir: (200, {"ok": True, "svg": statemap.diagram(), "css": statemap.diagram_css()}),
             **jiramoves.routes(host),
             **{("POST", path): _act(host, on, acts, path) for path in PRESSES},
             **{("POST", path): _change(host, path) for path in CHANGES}}

@@ -74,6 +74,15 @@ class Picture(unittest.TestCase):
         self.assertIn("prefers-color-scheme: dark", text)
         self.assertIn(">start</tspan>", text)
 
+    def test_a_picture_without_its_style_keeps_its_boxes_and_arrows(self):
+        """Item: "Where it is" shows the ticket's diagram: the page inlines it and styles it itself."""
+        text = statedraw.svg([("t", TABLE, LAYOUT)], (400, 300), "A test", style=False)
+        self.assertNotIn("<style", text)
+        self.assertNotIn("prefers-color-scheme", text)
+        self.assertIn('data-moves="a&gt;c;b&gt;c"', text)
+        self.assertEqual(len(re.findall(r'data-state="t:', text)), 3)
+        self.assertIn("<style", statedraw.svg([("t", TABLE, LAYOUT)], (400, 300), "A test"))
+
 
 if __name__ == "__main__":
     unittest.main()

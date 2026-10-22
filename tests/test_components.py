@@ -3557,6 +3557,38 @@ class Components(ReadOnly):
                          0, "no step's text is cut with an ellipsis")
         self.assertEqual(page.errors(), [])
 
+    def test_the_state_map_lights_the_ticket_diagram_beside_the_list(self):
+        """Item: ""Where it is" shows the ticket's diagram beside the list, this PR's way lit and the rest faint" (specs/state-map.md,
+        mockups/statemap): the panel's picture is statedraw's, inlined with no style of its own; a PR at Waits for GitHub has that box
+        amber and Merging grey dashed; the boxes off its way are faint; a box says its when and why on hover; at 400 px the page does
+        not scroll sideways."""
+        page = self.page("/gallery?only=statemap", "document.querySelectorAll('.gstate svg g.b').length > 0")
+        box = lambda state, what: page.js(
+            f"(e => e && {what})(document.querySelector('.gstate[data-state=\"waits for GitHub\"] g.b[data-state=\"{state}\"]'))")
+        amber = page.js("(e => { e.style.color = 'var(--amber)'; document.body.append(e); const c = getComputedStyle(e).color; e.remove(); return c; })"
+                        "(document.createElement('i'))")
+        self.assertEqual(page.js("document.querySelectorAll('.gstate[data-state=\"waits for GitHub\"] svg style').length"), 0, "no style of its own")
+        self.assertIn("mb-now waits", box("pr:Waits for GitHub", "e.getAttribute('class')"))
+        self.assertEqual(box("pr:Waits for GitHub", "getComputedStyle(e.querySelector('rect')).stroke"), amber, "a wait is amber")
+        self.assertIn("mb-go", box("pr:Merging", "e.getAttribute('class')"))
+        self.assertEqual(box("pr:Merging", "getComputedStyle(e.querySelector('rect')).strokeDasharray"), "5px, 4px", "to go: dashed")
+        self.assertIn("mb-d", box("pr:Fixing", "e.getAttribute('class')"))
+        self.assertIn("mb-off", box("pr:Check failing", "e.getAttribute('class')"), "off its way: faint")
+        self.assertEqual(box("pr:Check failing", "getComputedStyle(e).opacity"), "0.22")
+        self.assertEqual(page.js("document.querySelectorAll('.gstate[data-state=\"waits for GitHub\"] path.me-d').length > 0"), True)
+        page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] g.b[data-state=\"pr:Merging\"]')"
+                ".dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); 0")
+        self.assertEqual(page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] .sm-tip').textContent"),
+                         "next, after Waits for GitHub")
+        page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] g.b[data-state=\"pr:Pushing\"]').dispatchEvent(new MouseEvent('click', {bubbles: true})); 0")
+        self.assertEqual(page.js("document.querySelector('.gstate[data-state=\"waits for GitHub\"] .sm-done .sm-why') !== null"), True,
+                         "a click on a box picks its row")
+        self.assertEqual(page.errors(), [])
+        page = self.page("/gallery?only=statemap", "document.querySelectorAll('.gstate svg g.b').length > 0", width=400)
+        page.js("document.querySelectorAll('.gstate').forEach(figure => figure.style.width = '400px'); 0")
+        self.assertLessEqual(page.js("document.documentElement.scrollWidth"), 400, "no sideways scroll at 400 px")
+        self.assertEqual(page.js("getComputedStyle(document.querySelector('.sm-dframe')).display"), "none", "a fold under the list")
+
     def test_the_state_map_lists_done_now_and_to_go(self):
         """Item: "A My PRs card's steps have a Map link that opens "Where it is"" (specs/state-map.md, mockups/statemap).
         The list: Done (a row per state, a state reached again one row with its count), Now (amber while it waits, blue

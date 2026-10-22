@@ -6,6 +6,18 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### "Where it is" shows the ticket's diagram
+
+- **Added** Under **Map**, "Where it is" now shows the ticket's diagram beside the list. The boxes this PR went through
+  and the arrows it took are green with a ✓. The box it is in is amber with "now" while it waits, blue while a session
+  or PR Watch works on it. What is still to go is grey and dashed; everything else is faint.
+- **Added** Hover a box to read its when, who moved it and why. Click a box to open its row in the list.
+  **› The story's session** adds the session's part above.
+- **Changed** Under 560 px the diagram sits in **› The diagram** under the list and scrolls sideways inside its own
+  frame. A PR with no ticket shows only the PR's part.
+
 ## v1.234.0 · 2026-10-22
 
 ### A My PRs card's steps have a Map link that opens "Where it is"

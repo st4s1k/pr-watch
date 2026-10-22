@@ -6,6 +6,16 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### When Auto review comes back on, the PRs it now takes that wait in Your turn are queued at once
+
+- **Changed** A PR can wait in Your turn because Auto review was off, a rule held it, or a limit was reached. The
+  limit is its size or the daily limit. Once nothing holds it, the next check queues it. Before, it waited for its
+  next push or comment.
+- **Changed** The PRs go in smallest first, and each one counts toward `max_per_day`. A PR whose pass you stopped and
+  a repo's first look are not queued this way.
+
 ## v1.239.1 · 2026-10-22
 
 ### A criterion whose findings are all fixed no longer asks you to act, and each point of yours says what to do

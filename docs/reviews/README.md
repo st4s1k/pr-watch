@@ -522,6 +522,7 @@ Not everyone has a large usage plan. So you decide how much the coding agent doe
 - A card that waits for a background pass says **review: next in the background**, **review: at 08:00, in the
   background** or, after a pass stopped at its time limit, **review: once more in the background**.
 - A later event of that PR that only notifies (over 400 lines, the daily limit) takes it out of the queue.
+- When Auto review comes back on, or the daily limit lifts, the PRs waiting in Your turn are queued at once.
 - The first check of a repo lists its open PRs as **notify only (first look)**: none is reviewed by itself, and none
   counts toward the daily limit.
 

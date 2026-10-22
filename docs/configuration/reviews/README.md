@@ -30,7 +30,8 @@ Key `auto_review.max_lines`, default `null` (no limit). Rule: a whole number of 
 ### Auto reviews per day
 
 Keeps automatic review inside your usage plan: after this many in a day, events only notify until tomorrow. Review
-now counts too. Empty: no limit.
+now counts too. Empty: no limit. When Auto review comes back on, or the daily limit lifts, the PRs waiting in Your
+turn are queued at once.
 
 Key `auto_review.max_per_day`, default `null` (no limit). Rule: a whole number of 1 or more, or empty for no limit.
 

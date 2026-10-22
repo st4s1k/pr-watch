@@ -2988,6 +2988,70 @@ class Background(unittest.TestCase):
     def counted(self):
         return sum(json.loads(self.box.state_file("review-count.json") or "{}").values())
 
+    def count_for(self, days_ago, done):
+        """review-count.json: `done` automatic reviews, `days_ago` days back (0: today)."""
+        with open(os.path.join(self.box.state, "review-count.json"), "w") as out:
+            json.dump({(datetime.now().date() - timedelta(days=days_ago)).isoformat(): done}, out)
+
+    def log(self, name, number=215):
+        return [line for line in self.box.state_file(name).splitlines() if f"api PR {number}" in line]
+
+    def counted_today(self):
+        return json.loads(self.box.state_file("review-count.json") or "{}").get(datetime.now().date().isoformat(), 0)
+
+    def test_a_pr_held_by_the_daily_limit_is_queued_when_the_day_changes(self):
+        self.box.edit_config(lambda c: c["auto_review"].update(max_per_day=1))
+        self.count_for(0, 1)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertIn("review: notify only (daily limit 1 reached)", self.log("events.log")[0])
+        self.assertEqual((self.queued(), self.started()), ([], []))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.queued(), self.started()), ([], []), "the same day: still held")
+        self.count_for(1, 1)                                                # the next day
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertTrue(self.log("events.log")[-1].endswith("api PR 215 (2 lines): Auto review on again · review: auto"),
+                        self.log("events.log"))
+        self.assertIn("api PR 215: queued: Auto review is on again (daily limit)", self.log("actions.log")[0])
+        self.assertEqual(self.counted_today(), 1, "counted toward the new day")
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), len(self.log("events.log"))), (["pr-watch-api-215"], 2), "once")
+
+    def test_a_pr_held_by_its_repo_switch_is_queued_when_it_goes_on(self):
+        self.box.run([CTL, "auto-review-off", "api"])
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.queued(), self.started()), ([], []))
+        self.box.run([CTL, "auto-review-on", "api"])
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.assertIn("queued: Auto review is on again (switch)", self.log("actions.log")[0])
+
+    def test_a_stopped_pass_is_not_queued_again(self):
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-215"])
+        self.stop(215)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.started(), len(self.log("events.log"))), (["pr-watch-api-215"], 1))
+
+    def test_with_one_left_only_the_smaller_held_pr_is_queued(self):
+        self.new_pr(220, 50)
+        self.box.edit_config(lambda c: c["auto_review"].update(max_per_day=1))
+        self.count_for(0, 1)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), [])
+        self.count_for(1, 1)
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual(self.started(), ["pr-watch-api-215"], "the smaller one")
+        self.assertEqual(len(self.log("events.log", 220)), 1, "the other stays held, with no new line")
+        self.assertEqual(self.counted_today(), 1)
+
+    def test_a_first_look_is_not_queued(self):
+        os.remove(os.path.join(self.box.state, ".reported.json"))
+        self.cycle(FAKE_CLAUDE="hang")
+        self.cycle(FAKE_CLAUDE="hang")
+        self.assertEqual((self.queued(), self.started()), ([], []))
+        self.assertIn("review: notify only (first look)", self.log("events.log")[0])
+
     def test_review_now_puts_a_pr_in_line_and_it_starts(self):
         """Seen live: a PR whose pass was stopped had no way back but a new event. Review now (the card's button, and
         pr-watch-ctl.sh review-now) puts it in line: the next check starts it, or Review now itself when none runs."""

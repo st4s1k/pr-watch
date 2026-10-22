@@ -3665,16 +3665,18 @@ shipped is in `CHANGELOG.md`.
   its story while it is in To Do), Its PR opens, Its PR merges, A story's last subtask merges. Each is a Jira status of
   the project (read from `/rest/api/3/project/<key>/statuses`, kept a day; "—" is no move) and How: By itself or Ask me.
   The defaults are only for a new install (In Progress, Pending, Closed by itself; Ready to Test asked): a team with no
-  Pending picks its own. PR Watch's code makes every move, one Jira transition each (`bin/tickets/move.py`), never a
-  session: the guard keeps Jira writes out of them. Ask me puts a question on the ticket's row in My tickets, with Move
-  and Not now. A status Jira does not offer from where the ticket is moves nothing and the row says why, final for that
+  Pending picks its own. PR Watch's code makes every move, along the shortest path of Jira transitions that passes no done, Won't Do, Blocked,
+  Closed or Reopened status but its target, each step read fresh from Jira (`bin/tickets/move.py`,
+  `bin/tickets/jirapath.py`), never a session: the guard keeps Jira writes out of them. Ask me puts a question on the ticket's row in My tickets, with Move
+  and Not now. A status no such path reaches moves nothing and the row names what Jira offers, final for that
   point; nothing leaves Jira's done category, and a start moves only from To Do. A failed call is one line in Errors and
   is tried again at the next check, never kept as done. A ticket with no parent takes the story row when its PR merges.
   The old switch In Progress when it starts is gone; a config with it off and no rows reads as no move at the start.
   Why: the maintainer, 2026-10-15, on which statuses PR Watch should move a ticket to: "it should be either
   configurable, do we have defined app states? can we map them to jira states in settings?", "some stuff in ticket
   workflow is relevant only for direct terminal work without PR watch, like asking to wait, app wins if auto", then
-  "queue it" to the mockup.
+  "queue it" to the mockup. The path: the maintainer, 2026-10-22, "queue the fix" (API-4664 sat in Pending, which
+  offers no move to Ready to Test, only to Deployed on DEV, which does).
 - **PR Watch reads your plan's usage only after you turn the read on (2026-10-19).** The maintainer, 2026-10-13: "I
   want a usage tab, with gate and stuff, useful, to control own usage, especially on lower subscriptions". Settings ›
   Usage (`bin/planusage/`) has the switch "Read my plan's usage from Anthropic" (`usage.read`), off on a new install; the

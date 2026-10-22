@@ -91,12 +91,13 @@ def follow(host: Host, state_dir: str, on, acts: start.Acts, reads: prs.Reads) -
 
 def _finish_stories(state_dir: str) -> None:
     """A story built as itself whose subtasks' PRs all merged (each merged in finish.json, or done) gets an entry of its
-    own with the last merge, once: its key sat at step "pr" with no PR of its own, so it never finished. The next check
-    tells its session, and `step <STORY> done` is accepted."""
+    own with the last merge, once; a story whose own PR step already gave it an entry gets the merge added to it. Its key
+    sat at step "pr" with no merge of its own, so it never finished. The next check tells its session, and `step <STORY>
+    done` is accepted."""
     data = kept(state_dir)
     for story, record in starts.kept(state_dir).items():
-        subtasks = record.get("subtasks") or [] if isinstance(record, dict) else []
-        if not subtasks or record.get("key") != story or story in data \
+        subtasks = (record.get("subtasks") or []) if isinstance(record, dict) else []
+        if not subtasks or record.get("key") != story or (data.get(story) or {}).get("merged") \
                 or not starts.drafted(work.record(state_dir, story)):
             continue
         merged = [data[key]["merged"] for key in subtasks if (data.get(key) or {}).get("merged")]
@@ -104,8 +105,9 @@ def _finish_stories(state_dir: str) -> None:
                           for key in subtasks):
             since = work.record(state_dir, story).get("stepAt") or ""
             with files.locked(path(state_dir)):
-                files.write_json(path(state_dir), {**kept(state_dir), story: {
-                    "story": story, "repo": record.get("repo"), "since": since,
+                held = kept(state_dir)
+                files.write_json(path(state_dir), {**held, story: {
+                    **(held.get(story) or {"story": story, "repo": record.get("repo"), "since": since}),
                     "merged": max(reversed(merged), key=lambda one: one["at"])}})
 
 

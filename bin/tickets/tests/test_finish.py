@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.join(REPO, "tests"))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from core import files  # noqa: E402
 from kit import Kit  # noqa: E402
-from tickets import api, finish, flow, pick, prs, read, start, starts, work  # noqa: E402
+from tickets import api, finish, flow, movepoints, pick, prs, read, start, starts, work  # noqa: E402
 from test_flow import FakeFacts  # noqa: E402
 from tickets.tests.startfixtures import REPOS, SITE, FakeActs, refs, row  # noqa: E402
 
@@ -201,6 +201,22 @@ class Finish(unittest.TestCase):
         entry = finish.kept(self.state)["ABC-1"]
         self.assertEqual((entry["story"], entry["merged"]["number"]), ("ABC-1", 200))
         self.assertEqual(api.step(self.state, "ABC-1", work.DONE, self.kit.clock())["step"], work.DONE)
+
+    def test_a_story_with_its_own_pr_entry_gets_the_merge_of_its_last_subtask(self):
+        """Seen on API-4664: the story's own PR step gave it an entry (no merge), so its last-subtask move never came."""
+        rows = [row("ABC-1", parent="EPIC-1"), row("ABC-11", "In Review", "indeterminate", subtask=True),
+                row("ABC-12", "In Review", "indeterminate", subtask=True)]
+        self.setup([MERGED], dict(HELD, key="ABC-1", session="s-1", subtasks=["ABC-11", "ABC-12"]), rows=rows,
+                   story="ABC-1")
+        work.step(self.state, "ABC-1", "pr", self.kit.clock().replace(hour=8))
+        work.step(self.state, "ABC-12", "pr", self.kit.clock().replace(hour=8))
+        files.write_json(finish.path(self.state), {"ABC-1": {"story": "ABC-1", "repo": "api", "since": "2026-10-06T07:00:00Z"}})
+        self.kit.github.answers[LIST] = [MERGED, pr("MERGED", 200, "abc-12-x", "2026-10-06T09:59:00Z")]
+        self.check()
+        self.check()
+        entry = finish.kept(self.state)["ABC-1"]
+        self.assertEqual((entry["merged"]["number"], entry["since"]), (200, "2026-10-06T07:00:00Z"))
+        self.assertIn(("ABC-1", "story", movepoints.OWN), movepoints.found(self.state, set()))
 
     def test_done_drops_the_entry(self):
         self.setup([MERGED])

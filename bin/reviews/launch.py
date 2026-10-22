@@ -16,7 +16,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-from core import dockerenv, launchsettings, sessionenv, tmux, tools  # noqa: E402
+from core import dockerenv, launchsettings, loginpath, sessionenv, tmux, tools  # noqa: E402
 from core.github import pr_url  # noqa: E402
 from core.log import one_line  # noqa: E402
 from myprs import api as myprs  # noqa: E402
@@ -70,12 +70,12 @@ def spelled(path: str) -> List[str]:
 def pane_path(top: Top, claude: str, state_dir: str = "") -> str:
     """PATH inside the session: with the `state_dir`, the Docker stand-in helpers' folder (core/dockerenv.py), then
     claude's, gh's and docker's folders (jib's dockerBuild runs the `docker` CLI, and
-    Docker Desktop puts it in /usr/local/bin, last in the watcher's own PATH), then the watcher's, then the usual
+    Docker Desktop puts it in /usr/local/bin, last in the watcher's own PATH), then the watcher's, then the login shell's (core/loginpath.py), then the usual
     places."""
     docker = tools.find("docker")
     folders = [dockerenv.stand_in_folder(state_dir) if state_dir else "", os.path.dirname(claude),
                os.path.dirname(top.gh_path()), os.path.dirname(docker) if docker else ""] \
-        + os.environ.get("PATH", "").split(":") \
+        + os.environ.get("PATH", "").split(":") + loginpath.folders() \
         + ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
     return ":".join(dict.fromkeys(folder for folder in folders if folder))
 

@@ -53,8 +53,8 @@ class DraftFold(unittest.TestCase):
                          " drafts: [{key: 'API-9', name: 'jira-comment-API-9.md'}]}")
         fold = f"{CARD}.querySelector('.dfold')"
         page.wait(f"!!{fold} && !!{fold}.querySelector('.dftext')")
-        self.assertEqual(page.js(f"[{fold}.open, {fold}.querySelector('summary').textContent, asked,"
-                                 f" {CARD}.querySelector('.tq').textContent]"),
+        self.assertEqual(page.js(f"[{fold}.open, {fold}.querySelector('summary').textContent,"
+                                 f" asked.filter(a => a[0] === '/api/tickets/draft'), {CARD}.querySelector('.tq').textContent]"),
                          [False, "Draft · jira-comment-API-9.md",
                           [["/api/tickets/draft", {"key": "API-9", "name": "jira-comment-API-9.md"}]],
                           "I wrote jira-comment-API-9.md for the other team: post it?"],

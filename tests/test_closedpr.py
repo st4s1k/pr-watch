@@ -22,7 +22,7 @@ import devtell  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import threadreply  # noqa: E402
-import ticketroot  # noqa: E402
+from tickets import ticketroot  # noqa: E402
 import ticketsession  # noqa: E402
 from core import github  # noqa: E402
 from thread import api as thread  # noqa: E402

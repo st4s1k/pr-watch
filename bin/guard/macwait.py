@@ -17,7 +17,7 @@ import sys
 import time
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from cards.api import ticketkey  # noqa: E402
 from core import clock, files  # noqa: E402
 
@@ -112,9 +112,11 @@ def main(argv):
     if not argv or argv[0] not in ("list", "hold") or set(argv[1:]) - {"--json"}:
         print(__doc__)
         return 2
-    import prwatch
+    from core import home
     try:
-        state_dir = prwatch.load()["state_dir"]
+        if not os.path.isfile(home.config_path()):
+            raise SystemExit
+        state_dir = home.state_dir()
     except (OSError, KeyError, SystemExit):            # no config here: nothing waits
         return 0 if argv[0] == "hold" else 2
     if argv[0] == "hold":

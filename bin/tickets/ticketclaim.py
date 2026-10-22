@@ -16,10 +16,9 @@ import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from core import caller, clock  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core import caller, clock, home  # noqa: E402
 from health import api as health  # noqa: E402
-import prwatch  # noqa: E402
 from tickets import api as tickets  # noqa: E402
 
 CTL = "pr-watch-ctl"                                   # the PR_WATCH_BY pr-watch-ctl.sh sets when none was: nobody named
@@ -62,7 +61,7 @@ def run(state_dir, args, at, by):
 
 
 def main():
-    code, said = run(prwatch.load()["state_dir"], sys.argv[1:], clock.clock(), claimer(session=caller.who(health)))
+    code, said = run(home.state_dir(), sys.argv[1:], clock.clock(), claimer(session=caller.who(health)))
     print(said)
     sys.exit(code)
 

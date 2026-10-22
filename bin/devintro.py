@@ -8,7 +8,7 @@ Watch's own session: its first line names its worktree (bin/devcheckouts.py).
 Why: on 2026-10-12 a session of the maintainer's on a story, its checkout on another subtask's branch with work in
 it, was told the findings of a PR of the same story by the PR's number and branch alone. It said "not mine" (its
 checkout was on another branch), and the maintainer had to ask it "isn't it <the story's label>?". The repo: a session
-holds a story in one repo only (bin/tiekey.py), so the line says which.
+holds a story in one repo only (bin/devsession/tiekey.py), so the line says which.
 """
 import os
 import sys
@@ -17,8 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 import devcheckouts  # noqa: E402
-import ticketlabels  # noqa: E402
-import ticketnames  # noqa: E402
+from tickets.api import ticketlabels  # noqa: E402
+from devsession.api import ticketnames  # noqa: E402
 import ticketsession  # noqa: E402
 
 HOW = {"session": "you claimed it", "card": "you were given it on its card",

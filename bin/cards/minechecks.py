@@ -9,8 +9,8 @@ import os
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import prwatch  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from core import checkstate  # noqa: E402
 
 FIELDS = ("__typename", "name", "context", "status", "conclusion", "state", "startedAt", "completedAt")
 
@@ -20,7 +20,7 @@ def key(pr):
     list's statusCheckRollup (its name, state and times), but the repo's Stale main check, which is not CI and is
     posted again on every PR whenever main moves."""
     checks = sorted(json.dumps([item.get(field) for field in FIELDS]) for item in pr.get("statusCheckRollup") or []
-                    if prwatch.stale_main_of([item]) is None)
+                    if checkstate.stale_main_of([item]) is None)
     said = json.dumps([pr.get("headRefOid"), pr.get("updatedAt"), checks])
     return hashlib.sha256(said.encode()).hexdigest()[:16]
 

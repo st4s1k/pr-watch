@@ -47,7 +47,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
   open in its window, read from its transcript (`open_dialog()`), and `press(record, keys)` presses keys there, a
   choice of that dialog (`core/paneinput.py`).
 - From the watcher: `bin/ticketstart.py`'s `register(host)` hooks `follow` to `check` with `on` (`bin/ticketfacts.py`)
-  and `acts`, so a story's next subtask starts without the tab open, and `facts` (`flow.Facts`, `bin/ticketflow.py`):
+  and `acts`, so a story's next subtask starts without the tab open, and `facts` (`flow.Facts`, `bin/tickets/ticketflow.py`):
   `working(config)`, inside the working hours now.
 
 ## What it gives
@@ -70,7 +70,7 @@ Only with a Jira login: the site in Settings › Jira (`jira_site`), the email a
 | `decision_lines(state_dir, key)`, `decisions_print(state_dir, key)`, `decisions_against(state_dir, key, repo, pr, verdicts, at)` | the private review's start lines for the story's decisions, their print kept with the ticket's (a new one marks the review out of date: `bin/selfticket.py`), and each "against" verdict asked of the architect on the story, once per decision; its answer settles that decision (`decisions.py`, `architectask.py`) |
 | `work(state_dir, key)` | what it said: `{step, stepAt, question, askedAt}`, and `plan`, its `plan.md` read |
 | `move_repo(host, state_dir, acts, key, repo)` | your user named another watched repo for the ticket: its session's start turns `starting` in that repo, why "you named <repo>", the old session's in `from`; its plan, step and question go, its notes stay; then `acts.launch` (`repomove.py`; `pr-watch-ctl.sh repo`, `bin/ticketctl.py`). `ValueError` with why for a repo not watched, the same repo, an open draft PR or no session; `Claimed` for a ticket you claimed |
-| `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
+| `claim(state_dir, key, by, at)` | you are on the ticket: PR Watch starts nothing on it, and its own session on it, or on a subtask of it, stops before its next step (`claims.py`; `pr-watch-ctl.sh claim-ticket`, `bin/tickets/ticketclaim.py`); `(True, {by, at})`, or `(False, the claim kept before)` |
 | `unclaim(state_dir, key)` | you let it go (`unclaim-ticket`): the claim that went, or None |
 | `extra(state_dir, repo, folder, skill)` | at a start in `repo`: your instructions for it, every repo's then the repo's own, written to `<folder>/instructions.md`, and without the texts for the story's session alone (`"reach": "story"`) to `<folder>/instructions-shared.md` (a file and a text read fresh; all three win over `skill` where they differ, only PR Watch's limits above them); the sentence the first prompt adds, `""` with none. Raises `Gone` for a file, skill or text that is gone: no start (`extraprompt.py`) |
 | `rules_lines(state_dir, key, repo)` | a private review's start line (`bin/selfstart.py`) naming the `instructions-shared.md` of PR Watch's session that made the PR: the one on `key`, or on its story building it, started in `repo`; the review reads it and the skills it names first, and never raises what they rule out (a title, a PR state, a layout). `[]` with no such session or file (`rules.py`) |

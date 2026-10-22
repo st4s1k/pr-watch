@@ -100,6 +100,9 @@ from core.clock import STAMP, clock, now, parse_stamp, span, when  # noqa: E402,
 from core.commands import outside  # noqa: E402,F401
 from core.files import STATE_SOURCE, read_own, sweep_temp, write_json, write_text  # noqa: E402,F401
 from core.git import session_repo  # noqa: E402,F401
+from core.checkstate import stale_main_of  # noqa: E402,F401
+from core.log import PR_LINE, describe  # noqa: E402,F401
+from settings.api import working_hours  # noqa: E402,F401
 from core.github import (GH_COMMAND, UNREACHED, UNREACHED_FOR, failure_kind, gh, gh_env, gh_run,  # noqa: E402,F401
                          gh_login, gh_text, give_up, login_problem, out_of_reach, pr_url, reach, remote_address)
 from core.host import Host  # noqa: E402
@@ -148,31 +151,11 @@ UPDATE_TICK = 300                                      # the update step alone r
                                                        # (the shortest update_check_interval: no look, and no retry
                                                        # 30 min after a failed one, comes more than 5 min late)
 HEALTH_FILE = "health.json"
-PR_LINE = re.compile(r"^(?P<name>[A-Za-z0-9_-]+) PR (?P<number>\d+)\b")
 # The old guard's plain comment on a PR your own change request blocked ("note"), hidden at its end: the sweep
 # after an update folds it away.
 NOTE_SEEN = re.compile(r"<!-- pr-watch:stale-main ([0-9a-f]{40}) -->")
 FIRST_LOOK = "notify only (first look)"                # the first cycle over a repo: nothing is auto-reviewed
 OUTSIDE = "notify only (outside "                      # outside the working hours: a background pass waits for them
-
-
-def stale_main_of(rollup):
-    """The repo's own "Stale main" check on a PR's head (a commit status, or a check run, of that name: a workflow in
-    the repo, not pr-watch), from gh pr list's statusCheckRollup: {"state": red|pending|green, "text", "at"}, or
-    None when the repo has none on this head. It is never CI: red means the author must update the branch. No link:
-    the workflow on main posts its own, a run of main (a card links the PR's page, where Update branch is)."""
-    for item in rollup or []:
-        if str(item.get("context") or item.get("name") or "").strip().lower() != STALE_MAIN:
-            continue
-        if "context" in item:                             # a commit status: SUCCESS, PENDING, FAILURE, ERROR
-            state = {"SUCCESS": "green", "PENDING": "pending", "EXPECTED": "pending"}.get(item.get("state"), "red")
-        elif item.get("status") != "COMPLETED":
-            state = "pending"
-        else:
-            state = "green" if item.get("conclusion") in ("SUCCESS", "NEUTRAL", "SKIPPED") else "red"
-        return {"state": state, "text": (item.get("description") or "")[:200] or None,
-                "at": item.get("startedAt") or item.get("completedAt") or item.get("createdAt")}
-    return None
 
 
 def repo_folders(config):
@@ -1139,73 +1122,6 @@ def tidy(repo, state_dir=None, checked=False):
 
 # ---------- plain words for log lines ----------
 
-def describe(text, source="event"):
-    """A log line (without its time) in plain short words, for notifications, toasts and the timeline.
-    Returns {"short", "kind", "name", "number"}; kind: new, push, reply, resolved, main, released, failed,
-    recovered, update, other."""
-    found = PR_LINE.match(text)
-    name, number = (found.group("name"), int(found.group("number"))) if found else (None, None)
-    tag = f"{name} #{number}" if found else ""
-    rest = text.split(": ", 1)[1] if ": " in text else text
-    rest = rest.split(" · review: ")[0]
-    if text.startswith("pr-watch "):
-        if "refused" in text or "failed" in text.split(":")[0]:
-            return {"short": "Update not installed: " + rest, "kind": "failed", "name": None, "number": None}
-        if text.startswith("pr-watch resumed"):
-            return {"short": "Pause ended: watching again", "kind": "other", "name": None, "number": None}
-        if " updated " in text or text.startswith("pr-watch updated") or "auto-updated" in text:
-            short = re.sub(r"^pr-watch (auto-)?updated (\w+) -> (\w+).*", r"Updated \2 → \3", text)
-            return {"short": short, "kind": "update", "name": None, "number": None}
-        return {"short": text.replace("pr-watch update available", "New version available"), "kind": "update",
-                "name": None, "number": None}
-    if source == "action":
-        body = text.split(": ", 1)[1] if ": " in text else text
-        if " still failing since " in text and not found:   # the watcher's reminder, at most every 30 min
-            step = text.split(" still failing since ")[0]
-            return {"short": step.replace(" ", ": ", 1) + " still failing", "kind": "failed",
-                    "name": step.split()[0], "number": None}
-        if " recovered (failing since " in text and not found:
-            step = text.split(" recovered (failing since ")[0]
-            return {"short": step.replace(" ", ": ", 1) + " works again", "kind": "recovered",
-                    "name": step.split()[0], "number": None}
-        if " failed: " in text and not found:
-            step = text.split(" failed: ")[0]
-            return {"short": step.replace(" ", ": ", 1) + " failed", "kind": "failed", "name": step.split()[0],
-                    "number": None}
-        if found and body.startswith("background review "):   # bin/background.py: started, finished, stopped, failed
-            what = re.split(r" \(tmux |; ", body[len("background review "):])[0]
-            return {"short": f"{tag}: review {what}" + (" in the background" if what == "started" else ""),
-                    "kind": "failed" if what.startswith(("failed", "not started", "stopped: over", "may be waiting"))
-                    else "other",
-                    "name": name, "number": number}
-        if body.startswith(("request changes", "comment: ", "dismiss")) or "unblocked from the dashboard" in body:
-            what = ("held" if body.startswith("request changes") else "noted in a comment" if body.startswith("comment")
-                    else "unblocked by you" if "unblocked" in body else "released")   # a line of the old guard
-            return {"short": f"{tag} {what} (old Stale-main guard)", "kind": "other", "name": name, "number": number}
-        released = re.search(r"released from .+? \((.+)\)(?:: [\d, ]+)?$", body)   # the old guard's hold, released
-        if released:
-            why = released.group(1)
-            return {"short": f"{tag} released: {why}", "kind": "released", "name": name, "number": number}
-        if "failed" in body:
-            return {"short": f"{tag}: {body[:80]}", "kind": "failed", "name": name, "number": number}
-        return {"short": text, "kind": "other", "name": name, "number": number}
-    if not found:
-        return {"short": text, "kind": "other", "name": None, "number": None}
-    if rest.startswith("new PR by "):
-        who = rest[len("new PR by "):].split(":")[0]
-        return {"short": f"{tag}: new PR by {who}", "kind": "new", "name": name, "number": number}
-    if rest.startswith("pushed"):
-        return {"short": f"{tag}: new push", "kind": "push", "name": name, "number": number}
-    if rest.startswith("new replies or reviews from "):
-        who = rest[len("new replies or reviews from "):]
-        return {"short": f"{tag}: reply from {who}", "kind": "reply", "name": name, "number": number}
-    if re.search(r" resolved (your comment on |\d+ of your comments$)", rest):
-        return {"short": f"{tag}: {rest}", "kind": "resolved", "name": name, "number": number}
-    if " moved to " in rest and "after the approval" in rest:   # old lines only: main moving is no event now
-        branch = rest.split(" moved to ")[0]
-        return {"short": f"{tag}: {branch} moved after your approval", "kind": "main", "name": name, "number": number}
-    return {"short": f"{tag}: {rest}", "kind": "other", "name": name, "number": number}
-
 
 ACTIVITY_KINDS = ("guard", "review", "update", "config")   # the Activity panel's filter; guard: the old Stale-main
                                                        # guard's lines, and the release of its holds after the update
@@ -1427,27 +1343,6 @@ def count_auto(config):
             json.dump(counts, out, indent=1, sort_keys=True)
         os.replace(path + ".tmp", path)
     return counts[today]
-
-
-def working_hours(config, now=None):
-    """The working hours at `now` (local time; default: the clock in the local time zone):
-    {"on", "from", "to", "window" ("08:00–19:00", "all day" when both ends are the same, "always" when off),
-    "active", "text" ("active now", "waits until 08:00", "waits until tomorrow 08:00", "all day", "always")}. A
-    window may run across midnight (22:00–06:00). Off: always active; from and to are kept for when they go on."""
-    start, end = (hhmm(hours_of(config).get(end)) or DEFAULTS["working_hours"][end] for end in ("from", "to"))
-    if not hours_on(config):
-        return {"on": False, "from": start, "to": end, "window": "always", "active": True, "text": "always"}
-    at = (now or clock().astimezone()).strftime("%H:%M")
-    if start == end:
-        active = True
-    elif start < end:
-        active = start <= at < end
-    else:
-        active = at >= start or at < end
-    text = ("all day" if start == end else "active now" if active
-            else "waits until " + ("tomorrow " if at >= start else "") + start)    # the next start is tomorrow
-    return {"on": True, "from": start, "to": end, "window": "all day" if start == end else f"{start}–{end}",
-            "active": active, "text": text}
 
 
 def review_decision(config, repo, lines, done_today=None, now=None, hours=True, author=None, asked=False):

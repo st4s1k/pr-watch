@@ -1,18 +1,18 @@
 #!/usr/bin/python3
 """Whether a branch or a session's name names a ticket (bin/ticketsession.py's choice of the ticket's session): its own
-keys, its story's labels (bin/ticketlabels.py), or a key whose story is the ticket; and whether a session is named for
+keys, its story's labels (bin/tickets/ticketlabels.py), or a key whose story is the ticket; and whether a session is named for
 another story, so it is never PR Watch's pick for the ticket. A name's keys are never asked of Jira: "API-12" is a
 session. Moved out of bin/ticketsession.py.
 """
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from cards.api import ticketkey  # noqa: E402
-import ticketlabels  # noqa: E402
-import ticketroot  # noqa: E402
+from tickets.api import ticketlabels  # noqa: E402
+from tickets.api import ticketroot  # noqa: E402
 
 
 def names_it(config, ticket, where, text):
@@ -31,7 +31,7 @@ def names_it(config, ticket, where, text):
 
 def named_story(config, key):
     """The story a key-shaped name in a session's name stands for, as far as known with no Jira: a ticket folder's
-    label or key (bin/ticketlabels.py), else a subtask the tickets folder or Jira's kept answers file under a story;
+    label or key (bin/tickets/ticketlabels.py), else a subtask the tickets folder or Jira's kept answers file under a story;
     else None (an epic's key, a key nothing knows: "API-12" is a session)."""
     folder = ticketlabels.story_of(config, key)
     if folder:

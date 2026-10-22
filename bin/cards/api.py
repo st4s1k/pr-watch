@@ -6,5 +6,5 @@ sys.dont_write_bytecode = True                         # no __pycache__ next to 
 
 # ---------- the modules moved in whole (core/moved.py): `from cards.api import authors` ----------
 from core import moved  # noqa: E402
-MODULES = ("authors", "minecommits", "ticketkey")
+MODULES = ("authors", "minechecks", "minecommits", "recency", "ticketkey")
 __getattr__ = moved.reach(__name__, MODULES)

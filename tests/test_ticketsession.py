@@ -1,4 +1,4 @@
-"""One dev session per ticket (bin/ticketsession.py, bin/ticketroot.py): every PR of a ticket tells the same session,
+"""One dev session per ticket (bin/ticketsession.py, bin/tickets/ticketroot.py): every PR of a ticket tells the same session,
 chosen once; another one on the ticket gets nothing and the card says so; only the session's name's menu on the card (or a claim) changes it; when
 it ends PR Watch says so once and asks. The maintainer (2026-10-07), on a card where two sessions on the branch stood
 as round buttons: "this is error prone", then "one dev session per ticket". No sandbox: temporary folders, a fake
@@ -30,12 +30,12 @@ import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
 import threadhint  # noqa: E402
 import threadsays  # noqa: E402
-import ticketroot  # noqa: E402
+from tickets import ticketroot  # noqa: E402
 import ticketsession  # noqa: E402
 
 T0 = datetime(2026, 10, 7, 9, 0, tzinfo=timezone.utc)
 RETRY, DB = "feature/ABC-121-retry", "feature/ABC-122-db"   # two subtasks of the story ABC-120
-TIE = "ABC-120 in api"                                 # the story's session in api (bin/tiekey.py)
+TIE = "ABC-120 in api"                                 # the story's session in api (bin/devsession/tiekey.py)
 
 
 def session(name, cwd, since="2026-10-07T08:00:00Z", messaging=True, **more):
@@ -372,7 +372,7 @@ class TicketSession(Fixture, unittest.TestCase):
                               ticketsession.read(self.config)[TIE]["pid"]), ("id-API-7", 7),
                              "the first to hear becomes it")
         config = dict(self.config, jira_site="https://acme.atlassian.net")
-        ticketroot.keep(config, "ABC-140", {"asked": T0.strftime(ticketroot.prwatch.STAMP)})   # Jira asked now
+        ticketroot.keep(config, "ABC-140", {"asked": T0.strftime(ticketroot.clock.STAMP)})   # Jira asked now
         self.assertFalse(ticketsession.hears(config, "api", 203, {"branch": "feature/ABC-140-x"}, "id-API-9", T0),
                          "Jira still asked for the story: nobody hears, nobody becomes it")
         self.assertEqual(set(ticketsession.read(config)), {TIE})

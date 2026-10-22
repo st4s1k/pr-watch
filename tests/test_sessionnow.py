@@ -1,4 +1,4 @@
-"""A PR Watch session says what it does and what it waits for (bin/sessionnow.py, `pr-watch-ctl.sh now`): the command
+"""A PR Watch session says what it does and what it waits for (bin/devsession/sessionnow.py, `pr-watch-ctl.sh now`): the command
 keeps and clears its one line, and the Stop hook of its launch settings (bin/devsession/nowhook.py) sends a turn that ends with
 background runs going and no line set this turn back once. Temporary folders; milliseconds."""
 import json
@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(TESTS), "bin"))
 from core import clock  # noqa: E402
 from devsession import nowhook  # noqa: E402
 from devsession import nowlines  # noqa: E402
-import sessionnow  # noqa: E402
+from devsession import sessionnow  # noqa: E402
 
 T0, T1, T2 = "2026-10-19T13:00:00Z", "2026-10-19T13:05:00Z", "2026-10-19T13:10:00Z"
 RUN = {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash",

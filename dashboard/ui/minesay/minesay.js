@@ -48,7 +48,7 @@ const mineSay = (() => {
     checks: pr => pr.reviewDecision === "APPROVED" ? "Approved and nothing open." : STATE.clean(pr),   // mockups/ci-running
     waiting: (pr, s) => /[.?!]$/.test(s.say) ? s.say : `${s.say}.`,   // its story waits for someone (ui/waitmark/)
   };
-  const CHECKS = {                                      // pr.ci.state (bin/minechecks.py): its words, none for "none"
+  const CHECKS = {                                      // pr.ci.state (bin/cards/minechecks.py): its words, none for "none"
     green: () => "Checks green.", running: pr => ciRunning.sentence(pr) || "Checks running.",
     red: pr => `The check ${ciUi.first(pr).name} failed.`, amber: pr => `The check ${ciUi.first(pr).name} failed, but it is not required.`,
   };

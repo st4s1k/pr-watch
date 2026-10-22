@@ -140,7 +140,7 @@ def read_tables(path):
 
 def put_key(path, key, value, shape=None):
     """One entry of such a file replaced by `value` (None: it goes), under its lock; shape(entries), when given, is
-    written for the entries read (a file whose keys changed form: bin/tiekey.py)."""
+    written for the entries read (a file whose keys changed form: bin/devsession/tiekey.py)."""
     with locked(path):
         data = (shape or dict)(read_tables(path))
         data.pop(key, None)

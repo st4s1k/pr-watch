@@ -12,9 +12,12 @@ top uses its modules.
 - `nowhook.py`: the Stop hook of a PR Watch session's launch (its old path at the top of bin/ stays, for the sessions
   started before the move).
 - `sessiondoing.py`: what a session does right now, read from its log.
+- `sessionnow.py`: `pr-watch-ctl.sh now`: the line a session sets about itself.
+- `ticketnames.py`: whether a session's name, branch or title names a ticket, or another one.
+- `tiekey.py`: a ticket in a repo: the key its session is kept under.
 
 The top reaches a module by its name through `api.py` (`from devsession.api import devsession`; `bin/core/moved.py`)
 until the api narrows to the few names they give.
 
 The rest of the dev session (`bin/devstart.py`, `bin/devhands.py`, `bin/takeover.py` …) follows: it imports the threads
-and My PRs, which import it, a circle the move-out turns into hook points.
+and My PRs, which import it back, a circle the move-out turns into hook points.

@@ -1,5 +1,5 @@
 // ---------- a followed log: the Logs sheet's Events and Errors tabs ----------
-// GET /api/logs (dashboard/logread.py): the last 1000 entries first, Show older (at the list's bottom) for the ones
+// GET /api/logs (bin/activity/logread.py): the last 1000 entries first, Show older (at the list's bottom) for the ones
 // before them, and while its tab shows, the lines written since the last answer (follow(), every few seconds). Newest
 // on top, as in every tab of the sheet (the maintainer: "in logs view everything should be newest on top",
 // "consistency and predictibility"): the days newest first under Today, Yesterday or the day in full, in a day the

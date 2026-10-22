@@ -382,7 +382,7 @@ def posted_text(config, repo_name, number):
 
 
 def card(config, repo_name, pr):
-    """Your PR's card's "ci" (bin/minechecks.py), each failing check with its Actions run ("run": its id, or None), what
+    """Your PR's card's "ci" (bin/cards/minechecks.py), each failing check with its Actions run ("run": its id, or None), what
     a pass found ("found": {verdict, details, failingTest, at}: failingchecks' parse()) when one read it at this head,
     and its re-run at this head ("rerun": {at, ok, why, by}: bin/checktell.py's, or by "you": dashboard/checkrerun.py)."""
     kept, ci = failingchecks.of(config["state_dir"], repo_name, pr["number"]), pr.get("ci")

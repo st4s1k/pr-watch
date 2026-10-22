@@ -21,7 +21,7 @@ from cards import authors  # noqa: E402
 import cardread  # noqa: E402
 import prwatch  # noqa: E402
 import selfreview  # noqa: E402
-import ticketroot  # noqa: E402
+from tickets import ticketroot  # noqa: E402
 import waitmark  # noqa: E402
 from waits import api as waits  # noqa: E402
 

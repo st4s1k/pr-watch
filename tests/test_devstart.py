@@ -39,13 +39,13 @@ import needsyou  # noqa: E402
 import selfreview  # noqa: E402
 import threadcard  # noqa: E402
 import threadcarry  # noqa: E402
-import ticketroot  # noqa: E402
+from tickets import ticketroot  # noqa: E402
 import ticketsession  # noqa: E402
 from thread import api as thread  # noqa: E402
 
 T0 = datetime(2026, 10, 7, 9, 0, tzinfo=timezone.utc)
 RETRY = "feature/ABC-121-retry"                        # a subtask of the story ABC-120
-TIE = "ABC-120 in api"                                 # the story's session in api (bin/tiekey.py)
+TIE = "ABC-120 in api"                                 # the story's session in api (bin/devsession/tiekey.py)
 
 
 def session(name, cwd, sid=None, **more):

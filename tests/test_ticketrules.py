@@ -20,7 +20,7 @@ import prwatch  # noqa: E402
 import selfreview  # noqa: E402
 import selfstart  # noqa: E402
 import ticketsession  # noqa: E402
-import tiekey  # noqa: E402
+from devsession import tiekey  # noqa: E402
 from tickets import extraprompt, read, rules, starts, work  # noqa: E402
 
 API = {"name": "api", "repo": "acme/api", "host": "github.com", "me": "me"}

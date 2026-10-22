@@ -61,7 +61,7 @@ Watch cannot read".
 | `compare_approvals(state_dir, key, pr, same, commits=None)` | the watcher's check: the earlier approved heads (or `commits`: Ask again's reviewers', `bin/reviewask/`) the head only rebased, compared once per head and kept: the facts' `sameAs` (`bin/mergefacts.py`) |
 | `stands(pr, commit)`, `not_compared(state_dir, key, head, commits)` | a review given at `commit` still holds for the head (Merge's `covered()`, and Ask again's lost); the commits the compare could not tell yet |
 | `compared(state_dir)`, `same_as(table, key, head)` | what the compares kept, and a card's `sameAs` from it (`dashboard/mine.py`) |
-| `REVIEW` | the rows of that table for what its private review leaves open, `[(holds(pr), words(pr))]`: My tickets' Ready waits for them too (`bin/ticketflow.py`) |
+| `REVIEW` | the rows of that table for what its private review leaves open, `[(holds(pr), words(pr))]`: My tickets' Ready waits for them too (`bin/tickets/ticketflow.py`) |
 | `RULE`, `METHODS`, `DEFAULTS` | Settings' list (`bin/setup.py` RULES), its choices, its defaults |
 
 ## The files it owns

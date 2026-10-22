@@ -16,12 +16,11 @@ page said nothing: "this isn't obvious in UI", then "should be a generalized fix
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from devsession.api import nowlines  # noqa: E402
-import prwatch  # noqa: E402
-from core import caller, clock  # noqa: E402
+from core import caller, clock, home  # noqa: E402
 from health import api as health  # noqa: E402
 
 FLAGS = ("--waits", "--on", "--clear")
@@ -63,8 +62,7 @@ def run(state_dir, args, session, at):
 
 
 def main():
-    config = prwatch.load()
-    code, text = run(config["state_dir"], sys.argv[1:], caller.session_id(health), clock.now())
+    code, text = run(home.state_dir(), sys.argv[1:], caller.session_id(health), clock.now())
     print(text)
     sys.exit(code)
 

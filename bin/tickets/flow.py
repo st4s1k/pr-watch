@@ -34,7 +34,7 @@ RULES = {f"{BLOCK}.at_once": {"least": AT_ONCE[0], "most": AT_ONCE[1],
 
 
 class Facts(Protocol):
-    """What the flow asks the top (bin/ticketflow.py), outside this plugin."""
+    """What the flow asks the top (bin/tickets/ticketflow.py), outside this plugin."""
 
     def working(self, config: dict) -> bool:
         """True inside the working hours now (always, while they are off)."""

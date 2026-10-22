@@ -23,7 +23,7 @@ from automerge import api as automerge  # noqa: E402  (the commits a person appr
 from reviewask import api as reviewask  # noqa: E402  (the reviews a push can lose, for Ask again)
 from mainred import api as mainred  # noqa: E402  (main's own CI: the Repos list's dot, main's notifications)
 from myprs import api as myprs  # noqa: E402
-import minechecks  # noqa: E402
+from cards.api import minechecks  # noqa: E402
 from cards.api import minecommits  # noqa: E402
 import prwatch  # noqa: E402
 import storystatus  # noqa: E402

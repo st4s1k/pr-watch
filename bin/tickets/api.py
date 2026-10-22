@@ -11,7 +11,7 @@ ask(), unask() and work() are what PR Watch's own session on a ticket reports in
 and decided() its questions for others (questions.py), through pr-watch-ctl.sh (bin/ticketctl.py), and before_push()
 stops it for a ticket that left you (left.py); move_repo() moves it to the repo your user named (repomove.py);
 open_dialog() reads Claude Code's question dialog open in its window from its transcript (dialog.py); claim() and
-unclaim() are yours (claims.py, bin/ticketclaim.py); taken() says who is on a ticket (who.py). Your instructions,
+unclaim() are yours (claims.py, bin/tickets/ticketclaim.py); taken() says who is on a ticket (who.py). Your instructions,
 Settings › Tickets' list of your own rules and skills (instructions.py), have their own addresses (instructionroutes.py);
 extra() writes them for a start and gives the sentence its first prompt adds (extraprompt.py). Start in my session, a row's menu item, opens your own session on the ticket with the skill
 picked there (mysession.py). folder(), start_record(), started(), settle_start(), session_of(), subtasks_of() and
@@ -441,5 +441,5 @@ def register(host: Host) -> None:
 
 # ---------- the modules moved in whole (core/moved.py): `from tickets.api import ticketauto` ----------
 from core import moved  # noqa: E402
-MODULES = ("ticketauto", "ticketprompt")
+MODULES = ("ticketauto", "ticketclaim", "ticketflow", "ticketlabels", "ticketprompt", "ticketroot")
 __getattr__ = moved.reach(__name__, MODULES)

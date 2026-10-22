@@ -1,4 +1,4 @@
-"""Your PR's card says when its checks fail (bin/minechecks.py, read by bin/cardread.py). The maintainer, on a My PRs
+"""Your PR's card says when its checks fail (bin/cards/minechecks.py, read by bin/cardread.py). The maintainer, on a My PRs
 card green "Nothing found" while its required test check was red: "ci failed, nothing here". A PR of yours gets its
 failing checks as others' PRs do, in the same query, and only when its head, updatedAt or checks moved. No sandbox:
 plain functions, GitHub answered in the test."""
@@ -13,7 +13,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(TESTS)
 sys.path.insert(0, os.path.join(REPO, "bin"))
 sys.path.insert(0, TESTS)
-import minechecks  # noqa: E402
+from cards import minechecks  # noqa: E402
 from cards import minecommits  # noqa: E402
 import repocards  # noqa: E402
 

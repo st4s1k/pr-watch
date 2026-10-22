@@ -34,7 +34,7 @@ import selfreview  # noqa: E402
 import tellcard  # noqa: E402
 import threadcarry  # noqa: E402
 import threadreply  # noqa: E402
-import ticketroot  # noqa: E402
+from tickets import ticketroot  # noqa: E402
 import ticketsession  # noqa: E402
 from failingchecks import api as failingchecks  # noqa: E402
 from teamcomments import api as teamcomments  # noqa: E402

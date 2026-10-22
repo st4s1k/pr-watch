@@ -13,11 +13,11 @@ story.
 import os
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
 from cards.api import ticketkey  # noqa: E402
-import ticketroot  # noqa: E402
+from tickets import ticketroot  # noqa: E402
 
 WORK = "WORK.md"                                       # in a ticket's folder, its first line the title
 walked = {}                                            # {folder: (when, folders())}
@@ -54,7 +54,7 @@ def folders(base):
 
 
 def index(folder):
-    """folders() of the tickets folder, kept_walk()'s (bin/ticketroot.py)."""
+    """folders() of the tickets folder, kept_walk()'s (bin/tickets/ticketroot.py)."""
     return ticketroot.kept_walk(walked, folder, folders)
 
 

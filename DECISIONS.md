@@ -734,10 +734,10 @@ shipped is in `CHANGELOG.md`.
   prompt" beside sessions busy in the repo on another branch, the maintainer (2026-10-06): "why is nothing
   happening", "autofix why did I toggle it? what's the point?", then "yes" to the note's words next to the switch.
 - **One dev session per ticket, the one that claims it; PR Watch's own pick only proposes.** Per ticket and repo: a
-  story with PRs in several repos has one session per repo (bin/tiekey.py). The PR's ticket is the story of the key it
+  story with PRs in several repos has one session per repo (bin/devsession/tiekey.py). The PR's ticket is the story of the key it
   names (its review's, else its branch's or title's); a subtask's story comes from the tickets folder (the folder its
   export is filed in), else the jira-ticket skill's jira-root.sh in a process of its own, kept per key
-  (bin/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. A session claims it with
+  (bin/tickets/ticketroot.py); with no Jira login, the key itself. A PR with no key is its own ticket. A session claims it with
   `pr-watch-ctl.sh claim <repo> <pr>` (`unclaim` lets it go): the session is the one that runs the command, found by its
   process (the nearest ancestor with `~/.claude/sessions/<pid>.json`, then the newest file of that session id:
   core/caller.py), never by folder, branch or name. A claim, or your pick on the card (the session's name's menu, Give #N
@@ -748,7 +748,7 @@ shipped is in `CHANGELOG.md`.
   replaces a claim; neither does a session's claim while a session Auto-fix started has the ticket ("it is taken":
   "Auto-push needs no dev session"). A session that let the PR go or said "not mine" for it is never picked for it
   again. A session named for the ticket (its story's key, the PR's key, or the story's label: the name after the key in
-  its ticket folder's WORK.md title, bin/ticketlabels.py) goes first among them when PR Watch picks. One named for
+  its ticket folder's WORK.md title, bin/tickets/ticketlabels.py) goes first among them when PR Watch picks. One named for
   another story (its label, or a key the tickets folder or Jira's kept answers place there) is never picked, once the
   PR's story is known; a pick of one made before goes at the next send, as does a pick of a session outside the PR's
   repo once one in a clone of it is on the ticket. A key nothing knows ("API-12") or an epic's names no story.
@@ -1778,7 +1778,7 @@ shipped is in `CHANGELOG.md`.
   failing check" (the My PRs rule above); red stays while a session has it. The panel's row says "test failed"
   unless a state that needs you, or Reviewing, shows there. Nothing goes to GitHub. The check reads your PRs' checks
   with the others', in the same query
-  (`bin/minechecks.py`), but only when the PR's head, updatedAt or checks as the PR list shows them moved (a check
+  (`bin/cards/minechecks.py`), but only when the PR's head, updatedAt or checks as the PR list shows them moved (a check
   that ends or runs again moves neither of the first two; the list carries no "required"); else the card keeps the
   last check's. The page grows by about 3 KB for it (the line and its colours, its gallery states, the tour's words):
   tests/architecture.json's dashboard_bytes raised.
@@ -1842,7 +1842,7 @@ shipped is in `CHANGELOG.md`.
   it" to the mockup, and "is it a shared component, can it be reused?". The look (2026-10-09): the box inside the
   band "doesn't look nice the way it is placed", then "A it is" to mockups/mergedlook's look A.
 - **Every band lists its cards newest first, the repos mixed; the card's age is that time.** On All and on each
-  repo's tab, Your turn too (no longer smallest first). A card's last activity (`dashboard/recency.py`, `activeAt`)
+  repo's tab, Your turn too (no longer smallest first). A card's last activity (`bin/cards/recency.py`, `activeAt`)
   is the latest of GitHub's updatedAt (a push, a comment or review, a title or description edit, its opening; it
   moves on a label or pr-watch's own review too: nothing else the check reads gives a push's or a comment's time),
   its open change request, a required check or Stale main turning red, and a thread resolved that the watcher
@@ -3829,7 +3829,7 @@ shipped is in `CHANGELOG.md`.
   retry came a round or ten minutes late). They join the cards' `CHECKS` query only once a feature can add to it
   through a hook point (its own item). The retries that wait for the next check: a failed Auto-fix start
   (`bin/devstart.py`) and the worktree it could not make (`bin/devcheckouts.py`), Plan's failed start
-  (`bin/tickets/autoplan.py`), the Jira ask for a ticket's story (`bin/ticketroot.py`), the one more try of a lock an
+  (`bin/tickets/autoplan.py`), the Jira ask for a ticket's story (`bin/tickets/ticketroot.py`), the one more try of a lock an
   end-pass left (`bin/locksleft.py`). A guard test (`tests/test_architecture.py`, `NoHiddenTimers`) fails on a new
   module-level `timedelta(...)`, or a number under a name with AGAIN or RETRY, that is not in this list. Kept, as no
   read of GitHub or Jira, or one inside a single check:
@@ -3849,7 +3849,7 @@ shipped is in `CHANGELOG.md`.
   - `bin/refs/refs.py` OLD: a note that the last fetch is old, no wait.
   - `bin/reviewowes.py` AGAIN and `bin/thread/record.py` AGAIN: a dead session or run, not restarted every minute.
   - `bin/reviews/keepgoing.py` IDLE and `bin/reviews/rogue.py` GRACE: a review session's idle time.
-  - `bin/ticketroot.py` LOOK_AGAIN: the local tickets folder's walk.
+  - `bin/tickets/ticketroot.py` LOOK_AGAIN: the local tickets folder's walk.
   - `bin/tickets/buildwait.py` LATE and `dashboard/threadcard.py` LATE: words for a long wait.
   - `bin/tickets/finish.py` LIMIT, STALE: a session's time to say done; a merge from before the switch.
   - `bin/tickets/prs.py` LEEWAY: the Mac's clock against GitHub's.

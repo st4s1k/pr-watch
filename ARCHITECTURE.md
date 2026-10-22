@@ -41,7 +41,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `commands.py` | another program's command (launchctl, ps, codesign …), `outside`: never raises for the program; 127 not there, 124 stopped | none yet: a test patches `commands.outside` (`prwatch.outside` for prwatch's callers) |
 | `files.py` | a file written whole or not at all, one writer at a time (`locked`); a state file read, a broken one kept aside and said (`read_own`) | the kit's own state folder |
 | `runlocks.py` | what runs now, told by lock files in the state folder: a check (`CHECK`), an update (`UPDATE`); one this process holds (`ours`) | a test's own state folder |
-| `log.py` | one line per entry in a log of the state folder | the kit keeps the lines |
+| `log.py` | one line per entry in a log of the state folder; a log line in plain words (`describe`) | the kit keeps the lines |
 | `github.py` | the one place gh starts (`gh_run`, `gh`, `gh_text`; `once`: one try, for a hint), retries, every call named and timed (`record_into`, `CALLS`), a host out of reach, what a failure means; who gh posts as (`gh_login`, `login_problem`), a PR's address, a remote's host | `fakes.GitHub` |
 | `callnames.py` | what a gh call is called on the check's panel (`of`): "PR list", "main branch CI", "reviews" | none: plain text |
 | `ghreads.py` | GitHub's kept reads: a plain REST read asked with the ETag of its last answer, GitHub's 304 the kept answer (`conditional`); kept in the state folder the top gives (prwatch wires `github.KEPT`) | none: a test gives a state folder of its own, and the sandbox's fake gh answers `-i` and `If-None-Match` |
@@ -50,7 +50,7 @@ import that goes up, into a feature's insides, or round in a circle.
 | `reviewbody.py` | what a review's body is when it is no person's say: a pr-review lock, the old guard's hold | none: plain text |
 | `words.py` | words every part writes the same way: a place in a queue (`ordinal`: "1st", "2nd") | none: plain text |
 | `sidebyside.py` | calls side by side, their answers in order; the first failure stops the calls not started (`answers`) | none: a test gives calls of its own |
-| `checkstate.py` | a check's state in one word, red, running or green, for a check run or a commit status (`of`) | none: plain values |
+| `checkstate.py` | a check's state in one word, red, running or green, for a check run or a commit status (`of`); the repo's own Stale main check (`stale_main_of`) | none: plain values |
 | `reviewdecision.py` | which of a reviewer's reviews GitHub counts (`decisive_of`), and the approval a lock took out of the count (`dropped_by`) | none: plain values |
 | `sessionfile.py` | what a Claude Code session's own log says: the steps it refused (`refused_steps`), its actions and usage (`tally`), the question its last words ask (`question`) | none: a test writes a log of its own in a temporary folder |
 | `tools.py` | where tmux and Claude Code are (`find`): `$PR_WATCH_TMUX` / `$PR_WATCH_CLAUDE`, PATH, Homebrew's places, `~/.local/bin` | none: a test sets `PR_WATCH_CLAUDE`, or patches `tools.find` |
@@ -121,7 +121,7 @@ other part. Its addresses the dashboard wires itself when they need facts from o
 gives `bin/tickets/` what is on each ticket, `bin/ticketfacts.py`, and `bin/ticketstart.py`'s acts: Start's session,
 Build it's message). A turn after the check that needs them is hooked by the part that has them: the watcher calls
 `ticketstart.register`, so a story's next subtask starts without the tab open, and My tickets' flow gets
-`bin/ticketflow.py`'s facts there (the working hours, and whether a draft PR's private review left anything open).
+`bin/tickets/ticketflow.py`'s facts there (the working hours, and whether a draft PR's private review left anything open).
 
 ## The test kit
 
@@ -230,7 +230,7 @@ Next: the move-outs in "Where each file goes", below. Every step: no visible cha
 ## Where each file goes
 
 Each Python file at the top of `bin/` and `dashboard/` has a row: its part, and the move-out that takes it there.
-On 2026-10-13 they were 159 in `bin/` and 26 in `dashboard/`; on 2026-10-23, after the move below, 163 and 25. A
+On 2026-10-13 they were 159 in `bin/` and 26 in `dashboard/`; on 2026-10-23, after the move below, 154 and 23. A
 part is `bin/core/`, a plugin's folder, or the host. The host is the watcher, the server, the pages and the app shell:
 they stay at the top and only wire. A move-out takes its files' rows out. A new file goes into its plugin, or gets a
 row here. `tests/test_architecture.py` fails a file with no row, and a row with no file.
@@ -281,9 +281,7 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/limitsaid.py` | `bin/reviews/` | reviews, the rest |
 | `bin/localreview.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `bin/locksleft.py` | `bin/reviews/` | reviews, the rest |
-| `bin/macwait.py` | `bin/guard/` | the guard, the rest |
 | `bin/mergefacts.py` | `bin/automerge/` | Merge, the rest |
-| `bin/minechecks.py` | `bin/cards/` | cards, the rest |
 | `bin/mineevent.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/minereview.py` | `bin/myprs/` | My PRs, the rest |
 | `bin/minesteps.py` | `bin/myprs/` | My PRs, the rest |
@@ -347,7 +345,6 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/sessionguard.py` | the host | none: it stays |
 | `bin/sessionjob.py` | `bin/reviews/` | reviews, the rest |
 | `bin/sessionlive.py` | `bin/devsession/` | the dev session |
-| `bin/sessionnow.py` | `bin/devsession/` | the dev session |
 | `bin/settlefinding.py` | `bin/settle/` | settle, the rest |
 | `bin/setup.py` | the host | none: it stays |
 | `bin/shortpass.py` | the host | its failing-check kind with failing checks, the rest; its old names with reviews into a plugin, part 2 |
@@ -378,22 +375,16 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `bin/threadsays.py` | `bin/thread/` | the threads, the rest |
 | `bin/threadsender.py` | `bin/thread/` | the threads, the rest |
 | `bin/ticketchatmirror.py` | the host | none: it stays (puts what a ticket's session says in its chat: `bin/ticketchat/`) |
-| `bin/ticketclaim.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketctl.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketdraftctl.py` | the host | none: it stays (the top of `bin/newticket/`'s command) |
 | `bin/ticketfacts.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketflow.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketgoon.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketlabels.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketmine.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketnames.py` | `bin/devsession/` | the dev session |
 | `bin/ticketneededctl.py` | `bin/newticket/` | New ticket, the rest |
 | `bin/ticketread.py` | `bin/tickets/` | tickets, the rest |
-| `bin/ticketroot.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketsend.py` | `bin/tickets/` | tickets, the rest |
 | `bin/ticketsession.py` | `bin/devsession/` | the dev session |
 | `bin/ticketstart.py` | `bin/tickets/` | tickets, the rest |
-| `bin/tiekey.py` | `bin/devsession/` | the dev session |
 | `bin/update.py` | the host | none: it stays |
 | `bin/updaterestart.py` | the host | none: it stays |
 | `bin/updatestep.py` | `bin/updates/` | wave 3 (the watcher) |
@@ -405,7 +396,6 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `dashboard/checkrerun.py` | `bin/failingchecks/` | failing checks, the rest |
 | `dashboard/configundo.py` | `bin/settings/` | settings, the rest |
 | `dashboard/fontfiles.py` | the host | none: it stays |
-| `dashboard/logread.py` | `bin/activity/` | Activity, Logs and Sessions |
 | `dashboard/looks.py` | the host | none: it stays |
 | `dashboard/mine.py` | `bin/myprs/` | wave 2 (My PRs) |
 | `dashboard/minethread.py` | `bin/thread/` | the threads, the rest |
@@ -413,7 +403,6 @@ row here. `tests/test_architecture.py` fails a file with no row, and a row with 
 | `dashboard/newcode.py` | the host | none: it stays |
 | `dashboard/newticketroutes.py` | the host | none: it stays (wires `bin/newticket/`'s addresses) |
 | `dashboard/pages.py` | the host | none: it stays |
-| `dashboard/recency.py` | `bin/cards/` | cards, the rest |
 | `dashboard/reviewpress.py` | `bin/reviews/` | reviews, the rest |
 | `dashboard/server.py` | the host | wave 3 (the server's routes) |
 | `dashboard/sessionsheet.py` | `bin/activity/` | Activity, Logs and Sessions |
@@ -436,7 +425,8 @@ The rows above are the files left, each for one of two reasons:
 
 - it takes what only the app's host has from `bin/prwatch.py` (`report`, `recovered`, `load`, `HOST`) or a function of
   prwatch's own: its move-out passes the host in (a function that needs it takes it first), or first moves that
-  function into core or its plugin (as `session_repo` went to `core/git.py`);
+  function into core or its plugin (as `session_repo`, `describe` and `stale_main_of` went to core, `working_hours` to
+  settings);
 - it imports a module bound for another plugin that imports its own plugin back (the knot below): its move-out turns
   one of the two imports into a hook point.
 

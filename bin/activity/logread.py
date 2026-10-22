@@ -9,8 +9,8 @@ import re
 import sys
 
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin"))
-import prwatch  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "bin"))
+from core import github, log  # noqa: E402
 from errors import api as errors_api  # noqa: E402
 
 LOG_LINE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z ")   # a log entry; older logs may hold the
@@ -22,11 +22,11 @@ REVIEW = " · review: "                                 # what the watcher decid
 
 
 def event(line, repos):
-    """One events.log line as the Logs sheet's row (repos: {name: its entry in config.json}): {at, repo, number, url, kind (prwatch.describe's: new, push,
+    """One events.log line as the Logs sheet's row (repos: {name: its entry in config.json}): {at, repo, number, url, kind (core/log.py describe's: new, push,
     reply, resolved, update, failed, …), text (the event: "new PR by lena · Move the footer"), details (["120
     lines", "review: auto"])}."""
     at, _, text = line.partition(" ")
-    found = prwatch.PR_LINE.match(text)
+    found = log.PR_LINE.match(text)
     first = text.split(" ", 1)[0]
     repo = found.group("name") if found else first if first in repos and " " in text else None
     rest = text[found.end():] if found else text[len(repo):] if repo else text
@@ -42,8 +42,8 @@ def event(line, repos):
         rest = " · ".join(rest.split(": ", 1))
     number = int(found.group("number")) if found else None
     return {"at": at, "repo": repo, "number": number,
-            "url": prwatch.pr_url(repos[repo], number) if repo in repos and number else None,
-            "kind": prwatch.describe(text, "event")["kind"], "text": rest.replace(" -> ", " → "), "details": details}
+            "url": github.pr_url(repos[repo], number) if repo in repos and number else None,
+            "kind": log.describe(text, "event")["kind"], "text": rest.replace(" -> ", " → "), "details": details}
 
 
 def occurrence(line, repos):

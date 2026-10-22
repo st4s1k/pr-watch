@@ -1,7 +1,7 @@
 """The one live line of each PR Watch session (a fix session, a review, Implementing) on its PR's opened card and its
 My tickets row, built by code each check from what is there to read, never guessed: Claude Code's session list (busy
 or idle, a prompt in its window), the session's log (its background runs, how long each has run) and the line the
-session set (`pr-watch-ctl.sh now`, bin/sessionnow.py, bin/devsession/nowlines.py). "Fixing #107 · working · 2 runs going";
+session set (`pr-watch-ctl.sh now`, bin/devsession/sessionnow.py, bin/devsession/nowlines.py). "Fixing #107 · working · 2 runs going";
 "Implementing · idle · waits for Fixing #108's test run · since 13:45". No line set says only what code reads.
 
 A session of your own gets no line. A run ends with its task-notification (a message with its `<tool-use-id>` and a

@@ -18,12 +18,12 @@ import sys
 import time
 from datetime import timedelta
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True                         # no __pycache__ next to the code: an app stays as signed
 sys.path.insert(0, HERE)
-import prwatch  # noqa: E402
+from core import clock, commands, log  # noqa: E402
 from cards.api import ticketkey  # noqa: E402
-from core import checkround, files  # noqa: E402
+from core import checkround, files, home  # noqa: E402
 
 FILE = "ticketroots.json"                              # in the state folder
 DEPTH = 5                                              # _external/<service>/<EPIC>/<ROOT>/<KEY>.xml
@@ -46,7 +46,7 @@ def keep(config, key, value):
     with files.locked(path(config)):
         data = read(config)
         data[key] = value
-        prwatch.write_json(path(config), data)
+        files.write_json(path(config), data)
 
 
 def tree(base):
@@ -107,7 +107,7 @@ def pending(kept, now):
     """True while Jira is asked for the key: no answer and no failure yet, within twice its run's limit."""
     try:
         return bool(kept.get("asked")) and "why" not in kept \
-            and now < prwatch.parse_stamp(kept["asked"]) + timedelta(seconds=2 * ASK_LIMIT)
+            and now < clock.parse_stamp(kept["asked"]) + timedelta(seconds=2 * ASK_LIMIT)
     except (TypeError, ValueError):
         return False
 
@@ -116,7 +116,7 @@ def story(config, key, now=None, ask=None):
     """The story `key` is part of: None while Jira is asked (a session chosen meanwhile would be the subtask's), the
     key itself when nothing says (no Jira site or login, no answer). The tickets folder first, at each call (an export
     may come in later). ask(config, key): asks Jira in the background (spawn() when not given), once per check."""
-    kept, now = read(config).get(key) or {}, now or prwatch.clock()
+    kept, now = read(config).get(key) or {}, now or clock.clock()
     if kept.get("story"):
         return kept["story"]
     found = in_folder(config.get("tickets_dir"), key)
@@ -132,8 +132,8 @@ def story(config, key, now=None, ask=None):
         now_kept = data.get(key) or {}
         if now_kept.get("story") or pending(now_kept, now) or not due(config, now_kept):
             return now_kept.get("story") or (None if pending(now_kept, now) else key)
-        data[key] = {"asked": now.strftime(prwatch.STAMP)}
-        prwatch.write_json(path(config), data)
+        data[key] = {"asked": now.strftime(clock.STAMP)}
+        files.write_json(path(config), data)
     (ask or spawn)(config, key)
     return None
 
@@ -146,11 +146,11 @@ def answer(done):
 
 def asked(config, key, run=None, now=None):
     """Jira asked for the key's story (run(key): jira-root.sh's finished run); its answer kept, else why not."""
-    done = (run or (lambda one: prwatch.outside([ROOT_SCRIPT, one], timeout=ASK_LIMIT, stdin=subprocess.DEVNULL)))(key)
+    done = (run or (lambda one: commands.outside([ROOT_SCRIPT, one], timeout=ASK_LIMIT, stdin=subprocess.DEVNULL)))(key)
     found = answer(done)
     keep(config, key, {"story": found, "from": "jira"} if found else
-         {"asked": (now or prwatch.clock()).strftime(prwatch.STAMP),
-          "why": prwatch.one_line(done.stderr or f"exit {done.returncode}", 200)})
+         {"asked": (now or clock.clock()).strftime(clock.STAMP),
+          "why": log.one_line(done.stderr or f"exit {done.returncode}", 200)})
     return found
 
 
@@ -164,7 +164,7 @@ def main():
     args = sys.argv[1:]
     if len(args) != 2 or args[0] != "ask" or not ticketkey.KEY.fullmatch(args[1]):
         sys.exit(__doc__)
-    asked(prwatch.load(), args[1])
+    asked({"state_dir": home.state_dir()}, args[1])                # keep() reads only the state folder
 
 
 if __name__ == "__main__":

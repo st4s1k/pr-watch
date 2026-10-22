@@ -20,6 +20,7 @@ import { ended, lifeOf, lookOf, said, stopIn, stuckIn, type Look } from '../../d
 import { HAND, laneLines, LANES, leftToYou, pauseFile, type Lane } from '../../devboard/hooks/reader/watchlanes.ts'
 import { flowLook, type FlowWorld } from './flowlook.ts'
 import type { MacWait } from './macwait.ts'
+import { cutDue, type ReleaseWorld } from './release.ts'
 import { procsOf, releaseIn } from './trouble.ts'
 
 export const LOOK = 60                              // seconds between two looks
@@ -27,11 +28,13 @@ const SEEN_STUCK = '.watchdog-stuck'                // the stuck stages a doctor
 const ALWAYS = [TESTS]                              // loops that start again whenever their session is gone, seen
 // running before or not (2026-10-15: the tests job ended at 03:08 and nothing started it again)
 const CLAUDE_QUIET = '.watchdog-claude-quiet'        // the stuck one it said "Claude is not answering" for: "<lane> <stage> <id>"
+const CUT_TRIED = '.watchdog-cut'                  // when it last started a cut: not again within the hour
 const UP = '.watchdog-up'                           // the lanes' tmux sessions it saw running at its last look
 export const CUT = 'pr-watch-release-again'          // the tmux session that cuts a release again: the watchdog never
 // waits for the ship lock
 
-export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & {
+export type WatchWorld = ControlWorld & DoctorWorld & FlowWorld & Pick<ReleaseWorld, 'seconds' | 'tagAt'> & {
+  unreleased(): boolean                             // main has commits after the newest tag
   table(): Proc[]                                   // every process (ps)
   panes(name: string): string[]                     // the pids of that tmux session's panes
   held(): boolean                                   // no Claude session starts: a Pause, the health check red
@@ -92,6 +95,16 @@ async function release(w: WatchWorld, l: Lane, k: Look): Promise<boolean> {
   if (!busy) w.start(CUT, `LANE=${lane} ${w.t}/run-queue.sh ${sha ? `push ${sha}` : 'release'}`)   // its line in its lane's
   w.say(`watchdog: ${l.name} ${what}: ${after(cure, busy ? 'a cut runs already' : sha ? `the doctor's ${sha.slice(0, 7)} pushed, cut again` : 'cut again')}`)
   return true
+}
+
+// The cut of what pushes left unreleased, when it is due (release.ts cutDue): run-queue.sh release in its own session
+function cutLeft(w: WatchWorld) {
+  const now = w.seconds()
+  if (w.has(CUT) || !cutDue(now, w.tagAt(), w.unreleased())) return
+  if (now - (Number(w.read(CUT_TRIED)) || 0) < 3600) return   // a cut that released nothing is not tried every minute
+  w.write(CUT_TRIED, `${now}\n`)
+  w.start(CUT, `LANE= ${w.t}/run-queue.sh release`)
+  w.say('watchdog: unreleased commits on main: release cut')
 }
 
 // A runner that stopped with a word of its own: one doctor, then it starts again; one gone with no word starts again
@@ -240,6 +253,7 @@ export async function watch(w: WatchWorld): Promise<number> {
     }
     await lookOnce(w)
     try {
+      cutLeft(w)
       flowLook(w)                                   // PR Watch's flow, at most once per 10 min (flowlook.ts)
     } catch (e) {
       w.say(`watchdog: flow look failed (${e instanceof Error ? e.message : e})`)   // never the watchdog's end

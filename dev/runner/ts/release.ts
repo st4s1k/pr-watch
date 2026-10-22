@@ -4,10 +4,13 @@
 // under it (a push from outside the ship lock, 2026-10-09) is cut again at main's new head. A ticket session that
 // waits for the Mac holds the cut (macwait.ts). Pure: the runner's world comes in as a ReleaseWorld, the real one in
 // shipworld.mjs.
+import { hm } from '../../devboard/hooks/reader/clock.ts'
 import { splitLines } from '../../devboard/hooks/reader/io.ts'
 import { holdWhile, type MacWaitWorld } from './macwait.ts'
 import { short } from './names.ts'
 
+export const GAP = 3 * 3600                        // seconds: a release after a push at most every 3 h (the maintainer,
+                                                    // 2026-10-22: "is our development too 'right', this is a pet project")
 export const RECUTS = 3                             // a cut that main moved under is cut again at most 3 times
 
 export type ReleaseWorld = MacWaitWorld & {
@@ -18,6 +21,8 @@ export type ReleaseWorld = MacWaitWorld & {
   cut(version: string, sha: string): boolean        // bin/release.sh <version> on <sha>, in ../pr-watch-work/release; what
                                                     // it says in sessions/release-<version>.log
   keepFailed(version: string): string               // that log kept as release-<version>-failed-<HHMM>.log: its path
+  seconds(): number                                 // now, seconds since 1970
+  tagAt(): number                                   // when the newest tag was cut, seconds since 1970; 0 when none
   say(line: string): void                           // a queue.log line
 }
 
@@ -60,3 +65,13 @@ export function releaseCut(w: ReleaseWorld) {
     head = moved
   }
 }
+
+// The time of the next release after a push ("14:05"); '' when the newest tag is 3 h old already
+export function releaseWait(w: ReleaseWorld): string {
+  const next = w.tagAt() + GAP
+  return next <= w.seconds() ? '' : hm(new Date(next * 1000))
+}
+
+// Whether the watchdog cuts now: main has commits after the newest tag and that tag is 3 h old (so nothing finished
+// waits overnight: a day with no release at 21:00 has its tag over 21 h old)
+export const cutDue = (now: number, tagAt: number, unreleased: boolean) => unreleased && tagAt + GAP <= now

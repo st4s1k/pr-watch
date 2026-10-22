@@ -6,6 +6,17 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### An opened card in the review bands is calmer
+
+- **Changed** An opened card of someone else's PR in Reviewing now, Author's turn and Not reviewed is one rounded
+  surface with its title in full. It has one review line, "Approved · eae8a23 · yesterday 11:17 · 3 min, 4 steps,
+  26 actions", and one row of links: **Review now**, **What it did ›** and ⋯.
+- **Changed** "comments only" shows once, in the review line. The button says only **Review now**.
+- **Changed** The owner line reads "Author must update the branch", without ": main moved". On a phone it starts
+  under the title text.
+
 ## v1.241.3 · 2026-10-22
 
 ### A page opened during an update no longer fails to start

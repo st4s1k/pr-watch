@@ -868,8 +868,8 @@ class Turns(unittest.TestCase):
                          "lena resolved your comment on src/app.py")
         self.assertEqual(said(waitingForReview="lena, mia resolved 3 of your comments"),
                          "lena, mia resolved 3 of your comments")
-        self.assertEqual(said(staleMain={"state": "red"}), "Author must update the branch: main moved")
-        self.assertEqual(said(staleMain={"state": "red"}, ci={"state": "red"}), "Author must update the branch: main moved",
+        self.assertEqual(said(staleMain={"state": "red"}), "Author must update the branch")
+        self.assertEqual(said(staleMain={"state": "red"}, ci={"state": "red"}), "Author must update the branch",
                          "an update runs the checks again anyway")
         self.assertEqual(said(changesRequested=True, changesBy=["anna"]), "Author must fix: changes requested by anna")
         red = lambda *names: {"state": "red", "failing": [{"name": n, "required": True} for n in names]
@@ -973,7 +973,7 @@ class StaleMain(unittest.TestCase):
         self.assertIn("update the branch", found["text"])
         card = self.card([self.RED])
         self.assertEqual(server.turn_of(card), "author")
-        self.assertEqual(server.reason_of(card, "author"), "Author must update the branch: main moved")
+        self.assertEqual(server.reason_of(card, "author"), "Author must update the branch")
         self.assertEqual(recency.last(card), self.RED["createdAt"], "the time Stale main went red")
         self.assertEqual(card["ci"]["state"], "green", "never counted as CI red")
         approved = self.card([self.RED], reviewDecision="APPROVED")

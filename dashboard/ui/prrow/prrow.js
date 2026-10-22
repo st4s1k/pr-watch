@@ -57,6 +57,7 @@ const prRow = (() => {
   // before its title. card: the card's HTML, html()'s row in it
   function opened(pr, card) {
     const box = parsed(card), row = box.content.querySelector(".prow");
+    box.content.firstElementChild.classList.add("opened");
     row.insertAdjacentHTML("afterbegin", button(pr, true));
     row.querySelector(".pwhat").insertAdjacentHTML("afterbegin", caretUi.html(true));
     return box.innerHTML;

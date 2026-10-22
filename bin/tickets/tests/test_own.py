@@ -152,6 +152,15 @@ class Words(unittest.TestCase):
             got = said(STARTED, "done", jira=jira)
             self.assertEqual((got["kind"], lined(got)), ("waits", "Nothing for you now: the delivery is done."))
 
+    def test_an_ended_session_of_a_finished_delivery_says_done_with_no_resume(self):
+        """Bug (2026-10-22): PR Watch ends the session when the PR merges; the row then said "Its session ended"."""
+        ended = dict(STARTED, state="ended", error="PR #120 merged")
+        got = said(ended, "done", jira={"status": "Ready to Test", "category": "indeterminate", "subtask": False})
+        self.assertEqual((got["kind"], got["tone"], lined(got), got.get("button")),
+                         ("waits", "", "Nothing for you now: the delivery is done.", None))
+        got = said(ended, "finishing")
+        self.assertEqual((got["kind"], got.get("button", {}).get("label")), ("stopped", "Resume"))
+
     def test_a_merged_pr_says_it_finishes_the_delivery(self):
         self.assertEqual(lined(said(STARTED, "pr", merged=199)),
                          "Nothing for you now: PR #199 merged; its session finishes the delivery in Jira.")

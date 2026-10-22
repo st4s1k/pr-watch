@@ -6,6 +6,13 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A finished ticket's row says done
+
+- **Fixed** On My tickets, a ticket whose PR merged now says "the delivery is done" with no button. Before, PR Watch's own end of the session made the row say "Its session ended" with Resume.
+- **Changed** `bin/tickets/situation.py` now puts "done" before the start rules. A session that stopped before its step reached done keeps Resume.
+
 ## v1.243.3 · 2026-10-23
 
 ### A wait on you says what you do and where, once

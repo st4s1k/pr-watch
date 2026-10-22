@@ -29,7 +29,7 @@
   .rr-src { font-size: 12px; color: var(--muted); white-space: nowrap; margin-left: auto; }   /* at the right, beside or under */
   .rr-fixed[data-fixed="everyone"] { container: rr-everyone / inline-size; }
   @container rr-everyone (max-width: 600px) {          /* under 600 px (a 760 px window): note under, rule on one line */
-    .rr-src { flex-basis: 100%; text-align: right; } }
+    .rr-src { flex-basis: 100%; text-align: right; white-space: normal; } }
   .rr-x { background: none; border: 0; padding: 2px; color: var(--muted); display: inline-flex; }
   .rr-x .ic { width: 14px; height: 14px; }
   .rr-x:hover { color: var(--red); }

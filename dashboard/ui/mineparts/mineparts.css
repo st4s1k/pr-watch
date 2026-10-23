@@ -1,31 +1,29 @@
 /* An opened My PRs card's parts (ui/mineparts/mineparts.js), C2's values (mockups/cardparts, extra.css: .k-parts,
-   .k-g2, .k-gl2, .k-fold, .k-sum2): each part a row, its name in a 64 px muted column on its first line, 8 px over and
-   under it, no line; Open and Settled (.wide) span the card under no name; the review's line last. Below 560 px the name is a heading above its part.
-   Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
+   .k-g2, .k-fold, .k-sum2): each part a block, its name a small muted heading over it (no label column: spec
+   card-redesign.md, round 8), 8 px over and under it, no line; Open (.wide) spans the card under no name. The Review row
+   (round 10): "Review", the count that opens the review in blue, What it did › at the right. Flat selectors: the app's
+   lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
   .mparts { padding-top: 4px; }
-  .mpart { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; padding: 8px 0; align-items: baseline; }
-  .mpart.wide { grid-template-columns: minmax(0, 1fr); }   /* Open and Settled: over both columns, under no name */
-  .mpname { color: var(--muted); font-weight: 600; font-size: var(--size-small); }
+  .mpart { padding: 8px 0; }
+  .mpname { margin-bottom: 4px; color: var(--muted); font-weight: 600; font-size: var(--size-small); }
   .mpbody { min-width: 0; font-size: var(--size-title); }
-  .mpart > .mpbody > * { margin-top: 0; margin-bottom: 0; }   /* each part's own lines start on its name's line */
+  .mpart > .mpbody > * { margin-top: 0; margin-bottom: 0; }
   .mpart > .mpbody > * + * { margin-top: 6px; }
   .mpbody .mergeline { font-size: inherit; }            /* Merge's words, muted (ui/mergeline/) */
   .mpbody .onecommit { font-size: inherit; }
   .rvline { color: var(--muted); font-weight: 400; overflow-wrap: anywhere; }
   .rvline b, .mpbody .csdone .csrest b { color: var(--text); font-weight: 600; }   /* "Review now reviews …" */
-  /* the Review part's line: the criteria's words, then the review's fold (mockups/mycard-rival: .rv-ac, .rv-more.inline) */
-  .mrfold > summary { width: fit-content; }
-  .mrfold > summary::before { display: none; }          /* its caret before its words, after the criteria's */
-  .mrfold .mrac { color: var(--text); font-weight: 400; font-size: var(--size-title); }
-  .mrfold .mrac b { color: var(--title); font-weight: 700; }
-  .mrfold .mrmore { display: inline-flex; align-items: center; color: var(--blue); font-weight: 600; font-size: var(--size-body); }
-  .mrfold .mrac + .mrmore { margin-left: 10px; }
-  .mrfold[open] > summary .fcaret::before { transform: rotate(90deg); }
-  .mrfold > * + * { margin-top: 6px; }
-  .mrfold > .csdone { font-size: inherit; }             /* the review's line: "✓ Reviewed in 6 min" and its facts */
-
-  @media (max-width: 560px) {                           /* a phone: each name a heading above its part */
-    .mpart { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  }
+  .mreview { padding: 8px 0; }
+  .mrrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }   /* a phone: What it did › under the count */
+  .mreview .mrhead { color: var(--title); font-weight: 600; font-size: var(--size-title); }
+  .mreview .mrtoggle { display: inline-flex; align-items: center; min-width: 0; padding: 0; border: 0; background: none; color: var(--blue); font-weight: 400; font-size: var(--size-title); white-space: nowrap; }
+  .mreview .mrtoggle:hover { background: none; }
+  .mreview .mrtoggle > .mrac { color: inherit; font-weight: inherit; }   /* not My tickets' muted span (.tgroup span) */
+  .mpart:has(> .mpbody > .tgchat:empty) { display: none; }   /* the ticket's chat, when it has nothing to say */
+  .mreview .mrtoggle .fcaret { margin-left: 4px; }
+  .mreview .mrrow > .linkbtn { margin-left: auto; font-weight: 400; white-space: nowrap; }
+  .mrbody { margin-top: 8px; min-width: 0; }
+  .mrbody > * + * { margin-top: 6px; }
+  .mrbody > .csdone { font-size: inherit; }             /* the review's line: "✓ Reviewed in 6 min" and its facts */
 }

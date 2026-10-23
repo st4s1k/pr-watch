@@ -1,16 +1,14 @@
-/* Where a PR of yours stands (ui/minestrip/minestrip.js), under an opened card's sentence: Review, Fix, Push, Merge
-   in four equal columns on a faint surface, each a dot on one line, a line between two (10 px off each dot's
-   middle), the name and one fact centred under the dot. The accepted values: mockups/mycard-rival,
-   extra.css: .rv-strip, .rv-stage, .rv-dot, .rv-fact (specs/mycard-owners-accepted.png); amber for a stage that is
-   yours or waits, as the halo of the mockup's red and blue (blue only while something runs on it); on a phone a fact is its state's one word. Flat selectors: the
-   app's lowest macOS (13.0) has no CSS nesting before Safari 16.5. A step whose session works is active (mockups/
-   active-step, B: a ring breathes out of its dot, the line after it drifts (.mdrift, by transform), a muted line says what it does); one that
-   waits on a person is waiting (a still hollow dot in amber, its fact in the text colour). The Map link (ui/statemap/)
-   sits at the strip's top right. common.css stops every animation
-   under Reduce animations; the ring is hidden then, not left standing. */
+/* Where a PR of yours stands (ui/minestrip/minestrip.js): Review, Fix, Push, Merge (Built before them on a card) in equal
+   columns on the card's own surface, each a dot on one line, a line between two, the name and one fact centred under
+   the dot. Accepted values: mockups/mycard-rival, extra.css: .rv-strip, .rv-stage, .rv-dot, .rv-fact
+   (specs/mycard-owners-accepted.png). Amber for a stage that is yours or waits, blue only while something runs on it;
+   on a phone a fact is its state's one word. A step whose session works is active (mockups/active-step, B: a ring
+   breathes out of its dot, the line after it drifts, a muted line says what it does); one that waits on a person is
+   waiting (a still hollow dot in amber). The Map link (ui/statemap/) sits at the top right. common.css stops every
+   animation under Reduce animations. Flat selectors: no CSS nesting before Safari 16.5 */
 @layer components {
-  .mstrip { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; margin-bottom: 6px; padding: 12px 0 10px;
-    border-radius: 10px; background: color-mix(in srgb, var(--text) 3%, transparent); }
+  .mstrip { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; margin-bottom: 6px; padding: 12px 0 10px; }
+  .mstrip.built { grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* Built, then the four */
   .mstage { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; text-align: center; }
   .mdot { position: relative; z-index: 1; width: 12px; height: 12px; border-radius: 50%; margin-bottom: 4px;
     background: var(--panel); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--muted) 70%, transparent); }
@@ -44,9 +42,9 @@
   .mstage.waiting :is(.mfact, .mword) { color: var(--text); }
   .mdoing { font-size: var(--size-tiny); color: color-mix(in srgb, var(--blue) 65%, var(--muted)); max-width: 100%; padding: 0 6px; }
   :root[data-motion="reduce"] .mstage.active .mdot::after { opacity: 0; }
-  .mmapcell { position: absolute; top: 6px; right: 12px; }
+  .mmapcell { position: absolute; top: 4px; right: 12px; }
   .mmap { font-size: var(--size-small); color: var(--blue); }
-  @media (max-width: 560px) { .mstrip:has(.mmapcell) { padding-top: 28px; } .mmapcell { top: 4px; } }   /* a phone: the link above the dots, not over one */
+  .mstrip:has(.mmapcell) { padding-top: 28px; }   /* the link above the dots, not over one */
   .minestrip-frame { padding: var(--space-s) var(--space-m); }
 
   .mword { display: none; }

@@ -6,6 +6,20 @@ that heading into "## vX.Y.Z · YYYY-MM-DD"; that section is the release's notes
 shows it before an update and in "What's new". The sections from before the first release
 ("## <date> · <title>") stay as they are. Each entry follows the writing-std skill (`skills/writing-std/`).
 
+## Unreleased
+
+### A My PRs card is calmer, part 1: one card per one-PR ticket, the steps under the title
+
+- **Changed** A ticket with one PR is now one card on My PRs. The row shows the ticket's title and its key's link.
+  The steps sit under it, starting with **Built**. There is no **PRs** row and no **Open in Jira**: the key opens Jira.
+  A story keeps its subtasks' cards, full width.
+- **Changed** The opened card has a **Review** row. Its count, `AC 8 of 10 met · 1 out of scope`, opens the review, and
+  `What it did ›` sits at its right. **Settled · N** is the review's last fold. Each criterion shows its file name and
+  line, with the full path on hover.
+- **Changed** The step bar has no box of its own. **Open terminal** and **Stop** sit in the **⋯** menu, and **Stop**
+  asks first. Links are no longer bold.
+- **Changed** The page grows with a wide window, up to 1,600 px. Long texts stop at about 85 characters.
+
 ## v1.245.0 · 2026-10-23
 
 ### Fixed a failing test of the newer review winning

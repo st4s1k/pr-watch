@@ -9,7 +9,7 @@
   .tgcard::before { content: none !important; }
   .tgcard .tghead { padding: 20px 22px 0; }
   .tgcard .tgtitle { font-size: var(--size-sheet); font-family: var(--font-title, inherit); }
-  .tgcard .tglink { font-size: var(--size-heading); font-weight: 500; }
+  .tgcard .tglink { font-size: var(--size-heading); font-weight: 400; }
   .tgcard .tgsay { margin: 16px 0 0; font-size: var(--size-heading); line-height: 1.5; color: var(--text); }
   .tgcard span { font-weight: inherit; }
   .tgcard .tgown { color: var(--muted); font-weight: 400; }
@@ -37,20 +37,16 @@
   .tgrail li.now.run i { background: var(--blue); box-shadow: 0 0 0 4px color-mix(in srgb, var(--blue) 28%, transparent); }
   .tgrail li.now.you small { color: color-mix(in srgb, var(--amber) 62%, var(--text)); }
   .tgrail li.now.run small { color: color-mix(in srgb, var(--blue) 62%, var(--text)); }
-  .tgrow { display: grid; grid-template-columns: 96px 1fr; gap: 16px; margin: 0 22px; padding: 12px 0; border-top: 1px solid var(--line); font-size: var(--size-heading); }
-  .tgrow > b { padding-top: 1px; font-size: var(--size-title); font-weight: 600; color: var(--muted); }
+  .tgrow { margin: 0 22px; padding: 12px 0; border-top: 1px solid var(--line); font-size: var(--size-heading); }   /* its name a small heading over the content */
+  .tgrow > b { display: block; margin-bottom: 4px; font-size: var(--size-small); font-weight: 600; color: var(--muted); }
   .tgrow > div { min-width: 0; }
-  .tgrow.tgprs { border-top: 0; margin: 0; padding: 12px 22px; }
-  .tgrow.tgprs > div { margin: 0 calc(-1 * var(--pad)); }   /* the cards' own side padding lines their text up with the rows' */
-  .tgcard .tgchat { padding: 0; }
-  .tgcard .tgchat-k { display: none; }
-  .tgcard .tgchat-row { padding: 0 0 4px; }
-  .tgrow:not(.tgprs) .unfold { color: var(--muted); font-size: var(--size-title); }
+  .tgprs-in { margin: 12px calc(22px - var(--pad)); }   /* the cards' own side padding lines their text up with the rows' */
+  :is(.tgcard, .minecard) .tgchat { padding: 0; }
+  :is(.tgcard, .minecard) .tgchat-k { display: none; }
+  :is(.tgcard, .minecard) .tgchat-row { padding: 0 0 4px; }
   .tgbot { display: flex; align-items: center; gap: 22px; margin: 2px 22px 0; }
-  .tgbot .tglink, .tgbot button.small { padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--size-heading); font-weight: 650; color: var(--blue); }   /* links, as the mockup's */
-  .tgbot .tglink:hover, .tgbot button.small:hover { text-decoration: underline; background: none; }
-  .tgbot button.tgstop { margin-left: auto; color: color-mix(in srgb, var(--red) 62%, var(--text)); }
-  @container (max-width: 480px) {
-    .tgrow { grid-template-columns: 1fr; gap: 4px; }
-  }
+  .tgbot button.small { padding: 0; border: 0; background: none; box-shadow: none; font-size: var(--size-heading); font-weight: 400; color: var(--blue); }   /* quiet links */
+  .tgbot button.small:hover { text-decoration: underline; background: none; }
+  .tgbot button.tgstop { margin-left: auto; color: var(--muted); }   /* red only on hover */
+  .tgbot button.tgstop:hover { color: var(--red); }
 }

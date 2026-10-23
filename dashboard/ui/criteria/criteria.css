@@ -2,19 +2,19 @@
 @layer components {
   /* One label column for every row (subgrid), so the texts line up: as wide as the widest label, 16px for numbers.
      A label named by a word ("WARN log") never breaks inside it; past about 9em it wraps between its words. */
-  .aclist .acrows { display: grid; grid-template-columns: minmax(16px, max-content) minmax(0, 1fr) auto; gap: 12px 10px; margin: 10px 0 0 13px; }
-  .aclist .acrow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; overflow-wrap: anywhere; }
+  .aclist .acrows { display: grid; grid-template-columns: minmax(16px, max-content) minmax(0, 1fr) auto; gap: 0 10px; margin: 10px 0 0 13px; }
+  .aclist .acrow { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: baseline; overflow-wrap: anywhere; padding: 10px 0; border-top: 1px solid var(--line); }
   .aclist .acn { min-width: min-content; max-width: 9em; overflow-wrap: normal; color: var(--muted); font-size: var(--size-small); font-variant-numeric: tabular-nums; }
-  .aclist .acsays { color: var(--text); line-height: 1.4; }
-  .aclist .acwhere { margin-top: 2px; font-size: var(--size-small); color: var(--muted); display: flex; flex-wrap: wrap; gap: 2px 10px; }
-  .aclist .acwhere a { color: var(--muted); text-decoration: none; } .aclist .acln { opacity: .8; }
-  .aclist .actest { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: var(--size-tiny); }
+  .aclist .acsays { max-width: var(--measure); color: var(--text); line-height: 1.4; }
+  .aclist .acwhere { margin-top: 2px; font-size: var(--size-small); color: var(--muted); display: flex; gap: 2px 10px; white-space: nowrap; overflow: hidden; }   /* one line: the test's name is cut with … */
+  .aclist .acfile { flex: none; max-width: 70%; overflow: hidden; text-overflow: ellipsis; color: var(--blue); text-decoration: none; }
+  .aclist .acln { opacity: .8; }
+  .aclist .actest { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: var(--size-tiny); }
   .aclist .acnotest { font-style: italic; }
   .aclist .acv { justify-self: end; font-size: var(--size-small); font-weight: 600; color: var(--muted); }   /* flush right in the shared column */
   .aclist .ac-met .acv { color: color-mix(in srgb, var(--green) 75%, var(--text)); }
-  .aclist .ac-partly .acv, .aclist .ac-missed .acv, .aclist .ac-partly .acn, .aclist .ac-missed .acn { color: var(--red); }
-  .aclist .acout { margin: 8px 0 0 13px; } .aclist .acout > summary { width: fit-content; font-size: var(--size-body); font-weight: 600; color: var(--blue); }
-  .aclist .acout .acrows { margin-left: 0; }
+  .aclist .ac-partly .acv, .aclist .ac-missed .acv, .aclist .ac-partly .acn, .aclist .ac-missed .acn { color: var(--amber); }
+  .aclist .acout { margin: 10px 0 0 13px; font-size: var(--size-small); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .aclist .acsrc { margin: 12px 0 0 13px; font-size: var(--size-small); color: var(--muted); }
   .aclist .acsrc b { color: var(--text); font-weight: 500; }
   .acnone { color: var(--muted); } .acnone b { color: var(--text); font-weight: 600; }

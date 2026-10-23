@@ -1,24 +1,26 @@
 // ---------- My PRs: a PR of yours as one row of the band, and its review's bar while one runs ----------
-// Look A (mockups/redesign-rows): the row is ui/prrow/'s, the title with its number "#97 ↗" after it, its repo and
-// size under it, the state's mark and words with what they wait for under them, the time. The mark follows the
-// state's colour: amber needs you, red is yours to fix, blue is reviewing (amber while paused), the rest waits. No coloured edge. A muted
-// caret before the title (ui/caret/; mockups/carets, column A, the maintainer 2026-10-12: "carret lgtm") points
-// right on a closed row, down on an opened one: a click anywhere on the row, its title too, opens or folds it, and
-// its button is the row itself, for the keys and a screen reader. GitHub is the number's link, "#97 ↗" (ui/prrow/).
-// While a review runs, Reviewing now's bar (ui/reviewrail/) is under the row, open or folded. The page's esc.
+// Look A (mockups/redesign-rows): the row is ui/prrow/'s, the title with its number "#97 ↗" after it, its repo and size
+// under it, the state's mark and words with what they wait for under them, the time. The mark follows the state's
+// colour: amber needs you, red is yours to fix, blue is reviewing (amber while paused), the rest waits. A muted caret
+// before the title (ui/caret/; the maintainer 2026-10-12: "carret lgtm") points right on a closed row, down on an opened
+// one: a click anywhere on the row opens or folds it, and its button is the row itself, for the keys and a screen
+// reader. While a review runs, Reviewing now's bar (ui/reviewrail/) is under the row, open or folded. The page's esc.
 const mineRowUi = (() => {
   const MARKS = {amber: "you", red: "fix", blue: "run"};   // grey and green: it waits, a hollow ring
   const mark = s => s.mark || (s.kind === "reviewing" && s.colour !== "red" ? "run" : MARKS[s.colour] || "idle");   // paused: run, amber; a state may name its own (ui/cirunning/: chk)
 
   // s: the page's mineState(pr), its own line under its words (HTML) when it has one (ui/waitmark/); fact: the words
-  // under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML
-  function top(pr, s, {open, fact = "", call = "", time = ""}) {
+  // under the state's (HTML); call: needsYouUi.tag(pr); time: its HTML; ticket: {key, title, url} of a one-PR ticket's
+  // card, its title and its key's link ("KEY ↗") in place of the PR's title
+  function top(pr, s, {open, fact = "", call = "", time = "", ticket}) {
     const sep = ' <span class="msep">·</span> ';
     fact = open && s.shut ? "" : s.line || fact;      // shut: folded only
     const state = prRow.why(`<span class="state ${s.colour}"${s.title ? ` title="${esc(s.title)}"` : ""}>${s.word}</span>`)
       + (fact ? `<div class="mwhen">${fact}</div>` : "") + call;
-    const notes = `${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}${open && pr.head ? `${sep}pushed ${esc(pr.head.slice(0, 7))}` : ""}`;   // yours: no author
-    return `<div class="top">${prRow.button(pr, open)}${prRow.html(Object.assign({}, pr, {author: ""}), {kind: mark(s), state, notes, time, lead: caretUi.html(open)})}</div>`;
+    const jira = ticket ? `${sep}<a class="tglink" href="${esc(ticket.url)}" target="_blank" rel="noopener">${esc(ticket.key)} ↗</a>` : "";
+    const named = ticket ? {title: `[${ticket.key}] ${ticket.title || pr.title}`} : {};
+    const notes = `${jira}${sep}${pr.lines} lines${pr.draft ? `${sep}draft` : ""}${open && pr.head ? `${sep}pushed ${esc(pr.head.slice(0, 7))}` : ""}`;   // yours: no author
+    return `<div class="top">${prRow.button(pr, open)}${prRow.html(Object.assign({}, pr, {author: ""}, named), {kind: mark(s), state, notes, time, lead: caretUi.html(open)})}</div>`;
   }
 
   // after each draw: a click on a row opens or folds its card, but on its links and buttons and while you select its

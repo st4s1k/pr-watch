@@ -2,7 +2,7 @@
    pieces of the frame. Look A's values (mockups/redesign-rows, extra.css: .page, .top, .brand, .status, .btn, .ver,
    .coffee, .ib, .vdiv, .cols). Flat selectors: the app's lowest macOS (13.0) has no CSS nesting before Safari 16.5 */
 @layer components {
-  body:not(.panel) #page { max-width: 1240px; padding: 20px 28px 28px; }
+  body:not(.panel) #page { max-width: var(--page-max); padding: 20px 28px 28px; }
   @media (max-width: 620px) { body:not(.panel) #page { padding: 20px 16px 40px; } }
 
   /* the header, one row: no boxes; the status after a thin line, Check now in the green's tint, the interval on the

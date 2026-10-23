@@ -1,20 +1,16 @@
 // ---------- My PRs: where a PR of yours stands, Review → Fix → Push → Merge ----------
-// The maintainer, 2026-10-10, on the stage strip of a first proposal: "doesn't look polished", then "now looks better"
-// to the redrawn one (specs/mycard-owners-accepted.png; mockups/mycard-rival, extra.css: .rv-strip, .rv-stage).
-// Under an opened card's sentence (ui/minemove/), four equal columns on a faint surface, the way of My PRs' flow
-// (ui/mineflow/): a dot each on one line, the line between two from dot edge to dot edge, the stage's name and one
-// fact centred under its dot. Done: a green dot, a solid green line after it. Now: red with a soft halo when stuck,
-// blue only while something runs on it (a session, the review, Auto-push), amber while it waits (on you, on a
-// teammate's approval, on checks: tone() says which; the state map's Now too). Ahead: a hollow ring, a dashed line,
-// its name muted. Facts: "17:23 · 4 found", "0 of 4 · stuck", "after the fixes", "an approval" (GitHub does not say
-// how many); on a phone one word, its state ("stuck"). No switch in it: the switches are the flow's. Each stage is a table, the first row that holds speaks: [holds(pr, …), state, its
-// fact(pr, …)]. Built from what the status already has: the review (pr.review, pr.background, pr.queued), the open
-// items (ui/findings/, ui/teamcomments/) and who has them (their owners, ui/owner/, and the session told, as the
-// sentence says it), your calls (ui/needsyou/), the staged fixes (pr.fixPush), the checks (pr.ci), the approval, the
-// branch and Merge's line (pr.merge, bin/automerge/). A step whose session works is "active" (its dot breathes, the line
-// to the next drifts, a muted line under it says what the session does: pr.live, bin/devsession/sessiondoing.py); a step that waits
-// on a person (Merge: a teammate's approval, changes asked) is "waiting", a still hollow dot. life() says which, for the
-// Map link (the maintainer, 2026-10-21: "I don't see anything moving, is it doing anything?"). The page's esc; a view gives {when, seconds, span}, the page's own unless given (ownerUi.view()).
+// The maintainer, 2026-10-10: "now looks better" (specs/mycard-owners-accepted.png; mockups/mycard-rival, extra.css:
+// .rv-strip, .rv-stage). Under an opened card's title, equal columns on the card's own surface, as My PRs' flow
+// (ui/mineflow/): a dot each, a line between two, the stage's name and one fact centred under its dot. Done: green and a
+// solid line. Now: red when stuck, blue only while something runs on it (a session, the review, Auto-push), amber while
+// it waits (on you, a teammate's approval, checks: tone() says which). Ahead: a hollow ring, a dashed line. A phone shows
+// each fact as one word. Option built: a Built step first, done (the ticket's Read, Plan, Build, Test and PR: a PR is
+// open). Each stage is a table, the first row that holds speaks: [holds(pr, …), state, its fact(pr, …)], built from the
+// status: the review, the open items (ui/findings/, ui/teamcomments/) and their owners (ui/owner/), your calls
+// (ui/needsyou/), the staged fixes, the checks, the approval, the branch and Merge's line (bin/automerge/). A step
+// whose session works is "active" (its dot breathes, a muted line says what the session does: pr.live); one that waits
+// on a person (Merge) is "waiting", a still hollow dot. life() says which, for the Map link (the maintainer,
+// 2026-10-21: "I don't see anything moving, is it doing anything?"). The page's esc; a view gives {when, seconds, span}.
 const mineStrip = (() => {
   const SAID = {done: "done", stuck: "stuck", run: "running", you: "yours", waits: "waits", wait: "ahead"};   // a state in one word: a screen reader's, a phone's fact
   const tone = running => running ? "run" : "waits";    // the one colour rule: blue while something runs on it, amber while it waits
@@ -97,13 +93,15 @@ const mineStrip = (() => {
   }
   function stage(pr, st, view) {
     const [now, since] = doing(pr, st), time = since ? view.span(view.seconds(since)) : "";
-    const said = `${st.name}: ${SAID[st.state]}, ${st.fact}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
+    const said = `${st.name}: ${[SAID[st.state], st.fact].filter(Boolean).join(", ")}${now ? `, ${now}${time && ` · ${time}`}` : ""}`;
     return `<div class="${["mstage", st.state, st.life].filter(Boolean).join(" ")}" role="listitem" aria-label="${esc(said)}"><span class="mdot" aria-hidden="true"></span><i class="mdrift" aria-hidden="true"></i><b>${
       st.name}</b><span class="mfact">${ownerUi.ticking(esc(st.fact), st.since)}</span>${now ? `<span class="mdoing">${esc(now)}${time && ` · ${ownerUi.clock(since, esc(time))}`}</span>` : ""}<span class="mword" aria-hidden="true">${
       SAID[st.state]}</span></div>`;
   }
   const mapLink = pr => `<div class="mmapcell"><button type="button" class="linkbtn mmap" data-map="${esc(`${pr.repo}#${pr.number}`)}" aria-haspopup="dialog" aria-expanded="false">Map ›</button></div>`;
-  const html = (pr, view = ownerUi.view(), {map} = {}) => `<div class="mstrip" role="list" aria-label="Where it stands">${stages(pr, view).map(st => stage(pr, st, view)).join("")}${map ? mapLink(pr) : ""}</div>`;   // map: the Map link (ui/statemap/)
+  const BUILT = {name: "Built", state: "done", fact: ""};   // the ticket's Read, Plan, Build, Test, PR in one step: done once a PR is open
+  const html = (pr, view = ownerUi.view(), {map, built} = {}) => `<div class="mstrip${built ? " built" : ""}" role="list" aria-label="Where it stands">${
+    [...(built ? [BUILT] : []), ...stages(pr, view)].map(st => stage(pr, st, view)).join("")}${map ? mapLink(pr) : ""}</div>`;   // map: the Map link (ui/statemap/); built: Built first
 
   const ago = min => new Date(Date.now() - min * 60000).toISOString();   // the gallery's times
   const view = {when: iso => iso ? "17:23" : "", seconds: at => (Date.now() - Date.parse(at)) / 1000, span: () => "3 min", local: true};

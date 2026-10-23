@@ -3968,6 +3968,9 @@ shipped is in `CHANGELOG.md`.
   Then (2026-10-22) My tickets' short card: Subtasks (a story), Flow, Jira comments; "On My PRs ›" heads it (a ticket
   without subtasks) or sits in the Subtasks head line; My PRs' group says the same owner line, "You: …" or "Nothing for
   you now: …" (My tickets: one click opens one card). Then (2026-10-23) no Open in Jira on My tickets' card.
+  Then (2026-10-23) a ticket with one PR is that PR's card (`ui/minecard/`): its title, the key's link, Built first on its
+  step bar, the ticket's chat as a heading, Open terminal and Stop in its ⋯ menu; no "PRs" row, no Open in Jira on it
+  (a story keeps its subtasks' cards, full width). Stop asks first.
 
 - **A check reads 4 repos at once, each repo's PRs in one query, and times every call.** The watcher reads
   `REPOS_AT_ONCE` = 4 repos side by side (a constant, no setting; `bin/reporead.py`): each repo's look and cards on one

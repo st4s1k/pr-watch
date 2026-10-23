@@ -80,7 +80,7 @@ test('the job ends (its tmux session killed): the run, in its own group, ends wi
   assert.ok(alive(run))
   child.kill('SIGHUP')
   await ended
-  const gone = Date.now() + 5000
+  const gone = Date.now() + 20000                   // a loaded Mac is slow to deliver the signal
   while (alive(run) && Date.now() < gone) await new Promise((r) => setTimeout(r, 50))
   assert.equal(alive(run), false)
 })

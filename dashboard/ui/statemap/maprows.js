@@ -15,8 +15,8 @@ const mapRows = (() => {
   const rounds = (row, view) => (row.rounds || []).map(one => [view.when(one.at), one.kind, one.outcome].filter(Boolean).join(" · "));   // a review map's Reviewing now, one line a round
   const words = row => [times(row), row.why].filter(Boolean).join(" · ");
   const CARD = {Review: ["In review"], Fix: ["Fixing"], Push: ["Staged", "Pushing"]};   // the PR states a done step of the card stands for
-  const when = (row, view) => row.card ? "" : view.when(row.last);
-  const detail = (row, view) => row.card ? mapLit.FROM_CARD : [view.when(row.last), row.by, row.why].filter(Boolean).join(" · ");
+  const when = (row, view) => row.notRecorded ? "not recorded" : row.card ? "" : view.when(row.last);
+  const detail = (row, view) => row.notRecorded ? "PR Watch did not keep this stage" : row.card ? mapLit.FROM_CARD : [view.when(row.last), row.by, row.why].filter(Boolean).join(" · ");
   const joined = (before, row) => before && before.kind === "app" && row.kind === "app" && !!before.card === !!row.card;
   function done(list, view) {                           // the rows in order, two app states in a row as one
     const out = [];
@@ -39,13 +39,14 @@ const mapRows = (() => {
       taken: [...new Set([...map.taken, ...chain.map((to, i) => `pr:${i ? chain[i - 1] : ""}>${to}`)])]});
   }
   const open = (pr, now) => ((pr && mineReady.points(pr)) || []).map(point => point.short).join(", then ") || now.words || "";
-  const kept = map => map.partial && map.keptFrom
-    ? `Kept from ${new Date(map.keptFrom).toLocaleDateString("en-US", {month: "short", day: "numeric"})}` : "";
+  const kept = (map, view) => !(map.partial && map.keptFrom) ? ""
+    : map.ticket ? `Kept from ${view.when(map.keptFrom)}: earlier stages were not recorded`
+    : `Kept from ${new Date(map.keptFrom).toLocaleDateString("en-US", {month: "short", day: "numeric"})}`;
   function rows(map, pr, view = ownerUi.view()) {
     const list = done(map.done, view), since = map.now && map.now.since ? view.when(map.now.since) : "";
     const now = map.now && {label: map.now.label, running: map.now.running, words: open(pr, map.now), since,
       detail: [since && `since ${since}`, map.now.words].filter(Boolean).join(" · "), key: "now", ids: [mapLit.id(map.now.part, map.now.state)]};
-    return {done: list, now, toGo: map.toGo, kept: kept(map),
+    return {done: list, now, toGo: map.toGo, kept: kept(map, view),
       line: {done: list.length, now: now && now.label, words: now ? now.words : "", toGo: map.toGo.length}};
   }
 

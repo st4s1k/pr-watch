@@ -5,8 +5,8 @@
 // ../pr-watch; READY ships it beside the next build (ship.ts, in a node of its own, as bash's ( ship ) &).
 // It ends when the queue is empty, at STOP, when an item does not move twice (inbox.ts's itemState the same), or
 // after two parked items in a row; the bug runner and the tests runner wait for an item instead of ending (the tests
-// runner's items are the tests job's, in dev/tests-work.md; before each it waits while the load is over its limit:
-// loadwait.ts). A session stopped by the
+// runner's items are the tests job's, in dev/tests-work.md, each one test file, never held by the Mac's load: the
+// maintainer, 2026-10-22). A session stopped by the
 // account's usage limit or the network is built again later on the same base, never parked. The queue change a pass
 // took (the inbox, the list's order) is on main before its build starts, pushed alone once the item being shipped has
 // shipped or parked (2026-10-07: a build cut by the usage limit took five queue changes with it); its inbox files move
@@ -20,7 +20,6 @@ import { appCloud } from './appcloud.ts'
 import type { CloudWorld } from './cloud.ts'
 import { applyInbox, firstItem, itemState, type InboxWorld, type SaveWorld } from './inbox.ts'
 import { keep, LEFT_BEFORE, type KeepWorld } from './keep.ts'
-import { loadWait, type LoadWorld } from './loadwait.ts'
 import { nameOf, short, shown, slugOf } from './names.ts'
 import { BETWEEN, gateWait, idleWait, lockGate, stopped, tries, type LoopEnd, type PassWorld } from './pass.ts'
 import { planAndBuild, planNote, type PlanWorld } from './plan.ts'
@@ -32,7 +31,7 @@ export const MOST_PARKS = 2                         // items parked in a row bef
 
 export type BuildWorld = InboxWorld & Pick<SaveWorld, 'fetch' | 'mainHead'> & PassWorld &
   Pick<PlanWorld, 'read' | 'planFile' | 'session'> &
-  Pick<LoadWorld, 'load' | 'loadLimit'> & CloudWorld & {
+  CloudWorld & {
   lane: string                                      // '' the feature runner, bugs the bug runner, testfix the tests runner
   dev: string                                       // its build folder: ../pr-watch-work/dev (/bugs, /testfix)
   list: string                                      // its list: Queue (Bugs; the tests runner's own file's Queue)
@@ -241,13 +240,6 @@ export async function buildLoop(w: BuildWorld, first: string): Promise<LoopEnd> 
         // meanwhile ends it
         start = used
         continue
-      }
-      if (w.lane === 'testfix') {                   // the tests runner starts an item when the Mac is not busy
-        loadWait(w)
-        if (w.came(w.stop)) {                       // a STOP meanwhile ends it at the loop's head
-          start = used
-          continue
-        }
       }
       keep(w, w.dev, nameOf(w.dev), LEFT_BEFORE)
       w.say(`start: ${item}${shipping ? ' (while the item before is tested)' : ''}`)

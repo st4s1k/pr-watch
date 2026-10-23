@@ -168,8 +168,7 @@ export type RunnerSession = {
 // runner's
 export type StageSetting = { model: string; effort: string }
 export type RunStage = 'plan' | 'build'
-export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; cloud: boolean
-  load?: number }                  // the tests runner's: the load average it waits under (kept when the board writes the file)
+export type SessionSetting = { plan: StageSetting; build: StageSetting; workflows: boolean; cloud: boolean }
 export type Settings = { '': SessionSetting; bugs: SessionSetting; testfix: SessionSetting; tools: SessionSetting }
 export type Defaults = { '': string; bugs: string; testfix?: string; tools?: string }   // which model or effort "default" is, a lane each
 

@@ -1,12 +1,11 @@
 // The tests runner's lane (hooks/lanes-tests.ts; the maintainer, 2026-10-21: "I basically want to take the tests from the
 // bug runner queue and put them in a separate runner to run in parallel", the mockup agreed): "Tests in flight" over its
-// queue "Tests", both drawn from d.testfix as the bug runner's are from d.bugs; its state in words, "waiting: load 31"
-// while the load holds it, its own Pause, Session and Watch, a row of its own in NOW, and every line fitting from 60 to
+// queue "Tests", both drawn from d.testfix as the bug runner's are from d.bugs; its state in words, its own Pause, Session and Watch, a row of its own in NOW, and every line fitting from 60 to
 // 140 columns.
 import { expect } from 'claude-code/testing'
 import { test } from './test.ts'
 import type { BoardData } from '../hooks/model.ts'
-import { SHIPPING, TEST_ITEMS, TESTS_BUILDING, TESTS_IDLE, TESTS_LOAD, TESTS_STOPPED } from './fixtures.ts'
+import { SHIPPING, TEST_ITEMS, TESTS_BUILDING, TESTS_IDLE, TESTS_QUEUED, TESTS_STOPPED } from './fixtures.ts'
 import { testEdge } from '../hooks/working.ts'
 import { blocks, board, edgeOf, find, fits, keyOf, labels, must, said, texts } from './kit.tsx'
 
@@ -34,20 +33,11 @@ test('its queue lists the tests job items from d.testfix, the one it builds firs
   expect(labels(b, 'test-flight-h')).toEqual(['Pause', 'Watch'])
 })
 
-test('held by the load: "waiting: load 31 · starts under 20", the limit from the settings when set', () => {
-  const b = board(WITH(TESTS_LOAD), 140)
-  expect(said(must(b, 'tsf-load'))).toBe('Waiting: load 31 · starts under 20')
-  const set = { ...SHIPPING.settings, testfix: { plan: { model: 'opus', effort: 'by-size' }, build: { model: 'sonnet', effort: 'by-size' },
-    workflows: false, cloud: false, load: 25 } }
-  expect(said(must(board({ ...WITH(TESTS_LOAD), settings: set }, 140), 'tsf-load'))).toBe('Waiting: load 31 · starts under 25')
-  expect(find(board(WITH(TESTS_BUILDING), 140), 'tsf-load')).toBeUndefined()           // building: no wait to say
-})
-
 test('stopped: red edge, why and how to start it again; not running with tests queued: amber', () => {
   const stopped = board(WITH(TESTS_STOPPED), 140)
   expect(edgeOf(must(stopped, 'test-flight'))).toBe('error')
   expect(said(must(stopped, 'tsf-why'))).toMatch(/the build session did not finish/)
-  const off = { ...TESTS_LOAD, runner: { ...TESTS_LOAD.runner, running: false, state: 'off', last: '' } }
+  const off = { ...TESTS_QUEUED, runner: { ...TESTS_QUEUED.runner, running: false, state: 'off', last: '' } }
   expect(edgeOf(must(board(WITH(off), 140), 'test-flight'))).toBe('warning')
 })
 
@@ -56,7 +46,7 @@ test('not read yet: no buttons, as the other lanes', () => {
 })
 
 test('every state draws and fits from 60 to 140 columns', () => {
-  for (const state of [TESTS_IDLE, TESTS_LOAD, TESTS_BUILDING, TESTS_STOPPED, null]) {
+  for (const state of [TESTS_IDLE, TESTS_QUEUED, TESTS_BUILDING, TESTS_STOPPED, null]) {
     for (const cols of [60, 80, 95, 140]) fits(board(WITH(state), cols), cols)
   }
 })

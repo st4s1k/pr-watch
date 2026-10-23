@@ -26,14 +26,6 @@ test('what the board wrote, each part checked, the defaults otherwise', async ()
   expect((await readSettings(fakeIo({ files: { [FILE]: 'not json' } }), FILE)).bugs).toEqual(DEFAULT)
 })
 
-test("the tests runner's load limit is read as the runner reads it and kept: a whole number from 1 to 200, no other lane's", async () => {
-  const read = async (lanes: object) => await readSettings(fakeIo({ files: { [FILE]: JSON.stringify(lanes) } }), FILE)
-  expect((await read({ testfix: { load: 31 } })).testfix.load).toBe(31)
-  for (const load of [0, 201, 20.5, 'high', true, null]) expect('load' in (await read({ testfix: { load } })).testfix).toBe(false)
-  expect('load' in (await read({ bugs: { load: 31 } })).bugs).toBe(false)
-  expect('load' in (await read({})).testfix).toBe(false)                      // none written: the runner's 20 stands
-})
-
 test('a lane from before the split (one model, one effort) reads as a plan on Opus and a build on its model, both by size', async () => {
   const written = JSON.stringify({ '': { model: 'opus', effort: 'max', workflows: true }, bugs: { model: 'default', effort: 'low' },
     tools: { effort: 'high' } })

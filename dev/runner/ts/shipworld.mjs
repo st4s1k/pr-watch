@@ -34,7 +34,7 @@ const PIN = 'Pinned: first (the maintainer, 2026-10-23: "yes add the release che
 
 // The suite before a cut (the maintainer, 2026-10-23): every test module but the page tests, on <sha> in the release
 // folder <rel> at 4 jobs; what fails is run again by name, as the tests job does. Its log: sessions/release-check-<sha7>.log
-function checkMain(f, rel, sha) {
+function checkMain(f, rel, sha, say) {
   const log = join(f.t, 'sessions', `release-check-${sha.slice(0, 7)}.log`)
   if (!isDir(rel)) ok(f.repo, 'worktree', 'add', '-q', '--detach', rel, sha)   // made at its first use (a new Mac's)
   ok(rel, 'checkout', '-q', '-f', '--detach', sha)
@@ -45,9 +45,11 @@ function checkMain(f, rel, sha) {
     runTests(out, rel, tests, { TEST_JOBS: String(JOBS) })
     return splitLines(readFileSync(out, 'utf8'))
   }
+  say(`  release check: the suite on ${sha.slice(0, 7)}`)   // the watchdog times a Release from these lines
   const full = run(modules, log)
   if (full.some((l) => l.startsWith('ALL CHECKS PASSED'))) return { log, failed: [] }
   const failed = failedLines(full)
+  say(`  release check: the rerun of ${failed.length} failed`)
   const again = run(rerunOf(failedModules(full), failed.map((l) => (l.split(/\s+/)[1] ?? '').replace(/:$/, ''))), log + '.rerun')
   return { log, failed: failedLines(again) }
 }
@@ -129,7 +131,7 @@ export function shipWorld(f, end = '') {
     ...releaseClock(f.repo),
     newestTag: () => newestRelease(out(f.repo, 'tag', '--sort=-v:refname')),
     changelogAt: (sha) => git(f.repo, 'show', `${sha}:CHANGELOG.md`).stdout ?? '',
-    check: (sha) => checkMain(f, rel, sha),
+    check: (sha) => checkMain(f, rel, sha, sayer(f)),
     queueFailed: (version, log, failed) => {         // first in the tests runner's queue: the new ones stop the release
       const bugs = bugWorld(f)
       return queueBugs({ ...bugs, add: (item) => bugs.add({ ...item, text: item.text + PIN }) }, version, log, failed)

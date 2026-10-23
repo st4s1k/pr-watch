@@ -39,7 +39,7 @@ session stuck: `devboard/hooks/reader/lanehang.ts`, which the board reads too):
   does not count, and the suite runs again. The stuck line, the doctor's prompt and the board give the time awake.
   The board reads the same notes, so it knows the sleep up to the watchdog's last look. The usual times come from the last ships and builds in
   queue.log: a ship's Check (its build's READY to "parses"), a fix session, Push, Release, a build, the tests job's
-  suite, a triage; a health check (runner/health.py) running past 10 min. A ship's stage comes from its process
+  suite, a triage; a Release in its check ("release check: the suite on <sha>", then "the rerun of N failed") takes the suite's time from those lines; a health check (runner/health.py) running past 10 min. A ship's stage comes from its process
   (`node cli.mjs ship <sha>`) and the lines since it started. No hang: a push that waits for GitHub, a fix session cut by the
   usage limit, a push or release while the other runner holds the ship lock (its turn comes; a holder that is no
   runner's, a cut or a push by hand, may be stuck itself: its doctor is told who holds it), a Claude session (a build, a

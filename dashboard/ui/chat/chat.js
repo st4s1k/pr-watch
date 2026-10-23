@@ -83,13 +83,14 @@ const chatPart = (() => {
     const ended = chat && chat.state === "ended", fresh = divider != null && divider > 0
       ? messages.find(m => m.n > divider && m.who !== "you") : null;
     const tail = messages[messages.length - 1];
+    const settledAt = m => messages.some(one => one.n > m.n && (one.who === "you" || ((chat || {}).settles || []).includes(one.kind)));   // the card's wait is over
     return html`<section class="cht" aria-label=${title}>
       <div class="cht-head"><div class="cht-av ses" aria-hidden="true">${letter}</div><b>${title}</b><span class="g"></span>
         ${chat && !ended && !chat.borrowed ? html`<button class="cht-link muted" onClick=${act("/close")}>End chat</button>` : ""}
         ${onClose ? html`<button class="cht-link muted" aria-label="Close the chat" onClick=${onClose}>×</button>` : ""}</div>
       <div class="cht-list" ref=${list} onScroll=${scrolled} role="log" aria-live="polite">
         ${messages.map(m => html`${fresh === m ? html`<div class="cht-new"><span>New</span></div>` : ""}<${chatMessage.Message}
-          key=${m.n} m=${m} last=${tail === m} chat=${chat || {}} name=${name} letter=${letter} live=${state.live}
+          key=${m.n} m=${m} last=${tail === m} settled=${settledAt(m)} chat=${chat || {}} name=${name} letter=${letter} live=${state.live}
           onCard=${onCard} onUndo=${message => act("/undo", {n: message.n})()} onQuote=${text => boxRef.current && boxRef.current.quote(text)}
           onStop=${act("/stop")} onStart=${startAgain}/>`)}
         ${state.noAnswer ? html`<div class="cht-sys">No answer after 10 minutes.${onTerm && ONLINE ? html` <button class="cht-link"

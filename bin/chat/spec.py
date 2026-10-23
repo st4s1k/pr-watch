@@ -48,7 +48,8 @@ class Spec:
     kind: its row of Settings › Reviews › Model (bin/reviews/models.py), which also names its usage hold. context(config,
     args) -> the text its session starts with. tools: its own message kinds, after BASE_TOOLS. ctl_words: its own
     words of pr-watch-ctl.sh, after "chat". view: the name of the page's slot above the box ("" for none). buttons:
-    {kind: [labels]} of its cards. first: its first message to the session. undo(config, chat, token) -> what it
+    {kind: [labels]} of its cards, drawn only while the card waits: no message of yours and none of the kinds in settles
+    comes after it. first: its first message to the session. undo(config, chat, token) -> what it
     undid, or None when it cannot. clean(text) -> (the text its session may read, what it cut: short phrases, [] for
     nothing); every text of yours goes through it before the thread or the session has it. borrow: a Borrow, for a use
     that talks to a session that is not the chat's own (the chat never starts, stops or ends it)."""
@@ -60,6 +61,7 @@ class Spec:
     ctl_words: Tuple[str, ...] = ()
     view: str = ""
     buttons: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
+    settles: Tuple[str, ...] = ()
     first: str = ""
     undo: Callable[[Mapping[str, Any], Mapping[str, Any], str], Optional[str]] = no_undo
     clean: Callable[[str], Tuple[str, List[str]]] = keep_all

@@ -75,7 +75,7 @@ const ticketChat = (() => {
   // the gallery: an open chat with a plan card, a ticket whose session is gone
   const at = hm => `2026-10-21T${hm}:00Z`;
   const msg = (n, hm, who, kind, text, fields = {}) => ({n, at: at(hm), who, kind, text, fields});
-  const record = (state, extra = {}) => ({id: "ab12cd34", spec: SPEC, state, hold: state === "held" ? "nosession" : "", view: "", borrowed: true,
+  const record = (state, extra = {}) => ({id: "ab12cd34", spec: SPEC, state, hold: state === "held" ? "nosession" : "", view: "", borrowed: true, settles: ["status", "pr-ready"],
     buttons: {plan: ["Build it"], "ticket-needed": ["Open a ticket…", "Chat about it", "Not needed"]}, ...extra});
   const open = (chat, messages) => ({name: "API-7", info: {id: chat.id, on: chat.state === "started", line: "", waits: false},
     chatProps: {data: {chat, messages, live: null, noAnswer: false}, poll: 0, read: async () => ({ok: false})}});

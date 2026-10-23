@@ -316,8 +316,8 @@ it. **×**, **Esc** or **Chat** again closes it, and what you had typed is kept 
   *"Definition of done: 2 of 2 met"* for another heading. Each row is in the ticket's own words, with its verdict
   on the right (amber when partly or missed), and under it the file's name and line in blue (the full path on hover)
   and the test's name, cut at the line's end. The ticket's numbers show only when it has
-  them, else a bullet. Criteria out of scope are left out of the list: one muted line at its end, *"Out of scope: 7 …"*,
-  names them, then where the criteria came from: *"From ABC-12 · Acceptance criteria"*.
+  them, else a bullet. Criteria out of scope are rows of their own at the end of the list, in full, with
+  *"out of scope"* at the right in the muted tone; then where the criteria came from: *"From ABC-12 · Acceptance criteria"*.
 - A ticket with no criteria, nor its parent: *"ABC-12 has no acceptance criteria · checked against the
   description"*. The review never makes some up.
 - One about the PR's own text says *"description"* (or *"title"*) where a file would be, its fold the suggested text.

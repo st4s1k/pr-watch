@@ -27,7 +27,7 @@ Why things are the way they are: `DECISIONS.md`. What shipped: `CHANGELOG.md` an
 
 ## In progress
 
-Next: A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.
+Next: the next item
 Next bug: none
 
 **Live install state:** automatic review is on, in the background (08:00–23:00); the watcher runs as
@@ -55,16 +55,7 @@ the same rule (runner/groom.py).
 
 
 
-1. **A My PRs card's out-of-scope criteria are rows of their own, never a line cut short.** *(S · behaviour)*
-   The maintainer, 2026-10-23, v1.247.6 (screenshot /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/166.png, API-4822's Review, "AC 4 of 6 met · 2 out of scope"): "it says 2 out of scope, how can I see them". The two sit in one grey line cut at "(API-476…", whole only on hover. Then "you're the boss" while away; the dev session settled it.
-   Where: dashboard/ui/criteria/criteria.js:38-44 (html(): `.acout`, "Out of scope: …" joined by " · ") and criteria.css:17 (`.acout`: nowrap, ellipsis).
-   Fix: each out-of-scope criterion is an .acrow like the others, under the met ones: its number, its words in full (wrapping), "out of scope" at the right in the muted tone, nothing under it unless it has a place or a test. No fold, no hover needed. The count on the Review row stays ("AC 4 of 6 met · 2 out of scope").
-   Test: no page test (page tests are parked; tests/test_components.py is one): if criteria.js can be loaded in node without a browser, one unit test that html() gives one .acrow per out-of-scope criterion with its full words and no .acout; else none, and the builder checks it in a shot.
-   Docs: docs/using/my-prs/ where the criteria are named: one sentence. No new picture.
-   Confirmed: the dev session, 2026-10-23, under "you're the boss" (the maintainer away).
-   Queued: 2026-10-23 20:00
-
-2. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
+1. **A ticket's own card on My PRs has a soft wash in its theme's own colours; a PR card keeps the plain surface.** *(S · polish)*
    The maintainer, 2026-10-23: "can we have a special tint for stories that are not pure prs?"; on the first round "I don't like teal and the gradient is too short, light theme is almost invisible, also could be theme dependent colors"; then "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png (every theme; each cell a no-PR card open, the same folded, then a folded PR card).
    Which cards: a ticket's own card, ui/groupcard/ (`.tgcard`: a ticket with no PR yet, or a story's card that groups its PRs). Never a PR card (ui/minecard/, a one-PR ticket's card too), never a plain group (`.tgroup` with no card), not My tickets' cards.
    Today: dashboard/ui/groupcard/groupcard.css:7-8, `.tgcard { … background: color-mix(in srgb, var(--text) 4%, transparent) }`.
@@ -85,7 +76,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-23, "yes" to dev/mockups/ticket-wash/ticket-card-wash-themes.png, after "no teal", "the gradient is too short" and "theme dependent colors".
    Queued: 2026-10-23 14:16
 
-3. **My tickets: a sprint heading has room under it.** *(S · polish)*
+2. **My tickets: a sprint heading has room under it.** *(S · polish)*
    The maintainer, 2026-10-23, v1.245.0 (a screenshot: "Sportsbo Sprint 21 · ends Tue 27 Oct · 6" with API-4822's opened card right under it). Was "…, and Map › sits right after On My PRs ›": its Map part moved into "My PRs and My tickets jump to each other with a button" (DECISIONS, 2026-10-23), which places the buttons anew.
    Where: My tickets, a sprint heading over an opened row.
    Cause: dashboard/ui/mytickets/mytickets.css:62 `.tgroup` has 4 px under the heading; an opened row (.tkrow.open, :31) starts the card's surface at its top edge, so the surface touches the heading.
@@ -96,7 +87,7 @@ the same rule (runner/groom.py).
    Queued: 2026-10-23 16:49
 
 
-4. **The state map's button is called "Stages" everywhere, a small button on My tickets and on My PRs cards.** *(S · polish)*
+3. **The state map's button is called "Stages" everywhere, a small button on My tickets and on My PRs cards.** *(S · polish)*
    The maintainer, 2026-10-23: the map is "not only steps its a whole state diagram"; "how about simply Stage, instead of Map, like "what stage is this PR"", then "or stages"; "ok" to Stages. DECISIONS: "The state map's button is called Stages".
    Where:
    - My tickets: the "Steps" button the item "My PRs and My tickets jump to each other with a button" put in the row's slot (build ecbd30ad; build after it ships) says "Stages", in the ⋯ menu at phone width too.
@@ -110,7 +101,7 @@ the same rule (runner/groom.py).
    Confirmed: the maintainer, 2026-10-23.
    Queued: 2026-10-23 20:00
 
-5. **My tickets starts the work, My PRs runs it: a running ticket's card has no session controls, delivered tickets sit in Done, and the row's buttons line up.** *(S · polish)*
+4. **My tickets starts the work, My PRs runs it: a running ticket's card has no session controls, delivered tickets sit in Done, and the row's buttons line up.** *(S · polish)*
    The maintainer, 2026-10-23, v1.251.5 (screenshots /private/tmp/claude-…/-Users-team-repo-Workspace-pr-watch/3eb57731-79cb-4dcb-81b6-693968251d6e/images/175.png and 176.png): "why do we have that" (the ⋯ "Start in my session" on API-4664, delivered), "but isn't that ticket done", "it seems like the only session control in my tickets, all the other controls are in My PRs", "show me", "comparison"; then "you're the boss" while away. Picture: dev/mockups/tab-jumps/mytickets-cleanup.png (shots of the live page; 1-3 and a-c marked). DECISIONS: "My tickets starts the work, My PRs runs it".
    1. A running ticket's opened card on My tickets (dashboard/ui/ticketcard/ticketcard.js:48-57, the one line) loses the Fully automatic switch, Open terminal and Stop: its My PRs card has Auto-fix and Auto-push, and Open terminal and Stop (in its ⋯ for a one-PR card). The card keeps Comments. Start, Resume, Build it and Start in my session stay on My tickets (they start work on a ticket with no My PRs card).
    2. The row's slot (.tkact, dashboard/ui/mytickets/mytickets.js:134) has fixed columns: My PRs, then Stages (or Steps until "The state map's button is called Stages" ships), then ⋯, each always in the same place; a row without one keeps its column empty, so API-4664's Stages lines up with API-4822's.

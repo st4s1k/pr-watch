@@ -39,11 +39,9 @@ const criteriaUi = (() => {
   function html(pr) {                                   // each criterion, the line of none, or "" (no ticket, a review from before it)
     const r = pr.review || {}, rows = r.acs || [];
     if (!rows.length) return r.noCriteria ? none(r) : "";
-    const list = rs => `<div class="acrows">${rs.map(row => rowHtml(row, numbered(r), `${pr.repo}#${pr.number}`)).join("")}</div>`;
-    const out = rows.filter(row => row.verdict === "out of scope"), shown = rows.filter(row => !out.includes(row));
-    const words = out.map(row => `${numbered(r) ? `${row.ac} ` : ""}${row.says || ""}`).join(" · ");
-    const fold = out.length ? `<div class="acout" title="${esc(words)}">Out of scope: ${esc(words)}</div>` : "";
-    return `<div class="aclist">${shown.length ? list(shown) : ""}${fold}${source(r)}</div>`;
+    const out = rows.filter(row => row.verdict === "out of scope"), ordered = rows.filter(row => !out.includes(row)).concat(out);   // out of scope last, a row like the others
+    const list = `<div class="acrows">${ordered.map(row => rowHtml(row, numbered(r), `${pr.repo}#${pr.number}`)).join("")}</div>`;
+    return `<div class="aclist">${list}${source(r)}</div>`;
   }
   function count(pr) {                                  // its summary, the dropdown of the Review row: "AC 8 of 10 met · 1 out of scope"; or ""
     const r = pr.review || {}, rows = r.acs || [];
